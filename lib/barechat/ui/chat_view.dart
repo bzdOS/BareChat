@@ -6889,17 +6889,22 @@ class BCChatViewController extends BCChatViewState
                               )
                             else if (_syncingPrefix.isNotEmpty ||
                                 _sendingPrefix.isNotEmpty)
-                              Tooltip(
-                                message: _memberTooltip,
-                                child: Text(
-                                  '$_syncingPrefix$_sendingPrefix',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
+                              Semantics(
+                                container: true,
+                                tooltip: _memberTooltip,
+                                child: Tooltip(
+                                  message: _memberTooltip,
+                                  excludeFromSemantics: true,
+                                  child: Text(
+                                    '$_syncingPrefix$_sendingPrefix',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                               ),

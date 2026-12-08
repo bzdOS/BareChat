@@ -87,7 +87,8 @@ void main() {
   });
 
   // covers: REQ-CHAT-049
-  test('a lookup that never completes does not hold the send', () async {
+  test('a lookup that never completes holds the send for the bounded wait '
+      'only (3 s), then the local ceiling applies', () async {
     final never = Completer<int>();
     final b = _LimitBackend(() => never.future);
     await _inject(b);
@@ -96,7 +97,7 @@ void main() {
     final r = await ctrl
         .sendMedia(Uint8List(11 * _mb), 'video/mp4', 'a.mp4', 'm.video')
         .then<Object?>((v) => v, onError: (Object e) => e)
-        .timeout(const Duration(seconds: 2), onTimeout: () => 'HUNG');
+        .timeout(const Duration(seconds: 6), onTimeout: () => 'HUNG');
     expect(r, isNot('HUNG'));
     expect(r, isNot(isA<AttachmentTooLargeException>()));
     expect(b.lookups, 1, reason: 'the fetch was started, once, in background');

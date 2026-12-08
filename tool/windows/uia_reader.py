@@ -529,6 +529,13 @@ NAME_SPECS = {
         ("chatInputAttachFileTooltip",), "exact", False, True,
         "chat_input.dart:900-912 IconButton Semantics(button) label and "
         "tooltip l10n.chatInputAttachFileTooltip"),
+    ("chat", "cancel-upload"): (
+        ("chatViewCancelUpload",), "exact", False, True,
+        "message_bubble.dart:2802-2818 pending-bubble X control: "
+        "withSemanticsIdAndTooltip(ChatIds.cancelUpload, "
+        "l10n.chatViewCancelUpload) 'Cancel upload' / «Отменить отправку»; "
+        "the MSAA walk carries no AutomationId, so without this entry the "
+        "lookup can never find it"),
     ("chat", "attach-sheet-files"): (
         ("files",), "exact", False, True,
         "media_sheet.dart:103-112 ListTile title l10n.files"),
@@ -1002,13 +1009,27 @@ def row_unread(nodes, row_box):
 
 def row_preview(nodes, row_box):
     """-> (text, None) of the preview line of a row: id chatlist.room-preview
-    (chat_list_item.dart:791) inside the row box."""
+    (chat_list_item.dart:801) inside the row box. A read with no AutomationId
+    at all (the MSAA path: with_id=0) cannot name the preview node, and the
+    preview is user text with no label to match; then the text is the names
+    of the row's own visible nodes, the row node itself left out, top to
+    bottom and left to right, joined by " / " (row_unread reads the same
+    nodes by name)."""
     pid = semantics_id("chatlist", "room-preview")
     hit = [n for n in nodes if n["id"] == pid and visible(n)
            and inside(n["box"], row_box)]
-    if len(hit) != 1:
+    if len(hit) == 1:
+        return hit[0]["name"], None
+    if hit or any(n["id"] for n in nodes):
         return None, f"chatlist.room-preview in the row:{len(hit)} hits"
-    return hit[0]["name"], None
+    parts = sorted((n for n in nodes if visible(n) and n["name"].strip()
+                    and tuple(n["box"]) != tuple(row_box)
+                    and inside(n["box"], row_box)),
+                   key=lambda n: (n["box"][1], n["box"][0]))
+    if not parts:
+        return None, ("chatlist.room-preview in the row:0 hits; no AutomationId "
+                      "in the read and no named node inside the row")
+    return " / ".join(" ".join(n["name"].split()) for n in parts), None
 
 
 def read_stats(nodes, wins, msaa=None):
@@ -1041,6 +1062,20 @@ def stray_lines(text):
 # next frame(s). So the wake (one more ~13 s guest task) runs once, only after
 # an empty first read (fresh launch: the top Pane alone), never before a read.
 RETRY_WAITS = (1, 2, 2, 4)
+
+# The app's accessibility bridge can die mid-run while the UI stays drawn:
+# the walk then serves a 1-8 node stub (the window plus a few groups), and
+# neither a re-read nor the wake revives it (measured twice on the composer
+# attach lookup; the framework's own relaunch does bring the tree back).
+# The smallest healthy tree measured read was 11 nodes.
+COLLAPSED_TREE_NODES = 8
+
+
+def tree_collapsed(nodes):
+    """True for the stub a dead accessibility bridge serves under a live
+    window; False for a healthy tree and for an empty read (no window at
+    all is a different failure: the app itself is gone)."""
+    return 1 <= len(nodes) <= COLLAPSED_TREE_NODES
 
 
 LAST_STATS = ""   # the counts line of the latest read, for "UIA missed" reasons

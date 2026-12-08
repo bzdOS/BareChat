@@ -37,6 +37,8 @@ class _Backend extends B3ChatBackend {
   final redacted = <String>[];
   final messages = <String>[];
   bool cancelAnswer = true;
+  Completer<bool>? cancelGate;
+  bool cancelThrows = false;
 
   @override
   Future<Map<String, dynamic>?> sendMedia(
@@ -67,6 +69,8 @@ class _Backend extends B3ChatBackend {
   @override
   Future<bool> cancelSend(String roomId, String localId) async {
     cancels.add((room: roomId, id: localId));
+    if (cancelGate != null) return cancelGate!.future;
+    if (cancelThrows) throw StateError('core unreachable');
     return cancelAnswer;
   }
 
@@ -212,6 +216,68 @@ void main() {
       expect(b.redacted, [r'$real']);
       expect(c.events.where((e) => e.id.startsWith('temp-')), isEmpty);
       expect(b.messages, isEmpty);
+    });
+
+    test('bubble leaves at once while cancelSend is still pending; true '
+        'answer changes nothing', () async {
+      final b = _Backend()..cancelGate = Completer<bool>();
+      final c = make(b);
+      final sending = c.sendMedia([1], 'image/png', 'a.png', 'm.image');
+      await _settle();
+      final bubble = c.events.single;
+
+      final cancelled = c.cancelUpload(bubble);
+      await _settle();
+      expect(b.cancels, hasLength(1));
+      expect(b.cancelGate!.isCompleted, isFalse);
+      expect(c.events, isEmpty, reason: 'gone before the core answered');
+
+      b.cancelGate!.complete(true);
+      expect(await cancelled, isTrue);
+      b.gates.single.completeError(const MessageCancelledException());
+      await sending;
+      expect(c.events, isEmpty);
+      expect(b.redacted, isEmpty);
+    });
+
+    test('bubble leaves at once; false answer then redacts the real event',
+        () async {
+      final b = _Backend()..cancelGate = Completer<bool>();
+      final c = make(b);
+      final sending = c.sendMedia([1], 'image/png', 'a.png', 'm.image');
+      await _settle();
+      final bubble = c.events.single;
+
+      final cancelled = c.cancelUpload(bubble);
+      await _settle();
+      expect(c.events, isEmpty);
+      expect(b.redacted, isEmpty);
+
+      b.cancelGate!.complete(false);
+      await _settle();
+      b.gates.single.complete({'event_id': r'$real'});
+      expect(await sending, r'$real');
+      expect(await cancelled, isTrue);
+      expect(b.redacted, [r'$real']);
+      expect(c.events.where((e) => e.id == bubble.id), isEmpty);
+      expect(c.events.where((e) => !e.redacted), isEmpty);
+    });
+
+    test('cancelSend throws: bubble gone at once, fallback redacts', () async {
+      final b = _Backend()..cancelThrows = true;
+      final c = make(b);
+      final sending = c.sendMedia([1], 'image/png', 'a.png', 'm.image');
+      await _settle();
+      final bubble = c.events.single;
+
+      final cancelled = c.cancelUpload(bubble);
+      await _settle();
+      expect(b.cancels, hasLength(1));
+      b.gates.single.complete({'event_id': r'$real'});
+      expect(await sending, r'$real');
+      expect(await cancelled, isTrue);
+      expect(b.redacted, [r'$real']);
+      expect(c.events.where((e) => !e.redacted), isEmpty);
     });
   });
 

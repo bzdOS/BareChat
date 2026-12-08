@@ -47,6 +47,7 @@ import re
 import struct
 import subprocess
 import time
+import urllib.request
 import zipfile
 
 KINDS = ("file", "archive", "nonlatin", "image", "image_exif", "images_multi",
@@ -66,6 +67,7 @@ EVENT_WAIT = 60       # seconds for the app's event to reach the room
 OLD_BINARY = "peer console has no send-file (old binary)"
 EXIF_MAKE = "BareChatCam"
 RECORD_S = 2.5        # seconds the voice recording runs
+STOP_TAKE_WAIT = 5    # seconds for the stop click to turn the button back to record
 UI_WAIT = 20          # seconds for a dialog/sheet of the sticker flow
 STICKER_TILE_WAIT = 60   # the import uploads the picture before its tile shows
 # peer msgtype and accepted mime prefixes of what the app sends
@@ -80,7 +82,7 @@ CANCEL_BUBBLE_WAIT = 30     # seconds for the cancel control on the pending bubb
 CANCEL_GONE_WAIT = 10       # seconds for the cancelled bubble to go
 CANCEL_PEER_WAIT = 20       # bounded wait on B's timeline for a file that must not come
 CANCEL_SIZE = 512 * 1024    # the cut holds the upload; size only costs guest transfer time
-# large file (100 MiB + 1), planned only with SCENARIO_MEDIA_LARGE=1: it moves
+# large file (100 MiB + 1), planned by default with the media steps; SCENARIO_MEDIA_LARGE=0 turns it off: it moves
 # 200 MiB through the stand. Same constants and content as the Android scenario
 # (tool/android_scenario/media_fixtures.py: LARGE_SIZE, LARGE_CHUNK, LARGE_WAIT_S).
 LARGE_ENV = "SCENARIO_MEDIA_LARGE"
@@ -118,11 +120,61 @@ def console_binary():
 
 
 def large_enabled(environ):
-    return enabled(environ) and environ.get(LARGE_ENV, "") == "1"
+    if not enabled(environ):
+        return False
+    v = environ.get(LARGE_ENV, "")
+    if v not in ("", "0", "1"):
+        import stand_scenario as S
+        raise S.StepFail("%s must be unset, 0 (off) or 1 (on), got %r" % (LARGE_ENV, v))
+    return v != "0"
 
 
 def large_step_names(environ):
     return LARGE_STEP_NAMES if large_enabled(environ) else ()
+
+
+def _http_get_json(url, token, timeout=30):
+    """GET url with B's bearer token -> parsed JSON (no proxy, like stand_scenario.api)."""
+    req = urllib.request.Request(url, method="GET")
+    req.add_header("Authorization", "Bearer " + token)
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with op.open(req, timeout=timeout) as resp:
+        return json.loads(resp.read() or b"{}")
+
+
+def large_size(sc):
+    """Bytes of the large fixture: LARGE_SIZE, clamped to m.upload.size of the stand
+    homeserver (/_matrix/media/v3/config, read with B's token) when it states one.
+    Read once per run and kept on sc. Same rule as large_size in tool/linux/wl_media.py.
+    Returns the size; the note naming size and limit is large_note(sc)."""
+    kept = getattr(sc, "_large_size_kept", None)
+    if kept is not None:
+        return kept[0]
+    limit, why = None, ""
+    try:
+        base = sc.cfg["STAND_HOMESERVER"].rstrip("/")
+        tok = getattr(sc, "b_tok", None) or sc._b_login()
+        js = _http_get_json(base + "/_matrix/media/v3/config", tok)
+        v = js.get("m.upload.size")
+        if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+            limit = v
+        else:
+            why = "the server states no m.upload.size"
+    except Exception as exc:
+        why = f"cannot read it: {exc}"
+    size = min(LARGE_SIZE, limit) if limit else LARGE_SIZE
+    if limit:
+        note = f"size {size} bytes, server upload limit {limit} bytes"
+    else:
+        note = f"size {size} bytes, server upload limit unknown ({why})"
+    sc._large_size_kept = (size, note)
+    getattr(sc, "say", lambda t: None)("large file: " + note)
+    return size
+
+
+def large_note(sc):
+    large_size(sc)
+    return sc._large_size_kept[1]
 
 
 def write_large(path, size=LARGE_SIZE, chunk=LARGE_CHUNK):
@@ -391,12 +443,17 @@ def _ids_chat(name, default):
         return default
 
 
+LAST_MISS = ""   # why the latest node_centre missed + the read's counts
+
+
 def node_centre(nodes, semid):
     """Centre of the one on-screen node of this widget (AutomationId, else
     its accessible name under MSAA: uia_reader.unique_node_by_id), else None."""
     import uia_reader
-    node, _why = uia_reader.unique_node_by_id(nodes, semid)
+    global LAST_MISS
+    node, why = uia_reader.unique_node_by_id(nodes, semid)
     if node is None:
+        LAST_MISS = f"{why}; {getattr(uia_reader, 'LAST_STATS', '')}"
         return None
     b = node["box"]
     return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
@@ -419,7 +476,30 @@ def console_json(sc, binary, env, args, timeout=240):
         ans = json.loads(last[-1]) if last else {}
     except ValueError:
         ans = {}
+    global LAST_CONSOLE_ERR
+    err = (res.stderr or "").strip().splitlines()
+    LAST_CONSOLE_ERR = console_err_note(ans, err[-1] if err else "")
     return res.returncode, ans
+
+
+LAST_CONSOLE_ERR = ""   # the latest console verb's error, masked, for reasons
+
+
+def console_err_note(ans, stderr_last):
+    """' error=<answer's error> stderr=<last stderr line>' of a console verb,
+    whitespace collapsed, each cut to 160 chars, then IPv4 addresses (<ip>),
+    room/user/event ids (<id>) and logins masked; '' when neither is there."""
+    import stand_scenario
+    out = ""
+    for key, val in (("error", ans.get("error") if isinstance(ans, dict)
+                      else None), ("stderr", stderr_last)):
+        if val:
+            val = " ".join(str(val).split())[:160]
+            val = re.sub(r"\b\d{1,3}(\.\d{1,3}){3}\b", "<ip>", val)
+            val = re.sub(r"[!@$][A-Za-z0-9_=+/-]{6,}(:[^\s,;)\]]+)?", "<id>",
+                         val)
+            out += f" {key}={stand_scenario.mask_app_log(val)}"
+    return out
 
 
 def app_events(sc, binary, env, room_id):
@@ -439,15 +519,28 @@ def find_widget(sc, nodes, frame, poll, name, default, labels, wait=10):
     """Centre of a `chat` widget to click, by its UIA id only (a sheet may
     still be animating in, so the id is polled up to `wait` s). None on a miss:
     the caller fails the step; no frame/OCR search (labels and frame are
-    ignored, kept for the callers' signature)."""
+    ignored, kept for the callers' signature).
+
+    A miss over a collapsed reader tree (uia_reader.tree_collapsed: a few
+    nodes under a live window while the UI stays drawn) is named as such in
+    LAST_MISS, so the step reason tells a dead accessibility tree from a
+    missing widget. No relaunch: an app whose tree dies is a defect a screen
+    reader user meets, and the step must fail on it."""
+    global LAST_MISS
     semid = _ids_chat(name, default)
     hit = {}
 
     def seen():
-        hit["pt"] = node_centre(nodes(), semid)
+        hit["nodes"] = nodes()
+        hit["pt"] = node_centre(hit["nodes"], semid)
         return hit["pt"] is not None
     if poll(seen, wait):
         return hit["pt"]
+    import uia_reader
+    last = hit.get("nodes") or ()
+    if uia_reader.tree_collapsed(last):
+        LAST_MISS = (f"reader tree collapsed: {len(last)} node(s) under a "
+                     f"live window; {LAST_MISS}")
     _say(sc, f"{name}: UIA missed: id {semid} not found "
              f"[{getattr(sys.modules.get('uia_reader'), 'LAST_STATS', '')}]")
     return None
@@ -461,7 +554,7 @@ def open_file_dialog(sc, nodes, frame, poll, sleep):
                          "chat.chat-composer-attach-file", ())
     if attach is None:
         raise_fail("attach button (chat.chat-composer-attach-file) not found "
-                   "in the app's UI tree")
+                   f"in the app's UI tree [{LAST_MISS}]")
     sc.click(attach)
     sleep(1)
     files = find_widget(sc, nodes, frame, poll, "attach-sheet-files",
@@ -513,21 +606,30 @@ def named_node(nodes, labels, semid=None, exact=False):
     name is one of / contains one of labels, case-insensitive; None on a miss.
     exact: the whole name must equal a label ("Skip" must not hit "Skip all").
     Under MSAA no node carries any AutomationId: when none carries semid, a
-    non-empty label matches by name alone, and labels [""] (id-only lookup) go
-    to uia_reader.unique_node_by_id (NAME_SPECS name, exactly one hit)."""
+    non-empty label matches by name alone (a Button-type hit first, else the
+    first hit), and labels [""] (id-only lookup) go to
+    uia_reader.unique_node_by_id (NAME_SPECS name, exactly one hit)."""
     low = [x.lower() for x in labels]
     by_id = semid is not None and any(
         _visible(n) and n["id"] == semid for n in nodes)
     if semid is not None and not by_id and not any(low):
         import uia_reader
         return uia_reader.unique_node_by_id(nodes, semid)[0]
+    hits = []
     for n in nodes:
         if not _visible(n) or (by_id and n["id"] != semid):
             continue
         nm = n["name"].strip().lower()
         if any(nm == x if exact else x in nm for x in low):
-            return n
-    return None
+            hits.append(n)
+    if semid is not None and not by_id:
+        # by name alone for a control: a text node with the same name (a hover
+        # tooltip's bubble, which the Windows tree can keep after the overlay
+        # is gone) is not the control; a click there misses it (07.12 voice)
+        buttons = [n for n in hits if "Button" in n.get("type", "")]
+        if buttons:
+            return buttons[0]
+    return hits[0] if hits else None
 
 
 def _centre(n):
@@ -605,7 +707,7 @@ def peer_app_media(sc, binary, env, room_id, sender, before, kind, poll,
                                    ["fetch-media", room_id, eid, outdir])
             if rc == 0 and ans.get("ok") and \
                     ans.get("msgtype") == APP_MSGTYPE[kind]:
-                found["ans"] = ans
+                found["ans"] = dict(ans, path=fetched_path(ans, outdir))
                 return True
             last.update(ans if isinstance(ans, dict) else {})
             if rc == 0 and ans.get("ok") or ans.get("error") == "not_media":
@@ -685,6 +787,13 @@ def send_step(sc, kind, nodes=None, poll=None, put=None, sleep=None,
         pass
 
 
+def fetched_path(ans, outdir):
+    """Where fetch-media wrote the file: its reported path, else (a console
+    older than the path field, which writes <outdir>/<name>) that file."""
+    return ans.get("path") or os.path.join(
+        outdir, _split_path(str(ans.get("name") or ""))[1])
+
+
 def put_fixture(item, put, guest_dir):
     put = put or _guest_put(guest_dir)
     with open(item["path"], "rb") as fh:
@@ -728,7 +837,13 @@ def send_voice(sc, nodes, poll, sleep):
                 sid, "/".join(stop), "; ".join(hints) or _screen_summary(ns)))
     sleep(RECORD_S)
     btn = named_node(nodes(), stop, sid) or btn
-    sc.click(_centre(btn))
+    at = _centre(btn)
+    sc.click(at)
+    if wait_node(nodes, poll, rec, sid, wait=STOP_TAKE_WAIT) is None:
+        raise S.StepFail(
+            "stop click did not take: %s still labelled %s %d s after "
+            "clicking it at (%d,%d); the app kept recording" % (
+                sid, "/".join(stop), STOP_TAKE_WAIT, at[0], at[1]))
 
 
 def send_sticker(sc, nodes, poll, sleep, gpath, name):
@@ -750,8 +865,14 @@ def send_sticker(sc, nodes, poll, sleep, gpath, name):
     imp_id = _sticker_id("import-photos")
     imp = wait_node(nodes, poll, [""], imp_id)
     if imp is None:
-        raise S.StepFail("sticker sheet did not open: no %s (%s)" % (
-            imp_id, _screen_summary(nodes())))
+        # The lookup's own verdict (hits by id, hits by name) and every named
+        # node with its type: a sheet that opened but whose button the name
+        # lookup refused says why, instead of a bare "did not open".
+        import uia_reader
+        ns = nodes()
+        why = uia_reader.unique_node_by_id(ns, imp_id)[1] or "found on re-read"
+        raise S.StepFail("import-photos control not found: %s; named nodes: "
+                         "[%s]" % (why, uia_reader.visible_names(ns, width=60)))
     sc.click(_centre(imp))
     if not poll(lambda: dialog_shown(nodes()), ATTACH_WAIT):
         raise S.StepFail("file dialog never opened after import from photo")
@@ -849,13 +970,13 @@ def send_files(sc, kind, nodes, poll, sleep, put, guest_dir, fx, binary, env,
                                                  found["id"], outdir])
         if rc != 0 or not ans.get("ok"):
             raise S.StepFail("peer fetch-media of the app's event failed: "
-                             f"rc={rc}")
+                             f"rc={rc}{LAST_CONSOLE_ERR}")
         if ans.get("sha256") != want:
             raise S.StepFail(f"{item['name']}: received sha256 "
                              f"{ans.get('sha256')} differs from the "
                              f"fixture's {want}")
         if kind in ("image", "image_exif"):
-            with open(ans.get("path") or "", "rb") as fh:
+            with open(fetched_path(ans, outdir), "rb") as fh:
                 got = exif_make(fh.read())
             if got != EXIF_MAKE:
                 raise S.StepFail(f"EXIF Make of the received photo is "
@@ -1041,7 +1162,8 @@ def cancel_step(sc, nodes=None, poll=None, put=None, sleep=None,
             return hit["pt"] is not None
         if not poll(ctl, CANCEL_BUBBLE_WAIT):
             raise S.StepFail(f"cancel control ({cid}) not found on the "
-                             f"pending bubble of {fx['name']} (screen had: "
+                             f"pending bubble of {fx['name']} [{LAST_MISS}] "
+                             f"(screen had: "
                              f"{_screen_summary(nodes())})")
         sc.click(hit["pt"])
         if not poll(lambda: not name_shown(nodes(), fx["name"]),
@@ -1055,13 +1177,13 @@ def cancel_step(sc, nodes=None, poll=None, put=None, sleep=None,
                          f"sees {fx['name']}")
 
 
-# --- large file (SCENARIO_MEDIA_LARGE=1) -----------------------------------
-def large_fixture(base, run):
-    """The 100 MiB + 1 file on the host (peer side); item like make_fixtures'."""
+# --- large file (on by default; SCENARIO_MEDIA_LARGE=0 turns it off) -----------------------------------
+def large_fixture(base, run, size=None):
+    """The 100 MiB + 1 file (or the server's smaller upload limit) on the host (peer side); item like make_fixtures'."""
     os.makedirs(base, mode=0o700, exist_ok=True)
     name = f"large{run}.bin"
     path = os.path.join(base, name)
-    sha = write_large(path, LARGE_SIZE, LARGE_CHUNK)
+    sha = write_large(path, LARGE_SIZE if size is None else size, LARGE_CHUNK)
     return {"path": path, "name": name, "sha256": sha,
             "args": ["--kind", "file", "--mime", "application/octet-stream"]}
 
@@ -1080,14 +1202,25 @@ def large_recv_step(sc, nodes=None, poll=None):
     env = console_env(sc, cdir)
     if not console_has_send_file(binary, env):
         raise S.StepFail(OLD_BINARY)
-    item = large_fixture(os.path.join(base, "fixtures"), sc.run)
-    ans = send_file(sc, binary, env, sc._b_room_id(), item,
-                    timeout=LARGE_WAIT_S)
+    size = large_size(sc)
+    item = large_fixture(os.path.join(base, "fixtures"), sc.run, size)
+    # the console waits only MEDIA_SEND_WAIT (20 s) for the server's echo unless --wait says
+    # otherwise; a large upload gets the step's own budget, and the process a little more
+    t0 = time.monotonic()
+    try:
+        ans = send_file(sc, binary, env, sc._b_room_id(), item,
+                        extra=("--wait", str(LARGE_WAIT_S)),
+                        timeout=LARGE_WAIT_S + 60)
+    except S.StepFail as e:
+        raise S.StepFail(f"{e} after {time.monotonic() - t0:.1f} s "
+                         f"({large_note(sc)})") from None
+    getattr(sc, "say", lambda t: None)(
+        f"peer sent {item['name']} in {time.monotonic() - t0:.1f} s")
     if ans.get("sha256") != item["sha256"]:
         raise S.StepFail(f"{item['name']}: sha256 the peer reports differs "
                          "from the fixture's")
     if not poll(lambda: name_shown(nodes(), item["name"]), LARGE_WAIT_S):
-        raise S.StepFail(f"{item['name']} ({LARGE_SIZE} bytes) did not appear "
+        raise S.StepFail(f"{item['name']} ({large_note(sc)}) did not appear "
                          f"in the app's chat within {LARGE_WAIT_S} s (UIA: no "
                          "node named like it)")
 
@@ -1141,10 +1274,11 @@ public static class BcLarge {
 """
 
 
-def guest_gen_script(gpath, size=LARGE_SIZE, chunk=LARGE_CHUNK):
+def guest_gen_script(gpath, size=None, chunk=LARGE_CHUNK):
     """PowerShell for the guest: compile the generator into E: (TEMP), write
     the file at gpath (an E:\\ path), print `SHA256=<hex>`."""
     import guest_agent
+    size = LARGE_SIZE if size is None else size
     return (guest_agent.SESSION1_TEMP_PS + "\n$ErrorActionPreference = 'Stop'\n"
             "Add-Type -TypeDefinition @'\n" + GUEST_GEN_CS.strip() + "\n'@\n"
             "$sha = [BcLarge]::Run(" + guest_agent.ps_quote(gpath) +
@@ -1152,7 +1286,7 @@ def guest_gen_script(gpath, size=LARGE_SIZE, chunk=LARGE_CHUNK):
             "Write-Output \"SHA256=$sha\"\n")
 
 
-def _guest_generate(gdir, name, size=LARGE_SIZE, chunk=LARGE_CHUNK):
+def _guest_generate(gdir, name, size=None, chunk=LARGE_CHUNK):
     """Make the deterministic file in the guest folder gdir -> (path, sha256
     the guest computed). Raises StepFail when the script fails."""
     import stand_scenario as S
@@ -1189,13 +1323,14 @@ def large_send_step(sc, nodes=None, poll=None, sleep=None, generate=None,
         import uia_reader
         nodes = lambda: uia_reader.read_tree(sc.ps1, getattr(sc, "say", None))
     name = f"large{sc.run}.bin"
-    want = expected_large_sha()
+    size = large_size(sc)
+    want = expected_large_sha(size)
     gdir = guest_dir or guest_agent.guest_tmp().rstrip("\\") + "\\media-send"
-    gpath, gsha = (generate or _guest_generate)(gdir, name)
+    gpath, gsha = (generate or (lambda g, n: _guest_generate(g, n, size)))(gdir, name)
     if not gpath.upper().startswith("E:\\"):
         raise S.StepFail(f"large file would be on {gpath}, not on E:")
     if gsha != want:
-        raise S.StepFail(f"the guest's large file has sha256 {gsha}, "
+        raise S.StepFail(f"the guest's large file ({large_note(sc)}) has sha256 {gsha}, "
                          f"expected {want}: generator differs")
     sender = f"@{sc.user(sc.ua)}:{sc.server_domain()}"
     before = {e.get("event_id") for e in app_events(sc, binary, env, room_id)}
@@ -1232,11 +1367,12 @@ def large_send_step(sc, nodes=None, poll=None, sleep=None, generate=None,
 _EXPECTED = {}
 
 
-def expected_large_sha():
-    """sha256 of the deterministic file, computed on the host (not written)."""
-    key = (LARGE_SIZE, LARGE_CHUNK)
+def expected_large_sha(size=None):
+    """sha256 of the deterministic file of `size` bytes (default LARGE_SIZE), computed on the host (not written)."""
+    size = LARGE_SIZE if size is None else size
+    key = (size, LARGE_CHUNK)
     if key not in _EXPECTED:
-        h, left, i = hashlib.sha256(), LARGE_SIZE, 0
+        h, left, i = hashlib.sha256(), size, 0
         while left > 0:
             b = hashlib.shake_256(b"barechat-large-%d" % i).digest(
                 min(LARGE_CHUNK, left))

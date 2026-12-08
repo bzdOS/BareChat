@@ -165,7 +165,7 @@ api_room_state() {
 # purpose: Decide whether the media steps of wl_scenario.sh run. input: env WL_MEDIA.
 # output: "1" (steps run) or "0" (skipped) on stdout, rc 0; any value other than unset/empty, 0 or 1:
 #   a message naming WL_MEDIA on stderr, rc 1.
-# CONTRACT: unset or empty means ON (as SCENARIO_MEDIA and STAND_MEDIA), only the exact value 0 turns the steps off. WL_MEDIA_LARGE stays opt-in elsewhere.
+# CONTRACT: unset or empty means ON (as SCENARIO_MEDIA and STAND_MEDIA), only the exact value 0 turns the steps off. WL_MEDIA_LARGE is ON by default too (exact 0 turns the large step off; it still needs media on).
 wl_media_mode() {
   case "${WL_MEDIA:-}" in
     0) echo 0 ;;

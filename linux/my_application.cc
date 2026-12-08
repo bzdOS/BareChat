@@ -11,6 +11,7 @@
 #include <libayatana-appindicator/app-indicator.h>
 #endif
 
+#include "atk_key_listener_guard.h"
 #include "flutter/generated_plugin_registrant.h"
 
 static GtkWindow* app_window = nullptr;
@@ -471,6 +472,10 @@ static void my_application_startup(GApplication* application) {
   // Perform any actions required at application startup.
 
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
+  // GTK is initialised now: an AT-SPI client going away while the user types
+  // must not free the key listener GTK is calling (SIGSEGV in
+  // gtk_main_do_event), see atk_key_listener_guard.h.
+  atk_key_listener_guard_install();
 }
 
 // Implements GApplication::shutdown.

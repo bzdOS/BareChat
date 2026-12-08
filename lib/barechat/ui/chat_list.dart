@@ -20,6 +20,7 @@ import 'package:barechat/barechat/domain/room_store.dart'
         aggregatedHasUnread,
         aggregatedNotificationCount,
         filterByArchived,
+        isEffectivelyArchived,
         spaceChildRoomIds;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
@@ -233,6 +234,9 @@ abstract class BCChatListState extends State<BCChatList>
       list = filterByArchived(
         list,
         showArchived: _filter == BCChatFilter.archived,
+        inactiveDays: _app
+            .doubleOf(SettingKeys.autoArchiveInactiveDays)
+            .round(),
       );
     }
     if (_filter == BCChatFilter.invites) {
@@ -553,7 +557,10 @@ mixin RoomActions on BCChatListState {
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
+        // A modal sheet is capped at 9/16 of the screen height: scroll when
+        // the items do not fit (short windows, landscape phones).
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
@@ -651,6 +658,7 @@ mixin RoomActions on BCChatListState {
               },
             ),
           ],
+          ),
         ),
       ),
     );
@@ -1868,7 +1876,15 @@ class BCChatListController extends BCChatListState
     final direct = rooms.where((r) => r.isDirectChat && !r.isSpace).length;
     final groups = rooms.where((r) => !r.isDirectChat && !r.isSpace).length;
     final fav = rooms.where((r) => r.isFavourite).length;
-    final archived = rooms.where((r) => r.isArchived).length;
+    final inactiveDays = _app
+        .doubleOf(SettingKeys.autoArchiveInactiveDays)
+        .round();
+    final now = DateTime.now();
+    final archived = rooms
+        .where(
+          (r) => isEffectivelyArchived(r, inactiveDays: inactiveDays, now: now),
+        )
+        .length;
     final unread = _unreadCount;
     // BCChatFilter.all deliberately has no entry here: its chip label
     // already reads "All (N total)", and a 'Show all chats' tooltip only

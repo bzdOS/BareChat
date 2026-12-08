@@ -1053,11 +1053,12 @@ class BCMessageBubble extends StatelessWidget {
                                               CrossAxisAlignment.start,
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Tooltip(
+                                            BCHoverTip(
+                                              semanticsTooltip: true,
                                               message:
                                                   l10n?.chatViewStickerTapToViewTooltip ??
                                                   'Sticker — tap to view',
-                                              child: imageContent,
+                                              child: imageContent!,
                                             ),
                                             const SizedBox(height: 2),
                                             _stickerCaption(theme, context),
@@ -1078,7 +1079,8 @@ class BCMessageBubble extends StatelessWidget {
                                     imageFile == null)
                                   _imageWithoutSourceBody(theme, context)
                                 else if (event.messageType == 'm.file')
-                                  Tooltip(
+                                  BCHoverTip(
+                                    semanticsTooltip: true,
                                     message: l10n?.openFile ?? 'Open file',
                                     child: Semantics(
                                       button: true,
@@ -1100,12 +1102,14 @@ class BCMessageBubble extends StatelessWidget {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             if (fileSizeText.isEmpty)
-                                              Tooltip(
+                                              BCHoverTip(
+                                                semanticsTooltip: true,
                                                 message:
                                                     l10n?.openFile ??
                                                     'Open file',
                                                 child: mimeType.isNotEmpty
-                                                    ? Tooltip(
+                                                    ? BCHoverTip(
+                                                        semanticsTooltip: true,
                                                         message:
                                                             l10n?.chatViewFileTypeValueTooltip(mimeType) ??
                                                             'File type: $mimeType',
@@ -1127,16 +1131,19 @@ class BCMessageBubble extends StatelessWidget {
                                                       ),
                                               )
                                             else
-                                              Tooltip(
+                                              BCHoverTip(
+                                                semanticsTooltip: true,
                                                 message:
                                                     l10n?.openFile ??
                                                     'Open file',
-                                                child: Tooltip(
+                                                child: BCHoverTip(
+                                                  semanticsTooltip: true,
                                                   message:
                                                       l10n?.chatViewFileSizeValueTooltip(fileSizeText) ??
                                                       'File size: $fileSizeText',
                                                   child: mimeType.isNotEmpty
-                                                      ? Tooltip(
+                                                      ? BCHoverTip(
+                                                          semanticsTooltip: true,
                                                           message:
                                                               l10n?.chatViewFileTypeValueTooltip(mimeType) ??
                                                               'File type: $mimeType',
@@ -1196,7 +1203,8 @@ class BCMessageBubble extends StatelessWidget {
                                                               const EdgeInsetsDirectional.only(
                                                                 start: 6,
                                                               ),
-                                                          child: Tooltip(
+                                                          child: BCHoverTip(
+                                                            semanticsTooltip: true,
                                                             message:
                                                                 l10n?.chatViewFileTypeTooltip ??
                                                                 'File type',
@@ -1317,7 +1325,8 @@ class BCMessageBubble extends StatelessWidget {
                                                       ),
                                                     ),
                                                   if (fileMeta.isNotEmpty)
-                                                    Tooltip(
+                                                    BCHoverTip(
+                                                      semanticsTooltip: true,
                                                       message:
                                                           l10n?.chatViewFileSizeTooltip ??
                                                           'File size',
@@ -2747,20 +2756,27 @@ class BCMessageBubble extends StatelessWidget {
                                         if (event.status ==
                                             BCEventStatus.queued) ...[
                                           const SizedBox(width: 3),
-                                          Tooltip(
-                                            message:
+                                          Semantics(
+                                            container: true,
+                                            tooltip:
                                                 l10n?.chatViewWaitingToSendTooltip ??
                                                 'Waiting for a connection — will send automatically',
-                                            child: Text(
-                                              l10n?.chatViewWaitingToSend ??
-                                                  'Waiting to send…',
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 9,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant
-                                                    .withValues(alpha: 0.6),
+                                            child: Tooltip(
+                                              message:
+                                                  l10n?.chatViewWaitingToSendTooltip ??
+                                                  'Waiting for a connection — will send automatically',
+                                              excludeFromSemantics: true,
+                                              child: Text(
+                                                l10n?.chatViewWaitingToSend ??
+                                                    'Waiting to send…',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 9,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant
+                                                      .withValues(alpha: 0.6),
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -2773,11 +2789,12 @@ class BCMessageBubble extends StatelessWidget {
                                             (event.status == BCEventStatus.sending ||
                                                 event.status == BCEventStatus.queued)) ...[
                                           const SizedBox(width: 3),
-                                          withSemanticsId(
-                                            ChatIds.cancelUpload,
-                                            Tooltip(
-                                              message: l10n?.chatViewCancelUpload ?? 'Cancel upload',
-                                              child: Material(
+                                          Semantics(
+                                            container: true,
+                                            child: withSemanticsIdAndTooltip(
+                                              ChatIds.cancelUpload,
+                                              l10n?.chatViewCancelUpload ?? 'Cancel upload',
+                                              Material(
                                                 type: MaterialType.transparency,
                                                 child: InkResponse(
                                                   key: ChatKeys.cancelUpload,
@@ -4576,7 +4593,8 @@ class BCMessageBubble extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Tooltip(
+        BCHoverTip(
+          semanticsTooltip: true,
           message: l10n?.chatViewStickerMessageTooltip ?? 'Sticker message',
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -9172,7 +9190,8 @@ class _ImageContentState extends State<_ImageContent> {
           excludeFromSemantics: true,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: Tooltip(
+            child: BCHoverTip(
+              semanticsTooltip: true,
               message: widget.onDoubleTapZoom != null
                   ? 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'
                   : 'Tap to view full image\nLong-press to save image',
@@ -9583,14 +9602,14 @@ class _StatusIcon extends StatelessWidget {
       ));
     }
     switch (status) {
+      // A static mark, not an indeterminate spinner: a send can sit here for
+      // as long as the network is away (an upload offline stays `sending`),
+      // and an endless spinner keeps the app drawing frames all that time.
       case BCEventStatus.sending:
-        return SizedBox(
-          width: 12,
-          height: 12,
-          child: CircularProgressIndicator(
-            strokeWidth: 1.5,
-            color: color ?? theme.colorScheme.onSurfaceVariant,
-          ),
+        return Icon(
+          Icons.arrow_upward,
+          size: 12,
+          color: color ?? theme.colorScheme.onSurfaceVariant,
         );
       case BCEventStatus.error:
         return Icon(

@@ -233,7 +233,7 @@ def test_app_send_ok_every_kind(tmp_path, kind):
     assert ok, text
     assert [c[0] for c in ui.calls if c[0] != "dialog"] == order_for(kind)
     if kind == "images_multi":
-        assert ("submit-multi", os.path.dirname(fx["path"]), "3") in ui.calls
+        assert ("submit-multi", os.path.dirname(fx["path"]), "3", fx["name"]) in ui.calls
         assert text.count(" && ") == 2 and text.count("sha256") == 3
     else:
         assert ("submit", fx["path"], fx["name"]) in ui.calls
@@ -650,16 +650,16 @@ sys.exit(3)
 
 class StageUI:
     """verbs of the offline / cancel stages; `missing` makes one verb fail, `ok_after` makes a verb fail n times."""
-    def __init__(self, missing=(), flaky=None):
+    def __init__(self, missing=(), flaky=None, unread=()):
         self.calls, self.missing, self.flaky = [], set(missing), dict(flaky or {})
-        self.last_output = ""
+        self.unread = set(unread)
+        self.last_output, self.last_rc = "", None
 
     def __call__(self, verb, *args):
         self.calls.append(verb)
-        self.last_output = "stub: %s" % verb if verb in self.missing else ""
-        if verb in self.missing:
-            return False
-        return True
+        self.last_output = "stub: %s" % verb if verb in self.missing | self.unread else ""
+        self.last_rc = 2 if verb in self.unread else 1 if verb in self.missing else 0
+        return self.last_rc == 0
 
 
 def stage(fn, tmp, ui, **kw):
@@ -1047,3 +1047,24 @@ def test_summary_device_without_reason_and_empty_device(monkeypatch):
     assert t == "app events in the last 30: none; undecrypted: 0"
     t = _summary_via_console(monkeypatch, {"ok": True, "device_id": "XY", "events": []})
     assert t == "app events in the last 30: none; undecrypted: 0; console device=XY"
+
+
+@pytest.mark.parametrize("fn,verb,said,not_said", [
+    (wl_media.offline_stage, "not-failed", "could not be read for the not-sent check", "permanent not-sent"),
+    (wl_media.cancel_stage, "bubble-gone", "could not be read to see the cancelled", "still on the screen")])
+def test_stage_unread_tree_is_not_reported_as_app_state(tmp_path, fn, verb, said, not_said):
+    ok, text = stage(fn, tmp_path, StageUI(unread=[verb]))
+    assert not ok and said in text and not_said not in text, text
+
+
+def test_make_ui_keeps_the_verb_exit_code(tmp_path):
+    cmd = tmp_path / "verb.sh"
+    cmd.write_text('#!/bin/sh\ncase "$1" in ok) exit 0 ;; miss) echo gone; exit 1 ;; *) echo unread; exit 2 ;; esac\n')
+    cmd.chmod(0o755)
+    ui = wl_media.make_ui(str(cmd))
+    assert ui.last_rc is None
+    assert ui("ok") and ui.last_rc == 0
+    assert not ui("miss") and ui.last_rc == 1 and ui.last_output == "gone"
+    assert not ui("x") and ui.last_rc == 2 and wl_media._tree_unread(ui)
+    bad = wl_media.make_ui(str(tmp_path / "absent"))
+    assert not bad("ok") and bad.last_rc is None and not wl_media._tree_unread(bad)

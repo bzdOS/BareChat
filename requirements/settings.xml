@@ -145,6 +145,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
          doesn't invent an unrequested per-invite-kind distinction. -->
     <setting key="autoAcceptInvites" type="bool" default="false"
       label="Automatically accept room invitations" icon="how_to_reg" issue="FC #2892" />
+    <!-- REQ-FIND-009: local view rule only. A value of 0 means off; otherwise a
+         room whose last activity is older than that many days is treated as
+         archived in the chat list (room_store.dart isEffectivelyArchived).
+         Nothing is written to the server. -->
+    <setting key="autoArchiveInactiveDays" type="double" default="0" min="0" max="180" divisions="6"
+      label="Archive inactive rooms after days (0 = off)" icon="history" issue="REQ-FIND-009" />
   </section>
 
   <section id="privacy" title="Privacy">

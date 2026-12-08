@@ -212,6 +212,53 @@ def member_state(user, pw, room_id, target):
             pass
 
 
+# purpose: The upload limit the stand states: m.upload.size of GET /_matrix/media/v3/config, read with
+#   the peer's own short-lived login (logged out again). Returns {"ok": True, "limit": <bytes or None
+#   when the server states none>} or {"ok": False, "error": ...}. Never returns or prints a token.
+#   `call(method, path, body, token) -> (status, json)` is injectable for tests.
+def upload_limit(user, pw, call=None):
+    if call is None:
+        import urllib.error
+        import urllib.request
+        base = env("STAND_HOMESERVER").rstrip("/")
+        op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+        def call(method, path, body=None, token=None):
+            h = {"Content-Type": "application/json"}
+            if token:
+                h["Authorization"] = "Bearer " + token
+            rq = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                        headers=h, method=method)
+            try:
+                with op.open(rq, timeout=60) as r:
+                    return r.status, json.loads(r.read().decode() or "{}")
+            except urllib.error.HTTPError as ex:
+                return ex.code, {}
+    try:
+        st, lg = call("POST", "/_matrix/client/v3/login", {"type": "m.login.password",
+                      "identifier": {"type": "m.id.user", "user": user}, "password": pw,
+                      "initial_device_display_name": "scenario-limit"}, None)
+        tok = lg["access_token"] if st == 200 else None
+    except Exception as ex:
+        return {"ok": False, "error": "login failed: %s" % type(ex).__name__}
+    if not tok:
+        return {"ok": False, "error": "login failed: http %s" % st}
+    try:
+        st, js = call("GET", "/_matrix/media/v3/config", None, tok)
+        if st != 200:
+            return {"ok": False, "error": "media config http %s" % st}
+        size = js.get("m.upload.size") if isinstance(js, dict) else None
+        ok_size = isinstance(size, int) and not isinstance(size, bool) and size > 0
+        return {"ok": True, "limit": size if ok_size else None}
+    except Exception as ex:
+        return {"ok": False, "error": "media config failed: %s" % type(ex).__name__}
+    finally:
+        try:
+            call("POST", "/_matrix/client/v3/logout", {}, tok)
+        except Exception:
+            pass
+
+
 def rooms_path():
     return os.path.join(env("SCENARIO_DIR"), "rooms.json")
 
@@ -495,6 +542,11 @@ def main(argv):
                   % (argv[1], hit[0]["event_id"], elapsed, flushes))
             return 0
         print("peer reply %s room=%s event_id=%s" % ("ok" if r.get("ok") else "FAIL", argv[1], r.get("event_id", "-")))
+        return 0 if r.get("ok") else 1
+    if cmd == "uploadlimit":
+        # uploadlimit: one JSON line, {"ok": true, "limit": BYTES|null} or {"ok": false, "error": ...}.
+        r = upload_limit(peer_u, a[peer_u])
+        print(json.dumps(r))
         return 0 if r.get("ok") else 1
     if cmd == "sendfile" and len(argv) >= 4:
         # sendfile ROOM_LABEL PATH KIND [MIME]: one JSON line of the console's answer.

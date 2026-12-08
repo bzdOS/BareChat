@@ -6,6 +6,7 @@
 /// purpose: Chat backup (SSSS) management — status, enable, recovery key.
 // END_BACKUP_PAGE
 import 'dart:async';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
@@ -416,7 +417,8 @@ class _BCBackupPageState extends State<BCBackupPage>
               ),
               Padding(
                 padding: const EdgeInsets.only(left: 32),
-                child: Tooltip(
+                child: BCHoverTip(
+                  semanticsTooltip: true,
                   message: l10n.backupUnlocksHistoryTooltip,
                   child: Text(
                     l10n.backupProtectsHistorySubtitle,
@@ -577,7 +579,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                   ],
                 ),
                 const SizedBox(height: 8),
-                Tooltip(
+                BCHoverTip(
+                  semanticsTooltip: true,
                   message: l10n.backupStatusRecoveryTooltip,
                   child: Card(
                     child: Padding(
@@ -645,7 +648,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                               ),
                               const SizedBox(width: 6),
                               Flexible(
-                                child: Tooltip(
+                                child: BCHoverTip(
+                                  semanticsTooltip: true,
                                   message: l10n.backupStatusTooltip,
                                   child: Text(
                                     _statusUnknown
@@ -819,7 +823,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                             ),
                           ],
                           if (!_serverBackupNotHere)
-                            Tooltip(
+                            BCHoverTip(
+                              semanticsTooltip: true,
                               message: l10n.backupCurrentStateTooltip,
                               child: Text(
                                 l10n.backupStateValueLabel(

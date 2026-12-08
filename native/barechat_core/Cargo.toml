@@ -46,6 +46,11 @@ matrix-sdk-common = "0.18"
 matrix-sdk-base = "0.18"
 ruma-common = { version = "0.19", features = ["rand"] }
 rusqlite = "0.37"
+# Pure hub-room policy (identity, canonical #proj-<slug> alias, dressing,
+# join-rule seed): the same crate the replication server uses, so a hub room
+# looks and is recognised the same through either path. Vendored source copy,
+# no transport and no I/O; deps serde/serde_json only.
+hub-rooms = { path = "../vendor/hub-rooms-0.1.0" }
 # Pinned to the same 0.18 line matrix-sdk already pulls in transitively (see
 # `cargo tree -p matrix-sdk-crypto`) — added as a direct dependency only to
 # reach AttachmentEncryptor/AttachmentDecryptor/MediaEncryptionInfo for the

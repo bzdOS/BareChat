@@ -209,6 +209,7 @@ has_all() {
 #   accessibility application whose name matches instead of the app itself (wl_semantics.py --app-name; the app's
 #   pid then only picks the session bus). output: none; rc 0 yes, 1 no (every needle was looked for in a tree that was read), 2 the
 #   tree could not be read (no a11y bus, no app, timeout): the reason is in the global sem_why. sem_why is empty on rc 0 and 1.
+#   On rc 0 the global sem_hits holds the matching node lines (name/description), for a failure that must name what matched.
 sem_has() {
   local pid args=() rest="$1" one all rc why
   pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
@@ -219,9 +220,9 @@ sem_has() {
   done
   # bounded: a slow or stuck tree read must not eat the step's wait budget
   all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} has --regex ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} ${SEM_ROLE:+--role "$SEM_ROLE"} "${args[@]}" 2>&1; echo "rc=$?")"
-  rc="${all##*rc=}"; sem_why=""
+  rc="${all##*rc=}"; sem_why=""; sem_hits=""
   case "$rc" in
-    0) return 0 ;;
+    0) sem_hits="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | head -n3 | cut -c1-300 | tr '\n' ';')"; return 0 ;;
     1) return 1 ;;
   esac
   why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
@@ -553,6 +554,22 @@ hs_restart() {
     sleep 0.5
   done
 }
+# purpose: Start the server ONCE after a cut (net_up, media_net_restore) and wait for its answer by the hs_restart
+#   rule: WL_HS_WAIT s (default 60) after start.sh returned, a nonzero rc from start.sh (its own short wait) not being
+#   fatal while the server may still bind. input: $1 step. output: none; fails $1 naming start.sh's rc, the last line
+#   it printed on stderr and the server state. sideEffects: server process, hs_stopped=0.
+hs_start_wait() {
+  local src why t
+  why="$( { hs_start >>"$log"; } 2>&1 )" && src=0 || src=$?
+  [ -z "$why" ] || printf '%s\n' "$why" >>"$log"
+  why="${why##*$'\n'}"
+  hs_stopped=0
+  t=$SECONDS
+  until hs_up; do
+    [ $((SECONDS - t)) -ge "${WL_HS_WAIT:-60}" ] && fail "$1" "server answers after start.sh: start.sh rc=$src${why:+ ($why)}, ${WL_HS_WAIT:-60}s after it returned: $(hs_state)"
+    sleep 1
+  done
+}
 # a server left down by an earlier run is started here; it is shared, so it stays up at the end (hs_stopped stays 0)
 if ! hs_up; then
   say "server down before the run: starting it"
@@ -867,14 +884,20 @@ media_ui() {
           esac
         done; } >"$out/16-dialog-portal.txt" 2>&1
       printf 'tree dump: %s (%s lines)\n' "$out/16-dialog-atspi.txt" "$(grep -c . "$out/16-dialog-atspi.txt" 2>/dev/null)" ;;
-    submit) # $2 path, $3 optional file name: with it the step is VERIFIED by the tree (chooser gone AND file staged)
+    submit) # $2 path, $3 optional file name: with it the step is VERIFIED by the tree (chooser gone AND file staged).
+      # The location entry is read back for every path, the sticker flow (no $3) included: 07.12 Linux
+      # media_send_sticker typed "/ar/tmp/..." for "/var/tmp/...", nothing set it again and the chooser said
+      # "no such file or directory".
       wl_input key ctrl+l; sleep 1; media_location_set "$2"; sleep 1
-      [ -n "${3:-}" ] && media_location_check "$2"
+      media_location_check "$2"
       chooser_confirm submit; sleep 3
       [ -n "${3:-}" ] && { media_stage_wait "$3" || return 1; }
       return 0 ;;
-    submit-multi) # $2 folder, $3 n: navigate the chooser into the folder, select every row of its Files table (AT-SPI
-      # Table interface, wl_semantics.py selectall: the GTK list refuses Selection.select_all), check the count, press Open
+    submit-multi) # $2 folder, $3 n, $4 optional first file name: navigate the chooser into the folder, select every row of
+      # its Files table (AT-SPI Table interface, wl_semantics.py selectall: the GTK list refuses Selection.select_all), check
+      # the count, press Open; with $4 the step is VERIFIED like submit (media_stage_wait: the files are staged above the
+      # composer). Without it an Open that staged nothing let send pass on an empty composer and the miss surfaced only as
+      # "no event within 60s" (07.12 media_send_images_multi).
       local want="$3" got=""
       wl_input key ctrl+l; sleep 1; media_location_set "$2"; sleep 1; chooser_confirm submit-multi; sleep 3
       for t0 in 1 2 3 4 5 6; do
@@ -886,12 +909,15 @@ media_ui() {
       [ "$got" = "SELECTED $want" ] || { SEM_APP_NAME="$(chooser_app_re)" sem_tree_save "$out/16-multi-atspi.txt"
         printf 'chooser table: %s (wanted SELECTED %s) in %s; tree dump: %s\n' "${got:-no output}" "$want" "$2" "$out/16-multi-atspi.txt"; return 1; }
       SEM_APP_NAME="$(chooser_app_re)" media_sem_act open "$(chooser_open_needle)" "push button" || { printf '%s\n' "$sem_why"; return 1; }
-      sleep 3 ;;
+      sleep 3
+      [ -n "${4:-}" ] && { media_stage_wait "$4" || return 1; }
+      return 0 ;;
     sticker-menu) media_sem_act "emoji and stickers" "$(emoji_needle)" || { printf '%s\n' "$sem_why"; return 1; }
       sleep 1.5
       media_sem_act "stickers entry" "$(sticker_entry_needle)" || { printf '%s\n' "$sem_why"; return 1; }
       sleep 2 ;;
-    sticker-import) media_sem_act "make stickers from photos" "$(sticker_import_needle)" || { printf '%s\n' "$sem_why"; return 1; }
+    sticker-import) media_sem_act "make stickers from photos" "$(sticker_import_needle)" || { sem_tree_save "$out/16-sticker-atspi.txt"
+        printf '%s; sheet tree dump: %s\n' "$sem_why" "$out/16-sticker-atspi.txt"; return 1; }
       sleep 1.5 ;;
     sticker-name-ok) media_sem_act "pack name Ok" "$(ok_needle)" "push button" || { printf '%s\n' "$sem_why"; return 1; }
       sleep 1.5 ;;
@@ -927,17 +953,19 @@ media_ui() {
     bubble) sem_has "$2"; rc=$?
       [ "$rc" = 0 ] || printf 'no node matching /%s/ in the app tree (rc %s)%s\n' "$2" "$rc" "${sem_why:+: $sem_why}"
       return "$rc" ;;
-    bubble-gone) sem_has "$2"; rc=$?   # rc 0 only when the tree was read and the name is not in it
+    bubble-gone) sem_has "$2"; rc=$?   # rc 0 only when the tree was read and the name is not in it; rc 2: tree not read
       [ "$rc" = 1 ] && return 0
-      [ "$rc" = 2 ] && printf '%s\n' "$sem_why" || printf 'node matching /%s/ is still in the tree\n' "$2"
+      [ "$rc" = 2 ] && { printf '%s\n' "$sem_why"; return 2; }
+      printf 'node matching /%s/ is still in the tree\n' "$2"
       return 1 ;;
     has-cancel-control) sem_has "$(cancel_needle)"; rc=$?
       [ "$rc" = 0 ] || printf 'no cancel-upload control in the tree (rc %s)%s\n' "$rc" "${sem_why:+: $sem_why}"
       return "$rc" ;;
     cancel-control) media_sem_act "cancel upload" "$(cancel_needle)" || { printf '%s\n' "$sem_why"; return 1; } ;;
-    not-failed) sem_has "$(notsent_needle)"; rc=$?
+    not-failed) sem_has "$(notsent_needle)"; rc=$?   # rc 2: the tree was not read, so nothing is known
       [ "$rc" = 1 ] && return 0
-      [ "$rc" = 2 ] && printf '%s\n' "$sem_why" || printf 'the tree shows the not-sent state\n'
+      [ "$rc" = 2 ] && { printf '%s\n' "$sem_why"; return 2; }
+      printf 'the tree shows the not-sent state\n'
       return 1 ;;
     *) return 2 ;;
   esac
@@ -950,6 +978,15 @@ media_ui() {
 cancel_needle() { printf '%s' '^(отменить отправку|cancel upload)'; }
 waiting_needle() { printf '%s' '(ожидает отправки|waiting to send)'; }
 notsent_needle() { printf '%s' '(не отправлено|not sent)'; }
+# purpose: What A's app showed when a send step missed (06.12/07.12 media_send_images_multi: the files were selected and
+#   Open pressed, yet no event came, and the row's only frame was the previous step's): one frame 16-media-send-<kind>-fail.png
+#   as the row's evidence picture (read by nothing) and the app's accessibility tree 16-media-send-<kind>-tree.txt, so the
+#   next fix reads whether the attachment was staged, a dialog waited, or the composer was empty. input: $1 kind.
+#   output: last_frame set when a frame was taken; never fails the step itself (fail follows with the real reason).
+media_send_fail_evidence() {
+  wl_frame "$out/16-media-send-$1-fail.png" 2>>"$log" && [ -s "$out/16-media-send-$1-fail.png" ] && last_frame="$out/16-media-send-$1-fail.png"
+  sem_tree_save "$out/16-media-send-$1-tree.txt" >/dev/null 2>&1 || true
+}
 # purpose: A's app attaches each fixture through the portal file chooser; wl_media.py app-send checks B fetched it (steps media_send_<kind>).
 # input: none (globals media_on, ua, ub, rid, out, run, log, here). A no-op when media_on != 1.
 media_send_steps() {
@@ -959,7 +996,7 @@ media_send_steps() {
     export WL_MEDIA_UI_CMD="bash -c 'media_ui \"\$@\"' media_ui"
     for mk in file archive nonlatin image image_exif images_multi video sticker voice video_note; do
       mres="$(pw_of "$ub" | tr -d '\n' | python3 "$here/wl_media.py" app-send "$mk" "bc_lin_$ua" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
-        || fail "media_send_$mk" "A sent the $mk through the file dialog: ${mres#FAIL }"
+        || { media_send_fail_evidence "$mk"; fail "media_send_$mk" "A sent the $mk through the file dialog: ${mres#FAIL }"; }
       sleep 2; shot "16-media-send-$mk" "media_send_$mk"
       # only the file kinds show the name in the bubble; an image/video bubble is a preview, its proof is the sha256
       case "$mk" in
@@ -979,10 +1016,10 @@ LARGE_WAIT_S="${WL_LARGE_WAIT_S:-300}"
 # purpose: step media_send_large: A sends wl-large-<run>.bin (pseudo-random, up to the server's m.upload.size) through the
 #   chooser; A's chat shows its name; B fetches it and the sha256 equals the fixture's (wl_media.py large-send; it deletes
 #   the fixture pass or fail). input: none (globals media_on, ua, ub, tokB, rid, out, run, log, here, LARGE_WAIT_S; the
-#   functions media_send_steps exports). Opt-in like Android's SCENARIO_MEDIA_LARGE (it moves 200 MiB through the stand):
-#   a no-op, with no peer call, unless media_on = 1 AND WL_MEDIA_LARGE = 1 (spare_node.sh RUN_SWITCHES carries it).
+#   functions media_send_steps exports). On by default like Android's SCENARIO_MEDIA_LARGE (it moves 200 MiB through the
+#   stand): a no-op, with no peer call, if media_on is not 1 or WL_MEDIA_LARGE is exactly 0 (spare_node.sh RUN_SWITCHES carries it).
 media_send_large_steps() {
-  [ "$media_on" = 1 ] && [ "${WL_MEDIA_LARGE:-0}" = 1 ] || return 0
+  [ "$media_on" = 1 ] && [ "${WL_MEDIA_LARGE:-1}" != 0 ] || return 0
   local lim lres
   if lim="$(peer uploadlimit "$tokB" 2>>"$log")"; then :; else say "media_send_large: server upload limit unknown ($lim), using the default size"; fi
   case "$lim" in ''|*[!0-9]*) lim="" ;; esac   # "none" / error text -> no limit stated
@@ -1000,7 +1037,10 @@ media_net_cut() {
   hs_stopped=1
   "$WL_HS_DIR/stop.sh" >>"$log" 2>&1 || fail "$1" "server stopped by stop.sh"
   hs_up && fail "$1" "server no longer answers after stop.sh"
-  local t=$SECONDS
+  # gone for real (pid dead, port free) before the app is watched: the later start.sh refuses a live old process
+  local gone t
+  gone="$(hs_wait_gone)" || fail "$1" "server process gone after stop.sh: $gone"
+  t=$SECONDS
   while :; do
     sem_has "$offline_re"; src=$?
     [ "$src" = 2 ] && fail "$1" "$sem_why"
@@ -1011,16 +1051,14 @@ media_net_cut() {
 }
 # purpose: start the server again and wait until the app has dropped its no-network state (no user action in the app).
 media_net_restore() {
-  local t=$SECONDS
-  if hs_start >>"$log" 2>&1; then src=0; else src=$?; fi
-  hs_stopped=0
-  until hs_up; do [ $((SECONDS - t)) -ge 30 ] && fail "$1" "server answers after start.sh: start.sh rc=$src, $(hs_state)"; sleep 1; done
+  local t
+  hs_start_wait "$1"
   t=$SECONDS
   while :; do
     sem_has "$offline_re"; src=$?
     [ "$src" = 2 ] && fail "$1" "$sem_why"
     [ "$src" = 1 ] && break
-    [ $((SECONDS - t)) -ge "$net_wait" ] && fail "$1" "app still shows the no-network state after the server returned"
+    [ $((SECONDS - t)) -ge "$net_wait" ] && fail "$1" "app still shows the no-network state after the server returned (matched: ${sem_hits:-?})"
     sleep 4
   done
 }
@@ -1056,11 +1094,6 @@ media_offline_steps() {
 }
 
 
-if [ "${WL_GATES:-0}" = 1 ]; then
-  # shellcheck source=wl_gates.sh
-  . "$here/wl_gates.sh"
-fi
-
 # purpose: Type a line into the open chat's composer and send it with Return.
 # input: $1 text, $2 step. The text is read back from a frame before Return (a key may be lost).
 # output: none. sideEffects: click, typing, Return; fails the step if the text never showed.
@@ -1077,6 +1110,13 @@ send_a() {
   [ "$ok" = 1 ] || fail "$2" "typed text visible in the composer before Return"
   wl_input key Return; sleep 2
 }
+
+# The gates lane takes over here and exits; it is sourced after send_a because its media part runs
+# media_offline_steps, which types the offline text with send_a.
+if [ "${WL_GATES:-0}" = 1 ]; then
+  # shellcheck source=wl_gates.sh
+  . "$here/wl_gates.sh"
+fi
 
 # ---- 5 B writes, A shows it ----
 mb="hello-from-b-$run"
@@ -1156,6 +1196,7 @@ step restart_chat "both messages shown after restart"
 hs_stopped=1
 "$WL_HS_DIR/stop.sh" >>"$log" 2>&1 || fail net_down "server stopped by stop.sh"
 hs_up && fail net_down "server no longer answers after stop.sh"
+gone="$(hs_wait_gone)" || fail net_down "server process gone after stop.sh: $gone"
 t=$SECONDS
 while :; do
   # the tree is asked (the offline banner / snackbar is a Text node); the frame is evidence only. No tree = the step fails.
@@ -1168,12 +1209,7 @@ while :; do
   sleep 4
 done
 step net_down "server stopped; app shows: $(printf '%s' "$text" | grep -Eo -- "$offline_re" | head -1)"
-# same rule as the pre-run gate: a nonzero rc from start.sh (its own short wait expired) is not
-# fatal while the server may still bind; the run fails only if it is not answering after 30 s
-if hs_start >>"$log" 2>&1; then src=0; else src=$?; fi
-hs_stopped=0
-t=$SECONDS
-until hs_up; do [ $((SECONDS - t)) -ge 30 ] && fail net_up "server answers after start.sh: start.sh rc=$src, $(hs_state)"; sleep 1; done
+hs_start_wait net_up
 t=$SECONDS
 while :; do
   shot 12-net-up net_up
@@ -1188,7 +1224,7 @@ while :; do
     [ "$src" = 2 ] && fail net_up "$sem_why"
     [ "$src" = 0 ] && break
   fi
-  [ $((SECONDS - t)) -ge "$net_wait" ] && fail net_up "app back to the synchronized state after the server returned"
+  [ $((SECONDS - t)) -ge "$net_wait" ] && fail net_up "app back to the synchronized state after the server returned ($([ "$off" = 0 ] && echo "no-network still matched: ${sem_hits:-?}" || echo "no synchronized/composer text"))"
   sleep 4
 done
 be="$(peer enc "$tokB" "$rid")" || fail net_up "side B's session survived the server restart (a restart without a fixed token secret ends every session): $be"

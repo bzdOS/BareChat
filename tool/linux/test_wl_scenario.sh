@@ -687,7 +687,7 @@ run_media_fn() {
   (
     here="$d"; out="$d/o"; log="$d/log"; run=R1; ua=ua; ub=ub; rid='!r:x'; media_on="$mon"; rec="$d/rec"; : >"$rec"
     mkdir -p "$out"
-    printf '#!/bin/bash\nprintf "CALL %%s %%s\\n" "$1" "$2" >>"%s"\nprintf "OK file-$2"\n' "$rec" >"$d/wl_media.py"
+    printf '#!/bin/bash\nprintf "CALL %%s %%s\\n" "$1" "$2" >>"%s"\n[ "$2" = "${FAIL_KIND:-}" ] && { printf "FAIL no event"; exit 1; }\nprintf "OK file-$2"\n' "$rec" >"$d/wl_media.py"
     python3() { bash "$here/wl_media.py" "${@:2}"; }
     pw_of() { echo pw; }
     wait_text() { echo "WAIT $2 $3" >>"$rec"; return 0; }
@@ -695,6 +695,7 @@ run_media_fn() {
     sleep() { :; }
     fail() { echo "FAILCALLED $*" >>"$rec"; return 1; }
     step() { echo "STEP $1" >>"$rec"; }
+    media_send_fail_evidence() { echo "EVIDENCE $1" >>"$rec"; }
     # shellcheck source=/dev/null
     . "$d/fn.sh"
     "$fn" >/dev/null 2>&1
@@ -712,6 +713,11 @@ t media_send_steps_on_one_step_per_kind_in_order test "$send_on" = "$exp_send"
 t media_send_steps_on_calls_app_send_per_kind test "$(run_media_fn media_send_steps 1 | grep '^CALL app-send ' | sed 's/^CALL app-send //' | tr '\n' ' ')" = "file archive nonlatin image image_exif images_multi video sticker voice video_note "
 t media_send_steps_wait_for_the_names_of_file_archive_nonlatin bash -c 'o="$(cat)"; echo "$o" | grep -q "^WAIT media_send_file wl-doc-R1$" && echo "$o" | grep -q "^WAIT media_send_archive wl-arch-R1$" && echo "$o" | grep -q "^WAIT media_send_nonlatin отч" ' <<<"$(run_media_fn media_send_steps 1)"
 t media_send_steps_off_no_step_no_call test -z "$(run_media_fn media_send_steps 0)"
+# a missed send keeps A's frame and tree BEFORE the step fails, and only for the kind that missed
+ms_fail="$(FAIL_KIND=images_multi run_media_fn media_send_steps 1)"
+t media_send_miss_saves_evidence_then_fails bash -c 'test "$(printf "%s\n" "$0" | grep "^EVIDENCE images_multi$\|^FAILCALLED media_send_images_multi " | cut -d" " -f1 | tr "\n" " ")" = "EVIDENCE FAILCALLED "' "$ms_fail"
+t media_send_miss_evidence_only_for_that_kind test "$(printf '%s\n' "$ms_fail" | grep -c '^EVIDENCE ')" = 1
+t media_send_ok_no_evidence test "$(run_media_fn media_send_steps 1 | grep -c '^EVIDENCE ')" = 0
 # the media actions run in bash children (wl_media.py -> WL_MEDIA_UI_CMD "bash -c media_ui"); a tree read that times out
 # there calls stall_dump, so media_send_steps must export it (the 06.12 scn-20261206-063501 media_send_archive case logged
 # "stall_dump: command not found" and left no dump). The wl_media.py stub is a child bash that calls stall_dump.
@@ -811,9 +817,10 @@ run_large_fn() {
 lg_ok="$(run_large_fn 1 2048 ok | tr '\n' ' ')"
 t large_pass_order test "$lg_ok" = "PEER uploadlimit /t/b CALL large-send limit=[2048] wait=[300] WAIT media_send_large wl-large-R1 300 STEP media_send_large "
 t large_off_nothing test -z "$(run_large_fn 0 2048 ok)"
-t large_optin_unset_no_step_no_peer_call test -z "$(run_large_fn 1 2048 ok unset)"
-t large_optin_zero_no_step_no_peer_call test -z "$(run_large_fn 1 2048 ok 0)"
-t large_optin_on_but_media_off_nothing test -z "$(run_large_fn 0 2048 ok 1)"
+t large_default_on_unset_runs_step test "$(run_large_fn 1 2048 ok unset | tr '\n' ' ')" = "$lg_ok"
+t large_zero_no_step_no_peer_call test -z "$(run_large_fn 1 2048 ok 0)"
+t large_unset_but_media_off_nothing test -z "$(run_large_fn 0 2048 ok unset)"
+t large_one_on_but_media_off_nothing test -z "$(run_large_fn 0 2048 ok 1)"
 t large_limit_none_passes_no_limit test "$(run_large_fn 1 none ok | grep -c 'limit=\[\]')" = 1
 t large_limit_lookup_fails_passes_no_limit_and_still_runs bash -c 'o="$(cat)"; echo "$o" | grep -q "limit=\[\]" && echo "$o" | grep -q "^STEP media_send_large$"' <<<"$(run_large_fn 1 fail ok)"
 t large_media_fail_fails_step bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_send_large$" && ! echo "$o" | grep -q "^STEP\|^WAIT"' <<<"$(run_large_fn 1 2048 failmedia)"
@@ -1032,6 +1039,7 @@ STUB
     sleep() { :; }
     wl_input() { echo "input $*" >>"$d/inputs"; [ "$1" = type ] && cat >>"$d/typed"; return 0; }
     for g in ocr wl_frame click_at; do eval "$g() { echo $g >>\"$tmp/frames_called\"; return 97; }"; done
+    sem_select_all() { echo "SELECTED ${MUI_SEL:-2}"; }; chooser_files_needle() { echo files; }
     # shellcheck source=/dev/null
     . "$d/fn.sh"
     media_ui "$@"; echo "rc=$?"
@@ -1083,9 +1091,21 @@ d="$(mui_run submit-multi /x/dir 2)"
 t submit_multi_sets_folder_by_settext_and_types_nothing bash -c 'test "$(cat "$0/settexts")" = /x/dir && ! test -e "$0/typed"' "$d"
 MUI_SET=fail; d="$(mui_run submit-multi /x/dir 2)"; mui_env
 t submit_multi_settext_failure_types_the_folder bash -c 'test "$(cat "$0/typed")" = /x/dir && grep -q "settext failed (rc 1" "$0/log"' "$d"
-# without a file name (the sticker flow) nothing is verified and no location is read
-MUI_UP=0; MUI_STG=1; d="$(mui_run submit /x/s.png)"; mui_env
-t submit_without_name_is_not_verified bash -c 'grep -q "^rc=0$" "$0/stdout" && ! grep -q "^field\|^has" "$0/calls"' "$d"
+# submit-multi with the first file's name: after Open the selection must be staged above the composer, like submit
+d="$(mui_run submit-multi /x/dir 2 wl-multi1-R.jpg)"
+t submit_multi_staged_passes grep -q '^rc=0$' "$d/stdout"
+MUI_STG=1; d="$(mui_run submit-multi /x/dir 2 wl-multi1-R.jpg)"; mui_env
+t submit_multi_not_staged_fails_names_file_saves_tree bash -c 'grep -q "the staged file wl-multi1-R.jpg is not shown above the composer" "$0/stdout" && grep -q "^rc=1$" "$0/stdout" && test -s "$0/o/17-submit-atspi.txt"' "$d"
+MUI_STG=1; d="$(mui_run submit-multi /x/dir 2)"; mui_env
+t submit_multi_without_name_is_not_stage_checked grep -q '^rc=0$' "$d/stdout"
+MUI_SEL=1; d="$(mui_run submit-multi /x/dir 2 wl-multi1-R.jpg)"; unset MUI_SEL
+t submit_multi_short_selection_fails_before_open bash -c 'grep -q "wanted SELECTED 2" "$0/stdout" && grep -q "^rc=1$" "$0/stdout" && test "$(grep -c "^act " "$0/calls")" = 1' "$d"
+# without a file name (the sticker flow) nothing is staged-checked, but the location entry is still read back
+MUI_UP=0; MUI_STG=1; MUI_LOC=/x/s.png; d="$(mui_run submit /x/s.png)"; mui_env
+t submit_without_name_is_not_stage_checked bash -c 'grep -q "^rc=0$" "$0/stdout" && ! grep -q "^has" "$0/calls" && test "$(grep -c "^field" "$0/calls")" = 1 && test "$(wc -l <"$0/settexts")" = 1' "$d"
+printf '%s\n' ar/tmp/s.png /x/s.png >"$tmp/seq_s"
+MUI_SEQ="$tmp/seq_s"; d="$(mui_run submit /x/s.png)"; mui_env
+t submit_without_name_wrong_location_sets_the_path_again bash -c 'test "$(wc -l <"$0/settexts")" = 2 && grep -q "holds \[ar/tmp/s.png\] not the path" "$0/log" && grep -q "holds the path" "$0/log" && grep -q "^rc=0$" "$0/stdout"' "$d"
 # send: the staged attachment must be gone after Return
 MUI_STG=1; d="$(mui_run send)"; mui_env
 t send_attachment_gone_passes bash -c 'grep -q "^rc=0$" "$0/stdout" && grep -q "^input key Return" "$0/inputs"' "$d"
@@ -1185,6 +1205,23 @@ acc_last="$(run_scn "$tmp/out_accdown")"; acc_tbl="$(ls -dt "$tmp"/out_accdown/s
 t accept_tree_unreadable_fails_join_a test "${acc_last%% table=*}" = "SCENARIO: FAIL step=join_a"
 t accept_tree_unreadable_reason bash -c 'grep -q "^join_a	FAIL.*accessibility tree unavailable (rc 2)" "$0" && ! grep -q "Accept button of the invite row" "$0"' "$acc_tbl"
 t accept_tree_unreadable_no_act test "$(grep -c '^sem act .*принять' "$ev")" = 0
+clean_run
+
+# the gates lane (WL_GATES=1, the Linux verdict) takes over by sourcing wl_gates.sh and exits there: every function its
+# media part calls must be defined by then. media_offline_steps types the offline text with send_a; a send_a defined
+# after the hand-over is "command not found" inside the lane. A copy of the repo whose wl_gates.sh only lists which of
+# those functions exist, then ends the run.
+mkdir -p "$tmp/repog"; cp -r "$tmp/repo/." "$tmp/repog/"
+cat >"$tmp/repog/tool/linux/wl_gates.sh" <<'G'
+for f in send_a media_recv_steps media_send_steps media_send_large_steps media_offline_steps; do
+  type "$f" >/dev/null 2>&1 && printf '%s\n' "$f" >>"$WL_OUT/gates_fns"
+done
+verdict_printed=1; done_flag=1; printf 'SCENARIO: OK steps=%s table=%s\n' "$steps" "$table"; exit 0
+G
+good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; mkdir -p "$tmp/outg"
+lastg="$(export WL_GATES=1; run_scn "$tmp/outg" "$tmp/repog/tool/linux/wl_scenario.sh")"
+t gates_handover_reached test "${lastg#SCENARIO: OK}" != "$lastg"
+t gates_handover_has_every_media_function test "$(tr '\n' ' ' <"$tmp/outg/gates_fns" 2>/dev/null)" = "send_a media_recv_steps media_send_steps media_send_large_steps media_offline_steps "
 clean_run
 
 fin

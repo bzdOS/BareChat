@@ -7,6 +7,7 @@
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -255,10 +256,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final msgs = tester
-          .widgetList<Tooltip>(find.byType(Tooltip))
-          .map((t) => t.message ?? '')
-          .toList();
+      final msgs = [
+        ...tester
+            .widgetList<Tooltip>(find.byType(Tooltip))
+            .map((t) => t.message ?? ''),
+        ...tester
+            .widgetList<BCHoverTip>(find.byType(BCHoverTip))
+            .map((t) => t.message),
+      ];
       expect(
         msgs.any((m) => m.startsWith('Тип файла: ')),
         isTrue,

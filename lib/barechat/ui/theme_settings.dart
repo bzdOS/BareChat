@@ -8,6 +8,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/theme_file_codec.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -528,7 +529,8 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Tooltip(
+          child: BCHoverTip(
+            semanticsTooltip: true,
             message: l10n.bubbleStyleTooltip,
             child: Text(
               l10n.bubbleStyleLabel,
@@ -1059,7 +1061,8 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 children: [
                   SizedBox(
                     width: 140,
-                    child: Tooltip(
+                    child: BCHoverTip(
+                      semanticsTooltip: true,
                       message: l10n.messageFontSize,
                       child: BCSlider(
                         value: _fontSize.clamp(11, 22),
@@ -1156,7 +1159,8 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                     label: Text(l10n.exportThemeToFile),
                   ),
                 ),
-                Tooltip(
+                BCHoverTip(
+                  semanticsTooltip: true,
                   message: l10n.loadThemeFromJsonTooltip,
                   child: OutlinedButton.icon(
                     onPressed: _importThemeBusy ? null : _importTheme,

@@ -766,3 +766,30 @@ mod e2ee_no_olm_withheld {
         }
     }
 }
+
+#[cfg(test)]
+mod room_key_share_line_tests {
+    use super::*;
+
+    #[test]
+    fn no_members_gives_empty_post() {
+        assert_eq!(room_key_share_line(0, &[]), "room_key_share: devices_pre=0 members=0 post=[]");
+    }
+
+    #[test]
+    fn two_members_exact_line() {
+        assert_eq!(
+            room_key_share_line(3, &[(1, 0, 0), (0, 2, 1)]),
+            "room_key_share: devices_pre=3 members=2 post=[S1/W0/N0,S0/W2/N1]"
+        );
+    }
+
+    // The signature takes only usize counts, so a user id cannot be passed
+    // (it would not compile); the output after the prefix has no id chars.
+    #[test]
+    fn line_has_no_identifier_characters() {
+        let line = room_key_share_line(7, &[(1, 2, 3), (4, 5, 6)]);
+        let rest = line.strip_prefix("room_key_share:").unwrap();
+        assert!(!rest.contains('@') && !rest.contains('!') && !rest.contains(':'), "{line}");
+    }
+}

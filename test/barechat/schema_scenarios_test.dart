@@ -24,6 +24,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -753,6 +754,12 @@ void _expectMedia(WidgetTester tester, Step s, Map<String, String> english) {
   final sha = parts.length > 1 ? parts[1] : null;
   final bubbles = _find(s, s.sid!);
   Finder inBubble(Finder f) => find.descendant(of: bubbles, matching: f);
+  // A Material Tooltip or the semantics-safe BCHoverTip carrying [message].
+  Finder tipOf(String message) => find.byWidgetPredicate(
+    (w) =>
+        (w is Tooltip && w.message == message) ||
+        (w is BCHoverTip && w.message == message),
+  );
   void pictureIs() {
     final imgs = inBubble(find.byType(Image));
     expect(imgs, findsOneWidget, reason: '$kind: one picture in the bubble');
@@ -766,16 +773,16 @@ void _expectMedia(WidgetTester tester, Step s, Map<String, String> english) {
   switch (kind) {
     case 'image':
       pictureIs();
-      expect(inBubble(find.byTooltip(english['chatViewStickerTapToViewTooltip']!)), findsNothing);
+      expect(inBubble(tipOf(english['chatViewStickerTapToViewTooltip']!)), findsNothing);
     case 'sticker':
       pictureIs();
-      expect(inBubble(find.byTooltip(english['chatViewStickerTapToViewTooltip']!)), findsOneWidget);
+      expect(inBubble(tipOf(english['chatViewStickerTapToViewTooltip']!)), findsOneWidget);
     case 'video':
       pictureIs();
       expect(inBubble(find.byIcon(Icons.play_circle_fill)), findsOneWidget);
     case 'file':
       expect(inBubble(find.byIcon(Icons.insert_drive_file)), findsOneWidget);
-      expect(inBubble(find.byTooltip(english['openFile']!)), findsWidgets);
+      expect(inBubble(tipOf(english['openFile']!)), findsWidgets);
     case 'audio':
       expect(inBubble(find.byIcon(Icons.mic)), findsOneWidget);
       expect(inBubble(find.byTooltip(english['voiceMessage']!)), findsWidgets);

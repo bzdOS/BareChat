@@ -17,6 +17,7 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/app_settings_page.dart';
+import 'package:barechat/barechat/ui/utils.dart' show BCSlider;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,7 +86,7 @@ void main() {
       expect(AppState().doubleOf(SettingKeys.chatAvatarSize), 16.0);
 
       // The slider is present.
-      final sliderFinder = find.byType(Slider);
+      final sliderFinder = find.byType(BCSlider);
       expect(sliderFinder, findsWidgets);
 
       // Change via AppState directly (slider thumb-tap is unreliable in tests).

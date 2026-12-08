@@ -1714,19 +1714,33 @@ String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
 Widget withSemanticsId(String id, Widget child) =>
     MergeSemantics(child: Semantics(identifier: id, child: child));
 
-/// purpose: A Material [Slider] that is first built one frame after its
-///   parent. A Slider keeps an always-shown OverlayPortal (its value
-///   indicator) in the Navigator's Overlay, and that overlay child's semantics
-///   node is grafted under the Slider's own node. In the first frame of a
-///   pushed page the page content is not yet in the semantics tree, while the
-///   overlay child is: the update then carries the overlay node with no parent
-///   listing it, the desktop accessibility tree rejects it ("will not be in
-///   the tree and is not the new root") and every later update with it (the
-///   UIA tree collapses on Windows). Mounted after the first frame, the
-///   Slider and its page content arrive in the same update. Measured with
-///   the AxTreeModel (test/barechat/tooltip_hover_semantics_sweep_test.dart).
-/// input: same arguments as the [Slider] the page used before.
-/// output: Widget — an empty box for the first frame, then the [Slider].
+/// purpose: The app's slider, drawn and handled here instead of by Material's
+///   [Slider], because a Material Slider keeps an always-shown OverlayPortal
+///   (its value indicator) in the Navigator's Overlay and that overlay child's
+///   semantics node is grafted under the Slider's own node. Two measured
+///   breakages of the desktop accessibility tree (the UIA tree collapses on
+///   Windows and stays so until restart): (1) in the first frame of a pushed
+///   page the update carries the overlay node while the page content is not
+///   yet in it ("will not be in the tree and is not the new root"); (2) in
+///   scrollable content (a video bubble's volume control) the Slider's node is
+///   dropped when it leaves the scroll clip and re-added later, but the
+///   overlay child stays attached, is not resent, and the engine destroyed it
+///   with the Slider's node (LEFT_PENDING / R1 "child is neither in the update
+///   nor in the tree"). A Slider inside an Overlay of its own was measured too
+///   and breaks the tree differently (the route node gets wrapped when a
+///   tooltip shows), so no OverlayPortal is used at all. The slider is one
+///   semantics node with the slider flag, the value as a percentage and
+///   onIncrease/onDecrease; tap, horizontal drag and the arrow/Home/End keys
+///   change the value; while dragging the [label] is drawn above the thumb (in
+///   the widget's own paint, not an overlay). Measured with the AxTreeModel
+///   (test/barechat/slider_overlay_scroll_semantics_test.dart and
+///   test/barechat/tooltip_hover_semantics_sweep_test.dart).
+/// input: value in [min, max]; onChanged (null disables); min, max; divisions
+///   (snap to that many steps); label (shown while dragging); activeColor,
+///   inactiveColor; track height and thumb/overlay radius come from the
+///   ambient [SliderTheme] (round shapes only), as the Material Slider did.
+/// output: Widget — as wide as the constraints (144 when unbounded), 48 high
+///   unless the parent is tighter.
 class BCSlider extends StatefulWidget {
   const BCSlider({
     super.key,
@@ -1754,30 +1768,344 @@ class BCSlider extends StatefulWidget {
 }
 
 class _BCSliderState extends State<BCSlider> {
-  bool _mounted = false;
+  bool _dragging = false;
+  bool _hovering = false;
+  bool _focused = false;
+
+  bool get _enabled => widget.onChanged != null;
+
+  double get _span => widget.max - widget.min;
+
+  double get _fraction =>
+      _span <= 0 ? 0.0 : ((widget.value - widget.min) / _span).clamp(0.0, 1.0);
+
+  double get _step => widget.divisions != null && widget.divisions! > 0
+      ? _span / widget.divisions!
+      : _span / 20;
+
+  double _snap(double v) {
+    var r = v.clamp(widget.min, widget.max);
+    final d = widget.divisions;
+    if (d != null && d > 0 && _span > 0) {
+      r = widget.min + (((r - widget.min) / _span * d).round() / d) * _span;
+    }
+    return r;
+  }
+
+  void _set(double v) {
+    final next = _snap(v);
+    if (_enabled && next != widget.value) widget.onChanged!(next);
+  }
+
+  void _setFromDx(double dx, double inset, double width) {
+    final track = width - 2 * inset;
+    if (track <= 0) return;
+    _set(widget.min + ((dx - inset) / track).clamp(0.0, 1.0) * _span);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (!_enabled || event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.arrowUp) {
+      _set(widget.value + _step);
+    } else if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowDown) {
+      _set(widget.value - _step);
+    } else if (key == LogicalKeyboardKey.home) {
+      _set(widget.min);
+    } else if (key == LogicalKeyboardKey.end) {
+      _set(widget.max);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  String _percent(double v) =>
+      '${(_span <= 0 ? 0.0 : ((v - widget.min) / _span * 100)).round()}%';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SliderTheme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final thumb = theme.thumbShape;
+    final overlay = theme.overlayShape;
+    final thumbRadius =
+        thumb is RoundSliderThumbShape ? thumb.enabledThumbRadius : 10.0;
+    final overlayRadius =
+        overlay is RoundSliderOverlayShape ? overlay.overlayRadius : 24.0;
+    final inset = thumbRadius > overlayRadius ? thumbRadius : overlayRadius;
+    final active = _enabled
+        ? (widget.activeColor ?? theme.activeTrackColor ?? scheme.primary)
+        : scheme.onSurface.withValues(alpha: 0.38);
+    final inactive = _enabled
+        ? (widget.inactiveColor ??
+              theme.inactiveTrackColor ??
+              scheme.primary.withValues(alpha: 0.24))
+        : scheme.onSurface.withValues(alpha: 0.12);
+    final highlighted = _enabled && (_dragging || _hovering || _focused);
+    final label = widget.label;
+    final textStyle = (Theme.of(context).textTheme.bodyMedium ??
+            const TextStyle())
+        .copyWith(color: scheme.onPrimary, fontSize: 12);
+    final divisions = widget.divisions;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth ? constraints.maxWidth : 144.0;
+        return Semantics(
+          container: true,
+          slider: true,
+          enabled: _enabled,
+          focusable: _enabled,
+          focused: _focused,
+          value: _percent(widget.value),
+          increasedValue:
+              _percent(_snap(widget.value + _step).clamp(widget.min, widget.max)),
+          decreasedValue:
+              _percent(_snap(widget.value - _step).clamp(widget.min, widget.max)),
+          onIncrease: _enabled ? () => _set(widget.value + _step) : null,
+          onDecrease: _enabled ? () => _set(widget.value - _step) : null,
+          child: ExcludeSemantics(
+            child: Focus(
+              canRequestFocus: _enabled,
+              onFocusChange: (f) => setState(() => _focused = f),
+              onKeyEvent: _onKey,
+              child: MouseRegion(
+                cursor: _enabled
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                onEnter: (_) => setState(() => _hovering = true),
+                onExit: (_) => setState(() => _hovering = false),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: _enabled
+                      ? (d) => _setFromDx(d.localPosition.dx, inset, width)
+                      : null,
+                  onHorizontalDragStart: _enabled
+                      ? (d) {
+                          setState(() => _dragging = true);
+                          _setFromDx(d.localPosition.dx, inset, width);
+                        }
+                      : null,
+                  onHorizontalDragUpdate: _enabled
+                      ? (d) => _setFromDx(d.localPosition.dx, inset, width)
+                      : null,
+                  onHorizontalDragEnd: _enabled
+                      ? (_) => setState(() => _dragging = false)
+                      : null,
+                  onHorizontalDragCancel: () {
+                    if (_dragging) setState(() => _dragging = false);
+                  },
+                  child: CustomPaint(
+                    size: Size(width, 48),
+                    painter: _BCSliderPainter(
+                      fraction: _fraction,
+                      inset: inset,
+                      trackHeight: theme.trackHeight ?? 4.0,
+                      thumbRadius: thumbRadius,
+                      overlayRadius: overlayRadius,
+                      active: active,
+                      inactive: inactive,
+                      highlighted: highlighted,
+                      divisions: divisions,
+                      label: _dragging && label != null ? label : null,
+                      labelColor: scheme.primary,
+                      labelStyle: textStyle,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BCSliderPainter extends CustomPainter {
+  _BCSliderPainter({
+    required this.fraction,
+    required this.inset,
+    required this.trackHeight,
+    required this.thumbRadius,
+    required this.overlayRadius,
+    required this.active,
+    required this.inactive,
+    required this.highlighted,
+    required this.divisions,
+    required this.label,
+    required this.labelColor,
+    required this.labelStyle,
+  });
+
+  final double fraction;
+  final double inset;
+  final double trackHeight;
+  final double thumbRadius;
+  final double overlayRadius;
+  final Color active;
+  final Color inactive;
+  final bool highlighted;
+  final int? divisions;
+  final String? label;
+  final Color labelColor;
+  final TextStyle labelStyle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    final left = inset;
+    final right = size.width - inset;
+    final x = left + (right - left) * fraction;
+    final radius = Radius.circular(trackHeight / 2);
+    canvas.drawRRect(
+      RRect.fromLTRBR(left, cy - trackHeight / 2, right, cy + trackHeight / 2,
+          radius),
+      Paint()..color = inactive,
+    );
+    canvas.drawRRect(
+      RRect.fromLTRBR(left, cy - trackHeight / 2, x, cy + trackHeight / 2,
+          radius),
+      Paint()..color = active,
+    );
+    final d = divisions;
+    if (d != null && d > 0 && d <= 100) {
+      for (var i = 0; i <= d; i++) {
+        final tx = left + (right - left) * i / d;
+        canvas.drawCircle(
+          Offset(tx, cy),
+          trackHeight / 4,
+          Paint()..color = tx <= x ? inactive : active,
+        );
+      }
+    }
+    if (highlighted) {
+      canvas.drawCircle(
+        Offset(x, cy),
+        overlayRadius,
+        Paint()..color = active.withValues(alpha: 0.12),
+      );
+    }
+    canvas.drawCircle(Offset(x, cy), thumbRadius, Paint()..color = active);
+    final text = label;
+    if (text != null) {
+      final tp = TextPainter(
+        text: TextSpan(text: text, style: labelStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final w = tp.width + 16;
+      final h = tp.height + 8;
+      final top = cy - thumbRadius - 6 - h;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x - w / 2, top, w, h),
+          const Radius.circular(8),
+        ),
+        Paint()..color = labelColor,
+      );
+      tp.paint(canvas, Offset(x - tp.width / 2, top + 4));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BCSliderPainter old) =>
+      fraction != old.fraction ||
+      inset != old.inset ||
+      trackHeight != old.trackHeight ||
+      thumbRadius != old.thumbRadius ||
+      overlayRadius != old.overlayRadius ||
+      active != old.active ||
+      inactive != old.inactive ||
+      highlighted != old.highlighted ||
+      divisions != old.divisions ||
+      label != old.label ||
+      labelColor != old.labelColor;
+}
+
+/// purpose: Keep the Navigator Overlay's semantics shape constant while a
+///   tooltip comes and goes. Without any always-shown overlay child, hovering
+///   a Tooltip on a route pushed by go_router makes the Overlay wrap the route's
+///   root node in a new node and the next update unwraps it again, re-parenting
+///   the route root without sending the old parent (AxTreeModel R2/R4 in
+///   test/barechat/tooltip_hover_semantics_sweep_test.dart, "push: chat header
+///   -> room settings"). The Material Slider kept such a child by accident; the
+///   own slider (BCSlider) no longer does, so this puts one back at a stable,
+///   non-scrollable place (a route's shell, never inside scrollable content,
+///   where an always-shown overlay child was the UIA-collapse defect itself).
+/// input: child: Widget — the route content.
+/// output: Widget — [child] next to a 1x1 leaf holding an always-shown, empty
+///   OverlayPortal (added one frame after mount, never around [child]).
+class BCOverlayAnchor extends StatefulWidget {
+  const BCOverlayAnchor({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<BCOverlayAnchor> createState() => _BCOverlayAnchorState();
+}
+
+class _BCOverlayAnchorState extends State<BCOverlayAnchor> {
+  /// False in the frame that mounts the anchor: an overlay child shown in the
+  /// frame that creates its route is sent before the route's own nodes and is
+  /// left without a parent (AxTreeModel REACH, then R1 on every update).
+  bool _armed = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _mounted = true);
+      if (mounted) setState(() => _armed = true);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_mounted) return const SizedBox.shrink();
-    return Slider(
-      value: widget.value,
-      onChanged: widget.onChanged,
-      min: widget.min,
-      max: widget.max,
-      divisions: widget.divisions,
-      label: widget.label,
-      activeColor: widget.activeColor,
-      inactiveColor: widget.inactiveColor,
+    // The portal sits in a leaf of its own next to [child], never around it:
+    // an OverlayPortal flags its child as a traversal parent, and around the
+    // whole route that flag would merge into the same node as the flag of
+    // every Tooltip below it, of which only the first survives (see
+    // withTooltipBoundary).
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        if (_armed) const _BCOverlayAnchorLeaf(),
+      ],
     );
   }
+}
+
+class _BCOverlayAnchorLeaf extends StatefulWidget {
+  const _BCOverlayAnchorLeaf();
+
+  @override
+  State<_BCOverlayAnchorLeaf> createState() => _BCOverlayAnchorLeafState();
+}
+
+class _BCOverlayAnchorLeafState extends State<_BCOverlayAnchorLeaf> {
+  final OverlayPortalController _controller = OverlayPortalController(
+    debugLabel: 'BCOverlayAnchor',
+  )..show();
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: 0,
+    top: 0,
+    width: 1,
+    height: 1,
+    child: Semantics(
+      container: true,
+      child: OverlayPortal(
+        controller: _controller,
+        overlayChildBuilder: (context) =>
+            Semantics(container: true, child: const SizedBox.shrink()),
+        child: const SizedBox.shrink(),
+      ),
+    ),
+  );
 }
 
 /// purpose: Give a Tooltip (or an IconButton with `tooltip:`) its own

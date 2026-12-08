@@ -385,12 +385,12 @@
     <user_summary>An open chat stays smooth because it no longer re-scans read receipts on every sync tick.</user_summary>
   </open_chat_asks_read_up_to_only_when_room_changed_req>
   <agent_uses_several_llm_providers_req ID="REQ-MISC-035" ISSUES="0" OPEN="0">
-    <actor>User of the in-app AI agent who has an API key for OpenRouter, OpenCode Zen, Command Code, Z.ai or another OpenAI-compatible service</actor>
+    <actor>User of the in-app AI agent who has an API key for OpenRouter, OpenCode Zen, OpenCode Go, Command Code, Z.ai or another OpenAI-compatible service</actor>
     <action>Picks a provider in the agent settings, saves that provider's key and chats with the agent, including tool use</action>
-    <goal>The agent works with Anthropic (unchanged) and with OpenRouter, OpenCode Zen, Command Code, Z.ai, Z.ai Coding Plan and a custom https OpenAI-compatible base URL; each provider has its own saved key (the Anthropic key keeps its old storage slot so existing users keep it); tool calls go through OpenAI function calling and outward tools still need the user's confirmation; no error text ever contains the key or a response body</goal>
+    <goal>The agent works with Anthropic (unchanged) and with OpenRouter, OpenCode Zen, OpenCode Go (its own endpoint, with a per-conversation x-opencode-session header and a BareChat User-Agent; HTTP 403 shows a distinct subscription-required error), Command Code, Z.ai, Z.ai Coding Plan and a custom https OpenAI-compatible base URL; each provider has its own saved key (the Anthropic key keeps its old storage slot so existing users keep it); tool calls go through OpenAI function calling and outward tools still need the user's confirmation; no error text ever contains the key or a response body</goal>
     <verify>Covered by test/barechat/agent_provider_test.dart with a fake http client: each preset posts to its exact {base}/chat/completions with a Bearer header and the chosen model; a tool_calls reply runs the tool and sends role=tool with the same tool_call_id; a declined outward tool sends 'declined by user'; 401 is badKey, non-JSON is emptyReply, endless tool calls end in toolLoopCap; per-provider keys are independent and the Anthropic key still reads from agent_api_key_v1. The Anthropic path is covered unchanged by test/barechat/agent_client_test.dart.</verify>
     <issues>BareChat</issues>
-    <user_summary>Use the AI agent with OpenRouter, OpenCode Zen, Command Code, Z.ai or your own OpenAI-compatible service, with a separate key for each.</user_summary>
+    <user_summary>Use the AI agent with OpenRouter, OpenCode Zen, OpenCode Go, Command Code, Z.ai or your own OpenAI-compatible service, with a separate key for each.</user_summary>
   </agent_uses_several_llm_providers_req>
   <agent_model_choice_persisted_req ID="REQ-MISC-036" ISSUES="0" OPEN="0">
     <actor>User of the in-app AI agent</actor>
@@ -408,4 +408,20 @@
     <issues>BareChat</issues>
     <user_summary>The AI agent can look at your hub tasks and queues and, after you confirm, add a task or message a role queue.</user_summary>
   </agent_knows_the_hub_through_hubd_mcp_req>
+  <agent_chat_remembers_provider_and_model_req ID="REQ-MISC-038" ISSUES="0" OPEN="0">
+    <actor>User of the in-app AI agent</actor>
+    <action>Taps the provider and model shown in the agent chat header and picks another provider (any of the presets; one without a saved key is shown marked "no key" and can still be chosen) and a model, or types a model name</action>
+    <goal>The choice is saved for that conversation (agent_selection_v1.&lt;session id&gt;) and is still shown after the app restarts; another conversation (another session id) has its own choice; a chat with no choice of its own starts from the saved default (agent_provider_v1, agent_model_v1) so choices made before per-chat selection are kept; the settings page keeps the keys and sets the default for new chats; when the model list cannot be loaded or no key is saved the menu still opens with manual entry and says why; a refused write of the choice is shown as an error line</goal>
+    <verify>Covered by test/barechat/agent_persistence_test.dart: header switches provider and model, the new choice shows, a recreated widget on the same SharedPreferences shows it again, a conversation with another session id shows its own, a legacy global choice is the default of a chat without one, no key and failed model list both open the menu with manual entry and the reason text, a refused write shows the error.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Choose the AI provider and model right in the chat; each chat remembers its own choice.</user_summary>
+  </agent_chat_remembers_provider_and_model_req>
+  <agent_key_save_failure_is_visible_req ID="REQ-MISC-039" ISSUES="0" OPEN="0">
+    <actor>User of the in-app AI agent</actor>
+    <action>Saves or removes an API key or the provider and model choice on a device whose secure storage or preferences refuse the write or silently keep nothing</action>
+    <goal>The key is read back after writing and compared with what was written; on a mismatch or a thrown error the user sees a clear error line (never the key itself), the key is not shown as saved and the typed text stays for a retry; the same holds for removing a key and for saving the provider, model or effort choice</goal>
+    <verify>Covered by test/barechat/agent_persistence_test.dart: a secure-storage fake whose write throws and one whose write stores nothing each give saveKey false and an error on the settings page with no masked key and no key text on screen; an ordinary write shows no error and the key reads back; falsified by making saveKey return true unconditionally (3 tests fail).</verify>
+    <issues>BareChat</issues>
+    <user_summary>If the key cannot be saved you are told, instead of it silently vanishing.</user_summary>
+  </agent_key_save_failure_is_visible_req>
 </other_area>

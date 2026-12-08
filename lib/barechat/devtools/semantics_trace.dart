@@ -24,6 +24,12 @@
 //       children or -> fl=<flags> ac=<actions int> r=<l>,<t>,<r>,<b>
 //       id=<identifier or -> lb=<label length> tt=<tooltip length>
 //     V <seq> <code> <detail to end of line>
+//     P <ms> <down|up|cancel> <x>,<y> k=<device kind> b=<buttons int>
+//       hit=<identifier or -> (one per pointer down/up/cancel reaching the
+//       app, written on its own and flushed without waiting for a semantics
+//       update; x,y are global logical, one decimal; hit= is only set on
+//       down: the identifier of the innermost semantics node holding the
+//       point, never any label or other text; no P lines after the cap)
 //   <seq> counts batches from 1 per SEMTRACE header; <ms> is milliseconds
 //   since the trace started; r= uses one decimal. A U line is followed by
 //   exactly n N lines, then the V lines of that batch (if any).
@@ -53,6 +59,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
@@ -159,6 +167,7 @@ class _Session {
     final s = _Session._(null, Stopwatch()..start(), 0, out);
     s._write('SEMTRACE v1 start pid=$pid\n');
     s._pump();
+    s._addRoute();
     return s;
   }
 
@@ -229,6 +238,7 @@ class _Session {
       });
       s._write('SEMTRACE v1 start pid=$pid\n');
       s._pump();
+      s._addRoute();
       return s;
     } catch (_) {
       return null;
@@ -245,7 +255,87 @@ class _Session {
     }
   }
 
+  bool _routed = false;
+
+  void _addRoute() {
+    try {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+      _routed = true;
+    } catch (_) {}
+  }
+
+  void _onPointer(PointerEvent e) {
+    if (_dead || _capped) return;
+    final String kind;
+    if (e is PointerDownEvent) {
+      kind = 'down';
+    } else if (e is PointerUpEvent) {
+      kind = 'up';
+    } else if (e is PointerCancelEvent) {
+      kind = 'cancel';
+    } else {
+      return;
+    }
+    try {
+      var hit = '-';
+      if (kind == 'down') hit = _hitIdentifier(e.position);
+      String f(double d) => d.toStringAsFixed(1);
+      _write(
+        'P ${_ms.elapsedMilliseconds} $kind '
+        '${f(e.position.dx)},${f(e.position.dy)} k=${e.kind.name} '
+        'b=${e.buttons} hit=$hit\n',
+      );
+      if (_bytes > SemanticsTrace.capBytes) {
+        _capped = true;
+        _write('SEMTRACE cap bytes=$_bytes\n');
+      }
+      _pump();
+    } catch (_) {}
+  }
+
+  /// Identifier of the innermost node with one that holds [p] (logical,
+  /// global); '-' when none.
+  static String _hitIdentifier(Offset p) {
+    try {
+      final view = RendererBinding.instance.renderViews.first;
+      final root = view.owner?.semanticsOwner?.rootSemanticsNode;
+      if (root == null) return '-';
+      String walk(SemanticsNode node, Offset local, bool isRoot) {
+        if (!isRoot && !node.rect.contains(local)) return '';
+        final kids = <SemanticsNode>[];
+        node.visitChildren((c) {
+          kids.add(c);
+          return true;
+        });
+        for (final c in kids.reversed) {
+          final m = c.transform;
+          Offset q = local;
+          if (m != null) {
+            final inv = Matrix4.tryInvert(m);
+            if (inv == null) continue;
+            q = MatrixUtils.transformPoint(inv, local);
+          }
+          final r = walk(c, q, false);
+          if (r.isNotEmpty) return r;
+        }
+        return node.identifier;
+      }
+
+      // The root is in device pixels; its first child carries the scale.
+      final id = walk(root, p * view.flutterView.devicePixelRatio, true);
+      return _identifier(id);
+    } catch (_) {
+      return '-';
+    }
+  }
+
   Future<void> close() async {
+    if (_routed) {
+      _routed = false;
+      try {
+        GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+      } catch (_) {}
+    }
     await flush();
     try {
       await _sink?.close();

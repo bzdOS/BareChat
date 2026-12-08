@@ -536,7 +536,47 @@ Set<String> spaceChildRoomIds(List<BCRoom> allRooms) {
 /// top of the (now real) archived-only list, without a separate
 /// auto-unarchive rule (see REQ-ROOM-030's audit evidence for the reasoning
 /// — the same "sort, don't relabel" approach `m.lowpriority` already uses).
+///
+/// REQ-FIND-009: with [inactiveDays] > 0 a room that has had no activity for
+/// longer than that many days also counts as archived (see
+/// [isEffectivelyArchived]); a local view rule, nothing is sent to the server.
 List<BCRoom> filterByArchived(
   List<BCRoom> rooms, {
   required bool showArchived,
-}) => rooms.where((r) => r.isArchived == showArchived).toList();
+  int inactiveDays = 0,
+  DateTime? now,
+}) {
+  final at = now ?? DateTime.now();
+  return rooms
+      .where(
+        (r) =>
+            isEffectivelyArchived(r, inactiveDays: inactiveDays, now: at) ==
+            showArchived,
+      )
+      .toList();
+}
+
+/// REQ-FIND-009: a room is archived when the user tagged it so, or when
+/// [inactiveDays] > 0 and its last activity ([BCRoom.sortTime], ms since
+/// epoch) is older than that many days. Never auto-archived: invites, rooms
+/// with unread notifications or highlights, favourites, and rooms whose
+/// activity time is unknown (0). A new event moves the time inside the window
+/// and so brings the room back by itself.
+bool isEffectivelyArchived(
+  BCRoom r, {
+  required int inactiveDays,
+  required DateTime now,
+}) {
+  if (r.isArchived) return true;
+  if (inactiveDays <= 0) return false;
+  if (r.membership == BCMembership.invite ||
+      r.isFavourite ||
+      r.notificationCount > 0 ||
+      r.highlightCount > 0) {
+    return false;
+  }
+  final t = r.sortTime;
+  if (t <= 0) return false;
+  final cutoff = now.subtract(Duration(days: inactiveDays));
+  return t < cutoff.millisecondsSinceEpoch;
+}

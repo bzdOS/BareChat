@@ -256,10 +256,10 @@ def test_ms_goes_to_the_log_and_to_the_trailing_column_of_steps_tsv(
     os.makedirs(sc.out, exist_ok=True)
     rows = [r.split("\t") for r in
             open(sc.write_table()).read().splitlines()]
-    assert rows == [["step", "result", "frame", "ms"],
-                    ["restart", "OK", "f1", "1500"],
-                    ["restart_history", "OK", "f2", "2500"],
-                    ["other", "OK", "f3", ""]]
+    assert rows == [["step", "result", "frame", "ms", "reason"],
+                    ["restart", "OK", "f1", "1500", "-"],
+                    ["restart_history", "OK", "f2", "2500", "-"],
+                    ["other", "OK", "f3", "", "-"]]
 
 
 def test_a_second_restart_does_not_rewrite_the_recorded_restart_ms(
@@ -270,7 +270,7 @@ def test_a_second_restart_does_not_rewrite_the_recorded_restart_ms(
     clk.t += 10
     sc.restart()                  # the re-check of the withdraw step
     os.makedirs(sc.out, exist_ok=True)
-    assert open(sc.write_table()).read().splitlines()[1].endswith("\t1500")
+    assert open(sc.write_table()).read().splitlines()[1].split("\t")[3] == "1500"
 
 
 def test_no_threshold_on_the_ms(tmp_path, monkeypatch):

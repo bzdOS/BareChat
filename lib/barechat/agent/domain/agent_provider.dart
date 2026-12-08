@@ -39,6 +39,14 @@ enum AgentProvider {
     null,
     true,
   ),
+  openCodeGo(
+    'opencode_go',
+    'OpenCode Go',
+    AgentWire.openaiChat,
+    'https://opencode.ai/inference/go/openai/v1',
+    null,
+    true,
+  ),
   commandcode(
     'commandcode',
     'Command Code',
@@ -181,6 +189,7 @@ Map<String, dynamic> effortFields(AgentProvider provider, AgentEffort effort) {
         'thinking': {'type': effort == AgentEffort.low ? 'disabled' : 'enabled'},
       };
     case AgentProvider.opencode:
+    case AgentProvider.openCodeGo:
     case AgentProvider.commandcode:
     case AgentProvider.custom:
       return {'reasoning_effort': three};

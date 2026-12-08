@@ -51,6 +51,11 @@
 #        push_build.sh --publish-dry-run print what the publish step would put out or queue
 #                                        (see PB_PUBLISH_ROOT); writes nothing; needs PB_CANON PB_STATE
 #                                        PB_SLOTS (3) parallel runs; PB_POLL_SEC (15) tip poll; PB_RETRY_SEC (60)
+#                                        PB_STAND_WATCH_SEC (30) stand probe period inside a run; PB_STAND_WATCH_CMD (test seam,
+#                                        prints "<code> <time>"); PB_STAND_WINDOW_SEC (300) / PB_STAND_DOWN_SHARE (0.5): stand down
+#                                        when a window of that many seconds of samples is at least that share non-200;
+#                                        PB_STAND_RERUN_MAX (3) runs of one tip that stand-down FAIL rows allow;
+#                                        PB_STAND_UP_SEC (300) the stand answers 200 that long before such a re-run starts
 #        push_build.sh --full-rerun   (one tick for the master tip even with a verdict, build reuse off, no publish/branches/keep-one)
 #        push_build.sh --phase-build <sha> <branch> <dir>   (internal, run inside the slot)
 # Environment. Nothing local is built in: a missing required variable is a refusal.
@@ -223,9 +228,21 @@ already_done() {
   awk -F'\t' -v s="$1" -v b="$2" -v e="$(enabled_set)" '
     $2==s && $3==b && $4!="YELLOW" {
       p = $10; sub(/^platforms=/, "", p); if (p == "") p = "android"
+      if ($4 == "FAIL" && index($7, "stand=down:") && p == e) { sd++; next }   # environment red: re-run, see STAND_RERUN
       if ($4 == "BASELINE" || p == e) f = 1
     }
-    END {exit f?0:1}' "$JOURNAL"
+    END {if (sd >= mx) f = 1; exit f?0:1}' mx="${PB_STAND_RERUN_MAX:-3}" "$JOURNAL"
+}
+
+# Number of FAIL rows of (sha $1, branch $2) for the current platform set whose note says the stand was down.
+stand_down_rows() {
+  [ -f "$JOURNAL" ] || { echo 0; return 0; }
+  awk -F'\t' -v s="$1" -v b="$2" -v e="$(enabled_set)" '
+    $2==s && $3==b && $4=="FAIL" && index($7, "stand=down:") {
+      p = $10; sub(/^platforms=/, "", p); if (p == "") p = "android"
+      if (p == e) n++
+    }
+    END {print n + 0}' "$JOURNAL"
 }
 
 # rc 0 when memory is enough for a heavy step; prints the reason otherwise.
@@ -1131,9 +1148,11 @@ reuse_sha() { # platform sha lastdir (lastdir is no longer used: the build's own
   [ "${PB_REUSE_BUILD:-1}" = 1 ] || return 1
   b="$(cat "$STATE/built.$p" 2>/dev/null)"; [ -n "$b" ] || return 1
   git --git-dir="$CANON_GIT" merge-base --is-ancestor "$b" "$sha" 2>/dev/null || return 1
-  files="$( { git --git-dir="$CANON_GIT" diff --name-only "$b" "$sha"; git --git-dir="$CANON_GIT" log -m --name-only --format= "$b..$sha"; } 2>/dev/null)" || return 1
-  [ -n "$files" ] || return 1
-  ! printf '%s\n' "$files" | grep -qv '^tool/' || return 1
+  if [ "$b" != "$sha" ]; then   # the same sha (a stand-down re-run) is reusable as it is; a new sha needs a tool/-only diff
+    files="$( { git --git-dir="$CANON_GIT" diff --name-only "$b" "$sha"; git --git-dir="$CANON_GIT" log -m --name-only --format= "$b..$sha"; } 2>/dev/null)" || return 1
+    [ -n "$files" ] || return 1
+    ! printf '%s\n' "$files" | grep -qv '^tool/' || return 1
+  fi
   case "$p" in
     android) [ -n "$(reuse_dir "$b")" ] || return 1 ;;
     # the bundle lives in the tree of the slot that built it: another slot's tree has another one
@@ -1141,6 +1160,77 @@ reuse_sha() { # platform sha lastdir (lastdir is no longer used: the build's own
            [ -d "${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" ] || return 1 ;;
   esac
   printf '%s' "$b"
+}
+
+# START_STAND_RERUN
+# purpose: A run whose verdict is red only because the test stand (Matrix homeserver) died in the
+#   middle of it is measured again when the stand answers, without a new commit.
+# intent: stand_watch_start/stop run one probe every PB_STAND_WATCH_SEC into "$dir/stand-watch.tsv"
+#   (time, http code, seconds) while a run is going. stand_down_span prints "<t1>..<t2>" when some
+#   window of ceil(PB_STAND_WINDOW_SEC / PB_STAND_WATCH_SEC) consecutive samples (the whole file when
+#   it is shorter) has a share of codes other than 200 of at least PB_STAND_DOWN_SHARE: a stand
+#   restart of a few bad samples inside a mostly green window is not a stand down. A FAIL run
+#   in that state keeps the FAIL verdict but its journal note gets " stand=down:<t1>..<t2>";
+#   already_done does not count such a row while fewer than PB_STAND_RERUN_MAX of them exist, and
+#   dispatch() starts that tip again only after the stand has answered 200 for PB_STAND_UP_SEC
+#   without a bad probe in between ($STATE/stand-up-since holds the epoch of the first good probe
+#   of the current streak; it survives dispatcher restarts, a bad probe removes it). A stand that
+#   comes up for a minute and dies again (crash loop) must not eat the re-runs.
+# contract: Plain FAIL, OK, STAND-SLOW, BASELINE rows count as before; no probe address and no
+#   PB_STAND_WATCH_CMD means no watch and no file. The verdict3 file format is not changed.
+# context: Probe command: PB_STAND_WATCH_CMD (prints "<code> <time>") else curl to
+#   ${PB_WIN_HOMESERVER:-$PB_HOMESERVER}/_matrix/client/versions (PB_STAND_PROBE_TIMEOUT, default 6).
+# END_STAND_RERUN
+stand_probe_line() { # prints "<code> <time>"; bad output is code 000
+  local one="" code t
+  if [ -n "${PB_STAND_WATCH_CMD:-}" ]; then one="$($PB_STAND_WATCH_CMD 2>/dev/null)"
+  else
+    one="$(curl --noproxy '*' -sS -o /dev/null --max-time "${PB_STAND_PROBE_TIMEOUT:-6}" -w '%{http_code} %{time_total}' \
+      "${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}/_matrix/client/versions" 2>/dev/null)"
+  fi
+  code="${one%% *}"; t="${one#* }"
+  case "$code" in ''|*[!0-9]*) code=000; t=0 ;; esac
+  case "$t" in ''|*[!0-9.eE+-]*) t=0 ;; esac
+  printf '%s %s\n' "$code" "$t"
+}
+stand_probe_possible() { [ -n "${PB_STAND_WATCH_CMD:-}" ] || [ -n "${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" ]; }
+stand_probe_once() { local l; l="$(stand_probe_line)"; [ "${l%% *}" = 200 ]; }   # rc 0 = the stand answered 200
+STAND_WATCH_PID=""
+stand_watch_start() { # $1 = run directory
+  STAND_WATCH_PID=""
+  stand_probe_possible || return 0
+  (
+    local l
+    while :; do
+      l="$(stand_probe_line)"
+      printf '%s\t%s\t%s\n' "$(now)" "${l%% *}" "${l#* }" >> "$1/stand-watch.tsv"
+      sleep "${PB_STAND_WATCH_SEC:-30}" 9>&-
+    done
+  ) 9>&- &
+  STAND_WATCH_PID=$!
+}
+stand_watch_stop() {
+  [ -z "$STAND_WATCH_PID" ] || { kill "$STAND_WATCH_PID" 2>/dev/null; wait "$STAND_WATCH_PID" 2>/dev/null; }
+  STAND_WATCH_PID=""
+  return 0
+}
+stand_down_span() { # $1 = stand-watch.tsv; prints "<first bad>..<last bad>" of the first window that is down; rc 1 = none
+  [ -f "$1" ] || return 1
+  local r w
+  w=$(( (${PB_STAND_WINDOW_SEC:-300} + ${PB_STAND_WATCH_SEC:-30} - 1) / ${PB_STAND_WATCH_SEC:-30} ))
+  [ "$w" -ge 1 ] || w=1
+  r="$(awk -F'\t' -v w="$w" -v share="${PB_STAND_DOWN_SHARE:-0.5}" '
+    { t[NR] = $1; bad[NR] = ($2 != "200") }
+    END {
+      n = NR; if (w > n) w = n
+      for (s = 1; s + w - 1 <= n; s++) {
+        k = 0; f = 0; l = 0
+        for (i = s; i < s + w; i++) if (bad[i]) { k++; if (!f) f = i; l = i }
+        if (k > 0 && k >= share * w) { print t[f] ".." t[l]; exit }
+      }
+    }' "$1")"
+  [ -n "$r" ] || return 1
+  printf '%s\n' "$r"
 }
 
 # START_STAND_PROBE
@@ -1403,7 +1493,7 @@ windows_step() { # sha branch dir task
   if [ -z "$step" ]; then
     # the scenario on the release just built, as Android's phase_scenario does: one SCENARIO line decides
     ( cd "$WT" && STAND_HOMESERVER="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" STAND_ACCOUNTS_FILE="$STAND_ACCOUNTS_FILE" STAND_OUT="$wd/scn" \
-        STAND_LINUX_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-C:\bc-gb\build\windows\x64\runner\Release}" \
+        STAND_LINUX_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-E:\bc-gb\build\windows\x64\runner\Release}" \
         timeout 2400 ${PB_WIN_SCENARIO_CMD:-python3 tool/windows/stand_scenario.py} ) > "$wd/scenario.log" 2>&1; rc=$?
     sline="$(grep -E '^SCENARIO:' "$wd/scenario.log" | tail -1)"
     case "$sline" in
@@ -1565,6 +1655,7 @@ process() { # sha branch
     return 0
   fi
   mkdir -p "$run"
+  stand_watch_start "$run"
   t0=$SECONDS
   say "START $br ${sha:0:12} task=$task slot=$SLOT_NUM"; RAN_BRANCH=1
   # Android (build + scenario), Linux and Windows run side by side: the Android pipeline starts at
@@ -1579,7 +1670,7 @@ process() { # sha branch
   [ -z "${PB_PIPELINE_CMD:-}" ] || REUSE_android=""   # a stubbed pipeline builds nothing here
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
-  trap 'kill "$ppid" $lpid $wpid 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
+  trap 'kill "$ppid" $lpid $wpid $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
   while [ ! -e "$run/cores.done" ] && kill -0 "$ppid" 2>/dev/null; do sleep "${PB_POLL:-1}" 9>&-; done
   linux_step "$sha" "$br" "$run" "$task" "$dir" & lpid=$!
   windows_step "$sha" "$br" "$run" "$task" "$dir" & wpid=$!
@@ -1593,9 +1684,15 @@ process() { # sha branch
   local dl; dl="$(step_delays "$run")"
   # The platform stages have finished (they ran in parallel with Android above); the journal row and the hub line carry the status of all three.
   headless_step "$dir"
+  stand_watch_stop
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
-  local fv="$RUN_V" fst="$RUN_ST" fnote="" pubd=""
+  local fv="$RUN_V" fst="$RUN_ST" fnote="" pubd="" jnote="rc=$rc" sdspan=""
   case "$fv" in OK) ;; YELLOW) fnote=" Not checked (busy): $fst." ;; *) fnote=" Failed: $fst." ;; esac
+  if [ "$fv" = FAIL ] && sdspan="$(stand_down_span "$dir/stand-watch.tsv")"; then
+    jnote="rc=$rc stand=down:$sdspan"
+    rm -f "$STATE/stand-up-since"   # the stand died in this run: an up streak seen before it does not count
+    fnote="$fnote Stand down inside the run window ${sdspan}: the tip is re-run when the stand answers."
+  fi
   # the verdict replaces the published directory unless a newer sha was published already
   publish_run "$sha" "$dir" && pubd=1
   # pins name evidence directories by path: pin in the published copy when this run is it, else in its own dir
@@ -1604,7 +1701,7 @@ process() { # sha branch
   local logd="$dir"; [ -z "$pubd" ] || logd="$STATE/master"
   # an Android-only failure keeps the plain step name in the journal (as before); others are platform:step
   local jst="$fst"; [ "$fst" != "android:${st:--}" ] || jst="$st"
-  record "$sha" "$br" "$fv" "$((SECONDS - t0))" "$task" "rc=$rc" "${jst:--}" "$dl"
+  record "$sha" "$br" "$fv" "$((SECONDS - t0))" "$task" "$jnote" "${jst:--}" "$dl"
   pb_keep_failed_run "$fv" "$sha" "$dir" "$(bdir_of "$br")"
   say "$fv $br ${sha:0:12} rc=$rc"
   printf 'NOTE: #%s push_build %s %s: %s (rc=%s, %ss).%s Log: %s (stages: %s)\n' "$task" "$br" "${sha:0:12}" "$fv" "$rc" "$((SECONDS - t0))" "$fnote" "$logd/run.log" "$(grep -E '^STAGE' "$dir/run.log" | tr '\n' ';' | cutc 400)" | hub_say
@@ -1713,7 +1810,7 @@ handover_exec() { # old-blob new-blob
 # is done or could not start (deferred: the timer starts the next dispatcher a minute later).
 dispatch() {
   local -A CHSHA=() CHSLOT=() DEFERAT=() ADOPT=()
-  local last=-100000 reaped pid sha k rc tip cand d warned="" mycode newcode behind="" polled="" hotried="" f
+  local last=-100000 reaped pid sha k rc tip cand d warned="" mycode newcode behind="" polled="" hotried="" f sgate_last=-100000 sgate_warned="" sgate_ok="" sgate_why="" sgate_up=0
   # blob id of the code this process runs: hash of $SELF (the run copy, byte-identical to the started file),
   # not HEAD of PB_SRC_DIR, which can be dirty, moved or not a git tree at all
   mycode="$(git hash-object "$SELF" 2>/dev/null)" || mycode=""
@@ -1778,6 +1875,27 @@ dispatch() {
         d="${DEFERAT[$tip]:-}"
         # a deferred tip is retried while other runs are going; with none the dispatcher ends and the timer retries
         if [ -z "$d" ] || { [ $((${#CHSHA[@]} + ${#ADOPT[@]})) -gt 0 ] && [ $((SECONDS - d)) -ge "$RETRY_SEC" ]; }; then cand="$tip"; fi
+      fi
+      # a tip that is not done only because its earlier runs were red with the stand down: start it
+      # once the stand has answered 200 for PB_STAND_UP_SEC (at most one probe per PB_STAND_WATCH_SEC);
+      # a new commit is not gated
+      if [ -n "$cand" ] && [ "$(stand_down_rows "$cand" master)" -gt 0 ]; then
+        if [ $((SECONDS - sgate_last)) -ge "${PB_STAND_WATCH_SEC:-30}" ]; then
+          sgate_last=$SECONDS
+          sgate_ok=""; sgate_why="stand down"
+          if stand_probe_once; then
+            [ -s "$STATE/stand-up-since" ] || date +%s > "$STATE/stand-up-since"
+            sgate_up=$(( $(date +%s) - $(cat "$STATE/stand-up-since" 2>/dev/null || date +%s) ))
+            if [ "$sgate_up" -ge "${PB_STAND_UP_SEC:-300}" ]; then sgate_ok="$cand"
+            else sgate_why="stand up ${sgate_up}s of ${PB_STAND_UP_SEC:-300}s"; fi
+          else
+            rm -f "$STATE/stand-up-since"
+          fi
+        fi
+        if [ "$sgate_ok" != "$cand" ]; then
+          [ "$sgate_warned" = "$cand:$sgate_why" ] || { sgate_warned="$cand:$sgate_why"; say "tip ${cand:0:12} waits: $sgate_why (re-run after an environment red)"; }
+          cand=""
+        fi
       fi
       if [ -n "$cand" ]; then
         if pick_slot; then

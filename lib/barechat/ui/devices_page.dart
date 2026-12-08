@@ -7,6 +7,7 @@
 // END_DEVICES_PAGE
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -774,7 +775,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
               ),
               Padding(
                 padding: const EdgeInsets.only(left: 32),
-                child: Tooltip(
+                child: BCHoverTip(
+                  semanticsTooltip: true,
                   message: _isOwnAccount
                       ? l10n.devicesTrustSubtitleOwn
                       // REQ-E2EE-008: cross-user verification — previously
@@ -1253,7 +1255,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                           ),
                         ),
                       ),
-                      Tooltip(
+                      BCHoverTip(
+                        semanticsTooltip: true,
                         message: l10n.devicesTrustedSessionsTooltip,
                         child: Text(
                           _verifiedSummary(l10n),
@@ -1520,7 +1523,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Flexible(
-                              child: Tooltip(
+                              child: BCHoverTip(
+                                semanticsTooltip: true,
                                 message: d.deviceId,
                                 child: Text(
                                   renamed
@@ -1540,7 +1544,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                             ),
                             if (d.isVerified) ...[
                               const SizedBox(width: 6),
-                              Tooltip(
+                              BCHoverTip(
+                                semanticsTooltip: true,
                                 message: l10n.devicesThisDeviceVerifiedTooltip,
                                 child: Icon(
                                   Icons.verified,
@@ -1551,7 +1556,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                             ],
                             if (!d.isVerified) ...[
                               const SizedBox(width: 6),
-                              Tooltip(
+                              BCHoverTip(
+                                semanticsTooltip: true,
                                 message:
                                     l10n.devicesVerifyFromAnotherDeviceTooltip,
                                 child: Icon(
@@ -1662,7 +1668,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (!d.isVerified)
-                              Tooltip(
+                              BCHoverTip(
+                                semanticsTooltip: true,
                                 message: l10n.devicesTrustThisDeviceTooltip,
                                 child: TextButton(
                                   onPressed: () => _verifyDevice(d.deviceId),

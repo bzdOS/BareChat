@@ -13,7 +13,7 @@
 #   wl_media.py app-send <kind> <app-user-part> <peer-user> <room-id> <out-dir> <run-id>   (peer password on stdin)
 #   kinds: file archive nonlatin image image_exif images_multi video sticker voice video_note. The APP sends:
 #   its UI is driven by the command in env WL_MEDIA_UI_CMD (verbs: attach | files | browse | dialog | submit <path> |
-#   submit-multi <dir> <n> | send | sticker-menu | sticker-import | sticker-name-ok | sticker-skip | sticker-replace |
+#   submit-multi <dir> <n> <first-name> | send | sticker-menu | sticker-import | sticker-name-ok | sticker-skip | sticker-replace |
 #   sticker-tile <name> | sticker-send <name> | voice-source | voice-start | voice-stop | video-note-absent | close-sheet; rc 0 = done/seen),
 #   then the peer polls the timeline for the app's event (60 s), fetch-media it, compares sha256 (image_exif: Make;
 #   every file of images_multi; sticker: m.sticker, decodes, sha256 of the picked file; voice: m.audio with the
@@ -269,19 +269,21 @@ def _one_line(text, limit=400):
 
 
 def make_ui(cmd):
-    """UI driver from a shell-style command string: ui(verb, *args) -> bool (rc 0)."""
+    """UI driver from a shell-style command string: ui(verb, *args) -> bool (rc 0). ui.last_rc keeps the verb's
+    exit code (None when it did not run to its end): rc 2 from a check verb means the tree was not read."""
     base = shlex.split(cmd)
 
     def ui(verb, *args):
-        ui.last_output = ""
+        ui.last_output, ui.last_rc = "", None
         try:
             r = subprocess.run(base + [verb] + list(args), capture_output=True, text=True, timeout=120)
         except (OSError, subprocess.TimeoutExpired) as e:
             ui.last_output = "the UI command did not run to its end: %s" % e
             return False
         ui.last_output = ((r.stdout or "") + (r.stderr or "")).strip()
+        ui.last_rc = r.returncode
         return r.returncode == 0
-    ui.last_output = ""
+    ui.last_output, ui.last_rc = "", None
     return ui
 
 
@@ -309,6 +311,11 @@ def _last_json(out):
 def _why(ui):
     last = _one_line(getattr(ui, "last_output", ""))
     return "; %s" % last if last else ""
+
+
+def _tree_unread(ui):
+    """The last check verb could not read the accessibility tree (rc 2), so its answer says nothing about the app."""
+    return getattr(ui, "last_rc", None) == 2
 
 
 def _wait_ui(ui, verb, args, wait_s, sleep, clock):
@@ -426,8 +433,10 @@ def _send_file_route(kind, app_part, user, pw, room, d, run, binpath, ui, sleep,
         return False, bad
     if kind == "images_multi":
         folder = os.path.dirname(fxs[0]["path"])
-        if not ui("submit-multi", folder, str(len(fxs))):
-            return False, "selecting all %d files of %s in the file dialog failed%s" % (len(fxs), folder, _why(ui))
+        # the first file's name lets the UI verify the selection was staged above the composer before send
+        if not ui("submit-multi", folder, str(len(fxs)), fxs[0]["name"]):
+            return False, "selecting all %d files of %s in the file dialog failed or they were not staged%s" % (
+                len(fxs), folder, _why(ui))
     else:
         bad = _submit_file(ui, fxs[0])
         if bad:
@@ -683,6 +692,8 @@ def offline_stage(d, run, ui=None, sleep=time.sleep, clock=time.monotonic, dialo
     if not _wait_ui(ui, "has-cancel-control", [], ui_wait, sleep, clock):
         return False, "bubble of %s shows no cancel-upload control, so it is not pending%s" % (fx["name"], _why(ui))
     if not ui("not-failed"):
+        if _tree_unread(ui):
+            return False, "the accessibility tree could not be read for the not-sent check while offline%s" % _why(ui)
         return False, "bubble shows the permanent not-sent state while offline%s" % _why(ui)
     return True, "%s shown as pending (cancel control present, not failed)" % fx["name"]
 
@@ -729,6 +740,8 @@ def cancel_stage(d, run, ui=None, sleep=time.sleep, clock=time.monotonic, dialog
     if not ui("cancel-control"):
         return False, "the cancel-upload control could not be pressed%s" % _why(ui)
     if not _wait_ui(ui, "bubble-gone", [fx["name"]], ui_wait, sleep, clock):
+        if _tree_unread(ui):
+            return False, "the accessibility tree could not be read to see the cancelled %s go%s" % (fx["name"], _why(ui))
         return False, "bubble of the cancelled %s is still on the screen%s" % (fx["name"], _why(ui))
     return True, "cancel pressed, bubble of %s gone" % fx["name"]
 

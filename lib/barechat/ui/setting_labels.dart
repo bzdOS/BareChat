@@ -74,6 +74,8 @@ String settingLabel(L10n l10n, BcSettingRow row) {
       return l10n.settingLabelDoubleTapToEdit;
     case SettingKeys.autoAcceptInvites:
       return l10n.settingLabelAutoAcceptInvites;
+    case SettingKeys.autoArchiveInactiveDays:
+      return l10n.settingLabelAutoArchiveInactiveDays;
     case SettingKeys.hideRecentsPreview:
       return l10n.settingLabelHideRecentsPreview;
     case SettingKeys.transparentNavBar:

@@ -936,16 +936,53 @@ def accept_log_file(rc, stderr, stdout, since, cap=3000):
         if rc == 0:
             out.append("# logcat returned no lines")
     else:
+        # Keyword lines come from the whole window (the login's first sync round is early in it);
+        # the cap applies to each section on its own.
+        kw = [l for l in lines if "flutter" in l.lower()
+              or "accept invite" in l.lower() or "sync" in l.lower()]
+        if len(kw) > cap:
+            out.append("# keyword lines truncated to last %d of %d" % (cap, len(kw)))
+            kw = kw[-cap:]
         if len(lines) > cap:
             out.append("# truncated to last %d of %d lines" % (cap, len(lines)))
             lines = lines[-cap:]
-        kw = [l for l in lines if "flutter" in l.lower()
-              or "accept invite" in l.lower() or "sync" in l.lower()]
         out.append("# keyword lines (flutter/accept invite/sync): %d" % len(kw))
         out += kw
         out.append("# all lines since the tap: %d" % len(lines))
         out += lines
     return scrub_user_names("\n".join(out) + "\n")
+
+
+_ROUND_RE = re.compile(r"sync round end first=(true|false) round=\d+ outcome=\w+")
+_INV_RE = re.compile(r"\binv=(\d+)")
+_ECHO_RE = re.compile(r"\becho=(\d+)")
+
+
+# purpose: One numbers-only line about the core's /sync rounds in a logcat text: round count,
+#   invited rooms per round, echo count per round, failed rounds. Repeated lines count once
+#   (the evidence file lists keyword lines twice). Nothing of the log text is copied.
+def sync_rounds_summary(logcat_text, cap=30):
+    seen, inv, echo, first_inv, errors = set(), [], [], "n/a", 0
+    for line in (logcat_text or "").splitlines():
+        m = _ROUND_RE.search(line)
+        if not m or line in seen:
+            continue
+        seen.add(line)
+        mi = _INV_RE.search(line)
+        if not mi:  # a failed or ended round carries no shape
+            errors += 1
+            continue
+        inv.append(int(mi.group(1)))
+        me = _ECHO_RE.search(line)
+        echo.append(int(me.group(1)) if me else 0)
+        if m.group(1) == "true" and first_inv == "n/a":
+            first_inv = mi.group(1)
+    if not inv and not errors:
+        return " sync_rounds=0 (no core round line in logcat)"
+    n = len(inv)
+    cut = " (last %d of %d)" % (cap, n) if n > cap else ""
+    return " sync_rounds=%d%s first_inv=%s inv_per_round=%s echo_per_round=%s errors=%d" % (
+        n, cut, first_inv, ",".join(map(str, inv[-cap:])), ",".join(map(str, echo[-cap:])), errors)
 
 
 # purpose: Membership word from a member-state GET: the event's own value, "none" on 404.

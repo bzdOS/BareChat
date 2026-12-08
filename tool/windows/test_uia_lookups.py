@@ -229,6 +229,42 @@ def test_row_unread_and_preview_stay_inside_their_row():
     assert box is None and "unread marker in the room row:0 hits" in why
 
 
+def _row_world_msaa():
+    # the same rows read through MSAA: no node carries an AutomationId
+    fu = FakeUia()
+    fu.add("", "scen-1", (0, 100, 400, 160), "ControlType.Button")
+    fu.add("", "scen-2, bob", (0, 170, 400, 230), "ControlType.Button")
+    fu.add("", "20:22", (340, 104, 390, 124), "ControlType.Text")
+    fu.add("", "hello   there", (60, 130, 330, 150), "ControlType.Text")
+    fu.add("", "3 unread messages", (340, 130, 390, 150), "ControlType.Text")
+    fu.add("", "other preview", (60, 200, 380, 220), "ControlType.Text")
+    fu.add("", "", (5, 110, 50, 150), "ControlType.Group")
+    return fu
+
+
+def test_row_preview_without_automation_ids_reads_the_rows_own_names():
+    nodes = tree(_row_world_msaa())
+    r1 = U.room_row(nodes, "scen-1")[0]["box"]
+    r2 = U.room_row(nodes, "scen-2")[0]["box"]
+    assert U.row_preview(nodes, r1) == (
+        "20:22 / hello there / 3 unread messages", None)
+    assert U.row_preview(nodes, r2) == ("other preview", None)
+
+
+def test_row_preview_with_ids_in_the_read_never_falls_back_to_names():
+    fu = _row_world_msaa()
+    fu.add("some-other-id", "x", (600, 0, 700, 20))
+    text, why = U.row_preview(tree(fu), (0, 100, 400, 160))
+    assert text is None and "room-preview in the row:0 hits" in why
+
+
+def test_row_preview_without_ids_and_without_names_in_the_row_misses():
+    fu = FakeUia()
+    fu.add("", "scen-1", (0, 100, 400, 160), "ControlType.Button")
+    text, why = U.row_preview(tree(fu), (0, 100, 400, 160))
+    assert text is None and "no named node inside the row" in why
+
+
 def test_row_preview_miss_counts():
     fu = FakeUia()
     text, why = U.row_preview(tree(fu), (0, 0, 10, 10))

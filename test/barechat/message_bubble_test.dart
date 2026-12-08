@@ -458,8 +458,8 @@ void main() {
         final inkWell = tester.widget<InkWell>(
           find
               .descendant(
-                of: find.byTooltip(
-                  'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
+                of: find.byWidgetPredicate(
+                  (w) => w is BCHoverTip && w.message == 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
                 ),
                 matching: find.byType(InkWell),
               )
@@ -504,8 +504,8 @@ void main() {
         final inkWell = tester.widget<InkWell>(
           find
               .descendant(
-                of: find.byTooltip(
-                  'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
+                of: find.byWidgetPredicate(
+                  (w) => w is BCHoverTip && w.message == 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
                 ),
                 matching: find.byType(InkWell),
               )
@@ -1423,15 +1423,20 @@ void main() {
       // whole of what "delivery status (sent/delivered)" can honestly mean
       // here — see message_bubble.dart's `_MessageInfoSheet` doc comment.
       testWidgets(
-        'shows a spinner and "Sending..." label while status is sending',
+        'shows an upward mark and "Sending..." label while status is sending, with no animation',
         (tester) async {
           final e = event('1', body: 'hi')..status = BCEventStatus.sending;
           await tester.pumpWidget(bubbleOf(e, outgoing: true));
           await tester.pump();
 
-          expect(find.byType(CircularProgressIndicator), findsOneWidget);
+          expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+          expect(find.byType(CircularProgressIndicator), findsNothing);
           expect(find.text('Sending...'), findsOneWidget);
           expect(find.byIcon(Icons.check), findsNothing);
+          // a send can wait here for the whole time the network is away; an
+          // endless spinner would keep scheduling frames all that time
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.binding.hasScheduledFrame, isFalse);
         },
       );
 
@@ -2868,7 +2873,9 @@ void main() {
           final inkWell = tester.widget<InkWell>(
             find
                 .descendant(
-                  of: find.byTooltip('Open file'),
+                  of: find.byWidgetPredicate(
+                    (w) => w is BCHoverTip && w.message == 'Open file',
+                  ),
                   matching: find.byType(InkWell),
                 )
                 .first,
@@ -3763,9 +3770,9 @@ void main() {
     final inkWell = tester.widget<InkWell>(
       find
           .descendant(
-            of: find.byTooltip(
-              'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
-            ),
+            of: find.byWidgetPredicate(
+                  (w) => w is BCHoverTip && w.message == 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
+                ),
             matching: find.byType(InkWell),
           )
           .first,

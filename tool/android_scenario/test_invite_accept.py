@@ -159,6 +159,13 @@ class AcceptLogFileTests(unittest.TestCase):
         self.assertIn("line4999", out)
         self.assertNotIn("line1000\n", out)
 
+    def test_early_sync_round_survives_the_cap(self):
+        # The window starts at login: the first sync round is line 0 of 5000.
+        first = "12-07 05:35:01.000 1 2 I core: sync round end first=true round=1 outcome=ok ms=900 shape=join=22 inv=21 left=0 echo=0 pace_ms=0"
+        t = first + "\n" + "".join("line%d\n" % i for i in range(5000))
+        out = lib.accept_log_file(0, "", t, "xx")
+        self.assertIn(" first_inv=21 ", lib.sync_rounds_summary(out))
+
 
 MENU_BTN = ("Button", "Другие фильтры", "[300,129][348,177]")
 MENU_ENTRY = ("View", "Приглашения (1)", "[100,200][300,248]")

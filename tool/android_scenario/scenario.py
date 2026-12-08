@@ -590,6 +590,7 @@ class Runner:
     # --- steps ---------------------------------------------------------------
     def s_login(self):
         d = self.dev
+        self.login_device_stamp = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()  # window start for sync rounds
         user = lib.full_name(os.environ["SCENARIO_PHONE"])
         pw = lib.password(os.environ["SCENARIO_PHONE"])
         d.adb("shell", "am", "force-stop", PKG)
@@ -705,16 +706,30 @@ class Runner:
         if not how:
             name, _ = d.evidence("invites-no-chip")
             reason = lib.no_invites_filter_reason(d.nodes(), time.time() - waited_from)
-            return False, name, reason + self.accept_fail_evidence(window_start)
+            return False, name, reason + self.accept_fail_evidence(self.evidence_window(window_start))
         time.sleep(2)
         accepted = 0
         stuck = False
         accepted_rooms = []
         seen_invites = set()
-        for _ in range(30):
+        # Walk record: invite names per dump, in order. The list is only ever dragged slowly (a fast
+        # swipe is a fling that skips rows); a dump sharing no row with the previous one is a gap.
+        walk_screens, gaps, prev_names, at_end = [], 0, None, False
+        for _ in range(40):
             ns = d.nodes()
             acc_btn, names = lib.accept_button_for(ns, want_room)
             seen_invites.update(names)
+            walk_screens.append([n for n in names if n])
+            cur = [n for n in names if n]
+            if not acc_btn and prev_names and cur and not set(prev_names) & set(cur):
+                gaps += 1
+                d.adb("shell", "input", "swipe", "200", "300", "200", "450", "1500")  # back up by half
+                time.sleep(2.5)
+                ns = d.nodes()
+                acc_btn, names = lib.accept_button_for(ns, want_room)
+                seen_invites.update(names)
+                walk_screens.append([n for n in names if n])
+                cur = [n for n in names if n]
             if acc_btn:
                 room = lib.invite_row_name(ns, acc_btn)
                 stamp = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
@@ -739,8 +754,13 @@ class Runner:
                 accepted_rooms.append(room)
                 if accepted == want:
                     break
+                prev_names = None  # the list changed under us
                 continue
-            d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
+            if prev_names is not None and cur == prev_names:
+                at_end = True  # two dumps with the same rows: the end of the list
+                break
+            prev_names = cur
+            d.adb("shell", "input", "swipe", "200", "600", "200", "300", "1500")
             time.sleep(2.5)
         name, ns = d.evidence(label)
         if want_room:
@@ -760,12 +780,26 @@ class Runner:
             others = sorted(r for r in seen_invites if r)
             why += "; no Accept button for room %r; invites seen: %s" % (
                 want_room, ", ".join(repr(r) for r in others) or "none")
+            why += "; walk: %d screens, gaps: %d" % (len(walk_screens), gaps)
+            lines = ["screen %d: %s" % (i + 1, ", ".join(repr(n) for n in sc) or "(no invite rows)")
+                     for i, sc in enumerate(walk_screens)]
+            if not at_end:
+                lines.append("(walk ended without reaching the list end)")
+            try:
+                d.seq += 1
+                fname = "%02d-invite-walk.txt" % d.seq
+                with open(os.path.join(d.outdir, fname), "w", encoding="utf-8") as f:
+                    f.write("\n".join(lines) + "\n")
+                d.made.append(fname)
+                why += " (per-screen names in %s)" % fname
+            except Exception:
+                why += " [" + " | ".join(lines)[:600] + "]"
         if stuck:
             why += "; invite still shown 19 s after the Accept tap (tap sent once, not repeated)"
         if clear_fail:
             why += "; " + clear_fail
         if not verdict:
-            why += self.accept_fail_evidence(window_start)
+            why += self.accept_fail_evidence(self.evidence_window(window_start))
         return verdict, name, why
 
     def peer_membership(self):
@@ -780,6 +814,11 @@ class Runner:
             out.append((name, line if ok and line else None))
         return out
 
+    def evidence_window(self, window_start):
+        """Login step's device time when it is a valid stamp (the first sync round is then inside), else the step's own."""
+        login = getattr(self, "login_device_stamp", None)
+        return login if lib.stamp_ok(login) else window_start
+
     def accept_fail_evidence(self, window_start):
         """Evidence only: app logcat of the whole window and the peer side's view; names the files."""
         d = self.dev
@@ -789,7 +828,12 @@ class Runner:
         with open(os.path.join(d.outdir, peer_file), "w", encoding="utf-8") as f:
             f.write(lib.accept_fail_peer_text(self.peer_membership()))
         d.made.append(peer_file)
-        return "; evidence: %s, %s" % (log_file, peer_file)
+        try:
+            with open(os.path.join(d.outdir, log_file), encoding="utf-8") as f:
+                rounds = lib.sync_rounds_summary(f.read())
+        except OSError:
+            rounds = " sync_rounds=0 (logcat file unreadable)"
+        return "; evidence: %s, %s;%s" % (log_file, peer_file, rounds)
 
     def s_open_enc(self, key="enc"):
         # The first tap on a row sometimes only settles the list; try again before failing.
@@ -1574,7 +1618,10 @@ class Runner:
               for k in mf.SEND_KINDS]
         p += [dict(name="media_send_" + k, fn=self.media_guard(lambda k=k: mf.APP_SEND_STEPS[k](self)), needs=list(need), recover=True)
               for k in mf.APP_SEND_KINDS]
-        if lib.optional_on(self.peer_env, "SCENARIO_MEDIA_LARGE"):
+        lg = self.peer_env.get("SCENARIO_MEDIA_LARGE", "")
+        if lg not in ("", "0", "1"):
+            raise SystemExit("scenario: SCENARIO_MEDIA_LARGE must be unset, 0 (off) or 1 (on), got %r" % lg)
+        if lg != "0":
             p += [dict(name="media_recv_" + k, fn=self.media_guard(lambda k=k: mf.step_recv(self, k)), needs=list(need), recover=True)
                   for k in mf.LARGE_KINDS]
             p += [dict(name="media_send_" + k, fn=self.media_guard(lambda k=k: mf.step_send(self, k)), needs=list(need), recover=True)
