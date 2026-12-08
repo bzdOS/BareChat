@@ -61,15 +61,96 @@ down there rather than left for someone to discover.
 
 | Platform | State |
 | --- | --- |
-| **Android** | Supported. Primary development and test target. |
-| **Linux** | Supported (x64 + arm64; tar.gz, `.deb`, snap). |
-| **Windows** | Supported. Builds and runs; login/sync/send verified against a live homeserver. Packaging: see [`windows/README-packaging.md`](windows/README-packaging.md). |
-| **iOS / macOS** | Build scaffolding is present and the Rust core cross-compiles, but no release has been produced or verified. Treat as unsupported. |
+| **Android** | Supported. Primary development and test target. APK. |
+| **Linux** | Supported, x86_64 and aarch64: `.deb` (Debian 12/13, Ubuntu 22.04/24.04), `.rpm` (Fedora, AlmaLinux/Rocky 9, openSUSE Leap/Tumbleweed), Arch package. Built against the oldest supported glibc (2.34). |
+| **Windows** | Supported. Zip. Packaging: see [`windows/README-packaging.md`](windows/README-packaging.md). |
+| **macOS** | App bundle, ad-hoc signed (no paid Apple signature). |
+| **iOS / iPadOS** | Unsigned IPA for sideloading, or build from source in Xcode. |
+| **FreeBSD** | Native build; whether a given version ships a FreeBSD package is stated in its release notes. |
 | **Web** | **Not supported** — the FFI backend has no web implementation. See [Web](#web-not-supported). |
 
 ## Installation
 
-No public release channel exists yet. Build from source (below) until one does.
+Releases are on the [GitHub Releases](https://github.com/bzdOS/BareChat/releases)
+page. **No release asset carries a paid signature** (no Google Play, no
+Authenticode certificate, no Apple Developer ID or notarization). Each platform
+therefore shows a warning on the first launch; the steps below get past it once.
+Check the SHA-256 sums published with each release before installing.
+
+### Android
+
+Download the `.apk` asset of the release and open it. Android asks to allow installs
+from the app you opened it with (browser or file manager): allow it, then
+install. The APK is signed with the project's own release key, so later
+versions install over it as updates; an APK signed with a different key
+(for example one you built yourself with the debug key) cannot update it —
+uninstall first.
+
+### Windows
+
+1. Download `BareChat-<version>-windows-x64.zip` and extract it to a folder
+   of your choice (the app runs from that folder; it needs no installer).
+2. Run `barechat.exe`. SmartScreen shows "Windows protected your PC"
+   («Система Windows защитила ваш компьютер»).
+3. Click **More info** («Подробнее»), then **Run anyway** («Выполнить в любом
+   случае»). Windows remembers the choice for this file.
+
+### macOS
+
+The app is ad-hoc signed and not notarized, so Gatekeeper blocks the first
+launch of a downloaded copy.
+
+1. Open the downloaded archive and drag **BareChat** to **Applications**.
+2. Open BareChat. macOS says it cannot verify the developer; click **Done**
+   (not "Move to Trash").
+3. Open **System Settings → Privacy & Security**, scroll to the message about
+   BareChat and click **Open Anyway**, then confirm with your password.
+   From then on BareChat opens normally.
+
+On macOS 14 and older, Control-click the app in Finder and choose **Open**
+instead of step 3.
+
+### iOS / iPadOS
+
+The IPA is unsigned; it must be signed with your own Apple ID when installed.
+Use [SideStore](https://sidestore.io), [AltStore](https://altstore.io) or
+[Sideloadly](https://sideloadly.io):
+
+1. Install one of them on your computer/device as its documentation describes.
+2. Open `barechat-<version>.ipa` with it and sign in with your Apple ID.
+3. On the device, trust your Apple ID under **Settings → General → VPN &
+   Device Management**.
+
+With a free Apple ID the signature expires after 7 days; SideStore/AltStore
+refresh it for you. The IPA contains the Share extension and the notification
+service extension; each needs its own App ID, which counts towards the free
+account's App ID limit. Alternatively, build from source in Xcode with your own
+team (see [iOS / iPadOS](#ios--ipados-1) below).
+
+### Linux
+
+Packages are not GPG-signed. Install the file for your distribution and
+architecture (`amd64`/`x86_64` or `arm64`/`aarch64`) with the local-file form
+of your package manager:
+
+| Distribution | File | Command |
+| --- | --- | --- |
+| Debian 12/13, Ubuntu 22.04/24.04 | `barechat_<version>_amd64.deb` | `sudo apt install ./barechat_<version>_amd64.deb` |
+| Fedora, AlmaLinux 9, Rocky Linux 9 | `barechat-<version>-<release>.el9.x86_64.rpm` | `sudo dnf install ./barechat-<version>-<release>.el9.x86_64.rpm` |
+| openSUSE Leap 15.6, Tumbleweed | `barechat-<version>-<release>.suse.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./barechat-<version>-<release>.suse.x86_64.rpm` |
+| Arch Linux | `barechat-<version>-<release>-x86_64.pkg.tar.zst` | `sudo pacman -U ./barechat-<version>-<release>-x86_64.pkg.tar.zst` |
+
+AlmaLinux and Rocky Linux need EPEL and CRB enabled first
+(`sudo dnf install epel-release && sudo crb enable`) for the tray library.
+A `PKGBUILD` is published next to the Arch package. Remove with the same
+package manager (`apt remove barechat`, `dnf remove barechat`,
+`zypper remove barechat`, `pacman -R barechat`).
+
+### Known limitations
+
+* iOS: no notifications while the app is closed.
+* Windows and macOS: the first-launch warnings described above, because the
+  release carries no paid code-signing certificate.
 
 ## How to build
 
