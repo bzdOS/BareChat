@@ -26,6 +26,7 @@
 /// END_MODULE_STORE_KEY
 library;
 
+import 'package:barechat/barechat/app/secure_storage.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -67,7 +68,7 @@ class StoreKeyUnavailableException implements TimeoutException {
 /// one compromised key exposes every account.
 class StoreKeyService {
   StoreKeyService({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? openSecureStorage();
 
   final FlutterSecureStorage _storage;
 
