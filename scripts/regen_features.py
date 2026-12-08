@@ -38,7 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP_DIR = os.path.join(ROOT, 'requirements/map')
 AUDIT_DIR = os.path.join(ROOT, 'requirements/audit')
 OUT = os.path.join(ROOT, 'requirements/features.xml')
-VERSION = '1.0.1'
+VERSION = '0.6.0'
 
 # area -> default icon, reusing names already in lib/barechat/ui/icon_map.dart
 # where a sensible match exists; unmatched names harmlessly fall back to

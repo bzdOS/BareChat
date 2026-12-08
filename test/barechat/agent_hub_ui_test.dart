@@ -58,11 +58,12 @@ Future<AgentStore> _storeWithAssistant() async {
   return store;
 }
 
-Future<void> _open(WidgetTester t, AgentStore store, List<AgentTool> hub) async {
+Future<void> _open(WidgetTester t, AgentStore store, List<AgentTool> hub, {bool hubView = false}) async {
   await t.pumpWidget(_app(AgentChatView(
     client: AgentClient(MockClient((_) async => http.Response('{}', 200))),
     store: store,
     extraTools: () async => hub,
+    hubViewEnabled: hubView,
   )));
   await t.pumpAndSettle();
 }
@@ -103,7 +104,7 @@ void main() {
       _FakeTool('hub_whatsnew', reply: '{}'),
       _FakeTool('hub_presence', reply: '{}'),
     ];
-    await _open(t, await _storeWithAssistant(), tools);
+    await _open(t, await _storeWithAssistant(), tools, hubView: true);
     await t.tap(find.byKey(const ValueKey('agent_hub_overview')));
     await t.pumpAndSettle();
     expect(find.text('Open one'), findsOneWidget);

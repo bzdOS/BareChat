@@ -17,7 +17,7 @@ issue_tracker: https://github.com/bzdOS/BareChat/issues
 # 2. The version in /snap/snapcraft.yaml
 # (both copies are gated by scripts/check_version_consistency.py — a drift
 # fails CI instead of shipping, REDACTED-86)
-version: 1.0.1+1
+version: 0.6.0+2
 
 environment:
   sdk: ">=3.11.1 <4.0.0"
@@ -309,7 +309,7 @@ msix_config:
   display_name: BareChat
   publisher_display_name: BareChat
   identity_name: im.barechat.BareChat
-  msix_version: 1.0.1.0
+  msix_version: 0.6.0.0
   logo_path: assets/logo/img/logo.png
   capabilities: internetClient
   # No certificate configured yet — `dart run msix:create` self-signs by

@@ -75,6 +75,7 @@ Future<void> _open(WidgetTester t, {required bool hub}) async {
       client: AgentClient(MockClient((_) async => http.Response('{}', 200))),
       store: store,
       extraTools: () async => tools,
+      hubViewEnabled: true,
     ),
   ));
   await t.pumpAndSettle();

@@ -7,7 +7,7 @@ base: core24
 # Kept in lockstep with pubspec.yaml's version — enforced by
 # scripts/check_version_consistency.py (REDACTED-86: this copy already
 # drifted once, to a stale upstream 2.8.0).
-version: '1.0.1+1'
+version: '0.6.0+2'
 license: AGPL-3.0
 summary: A Matrix client that is small, honest and verifiable
 description: |
