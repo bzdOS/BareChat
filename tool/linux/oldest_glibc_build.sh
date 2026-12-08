@@ -95,6 +95,9 @@ done
 # --- git inside the container: the copy has no .git, so use the repo's (read only) ---
 GITDIR="$(git -C "$REPO" rev-parse --absolute-git-dir)"
 GITCOMMON="$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)"
+# A .git file in the copy, not GIT_DIR in the environment: flutter runs git in its own
+# SDK checkout to learn its version, and a global GIT_DIR made that 0.0.0-unknown.
+printf 'gitdir: %s\n' "$GITDIR" > "$SRC/.git"
 
 # --- flutter lock: the same flock files push_build.sh's flutter_lock uses, all slots ---
 exec 201>"$STATE/flutter-build-1.lock" 202>"$STATE/flutter-build-2.lock" 203>"$STATE/flutter-build-3.lock"
@@ -111,7 +114,6 @@ nice -n19 ionice -c3 docker run --rm --memory 6g --cpus 6 \
   -v "$(dirname "$BARECHAT_ONNX_ARCHIVE")":"$(dirname "$BARECHAT_ONNX_ARCHIVE")":ro \
   -v "$(dirname "$BARECHAT_WEBRTC_ARCHIVE")":"$(dirname "$BARECHAT_WEBRTC_ARCHIVE")":ro \
   -v "$GITCOMMON":"$GITCOMMON":ro \
-  -e GIT_DIR="$GITDIR" -e GIT_WORK_TREE="$WORK" \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
   -e PATH="$FLUTTER/bin:$TOOLCHAIN/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
   -e PUB_CACHE="$PUB" -e CARGO_HOME="$CARGO_HOME_DIR" -e CARGO_TARGET_DIR="$CARGO_TARGET" \
