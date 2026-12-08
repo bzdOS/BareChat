@@ -192,6 +192,7 @@ void main() {
       );
       await t.pumpAndSettle();
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');
+      await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       await t.pump(const Duration(milliseconds: 100));
       expect(find.byType(AgentTypingPill), findsOneWidget, reason: 'working');
@@ -206,6 +207,7 @@ void main() {
 
       silent = false;
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'again');
+      await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       for (var i = 0; i < 10; i++) {
         await t.runAsync(

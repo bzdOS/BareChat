@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatIds, AgentChatKeys;
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/widgets/chat_input.dart' show BCInputBar;
 
 /// Small dedicated chat view for the on-device agent contact. It is not a
 /// Matrix room. Only the send_message_to_contact tool posts to a room, and
@@ -62,6 +63,7 @@ class _AgentChatViewState extends State<AgentChatView> {
   late final AgentClient _client =
       widget.client ?? AgentClient(http.Client());
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
   List<AgentMessage> _messages = [];
   bool _busy = false;
   ToolConfirmation? _pending;
@@ -293,6 +295,7 @@ class _AgentChatViewState extends State<AgentChatView> {
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -531,33 +534,19 @@ class _AgentChatViewState extends State<AgentChatView> {
               ),
             )),
           if (_busy) const AgentTypingPill(),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: withSemanticsId(AgentChatIds.agentInput, TextField(
-                      key: AgentChatKeys.agentInput,
-                      controller: _controller,
-                      minLines: 1,
-                      maxLines: 5,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: l10n.agentMessageHint,
-                      ),
-                    )),
-                  ),
-                  withSemanticsIdAndTooltip(AgentChatIds.agentSend, l10n.send, IconButton(
-                    key: AgentChatKeys.agentSend,
-                    tooltip: l10n.send,
-                    icon: const Icon(Icons.send),
-                    onPressed: _busy ? null : _send,
-                  )),
-                ],
-              ),
-            ),
+          // The same bar as the room chat, with the field and Send only: an
+          // agent takes text, not files, voice, stickers or timers.
+          BCInputBar(
+            textOnly: true,
+            controller: _controller,
+            focusNode: _focusNode,
+            onSend: _send,
+            sendEnabled: !_busy,
+            hintText: l10n.agentMessageHint,
+            textFieldKey: AgentChatKeys.agentInput,
+            fieldSemanticsId: AgentChatIds.agentInput,
+            sendKey: AgentChatKeys.agentSend,
+            sendSemanticsId: AgentChatIds.agentSend,
           ),
         ],
       ),

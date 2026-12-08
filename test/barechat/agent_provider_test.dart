@@ -370,6 +370,7 @@ void main() {
       await t.pumpAndSettle();
       expect(await store.loadEffort(), AgentEffort.high);
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');
+      await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       await t.pumpAndSettle();
       expect(r.body(0)['output_config'], {'effort': 'high'});
@@ -482,6 +483,7 @@ void main() {
       expect(find.textContaining('Z.ai'), findsWidgets);
 
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');
+      await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       await t.pumpAndSettle();
       expect(find.textContaining('Choose a model first'), findsOneWidget);
@@ -498,6 +500,7 @@ void main() {
       expect((await store.loadSelection()).model, isNull);
 
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'again');
+      await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       await t.pumpAndSettle();
       expect(r.reqs.length, 2);
@@ -543,6 +546,7 @@ void main() {
       await t.pumpWidget(_app(AgentChatView(client: AgentClient(chat.client), store: store, tools: ToolRegistry([]))));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');
+      await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       await t.pumpAndSettle();
       expect(chat.reqs.single.url.toString(), 'https://openrouter.ai/api/v1/chat/completions');
