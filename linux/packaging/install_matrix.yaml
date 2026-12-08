@@ -1,0 +1,101 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Acceptance matrix for the native Linux packages: tool/linux/pkg_install_matrix.py
+# installs the LOCAL package file in a fresh container of each image below with
+# the distro's package manager (dependencies resolve from the distro repos),
+# checks the install, launches the app under Xvfb, removes the package.
+#
+# Placeholders: {pkg} is the package path inside the container, {name} the
+# package name. `prepare` runs once before the install (repo refresh, EPEL).
+# `xvfb_pkg` are the distro packages that provide xvfb-run and xauth.
+
+package_name: barechat
+
+# NEEDED sonames that may be "not found" by ldd without failing the matrix:
+# libdartjni.so NEEDs libjvm.so, no desktop code loads it, and the packages
+# deliberately do not require it (packages.yaml `filter.sonames`).
+ldd_ignore:
+  - libjvm.so
+
+targets:
+  - id: debian-12
+    image: debian:12
+    format: deb
+    prepare: apt-get update
+    install: DEBIAN_FRONTEND=noninteractive apt-get install -y {pkg}
+    remove: DEBIAN_FRONTEND=noninteractive apt-get remove -y {name}
+    xvfb_pkg: xvfb xauth
+  - id: debian-13
+    image: debian:13
+    format: deb
+    prepare: apt-get update
+    install: DEBIAN_FRONTEND=noninteractive apt-get install -y {pkg}
+    remove: DEBIAN_FRONTEND=noninteractive apt-get remove -y {name}
+    xvfb_pkg: xvfb xauth
+  - id: ubuntu-22.04
+    image: ubuntu:22.04
+    format: deb
+    prepare: apt-get update
+    install: DEBIAN_FRONTEND=noninteractive apt-get install -y {pkg}
+    remove: DEBIAN_FRONTEND=noninteractive apt-get remove -y {name}
+    xvfb_pkg: xvfb xauth
+  - id: ubuntu-24.04
+    image: ubuntu:24.04
+    format: deb
+    prepare: apt-get update
+    install: DEBIAN_FRONTEND=noninteractive apt-get install -y {pkg}
+    remove: DEBIAN_FRONTEND=noninteractive apt-get remove -y {name}
+    xvfb_pkg: xvfb xauth
+  - id: fedora41
+    image: fedora:41
+    format: rpm
+    prepare: "true"
+    install: dnf install -y {pkg}
+    remove: dnf remove -y {name}
+    xvfb_pkg: xorg-x11-server-Xvfb xorg-x11-xauth
+  - id: fedora42
+    image: fedora:42
+    format: rpm
+    prepare: "true"
+    install: dnf install -y {pkg}
+    remove: dnf remove -y {name}
+    xvfb_pkg: xorg-x11-server-Xvfb xorg-x11-xauth
+  # EL 9: libayatana-appindicator-gtk3 (a spec Requires, packages.yaml row) is
+  # only in EPEL; some of its dependencies live in CRB.
+  - id: almalinux-9
+    image: almalinux:9
+    format: rpm
+    prepare: dnf install -y epel-release && (crb enable || true)
+    install: dnf install -y {pkg}
+    remove: dnf remove -y {name}
+    xvfb_pkg: xorg-x11-server-Xvfb xorg-x11-xauth
+  - id: rockylinux-9
+    image: rockylinux:9
+    format: rpm
+    prepare: dnf install -y epel-release && (crb enable || true)
+    install: dnf install -y {pkg}
+    remove: dnf remove -y {name}
+    xvfb_pkg: xorg-x11-server-Xvfb xorg-x11-xauth
+  - id: opensuse-tumbleweed
+    image: opensuse/tumbleweed
+    format: rpm
+    prepare: zypper --non-interactive refresh
+    install: zypper --non-interactive --no-gpg-checks install --no-confirm {pkg}
+    remove: zypper --non-interactive remove {name}
+    xvfb_pkg: xvfb-run xauth
+  - id: opensuse-leap-15.6
+    image: opensuse/leap:15.6
+    format: rpm
+    prepare: zypper --non-interactive refresh
+    install: zypper --non-interactive --no-gpg-checks install --no-confirm {pkg}
+    remove: zypper --non-interactive remove {name}
+    xvfb_pkg: xvfb-run xauth
+  - id: archlinux
+    image: archlinux:latest
+    format: arch
+    prepare: pacman -Syu --noconfirm
+    install: pacman -U --noconfirm {pkg}
+    remove: pacman -R --noconfirm {name}
+    xvfb_pkg: xorg-server-xvfb xorg-xauth
