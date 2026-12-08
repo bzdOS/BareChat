@@ -13,6 +13,7 @@
 ///   checks go through local_auth, the standard Flutter wrapper around
 ///   BiometricPrompt (Android) / LAContext (iOS/macOS).
 /// END_APP_LOCK_USECASE
+import 'package:barechat/barechat/app/secure_storage.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
@@ -26,7 +27,7 @@ class AppLockUseCase {
   final FlutterSecureStorage _storage;
 
   AppLockUseCase({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? openSecureStorage();
 
   Future<bool> hasPin() async => (await _storage.read(key: _pinKey)) != null;
 

@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
+import 'package:barechat/barechat/app/secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// without any value; writes report success or failure to the caller.
 class AgentStore extends ChangeNotifier {
   AgentStore({FlutterSecureStorage? secure})
-    : _secure = secure ?? const FlutterSecureStorage();
+    : _secure = secure ?? openSecureStorage();
 
   /// Replaced by tests; production uses the real store.
   static AgentStore instance = AgentStore();
