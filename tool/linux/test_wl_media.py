@@ -649,14 +649,19 @@ sys.exit(3)
 
 
 class StageUI:
-    """verbs of the offline / cancel stages; `missing` makes one verb fail, `ok_after` makes a verb fail n times."""
-    def __init__(self, missing=(), flaky=None, unread=()):
+    """verbs of the offline / cancel stages; `missing` makes one verb fail, `ok_after` makes a verb fail n times,
+    `unread` keeps the tree unread (rc 2), `unread_once` reads it unread once and then normally."""
+    def __init__(self, missing=(), flaky=None, unread=(), unread_once=()):
         self.calls, self.missing, self.flaky = [], set(missing), dict(flaky or {})
-        self.unread = set(unread)
+        self.unread, self.unread_once = set(unread), set(unread_once)
         self.last_output, self.last_rc = "", None
 
     def __call__(self, verb, *args):
         self.calls.append(verb)
+        if verb in self.unread_once:
+            self.unread_once.discard(verb)
+            self.last_output, self.last_rc = "stub: %s" % verb, 2
+            return False
         self.last_output = "stub: %s" % verb if verb in self.missing | self.unread else ""
         self.last_rc = 2 if verb in self.unread else 1 if verb in self.missing else 0
         return self.last_rc == 0
@@ -685,19 +690,33 @@ def test_offline_stage_control_not_found_fails(tmp_path, verb, phrase):
     assert not ok and phrase in text, text
 
 
+def test_offline_stage_notsent_check_survives_one_unread_tree(tmp_path):
+    ui = StageUI(unread_once=["not-failed"])
+    ok, text = stage(wl_media.offline_stage, tmp_path, ui)
+    assert ok, text
+    assert ui.calls.count("not-failed") == 2
+
+
+def test_offline_stage_notsent_found_answers_at_once(tmp_path):
+    ui = StageUI(missing=["not-failed"])
+    ok, text = stage(wl_media.offline_stage, tmp_path, ui)
+    assert not ok and "not-sent state" in text, text
+    assert ui.calls.count("not-failed") == 1
+
+
 def test_offline_verify_pass(tmp_path):
     binp, present = fake_room_peer(tmp_path)
-    present.write_text("wl-offline-text-7|$t\nwl-off-7.pdf|$f\n")
+    present.write_text("wl-queued-text-7|$t\nwl-off-7.pdf|$f\n")
     c = Clock()
     ok, text = wl_media.offline_verify(APP, "bc_lin_peer", PW, "!r:s", str(tmp_path / "o"), "7", binp, sleep=c.sleep, clock=c)
     assert ok, text
-    assert "wl-offline-text-7" in text and "wl-off-7.pdf" in text and PW not in text
+    assert "wl-queued-text-7" in text and "wl-off-7.pdf" in text and PW not in text
 
 
 @pytest.mark.parametrize("held,lost", [
-    ("", "text wl-offline-text-7 and file wl-off-7.pdf"),
-    ("wl-offline-text-7|$t\n", "file wl-off-7.pdf"),
-    ("wl-off-7.pdf|$f\n", "text wl-offline-text-7")])
+    ("", "text wl-queued-text-7 and file wl-off-7.pdf"),
+    ("wl-queued-text-7|$t\n", "file wl-off-7.pdf"),
+    ("wl-off-7.pdf|$f\n", "text wl-queued-text-7")])
 def test_offline_verify_message_never_leaves_fails(tmp_path, held, lost):
     binp, present = fake_room_peer(tmp_path)
     present.write_text(held)
@@ -709,7 +728,7 @@ def test_offline_verify_message_never_leaves_fails(tmp_path, held, lost):
 
 def test_offline_verify_sha_mismatch_fails(tmp_path):
     binp, present = fake_room_peer(tmp_path, sha_bad=True)
-    present.write_text("wl-offline-text-7|$t\nwl-off-7.pdf|$f\n")
+    present.write_text("wl-queued-text-7|$t\nwl-off-7.pdf|$f\n")
     c = Clock()
     ok, text = wl_media.offline_verify(APP, "bc_lin_peer", PW, "!r:s", str(tmp_path / "o"), "7", binp, sleep=c.sleep, clock=c)
     assert not ok and "sha256 mismatch" in text
@@ -765,7 +784,7 @@ def test_cancel_verify_arrives_late_still_fails(tmp_path):
 
 def test_cli_offline_verify_ok_line(tmp_path, monkeypatch, capsys):
     binp, present = fake_room_peer(tmp_path)
-    present.write_text("wl-offline-text-7|$t\nwl-off-7.pdf|$f\n")
+    present.write_text("wl-queued-text-7|$t\nwl-off-7.pdf|$f\n")
     monkeypatch.setenv("WL_CONSOLE_BIN", binp)
     monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(PW))
     rc = wl_media.main(["x", "offline-verify", APP, "bc_lin_peer", "!r:s", str(tmp_path / "o"), "7"])

@@ -126,14 +126,23 @@ const anthropicModels = [
   'claude-fable-5-2',
 ];
 
+bool _isLoopbackHost(String host) {
+  final h = host.toLowerCase();
+  if (h == 'localhost' || h == '::1') return true;
+  return RegExp(r'^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$').hasMatch(h) &&
+      h.split('.').every((o) => int.parse(o) <= 255);
+}
+
 /// purpose: Normalise and validate a user-entered custom base URL.
 /// input: raw: String - text from the settings field.
-/// output: String? - the https URL without trailing slashes, or null when it is not a valid https URL.
+/// output: String? - the URL without trailing slashes, or null when invalid. https is required, except plain http is accepted when the host is loopback (127.x.x.x, ::1, localhost), which is what local model servers (Ollama, LM Studio, llama.cpp) use.
 /// sideEffects: none.
 String? normalizeCustomBase(String raw) {
   final t = raw.trim().replaceAll(RegExp(r'/+$'), '');
   final u = Uri.tryParse(t);
-  if (u == null || u.scheme != 'https' || u.host.isEmpty) return null;
+  if (u == null || u.host.isEmpty) return null;
+  final okScheme = u.scheme == 'https' || (u.scheme == 'http' && _isLoopbackHost(u.host));
+  if (!okScheme) return null;
   if (u.hasQuery || u.hasFragment) return null;
   return t;
 }

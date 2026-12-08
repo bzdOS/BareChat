@@ -683,6 +683,34 @@ class SyncUseCase {
     } finally {
       _hydratingPreviews = false;
     }
+    _scheduleStalledPreviewRetry();
+  }
+
+  Timer? _previewRetryTimer;
+
+  /// Whether some joined room still lacks a preview after a fetch that found
+  /// nothing and has retries left (see [_previewRetryAttempts]).
+  bool _previewRetryOutstanding() => store.rooms.any((room) {
+    if (!RoomStore.lacksPreview(room) || room.membership != BCMembership.join) {
+      return false;
+    }
+    final seen = _previewFetched[room.id];
+    return seen != null &&
+        seen.event == null &&
+        seen.attempts < _previewRetryAttempts;
+  });
+
+  /// A fetch that came back empty or failed is retried by its own timer, not
+  /// only when some other room's sync batch happens to start a pass: on a
+  /// fresh sign-in of a quiet account no batch follows, and the room stayed
+  /// on "no messages yet" for good although its history was a fetch away.
+  void _scheduleStalledPreviewRetry() {
+    if (!_started || _previewRetryTimer != null) return;
+    if (!_previewRetryOutstanding()) return;
+    _previewRetryTimer = Timer(Duration(milliseconds: previewRetryMillis), () {
+      _previewRetryTimer = null;
+      if (_started) unawaited(_hydrateMissingPreviews());
+    });
   }
 
   bool _hydratingPreviews = false;
@@ -716,7 +744,7 @@ class SyncUseCase {
     try {
       final cached = await roomMessagesCached(_backend, roomId, limit: 30);
       if (cached == null) return const [];
-      return cached.events.where((e) => !e.isInvisibleForPreview).toList();
+      return cached.events.where((e) => !e.isUnpreviewable).toList();
     } catch (_) {
       return const [];
     }
@@ -801,7 +829,7 @@ class SyncUseCase {
           var visible = await _cachedVisibleEvents(room.id);
           if (visible.isEmpty) {
             final res = await _backend.getMessages(room.id, limit: 20);
-            visible = res.events.where((e) => !e.isInvisibleForPreview);
+            visible = res.events.where((e) => !e.isUnpreviewable);
           }
           if (visible.isEmpty) continue;
           _previewFetched[room.id] = (
@@ -1080,6 +1108,8 @@ class SyncUseCase {
     _stopObservingLifecycle();
     _pollTimer?.cancel();
     _pollTimer = null;
+    _previewRetryTimer?.cancel();
+    _previewRetryTimer = null;
     _started = false;
     _loopGen++;
   }

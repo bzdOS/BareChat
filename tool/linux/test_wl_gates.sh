@@ -81,6 +81,12 @@ t g1_red_placeholder test "$(g_preview_verdict "чаты scn-1 пока нет �
 t g1_red_placeholder_en test "$(g_preview_verdict "chats scn-1 no messages yet" last-1 | cut -c1-3)" = RED
 t g1_green_last_message test "$(g_preview_verdict "чаты scn-1 last-1 сейчас" last-1 | cut -c1-5)" = GREEN
 t g1_blocked_unknown test "$(g_preview_verdict "чаты scn-1" last-1 | cut -c1-7)" = BLOCKED
+stale_list="$(printf 'чаты (2)\nscn-072622 bc_b: last-072622 07:28\nscn-033756 пока нет сообщений\nвсе')"
+t g1_stale_room_placeholder_not_this_row test "$(g_preview_verdict "$stale_list" last-072622 scn-072622 | cut -c1-5)" = GREEN
+t g1_stale_room_whole_text_still_red test "$(g_preview_verdict "$stale_list" last-072622 | cut -c1-3)" = RED
+own_red="$(printf 'scn-072622 пока нет сообщений\nscn-033756 bc_b: last-033756')"
+t g1_own_row_placeholder_red test "$(g_preview_verdict "$own_red" last-072622 scn-072622 | cut -c1-3)" = RED
+t g1_own_row_missing_blocked test "$(g_preview_verdict "$stale_list" last-072622 scn-099999 | cut -c1-7)" = BLOCKED
 t typed_ok test "$(g_typed_class "hello from b")" = ok
 t typed_truncated_from test "$(g_typed_class "hello from")" = truncated
 t lost_placeholder test "$(g_typed_class "ir сообщение..." "")" = lost

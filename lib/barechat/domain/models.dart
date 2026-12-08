@@ -646,6 +646,35 @@ class BCEvent {
   /// reaction or a redaction (of a reaction or anything else).
   bool get isInvisibleForPreview => isReaction || isRedaction;
 
+  /// Room state events that carry no text a chat-list row could show (a member
+  /// joined or left, a rename, a power-level change). Such an event as a
+  /// room's newest event says nothing about its last message: the row would
+  /// read empty, and the preview fetch would stop at it instead of reaching
+  /// the (possibly undecryptable) messages behind it.
+  bool get isStateNoiseForPreview => switch (eventType) {
+    'm.room.member' ||
+    'm.room.name' ||
+    'm.room.topic' ||
+    'm.room.avatar' ||
+    'm.room.power_levels' ||
+    'm.room.join_rules' ||
+    'm.room.history_visibility' ||
+    'm.room.guest_access' ||
+    'm.room.canonical_alias' ||
+    'm.room.create' ||
+    'm.room.encryption' ||
+    'm.room.pinned_events' ||
+    'm.room.server_acl' ||
+    'm.space.child' ||
+    'm.space.parent' => true,
+    _ => false,
+  };
+
+  /// True when this event cannot stand as a chat-list preview: invisible
+  /// ([isInvisibleForPreview]) or a bare state event ([isStateNoiseForPreview]).
+  /// An undecryptable event is NOT such an event: it is a valid preview.
+  bool get isUnpreviewable => isInvisibleForPreview || isStateNoiseForPreview;
+
   /// Copy carrying the sender's room-member display name.
   BCEvent withSenderName(String? name) => BCEvent(
     id,

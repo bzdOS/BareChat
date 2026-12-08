@@ -25,7 +25,10 @@
 #   prefix BASE.txt must carry), WL_OFFLINE_RE (words the app shows without a network), WL_SYNC_WAIT
 #   (s), WL_NET_WAIT (s), WL_UP_SETTLE (s the app gets after it reports itself synchronized),
 #   WL_HS_TOKEN_SECRET_FILE (file with the server token secret; WL_HS_USER, default agent),
-#   WL_RUN_ID (names this run's room), WL_PEER_CMD, WL_ACCOUNTS_CMD, WL_LEFTOVER_CHECK (test hooks), WL_WAIT_PCT (test only).
+#   WL_RUN_ID (names this run's room), WL_AGENT (0 = skip the agent chat steps after the restart, default on: a local OpenAI-compatible
+#   stub, tool/scenario/agent_stub.py), WL_AGENT_KEYS_FILE (NAME=value lines; when readable, the steps agent_free_<provider> run for the
+#   entries of tool/scenario/agent_free_models.json, WL_AGENT_FREE_SPEC overrides that path; after agent_chat_restart the steps agent_switch_mid_chat,
+#   agent_model_missing, agent_bad_key, agent_no_network, agent_two_chats, agent_effort_restart, agent_search run against the same stub), WL_PEER_CMD, WL_ACCOUNTS_CMD, WL_LEFTOVER_CHECK (test hooks), WL_WAIT_PCT (test only).
 #   Output: `SCENARIO: OK steps=N table=<file>` or `SCENARIO: FAIL step=<name> table=<file>`.
 # END_WL_SCENARIO
 set -uo pipefail
@@ -733,11 +736,15 @@ step room_state "server ($enc) and the app's accessibility tree agree on the roo
 # ---- media (on unless WL_MEDIA=0): B sends each kind through the peer console, A's chat shows it ----
 # Needle = file name (caption for kinds whose bubble shows no name). The send direction is the next block;
 # not covered here: the receiver-side sha256 in A's app.
+# purpose: The fixture kinds of the media_<dir>_<kind> steps this lane runs, in order, one line, from the single media list
+#   shared by the three stand harnesses (tool/scenario/media_steps.json, read by wl_media.py). input: $1 recv or send.
+media_kinds() { python3 "$here/wl_media.py" kinds "$1"; }
+
 # purpose: B sends each media kind through the peer console, A's open chat shows it (steps media_recv_<kind>).
 # input: none (globals media_on, ub, rid, out, run, log, here). A no-op when media_on != 1.
 media_recv_steps() {
   if [ "$media_on" = 1 ]; then
-    for mk in file archive nonlatin image image_exif images_multi video voice video_note sticker; do
+    for mk in $(media_kinds recv); do
       mres="$(pw_of "$ub" | tr -d '\n' | python3 "$here/wl_media.py" send "$mk" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
         || fail "media_recv_$mk" "side B sent the $mk through the peer console: ${mres#FAIL }"
       wait_text "15-media-$mk" "media_recv_$mk" "${mres#OK }" 60 bubbles || fail "media_recv_$mk" "A's chat shows the $mk (${mres#OK })"
@@ -994,7 +1001,7 @@ media_send_steps() {
   export -f stall_dump wl_on wl_input media_ui chooser_confirm media_staged_needle media_location_set media_location_check media_stage_wait media_sent_check say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle
   if [ "$media_on" = 1 ]; then
     export WL_MEDIA_UI_CMD="bash -c 'media_ui \"\$@\"' media_ui"
-    for mk in file archive nonlatin image image_exif images_multi video sticker voice video_note; do
+    for mk in $(media_kinds send); do
       mres="$(pw_of "$ub" | tr -d '\n' | python3 "$here/wl_media.py" app-send "$mk" "bc_lin_$ua" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
         || { media_send_fail_evidence "$mk"; fail "media_send_$mk" "A sent the $mk through the file dialog: ${mres#FAIL }"; }
       sleep 2; shot "16-media-send-$mk" "media_send_$mk"
@@ -1013,7 +1020,7 @@ media_send_steps() {
 # Seconds the peer and the bubble wait for the large file: 3 s per MiB of the biggest file (100 MiB + 1 byte), the bytes
 # cross the stand twice (app upload, peer download); same figure as wl_media.py LARGE_WAIT_S and Android's. Env override only.
 LARGE_WAIT_S="${WL_LARGE_WAIT_S:-300}"
-# purpose: step media_send_large: A sends wl-large-<run>.bin (pseudo-random, up to the server's m.upload.size) through the
+# purpose: step media_send_file_large: A sends wl-large-<run>.bin (pseudo-random, up to the server's m.upload.size) through the
 #   chooser; A's chat shows its name; B fetches it and the sha256 equals the fixture's (wl_media.py large-send; it deletes
 #   the fixture pass or fail). input: none (globals media_on, ua, ub, tokB, rid, out, run, log, here, LARGE_WAIT_S; the
 #   functions media_send_steps exports). On by default like Android's SCENARIO_MEDIA_LARGE (it moves 200 MiB through the
@@ -1021,13 +1028,13 @@ LARGE_WAIT_S="${WL_LARGE_WAIT_S:-300}"
 media_send_large_steps() {
   [ "$media_on" = 1 ] && [ "${WL_MEDIA_LARGE:-1}" != 0 ] || return 0
   local lim lres
-  if lim="$(peer uploadlimit "$tokB" 2>>"$log")"; then :; else say "media_send_large: server upload limit unknown ($lim), using the default size"; fi
+  if lim="$(peer uploadlimit "$tokB" 2>>"$log")"; then :; else say "media_send_file_large: server upload limit unknown ($lim), using the default size"; fi
   case "$lim" in ''|*[!0-9]*) lim="" ;; esac   # "none" / error text -> no limit stated
   lres="$(pw_of "$ub" | tr -d '\n' | WL_UPLOAD_LIMIT="$lim" WL_LARGE_WAIT_S="$LARGE_WAIT_S" python3 "$here/wl_media.py" large-send "bc_lin_$ua" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
-    || fail media_send_large "A sent the large file through the file dialog: ${lres#FAIL }"
-  sleep 2; shot 16-media-send-large media_send_large
-  wait_text 16-media-send-large media_send_large "wl-large-$run" "$LARGE_WAIT_S" || fail media_send_large "A's chat shows the file name wl-large-$run"
-  step media_send_large "A sent the large file through the file dialog; B fetched it: ${lres#OK }"
+    || fail media_send_file_large "A sent the large file through the file dialog: ${lres#FAIL }"
+  sleep 2; shot 16-media-send-large media_send_file_large
+  wait_text 16-media-send-large media_send_file_large "wl-large-$run" "$LARGE_WAIT_S" || fail media_send_file_large "A's chat shows the file name wl-large-$run"
+  step media_send_file_large "A sent the large file through the file dialog; B fetched it: ${lres#OK }"
 }
 
 # ---- media, offline send and cancelled upload (media_on=1, after media_send_steps) ----
@@ -1068,7 +1075,7 @@ media_offline_steps() {
   local mres sres ot t
   # -- offline send: text by the composer, file through the chooser, both while the server is away --
   media_net_cut media_offline_send
-  ot="wl-offline-text-$run"
+  ot="wl-queued-text-$run"
   send_a "$ot" media_offline_send
   t=$SECONDS
   until sem_has "$ot && $(waiting_needle)"; do
@@ -1191,6 +1198,342 @@ done
 printf '%s' "$text" | grep -q "$ma" || fail restart_chat "A's own message shown in the chat after restart"
 printf '%s' "$text" | grep -q "$mb" || fail restart_chat "B's message shown in the chat after restart"
 step restart_chat "both messages shown after restart"
+
+# ---- 7b agent chat, live: saving, the per-chat model menu and a reply, against a local OpenAI-compatible stub ----
+# On unless WL_AGENT=0. The app is driven ONLY through accessibility semantics (media_sem_act / wait_text), a frame is
+# evidence only. The provider is the app's own "Custom (OpenAI-compatible)", its base is the stub on 127.0.0.1
+# (tool/scenario/agent_stub.py). The test key is random, lives in $out/agent-key.txt (mode 600) and is typed through
+# wl_input from stdin: it is in no argv, no log, no table row. (The app's own masked display, first 3 and last 4
+# characters, is in tree dumps of a failed wait; for the stub key that is no secret.)
+# Needles are the l10n labels, EN and RU (lib/barechat/agent/ui/*.dart): the tree has labels, not semantics ids.
+agent_entry_needle() { printf '%s' '^(ai agent|ии-агент)\b'; }              # chat_list AgentListEntry title (l10n agentName)
+app_settings_btn_needle() { printf '%s' '^(app settings|настройки приложения)'; }   # user_settings button (appSettingsTitle)
+agent_tile_needle() { printf '%s' '^(ai agents / api key|ии-агенты / api-ключ)'; }  # app-settings.agent-settings-tile (agentSettingsTitle)
+custom_row_needle() { printf '%s' '^custom \(openai-compatible\)'; }         # agent-settings.agent-provider-row, AgentProvider.custom title
+base_needle() { printf '%s' '^(base url|базовый url)'; }                     # agent-settings.agent-custom-base (agentCustomBaseLabel)
+key_field_needle() { printf '%s' '^(api key|api-ключ)\b'; }                  # agent-settings.agent-key-input (agentKeyLabel)
+key_save_needle() { printf '%s' '^(save key|сохранить ключ)'; }              # agent-settings.agent-key-save (agentKeySave)
+key_saved_needle() { printf '%s' '^(replace key|заменить ключ)'; }           # the same button once a key is stored (agentKeyReplace)
+masked_needle() { printf '%s' 'stu••••••'; }                                # agent-settings.agent-key-masked: AgentStore.mask = first 3 + 6 bullets + last 4; the stub key starts "stub-"
+chip_any_needle() { printf '%s' '^.+ · .+'; }                                # agent-chat.agent-model-chip "<provider> · <model>"
+chip_custom_needle() { printf '%s' '^custom \(openai-compatible\) · '; }
+chip_model_needle() { printf '%s' "^custom \\(openai-compatible\\) · $1\$"; }
+model_dialog_needle() { printf '%s' '(choose model|выбор модели)'; }        # agentModelPickTitle
+agent_input_needle() { printf '%s' '^(message the agent|сообщение агенту)'; }  # agent-chat.agent-input hint (agentMessageHint)
+agent_send_needle() { printf '%s' '^(send|отправить)$'; }                    # agent-chat.agent-send tooltip (send)
+agent_prompt_re() { printf '%s' 'add an api key to chat|добавьте api-ключ'; }  # agentListEntryPrompt: shown while the active provider has no key
+re_escape() { printf '%s' "$1" | sed 's/[][\.*^$()+?{|]/\\&/g'; }
+agent_on=1; [ "${WL_AGENT:-1}" = 0 ] && agent_on=0
+agent_stub_pid=""; aport=""; akey="$out/agent-key.txt"
+
+# purpose: Restart the app on the saved session and wait for the chat list. input: $1 frame tag, $2 step to fail on.
+agent_fresh() {
+  app_stop
+  app_start "$homeA" "$out/app-agent-$1.log"
+  wl_wait_first_frame "$out/app-agent-$1.log" 90 2>>"$log" || fail "$2" "first frame of the restarted app"
+  wait_text "agent-$1-list" "$2" "$(list_needle)" 60 || fail "$2" "chat list shown after restart"
+}
+# purpose: From the chat list to the agent settings page: Ctrl+Shift+S (the list's settings shortcut), the App Settings button, the AI agents tile.
+agent_open_settings() { # $1 step, $2 frame prefix
+  wl_input key ctrl+shift+s; sleep 1
+  wait_text "$2-user-settings" "$1" "$(app_settings_btn_needle)" 15 || fail "$1" "settings (Ctrl+Shift+S on the chat list) not shown"
+  media_sem_act "agent app settings" "$(app_settings_btn_needle)" || fail "$1" "App Settings button: $sem_why"
+  wait_text "$2-app-settings" "$1" "$(agent_tile_needle)" 15 || fail "$1" "AI agents tile not shown"
+  media_sem_act "agent settings tile" "$(agent_tile_needle)" || fail "$1" "AI agents tile: $sem_why"
+  wait_text "$2-agent-page" "$1" "$(custom_row_needle)" 15 || fail "$1" "agent settings page (provider rows) not shown"
+}
+# purpose: Type stdin into the focused field after Ctrl+A. The text comes on stdin only.
+agent_type_stdin() { wl_input key ctrl+a; wl_input type; sleep 0.5; }
+# purpose: Start the stub. input: $1 optional port (the restart on the SAME port: keeps the key and the logs, truncates only the PORT file).
+#   The stub's optional behaviours are on: the model stub-gone (listed, but chat is 404), the deny file (while it exists every request is 401),
+#   the detail log (model, reasoning_effort, status of each chat request). All three are the scenario's own files in $out.
+agent_deny="$out/agent-deny"
+agent_stub_start() {
+  local port="${1:-0}"
+  if [ "$port" = 0 ]; then
+    : >"$out/agent-stub.log"; : >"$out/agent-stub.detail"
+    ( umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' | sed 's/^/stub-/' >"$akey" ); chmod 600 "$akey"
+  fi
+  : >"$out/agent-stub.out"; rm -f "$agent_deny"; aport=""
+  python3 "$here/../scenario/agent_stub.py" --port "$port" --key-file "$akey" --log "$out/agent-stub.log" --gone-model stub-gone \
+    --deny-file "$agent_deny" --detail-log "$out/agent-stub.detail" >"$out/agent-stub.out" 2>>"$log" &
+  agent_stub_pid=$!; pids="$pids $agent_stub_pid"
+  local i; for i in $(seq 50); do aport="$(sed -n 's/^PORT //p' "$out/agent-stub.out")"; [ -n "$aport" ] && break; sleep 0.2; done
+  if [ -z "$aport" ]; then
+    [ "$port" = 0 ] && fail agent_setup "the agent stub did not start"
+    aport="$port"; fail agent_no_network "the agent stub did not restart on port $port"
+  fi
+}
+agent_stub_stop() {
+  [ -n "$agent_stub_pid" ] || return 0
+  teardown_pids "$agent_stub_pid" >/dev/null; pids="${pids/ $agent_stub_pid/}"; agent_stub_pid=""
+}
+# purpose: Open the agent chat from the chat list and wait until its header chip shows. input: $1 step, $2 frame name.
+agent_open_chat() {
+  media_sem_act "agent list entry" "$(agent_entry_needle)" || fail "$1" "agent entry in the chat list: $sem_why"
+  wait_text "$2" "$1" "$(chip_any_needle)" 20 || fail "$1" "agent chat not open: no provider/model chip in the tree"
+}
+# purpose: Open the chip's picker, choose model $3 from the list the provider returned. input: $1 step, $2 frame tag, $3 model id.
+agent_choose_model() {
+  media_sem_act "agent model chip" "$(chip_any_needle)" || fail "$1" "model chip: $sem_why"
+  wait_text "agent-$2-dialog" "$1" "$(model_dialog_needle) && ^$(re_escape "$3")\$" 20 || fail "$1" "model picker did not list $3"
+  media_sem_act "agent model option" "^$(re_escape "$3")\$" || fail "$1" "model option $3: $sem_why"
+}
+# purpose: Send $2 from the open agent chat through the input and the send button. input: $1 step, $2 text.
+agent_send() {
+  media_sem_act "agent input" "$(agent_input_needle)" || fail "$1" "agent input: $sem_why"
+  sleep 0.5; printf '%s' "$2" | wl_input type; sleep 1
+  media_sem_act "agent send" "$(agent_send_needle)" || fail "$1" "agent send button: $sem_why"
+}
+
+# the error texts and the spinner (l10n agentErrorHttp / agentErrorBadKey / agentErrorNetwork / agentWorking, EN and RU)
+agent_err_http_needle() { printf '%s' "(the service returned an error \\(http $1\\)|сервис вернул ошибку \\(http $1\\))"; }
+agent_err_key_needle() { printf '%s' '(the api key was rejected|api-ключ отклонён)'; }
+agent_err_net_needle() { printf '%s' '(network error|ошибка сети)'; }
+agent_working_re() { printf '%s' '(the agent is working|агент работает)'; }
+agent_clear_needle() { printf '%s' '^(clear conversation|очистить переписку)'; }   # agent-chat.agent-clear tooltip (agentClearChat)
+agent_empty_needle() { printf '%s' '(say hello to your agent|поздоровайтесь с агентом)'; }   # agentEmptyChat
+effort_select_needle() { printf '%s' '^(default|по умолчанию)(\n|$)'; }        # agent-chat.agent-effort-select shows its value, agentEffortAuto (named by its value like the provider menu: live check)
+effort_high_needle() { printf '%s' '^(high|высокий)(\n|$)'; }                  # agentEffortHigh
+# purpose: How many lines of the stub log match the ERE $1.
+agent_log_count() { grep -c -E -- "$1" "$out/agent-stub.log" 2>/dev/null || true; }
+# purpose: Wait up to $3 s (default 20) until the stub log has at least $2 lines matching the ERE $1.
+agent_wait_log() { local i; for i in $(seq "${3:-20}"); do [ "$(agent_log_count "$1")" -ge "$2" ] && return 0; sleep 1; done; return 1; }
+# purpose: After a send that must end in a visible error: wait up to 30 s for the error text, then insist the spinner is gone
+#   (the error and the end of the busy state are one state change in the app, so both are in the same tree read).
+#   input: $1 step, $2 frame name, $3 error needle, $4 what the error is about.
+agent_expect_error() {
+  local spin=""
+  if ! wait_text "$2" "$1" "$3" 30; then
+    printf '%s' "$text" | grep -Eq "$(agent_working_re)" && spin=" (the 'agent is working' spinner is still shown: endless wait)"
+    fail "$1" "no visible error about $4 within 30 s$spin"
+  fi
+  printf '%s' "$text" | grep -Eq "$(agent_working_re)" && fail "$1" "the error about $4 is shown but the 'agent is working' spinner is still there: the composer stays busy"
+  return 0
+}
+
+if [ "$agent_on" = 1 ]; then
+  agent_stub_start
+  say "agent stub on 127.0.0.1:$aport, key saved to $akey (not logged)"
+  # agent_setup: Custom provider, base = the stub, key pasted and saved. The first saved key makes its provider the active one
+  agent_fresh 0 agent_setup
+  agent_open_settings agent_setup agent-setup
+  media_sem_act "agent custom row" "$(custom_row_needle)" || fail agent_setup "Custom provider row: $sem_why"
+  wait_text agent-setup-row agent_setup "$(base_needle) && $(key_field_needle)" 10 || fail agent_setup "Custom row did not open its base and key fields"
+  media_sem_act "agent custom base" "$(base_needle)" || fail agent_setup "custom base field: $sem_why"
+  sleep 0.5; printf '%s' "http://127.0.0.1:$aport/v1" | agent_type_stdin; wl_input key Return; sleep 1
+  media_sem_act "agent key field" "$(key_field_needle)" || fail agent_setup "key field: $sem_why"
+  sleep 0.5; tr -d '\n' <"$akey" | agent_type_stdin
+  media_sem_act "agent key save" "$(key_save_needle)" || fail agent_setup "Save key button: $sem_why"
+  wait_text agent-setup-saved agent_setup "$(masked_needle)" 15 || fail agent_setup "no masked key shown after Save key"
+  step agent_setup "Custom provider, base http://127.0.0.1:<port>/v1, key saved (value not logged); masked key shown"
+
+  # agent_restart: the saving proof. Fresh app on the same profile: the list no longer asks for a key (the active provider has one),
+  # the settings show the masked key and the base URL.
+  agent_fresh 1 agent_restart
+  wait_text agent-restart-entry agent_restart "$(agent_entry_needle)" 20 || fail agent_restart "agent entry not in the chat list after restart"
+  printf '%s' "$text" | grep -Eq "$(agent_prompt_re)" && fail agent_restart "the chat list asks for an API key again after restart: the saved key or the Custom choice was lost"
+  agent_open_settings agent_restart agent-restart
+  wait_text agent-restart-masked agent_restart "$(masked_needle)" 15 || fail agent_restart "masked key not shown after restart: the key was not saved"
+  media_sem_act "agent custom row" "$(custom_row_needle)" || fail agent_restart "Custom provider row: $sem_why"
+  wait_text agent-restart-base agent_restart "$(base_needle)" 10 || fail agent_restart "custom base field not shown after restart"
+  abase="$(sem_field "$(base_needle)" 2>/dev/null)"
+  case "$abase" in *"http://127.0.0.1:$aport/v1"*) ;; *) fail agent_restart "custom base not kept after restart (field shows: ${abase:-nothing})" ;; esac
+  step agent_restart "after an app restart the masked key and the base http://127.0.0.1:<port>/v1 are still in the settings, and the chat list does not ask for a key"
+
+  # agent_pick_model: the chat header chip opens the picker, the model list comes from the stub, stub-free-b is chosen
+  agent_fresh 2 agent_pick_model
+  agent_open_chat agent_pick_model agent-pick-chat
+  if ! printf '%s' "$text" | grep -Eq "$(chip_custom_needle)"; then
+    # the chat did not start on Custom: pick the provider in the picker's own provider menu (agent-chat.agent-provider-select)
+    ctitle="$(printf '%s\n' "$text" | grep -E ' · ' | head -1 | sed 's/ · .*//')"
+    media_sem_act "agent model chip" "$(chip_any_needle)" || fail agent_pick_model "model chip: $sem_why"
+    wait_text agent-pick-provider-dialog agent_pick_model "$(model_dialog_needle)" 20 || fail agent_pick_model "model picker not shown"
+    media_sem_act "agent provider select" "^$(re_escape "$ctitle")( \\((no key|нет ключа)\\))?\$" || fail agent_pick_model "provider menu: $sem_why"
+    media_sem_act "agent provider option" "^custom \\(openai-compatible\\)( \\((no key|нет ключа)\\))?\$" || fail agent_pick_model "Custom provider option: $sem_why"
+  fi
+  agent_choose_model agent_pick_model pick stub-free-b
+  wait_text agent-pick-done agent_pick_model "$(chip_model_needle stub-free-b)" 20 || fail agent_pick_model "chip does not show stub-free-b after the pick"
+  grep -q '^GET /v1/models model=- status=200' "$out/agent-stub.log" || fail agent_pick_model "the stub never answered a model list request with 200 (the app did not load the list through the key)"
+  step agent_pick_model "model list loaded from the stub (GET /v1/models 200), stub-free-b picked, chip shows Custom (OpenAI-compatible) · stub-free-b"
+
+  # agent_reply: a unique message; the reply names the model the app sent and the hash of THIS message
+  amsg="agent-ping-$run"; asha="$(printf '%s' "$amsg" | sha256sum | cut -c1-8)"
+  agent_send agent_reply "$amsg"
+  wait_text agent-reply agent_reply "STUB-REPLY stub-free-b $asha" 60 || fail agent_reply "no reply 'STUB-REPLY stub-free-b $asha' in the chat (wrong model, wrong message or no reply)"
+  grep -q '^POST /v1/chat/completions model=stub-free-b status=200' "$out/agent-stub.log" || fail agent_reply "the stub log has no accepted request for model stub-free-b"
+  step agent_reply "reply STUB-REPLY stub-free-b $asha shown; the stub log has the request for stub-free-b with status 200"
+
+  # agent_chat_restart: the per-chat choice and the history are kept over a restart
+  agent_fresh 3 agent_chat_restart
+  agent_open_chat agent_chat_restart agent-chat-restart-open
+  wait_text agent-chat-restart-chip agent_chat_restart "$(chip_model_needle stub-free-b)" 20 || fail agent_chat_restart "chip does not show stub-free-b after restart: the per-chat model was not kept"
+  # the history is stored by AgentStore.saveHistory and loaded by AgentChatView, so the reply must be back
+  wait_text agent-chat-restart-history agent_chat_restart "STUB-REPLY stub-free-b $asha" 20 || fail agent_chat_restart "the previous reply is not shown after restart (the agent history is persisted by the app)"
+  step agent_chat_restart "after restart the chat chip still shows stub-free-b and the previous reply is shown"
+
+  # agent_switch_mid_chat: same chat, the model menu switches stub-free-b -> stub-free-a; the next reply carries a, the earlier b reply stays
+  agent_choose_model agent_switch_mid_chat switch stub-free-a
+  wait_text agent-switch-chip agent_switch_mid_chat "$(chip_model_needle stub-free-a)" 20 || fail agent_switch_mid_chat "chip does not show stub-free-a after the switch in the model menu"
+  amsg2="agent-switch-$run"; asha2="$(printf '%s' "$amsg2" | sha256sum | cut -c1-8)"
+  agent_send agent_switch_mid_chat "$amsg2"
+  wait_text agent-switch-reply agent_switch_mid_chat "STUB-REPLY stub-free-a $asha2" 60 || fail agent_switch_mid_chat "no reply 'STUB-REPLY stub-free-a $asha2' after the switch (the old model was still used, or no reply)"
+  printf "%s" "$text" | grep -qi "STUB-REPLY stub-free-b $asha" || fail agent_switch_mid_chat "the earlier stub-free-b reply is gone from the chat after the switch"
+  agent_wait_log '^POST /v1/chat/completions model=stub-free-a status=200' 1 5 || fail agent_switch_mid_chat "the stub log has no accepted request for model stub-free-a"
+  step agent_switch_mid_chat "model switched stub-free-b -> stub-free-a in the chat's menu: the next reply is STUB-REPLY stub-free-a $asha2, the earlier stub-free-b reply is still in the history"
+
+  # agent_model_missing: a model the list offers but chat answers 404 for. A visible error within 30 s, no spinner, the composer takes the next message
+  agent_choose_model agent_model_missing gone stub-gone
+  wait_text agent-gone-chip agent_model_missing "$(chip_model_needle stub-gone)" 20 || fail agent_model_missing "chip does not show stub-gone after the pick"
+  agent_send agent_model_missing "agent-gone-$run"
+  agent_expect_error agent_model_missing agent-gone-error "$(agent_err_http_needle 404)" "a model the provider answers 404 for (HTTP 404)"
+  agent_wait_log '^POST /v1/chat/completions model=stub-gone status=404' 1 5 || fail agent_model_missing "the stub log has no 404 for model stub-gone: the app did not send the picked model"
+  agent_send agent_model_missing "agent-gone2-$run"
+  agent_wait_log '^POST /v1/chat/completions model=stub-gone status=404' 2 20 || fail agent_model_missing "the composer did not take a second message after the error (the stub saw only one request)"
+  agent_choose_model agent_model_missing back stub-free-a
+  wait_text agent-gone-back agent_model_missing "$(chip_model_needle stub-free-a)" 20 || fail agent_model_missing "chip does not show stub-free-a after going back from stub-gone"
+  step agent_model_missing "model stub-gone (listed, chat 404): a visible HTTP 404 error text within 30 s, no spinner, a second message was sent; back on stub-free-a"
+
+  # agent_bad_key: the stub rejects every request (deny file, no key in it). A visible key error, no hang; the stub restored, the next message is answered
+  : >"$agent_deny"
+  agent_send agent_bad_key "agent-badkey-$run"
+  agent_expect_error agent_bad_key agent-badkey-error "$(agent_err_key_needle)" "the API key (the stub answers 401)"
+  agent_wait_log '^POST /v1/chat/completions model=stub-free-a status=401' 1 5 || fail agent_bad_key "the stub log has no 401 for the message: the app did not send it"
+  rm -f "$agent_deny"
+  amsg3="agent-key-ok-$run"; asha3="$(printf '%s' "$amsg3" | sha256sum | cut -c1-8)"
+  agent_send agent_bad_key "$amsg3"
+  wait_text agent-badkey-ok agent_bad_key "STUB-REPLY stub-free-a $asha3" 60 || fail agent_bad_key "no reply 'STUB-REPLY stub-free-a $asha3' after the stub accepts the key again (the chat is stuck after the error)"
+  step agent_bad_key "stub rejecting the key (401): a visible 'API key was rejected' text, no spinner; after the stub is restored the next reply STUB-REPLY stub-free-a $asha3 arrived"
+
+  # agent_no_network: the stub process is stopped; a visible network error, no hang; the stub started again on the SAME port, the next message is answered
+  agent_stub_stop
+  agent_send agent_no_network "agent-net-$run"
+  agent_expect_error agent_no_network agent-net-error "$(agent_err_net_needle)" "the network (nothing listens on port $aport)"
+  agent_stub_start "$aport"
+  amsg4="agent-net-ok-$run"; asha4="$(printf '%s' "$amsg4" | sha256sum | cut -c1-8)"
+  agent_send agent_no_network "$amsg4"
+  wait_text agent-net-ok agent_no_network "STUB-REPLY stub-free-a $asha4" 60 || fail agent_no_network "no reply 'STUB-REPLY stub-free-a $asha4' after the stub is back on the same port (the chat is stuck after the network error)"
+  step agent_no_network "stub stopped: a visible network error text, no spinner; stub restarted on port <same>, the next reply STUB-REPLY stub-free-a $asha4 arrived"
+
+  # agent_two_chats: the app has ONE agent conversation; 'Clear conversation' starts a new one (new session id, per-chat model saved under it).
+  # The new conversation gets stub-free-b; the stub log shows each conversation sent its own model; the first one is not reachable any more.
+  na="$(agent_log_count '^POST /v1/chat/completions model=stub-free-a status=200')"; nb="$(agent_log_count '^POST /v1/chat/completions model=stub-free-b status=200')"
+  media_sem_act "agent clear" "$(agent_clear_needle)" || fail agent_two_chats "Clear conversation button: $sem_why"
+  wait_text agent-two-empty agent_two_chats "$(agent_empty_needle)" 20 || fail agent_two_chats "the new conversation is not empty after Clear conversation"
+  wait_text agent-two-chip agent_two_chats "$(chip_model_needle stub-free-a)" 20 || fail agent_two_chats "the new conversation lost the provider/model chip (stub-free-a expected until changed)"
+  agent_choose_model agent_two_chats two stub-free-b
+  wait_text agent-two-pick agent_two_chats "$(chip_model_needle stub-free-b)" 20 || fail agent_two_chats "chip does not show stub-free-b in the new conversation"
+  amsg5="agent-two-$run"; asha5="$(printf '%s' "$amsg5" | sha256sum | cut -c1-8)"
+  agent_send agent_two_chats "$amsg5"
+  wait_text agent-two-reply agent_two_chats "STUB-REPLY stub-free-b $asha5" 60 || fail agent_two_chats "no reply 'STUB-REPLY stub-free-b $asha5' in the new conversation"
+  [ "$(agent_log_count '^POST /v1/chat/completions model=stub-free-b status=200')" -gt "$nb" ] || fail agent_two_chats "the stub saw no new request for stub-free-b from the new conversation"
+  [ "$(agent_log_count '^POST /v1/chat/completions model=stub-free-a status=200')" = "$na" ] || fail agent_two_chats "the new conversation still sent stub-free-a requests after its model was set to stub-free-b"
+  agent_fresh two agent_two_chats
+  agent_open_chat agent_two_chats agent-two-reopen
+  wait_text agent-two-kept agent_two_chats "$(chip_model_needle stub-free-b) && STUB-REPLY stub-free-b $asha5" 20 || fail agent_two_chats "after reopening the chat the chip is not stub-free-b with its reply: the new conversation's own model/history was not kept"
+  step agent_two_chats "Clear conversation started a new agent conversation (the app has no second chat entry): it got stub-free-b, the stub log has the earlier conversation's requests on stub-free-a (unchanged, $na) and the new one's on stub-free-b; kept after reopening"
+
+  # agent_effort_restart: the picker offers 'Reasoning effort' for every provider incl. Custom (model_picker.dart onEffort). Set High, restart, it is kept,
+  # and the next request carries reasoning_effort=high (stub detail log)
+  media_sem_act "agent model chip" "$(chip_any_needle)" || fail agent_effort_restart "model chip: $sem_why"
+  wait_text agent-effort-picker agent_effort_restart "$(model_dialog_needle) && $(effort_select_needle)" 20 || fail agent_effort_restart "the model picker offers no Reasoning effort control showing Default"
+  media_sem_act "agent effort select" "$(effort_select_needle)" || fail agent_effort_restart "effort menu: $sem_why"
+  wait_text agent-effort-menu agent_effort_restart "$(effort_high_needle)" 10 || fail agent_effort_restart "effort menu has no High entry"
+  media_sem_act "agent effort high" "$(effort_high_needle)" || fail agent_effort_restart "High effort entry: $sem_why"
+  media_sem_act "agent model option" "^$(re_escape stub-free-b)\$" || fail agent_effort_restart "closing the picker (model option stub-free-b): $sem_why"
+  agent_fresh effort agent_effort_restart
+  agent_open_chat agent_effort_restart agent-effort-reopen
+  media_sem_act "agent model chip" "$(chip_any_needle)" || fail agent_effort_restart "model chip after restart: $sem_why"
+  wait_text agent-effort-kept agent_effort_restart "$(model_dialog_needle) && $(effort_high_needle)" 20 || fail agent_effort_restart "after restart the picker does not show effort High: the effort was not kept"
+  media_sem_act "agent model option" "^$(re_escape stub-free-b)\$" || fail agent_effort_restart "closing the picker after restart: $sem_why"
+  nh="$(grep -c -E '^model=stub-free-b effort=high status=200' "$out/agent-stub.detail" 2>/dev/null || true)"
+  amsg6="agent-effort-$run"; asha6="$(printf '%s' "$amsg6" | sha256sum | cut -c1-8)"
+  agent_send agent_effort_restart "$amsg6"
+  wait_text agent-effort-reply agent_effort_restart "STUB-REPLY stub-free-b $asha6" 60 || fail agent_effort_restart "no reply 'STUB-REPLY stub-free-b $asha6' after the restart"
+  [ "$(grep -c -E '^model=stub-free-b effort=high status=200' "$out/agent-stub.detail" 2>/dev/null || true)" -gt "$nh" ] || fail agent_effort_restart "the request after restart did not carry reasoning_effort=high (stub detail log)"
+  step agent_effort_restart "Reasoning effort High set in the Custom provider's picker is kept over an app restart, and the next request carries reasoning_effort=high"
+
+  # agent_search: the chat list's search. DESIGNED BEHAVIOUR (chat_list.dart _chatListItems, test chat_list_agent_row_search_test.dart):
+  # the agent row is a plain-list row, any search text hides it so it does not sit above the matching rooms. So: typing the agent's
+  # visible name leaves no agent row (the search summary names the query, proving the filter is applied), and with the search cleared the
+  # row is back and opens.
+  agent_fresh search agent_search
+  aname="$(printf '%s\n' "$text" | grep -Eim1 "$(agent_entry_needle)" | sed 's/[[:space:]]*$//')"
+  [ -n "$aname" ] || fail agent_search "the agent entry's visible name is not in the chat list"
+  media_sem_act "search field" "$(search_needle)" || fail agent_search "room search field: $sem_why"
+  sleep 1; wl_input key ctrl+a; printf '%s' "$aname" | wl_input type; sleep 2
+  wait_text agent-search-typed agent_search "(match|соответству).*$(re_escape "$aname")" 20 || fail agent_search "the search summary for '$aname' is not shown: the search was not applied"
+  printf '%s' "$text" | grep -Eq "$(agent_entry_needle)" && fail agent_search "the agent row is still listed while searching for '$aname' (the app hides it by design)"
+  wl_input key ctrl+a; wl_input key BackSpace; sleep 2
+  wait_text agent-search-cleared agent_search "$(agent_entry_needle)" 20 || fail agent_search "the agent row is not back in the chat list after the search is cleared"
+  agent_open_chat agent_search agent-search-open
+  step agent_search "search for '$aname' hides the agent row by design (summary shows the query); with the search cleared the row is back and opens the agent chat"
+  agent_stub_stop
+fi
+
+# purpose: The value of NAME from the keys file (WL_AGENT_KEYS_FILE, NAME=value lines) on stdout, nothing else; rc 1 when absent.
+#   It only ever travels through a pipe into wl_input's stdin: never an argv, a log, a table row.
+agent_key_from_file() { local l; l="$(grep -m1 -- "^$1=" "$WL_AGENT_KEYS_FILE")" || return 1; printf '%s' "${l#*=}"; }
+# purpose: The optional leg on real free models. Off unless WL_AGENT_KEYS_FILE names a readable file AND the spec has entries
+#   (tool/scenario/agent_free_models.json: a list of {"provider","title","model","env"}; env is the NAME of a line in the keys file).
+#   For each entry: key into that provider's row, chip -> provider -> model, one message, the reply shown. With the file absent
+#   nothing runs and the table says nothing about it. The reply cannot be a fixed text: the message asks the model to repeat a token,
+#   and the token must appear in at least two tree lines (the message and the reply).
+agent_free_steps() {
+  [ "$agent_on" = 1 ] && [ -n "${WL_AGENT_KEYS_FILE:-}" ] && [ -r "$WL_AGENT_KEYS_FILE" ] || return 0
+  local spec="${WL_AGENT_FREE_SPEC:-$here/../scenario/agent_free_models.json}" prov title model envn st tok i n
+  while IFS=$'\t' read -r -u 3 prov title model envn; do
+    [ -n "$prov" ] || continue
+    st="agent_free_$prov"; tok="AGENT-OK-$run-$prov"
+    agent_key_from_file "$envn" >/dev/null || fail "$st" "the keys file has no line named $envn"
+    agent_fresh "f-$prov" "$st"
+    agent_open_settings "$st" "agent-f-$prov"
+    media_sem_act "agent free row" "^$(re_escape "$title")" || fail "$st" "provider row $title: $sem_why"
+    wait_text "agent-f-$prov-row" "$st" "$(key_field_needle)" 10 || fail "$st" "provider row did not open its key field"
+    media_sem_act "agent free key field" "$(key_field_needle)" || fail "$st" "key field: $sem_why"
+    sleep 0.5; agent_key_from_file "$envn" | agent_type_stdin
+    media_sem_act "agent free key save" "$(key_save_needle)" || fail "$st" "Save key button: $sem_why"
+    wait_text "agent-f-$prov-saved" "$st" "$(key_saved_needle)" 15 || fail "$st" "the key of $prov was not accepted for saving"
+    agent_fresh "f-$prov-chat" "$st"
+    agent_open_chat "$st" "agent-f-$prov-chat-open"
+    media_sem_act "agent model chip" "$(chip_any_needle)" || fail "$st" "model chip: $sem_why"
+    wait_text "agent-f-$prov-picker" "$st" "$(model_dialog_needle)" 20 || fail "$st" "model picker not shown"
+    if ! printf '%s' "$text" | grep -Eqi "^$(re_escape "$title")( |$)"; then
+      media_sem_act "agent provider select" "^custom \\(openai-compatible\\)( \\((no key|нет ключа)\\))?\$" || fail "$st" "provider menu: $sem_why"
+      media_sem_act "agent provider option" "^$(re_escape "$title")( \\((no key|нет ключа)\\))?\$" || fail "$st" "provider option $title: $sem_why"
+    fi
+    agent_choose_model "$st" "f-$prov" "$model"
+    agent_send "$st" "Reply with exactly this token and nothing else: $tok"
+    n=0
+    for i in $(seq 30); do
+      shot "agent-f-$prov-reply" "$st"; text="$(sem_text)"
+      n="$(printf '%s\n' "$text" | grep -ci -- "$tok")"
+      [ "$n" -ge 2 ] && break
+      sleep 3
+    done
+    [ "$n" -ge 2 ] || fail "$st" "no reply carrying $tok within the wait (token in $n tree lines, need the message and the reply)"
+    printf '%s' "$text" | grep -Eq "(the api key was rejected|network error|the service returned an error|the agent returned an empty reply|ключ api отклонён)" && fail "$st" "an agent error text is shown instead of a reply"
+    step "$st" "model $model of $prov answered with the requested token; key came from the keys file by name (never logged)"
+  done 3< <(python3 -I -c '
+import json, sys
+for e in json.load(open(sys.argv[1])):
+    print("\t".join([e["provider"], e["title"], e["model"], e["env"]]))' "$spec")
+}
+agent_free_steps
+
+# agent_return: back in the room chat, as the outage steps below expect
+if [ "$agent_on" = 1 ]; then
+  agent_fresh return agent_return
+  media_sem_act "search field" "$(search_needle)" || fail agent_return "room search field: $sem_why"
+  sleep 1; wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
+  wait_text agent-return-search agent_return "$room_re" || fail agent_return "room $room not in the list after the agent steps"
+  for i in 1 2 3; do
+    media_sem_act "room row" "$room" || { sleep 3; continue; }
+    wait_text agent-return-chat agent_return "$ma && $mb" 12 bubbles && break
+  done
+  printf '%s' "$text" | grep -q "$mb" || fail agent_return "the room chat is not open again after the agent steps"
+  step agent_return "room chat open again after the agent steps (the outage steps start from it)"
+fi
 
 # ---- 8 server outage and recovery ----
 hs_stopped=1

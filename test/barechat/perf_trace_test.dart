@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/perf_trace.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The freeze diagnosis must (a) not change what the wrapped call returns,
@@ -169,4 +170,139 @@ void main() {
     // even a generous 2 µs bound is a rounding error next to it.
     expect(wrappedNs - plainNs, lessThan(2000));
   });
+
+  // ── route_push and tap_slow ──────────────────────────────────────────────
+  List<Map<String, dynamic>> linesOf(String k) => PerfTrace.recentLines
+      .map((l) => jsonDecode(l) as Map<String, dynamic>)
+      .where((m) => m['k'] == k)
+      .toList();
+
+  /// A page whose build burns [ms] of wall clock time.
+  Widget spinPage(int ms) => Builder(builder: (_) {
+        final sw = Stopwatch()..start();
+        while (sw.elapsedMilliseconds < ms) {}
+        return const Scaffold(body: Text('page'));
+      });
+
+  Future<NavigatorState> pumpApp(WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+      navigatorObservers: [PerfTrace.navigatorObserver],
+      home: const Scaffold(body: Text('home')),
+    ));
+    return tester.state<NavigatorState>(find.byType(Navigator));
+  }
+
+  testWidgets('a route whose first frame is slow leaves a route_push line',
+      (tester) async {
+    final nav = await pumpApp(tester);
+    nav.push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/t_slow_route'),
+      builder: (_) => spinPage(90),
+    ));
+    await tester.pumpAndSettle();
+    final rows = linesOf('route_push').where((m) => m['name'] == '/t_slow_route');
+    expect(rows, hasLength(1));
+    expect(rows.single['ms'], greaterThanOrEqualTo(80));
+    expect(rows.single.keys.toSet(), {'t', 'src', 'k', 'name', 'ms'});
+    final stats = (PerfTrace.snapshot()['routes']! as List)
+        .cast<Map<String, Object?>>()
+        .firstWhere((m) => m['name'] == '/t_slow_route');
+    expect(stats['count'], 1);
+  });
+
+  testWidgets('a fast route leaves no route_push line but is counted',
+      (tester) async {
+    final nav = await pumpApp(tester);
+    nav.push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/t_fast_route'),
+      builder: (_) => spinPage(0),
+    ));
+    await tester.pumpAndSettle();
+    expect(linesOf('route_push').where((m) => m['name'] == '/t_fast_route'),
+        isEmpty);
+    final stats = (PerfTrace.snapshot()['routes']! as List)
+        .cast<Map<String, Object?>>()
+        .firstWhere((m) => m['name'] == '/t_fast_route');
+    expect(stats['count'], 1);
+  });
+
+  testWidgets('an unnamed route is named by type, never by content',
+      (tester) async {
+    final nav = await pumpApp(tester);
+    nav.push(MaterialPageRoute<void>(builder: (_) => spinPage(90)));
+    await tester.pumpAndSettle();
+    final names = linesOf('route_push').map((m) => m['name'] as String);
+    expect(names.any((n) => n.startsWith('MaterialPageRoute')), isTrue);
+  });
+
+  group('tap_slow', () {
+    setUp(PerfTrace.startInputProbe);
+    tearDown(PerfTrace.stopInputProbe);
+
+    Future<void> pumpTapApp(WidgetTester tester, int spinMs) async {
+      await tester.pumpWidget(MaterialApp(
+        navigatorObservers: [PerfTrace.navigatorObserver],
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => GestureDetector(
+              key: const ValueKey('t_target'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() {}),
+              child: Builder(builder: (_) {
+                final sw = Stopwatch()..start();
+                while (sw.elapsedMilliseconds < spinMs && _armed) {}
+                return const SizedBox.expand();
+              }),
+            ),
+          ),
+        ),
+      ));
+    }
+
+    testWidgets('a tap answered after 150 ms is logged with the route',
+        (tester) async {
+      await pumpTapApp(tester, 150);
+      _armed = true;
+      final before = linesOf('tap_slow').length;
+      await tester.tap(find.byKey(const ValueKey('t_target')));
+      await tester.pump();
+      _armed = false;
+      final rows = linesOf('tap_slow');
+      expect(rows.length, before + 1);
+      expect(rows.last['ms'], greaterThanOrEqualTo(120));
+      expect(rows.last['route'], isA<String>());
+      expect(rows.last.keys.toSet(), {'t', 'src', 'k', 'ms', 'route'});
+    });
+
+    testWidgets('a fast tap leaves no line', (tester) async {
+      await pumpTapApp(tester, 0);
+      _armed = true;
+      final before = linesOf('tap_slow').length;
+      await tester.tap(find.byKey(const ValueKey('t_target')));
+      await tester.pump();
+      _armed = false;
+      expect(linesOf('tap_slow').length, before);
+    });
+
+    testWidgets('a long press and a drag give no sample even when slow',
+        (tester) async {
+      await pumpTapApp(tester, 150);
+      _armed = true;
+      final before = linesOf('tap_slow').length;
+      final c = tester.getCenter(find.byKey(const ValueKey('t_target')));
+      final held = await tester.startGesture(c);
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 450)));
+      await held.up();
+      await tester.pump();
+      final dragged = await tester.startGesture(c);
+      await dragged.moveBy(const Offset(40, 0));
+      await dragged.up();
+      await tester.pump();
+      _armed = false;
+      expect(linesOf('tap_slow').length, before);
+    });
+  });
 }
+
+bool _armed = false;

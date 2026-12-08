@@ -1,0 +1,438 @@
+{
+ "comment": "Single source of the media steps of the three stand harnesses (Linux tool/linux/wl_media.py, Windows tool/windows/stand_media.py, Android tool/android_scenario/media_fixtures.py). Test: tool/scenario/test_media_steps_shared.py. Names with {run} / {i} are templates (run id / file index).",
+ "steps": [
+  {
+   "name": "media_recv_file",
+   "direction": "recv",
+   "kind": "file"
+  },
+  {
+   "name": "media_recv_archive",
+   "direction": "recv",
+   "kind": "archive"
+  },
+  {
+   "name": "media_recv_nonlatin",
+   "direction": "recv",
+   "kind": "nonlatin"
+  },
+  {
+   "name": "media_recv_image",
+   "direction": "recv",
+   "kind": "image"
+  },
+  {
+   "name": "media_recv_image_exif",
+   "direction": "recv",
+   "kind": "image_exif"
+  },
+  {
+   "name": "media_recv_images_multi",
+   "direction": "recv",
+   "kind": "images_multi"
+  },
+  {
+   "name": "media_recv_video",
+   "direction": "recv",
+   "kind": "video"
+  },
+  {
+   "name": "media_recv_voice",
+   "direction": "recv",
+   "kind": "voice"
+  },
+  {
+   "name": "media_recv_video_note",
+   "direction": "recv",
+   "kind": "video_note"
+  },
+  {
+   "name": "media_recv_sticker",
+   "direction": "recv",
+   "kind": "sticker"
+  },
+  {
+   "name": "media_send_file",
+   "direction": "send",
+   "kind": "file"
+  },
+  {
+   "name": "media_send_archive",
+   "direction": "send",
+   "kind": "archive"
+  },
+  {
+   "name": "media_send_nonlatin",
+   "direction": "send",
+   "kind": "nonlatin"
+  },
+  {
+   "name": "media_send_image",
+   "direction": "send",
+   "kind": "image"
+  },
+  {
+   "name": "media_send_image_exif",
+   "direction": "send",
+   "kind": "image_exif"
+  },
+  {
+   "name": "media_send_images_multi",
+   "direction": "send",
+   "kind": "images_multi"
+  },
+  {
+   "name": "media_send_video",
+   "direction": "send",
+   "kind": "video"
+  },
+  {
+   "name": "media_send_voice",
+   "direction": "send",
+   "kind": "voice"
+  },
+  {
+   "name": "media_send_video_note",
+   "direction": "send",
+   "kind": "video_note"
+  },
+  {
+   "name": "media_send_sticker",
+   "direction": "send",
+   "kind": "sticker"
+  },
+  {
+   "name": "media_recv_file_large",
+   "direction": "recv",
+   "kind": "file_large",
+   "optional": "large"
+  },
+  {
+   "name": "media_send_file_large",
+   "direction": "send",
+   "kind": "file_large",
+   "optional": "large"
+  },
+  {
+   "name": "media_autosave_gallery",
+   "direction": "check",
+   "kind": null
+  },
+  {
+   "name": "media_offline_send",
+   "direction": "offline",
+   "kind": null
+  },
+  {
+   "name": "media_cancel_upload",
+   "direction": "cancel",
+   "kind": null
+  },
+  {
+   "name": "media_saved_file_sha",
+   "direction": "check",
+   "kind": null
+  }
+ ],
+ "exceptions": [
+  {
+   "platform": "windows",
+   "step": "media_send_video_note",
+   "reason": "by design: the attach tile exists only if videoNoteSupported() (video_note.dart:29) = ImagePicker().supportsImageSource(camera); image_picker_windows has no camera delegate and no lib/ code sets one, so the app hides the tile (video_note_recorder.dart:21); receiving is media_recv_video_note"
+  },
+  {
+   "platform": "linux",
+   "step": "media_recv_file_large",
+   "reason": "not implemented in the Linux harness: wl_media.py has no peer-side send of the large file (only the app-side large-send, step media_send_file_large), so there is no receive step to run; to be added, not a design decision"
+  },
+  {
+   "platform": "linux",
+   "step": "media_autosave_gallery",
+   "reason": "Android-only check: Gal saves into the Pictures/BareChat album and the Android harness reads it with adb; no desktop equivalent exists in the Linux harness yet"
+  },
+  {
+   "platform": "windows",
+   "step": "media_autosave_gallery",
+   "reason": "Android-only check: Gal saves into the Pictures/BareChat album and the Android harness reads it with adb; no desktop equivalent exists in the Windows harness yet"
+  },
+  {
+   "platform": "linux",
+   "step": "media_saved_file_sha",
+   "reason": "Android-only check: the long-press 'Save file' entry copies into public Downloads, read back with adb shell sha256; not implemented in the Linux harness yet"
+  },
+  {
+   "platform": "windows",
+   "step": "media_saved_file_sha",
+   "reason": "Android-only check: the long-press 'Save file' entry copies into public Downloads, read back with adb shell sha256; not implemented in the Windows harness yet"
+  }
+ ],
+ "platform_order": {
+  "android": [
+   "media_recv_file",
+   "media_recv_archive",
+   "media_recv_nonlatin",
+   "media_recv_image",
+   "media_recv_image_exif",
+   "media_recv_images_multi",
+   "media_recv_video",
+   "media_recv_voice",
+   "media_recv_video_note",
+   "media_recv_sticker",
+   "media_send_file",
+   "media_send_archive",
+   "media_send_nonlatin",
+   "media_send_image",
+   "media_send_image_exif",
+   "media_send_images_multi",
+   "media_send_video",
+   "media_send_voice",
+   "media_send_video_note",
+   "media_send_sticker",
+   "media_recv_file_large",
+   "media_send_file_large",
+   "media_autosave_gallery",
+   "media_offline_send",
+   "media_cancel_upload",
+   "media_saved_file_sha"
+  ],
+  "linux": [
+   "media_recv_file",
+   "media_recv_archive",
+   "media_recv_nonlatin",
+   "media_recv_image",
+   "media_recv_image_exif",
+   "media_recv_images_multi",
+   "media_recv_video",
+   "media_recv_voice",
+   "media_recv_video_note",
+   "media_recv_sticker",
+   "media_send_file",
+   "media_send_archive",
+   "media_send_nonlatin",
+   "media_send_image",
+   "media_send_image_exif",
+   "media_send_images_multi",
+   "media_send_video",
+   "media_send_sticker",
+   "media_send_voice",
+   "media_send_video_note",
+   "media_send_file_large",
+   "media_offline_send",
+   "media_cancel_upload"
+  ],
+  "windows": [
+   "media_recv_file",
+   "media_recv_archive",
+   "media_recv_nonlatin",
+   "media_recv_image",
+   "media_recv_image_exif",
+   "media_recv_images_multi",
+   "media_recv_video",
+   "media_recv_voice",
+   "media_recv_video_note",
+   "media_recv_sticker",
+   "media_send_file",
+   "media_send_nonlatin",
+   "media_send_image",
+   "media_send_video",
+   "media_send_archive",
+   "media_send_image_exif",
+   "media_send_images_multi",
+   "media_send_sticker",
+   "media_send_voice",
+   "media_offline_send",
+   "media_cancel_upload",
+   "media_recv_file_large",
+   "media_send_file_large"
+  ]
+ },
+ "app_flow_kinds": [
+  "voice",
+  "video_note",
+  "sticker"
+ ],
+ "kinds": {
+  "file": {
+   "console_kind": "file",
+   "mime": "application/pdf",
+   "names": {
+    "linux": "wl-doc-{run}.pdf",
+    "windows": "doc{run}.pdf",
+    "android": "media-test.pdf"
+   }
+  },
+  "archive": {
+   "console_kind": "file",
+   "mime": "application/zip",
+   "names": {
+    "linux": "wl-arch-{run}.zip",
+    "windows": "pack{run}.zip",
+    "android": "media-test.zip"
+   }
+  },
+  "nonlatin": {
+   "console_kind": "file",
+   "mime": "application/pdf",
+   "names": {
+    "linux": "отчёт-тест.pdf",
+    "windows": "отчёт-тест.pdf",
+    "android": "отчёт-тест.pdf"
+   }
+  },
+  "image": {
+   "console_kind": "image",
+   "mime": "image/jpeg",
+   "dims": "640x480",
+   "names": {
+    "linux": "wl-img-{run}.jpg",
+    "windows": "photo{run}.jpg",
+    "android": "media-test.jpg"
+   }
+  },
+  "image_exif": {
+   "console_kind": "image",
+   "mime": "image/jpeg",
+   "dims": "640x480",
+   "names": {
+    "linux": "wl-img-{run}x.jpg",
+    "windows": "exif{run}.jpg",
+    "android": "media-exif.jpg"
+   }
+  },
+  "images_multi": {
+   "console_kind": "image",
+   "mime": "image/jpeg",
+   "dims": "640x480",
+   "count": {
+    "linux": 3,
+    "windows": 3,
+    "android": 2
+   },
+   "names": {
+    "linux": "wl-multi{i}-{run}.jpg",
+    "windows": "multi{run}{i}.jpg",
+    "android": "media-multi-{i}.jpg"
+   }
+  },
+  "video": {
+   "console_kind": "video",
+   "mime": "video/mp4",
+   "dims": "320x320",
+   "duration_ms": 2000,
+   "names": {
+    "linux": "wl-vid-{run}.mp4",
+    "windows": "clip{run}.mp4",
+    "android": "media-test.mp4"
+   }
+  },
+  "voice": {
+   "console_kind": "voice",
+   "mime": "audio/ogg",
+   "duration_ms": 2000,
+   "names": {
+    "linux": "wl-voice-{run}.ogg",
+    "windows": "voice{run}.ogg",
+    "android": "media-voice.ogg"
+   }
+  },
+  "video_note": {
+   "console_kind": "video-note",
+   "mime": "video/mp4",
+   "dims": "320x320",
+   "duration_ms": 2000,
+   "names": {
+    "linux": "wl-note-{run}.mp4",
+    "windows": "clip{run}.mp4",
+    "android": "media-note.mp4"
+   }
+  },
+  "sticker": {
+   "console_kind": "sticker",
+   "mime": "image/png",
+   "dims": "512x512",
+   "names": {
+    "linux": "wl-sticker-{run}.png",
+    "windows": "sticker{run}.png",
+    "android": "media-sticker.png"
+   }
+  },
+  "file_large": {
+   "console_kind": "file",
+   "mime": "application/octet-stream",
+   "names": {
+    "linux": "wl-large-{run}.bin",
+    "windows": "large{run}.bin",
+    "android": "media-large.bin"
+   }
+  }
+ },
+ "exif_make": "BareChatCam",
+ "large": {
+  "size_bytes": 104857601,
+  "chunk_bytes": 1048576,
+  "wait_s": 300,
+  "size_rule": "size = min(size_bytes, the server's m.upload.size) when the server states a positive limit, else size_bytes (the stand's limit 52428800 clamps it to 52428800)",
+  "seed_prefix": {
+   "linux": "barechat-wl-large-",
+   "windows": "barechat-large-",
+   "android": "barechat-large-"
+  }
+ },
+ "cancel_bytes": {
+  "linux": 3145728,
+  "windows": 524288,
+  "android": null
+ },
+ "offline_names": {
+  "linux": {
+   "offline": "wl-off-{run}.pdf",
+   "cancel": "wl-cancel-{run}.bin",
+   "text": "wl-queued-text-{run}"
+  },
+  "windows": {
+   "offline": "offline{run}.pdf",
+   "cancel": "cancel{run}.bin"
+  }
+ },
+ "app_expect": {
+  "voice": {
+   "msgtype": "m.audio",
+   "mime_ok": [
+    "audio/",
+    "application/ogg",
+    "video/mp4",
+    "video/3gpp"
+   ],
+   "platforms": [
+    "linux",
+    "windows",
+    "android"
+   ]
+  },
+  "video_note": {
+   "msgtype": "m.video",
+   "mime_ok": [
+    "video/"
+   ],
+   "platforms": [
+    "android"
+   ]
+  },
+  "sticker": {
+   "msgtype": "m.sticker",
+   "mime_ok": [
+    "image/"
+   ],
+   "platforms": [
+    "linux",
+    "windows",
+    "android"
+   ]
+  }
+ },
+ "platform_notes": {
+  "linux": {
+   "media_send_video_note": "not a send: the step proves the attach sheet has no Video message tile (by design, see the windows exception)"
+  }
+ }
+}

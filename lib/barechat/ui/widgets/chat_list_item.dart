@@ -96,7 +96,7 @@ class BCChatListItem extends StatelessWidget {
     final displayName = room.displayName;
     // A reaction or its redaction is never a previewable message.
     final lastEvent =
-        ((room.latestEvent?.isInvisibleForPreview ?? false) ||
+        ((room.latestEvent?.isUnpreviewable ?? false) ||
             HiddenMessages.isHidden(room.id, room.latestEvent?.id))
         ? null
         : room.latestEvent;

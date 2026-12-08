@@ -466,6 +466,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-mcp" kind="button" semantics-id="agent-chat.agent-mcp" key="agent_mcp"/>
     <widget id="agent-confirm-text" kind="text" semantics-id="agent-chat.agent-confirm-text" key="agent_confirm_text"/>
     <widget id="agent-model-chip" kind="button" semantics-id="agent-chat.agent-model-chip" key="agent_model_chip"/>
+    <widget id="agent-provider-select" kind="button" semantics-id="agent-chat.agent-provider-select" key="agent_chat_provider_select"/>
     <widget id="agent-model-option" kind="list" semantics-id="agent-chat.agent-model-option" key="agent_model_option_" param="model"/>
     <widget id="agent-model-manual" kind="text-field" semantics-id="agent-chat.agent-model-manual" key="agent_model_manual"/>
     <widget id="agent-model-use" kind="button" semantics-id="agent-chat.agent-model-use" key="agent_model_use"/>

@@ -5,6 +5,7 @@
 
 import 'package:accessibility_tools/accessibility_tools.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';
+import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/ui/core_log_overlay.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
@@ -33,6 +34,8 @@ class App extends StatelessWidget {
 
   static final GoRouter router = GoRouter(
     routes: AppRoutes.routes,
+    // route_push / tap_slow probes (lib/barechat/perf_trace.dart).
+    observers: [PerfTrace.navigatorObserver],
     debugLogDiagnostics: true,
     redirect: (context, state) {
       final cfg = router.routerDelegate.currentConfiguration;

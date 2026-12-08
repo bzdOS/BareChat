@@ -50,12 +50,45 @@ import time
 import urllib.request
 import zipfile
 
-KINDS = ("file", "archive", "nonlatin", "image", "image_exif", "images_multi",
-         "video", "voice", "video_note", "sticker")
-STEP_NAMES = tuple("media_recv_" + k for k in KINDS)
-SEND_KINDS = ("file", "nonlatin", "image", "video", "archive", "image_exif",
-              "images_multi", "sticker", "voice")
-SEND_STEP_NAMES = tuple("media_send_" + k for k in SEND_KINDS)
+PLATFORM = "windows"
+# One source for the media steps of all three stand harnesses: tool/scenario/media_steps.json (names, order, fixture
+# names / mimes / sizes, large-file rule, per-platform exceptions with their reasons).
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario", "media_steps.json"),
+          encoding="utf-8") as _f:
+    SHARED = json.load(_f)
+_STEPS = {s["name"]: s for s in SHARED["steps"]}
+STEP_ORDER = tuple(SHARED["platform_order"][PLATFORM])
+
+
+def _group(direction, large=False):
+    return tuple(n for n in STEP_ORDER if _STEPS[n]["direction"] == direction
+                 and (_STEPS[n].get("optional") == "large") == large)
+
+
+KINDS = tuple(_STEPS[n]["kind"] for n in _group("recv"))
+STEP_NAMES = _group("recv")
+SEND_KINDS = tuple(_STEPS[n]["kind"] for n in _group("send"))
+SEND_STEP_NAMES = _group("send")
+
+
+def _kind(kind):
+    return SHARED["kinds"][kind]
+
+
+def _name(kind, run, i=1):
+    return _kind(kind)["names"][PLATFORM].format(run=run, i=i)
+
+
+def _args(kind):
+    k = _kind(kind)
+    out = ["--kind", k["console_kind"], "--mime", k["mime"]]
+    if "duration_ms" in k:
+        out += ["--duration-ms", str(k["duration_ms"])]
+    if "dims" in k:
+        out += ["--dims", k["dims"]]
+    return out
+
+
 SEND_FIXTURE = {"image": "image_exif"}   # the sent photo carries EXIF Make
 DIALOG_WORDS = ("file name", "имя файла")
 SHEET_FILES_IDS = ("chat.attach-sheet-files",)   # ids_g name when it exists
@@ -65,31 +98,31 @@ BROWSE_LABELS = ("Browse files",)
 ATTACH_WAIT = 20      # seconds for the dialog to show after a click
 EVENT_WAIT = 60       # seconds for the app's event to reach the room
 OLD_BINARY = "peer console has no send-file (old binary)"
-EXIF_MAKE = "BareChatCam"
+EXIF_MAKE = SHARED["exif_make"]
 RECORD_S = 2.5        # seconds the voice recording runs
 STOP_TAKE_WAIT = 5    # seconds for the stop click to turn the button back to record
 UI_WAIT = 20          # seconds for a dialog/sheet of the sticker flow
 STICKER_TILE_WAIT = 60   # the import uploads the picture before its tile shows
 # peer msgtype and accepted mime prefixes of what the app sends
-APP_MSGTYPE = {"voice": "m.audio", "sticker": "m.sticker"}
-APP_MIME_OK = {"voice": ("audio/", "application/ogg", "video/mp4",
-                         "video/3gpp"),   # m4a is ISO media: `file` may say video/mp4
-               "sticker": ("image/",)}
-OFFLINE_STEP_NAMES = ("media_offline_send", "media_cancel_upload")
+APP_MSGTYPE = {k: v["msgtype"] for k, v in SHARED["app_expect"].items() if PLATFORM in v["platforms"]}
+APP_MIME_OK = {k: tuple(v["mime_ok"]) for k, v in SHARED["app_expect"].items()   # m4a is ISO media: `file` may say video/mp4
+               if PLATFORM in v["platforms"]}
+OFFLINE_STEP_NAMES = tuple(n for n in STEP_ORDER if _STEPS[n]["direction"] in ("offline", "cancel"))
 OFFLINE_PENDING_WAIT = 20   # seconds for the pending marks to show while cut
 OFFLINE_PROBE_S = 10        # peer must NOT see the sends during the cut
 CANCEL_BUBBLE_WAIT = 30     # seconds for the cancel control on the pending bubble
 CANCEL_GONE_WAIT = 10       # seconds for the cancelled bubble to go
 CANCEL_PEER_WAIT = 20       # bounded wait on B's timeline for a file that must not come
-CANCEL_SIZE = 512 * 1024    # the cut holds the upload; size only costs guest transfer time
+CANCEL_SIZE = SHARED["cancel_bytes"][PLATFORM]    # the cut holds the upload; size only costs guest transfer time
 # large file (100 MiB + 1), planned by default with the media steps; SCENARIO_MEDIA_LARGE=0 turns it off: it moves
 # 200 MiB through the stand. Same constants and content as the Android scenario
 # (tool/android_scenario/media_fixtures.py: LARGE_SIZE, LARGE_CHUNK, LARGE_WAIT_S).
 LARGE_ENV = "SCENARIO_MEDIA_LARGE"
-LARGE_STEP_NAMES = ("media_recv_file_large", "media_send_file_large")
-LARGE_SIZE = 100 * 1024 * 1024 + 1
-LARGE_CHUNK = 1024 * 1024
-LARGE_WAIT_S = 300
+LARGE_STEP_NAMES = _group("recv", True) + _group("send", True)
+LARGE_SIZE = SHARED["large"]["size_bytes"]
+LARGE_CHUNK = SHARED["large"]["chunk_bytes"]
+LARGE_WAIT_S = SHARED["large"]["wait_s"]
+LARGE_SEED = SHARED["large"]["seed_prefix"][PLATFORM]
 ARB_FILES = ("intl_en.arb", "intl_ru.arb")
 # kinds whose bubble carries the file name as text; the others show a preview
 # and the bubble itself is the evidence
@@ -131,6 +164,31 @@ def large_enabled(environ):
 
 def large_step_names(environ):
     return LARGE_STEP_NAMES if large_enabled(environ) else ()
+
+
+def media_step_names(environ):
+    """Every media step this harness runs, in order (STAND_MEDIA=0 none, SCENARIO_MEDIA_LARGE=0 no large steps):
+    what Scenario.steps in stand_scenario.py appends."""
+    if not enabled(environ):
+        return ()
+    big = large_enabled(environ)
+    return tuple(n for n in STEP_ORDER if big or n not in LARGE_STEP_NAMES)
+
+
+def step_runner(name):
+    """fn(sc) running the media step `name`; the module functions are looked up at call time."""
+    st = _STEPS[name]
+    if name not in STEP_ORDER:
+        raise KeyError(name)
+    if name in LARGE_STEP_NAMES:
+        return (lambda sc: large_recv_step(sc)) if st["direction"] == "recv" else (lambda sc: large_send_step(sc))
+    if st["direction"] == "recv":
+        return lambda sc, kind=st["kind"]: recv_step(sc, kind)
+    if st["direction"] == "send":
+        return lambda sc, kind=st["kind"]: send_step(sc, kind)
+    if st["direction"] == "offline":
+        return lambda sc: offline_step(sc)
+    return lambda sc: cancel_step(sc)
 
 
 def _http_get_json(url, token, timeout=30):
@@ -184,7 +242,7 @@ def write_large(path, size=LARGE_SIZE, chunk=LARGE_CHUNK):
     h, left, i = hashlib.sha256(), size, 0
     with open(path, "wb") as f:
         while left > 0:
-            b = hashlib.shake_256(b"barechat-large-%d" % i).digest(min(chunk, left))
+            b = hashlib.shake_256((LARGE_SEED + "%d" % i).encode()).digest(min(chunk, left))
             f.write(b)
             h.update(b)
             left -= len(b)
@@ -264,45 +322,34 @@ def make_fixtures(outdir, tag):
             with open(path, "wb") as fh:
                 fh.write(data)
         fx[kind] = {"path": path, "name": name, "args": args}
-    add("file", f"doc{tag}.pdf", ["--kind", "file", "--mime", "application/pdf"],
-        minimal_pdf())
-    zpath = p(f"pack{tag}.zip")
+    add("file", _name("file", tag), _args("file"), minimal_pdf())
+    zpath = p(_name("archive", tag))
     with zipfile.ZipFile(zpath, "w") as z:
         z.writestr("a.txt", "bare " + tag)
-    add("archive", f"pack{tag}.zip", ["--kind", "file", "--mime",
-                                      "application/zip"])
-    add("nonlatin", "отчёт-тест.pdf", ["--kind", "file", "--mime",
-                                      "application/pdf"], minimal_pdf())
+    add("archive", _name("archive", tag), _args("archive"))
+    add("nonlatin", _name("nonlatin", tag), _args("nonlatin"), minimal_pdf())
     _run(["convert", "-size", "640x480", "gradient:red-blue", p("plain.jpg")])
     with open(p("plain.jpg"), "rb") as fh:
         plain = fh.read()
     os.remove(p("plain.jpg"))
-    add("image", f"photo{tag}.jpg", ["--kind", "image", "--mime", "image/jpeg",
-                                     "--dims", "640x480"], plain)
-    add("image_exif", f"exif{tag}.jpg", ["--kind", "image", "--mime",
-                                         "image/jpeg", "--dims", "640x480"],
+    add("image", _name("image", tag), _args("image"), plain)
+    add("image_exif", _name("image_exif", tag), _args("image_exif"),
         with_exif(plain))
-    for i in (1, 2, 3):
-        add(f"images_multi{i}", f"multi{tag}{i}.jpg",
-            ["--kind", "image", "--mime", "image/jpeg", "--dims", "640x480"],
+    for i in range(1, _kind("images_multi")["count"][PLATFORM] + 1):
+        add(f"images_multi{i}", _name("images_multi", tag, i),
+            _args("images_multi"),
             plain + bytes([i]))   # distinct bytes, still a decodable JPEG
     _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
           "testsrc=size=320x320:rate=10", "-t", "2", "-pix_fmt", "yuv420p",
-          p(f"clip{tag}.mp4")])
-    add("video", f"clip{tag}.mp4", ["--kind", "video", "--mime", "video/mp4",
-                                    "--duration-ms", "2000",
-                                    "--dims", "320x320"])
-    add("video_note", f"clip{tag}.mp4", ["--kind", "video-note", "--mime",
-                                         "video/mp4", "--duration-ms", "2000",
-                                         "--dims", "320x320"])
+          p(_name("video", tag))])
+    add("video", _name("video", tag), _args("video"))
+    add("video_note", _name("video_note", tag), _args("video_note"))
     _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
           "sine=frequency=440:duration=2", "-c:a", "libopus",
-          p(f"voice{tag}.ogg")])
-    add("voice", f"voice{tag}.ogg", ["--kind", "voice", "--mime", "audio/ogg",
-                                     "--duration-ms", "2000"])
-    _run(["convert", "-size", "512x512", "xc:green", p(f"sticker{tag}.png")])
-    add("sticker", f"sticker{tag}.png", ["--kind", "sticker", "--mime",
-                                         "image/png", "--dims", "512x512"])
+          p(_name("voice", tag))])
+    add("voice", _name("voice", tag), _args("voice"))
+    _run(["convert", "-size", "512x512", "xc:green", p(_name("sticker", tag))])
+    add("sticker", _name("sticker", tag), _args("sticker"))
     return fx
 
 
@@ -354,7 +401,8 @@ def raise_fail(reason):
 
 def items_for(kind, fx):
     if kind == "images_multi":
-        return [fx[f"images_multi{i}"] for i in (1, 2, 3)]
+        return [fx[f"images_multi{i}"]
+                for i in range(1, _kind("images_multi")["count"][PLATFORM] + 1)]
     return [fx[kind]]
 
 
@@ -989,10 +1037,10 @@ def offline_fixture(base, run, kind):
     "cancel" (CANCEL_SIZE bytes of a stable pseudo-random stream)."""
     os.makedirs(base, mode=0o700, exist_ok=True)
     if kind == "offline":
-        name = f"offline{run}.pdf"
+        name = SHARED["offline_names"][PLATFORM]["offline"].format(run=run)
         data = minimal_pdf() + b"%% offline " + run.encode() + b"\n"
     else:
-        name = f"cancel{run}.bin"
+        name = SHARED["offline_names"][PLATFORM]["cancel"].format(run=run)
         data = b"".join(hashlib.shake_256(b"cancel-%d" % i).digest(65536)
                         for i in range(CANCEL_SIZE // 65536))
     path = os.path.join(base, name)
@@ -1181,11 +1229,11 @@ def cancel_step(sc, nodes=None, poll=None, put=None, sleep=None,
 def large_fixture(base, run, size=None):
     """The 100 MiB + 1 file (or the server's smaller upload limit) on the host (peer side); item like make_fixtures'."""
     os.makedirs(base, mode=0o700, exist_ok=True)
-    name = f"large{run}.bin"
+    name = _name("file_large", run)
     path = os.path.join(base, name)
     sha = write_large(path, LARGE_SIZE if size is None else size, LARGE_CHUNK)
     return {"path": path, "name": name, "sha256": sha,
-            "args": ["--kind", "file", "--mime", "application/octet-stream"]}
+            "args": _args("file_large")}
 
 
 def large_recv_step(sc, nodes=None, poll=None):
@@ -1262,7 +1310,7 @@ public static class BcLarge {
       long left = size; long i = 0;
       while (left > 0) {
         int n = (int)Math.Min((long)chunk, left);
-        byte[] b = Shake(Encoding.ASCII.GetBytes("barechat-large-" + i), n);
+        byte[] b = Shake(Encoding.ASCII.GetBytes("__SEED__" + i), n);
         f.Write(b, 0, n); h.TransformBlock(b, 0, n, null, 0);
         left -= n; i++;
       }
@@ -1280,7 +1328,7 @@ def guest_gen_script(gpath, size=None, chunk=LARGE_CHUNK):
     import guest_agent
     size = LARGE_SIZE if size is None else size
     return (guest_agent.SESSION1_TEMP_PS + "\n$ErrorActionPreference = 'Stop'\n"
-            "Add-Type -TypeDefinition @'\n" + GUEST_GEN_CS.strip() + "\n'@\n"
+            "Add-Type -TypeDefinition @'\n" + GUEST_GEN_CS.replace("__SEED__", LARGE_SEED).strip() + "\n'@\n"
             "$sha = [BcLarge]::Run(" + guest_agent.ps_quote(gpath) +
             f", {size}, {chunk})\n"
             "Write-Output \"SHA256=$sha\"\n")
@@ -1322,7 +1370,7 @@ def large_send_step(sc, nodes=None, poll=None, sleep=None, generate=None,
     if nodes is None:
         import uia_reader
         nodes = lambda: uia_reader.read_tree(sc.ps1, getattr(sc, "say", None))
-    name = f"large{sc.run}.bin"
+    name = _name("file_large", sc.run)
     size = large_size(sc)
     want = expected_large_sha(size)
     gdir = guest_dir or guest_agent.guest_tmp().rstrip("\\") + "\\media-send"
@@ -1374,7 +1422,7 @@ def expected_large_sha(size=None):
     if key not in _EXPECTED:
         h, left, i = hashlib.sha256(), size, 0
         while left > 0:
-            b = hashlib.shake_256(b"barechat-large-%d" % i).digest(
+            b = hashlib.shake_256((LARGE_SEED + "%d" % i).encode()).digest(
                 min(LARGE_CHUNK, left))
             h.update(b)
             left -= len(b)

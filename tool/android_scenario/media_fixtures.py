@@ -23,28 +23,42 @@ import zipfile
 
 import scenario_lib as lib
 
-KINDS = ["file", "archive", "nonlatin", "image", "image_exif", "images_multi",
-         "video", "voice", "video_note", "sticker"]
-SEND_KINDS = ["file", "archive", "nonlatin", "image", "image_exif", "images_multi", "video"]
-LARGE_KINDS = ["file_large"]  # planned by default with the media steps; SCENARIO_MEDIA_LARGE=0 turns them off (moves 200 MiB through the stand)
-LARGE_SIZE = 100 * 1024 * 1024 + 1
-LARGE_CHUNK = 1024 * 1024
-LARGE_WAIT_S = 300
+PLATFORM = "android"
+# One source for the media steps of all three stand harnesses: tool/scenario/media_steps.json (names, order, fixture
+# names / mimes / sizes, large-file rule, per-platform exceptions with their reasons).
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario", "media_steps.json"),
+          encoding="utf-8") as _f:
+    SHARED = json.load(_f)
+_STEPS = {s["name"]: s for s in SHARED["steps"]}
+STEP_ORDER = tuple(SHARED["platform_order"][PLATFORM])
+
+
+def _kinds(direction, large=False, app=None):
+    return [_STEPS[n]["kind"] for n in STEP_ORDER if _STEPS[n]["direction"] == direction
+            and (_STEPS[n].get("optional") == "large") == large
+            and (app is None or (_STEPS[n]["kind"] in SHARED["app_flow_kinds"]) == app)]
+
+
+KINDS = _kinds("recv")
+SEND_KINDS = _kinds("send", app=False)
+APP_SEND_KINDS = _kinds("send", app=True)
+LARGE_KINDS = _kinds("send", large=True)  # planned by default with the media steps; SCENARIO_MEDIA_LARGE=0 turns them off (moves 200 MiB through the stand)
+LARGE_SIZE = SHARED["large"]["size_bytes"]
+LARGE_CHUNK = SHARED["large"]["chunk_bytes"]
+LARGE_WAIT_S = SHARED["large"]["wait_s"]
+LARGE_SEED = SHARED["large"]["seed_prefix"][PLATFORM]
+
+
+def step_names(large_on=True):
+    """The media steps this harness runs, in order; large_on=False leaves out the large-file steps (SCENARIO_MEDIA_LARGE=0).
+    Scenario.media_plan builds its plan from exactly this list."""
+    return [n for n in STEP_ORDER if large_on or _STEPS[n].get("optional") != "large"]
+
+
 # kind -> (bc_console --kind, file name, mime)
-SPEC = {
-    "file": ("file", "media-test.pdf", "application/pdf"),
-    "archive": ("file", "media-test.zip", "application/zip"),
-    "nonlatin": ("file", "отчёт-тест.pdf", "application/pdf"),
-    "image": ("image", "media-test.jpg", "image/jpeg"),
-    "image_exif": ("image", "media-exif.jpg", "image/jpeg"),
-    "images_multi": ("image", "media-multi-1.jpg", "image/jpeg"),
-    "video": ("video", "media-test.mp4", "video/mp4"),
-    "voice": ("voice", "media-voice.ogg", "audio/ogg"),
-    "video_note": ("video-note", "media-note.mp4", "video/mp4"),
-    "sticker": ("sticker", "media-sticker.png", "image/png"),
-    "file_large": ("file", "media-large.bin", "application/octet-stream"),
-}
-EXIF_MAKE = "BareChatCam"
+SPEC = {k: (v["console_kind"], v["names"][PLATFORM].format(run="", i=1), v["mime"])
+        for k, v in SHARED["kinds"].items()}
+EXIF_MAKE = SHARED["exif_make"]
 OLD_BINARY = "peer console has no send-file (old binary)"
 APP_ACTIVITY = lib.APP_PKG + "/.MainActivity"
 DOWNLOAD = "/sdcard/Download"
@@ -73,7 +87,7 @@ def write_large(path, size=LARGE_SIZE, chunk=LARGE_CHUNK):
     h, left, i = hashlib.sha256(), size, 0
     with open(path, "wb") as f:
         while left > 0:
-            b = hashlib.shake_256(b"barechat-large-%d" % i).digest(min(chunk, left))
+            b = hashlib.shake_256((LARGE_SEED + "%d" % i).encode()).digest(min(chunk, left))
             f.write(b)
             h.update(b)
             left -= len(b)
@@ -209,7 +223,8 @@ def make_fixture(kind, outdir, name=None, size=None):
 def fixtures_for(kind, outdir, size=None):
     fx = [make_fixture(kind, outdir, size=size) if size is not None else make_fixture(kind, outdir)]
     if kind == "images_multi":
-        fx.append(make_fixture(kind, outdir, "media-multi-2.jpg"))
+        for i in range(2, SHARED["kinds"][kind]["count"][PLATFORM] + 1):
+            fx.append(make_fixture(kind, outdir, SHARED["kinds"][kind]["names"][PLATFORM].format(run="", i=i)))
     return fx
 
 
@@ -691,15 +706,11 @@ def step_send(r, kind, key="enc"):
 # The phone's own recorder or sticker flow makes the message; the peer must receive it. The emulator's
 # mic is silent and its camera virtual, so the content is not compared with a fixture (except the
 # sticker, whose source image we pushed): type, voice/video-note flag, size and mime must match.
-APP_SEND_KINDS = ["voice", "video_note", "sticker"]
 RECORD_S = 2.5
 # kind -> (peer msgtype, mime prefixes/exact accepted for the downloaded file)
-APP_MSGTYPE = {"voice": "m.audio", "video_note": "m.video", "sticker": "m.sticker"}
-APP_MIME_OK = {
-    "voice": ("audio/", "application/ogg", "video/mp4", "video/3gpp"),  # m4a/3gp are ISO media: `file` may say video/mp4
-    "video_note": ("video/",),
-    "sticker": ("image/",),
-}
+APP_MSGTYPE = {k: v["msgtype"] for k, v in SHARED["app_expect"].items() if PLATFORM in v["platforms"]}
+APP_MIME_OK = {k: tuple(v["mime_ok"]) for k, v in SHARED["app_expect"].items()  # m4a/3gp are ISO media: `file` may say video/mp4
+               if PLATFORM in v["platforms"]}
 CAMERA_SHUTTER_IDS = ("shutter_button", "video_shutter_button")
 CAMERA_DONE_IDS = ("done_button", "btn_done", "review_ok_button")
 APP_FETCH_POLL_S = 0.5
@@ -1553,3 +1564,17 @@ def step_recv_saved_sha(r, key="enc"):
         return False, name, "saved file sha256 mismatch at %s: peer sent %s, device has %s; %s" % (
             path, fx["sha256"], got, _mismatch_facts(d, path, fx, got))
     return True, name, "saved %s to %s, sha256 equals the sent %s" % (fx["name"], path, fx["sha256"][:12])
+
+
+def step_runner(name):
+    """fn(r) running the media step `name` of this harness's plan (the step functions are looked up at call time)."""
+    st = _STEPS[name]
+    if name not in STEP_ORDER:
+        raise KeyError(name)
+    k = st["kind"]
+    if st["direction"] == "recv":
+        return lambda r: step_recv(r, k)
+    if st["direction"] == "send":
+        return (lambda r: APP_SEND_STEPS[k](r)) if k in APP_SEND_STEPS else (lambda r: step_send(r, k))
+    return lambda r: {"media_autosave_gallery": step_autosave_gallery, "media_offline_send": step_send_offline,
+                      "media_cancel_upload": step_cancel_upload, "media_saved_file_sha": step_recv_saved_sha}[name](r)

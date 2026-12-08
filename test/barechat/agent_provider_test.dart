@@ -158,7 +158,16 @@ void main() {
       expect(r.reqs.single.url.toString(), 'https://llm.example.org/v1/chat/completions');
     });
 
-    test('custom base must be https', () {
+    test('custom base: https, or http only on loopback', () {
+      expect(normalizeCustomBase('http://127.0.0.1:8080/v1'), 'http://127.0.0.1:8080/v1');
+      expect(normalizeCustomBase('http://127.5.6.7/v1/'), 'http://127.5.6.7/v1');
+      expect(normalizeCustomBase('http://localhost:11434/v1'), 'http://localhost:11434/v1');
+      expect(normalizeCustomBase('http://[::1]:9/v1'), 'http://[::1]:9/v1');
+      expect(normalizeCustomBase('http://192.168.1.5/v1'), isNull);
+      expect(normalizeCustomBase('http://example.com/v1'), isNull);
+      expect(normalizeCustomBase('http://127.0.0.1.evil.com/v1'), isNull);
+      expect(normalizeCustomBase('https://example.com/v1'), 'https://example.com/v1');
+      expect(normalizeCustomBase('https://example.com/v1///'), 'https://example.com/v1');
       expect(normalizeCustomBase('http://x.org/v1'), isNull);
       expect(normalizeCustomBase('ftp://x.org'), isNull);
       expect(normalizeCustomBase('not a url'), isNull);
