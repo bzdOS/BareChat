@@ -220,7 +220,8 @@ class Agent:
         settings = r"^(?:%s)$" % _alt(["settings"])
         self.tap("chat list menu (popup-room-options)", lambda n: by_id(n, ID_POPUP))
         self.tap("Settings menu item", lambda n: by_label(n, settings))
-        self.tap("App Settings button", lambda n: by_label(n, r"^(?:%s)" % _alt(["appSettingsTitle"])))
+        # below the profile block on a phone-sized screen: scroll to it like a user would
+        self.tap("App Settings button", lambda n: by_label(n, r"^(?:%s)" % _alt(["appSettingsTitle"])), scroll=6)
         self.tap("AI agents tile (agent-settings-tile)", lambda n: by_id(n, ID_AGENT_TILE), scroll=4)
         self.find("agent settings page (provider rows)", lambda n: by_label(n, CUSTOM_RE), scroll=4)
 

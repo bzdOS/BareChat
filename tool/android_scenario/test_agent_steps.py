@@ -51,6 +51,7 @@ class FakeApp:
         self.http_errors = []
         self.field_text = {}
         self.row_open = False
+        self.settings_scrolled = False
 
     # -- the network the app has: only what adb reverse gives it --
     def http(self, method, path, body=None):
@@ -86,7 +87,11 @@ class FakeApp:
         elif s == "menu":
             ns = [node("Button", desc="Join room", y=0), node("Button", desc="Settings", y=100)]
         elif s == "settings":
-            ns = [node("Button", desc="App Settings", y=100)]
+            # a phone-sized screen: the profile block fills it, App Settings is reached only by scrolling
+            if "app_settings_below_fold" in self.defect and not self.settings_scrolled:
+                ns = [node("TextView", desc="Your public profile", y=100), node("Button", desc="Other settings", y=800)]
+            else:
+                ns = [node("Button", desc="App Settings", y=100)]
         elif s == "appset":
             ns = [node("Button", desc="AI agents / API key", rid=rid("app-settings.agent-settings-tile"), y=100)]
         elif s == "agentset":
@@ -176,6 +181,8 @@ class FakeDev:
         self.argv.append(a)
         if a[:2] == ("shell", "date"):
             return "12-08 10:00:00.000"
+        if a[:3] == ("shell", "input", "swipe") and self.app.screen == "settings":
+            self.app.settings_scrolled = True
         if a[:2] == ("shell", "input") and a[2] == "text":
             self.app.type_into_focus(a[3].replace("%s", " "))
         return ""
@@ -327,6 +334,16 @@ class HappyPath(Base):
         self.assertEqual([s for s in self.dev.stdin if key in s], ["input text %s\n" % key])
         self.assertNotIn(key, self.all_text())
         self.assertTrue(all(r[1] for r in self.r.rows if r[0].startswith("agent_")))
+
+
+class PhoneLayout(Base):
+    def test_app_settings_below_the_fold_is_reached_by_scrolling(self):
+        # Android 08.12: the Settings page shows the profile block first; App Settings sits below the fold
+        self.dev.app.defect.add("app_settings_below_fold")
+        self.run_agent()
+        self.assertEqual(self.results(), [(n, True) for n in ag.NAMES],
+                         [(n, self.reason(n)) for n in ag.NAMES if n in dict(self.results())])
+        self.assertTrue(self.dev.app.settings_scrolled)
 
 
 class Off(Base):
