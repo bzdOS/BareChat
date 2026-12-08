@@ -51,7 +51,7 @@ if [ -f "$T/lock_on_retain" ] && case "\$cmd" in *"bash -s"*) true;; *) false;; 
   rm -f "$T/lock_on_retain"; mkdir -p "$T/node/runs"; flock "$T/node/runs/.run.lock" sleep 2 & for _ in \$(seq 60); do flock -n "$T/node/runs/.run.lock" true || break; sleep 0.05; done
 fi
 # a real ssh does not carry the caller's environment over: only what the remote command line sets arrives
-exec env -u WL_MEDIA -u WL_MEDIA_LARGE sh -c "\$cmd"
+exec env -u WL_MEDIA -u WL_MEDIA_LARGE -u WL_AGENT sh -c "\$cmd"
 EOS
 export SPARE_SSH="bash $T/fakessh" SPARE_BUNDLE="$T/bundle" SPARE_STORE="$T/node/store" SPARE_SRC_ROOT="$T/node/src" \
   SPARE_RUNS="$T/node/runs" SPARE_PULL_DIR="$T/pull"
@@ -166,7 +166,7 @@ bash "$F" run "$E" >/dev/null 2>&1; chk "run verb: unpushed build refused" "$([ 
 # lite mode: console check, the plain GUI scenario once, showcase check; WL_GATES=1 and WL_R_N=3 are still
 # exported from above, lite must neither pass the gates on nor repeat
 L="$T/node/src/wl-scn-src-$S8/tool/linux"
-printf 'echo "gates=${WL_GATES-unset}"\necho "media=${WL_MEDIA-unset}"\n[ ! -f "%s/gui_fail" ] || { echo "SCENARIO: FAIL step=login_a table=$WL_OUT/scn-x/steps.tsv"; exit 1; }\necho "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' "$T" > "$L/wl_scenario.sh"
+printf 'echo "gates=${WL_GATES-unset}"\necho "media=${WL_MEDIA-unset}"\necho "agent=${WL_AGENT-unset}"\n[ ! -f "%s/gui_fail" ] || { echo "SCENARIO: FAIL step=login_a table=$WL_OUT/scn-x/steps.tsv"; exit 1; }\necho "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' "$T" > "$L/wl_scenario.sh"
 printf '[ ! -f "%s/fail_$1" ] || { echo "LITE $1: FAIL stub"; exit 1; }\necho "LITE $1: OK stub"\n' "$T" > "$L/wl_lite_checks.sh"
 lite() { FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" SPARE_MODE=lite bash "$here/spare_node_run.sh" $S8 2>&1; }
 printf 'old\n' > "$T/node/store/GREEN"
@@ -206,6 +206,13 @@ out="$(WL_MEDIA=yes bash "$F" run "$D" 2>&1)"; rc=$?
 chk "run verb: WL_MEDIA=yes refused naming it" "$([ $rc != 0 ] && echo y) $(printf '%s\n' "$out" | grep -c 'WL_MEDIA must be 0 or 1')" "y 1"
 out="$(WL_MEDIA_LARGE=2 bash "$F" run "$D" 2>&1)"; rc=$?
 chk "run verb: WL_MEDIA_LARGE=2 refused naming it" "$([ $rc != 0 ] && echo y) $(printf '%s\n' "$out" | grep -c 'WL_MEDIA_LARGE must be 0 or 1')" "y 1"
+# WL_AGENT=0 (skip the agent chat steps) set on this host reaches the scenario on the node; unset stays unset
+out="$(WL_AGENT=0 FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>&1)"
+chk "run verb: WL_AGENT=0 reaches the scenario" "$(printf '%s\n' "$out" | grep -c '^agent=0$')" 1
+out="$(env -u WL_AGENT FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>&1)"
+chk "run verb: no WL_AGENT stays unset on the node" "$(printf '%s\n' "$out" | grep -c '^agent=unset$')" 1
+out="$(WL_AGENT=off bash "$F" run "$D" 2>&1)"; rc=$?
+chk "run verb: WL_AGENT=off refused naming it" "$([ $rc != 0 ] && echo y) $(printf '%s\n' "$out" | grep -c 'WL_AGENT must be 0 or 1')" "y 1"
 
 # retention waits for a run that took the node lock after the placement: the build it may use stays
 O8=0ldb0ld0; mkdir -p "$T/node/store/$O8"; printf 'commit:  %s\n' "${O8}x" > "$T/node/store/$O8/BASE.txt"; touch -d '2020-01-01' "$T/node/store/$O8"
