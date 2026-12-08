@@ -220,7 +220,69 @@ VERSION_CTX = re.compile(r'(?i)version|build|sdk|ndk|agp|gradle|\+\d')
 IMAGE_FILE = re.compile(r'(?:^|/)(?:Dockerfile[^/]*|.*\.dockerfile)$|^\.github/')
 
 
-def scan_tree(rev=None):
+def scan_text_hits(f, t, ext=()):
+    bad = []
+    is_test = bool(TEST_FILE.search(f))
+    is_image = bool(IMAGE_FILE.search(f))
+    for rx, why in COMPILED:
+        if why == 'literal credential' and is_test:
+            continue
+        if why.startswith('host-local path') and is_image:
+            continue
+        for m in rx.finditer(t):
+            hit = m.group(0)
+            if OBVIOUS_DUMMY.search(hit):
+                continue
+            # Narrow, like OBVIOUS_DUMMY: only the credential rule and
+            # only a value that IS a sentinel end to end. A real password
+            # that merely mentions one -- "hunter2__BARECHAT__" -- keeps
+            # tripping the rule, because the sentinel has to be the whole
+            # value to be a slot waiting to be filled.
+            if why == 'literal credential' and SENTINEL.fullmatch(
+                m.group(0).split('=', 1)[-1].split(':', 1)[-1].strip(' "\'')
+            ):
+                continue
+            # A fixture value is fake by design. Checked against the hit AND
+            # its surrounding text, because the pattern often matches only
+            # part of what makes it obviously fake: the rule for a
+            # /home/<user>/ path matches "/home/me/" without seeing the test
+            # that owns it, and the credential rule matches the assignment
+            # without seeing the throwaway server it is for.
+            if why == 'literal credential' and is_key_id_hit(t, hit):
+                continue
+            ctx = t[max(0, m.start() - 80):m.end() + 80]
+            if any(v in hit or v in ctx for v in FIXTURE_VALUES):
+                continue
+            line = t[:m.start()].count('\n') + 1
+            bad.append((line, hit, why))
+            break
+    # Any IPv4 that is not loopback, a documentation range or a generic
+    # private example is an address of a real machine.
+    for m in IPV4.finditer(t):
+        if SAFE_IPV4.match(m.group(0)):
+            continue
+        # A reserved/documentation range in any file: not a machine.
+        if RESERVED_IPV4.match(m.group(0)):
+            continue
+        ctx = t[max(0, m.start() - 60):m.end() + 30]
+        if VERSION_CTX.search(ctx):
+            continue
+        if any(v in m.group(0) or v in ctx for v in FIXTURE_VALUES):
+            continue
+        line = t[:m.start()].count('\n') + 1
+        bad.append((line, m.group(0), 'address of a specific machine'))
+    for n, rx in ext:
+        m = rx.search(t)
+        if m:
+            bad.append((t[:m.start()].count('\n') + 1, '', f'pattern #{n}'))
+    return bad
+
+
+def scan_text(f, t):
+    return [(f, l, h, w) for l, h, w in scan_text_hits(f, t)]
+
+
+def scan_tree(rev=None, ext=()):
     if rev:
         files = subprocess.run(['git','ls-tree','-r','--name-only',rev],
                                capture_output=True, text=True).stdout.split('\n')
@@ -242,66 +304,129 @@ def scan_tree(rev=None):
         else:
             try: t = open(f, encoding='utf-8').read()
             except (OSError, UnicodeDecodeError): continue
-        is_test = bool(TEST_FILE.search(f))
-        is_image = bool(IMAGE_FILE.search(f))
-        for rx, why in COMPILED:
-            if why == 'literal credential' and is_test:
-                continue
-            if why.startswith('host-local path') and is_image:
-                continue
-            for m in rx.finditer(t):
-                hit = m.group(0)
-                if OBVIOUS_DUMMY.search(hit):
-                    continue
-                # Narrow, like OBVIOUS_DUMMY: only the credential rule and
-                # only a value that IS a sentinel end to end. A real password
-                # that merely mentions one -- "hunter2__BARECHAT__" -- keeps
-                # tripping the rule, because the sentinel has to be the whole
-                # value to be a slot waiting to be filled.
-                if why == 'literal credential' and SENTINEL.fullmatch(
-                    m.group(0).split('=', 1)[-1].split(':', 1)[-1].strip(' "\'')
-                ):
-                    continue
-                # A fixture value is fake by design. Checked against the hit AND
-                # its surrounding text, because the pattern often matches only
-                # part of what makes it obviously fake: the rule for a
-                # /home/<user>/ path matches "/home/me/" without seeing the test
-                # that owns it, and the credential rule matches the assignment
-                # without seeing the throwaway server it is for.
-                if why == 'literal credential' and is_key_id_hit(t, hit):
-                    continue
-                ctx = t[max(0, m.start() - 80):m.end() + 80]
-                if any(v in hit or v in ctx for v in FIXTURE_VALUES):
-                    continue
-                line = t[:m.start()].count('\n') + 1
-                bad.append((f, line, hit, why))
-                break
-        # Any IPv4 that is not loopback, a documentation range or a generic
-        # private example is an address of a real machine.
-        for m in IPV4.finditer(t):
-            if SAFE_IPV4.match(m.group(0)):
-                continue
-            # A reserved/documentation range in any file: not a machine.
-            if RESERVED_IPV4.match(m.group(0)):
-                continue
-            ctx = t[max(0, m.start() - 60):m.end() + 30]
-            if VERSION_CTX.search(ctx):
-                continue
-            if any(v in m.group(0) or v in ctx for v in FIXTURE_VALUES):
-                continue
-            line = t[:m.start()].count('\n') + 1
-            bad.append((f, line, m.group(0), 'address of a specific machine'))
+        bad.extend((f, l, h, w) for l, h, w in scan_text_hits(f, t, ext))
     return bad
 
+def load_patterns(path):
+    """External private patterns: one regex per line, '#' and blank ignored.
+    Returns [(line_number, compiled)]. Raises ValueError on an unusable file;
+    the message never contains pattern text (the file is private)."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            lines = fh.read().split('\n')
+    except (OSError, UnicodeDecodeError) as e:
+        raise ValueError(f'cannot read patterns file: {type(e).__name__}')
+    out = []
+    for n, raw in enumerate(lines, 1):
+        raw = raw.rstrip('\r')
+        if not raw.strip() or raw.lstrip().startswith('#'):
+            continue
+        try:
+            out.append((n, re.compile(raw, re.IGNORECASE)))
+        except re.error:
+            raise ValueError(f'invalid regex at patterns file line {n}')
+    return out
+
+
+def ext_hits(text, ext):
+    return [f'pattern #{n}' for n, rx in ext if rx.search(text)]
+
+
+def builtin_line_hits(path, line):
+    """Built-in rules on one added line. Same rules as scan_tree, judged on the
+    line alone (so a fixture marker must sit on the same line)."""
+    return [why for _f, _l, _h, why in scan_text(path, line)]
+
+
+COAUTHOR = re.compile(r'(?im)^\s*co-authored-by\s*:')
+ZERO_OLD = re.compile(r'^0{40}$')
+
+
+def git_out(args):
+    r = subprocess.run(['git', '-c', 'core.quotepath=off'] + args,
+                       capture_output=True)
+    if r.returncode:
+        raise ValueError('git ' + args[0] + ' failed: '
+                         + r.stderr.decode(errors='replace').strip())
+    return r.stdout.decode(errors='replace')
+
+
+def added_lines(sha):
+    """Yield (path, line_no, text) for every added line of one commit."""
+    path = None
+    n = 0
+    for ln in git_out(['show', '--format=', '--no-color', '--unified=0',
+                       sha]).split('\n'):
+        if ln.startswith('+++ '):
+            path = ln[4:]
+            path = None if path == '/dev/null' else path[2:] if path[:2] == 'b/' else path
+        elif ln.startswith('--- ') or ln.startswith('diff --git'):
+            continue
+        elif ln.startswith('@@'):
+            m = re.match(r'@@ -\S+ \+(\d+)', ln)
+            n = int(m.group(1)) if m else 0
+        elif ln.startswith('+') and path is not None:
+            yield path, n, ln[1:]
+            n += 1
+
+
+def scan_commits(rng, ext):
+    a, sep, b = rng.partition('..')
+    if not sep or not b or '...' in rng:
+        raise ValueError('--commits needs A..B')
+    if ZERO_OLD.match(a) or not a:
+        revs = git_out(['rev-list', b]).split()
+    else:
+        revs = git_out(['rev-list', f'{a}..{b}']).split()
+    total = 0
+    for sha in revs:
+        s12 = sha[:12]
+        ident = git_out(['log', '-1', '--format=%an%n%ae%n%cn%n%ce', sha]).split('\n')
+        for who in ('author', 'committer'):
+            k = 0 if who == 'author' else 2
+            text = ' '.join(ident[k:k + 2])
+            for why in ext_hits(text, ext):
+                print(f'{s12} author: {why}'); total += 1
+        msg = git_out(['log', '-1', '--format=%B', sha])
+        if COAUTHOR.search(msg):
+            print(f'{s12} message: Co-Authored-By trailer'); total += 1
+        for why in ext_hits(msg, ext):
+            print(f'{s12} message: {why}'); total += 1
+        for path, n, text in added_lines(sha):
+            if path.endswith('check_no_private.py') or path.startswith(SKIP_PREFIXES):
+                continue
+            for why in builtin_line_hits(path, text) + ext_hits(text, ext):
+                print(f'{s12} {path}:{n}: {why}'); total += 1
+    print(f'\ncheck_no_private: {len(revs)} commit(s) scanned, {total} finding(s)')
+    return 1 if total else 0
+
+
 def main(argv):
-    if len(argv) > 1 and argv[1] not in ('--history',):
-        print(__doc__); return 2
-    if len(argv) > 1:
+    args = argv[1:]
+    patfile = commits = None
+    history = False
+    try:
+        while args:
+            a = args.pop(0)
+            if a == '--history':
+                history = True
+            elif a == '--patterns' and args:
+                patfile = args.pop(0)
+            elif a == '--commits' and args:
+                commits = args.pop(0)
+            else:
+                print(__doc__); return 2
+        ext = load_patterns(patfile) if patfile is not None else []
+        if commits is not None:
+            return scan_commits(commits, ext)
+    except ValueError as e:
+        print(f'check_no_private: {e}', file=sys.stderr); return 2
+    if history:
         revs = subprocess.run(['git','rev-list','HEAD'], capture_output=True, text=True).stdout.split()
         total = 0
         for rev in revs:
-            for f, line, hit, why in scan_tree(rev):
-                print(f'{rev[:9]} {f}:{line}: {why}: {hit}'); total += 1
+            for f, line, hit, why in scan_tree(rev, ext):
+                print(f'{rev[:9]} {f}:{line}: {why}' + ('' if why.startswith('pattern #') else f': {hit}')); total += 1
             # Commit messages are published with the tree. Three of them here
             # named a private path while every file in every tree was clean, so
             # a file-only scan reported a clean history that was not one.
@@ -311,6 +436,8 @@ def main(argv):
                 m = rx.search(msg)
                 if m and not OBVIOUS_DUMMY.search(m.group(0)):
                     print(f'{rev[:9]} (commit message): {why}: {m.group(0)}'); total += 1
+            for why in ext_hits(msg, ext):
+                print(f'{rev[:9]} (commit message): {why}'); total += 1
             for m in IPV4.finditer(msg):
                 if SAFE_IPV4.match(m.group(0)):
                     continue
@@ -318,9 +445,9 @@ def main(argv):
                       f'{m.group(0)}'); total += 1
         print(f'\ncheck_no_private: {len(revs)} commit(s) scanned, {total} finding(s)')
         return 1 if total else 0
-    bad = scan_tree()
+    bad = scan_tree(None, ext)
     for f, line, hit, why in bad:
-        print(f'{f}:{line}: {why}: {hit}')
+        print(f'{f}:{line}: {why}' + ('' if why.startswith('pattern #') else f': {hit}'))
     print(f'\ncheck_no_private: {len(bad)} finding(s) in the working tree')
     return 1 if bad else 0
 
