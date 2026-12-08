@@ -1,0 +1,84 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The one schema the native Linux packages (rpm spec, Arch PKGBUILD) are
+# generated from: python3 scripts/gen_linux_packaging.py
+# `--check` fails when the committed files under linux/packaging/generated/
+# differ from a fresh generation. The version is NOT here: it comes from
+# pubspec.yaml (`version: 0.6.0+2` -> version 0.6.0, release 2).
+
+package:
+  name: barechat
+  summary: A secure, decentralized Matrix chat client
+  description: |
+    BareChat is a Matrix chat client built on matrix-rust-sdk, communicating
+    with the Matrix protocol directly over dart:ffi with no web or Electron
+    layer. It supports end-to-end encrypted messaging, spaces, files, images
+    and voice messages, and works with other Matrix clients.
+  license: AGPL-3.0-or-later
+  homepage: https://github.com/bzdOS/BareChat
+  maintainer: BareChat contributors
+
+# Install layout, shared by every family (same shape as scripts/build-deb.sh).
+layout:
+  install_dir: /usr/lib/barechat
+  bin_symlink: /usr/bin/barechat
+  # The desktop file is installed under the application id, like the flatpak
+  # (launchable im.barechat.BareChat.desktop); its Icon= is the plain name
+  # `barechat`, which the icon below provides.
+  desktop:
+    src: linux/packaging/barechat.desktop
+    dest: /usr/share/applications/im.barechat.BareChat.desktop
+  # The hicolor directory is derived from the PNG's real pixel size by the
+  # generator (1024 px is 512x512@2: hicolor has no 1024x1024 directory).
+  icon:
+    src: assets/logo/img/logo.png
+    name: barechat.png
+
+# Sonames that are NOT package requirements. Everything shipped under
+# <install_dir>/lib is bundled; the generated spec drops every requirement
+# and provide computed from files under <install_dir>, and also names the
+# sonames below. libjvm.so is NEEDED by libdartjni.so, which no desktop code
+# loads; without the filter rpm autoreq would pull in a JVM.
+filter:
+  bundled_dir: lib
+  sonames:
+    - libjvm.so
+
+# Runtime dependencies. One row per system library the bundle is measured to
+# NEED; the package name per family. `rpm` is the Fedora name and the default
+# for RHEL-likes; `el` overrides it for RHEL/Alma/Rocky where it differs;
+# `suse` is the openSUSE name; `arch` the Arch Linux name. A null value means
+# the library comes with another row's package on that family.
+requires:
+  - {lib: libgtk-3 libgdk-3,           rpm: gtk3,                           suse: libgtk-3-0,               arch: gtk3}
+  - {lib: libatk-1.0,                  rpm: atk,                            suse: libatk-1_0-0,             arch: atk}
+  - {lib: libcairo libcairo-gobject,   rpm: cairo-gobject,                  suse: libcairo-gobject2,        arch: cairo}
+  - {lib: libcairo,                    rpm: cairo,                          suse: libcairo2,                arch: cairo}
+  - {lib: libgdk_pixbuf-2.0,           rpm: gdk-pixbuf2,                    suse: libgdk_pixbuf-2_0-0,      arch: gdk-pixbuf2}
+  - {lib: libgio libglib libgobject,   rpm: glib2,                          suse: libgio-2_0-0,             arch: glib2}
+  - {lib: libpango libpangocairo,      rpm: pango,                          suse: libpango-1_0-0,           arch: pango}
+  - {lib: libharfbuzz,                 rpm: harfbuzz,                       suse: libharfbuzz0,             arch: harfbuzz}
+  - {lib: libfontconfig,               rpm: fontconfig,                     suse: libfontconfig1,           arch: fontconfig}
+  - {lib: libepoxy,                    rpm: libepoxy,                       suse: libepoxy0,                arch: libepoxy}
+  - {lib: libgbm,                      rpm: mesa-libgbm,                    suse: libgbm1,                  arch: mesa}
+  - {lib: libdrm,                      rpm: libdrm,                         suse: libdrm2,                  arch: libdrm}
+  - {lib: libX11,                      rpm: libX11,                         suse: libX11-6,                 arch: libx11}
+  - {lib: libXcomposite,               rpm: libXcomposite,                  suse: libXcomposite1,           arch: libxcomposite}
+  - {lib: libXdamage,                  rpm: libXdamage,                     suse: libXdamage1,              arch: libxdamage}
+  - {lib: libXext,                     rpm: libXext,                        suse: libXext6,                 arch: libxext}
+  - {lib: libXfixes,                   rpm: libXfixes,                      suse: libXfixes3,               arch: libxfixes}
+  - {lib: libXrandr,                   rpm: libXrandr,                      suse: libXrandr2,               arch: libxrandr}
+  - {lib: libz,                        rpm: zlib,                           suse: libz1,         arch: zlib}
+  - {lib: libsecret-1,                 rpm: libsecret,                      suse: libsecret-1-0,            arch: libsecret}
+  - {lib: libsqlite3,                  rpm: sqlite-libs,                    suse: libsqlite3-0,             arch: sqlite}
+  - {lib: libgstreamer-1.0 libgstbase, rpm: gstreamer1,                     suse: libgstreamer-1_0-0,       arch: gstreamer}
+  - {lib: libgstapp-1.0,               rpm: gstreamer1-plugins-base,        suse: libgstapp-1_0-0,          arch: gst-plugins-base-libs}
+  - {lib: libpulse libpulse-simple,    rpm: pulseaudio-libs,                suse: libpulse0,                arch: libpulse}
+  # Pulls ayatana-ido3, ayatana-indicator3 and dbusmenu-glib in as its own
+  # dependencies on every family. RHEL/Alma 9 ships it only in EPEL.
+  - {lib: libayatana-appindicator3,    rpm: libayatana-appindicator-gtk3,   suse: libayatana-appindicator3-1, arch: libayatana-appindicator}
+  - {lib: libc libm libdl,                rpm: glibc,                          suse: glibc,                    arch: glibc}
+  - {lib: libstdc++,                   rpm: libstdc++,                      suse: libstdc++6,               arch: gcc-libs}
+  - {lib: libgcc_s,                    rpm: libgcc,                         suse: libgcc_s1,                arch: gcc-libs}
