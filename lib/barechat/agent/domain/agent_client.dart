@@ -2,7 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
@@ -94,7 +96,21 @@ class AgentClient {
     this.maxTokens = 1024,
     this.appVersion = 'unknown',
     this.sessionId,
+    this.headersTimeout = defaultHeadersTimeout,
+    this.idleTimeout = defaultIdleTimeout,
   }) : _model = model;
+
+  /// Longest wait for the response headers (connect + first byte). A provider
+  /// that accepts the connection and never answers fails with
+  /// [AgentErrorKind.network] after this, instead of an endless spinner.
+  /// Replies are not streamed, so a provider sends the headers only once the
+  /// whole answer is ready; a high reasoning effort needs the longer wait.
+  static const defaultHeadersTimeout = Duration(seconds: 180);
+
+  /// Longest silence between two body chunks once the headers arrived.
+  static const defaultIdleTimeout = Duration(seconds: 60);
+  final Duration headersTimeout;
+  final Duration idleTimeout;
 
   /// The model to send; empty for a provider without a default until the
   /// user picks one.
@@ -286,8 +302,10 @@ class AgentClient {
     final base = openaiBase(provider, customBase);
     if (base == null) throw const AgentException(AgentErrorKind.emptyReply);
     return _call(
-      () => _http.post(
+      (abort) => _req(
+        'POST',
         Uri.parse('$base/chat/completions'),
+        abort,
         headers: {
           'authorization': 'Bearer $apiKey',
           'content-type': 'application/json',
@@ -337,8 +355,10 @@ class AgentClient {
     final base = openaiBase(provider, customBase);
     if (base == null) throw const AgentException(AgentErrorKind.emptyReply);
     final body = await _call(
-      () => _http.get(
+      (abort) => _req(
+        'GET',
         Uri.parse('$base/models'),
+        abort,
         headers: {
           'authorization': 'Bearer $key',
           ..._goHeaders(provider, session: false),
@@ -391,8 +411,10 @@ class AgentClient {
     List<Map<String, dynamic>> messages,
     ToolRegistry? tools,
   ) => _call(
-    () => _http.post(
+    (abort) => _req(
+      'POST',
       endpoint,
+      abort,
       headers: {
         'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
@@ -408,16 +430,76 @@ class AgentClient {
     ),
   );
 
+  http.AbortableRequest _req(
+    String method,
+    Uri url,
+    Future<void> abort, {
+    required Map<String, String> headers,
+    String? body,
+  }) {
+    final r = http.AbortableRequest(method, url, abortTrigger: abort);
+    r.headers.addAll(headers);
+    if (body != null) r.body = body;
+    return r;
+  }
+
+  /// Collects [stream] into [out]; fails with [TimeoutException] when no
+  /// chunk arrives for [idleTimeout] (the timer restarts on every chunk).
+  Future<void> _drain(Stream<List<int>> stream, BytesBuilder out) {
+    final done = Completer<void>();
+    Timer? idle;
+    StreamSubscription<List<int>>? sub;
+    void fail(Object e) {
+      if (!done.isCompleted) done.completeError(e);
+    }
+
+    void arm() {
+      idle?.cancel();
+      idle = Timer(idleTimeout, () => fail(TimeoutException('idle')));
+    }
+
+    arm();
+    sub = stream.listen(
+      (c) {
+        out.add(c);
+        arm();
+      },
+      onError: fail,
+      onDone: () {
+        if (!done.isCompleted) done.complete();
+      },
+      cancelOnError: true,
+    );
+    return done.future.whenComplete(() {
+      idle?.cancel();
+      sub?.cancel();
+    });
+  }
+
   /// Performs the request and maps failures; never carries key or body.
-  /// A 403 from [provider] openCodeGo means no Go subscription.
+  /// Waits at most [headersTimeout] for the headers and [idleTimeout] between
+  /// body chunks; on expiry the request is aborted and the failure is a
+  /// [AgentErrorKind.network] error (no retry). A 403 from [provider]
+  /// openCodeGo means no Go subscription.
   Future<Map> _call(
-    Future<http.Response> Function() send, {
+    http.AbortableRequest Function(Future<void> abort) build, {
     AgentProvider? provider,
   }) async {
+    final aborter = Completer<void>();
     final http.Response res;
     try {
-      res = await send();
+      final streamed = await _http
+          .send(build(aborter.future))
+          .timeout(headersTimeout);
+      final bytes = BytesBuilder(copy: false);
+      await _drain(streamed.stream, bytes);
+      res = http.Response.bytes(
+        bytes.takeBytes(),
+        streamed.statusCode,
+        headers: streamed.headers,
+      );
     } catch (_) {
+      if (!aborter.isCompleted) aborter.complete();
       throw const AgentException(AgentErrorKind.network);
     }
     if (res.statusCode == 403 && provider == AgentProvider.openCodeGo) {

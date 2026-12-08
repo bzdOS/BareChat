@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A local OpenAI-compatible stub for the agent steps of the stand scenarios (stdlib only).
 
-  agent_stub.py --port N --key-file F --log L [--gone-model M] [--deny-file D] [--detail-log T]
+  agent_stub.py --port N --key-file F --log L [--gone-model M] [--deny-file D] [--detail-log T] [--hang]
 
 GET  /v1/models            -> {"data":[{"id":"stub-free-a"},{"id":"stub-free-b"}]} (a bad key is 401 as well)
 POST /v1/chat/completions  -> `Authorization: Bearer <key>` must equal the content of --key-file (401 otherwise);
@@ -17,6 +17,8 @@ Optional behaviour, all off unless asked for (the contract above is unchanged wi
                    behaves normally again. The file's content is never read: no key is ever put in it.
   --detail-log T   one more line per chat/completions request into T: `model=<m> effort=<reasoning_effort|-> status=<code>`
                    (the main log's line format is not touched).
+  --hang           chat/completions with the right key is accepted and logged (`status=0`, the request arrived) but never
+                   answered: the connection stays open until the stub stops. /v1/models and bad-key requests behave as usual.
 One log line per request: `<method> <path> model=<model|-> status=<code>`. The key is never logged.
 Binds 127.0.0.1 only. --port 0 picks a free port; the line `PORT <n>` is printed on stdout once it listens.
 """
@@ -26,6 +28,7 @@ import hmac
 import json
 import os
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODELS = ["stub-free-a", "stub-free-b"]
@@ -50,7 +53,7 @@ def last_user_text(messages):
     return ""
 
 
-def make_handler(key, log_path, gone_model=None, deny_file=None, detail_log=None):
+def make_handler(key, log_path, gone_model=None, deny_file=None, detail_log=None, hang=False):
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -107,6 +110,10 @@ def make_handler(key, log_path, gone_model=None, deny_file=None, detail_log=None
             if gone_model and model == gone_model:
                 self._detail(req, model, 404)
                 return self._send(404, {"error": {"message": "model not found"}}, model)
+            if hang:
+                self._log(model, 0)
+                threading.Event().wait()  # never answers; ends with the process (daemon thread)
+                return
             self._detail(req, model, 200)
             text = "STUB-REPLY %s %s" % (model, sha8(last_user_text(req.get("messages"))))
             self._send(200, {
@@ -126,13 +133,14 @@ def main(argv=None):
     ap.add_argument("--gone-model")
     ap.add_argument("--deny-file")
     ap.add_argument("--detail-log")
+    ap.add_argument("--hang", action="store_true")
     a = ap.parse_args(argv)
     with open(a.key_file, encoding="utf-8") as f:
         key = f.read().strip()
     if not key:
         print("empty key file", file=sys.stderr)
         return 2
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(key, a.log, a.gone_model, a.deny_file, a.detail_log))
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(key, a.log, a.gone_model, a.deny_file, a.detail_log, a.hang))
     print("PORT %d" % srv.server_address[1], flush=True)
     try:
         srv.serve_forever()
