@@ -57,10 +57,14 @@ def parse_spec(path):
     for line in open(path, encoding='utf-8').read().splitlines():
         if line.startswith('%if 0%{?suse_version}'):
             branch = 'suse'
-        elif line.startswith('%elif 0%{?rhel}'):
+        elif line.startswith('%if 0%{?rhel}'):
             branch = 'el'
         elif line.startswith('%else'):
-            branch = 'default'
+            # %if suse / %else / %if rhel / %else / %endif / %endif (no %elif:
+            # rpm 4.14 on openSUSE Leap does not know it)
+            branch = 'default' if branch == 'el' else None
+        elif line.startswith('%elif'):
+            raise AssertionError('%elif is unknown to rpm 4.14 (openSUSE Leap)')
         elif line.startswith('%endif'):
             branch = None
         m = re.match(r'^%global\s+(\S+)\s+(.*)$', line)
@@ -105,7 +109,8 @@ def pkgbuild():
 def test_spec_version_release_from_pubspec(spec):
     version, release = pubspec_version()
     assert spec['tags']['Version'] == version
-    assert spec['tags']['Release'] == release
+    # the flavor's dist suffix (packages.yaml rpm_flavors) is passed by build-rpm.sh
+    assert spec['tags']['Release'] == release + '%{?pkg_dist}'
     assert spec['tags']['Name'] == schema()['package']['name']
     assert spec['tags']['License'] == schema()['package']['license']
 
@@ -202,3 +207,30 @@ def test_check_fails_after_version_bump_without_regeneration(tmp_path):
 def test_check_fails_when_generated_file_missing(tmp_path):
     r = run_check(str(tmp_path))
     assert r.returncode == 1
+
+
+def run_env(flavor=None):
+    cmd = [sys.executable, GEN, '--env'] + (['--flavor', flavor] if flavor else [])
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def test_env_gives_each_rpm_flavor_its_image_and_dist():
+    flavors = schema()['rpm_flavors']
+    assert set(flavors) == {'el', 'suse'}
+    dists = set()
+    for name, fl in flavors.items():
+        r = run_env(name)
+        assert r.returncode == 0, r.stderr
+        env = dict(l.split('=', 1) for l in r.stdout.splitlines())
+        assert env['PKG_RPM_DIST'] == fl['dist']
+        assert fl['image'] in env['PKG_RPM_IMAGE']
+        dists.add(fl['dist'])
+    assert len(dists) == 2  # file names differ per flavor
+    assert 'opensuse' in flavors['suse']['image'] and 'suse' in flavors['suse']['dist']
+    default = dict(l.split('=', 1) for l in run_env().stdout.splitlines())
+    assert default['PKG_RPM_DIST'] == flavors['el']['dist']
+
+
+def test_env_rejects_unknown_flavor():
+    r = run_env('nope')
+    assert r.returncode != 0 and 'unknown rpm flavor' in r.stderr

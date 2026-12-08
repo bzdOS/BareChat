@@ -46,6 +46,23 @@ filter:
   sonames:
     - libjvm.so
 
+# rpm flavors: scripts/build-rpm.sh <bundle> <arch> <out> [flavor] builds the
+# one generated spec inside `image`, so the spec's own %if branch (rhel for
+# el, suse_version for suse) selects that flavor's Requires. `dist` is passed
+# as %pkg_dist and ends the Release, so the file names differ per flavor
+# (barechat-0.6.0-2.el9.x86_64.rpm, barechat-0.6.0-2.suse.x86_64.rpm).
+# `builddeps` installs rpm-build into the derived build image. suse builds on
+# Leap, the older openSUSE, so its rpm also installs on Tumbleweed.
+rpm_flavors:
+  el:
+    image: almalinux:9
+    dist: .el9
+    builddeps: dnf -y install rpm-build && dnf clean all
+  suse:
+    image: opensuse/leap:15.6
+    dist: .suse
+    builddeps: zypper --non-interactive install --no-recommends rpm-build && zypper clean -a
+
 # Runtime dependencies. One row per system library the bundle is measured to
 # NEED; the package name per family. `rpm` is the Fedora name and the default
 # for RHEL-likes; `el` overrides it for RHEL/Alma/Rocky where it differs;

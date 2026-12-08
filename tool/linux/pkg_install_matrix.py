@@ -6,13 +6,15 @@
 
 Usage: pkg_install_matrix.py <pkg-dir> <work-dir> [--only id,...]
                              [--launch-seconds N] [--matrix FILE]
+                             [--packages FILE]
 
 For each target of linux/packaging/install_matrix.yaml, in a fresh
 `docker run --rm` container with <pkg-dir> mounted read-only: install the
 local package with the distro package manager, verify the install (ldd on every
 ELF under /usr/lib/barechat, /usr/bin/barechat, the .desktop file), launch the
 app under xvfb-run and require it to stay alive, remove the package and check
-the files are gone. Writes <work-dir>/matrix.tsv and <work-dir>/<id>.log;
+the files are gone. An rpm target installs the rpm of its `package_flavor`
+(el or suse). The ldd allow-list is packages.yaml `filter.sonames`. Writes <work-dir>/matrix.tsv and <work-dir>/<id>.log;
 exit 0 only if every selected target passed.
 """
 import argparse
@@ -29,7 +31,7 @@ KNOWN_FORMATS = ("deb", "rpm", "arch")
 TARGET_FIELDS = ("id", "image", "format", "prepare", "install", "remove", "xvfb_pkg")
 PKG_GLOBS = {
     "deb": "*_amd64.deb",
-    "rpm": "*.x86_64.rpm",
+    "rpm": "*%s.x86_64.rpm",  # %s: the flavor's dist suffix, packages.yaml rpm_flavors
     "arch": "*-x86_64.pkg.tar.*",
 }
 XVFB_INSTALL = {
@@ -51,6 +53,8 @@ def load_matrix(path):
         for k in TARGET_FIELDS:
             if not t.get(k):
                 problems.append("target %s: missing %s" % (t.get("id", "?"), k))
+        if t.get("format") == "rpm" and not t.get("package_flavor"):
+            problems.append("target %s: missing package_flavor" % t.get("id", "?"))
         if t.get("format") not in KNOWN_FORMATS:
             problems.append("target %s: unknown format %r" % (t.get("id"), t.get("format")))
     if problems:
@@ -58,8 +62,15 @@ def load_matrix(path):
     return data
 
 
-def pick_package(pkg_dir, fmt):
-    found = sorted(glob.glob(os.path.join(pkg_dir, PKG_GLOBS[fmt])))
+def pkg_glob(target, dists):
+    """File glob of the package a target installs: by format, arch (x86_64
+    only) and, for rpm, the flavor's dist suffix."""
+    g = PKG_GLOBS[target["format"]]
+    return g % dists[target["package_flavor"]] if target["format"] == "rpm" else g
+
+
+def pick_package(pkg_dir, pattern):
+    found = sorted(glob.glob(os.path.join(pkg_dir, pattern)))
     return os.path.basename(found[-1]) if found else None
 
 
@@ -157,22 +168,27 @@ class DockerContainer:
             subprocess.run(["docker", "kill", self.cid], capture_output=True)
 
 
-def layout(packages_yaml):
+def packaging(packages_yaml):
+    """(layout, ldd_ignore, {flavor: dist}) from the schema, the one source."""
     with open(packages_yaml) as f:
-        s = yaml.safe_load(f)["layout"]
-    return s["install_dir"], s["bin_symlink"], s["desktop"]["dest"]
+        s = yaml.safe_load(f)
+    lay = s["layout"]
+    return ((lay["install_dir"], lay["bin_symlink"], lay["desktop"]["dest"]),
+            list(s["filter"]["sonames"]),
+            {k: v["dist"] for k, v in s["rpm_flavors"].items()})
 
 
-def run_target(t, pkg_dir, launch_seconds, ldd_ignore, lay, make_container, log):
+def run_target(t, pkg_dir, launch_seconds, ldd_ignore, lay, make_container, log, dists=None):
     """Returns (row dict). Steps: install, ldd, launch, remove."""
     install_dir, bin_path, desktop = lay
     row = {"id": t["id"], "install": "SKIP", "ldd": "SKIP", "launch": "SKIP", "remove": "SKIP", "note": ""}
     t0 = time.time()
     notes = []
-    fname = pick_package(pkg_dir, t["format"])
+    pattern = pkg_glob(t, dists or {})
+    fname = pick_package(pkg_dir, pattern)
     if not fname:
         row["install"] = "FAIL"
-        row["note"] = "no %s package (%s) in pkg-dir" % (t["format"], PKG_GLOBS[t["format"]])
+        row["note"] = "no %s package (%s) in pkg-dir" % (t["format"], pattern)
         row["seconds"] = 0
         return row
     c = make_container(t["image"], pkg_dir)
@@ -219,8 +235,7 @@ def main(argv=None, make_container=DockerContainer):
     ap.add_argument("--packages", default=DEFAULT_PACKAGES)
     a = ap.parse_args(argv)
     data = load_matrix(a.matrix)
-    ignore = data.get("ldd_ignore", [])
-    lay = layout(a.packages)
+    lay, ignore, dists = packaging(a.packages)
     targets = data["targets"]
     if a.only:
         want = [x for x in a.only.split(",") if x]
@@ -237,7 +252,7 @@ def main(argv=None, make_container=DockerContainer):
         out.write("\t".join(COLUMNS) + "\n")
         for t in targets:
             with open(os.path.join(a.work_dir, t["id"] + ".log"), "w") as log:
-                row = run_target(t, a.pkg_dir, a.launch_seconds, ignore, lay, make_container, log)
+                row = run_target(t, a.pkg_dir, a.launch_seconds, ignore, lay, make_container, log, dists)
             row.setdefault("seconds", 0)
             line = [str(row[c]).replace("\t", " ").replace("\n", " ") for c in COLUMNS]
             out.write("\t".join(line) + "\n")
