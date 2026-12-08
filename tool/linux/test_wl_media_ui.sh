@@ -131,6 +131,10 @@ for v in sticker-menu sticker-import sticker-name-ok sticker-skip sticker-replac
 done
 reset; media_ui sticker-menu >/dev/null
 chk "sticker-menu miss on the first control stops there (one act call)" "$(grep -c . "$tmp/sem.calls")" 1
+# a sticker-import miss saves the sheet's whole tree (the import buttons carry only tooltip names)
+reset; rm -f "$out/16-sticker-atspi.txt"; msg="$(media_ui sticker-import)"
+chk "sticker-import miss: the sheet tree is read (tree, the app itself)" "$(grep -c '^tree' "$tmp/sem.calls")" 1
+chk "sticker-import miss: the dump file exists and the reason names it" "$([ -f "$out/16-sticker-atspi.txt" ] && printf '%s' "$msg" | grep -c "sheet tree dump: $out/16-sticker-atspi.txt")" 1
 mk_sem 'echo "ACTED Tap"; exit 0'
 reset; media_ui sticker-menu; chk "sticker-menu hit: rc 0" "$?" 0
 chk "sticker-menu: emoji button then Stickers entry" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls" | tr '\n' '|')" "act --regex $(emoji_needle)|act --regex $(sticker_entry_needle)|"
@@ -271,8 +275,8 @@ reset; msg="$(media_ui not-failed)"; rc=$?
 chk "not-failed: not-sent node in the tree is rc 1 with a reason" "$rc$(printf '%s' "$msg" | grep -c 'shows the not-sent state')" 11
 mk_sem 'echo "UNAVAILABLE no accessibility bus: x"; exit 2'
 reset; msg="$(media_ui bubble-gone x)"; rc=$?
-chk "bubble-gone: unreadable tree is NOT 'gone'" "$rc$(printf '%s' "$msg" | grep -c 'accessibility tree unavailable')" 11
-reset; media_ui not-failed >/dev/null; chk "not-failed: unreadable tree is NOT 'not failed'" "$?" 1
+chk "bubble-gone: unreadable tree is NOT 'gone', rc 2" "$rc$(printf '%s' "$msg" | grep -c 'accessibility tree unavailable')" 21
+reset; media_ui not-failed >/dev/null; chk "not-failed: unreadable tree is NOT 'not failed', rc 2" "$?" 2
 chk "cancel needle: en / ru" "$(rx "$(cancel_needle)" 'Cancel upload')$(rx "$(cancel_needle)" 'Отменить отправку')" hithit
 chk "cancel needle: not the chooser's Cancel" "$(rx "$(cancel_needle)" 'Cancel')" miss
 chk "waiting needle: en / ru" "$(rx "$(waiting_needle)" 'Waiting to send…')$(rx "$(waiting_needle)" 'Ожидает отправки…')" hithit

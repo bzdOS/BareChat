@@ -361,8 +361,8 @@ class SendKinds(unittest.TestCase):
         fx = {}
         orig = mf.make_fixture
 
-        def spy(k, outdir, name=None):
-            f = orig(k, outdir, name)
+        def spy(k, outdir, name=None, size=None):
+            f = orig(k, outdir, name, size)
             fx[f["name"]] = f
             return f
 
@@ -403,8 +403,8 @@ class SendKinds(unittest.TestCase):
         orig = mf.make_fixture
         plain = orig("image", self.tmp.name, "plain.jpg")
 
-        def spy(k, outdir, name=None):
-            f = orig(k, outdir, name)
+        def spy(k, outdir, name=None, size=None):
+            f = orig(k, outdir, name, size)
             fx[f["name"]] = f
             return f
 
@@ -430,8 +430,8 @@ class SendKinds(unittest.TestCase):
         fx = {}
         orig = mf.make_fixture
 
-        def spy(k, outdir, name=None):
-            f = orig(k, outdir, name)
+        def spy(k, outdir, name=None, size=None):
+            f = orig(k, outdir, name, size)
             fx[f["name"]] = f
             return f
 
@@ -543,8 +543,8 @@ class PickerRoute(unittest.TestCase):
         fx = {}
         orig = mf.make_fixture
 
-        def spy(k, outdir, name=None):
-            f = orig(k, outdir, name)
+        def spy(k, outdir, name=None, size=None):
+            f = orig(k, outdir, name, size)
             fx[f["name"]] = f
             return f
 
@@ -838,8 +838,8 @@ class NetSteps(unittest.TestCase):
         self.fx = {}
         orig = mf.make_fixture
 
-        def spy(k, outdir, name=None):
-            f = orig(k, outdir, name)
+        def spy(k, outdir, name=None, size=None):
+            f = orig(k, outdir, name, size)
             self.fx[f["name"]] = f
             return f
         p = unittest.mock.patch.object(mf, "make_fixture", spy)
@@ -1041,8 +1041,8 @@ class SavedSha(unittest.TestCase):
         fx_bytes = []
         orig = mf.make_fixture
 
-        def spy(k, outdir, name=None):
-            f = orig(k, outdir, name)
+        def spy(k, outdir, name=None, size=None):
+            f = orig(k, outdir, name, size)
             fx.update(f)
             if cat_bytes:
                 with open(f["path"], "rb") as fh:
@@ -1143,7 +1143,7 @@ class PlanSwitch(unittest.TestCase):
         self.assertEqual(on, self.plan({"SCENARIO_MEDIA": "1"}))
         self.assertFalse([n for n in off if n.startswith("media_")])
         media = [n for n in on if n.startswith("media_")]
-        self.assertEqual([n for n in media if n.startswith("media_recv_")], ["media_recv_" + k for k in mf.KINDS])
+        self.assertEqual([n for n in media if n.startswith("media_recv_")], ["media_recv_" + k for k in mf.KINDS + mf.LARGE_KINDS])
         self.assertIn("media_autosave_gallery", media)
         for extra in ("media_offline_send", "media_cancel_upload", "media_saved_file_sha"):
             self.assertIn(extra, media)
@@ -1151,17 +1151,21 @@ class PlanSwitch(unittest.TestCase):
         self.assertEqual(on.index(media[0]), on.index("delete_message_both_sides") + 1)
         self.assertEqual([n for n in on if not n.startswith("media_")], off)
         self.assertEqual([n for n in media if n.startswith("media_send_")],
-                         ["media_send_" + k for k in mf.SEND_KINDS + mf.APP_SEND_KINDS])
+                         ["media_send_" + k for k in mf.SEND_KINDS + mf.APP_SEND_KINDS + mf.LARGE_KINDS])
         self.assertEqual(mf.APP_SEND_KINDS, ["voice", "video_note", "sticker"])
         self.assertEqual(mf.SEND_KINDS, ["file", "archive", "nonlatin", "image", "image_exif", "images_multi", "video"])
 
-    def test_large_steps_only_with_second_switch(self):
-        self.assertFalse([n for n in self.plan({}) if "file_large" in n])
+    def test_large_steps_default_on_zero_turns_off(self):
+        d = self.plan({})
+        self.assertIn("media_recv_file_large", d)
+        self.assertIn("media_send_file_large", d)
+        self.assertFalse([n for n in self.plan({"SCENARIO_MEDIA_LARGE": "0"}) if "file_large" in n])
+        self.assertTrue([n for n in self.plan({"SCENARIO_MEDIA_LARGE": "0"}) if n.startswith("media_")])
+        self.assertFalse([n for n in self.plan({"SCENARIO_MEDIA": "0"}) if n.startswith("media_")])
         self.assertFalse([n for n in self.plan({"SCENARIO_MEDIA": "0", "SCENARIO_MEDIA_LARGE": "1"}) if n.startswith("media_")])
-        both = self.plan({"SCENARIO_MEDIA": "1", "SCENARIO_MEDIA_LARGE": "1"})
-        self.assertIn("media_recv_file_large", both)
-        self.assertIn("media_send_file_large", both)
-
+        self.assertIn("media_send_file_large", self.plan({"SCENARIO_MEDIA_LARGE": "1"}))
+        with self.assertRaises(SystemExit):
+            self.plan({"SCENARIO_MEDIA_LARGE": "yes"})
 
 
 class DeviceShaWhy(unittest.TestCase):

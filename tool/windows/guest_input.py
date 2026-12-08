@@ -13,7 +13,7 @@
 #   so a password does not travel on a command line or into a log.
 # input:
 #   click [--right] X Y | scroll [--up] X Y N | type TEXT|--stdin | key NAME | text-file GUEST_PATH |
-#   screenshot PNG_PATH | close PROCESS_NAME
+#   screenshot PNG_PATH | close PROCESS_NAME | close-foreign
 #   --run-as or BC_GUEST_RUN_AS: DOMAIN\user logged on in the user session (explorer.exe's session)
 #   BC_GUEST_DOMAIN: env, required
 # output:
@@ -34,6 +34,10 @@
   guest_input.py screenshot PATH  host-side frame of the guest screen, PNG
   guest_input.py close NAME       close the running app by process name
                                   (WM_CLOSE in the user session, no kill)
+  guest_input.py close-foreign    close every foreign top-level window of the
+                                  user session (shell/system and the app are
+                                  skipped): CloseMainWindow, then kill; the
+                                  report names processes, never titles
   guest_input.py type TEXT        Unicode text (KEYEVENTF_UNICODE)
   guest_input.py key NAME         Enter, Tab, Escape, Backspace, Delete,
                                   arrows, Home/End/PageUp/PageDown, F1..F12,
@@ -209,6 +213,39 @@ BODY_CLOSE = r"""  $name = @NAME@
   $sent = $ps.Count - $left
   Rep ('left=' + $left)"""
 
+# Foreign windows: visible top-level windows in THIS session that belong to
+# no shell/system process and not to the app. Names only: a title may hold
+# typed text. One Rep line, `foreign=name:pid:closed|killed|left,...`.
+BODY_CLOSE_FOREIGN = r"""  $keep = @('explorer','TextInputHost','ShellExperienceHost',
+    'StartMenuExperienceHost','SearchHost','SearchApp','ApplicationFrameHost',
+    'LockApp','SystemSettings','ctfmon','sihost','dwm','barechat')
+  $mine = (Get-Process -Id $PID).SessionId
+  $ps = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+    $_.SessionId -eq $mine -and $_.MainWindowHandle -ne 0 -and
+    $_.Id -ne $PID -and $keep -notcontains $_.ProcessName })
+  [Inp]::Expected = [uint32]$ps.Count
+  foreach ($p in $ps) { [void]$p.CloseMainWindow() }
+  foreach ($try in 1..10) {
+    $alive = @($ps | Where-Object { -not $_.HasExited })
+    if ($alive.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  $res = @()
+  foreach ($p in $ps) {
+    $how = 'closed'
+    if (-not $p.HasExited) {
+      Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      Start-Sleep -Milliseconds 500
+      $how = 'killed'
+      if (-not $p.HasExited) { $how = 'left' }
+    }
+    $res += ($p.ProcessName + ':' + $p.Id + ':' + $how)
+  }
+  $left = @($res | Where-Object { $_ -like '*:left' }).Count
+  $sent = $ps.Count - $left
+  Rep ('foreign=' + ($res -join ','))
+  Rep ('left=' + $left)"""
+
 BODY_SCROLL = r"""  $sent = [Inp]::Scroll(@X@, @Y@, @NOTCHES@)"""
 
 BODY_KEY = r"""  $pairs = @(@KEYS@)
@@ -349,6 +386,7 @@ def parse_args(argv):
     sc.add_argument("path")
     cl = sub.add_parser("close")
     cl.add_argument("name")
+    sub.add_parser("close-foreign")
     args = ap.parse_args(argv)
     if args.cmd == "type":
         if args.stdin == (args.text is not None):
@@ -370,6 +408,8 @@ def build_script(kind, x=0, y=0, keys=None, text="", path="", right=False,
                 .replace("@NOTCHES@", str(notches)))
     elif kind == "close":
         body = BODY_CLOSE.replace("@NAME@", G.ps_quote(name))
+    elif kind == "close-foreign":
+        body = BODY_CLOSE_FOREIGN
     elif kind == "key":
         pairs = ",".join(f"'{vk}:{int(e)}'" for vk, e in keys)
         body = BODY_KEY.replace("@KEYS@", pairs)
@@ -461,6 +501,14 @@ def judge(kind, kv, length):
                        f"not the user session {kv.get('usersession') or '?'} "
                        f"(report keys: {', '.join(kv)})")
     sent, exp = kv.get("sent"), kv.get("expected")
+    if kind == "close-foreign":
+        left = [e for e in _foreign(kv) if e.endswith(":left")]
+        if kv.get("left") not in ("0", None) or left:
+            names = ", ".join(left) or f"{kv.get('left')} process(es)"
+            return False, f"foreign window(s) still open: {names}"
+        if kv.get("left") is None or exp is None:
+            return False, "close-foreign report has no left/expected"
+        return True, verdict(kind, kv, length)
     if kind == "close":
         if exp == "0":
             return False, "no running process with that name"
@@ -477,12 +525,21 @@ def judge(kind, kv, length):
     return True, verdict(kind, kv, length)
 
 
+# CONTRACT: kv -> ["name:pid:closed|killed|left", ...] from the foreign= line
+def _foreign(kv):
+    return [e for e in kv.get("foreign", "").split(",") if e]
+
+
 # CONTRACT: (kind, kv, length) -> summary text without any typed content
 def verdict(kind, kv, length):
     n = f"{kv.get('sent')}/{kv.get('expected')} events"
     if kind in ("type", "text-file"):
         extra = ", file deleted" if kind == "text-file" else ""
         return f"{kind} {length} characters, {n}{extra}"
+    if kind == "close-foreign":
+        got = _foreign(kv)
+        return ("closed foreign windows: " + ", ".join(got) if got
+                else "no foreign windows")
     if kind == "close":
         return f"closed {kv.get('sent')} of {kv.get('expected')} process(es)"
     return f"{kind} sent, {n}"
@@ -753,6 +810,8 @@ def main():
         elif args.cmd == "close":
             kw = dict(name=args.name[:-4] if args.name.lower().endswith(".exe")
                       else args.name)
+        elif args.cmd == "close-foreign":
+            kw = {}
         elif args.cmd == "key":
             kw = dict(keys=parse_key(args.name))
         elif args.cmd == "type":

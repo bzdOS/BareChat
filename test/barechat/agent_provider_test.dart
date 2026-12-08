@@ -484,7 +484,9 @@ void main() {
       await t.tap(find.byKey(AgentChatKeys.agentModelOption('glm-4.6')));
       await t.pumpAndSettle();
       expect(find.textContaining('glm-4.6'), findsOneWidget);
-      expect((await store.loadSelection()).model, 'glm-4.6');
+      // The choice is stored for this chat (REQ-MISC-038); the global default is untouched.
+      expect((await store.loadChatSelection(await store.loadSessionId())).model, 'glm-4.6');
+      expect((await store.loadSelection()).model, isNull);
 
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'again');
       await t.tap(find.byKey(AgentChatKeys.agentSend));

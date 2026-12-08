@@ -303,6 +303,17 @@ const List<BcSettingRow> kSettings = [
     page: 'settings',
   ),
   BcSettingRow(
+    key: 'autoArchiveInactiveDays',
+    type: 'double',
+    defaultValue: 0,
+    min: 0,
+    max: 180,
+    divisions: 6,
+    label: 'Archive inactive rooms after days (0 = off)',
+    icon: 'history',
+    page: 'settings',
+  ),
+  BcSettingRow(
     key: 'hideRecentsPreview',
     type: 'bool',
     defaultValue: 1,
@@ -542,6 +553,7 @@ abstract final class SettingKeys {
   static const String showOnlineStatusInChatList = 'showOnlineStatusInChatList';
   static const String doubleTapToEdit = 'doubleTapToEdit';
   static const String autoAcceptInvites = 'autoAcceptInvites';
+  static const String autoArchiveInactiveDays = 'autoArchiveInactiveDays';
   static const String hideRecentsPreview = 'hideRecentsPreview';
   static const String transparentNavBar = 'transparentNavBar';
   static const String encryptNewRoomsByDefault = 'encryptNewRoomsByDefault';

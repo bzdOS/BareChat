@@ -98,8 +98,7 @@ class BareChatBackend extends ChangeNotifier {
   @visibleForTesting
   static void injectTestBackend(MatrixBackend mock) {
     _instance._backend = mock;
-    _instance._serverUploadLimit = null;
-    _instance._limitFetchAttempts = 0;
+    _instance._resetUploadLimit();
     _testBackend = mock;
     _instance._dbPath = null;
     // Initialize use cases with the mock backend
@@ -131,6 +130,7 @@ class BareChatBackend extends ChangeNotifier {
     // started is a no-op, so a reset on a fresh singleton must not throw.
     _instance._syncOrNull?.stop();
     _instance._backend = null;
+    _instance._resetUploadLimit();
     _instance._auth = null;
     _instance._hasSynced = false;
     _testBackend = null;
@@ -532,6 +532,7 @@ class BareChatBackend extends ChangeNotifier {
     _sync.stop();
     backend.dispose();
     _backend = null;
+    _resetUploadLimit();
     // 2. Wipe on-disk store + at-rest key. After this the directory
     //    either does not exist or is empty.
     await backend.wipeStore(path);
@@ -562,8 +563,7 @@ class BareChatBackend extends ChangeNotifier {
   Future<void> logout() async {
     stopSync();
     // The next account may be on another server with another limit.
-    _serverUploadLimit = null;
-    _limitFetchAttempts = 0;
+    _resetUploadLimit();
     await _auth!.logout();
   }
 
@@ -868,34 +868,81 @@ class BareChatBackend extends ChangeNotifier {
   Future<int> mediaCacheSize() => _backend!.mediaCacheSize();
 
   int? _serverUploadLimit;
-  int _limitFetchAttempts = 0;
-  bool _limitFetchInFlight = false;
+  Future<void>? _limitFetch;
+  DateTime? _limitFetchFailedAt;
+  // Bumped whenever the account or backend changes, so a lookup that was
+  // started for the old one cannot set the limit of the new one.
+  int _limitEpoch = 0;
+
+  /// Earliest a failed limit lookup is tried again. A failure (network cut,
+  /// server still starting) used to end the lookups for the whole session.
+  @visibleForTesting
+  static Duration limitRetryAfter = const Duration(seconds: 20);
+
+  /// Longest [serverUploadLimit] waits for a lookup that is running.
+  @visibleForTesting
+  static Duration limitWait = const Duration(seconds: 3);
+
+  void _resetUploadLimit() {
+    _serverUploadLimit = null;
+    _limitFetch = null;
+    _limitFetchFailedAt = null;
+    _limitEpoch++;
+  }
+
+  void _startLimitFetchIfDue() {
+    if (_serverUploadLimit != null || _limitFetch != null || _backend == null) {
+      return;
+    }
+    final failedAt = _limitFetchFailedAt;
+    if (failedAt != null &&
+        DateTime.now().difference(failedAt) < limitRetryAfter) {
+      return;
+    }
+    final b = _backend!;
+    final epoch = _limitEpoch;
+    late final Future<void> fetch;
+    fetch = () async {
+      try {
+        final v = await b.mediaUploadLimit();
+        if (epoch != _limitEpoch) return;
+        if (v > 0) {
+          _serverUploadLimit = v;
+          _limitFetchFailedAt = null;
+        } else {
+          _limitFetchFailedAt = DateTime.now();
+        }
+      } catch (_) {
+        if (epoch == _limitEpoch) _limitFetchFailedAt = DateTime.now();
+      } finally {
+        if (epoch == _limitEpoch) _limitFetch = null;
+      }
+    }();
+    _limitFetch = fetch;
+  }
 
   /// The last known homeserver upload limit in bytes, or null when unknown.
-  /// Never waits on the network: the first calls start a background fetch
-  /// (at most two per session: one, plus one retry after a failure) and
-  /// return null until it lands, which keeps the local ceiling.
+  /// Never waits on the network: it starts a background lookup when none is
+  /// running (a failed one is repeated no sooner than [limitRetryAfter]) and
+  /// returns null until it lands, which keeps the local ceiling.
   int? get serverUploadLimitBytes {
-    if (_serverUploadLimit == null &&
-        !_limitFetchInFlight &&
-        _limitFetchAttempts < 2 &&
-        _backend != null) {
-      _limitFetchInFlight = true;
-      _limitFetchAttempts++;
-      final b = _backend!;
-      () async {
-        try {
-          final v = await b.mediaUploadLimit();
-          if (v > 0) _serverUploadLimit = v;
-        } catch (_) {
-          // unknown: keep null
-        } finally {
-          _limitFetchInFlight = false;
-        }
-      }();
-    }
+    _startLimitFetchIfDue();
     return _serverUploadLimit;
   }
+
+  /// Like [serverUploadLimitBytes], but waits up to [limitWait] for a lookup
+  /// that is running, so the first send of a session is checked too. Null
+  /// when the limit is still unknown after that; the UI isolate is never
+  /// blocked (the lookup runs on its own isolate).
+  Future<int?> serverUploadLimit() async {
+    final known = serverUploadLimitBytes;
+    if (known != null) return known;
+    final fetch = _limitFetch;
+    if (fetch == null) return null;
+    await fetch.timeout(limitWait, onTimeout: () {});
+    return _serverUploadLimit;
+  }
+
   Future<void> archiveSentMedia(List<int> bytes) =>
       _backend!.archiveSentMedia(bytes);
   Future<int> mediaArchiveSize() => _backend!.mediaArchiveSize();

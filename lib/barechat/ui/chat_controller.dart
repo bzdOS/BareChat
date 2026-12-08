@@ -1648,7 +1648,9 @@ class ChatController extends ChangeNotifier {
   final Set<String> _voiceSending = {};
 
   /// Cancel (X) on an own attachment bubble that is still uploading or queued:
-  /// no event reaches the room, now or after a restart, and the bubble goes.
+  /// no event reaches the room, now or after a restart. The bubble goes at
+  /// once, before the backend answers; the answer is awaited after and only
+  /// decides what else is undone (REQ-MEDIA-074).
   /// Other sends in the room are untouched. A send still running is named to
   /// the core by its bubble id (the token [sendMedia] started it with), a
   /// queued one by its transaction id. When the backend says it was already
@@ -1669,6 +1671,15 @@ class ChatController extends ChangeNotifier {
     var cancelled = false;
     // Marked first: the running send call may end while the backend answers.
     if (deferred) _cancelledSends.add(event.id);
+    // The user pressed Cancel: the bubble goes at once. The core's answer can
+    // come late (its send queue lock, a cut network) and only decides what
+    // else has to be undone. The queue txn stays known until then, because
+    // the fallback delete needs it.
+    final at = events.indexWhere((e) => e.id == event.id);
+    if (!_disposed && at >= 0) {
+      events = events.where((e) => e.id != event.id).toList();
+      notifyListeners();
+    }
     if (txn != null || (inFlight && !voiceUploading)) {
       try {
         cancelled = await _backend.cancelSend(roomId, txn ?? event.id);
@@ -1680,12 +1691,19 @@ class ChatController extends ChangeNotifier {
     }
     if (!cancelled) {
       _cancelledSends.remove(event.id);
-      return _disposed ? false : deleteMessage(event);
+      if (_disposed) return false;
+      // Already sent (or the core could not cancel): the delete path takes
+      // the message back and needs the bubble in the list to stub it.
+      if (at >= 0 && !events.any((e) => e.id == event.id)) {
+        final list = [...events];
+        list.insert(at.clamp(0, list.length), event);
+        events = list;
+        notifyListeners();
+      }
+      return deleteMessage(event);
     }
     if (_disposed) return true;
     _queuedTxns.remove(event.id);
-    events = events.where((e) => e.id != event.id).toList();
-    notifyListeners();
     return true;
   }
 
@@ -2438,7 +2456,7 @@ class ChatController extends ChangeNotifier {
     // _sendStaged and friends already catch and surface it).
     checkAttachmentSize(
       bytes.length,
-      serverLimitBytes: _backend.serverUploadLimitBytes,
+      serverLimitBytes: await _backend.serverUploadLimit(),
     );
     final body = mediaBodyFor(filename, caption);
     final outgoing = BCEvent(
@@ -2558,6 +2576,9 @@ class ChatController extends ChangeNotifier {
           ? BCEventStatus.queued
           : BCEventStatus.error;
       _rememberQueued(outgoing, e);
+      // A refused upload (413 M_TOO_LARGE) leaves its request in the SDK send
+      // queue; the failed bubble is that request's one bubble.
+      if (e is! MessageQueuedException) _failedSendBodies.add(body);
       final replaced = replaceOutgoing(
         events,
         outgoing,
@@ -2877,6 +2898,11 @@ class ChatController extends ChangeNotifier {
   final Set<String> _absorbedTxns = <String>{};
   final List<String> _absorbedBodies = <String>[];
 
+  /// Bodies of own attachment sends that failed for good in this controller
+  /// (not queued): each still shows as its failed bubble, so the one queue
+  /// entry the core left behind for it must not add a second bubble.
+  final List<String> _failedSendBodies = <String>[];
+
   void _noteAbsorbedEchoes(List<BCEvent> echoes) {
     for (final e in echoes) {
       if (e.id.startsWith('queued-')) {
@@ -2898,7 +2924,10 @@ class ChatController extends ChangeNotifier {
     _absorbedTxns.retainAll(
       pending.map((p) => p['transaction_id']?.toString() ?? ''),
     );
-    if (pending.isEmpty) _absorbedBodies.clear();
+    if (pending.isEmpty) {
+      _absorbedBodies.clear();
+      _failedSendBodies.clear();
+    }
     final pendingIds = pending
         .map((p) => 'queued-${p['transaction_id']}')
         .toSet();
@@ -2930,6 +2959,10 @@ class ChatController extends ChangeNotifier {
         continue;
       }
       if (inFlightBodies.remove(p['body']?.toString() ?? '')) continue;
+      if (_failedSendBodies.remove(p['body']?.toString() ?? '')) {
+        _absorbedTxns.add(p['transaction_id']?.toString() ?? '');
+        continue;
+      }
       final wedged = p['wedged'] == true;
       events.insert(
         0,

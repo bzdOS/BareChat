@@ -11,6 +11,7 @@ import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/share_intent_handler.dart';
+import 'package:barechat/barechat/ui/chat_controller.dart' show checkAttachmentSize;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -32,6 +33,17 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
   BCRoom? _sending;
   int _sentCount = 0;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // REQ-CHAT-049: the homeserver upload limit is fetched in the background
+    // and never inside a send, so start that fetch as the picker opens; by
+    // the time a room is tapped the limit is usually known.
+    try {
+      _backend.serverUploadLimitBytes;
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -93,6 +105,12 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
       if (eventId == null) throw Exception('send failed');
       return;
     }
+    // REQ-CHAT-049: same size guard as ChatController.sendMedia, checked on
+    // the file length before the file is read into memory or uploaded.
+    checkAttachmentSize(
+      await File(file.path).length(),
+      serverLimitBytes: await _backend.serverUploadLimit(),
+    );
     final bytes = await File(file.path).readAsBytes();
     final filename = file.path.split(Platform.pathSeparator).last;
     final mimeType =

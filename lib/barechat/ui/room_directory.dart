@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -628,7 +629,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
           return Tooltip(
             message: l10n.roomDirectoryRoomPreviewTooltip,
             child: ListTile(
-              leading: Tooltip(
+              leading: BCHoverTip(
+                semanticsTooltip: true,
                 message: l10n.roomDirectoryRoomAvatarTooltip,
                 child: BCAvatar(
                   avatarUrl: room['avatar_url']?.toString(),
@@ -653,7 +655,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                       ),
                       if (isSpaceEntry) ...[
                         const SizedBox(width: 6),
-                        Tooltip(
+                        BCHoverTip(
+                          semanticsTooltip: true,
                           message: l10n.roomDirectorySpaceTooltip,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -791,7 +794,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                       color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                     )
                   else
-                    Tooltip(
+                    BCHoverTip(
+                      semanticsTooltip: true,
                       message: l10n.roomDirectoryJoinTooltip,
                       child: Padding(
                         padding: const EdgeInsets.only(right: 4),

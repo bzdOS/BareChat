@@ -45,6 +45,21 @@ def test_menu_button_list_by_id_hit_and_miss():
     assert node is None and "popup-room-options" in why
 
 
+def test_cancel_upload_found_by_name_when_msaa_has_no_ids():
+    """The MSAA walk carries no AutomationId: the pending bubble's X control
+    must be found by its l10n name in both languages, and a miss must name
+    the label it looked for."""
+    en, ru = U.arb_names("chatViewCancelUpload")
+    n = N(name=ru)
+    assert U.unique_node_by_id([n], sid("chat", "cancel-upload"))[0] is n
+    n_en = N(name=en)
+    assert U.unique_node_by_id([n_en], sid("chat", "cancel-upload"))[0] is n_en
+    node, why = U.unique_node_by_id([N(name="Something")],
+                                    sid("chat", "cancel-upload"))
+    assert node is None
+    assert "отменить отправку" in why or "cancel upload" in why
+
+
 def test_menu_button_room_by_label_hit_and_miss():
     n = N(name=U.arb_names("chatViewRoomOptionsTooltip")[0])
     assert U.menu_button([n], "room")[0] is n

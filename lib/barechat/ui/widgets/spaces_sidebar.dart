@@ -560,7 +560,10 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      BCOverlayAnchor(child: _buildShell(context));
+
+  Widget _buildShell(BuildContext context) {
     final enabled = AppState().boolOf(SettingKeys.spacesSidebar);
     final wide =
         MediaQuery.sizeOf(context).width >= BCSpacesRailShell.wideBreakpoint;

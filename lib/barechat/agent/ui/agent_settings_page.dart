@@ -62,11 +62,24 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
 
   String? get _base => normalizeCustomBase(_baseController.text);
 
-  Future<void> _persist() => _store.saveSelection(
-    _provider,
-    _modelController.text,
-    _baseController.text,
-  );
+  void _showError(String text) {
+    final m = ScaffoldMessenger.of(context);
+    m
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Saves the default selection (used by chats that have no choice of their
+  /// own); a refused write is shown, never dropped.
+  Future<void> _persist() async {
+    final l10n = L10n.of(context);
+    final ok = await _store.saveSelection(
+      _provider,
+      _modelController.text,
+      _baseController.text,
+    );
+    if (!ok && mounted) _showError(l10n.agentSelectionSaveFailed);
+  }
 
   Future<void> _pickProvider(AgentProvider? p) async {
     if (p == null || p == _provider) return;
@@ -136,8 +149,16 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   Future<void> _save(AgentProvider p) async {
     final v = _controllers[p]!.text.trim();
     if (v.isEmpty) return;
+    final l10n = L10n.of(context);
     final activeHadKey = await _store.hasKey(_provider);
-    await _store.saveKey(v, p);
+    final ok = await _store.saveKey(v, p);
+    if (!ok) {
+      // The typed key stays in the field so the user can retry; it is never
+      // printed.
+      if (mounted) _showError(l10n.agentKeySaveFailed);
+      await _reload();
+      return;
+    }
     _controllers[p]!.clear();
     if (!activeHadKey && p != _provider) {
       setState(() {
@@ -152,7 +173,9 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
 
   /// Removes the key of [p] only; the active provider never changes here.
   Future<void> _remove(AgentProvider p) async {
-    await _store.removeKey(p);
+    final l10n = L10n.of(context);
+    final ok = await _store.removeKey(p);
+    if (!ok && mounted) _showError(l10n.agentKeyRemoveFailed);
     await _reload();
   }
 
@@ -319,6 +342,8 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
           ),
           Divider(height: 32, color: t.bd),
           Text(l10n.agentWorkTitle, style: head),
+          const SizedBox(height: 4),
+          Text(l10n.agentDefaultsNote, style: TextStyle(fontSize: 12, color: t.ink3)),
           const SizedBox(height: 12),
           InputDecorator(
             decoration: InputDecoration(labelText: l10n.agentProviderLabel),
@@ -396,7 +421,9 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
                 onChanged: (e) async {
                   if (e == null) return;
                   setState(() => _effort = e);
-                  await _store.saveEffort(e);
+                  final l10n = L10n.of(context);
+                  final ok = await _store.saveEffort(e);
+                  if (!ok && mounted) _showError(l10n.agentSelectionSaveFailed);
                 },
               ),
             ),

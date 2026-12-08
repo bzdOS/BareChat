@@ -35,14 +35,22 @@ def _plan(monkeypatch, large):
     return [n for n, _ in sc.steps()]
 
 
-def test_plan_without_env_is_unchanged_and_with_env_has_both_at_the_end(
-        monkeypatch):
+def test_plan_default_has_both_at_the_end_zero_has_none(monkeypatch):
     base = list(S.STEPS) + list(M.STEP_NAMES) + list(M.SEND_STEP_NAMES) + \
         list(M.OFFLINE_STEP_NAMES)
-    assert _plan(monkeypatch, None) == base
+    large = ["media_recv_file_large", "media_send_file_large"]
+    assert _plan(monkeypatch, None) == base + large
+    assert _plan(monkeypatch, "") == base + large
+    assert _plan(monkeypatch, "1") == base + large
     assert _plan(monkeypatch, "0") == base
-    assert _plan(monkeypatch, "1") == base + ["media_recv_file_large",
-                                              "media_send_file_large"]
+
+
+def test_media_off_plans_no_large_steps(monkeypatch):
+    monkeypatch.setenv("STAND_MEDIA", "0")
+    assert not M.large_enabled({"STAND_MEDIA": "0"})
+    assert not M.large_enabled({"STAND_MEDIA": "0", M.LARGE_ENV: "1"})
+    assert M.large_enabled({})
+    assert not M.large_enabled({M.LARGE_ENV: "0"})
 
 
 def test_constants_match_android():
@@ -116,6 +124,7 @@ class FakeSc:
 
 @pytest.fixture
 def small(monkeypatch):
+    monkeypatch.setattr(M, "_http_get_json", lambda *a, **k: {})
     monkeypatch.setattr(M, "LARGE_SIZE", SMALL)
     monkeypatch.setattr(M, "console_binary", lambda: "/bin/fake")
     monkeypatch.setattr(M, "console_has_send_file", lambda b, e: True)
@@ -241,3 +250,132 @@ def test_recv_waits_large_wait_and_fails_honestly(tmp_path, small, monkeypatch):
     with pytest.raises(S.StepFail) as e:
         M.large_recv_step(sc, nodes=lambda: [], poll=lambda f, t: f())
     assert "within 300 s" in str(e.value)
+
+
+def test_recv_gives_the_peer_the_step_budget(tmp_path, small, monkeypatch):
+    """The console waits 20 s for the echo by default; the large send gets
+    --wait LARGE_WAIT_S and a process timeout above it (seen 08.12: a 50 MiB
+    send cut at 20 s as 'queued, not confirmed in time')."""
+    seen = {}
+
+    def send(sc, b, e, r, item, extra=(), timeout=240):
+        seen.update(extra=list(extra), timeout=timeout)
+        return {"ok": True, "sha256": item["sha256"]}
+    monkeypatch.setattr(M, "send_file", send)
+    M.large_recv_step(FakeSc(tmp_path), nodes=lambda: [{"id": "", "name": "large777.bin",
+                      "box": (0, 0, 5, 5), "offscreen": False}],
+                      poll=lambda f, t: f())
+    assert seen["extra"] == ["--wait", str(M.LARGE_WAIT_S)]
+    assert seen["timeout"] > M.LARGE_WAIT_S
+
+
+def test_recv_peer_failure_names_time_and_size(tmp_path, small, monkeypatch):
+    def send(sc, b, e, r, item, extra=(), timeout=240):
+        raise S.StepFail("peer send-file failed: queued, not confirmed in time")
+    monkeypatch.setattr(M, "send_file", send)
+    with pytest.raises(S.StepFail) as e:
+        M.large_recv_step(FakeSc(tmp_path), nodes=lambda: [], poll=lambda f, t: f())
+    msg = str(e.value)
+    assert msg.startswith("peer send-file failed: queued, not confirmed in time after ")
+    assert " s (" in msg
+
+
+# --- the size follows the server's m.upload.size ------------------------------------------------------
+class _LimSc(FakeSc):
+    cfg = {"STAND_HOMESERVER": "http://hs.invalid"}
+    b_tok = "TOK"
+
+
+def _limit(monkeypatch, answer):
+    """Fake the HTTP helper: answer is a dict, or an exception to raise. Returns the call log."""
+    calls = []
+
+    def get(url, token, timeout=30):
+        calls.append((url, token))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(M, "_http_get_json", get)
+    return calls
+
+
+def test_limit_below_large_size_clamps_host_guest_and_sha(tmp_path, monkeypatch):
+    import urllib.error
+    calls = _limit(monkeypatch, {"m.upload.size": 52428800})
+    sc = _LimSc(tmp_path)
+    assert M.large_size(sc) == 52428800
+    assert M.large_size(sc) == 52428800 and len(calls) == 1   # read once per run
+    assert calls[0] == ("http://hs.invalid/_matrix/media/v3/config", "TOK")
+    # host fixture
+    monkeypatch.setattr(M, "LARGE_CHUNK", 1024 * 1024)
+    item = M.large_fixture(str(tmp_path / "fx"), "1", 3 * 1024 * 1024 + 7)
+    assert os.path.getsize(item["path"]) == 3 * 1024 * 1024 + 7
+    # the send step: guest script size and the expected sha both follow the limit
+    sizes = {}
+    monkeypatch.setattr(M, "LARGE_SIZE", 3 * 1024 * 1024 + 7)
+    sc2 = _LimSc(tmp_path)
+    _limit(monkeypatch, {"m.upload.size": 2 * 1024 * 1024 + 3})
+    monkeypatch.setattr(M, "console_binary", lambda: "/bin/fake")
+    monkeypatch.setattr(M, "console_has_send_file", lambda b, e: True)
+    monkeypatch.setattr(M, "open_file_dialog", lambda *a, **k: None)
+    monkeypatch.setattr(M, "send_pending", lambda *a, **k: None)
+    monkeypatch.setattr(guest_agent, "guest_tmp", lambda: "E:\\bc-guest\\tmp")
+    _console(monkeypatch, lambda: M.expected_large_sha(2 * 1024 * 1024 + 3))
+
+    def ps(script, timeout=1800):
+        sizes["script"] = script
+        return 0, "SHA256=" + M.expected_large_sha(2 * 1024 * 1024 + 3)
+    monkeypatch.setattr(guest_agent, "guest_mkdirs", lambda *d: None)
+    monkeypatch.setattr(guest_agent, "guest_ps", ps)
+    n = [0]
+
+    def ev(sc, binary, env, room):
+        n[0] += 1
+        return [] if n[0] == 1 else [{"sender": "@u_a1:hs.invalid",
+                                      "event_id": "$n", "name": "large777.bin"}]
+    monkeypatch.setattr(M, "app_events", ev)
+    M.large_send_step(sc2, nodes=lambda: [], poll=lambda f, t: f(), sleep=lambda s: None)
+    assert f", {2 * 1024 * 1024 + 3}, " in sizes["script"]
+    assert M.expected_large_sha(2 * 1024 * 1024 + 3) != M.expected_large_sha()
+
+
+def test_recv_step_writes_limit_sized_file_and_message_names_both(tmp_path, monkeypatch):
+    _limit(monkeypatch, {"m.upload.size": 1024 * 1024 + 5})
+    monkeypatch.setattr(M, "console_binary", lambda: "/bin/fake")
+    monkeypatch.setattr(M, "console_has_send_file", lambda b, e: True)
+    seen = {}
+
+    def sf(sc, b, e, r, item, extra=(), timeout=240):
+        seen["size"] = os.path.getsize(item["path"])
+        return {"ok": True, "sha256": item["sha256"]}
+    monkeypatch.setattr(M, "send_file", sf)
+    with pytest.raises(S.StepFail) as e:
+        M.large_recv_step(_LimSc(tmp_path), nodes=lambda: [], poll=lambda f, t: f())
+    assert seen["size"] == 1024 * 1024 + 5
+    assert "1048581" in str(e.value) and "limit 1048581" in str(e.value)
+
+
+@pytest.mark.parametrize("answer", [
+    {}, {"m.upload.size": None}, {"m.upload.size": 0}, {"m.upload.size": "x"},
+    OSError("refused"),
+])
+def test_unknown_limit_uses_large_size_and_says_so(tmp_path, monkeypatch, answer):
+    _limit(monkeypatch, answer)
+    sc = _LimSc(tmp_path)
+    assert M.large_size(sc) == M.LARGE_SIZE
+    assert "unknown" in M.large_note(sc)
+    assert any("unknown" in t for t in sc.notes)
+
+
+def test_http_error_uses_large_size(tmp_path, monkeypatch):
+    import urllib.error
+    _limit(monkeypatch, urllib.error.HTTPError("u", 401, "no", {}, None))
+    sc = _LimSc(tmp_path)
+    assert M.large_size(sc) == M.LARGE_SIZE and "unknown" in M.large_note(sc)
+
+
+def test_limit_above_large_size_keeps_large_size(tmp_path, monkeypatch):
+    _limit(monkeypatch, {"m.upload.size": M.LARGE_SIZE * 4})
+    sc = _LimSc(tmp_path)
+    assert M.large_size(sc) == M.LARGE_SIZE
+    assert f"limit {M.LARGE_SIZE * 4}" in M.large_note(sc)

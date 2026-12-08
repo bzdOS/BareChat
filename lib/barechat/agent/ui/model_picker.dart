@@ -28,16 +28,20 @@ String agentEffortText(L10n l10n, AgentEffort e) => switch (e) {
 };
 
 /// purpose: Ask the user for a model name.
-/// input: context; models: ids to offer (may be empty); current: preselected id; failed: show the "list could not be loaded" note.
-/// output: `Future<String?>` - chosen model id, null when dismissed.
+/// input: context; models: ids to offer (may be empty); current: preselected id; failed: show the "list could not be loaded" note; note: other reason text shown above the manual field (e.g. no key saved); provider/onProvider/noKey: when [onProvider] is given the dialog also offers every provider (those in [noKey] marked "no key"); choosing one calls [onProvider] and closes the dialog with null so the caller can reopen it for the new provider.
+/// output: `Future<String?>` - chosen model id, null when dismissed or the provider was changed.
 /// sideEffects: shows a dialog.
 Future<String?> showAgentModelPicker(
   BuildContext context, {
   required List<String> models,
   String? current,
   bool failed = false,
+  String? note,
   AgentEffort? effort,
   void Function(AgentEffort)? onEffort,
+  AgentProvider? provider,
+  Set<AgentProvider> noKey = const {},
+  void Function(AgentProvider)? onProvider,
 }) {
   final l10n = L10n.of(context);
   var eff = effort ?? AgentEffort.auto;
@@ -59,7 +63,37 @@ Future<String?> showAgentModelPicker(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (onProvider != null)
+                  InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: l10n.agentProviderLabel,
+                    ),
+                    child: DropdownButton<AgentProvider>(
+                      key: const ValueKey('agent_chat_provider_select'),
+                      value: provider,
+                      isExpanded: true,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (final p in AgentProvider.values)
+                          DropdownMenuItem(
+                            value: p,
+                            child: Text(
+                              noKey.contains(p)
+                                  ? '${p.title} (${l10n.agentProviderNoKey})'
+                                  : p.title,
+                            ),
+                          ),
+                      ],
+                      onChanged: (p) {
+                        if (p == null) return;
+                        if (p != provider) onProvider(p);
+                        Navigator.of(ctx).pop();
+                      },
+                    ),
+                  ),
                 if (failed) Text(l10n.agentModelLoadFailed),
+                if (note != null) Text(note),
                 if (onEffort != null)
                   InputDecorator(
                     decoration: InputDecoration(labelText: l10n.agentEffortLabel),

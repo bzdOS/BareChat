@@ -8,6 +8,7 @@
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -630,10 +631,12 @@ class _BCStickerManagerState extends State<BCStickerManager> {
               tooltip: l10n.importPhotosTooltip,
               excludeSemantics: true,
               onTap: _importPhotos,
-              child: IconButton(
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                tooltip: l10n.importPhotosTooltip,
-                onPressed: _importPhotos,
+              child: BCHoverTip(
+                message: l10n.importPhotosTooltip,
+                child: IconButton(
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  onPressed: _importPhotos,
+                ),
               ),
             ),
         ],

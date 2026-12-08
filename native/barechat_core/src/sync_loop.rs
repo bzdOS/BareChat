@@ -244,6 +244,117 @@ pub(crate) fn sync_filter_for(token: Option<&str>) -> Option<matrix_sdk::ruma::a
     if token.is_none() { Some(first_sync_filter()) } else { None }
 }
 
+// START_MERGE_SYNC_PAYLOAD
+/// purpose: Fold two sync payloads into one so a round that finds the result
+///   slot still undrained never loses the older round's `new_events`
+///   (REQ-CHAT-091). Dart's UI isolate can stall for many seconds while the
+///   loop answers a round every <=5 s; overwriting the slot dropped the older
+///   timeline delta for good (open chat and list preview never saw it).
+/// input: older: &str - payload still in the slot; newer: &str - this round's.
+/// output: String - merged payload JSON. next_batch is the newer one. Rooms
+///   are matched by their `id` (room id; `room_id` is accepted too): only-older rooms are kept, only-newer rooms
+///   appended. For a room in both, the newer room_json is the base and
+///   `new_events` = older's then newer's, dropping a repeated event `id` (`event_id` accepted too).
+///   EXCEPTION: newer `limited` true -> the newer room_json stands as is (its
+///   events follow a gap; Dart back-paginates from newer.prev_batch, which
+///   covers the older events too). If older was limited and newer is not, the
+///   merged room keeps limited=true and older's prev_batch so the gap before
+///   the older events is not forgotten. latest_event/latest_event_time come
+///   from the room with the larger latest_event_time (tie -> newer). Other
+///   top-level keys: newer wins, keys only older has are kept. Either input
+///   failing to parse as a JSON object returns `newer` unchanged; never panics.
+/// sideEffects: none
+// END_MERGE_SYNC_PAYLOAD
+pub(crate) fn merge_sync_payload(older: &str, newer: &str) -> String {
+    use serde_json::Value;
+    let (Ok(mut old_v), Ok(mut new_v)) = (
+        serde_json::from_str::<Value>(older),
+        serde_json::from_str::<Value>(newer),
+    ) else {
+        return newer.to_owned();
+    };
+    let (Some(old_o), Some(new_o)) = (old_v.as_object_mut(), new_v.as_object_mut()) else {
+        return newer.to_owned();
+    };
+    let old_rooms: Vec<Value> = match old_o.remove("rooms") {
+        Some(Value::Array(a)) => a,
+        _ => Vec::new(),
+    };
+    let new_rooms: Vec<Value> = match new_o.get("rooms") {
+        Some(Value::Array(a)) => a.clone(),
+        _ => Vec::new(),
+    };
+    let rid = |r: &Value| r.get("id").or_else(|| r.get("room_id")).and_then(|x| x.as_str()).map(str::to_owned);
+    let mut merged: Vec<Value> = Vec::new();
+    let mut used = vec![false; new_rooms.len()];
+    for o in old_rooms {
+        let idx = rid(&o).and_then(|id| {
+            new_rooms.iter().enumerate().position(|(i, n)| !used[i] && rid(n).as_deref() == Some(id.as_str()))
+        });
+        match idx {
+            None => merged.push(o),
+            Some(i) => {
+                used[i] = true;
+                merged.push(merge_room_json(&o, &new_rooms[i]));
+            }
+        }
+    }
+    for (i, n) in new_rooms.into_iter().enumerate() {
+        if !used[i] {
+            merged.push(n);
+        }
+    }
+    for (k, v) in old_o.iter() {
+        if !new_o.contains_key(k) {
+            new_o.insert(k.clone(), v.clone());
+        }
+    }
+    new_o.insert("rooms".to_owned(), Value::Array(merged));
+    new_v.to_string()
+}
+
+fn merge_room_json(older: &serde_json::Value, newer: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    let flag = |v: &Value| v.get("limited").and_then(|x| x.as_bool()).unwrap_or(false);
+    if flag(newer) {
+        return newer.clone();
+    }
+    let mut out = newer.clone();
+    let Some(o) = out.as_object_mut() else { return newer.clone() };
+    let ev_list = |v: &Value| match v.get("new_events") {
+        Some(Value::Array(a)) => a.clone(),
+        _ => Vec::new(),
+    };
+    let mut events: Vec<Value> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for e in ev_list(older).into_iter().chain(ev_list(newer)) {
+        if let Some(id) = e.get("id").or_else(|| e.get("event_id")).and_then(|x| x.as_str()) {
+            if !seen.insert(id.to_owned()) {
+                continue;
+            }
+        }
+        events.push(e);
+    }
+    o.insert("new_events".to_owned(), Value::Array(events));
+    if flag(older) {
+        o.insert("limited".to_owned(), Value::Bool(true));
+        match older.get("prev_batch") {
+            Some(pb) => { o.insert("prev_batch".to_owned(), pb.clone()); }
+            None => { o.remove("prev_batch"); }
+        }
+    }
+    let ts = |v: &Value| v.get("latest_event_time").and_then(|x| x.as_u64()).unwrap_or(0);
+    if ts(older) > ts(newer) {
+        for k in ["latest_event", "latest_event_time"] {
+            match older.get(k) {
+                Some(x) => { o.insert(k.to_owned(), x.clone()); }
+                None => { o.remove(k); }
+            }
+        }
+    }
+    out
+}
+
 // START_SYNC_BACKOFF_SCHEDULE
 /// purpose: The sync loop's failure backoff in one testable place: the
 ///   schedule 5s → 10s → 20s → 40s → 60s, then 60s forever. The loop starts
@@ -1152,7 +1263,12 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     if echo_publishes(echo_round, last_published.elapsed())
                         && (!echo_round || st.result.is_none())
                     {
-                        st.result = Some(p);
+                        // REQ-CHAT-091: an undrained slot of an earlier round is
+                        // merged, never overwritten, so its new_events survive.
+                        st.result = Some(match st.result.take() {
+                            Some(old) => merge_sync_payload(&old, &p),
+                            None => p,
+                        });
                         last_published = std::time::Instant::now();
                     }
                     st.next_batch = Some(n);
@@ -1447,6 +1563,10 @@ pub(crate) fn drop_finished_slot(bc: &BareChatClient, op: &str) {
 #[cfg(test)]
 #[path = "tests_sync_echo_pacing.rs"]
 mod tests_sync_echo_pacing;
+
+#[cfg(test)]
+#[path = "tests_sync_slot_merge.rs"]
+mod tests_sync_slot_merge;
 
 #[cfg(test)]
 mod sync_response_shape_tests {

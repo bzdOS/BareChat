@@ -4274,6 +4274,7 @@
     "settingLabelShowOnlineStatusInChatList": "Show online status in chat list",
     "settingLabelDoubleTapToEdit": "Double-tap to edit instead of react",
     "settingLabelAutoAcceptInvites": "Automatically accept room invitations",
+    "settingLabelAutoArchiveInactiveDays": "Archive inactive rooms after days (0 = off)",
     "settingLabelHideRecentsPreview": "Hide app content in recents",
     "settingLabelTransparentNavBar": "Transparent navigation bar (Android)",
     "settingLabelEncryptNewRoomsByDefault": "Encrypt new direct messages and rooms by default",
@@ -4727,6 +4728,7 @@
     "agentConfirmTitle": "Send this message for you?",
     "agentConfirmRoom": "To: {room}",
     "@agentConfirmRoom": {"placeholders": {"room": {"type": "String"}}},
+    "agentErrorNoSubscription": "OpenCode Go subscription required for this key",
     "agentErrorToolLoop": "The agent made too many tool calls in a row and was stopped.",
     "startupProgressRooms": "{done} / {total}",
     "@startupProgressRooms": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
@@ -4763,5 +4765,9 @@
         }
     },
     "videoNoteAttach": "Video message",
-    "appShellSelectChat": "Select a chat to start"
+    "appShellSelectChat": "Select a chat to start",
+    "agentKeySaveFailed": "The key could not be saved. The system keychain refused the write or did not keep the value. Nothing was saved.",
+    "agentKeyRemoveFailed": "The key could not be removed from the system keychain.",
+    "agentSelectionSaveFailed": "The provider and model choice could not be saved and will be lost on restart.",
+    "agentDefaultsNote": "Default for new chats. Each chat can choose its own provider and model from the chip in its header."
 }

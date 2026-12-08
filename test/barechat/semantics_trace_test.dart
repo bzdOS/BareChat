@@ -28,6 +28,7 @@ class TraceParsed {
   final List<List<String>> u = [];
   final List<int> nLinesAfterU = [];
   final List<List<String>> v = [];
+  final List<String> p = [];
 }
 
 TraceParsed parse(String text) {
@@ -47,6 +48,8 @@ TraceParsed parse(String text) {
         expect(f.length, 10, reason: 'N line must split in 10 fields: $line');
       case 'V':
         p.v.add(f);
+      case 'P':
+        p.p.add(line);
       default:
         fail('unknown record: $line');
     }
@@ -99,6 +102,7 @@ void sendNode(ui.SemanticsUpdateBuilder b, int id, List<int> children) {
 
 void main() {
   TraceTestBinding.ensureInitialized();
+  pointerTests();
 
   group('trace output', () {
     late StringBuffer out;
@@ -320,5 +324,94 @@ void main() {
       SemanticsTrace.envName: '/tmp/x.log',
     };
     expect(SemanticsTrace.enabled, isTrue);
+  });
+}
+
+void pointerTests() {
+  group('pointer lines', () {
+    late StringBuffer out;
+    setUp(() {
+      out = StringBuffer();
+      SemanticsTrace.sinkOverride = out;
+    });
+    tearDown(() async {
+      await SemanticsTrace.resetForTesting();
+      SemanticsTrace.sinkOverride = null;
+    });
+
+    Widget app(Widget btn) => MaterialApp(
+      home: Scaffold(body: Center(child: btn)),
+    );
+
+    testWidgets('tap writes P down with hit identifier and P up', (t) async {
+      final h = t.ensureSemantics();
+      await t.pumpWidget(
+        app(
+          Semantics(
+            identifier: 'x.btn',
+            child: GestureDetector(
+              onTap: () {},
+              child: const SizedBox(key: Key('b'), width: 80, height: 40),
+            ),
+          ),
+        ),
+      );
+      final c = t.getCenter(find.byKey(const Key('b')));
+      await t.tap(find.byKey(const Key('b')));
+      await t.pump();
+      final ps = parse(out.toString()).p;
+      expect(ps.length, 2, reason: out.toString());
+      final d = ps[0].split(' ');
+      expect(d[2], 'down');
+      expect(ps[0], endsWith('hit=x.btn'));
+      expect(ps[1].split(' ')[2], 'up');
+      expect(ps[1], endsWith('hit=-'));
+      final xy = d[3].split(',');
+      expect(double.parse(xy[0]), closeTo(c.dx, 1));
+      expect(double.parse(xy[1]), closeTo(c.dy, 1));
+      expect(d[4], startsWith('k='));
+      h.dispose();
+    });
+
+    testWidgets('no label text in P lines', (t) async {
+      final h = t.ensureSemantics();
+      await t.pumpWidget(
+        app(TextButton(onPressed: () {}, child: const Text('zqx-uniq-label'))),
+      );
+      await t.tap(find.text('zqx-uniq-label'));
+      await t.pump();
+      final text = out.toString();
+      expect(parse(text).p, isNotEmpty);
+      expect(text, isNot(contains('zqx-uniq-label')));
+      h.dispose();
+    });
+
+    testWidgets('pointer line is flushed without any semantics change', (
+      t,
+    ) async {
+      final h = t.ensureSemantics();
+      await t.pumpWidget(
+        app(const SizedBox(key: Key('b'), width: 80, height: 40)),
+      );
+      final before = parse(out.toString()).u.length;
+      final g = await t.startGesture(t.getCenter(find.byKey(const Key('b'))));
+      await g.up();
+      expect(parse(out.toString()).p.length, 2);
+      expect(parse(out.toString()).u.length, before);
+      h.dispose();
+    });
+
+    testWidgets('disabled: no P line', (t) async {
+      SemanticsTrace.sinkOverride = null;
+      await SemanticsTrace.resetForTesting();
+      final h = t.ensureSemantics();
+      await t.pumpWidget(
+        app(TextButton(onPressed: () {}, child: const Text('a'))),
+      );
+      await t.tap(find.text('a'));
+      await t.pump();
+      expect(out.toString(), isNot(contains('P ')));
+      h.dispose();
+    });
   });
 }

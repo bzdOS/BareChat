@@ -698,6 +698,10 @@ if [ "$media_on" = 1 ]; then
 fi
 media_recv_steps
 media_send_steps
+# the large file and the offline send / cancelled upload run here too: this lane is the Linux verdict,
+# so a kind left out here is never checked on Linux (each is a no-op under its own switch)
+media_send_large_steps
+media_offline_steps
 
 # ---- finish ----
 left="$(teardown_pids "$pids")" || fail teardown "all processes of this run stopped (alive: $left)"

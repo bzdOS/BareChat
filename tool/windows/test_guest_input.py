@@ -145,6 +145,62 @@ def test_close_parses():
     assert I.parse_args(["close", "barechat.exe"]).name == "barechat.exe"
 
 
+def test_close_foreign_script_has_allowlist_and_no_titles():
+    s = I.build_script("close-foreign")
+    for n in ("explorer", "TextInputHost", "ShellExperienceHost",
+              "StartMenuExperienceHost", "SearchHost", "SearchApp",
+              "ApplicationFrameHost", "LockApp", "SystemSettings", "ctfmon",
+              "sihost", "dwm", "barechat"):
+        assert f"'{n}'" in s
+    assert "MainWindowHandle" in s and "CloseMainWindow" in s
+    assert "Stop-Process" in s
+    assert "MainWindowTitle" not in s and "WindowTitle" not in s
+    assert "foreign=" in s
+
+
+def test_close_foreign_parses():
+    assert I.parse_args(["close-foreign"]).cmd == "close-foreign"
+
+
+def _cf(foreign, left, exp, session="1"):
+    kv = {"session": session, "usersession": "1", "sent": "0",
+          "expected": exp, "left": left}
+    if foreign is not None:
+        kv["foreign"] = foreign
+    return kv
+
+
+def test_close_foreign_nothing_foreign_is_ok():
+    ok, text = I.judge("close-foreign", _cf(None, "0", "0"), 0)
+    assert ok and text == "no foreign windows"
+
+
+def test_close_foreign_killed_is_ok_and_named():
+    ok, text = I.judge("close-foreign",
+                       _cf("notepad:4884:killed,calc:7:closed", "0", "2"), 0)
+    assert ok
+    assert text == ("closed foreign windows: notepad:4884:killed, "
+                    "calc:7:closed")
+
+
+def test_close_foreign_left_fails_and_names_it():
+    ok, text = I.judge("close-foreign",
+                       _cf("notepad:4884:left,calc:7:closed", "1", "2"), 0)
+    assert not ok and "notepad:4884:left" in text
+
+
+def test_close_foreign_wrong_session_fails():
+    ok, text = I.judge("close-foreign", _cf(None, "0", "0", session="0"), 0)
+    assert not ok and "not the user session" in text
+
+
+def test_close_foreign_parse_report_end_to_end():
+    kv = I.parse("session=1\nusersession=1\nforeign=notepad:4884:killed\n"
+                 "left=0\nsent=1\nexpected=1\nEND\n")
+    ok, text = I.judge("close-foreign", kv, 0)
+    assert ok and "notepad:4884:killed" in text
+
+
 def test_check_png():
     assert I.check_png(b"\x89PNG\r\n\x1a\n" + b"x" * 2000)[0]
     assert not I.check_png(b"P6 not a png" + b"x" * 2000)[0]

@@ -861,6 +861,33 @@ def recv_diagnosis(log_text, since, event_id, sender):
             f"cause={'decrypt' if errors else 'not_shown'}")
 
 
+B_SHARE_MARKERS = ("room_key_share:", "recipient_refresh:",
+                   "members_without_devices:", "zero_recipient_devices:",
+                   "otk-refill:")
+
+
+def b_share_lines(log_text, since, limit=4):
+    """B's core log (stand.log) -> the last `limit` room-key-share lines at
+    or after `since` (same timestamp rule as recv_diagnosis: a line with no
+    timestamp above it counts as before), each cut from its marker to the
+    line end, 160 chars, masked; joined with " | ", or "none"."""
+    import calendar
+    found, cur = [], None
+    for line in log_text.splitlines():
+        line = _ANSI.sub("", line)
+        m = _LOG_TS.match(line)
+        if m:
+            y, mo, d, h, mi, sec = (int(x) for x in m.groups()[:6])
+            cur = calendar.timegm((y, mo, d, h, mi, sec, 0, 0, 0)) + (
+                float(m.group(7)) if m.group(7) else 0.0)
+        if cur is None or cur < since:
+            continue
+        at = [i for i in (line.find(k) for k in B_SHARE_MARKERS) if i >= 0]
+        if at:
+            found.append(mask_app_log(line[min(at):][:160]))
+    return " | ".join(found[-limit:]) if found else "none"
+
+
 def mask_logins(text):
     """Every login-shaped word of the text becomes <login>."""
     return re.sub(r"\b\w{2}_win_\w+", "<login>", text)
@@ -1031,6 +1058,7 @@ class Scenario:
         self.rows = []           # (step, result, frame path)
         self.ms = {}             # step -> milliseconds it measured, not yet recorded
         self.row_ms = {}         # step -> its ms column of steps.tsv
+        self.row_reason = {}     # step -> its reason column of steps.tsv
         self.t_relaunch = None   # time.monotonic() right after start_app()
         self.listed_ms = None    # relaunch -> room listed, restart's own
         self.env = dict(os.environ)
@@ -1513,6 +1541,19 @@ class Scenario:
         except StepFail:
             pass   # nothing was running; guest_reset_app refuses if it still is
         self.tool("guest_reset_app.py")
+        try:
+            out = self.gi("close-foreign")
+        except StepFail as exc:
+            raise StepFail(f"env: foreign window still open: {exc}")
+        line = "env: " + re.sub(r"^OK guest_input: ", "", out or "").strip()
+        self.say(line)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        try:
+            with open(os.path.join(self.out, REACH_FILE), "a",
+                      encoding="utf-8") as fh:
+                fh.write(f"{stamp} {line}\n")
+        except OSError:
+            pass
 
     def uia_nodes(self, step):
         """A fresh UIA read of A's window; a read that raises fails the step
@@ -1756,30 +1797,51 @@ class Scenario:
             return None
 
     def a_signin_view(self):
-        """(form is open, tree text) of A after the password was sent. An
-        empty tree reads as "form still open": nothing proves it gone."""
+        """(form is open, tree text, chat list shown) of A after the password
+        was sent. An empty tree reads as "form still open": nothing proves it
+        gone. The chat list counts as shown when its overflow menu button
+        (chatlist.popup-room-options) is in the tree."""
         import uia_reader
         self.frame_a("02-after-login")   # evidence only
         nodes = self.uia_nodes("sign-in result")
         if not nodes:
-            return True, ""
-        return uia_reader.login_form_open(nodes), uia_reader.text_of(nodes)
+            return True, "", False
+        listed = uia_reader.menu_button(nodes, "list")[0] is not None
+        return (uia_reader.login_form_open(nodes), uia_reader.text_of(nodes),
+                listed)
 
     def await_signin(self, grab, masks=None):
         """Poll until the sign-in form is gone, an error shows under it, or
-        LOGIN_WAIT runs out. grab() -> (form open, tree text). The elapsed
-        time is counted from the waits."""
+        LOGIN_WAIT runs out. grab() -> (form open, tree text) or (form open,
+        tree text, chat list shown); with the third item the form's absence
+        alone is not a sign-in: the chat list must show too (a tree read that
+        misses the form while the app is still on it is not an OK). The
+        elapsed time is counted from the waits."""
         waited = 0
         while True:
             time.sleep(LOGIN_POLL)
             waited += LOGIN_POLL
-            state, detail = signin_state(*grab())
-            if state == "gone":
+            view = grab()
+            listed = view[2] if len(view) > 2 else True
+            state, detail = signin_state(view[0], view[1])
+            if state == "gone" and not listed:
+                # no form and no list: an error text (a dialog over the form
+                # hides the form's fields) still fails at once
+                shown, said = signin_state(True, view[1])
+                if shown == "error":
+                    state, detail = shown, said
+            if state == "gone" and listed:
                 self.say(f"sign-in took about {waited}s")
                 return
             if state == "error":
                 raise StepFail(f"sign-in refused: {detail}")
             if waited >= LOGIN_WAIT:
+                if state == "gone":
+                    raise StepFail(
+                        f"sign-in not confirmed after {waited}s: the chat "
+                        "list never showed (no chatlist.popup-room-options "
+                        "in the tree) and the login form was not found "
+                        "either; the app did not reach the room list")
                 what = ("sign-in still in progress" if state == "progress"
                         else "sign-in form still on screen")
                 extra = ""
@@ -2156,6 +2218,7 @@ class Scenario:
         self.disp = free_display(os.path.exists)
         script = os.path.join(REPO, "tool", "linux", "stand_session.sh")
         home = os.path.join(self.out, f"homeB-{self.run}")
+        self.home_b = home
         # B starts under stand_session.sh's dbus-run-session with the AT-SPI
         # bridge on; its tree is read with wl_semantics.py --pid <app pid>
         # (that bus) and DISPLAY (b_sem)
@@ -2343,16 +2406,32 @@ class Scenario:
                     unread.append(f"{name}: " + mask_app_log(why)[:80])
                 else:
                     text += raw.decode("utf-8-sig", "replace") + "\n"
+            b_share = self.b_share_note(since)
             if not text.strip():
                 why = "; ".join(unread) or "no app launch in this cycle"
-                return (f"b_event={eid or 'unknown'} a_log=unread ({why})")
+                return (f"b_event={eid or 'unknown'} a_log=unread ({why})"
+                        + b_share)
             sender = f"@{self.user(self.ub)}:{self.server_domain()}"
             return (f"b_event={eid or 'unknown'} "
                     + recv_diagnosis(text, since, eid, sender)
                     + (" (since=origin_server_ts)" if since
-                       else " (since=start: event has no origin_server_ts)"))
+                       else " (since=start: event has no origin_server_ts)")
+                    + b_share)
         except Exception as exc:
             return f"diagnosis unavailable: {' '.join(str(exc).split())[:80]}"
+
+    def b_share_note(self, since):
+        """" b_share=<lines>" from B's stand.log, " b_share=unread" when it
+        cannot be read. Never raises."""
+        try:
+            home = getattr(self, "home_b", "") or ""
+            if not home:
+                return " b_share=unread"
+            path = os.path.join(home, "stand.log")
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                return " b_share=" + b_share_lines(fh.read(), since)
+        except Exception:
+            return " b_share=unread"
 
     def send_ab(self):
         before = self.room_event_ids()
@@ -3146,7 +3225,8 @@ class Scenario:
                 self.skipped.append(name)
                 reason = " ".join(str(exc).split())[:160]
                 self.record(name, "SKIP", self.last_frame,
-                            "SKIP " + name + " " + reason)
+                            "SKIP " + name + " " + reason,
+                            reason=str(exc))
                 return
             except Exception as exc:
                 frame = self.last_frame
@@ -3155,13 +3235,17 @@ class Scenario:
                 except Exception:
                     pass
                 reason = " ".join(str(exc).split())[:160]
-                self.record(name, "FAIL", frame, "FAIL " + name + " " + reason)
+                self.record(name, "FAIL", frame, "FAIL " + name + " " + reason,
+                            reason=str(exc))
                 raise
             self.record(name, "OK", self.last_frame, "OK " + name)
         return run
 
-    def record(self, name, result, frame, line):
+    def record(self, name, result, frame, line, reason=""):
         self.rows.append((name, result, frame or "-"))
+        # one cell: whitespace (tabs, newlines) collapsed, 300 chars, logins masked
+        self.row_reason[name] = (mask_app_log(
+            " ".join(str(reason).split())[:300]) or "-")
         # taken now: the re-check of the withdraw step restarts the app again
         self.row_ms[name] = self.ms.pop(name, "")
         self.say(line)
@@ -3170,10 +3254,11 @@ class Scenario:
     def write_table(self):
         path = os.path.join(self.out, "steps.tsv")
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write("step\tresult\tframe\tms\n")
+            fh.write("step\tresult\tframe\tms\treason\n")
             for row in self.rows:
-                fh.write("\t".join(row + (str(self.row_ms.get(row[0], "")),))
-                         + "\n")
+                fh.write("\t".join(row + (
+                    str(self.row_ms.get(row[0], "")),
+                    self.row_reason.get(row[0], "-"))) + "\n")
         return path
 
     def steps(self):
@@ -3255,10 +3340,13 @@ class Scenario:
         old = {n: signal.signal(n, on_signal)
                for n in (signal.SIGINT, signal.SIGTERM)}
         pw_reason, pw_warn = "", ""
+        killed = ""
         try:
             res = run_steps(self.steps(), reset=self.reset_to_known,
                             on_skip=self.skip_row)
             ok, done, failed, reason = res
+        except KeyboardInterrupt as exc:
+            killed = str(exc) or "interrupted"
         finally:
             for n, h in old.items():
                 signal.signal(n, signal.SIG_IGN)   # no second signal mid-cleanup
@@ -3273,7 +3361,19 @@ class Scenario:
                 table = self.write_table()
                 for n, h in old.items():
                     signal.signal(n, h)
-        if self.cleanup_left:
+        if killed:
+            # The outer timeout's SIGTERM raised here: run_steps lost its
+            # counters, so the summary is rebuilt from the recorded rows and
+            # the run still prints its SCENARIO line instead of leaving the
+            # verdict "no SCENARIO line".
+            ok, failed, others = False, "timeout", 0
+            done = sum(1 for r in self.rows if r[1] == "OK")
+            fail_rows = [r for r in self.rows if r[1] == "FAIL"]
+            if fail_rows:
+                failed, others = fail_rows[0][0], len(fail_rows) - 1
+            line = summary_line(ok, done, failed, f"run killed mid-step: {killed}",
+                                len(self.skipped), others)
+        elif self.cleanup_left:
             line = f"SCENARIO: FAIL cleanup {self.cleanup_left}"
         elif pw_reason and ok:
             line = f"SCENARIO: FAIL step={PASSWORD_STEP} {pw_reason}"

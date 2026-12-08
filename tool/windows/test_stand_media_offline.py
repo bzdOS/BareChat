@@ -205,6 +205,7 @@ def test_offline_ok(env):
 
 def test_offline_plan_lists_both_steps(monkeypatch):
     monkeypatch.setenv("STAND_MEDIA", "1")
+    monkeypatch.setenv(M.LARGE_ENV, "0")   # the large steps (default on) come after these
     sc = S.Scenario.__new__(S.Scenario)
     names = [n for n, _ in S.Scenario.steps(sc)]
     assert names[-2:] == ["media_offline_send", "media_cancel_upload"]
@@ -217,6 +218,20 @@ def test_offline_control_not_found(env):
         M.offline_step(sc, nodes=sc.tree, poll=lambda f, t: f(),
                        put=lambda n, b: "x", sleep=lambda s: None)
     assert sc.log == ["cut", "restore"]   # restored even though the step failed
+    # the reason says why the id missed (0 hits, not several) and the read's counts
+    assert "[id chat.chat-composer-attach-file: 0 hits" in str(e.value)
+
+
+def test_attach_two_hits_named_in_reason(env):
+    """Two visible nodes with the attach id are a miss, and the reason says so."""
+    two = [{"id": "chat.chat-composer-attach-file", "name": "Attach",
+            "type": "ControlType.Button", "box": (0, 0, 10, 10), "offscreen": False},
+           {"id": "chat.chat-composer-attach-file", "name": "Attach",
+            "type": "ControlType.Button", "box": (20, 0, 30, 10), "offscreen": False}]
+    with pytest.raises(S.StepFail, match="attach button") as e:
+        M.open_file_dialog(FakeSc(env), lambda: two, None,
+                           lambda f, t: f(), lambda s: None)
+    assert "id chat.chat-composer-attach-file: 2 hits" in str(e.value)
 
 
 def test_offline_no_pending_mark(env):
@@ -255,8 +270,9 @@ def test_cancel_ok(env):
 
 
 def test_cancel_control_not_found(env):
-    with pytest.raises(S.StepFail, match=r"cancel control \(chat.cancel-upload\) not found"):
+    with pytest.raises(S.StepFail, match=r"cancel control \(chat.cancel-upload\) not found") as e:
         drive(env, M.cancel_step, no_cancel=True)
+    assert "[id chat.cancel-upload: 0 hits" in str(e.value)
 
 
 def test_cancel_file_still_arrives_fails(env):

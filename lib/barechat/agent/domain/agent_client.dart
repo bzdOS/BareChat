@@ -38,7 +38,16 @@ class AgentMessage {
   );
 }
 
-enum AgentErrorKind { badKey, network, http, emptyReply, toolLoopCap }
+enum AgentErrorKind {
+  badKey,
+  network,
+  http,
+  emptyReply,
+  toolLoopCap,
+
+  /// HTTP 403 from OpenCode Go: the key has no active Go subscription.
+  noSubscription,
+}
 
 class AgentException implements Exception {
   final AgentErrorKind kind;
@@ -68,6 +77,14 @@ class AgentClient {
   AgentEffort effort;
   final int maxTokens;
 
+  /// App version for the OpenCode Go `User-Agent` (`BareChat/<version>`).
+  /// Set by the chat view from the package info; 'unknown' until then.
+  String appVersion;
+
+  /// Stable id of the current conversation, sent as `x-opencode-session` to
+  /// OpenCode Go only. Kept by AgentStore; null means the header is omitted.
+  String? sessionId;
+
   AgentClient(
     this._http, {
     this.provider = AgentProvider.anthropic,
@@ -75,6 +92,8 @@ class AgentClient {
     this.customBase,
     this.effort = AgentEffort.auto,
     this.maxTokens = 1024,
+    this.appVersion = 'unknown',
+    this.sessionId,
   }) : _model = model;
 
   /// The model to send; empty for a provider without a default until the
@@ -272,6 +291,7 @@ class AgentClient {
         headers: {
           'authorization': 'Bearer $apiKey',
           'content-type': 'application/json',
+          ..._goHeaders(provider, session: true),
         },
         body: jsonEncode({
           'model': model,
@@ -281,8 +301,24 @@ class AgentClient {
           ...effortFields(provider, effort),
         }),
       ),
+      provider: provider,
     );
   }
+
+  // START_AGENT_GO_HEADERS
+  // purpose: Extra request headers only OpenCode Go needs: the client User-Agent and, for chat, the per-conversation session id.
+  // input: p: AgentProvider - target provider; session: bool - include x-opencode-session (chat yes, /models no).
+  // output: header map; empty for every provider other than openCodeGo.
+  // sideEffects: none.
+  Map<String, String> _goHeaders(AgentProvider p, {required bool session}) {
+    if (p != AgentProvider.openCodeGo) return const {};
+    final id = sessionId;
+    return {
+      'user-agent': 'BareChat/$appVersion',
+      if (session && id != null && id.isNotEmpty) 'x-opencode-session': id,
+    };
+  }
+  // END_AGENT_GO_HEADERS
 
   // START_AGENT_LIST_MODELS
   // purpose: Model ids a provider offers: GET {base}/models for openaiChat, a fixed list for Anthropic (REQ-MISC-036).
@@ -297,19 +333,24 @@ class AgentClient {
     if (provider.wire == AgentWire.anthropicMessages) {
       return List.of(anthropicModels);
     }
+    final goFilter = provider == AgentProvider.openCodeGo;
     final base = openaiBase(provider, customBase);
     if (base == null) throw const AgentException(AgentErrorKind.emptyReply);
     final body = await _call(
       () => _http.get(
         Uri.parse('$base/models'),
-        headers: {'authorization': 'Bearer $key'},
+        headers: {
+          'authorization': 'Bearer $key',
+          ..._goHeaders(provider, session: false),
+        },
       ),
+      provider: provider,
     );
     try {
       final ids = {
         for (final m in body['data'] as List)
           if (m is Map && m['id'] is String && (m['id'] as String).isNotEmpty)
-            m['id'] as String,
+            if (!goFilter || _isGoChatModel(m['id'] as String)) m['id'] as String,
       }.toList()..sort();
       return ids;
     } catch (_) {
@@ -317,6 +358,17 @@ class AgentClient {
     }
   }
   // END_AGENT_LIST_MODELS
+
+  /// purpose: Tell chat models from the non-chat ids in the OpenCode Go list.
+  /// input: id: String - model id.
+  /// output: bool - false for ids containing decision or embedding, or ending with -free.
+  /// sideEffects: none.
+  static bool _isGoChatModel(String id) {
+    final l = id.toLowerCase();
+    return !l.contains('decision') &&
+        !l.contains('embedding') &&
+        !l.endsWith('-free');
+  }
 
   Future<String> _execute(
     ToolRegistry tools,
@@ -357,12 +409,19 @@ class AgentClient {
   );
 
   /// Performs the request and maps failures; never carries key or body.
-  Future<Map> _call(Future<http.Response> Function() send) async {
+  /// A 403 from [provider] openCodeGo means no Go subscription.
+  Future<Map> _call(
+    Future<http.Response> Function() send, {
+    AgentProvider? provider,
+  }) async {
     final http.Response res;
     try {
       res = await send();
     } catch (_) {
       throw const AgentException(AgentErrorKind.network);
+    }
+    if (res.statusCode == 403 && provider == AgentProvider.openCodeGo) {
+      throw AgentException(AgentErrorKind.noSubscription, res.statusCode);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw AgentException(AgentErrorKind.badKey, res.statusCode);

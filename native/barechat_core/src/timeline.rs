@@ -783,6 +783,9 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
                 // re-read the same devices' withheld flags now that
                 // matrix-sdk's own `preshare_room_key` has had its one
                 // chance to run, and diff against the pre-send snapshot.
+                if room.encryption_state().is_encrypted() {
+                    tracing::info!("{}", room_key_share_line(known_devices.len(), &room_key_share_counts(room).await));
+                }
                 let post_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
                 if all_known_devices_newly_went_no_olm(&pre_send_withheld, &post_send_withheld) {
                     return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());

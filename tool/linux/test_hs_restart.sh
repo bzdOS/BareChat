@@ -40,7 +40,7 @@ kill "\$(cat "$T/hs.pid")" 2>/dev/null; exit 0
 S
 chmod +x "$T/hs/start.sh" "$T/hs/stop.sh"
 eval "$(sed -n '/^hs_up() {/p' "$here/wl_scenario.sh")"
-for f in hs_start hs_state hs_wait_gone hs_restart; do eval "$(sed -n "/^$f() {/,/^}/p" "$here/wl_scenario.sh")"; done
+for f in hs_start hs_state hs_wait_gone hs_restart hs_start_wait; do eval "$(sed -n "/^$f() {/,/^}/p" "$here/wl_scenario.sh")"; done
 export WL_HS_DIR="$T/hs" WL_HS_URL="http://127.0.0.1:$PORT" WL_HS_PID_FILE="$T/hs.pid" WL_HS_STOP_WAIT=10 WL_HS_WAIT=10
 unset WL_HS_TOKEN_SECRET_FILE http_proxy https_proxy
 restart() { if declare -F hs_restart >/dev/null; then hs_restart; else "$WL_HS_DIR/stop.sh" && hs_start && hs_up; fi; }
@@ -61,5 +61,36 @@ WL_HS_WAIT=3 restart >"$T/out2" 2>&1; rc=$?
 chk "never-up rc" "$([ "$rc" != 0 ] && echo fail || echo ok)" fail
 chk "never-up reports state" "$(grep -c 'alive=yes.*bound=no' "$T/out2")" 1
 kill "$(pidof_new)" 2>/dev/null
+
+# 3: start after a cut (net_up, media_net_restore): start.sh gives up after 1 s (rc 1), the server answers 2 s after
+#    that; the wait counts WL_HS_WAIT from start.sh's return, so it passes (seen 08.12: 30 s counted from the call failed)
+start_wait() { ( log="$T/log"; sleep() { command sleep 0.2; }; fail() { echo "FAIL $1: $2"; exit 1; }; hs_start_wait "$1"; echo "up" ); }
+echo 0 >"$T/delay"; "$WL_HS_DIR/start.sh" >/dev/null 2>&1; "$WL_HS_DIR/stop.sh"; hs_wait_gone >/dev/null
+echo 3 >"$T/delay"
+chk "start after cut, slow bind" "$(WL_HS_WAIT=4 start_wait media_x)" up
+chk "start.sh stderr kept in the log" "$(grep -c 'no answer after 1s' "$T/log")" 1
+"$WL_HS_DIR/stop.sh"; hs_wait_gone >/dev/null
+
+# 4: never answers: the failure names the step, start.sh's rc and last stderr line, the budget and the state
+echo 600 >"$T/delay"
+got4="$(WL_HS_WAIT=2 start_wait media_x)"
+chk "never-up after cut fails the step" "$(printf '%s' "$got4" | grep -c '^FAIL media_x: server answers after start.sh: start.sh rc=1 (no answer after 1s), 2s after it returned: pid=[0-9]* alive=yes port=[0-9]* bound=no answers=no$')" 1
+kill "$(pidof_new)" 2>/dev/null
+
+# 5: media_net_restore after the server is back: a no-network node still in the tree fails the step and the
+#    failure names that node (seen 08.12: "still shows the no-network state" said nothing about what matched)
+eval "$(sed -n '/^sem_has() {/,/^}/p' "$here/wl_scenario.sh")"
+eval "$(sed -n '/^media_net_restore() {/,/^}/p' "$here/wl_scenario.sh")"
+cat >"$T/sem" <<'S'
+#!/usr/bin/env bash
+[ -e "$SEM_TREE" ] || exit 1
+printf '%s\n' "$(cat "$SEM_TREE")"; exit 0
+S
+chmod +x "$T/sem"
+restore() { ( hs_start_wait() { :; }; sleep() { :; }; fail() { echo "FAIL $1: $2"; exit 1; }
+  SECONDS=0; net_wait=0; offline_re=x; STAND_WL_RUN="$T"; WL_SEMANTICS_CMD="$T/sem"; media_net_restore media_x; echo "ok" ); }
+printf '{"name": "Не удалось отправить файл"}' >"$T/tree"
+chk "restore with a no-network node names it" "$(SEM_TREE="$T/tree" restore)" 'FAIL media_x: app still shows the no-network state after the server returned (matched: {"name": "Не удалось отправить файл"};)'
+chk "restore without a no-network node passes" "$(SEM_TREE="$T/none" restore)" ok
 
 if [ -z "$fails" ]; then echo "TEST: OK $total/$total"; else echo "TEST: FAIL $(echo $fails | wc -w) of $total:$fails"; exit 1; fi

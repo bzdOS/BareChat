@@ -166,6 +166,7 @@ class _AgentChatViewState extends State<AgentChatView> {
   @override
   void initState() {
     super.initState();
+    _loadSelection();
     // Start the hub tools now so the first send does not wait for hubd.
     if (widget.tools == null) {
       _extraLoad = _startExtra();
@@ -173,6 +174,8 @@ class _AgentChatViewState extends State<AgentChatView> {
         if (mounted) setState(() => _hubTools = t);
       });
     }
+    // Version for the OpenCode Go User-Agent; never awaited by a send.
+    PlatformInfos.getVersion().then((v) => _client.appVersion = v);
     _store.loadHistory().then((h) {
       if (mounted) setState(() => _messages = h);
     });
@@ -180,27 +183,53 @@ class _AgentChatViewState extends State<AgentChatView> {
       // auto (nothing saved) keeps the client as constructed.
       if (e != AgentEffort.auto && mounted) setState(() => _client.effort = e);
     });
-    _store.loadSelection().then((sel) {
-      // REQ-MISC-036: a saved choice wins; nothing saved leaves the client as
-      // constructed (anthropic + default model in production).
-      final p = sel.provider;
-      if (p == null || !mounted) return;
-      setState(() {
-        _client.provider = p;
-        _client.model = sel.model;
-        _client.customBase = sel.customBase;
-      });
+  }
+
+  /// REQ-MISC-038: the choice belongs to this conversation; a chat with none
+  /// of its own starts from the saved default (REQ-MISC-036), and nothing
+  /// saved leaves the client as constructed (anthropic + default model).
+  Future<void> _loadSelection() async {
+    final id = await _store.loadSessionId();
+    final sel = await _store.loadChatSelection(id);
+    final p = sel.provider;
+    if (p == null || !mounted) return;
+    setState(() {
+      _client.provider = p;
+      _client.model = sel.model;
+      _client.customBase = sel.customBase;
     });
   }
 
-  /// Header chip: pick another model for the current provider. The list comes
-  /// from the provider when a key exists; manual entry is always offered.
+  Future<void> _saveChoice() async {
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await _store.saveChatSelection(
+      await _store.loadSessionId(),
+      _client.provider,
+      _client.model,
+      _client.customBase,
+    );
+    if (!ok) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.agentSelectionSaveFailed)));
+    }
+  }
+
+  /// Header chip: pick the provider and model of this chat. The model list
+  /// comes from the provider when a key exists; manual entry is always offered
+  /// (with the reason when the list could not be loaded).
   Future<void> _pickModel() async {
     final provider = _client.provider;
     var models = <String>[];
     var failed = false;
+    String? note;
+    final needKey = L10n.of(context).agentModelNeedKey;
     try {
       final key = await _store.readKey(provider);
+      if (key == null && provider.wire != AgentWire.anthropicMessages) {
+        note = needKey;
+      }
       if (key != null || provider.wire == AgentWire.anthropicMessages) {
         models = await _client.listModels(
           provider,
@@ -212,20 +241,47 @@ class _AgentChatViewState extends State<AgentChatView> {
       failed = true;
     }
     if (!mounted) return;
+    final noKey = <AgentProvider>{};
+    for (final p in AgentProvider.values) {
+      if (!await _store.hasKey(p)) noKey.add(p);
+    }
+    if (!mounted) return;
+    AgentProvider? switchTo;
     final picked = await showAgentModelPicker(
       context,
       models: models,
       current: _client.model,
       failed: failed,
+      note: note,
       effort: _client.effort,
       onEffort: (e) {
         setState(() => _client.effort = e);
-        _store.saveEffort(e);
+        _store.saveEffort(e).then((ok) {
+          if (!ok && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(L10n.of(context).agentSelectionSaveFailed)),
+            );
+          }
+        });
       },
+      provider: provider,
+      noKey: noKey,
+      onProvider: (p) => switchTo = p,
     );
+    if (!mounted) return;
+    final next = switchTo;
+    if (next != null) {
+      setState(() {
+        _client.provider = next;
+        _client.model = next.defaultModel;
+      });
+      await _saveChoice();
+      if (mounted) await _pickModel();
+      return;
+    }
     if (picked == null) return;
     setState(() => _client.model = picked);
-    await _store.saveSelection(provider, picked, _client.customBase);
+    await _saveChoice();
   }
 
   @override
@@ -240,6 +296,7 @@ class _AgentChatViewState extends State<AgentChatView> {
     AgentErrorKind.http => l10n.agentErrorHttp(e.status ?? 0),
     AgentErrorKind.emptyReply => l10n.agentErrorEmpty,
     AgentErrorKind.toolLoopCap => l10n.agentErrorToolLoop,
+    AgentErrorKind.noSubscription => l10n.agentErrorNoSubscription,
   };
 
   Future<void> _send() async {
@@ -252,6 +309,7 @@ class _AgentChatViewState extends State<AgentChatView> {
       _busy = true;
     });
     final key = await _store.readKey(_client.provider);
+    _client.sessionId = await _store.loadSessionId();
     AgentMessage reply;
     if (!_client.isConfigured) {
       reply = AgentMessage(
@@ -303,6 +361,9 @@ class _AgentChatViewState extends State<AgentChatView> {
   Future<void> _clear() async {
     setState(() => _messages = []);
     await _store.saveHistory(const []);
+    _client.sessionId = await _store.resetSessionId();
+    // The cleared chat keeps the provider and model the user was using.
+    if (mounted) await _saveChoice();
   }
 
   @override

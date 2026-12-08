@@ -847,6 +847,18 @@ t type_send_never_cleared_two_returns test "$(wc -l <"$tmp/ts_ret")" = 2
 t type_send_never_cleared_reason failed_with "message still in the composer after Return"
 # The receiver-pass BLOCKED row (server before/after) lives in the top-level script flow, not in a function, so no
 # case here reaches it; it is covered by the stand run only.
+# The gates lane is the Linux verdict, so its media part must run every media step the main lane runs: the large file
+# and the offline send / cancelled upload too (the 08.12 verdict tables had neither). The block is cut out of
+# wl_gates.sh and run with the step functions stubbed; media_on=0 skips only the chat reopening in front of them.
+sed -n '/^# ---- media steps in the encrypted gates room/,/^# ---- finish ----/p' "$gates_src" >"$tmp/gm_block.sh"
+gm_calls="$(
+  media_on=0
+  media_recv_steps() { printf 'recv '; }; media_send_steps() { printf 'send '; }
+  media_send_large_steps() { printf 'large '; }; media_offline_steps() { printf 'offline '; }
+  # shellcheck source=/dev/null
+  . "$tmp/gm_block.sh"
+)"
+t gates_media_runs_every_media_step test "$gm_calls" = "recv send large offline "
 kill "$srv" 2>/dev/null
 if [ -n "$bad" ]; then echo "TEST: FAIL $(echo $bad | wc -w) of $n:$bad"; exit 1; fi
 echo "TEST: OK $n/$n"; exit 0

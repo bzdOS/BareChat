@@ -37,12 +37,20 @@ if a[0] == "timeline":
                     "body": sent["name"], "event_id": "$new"})
     print(json.dumps({"ok": True, "events": evs}))
 elif a[0] == "fetch-media":
+    if os.environ.get("FAKE_FETCH_FAIL"):
+        sys.stderr.write("fetch failed: GET http://192.168.7.9:8448/_matrix/media "
+                         "for $evAbCdEf12345 in !roomAbCdEf:dom by @bc_win_b1:dom\n")
+        print(json.dumps({"ok": False, "error": "download error: 502 Bad   Gateway"}))
+        sys.exit(1)
     out = os.path.join(a[5], sent["name"])
     data = open(sent["path"], "rb").read()
     if os.environ.get("FAKE_CORRUPT"):
         data = data + b"x"
     open(out, "wb").write(data)
-    print(json.dumps({"ok": True, "path": out, "sha256": hashlib.sha256(data).hexdigest()}))
+    ans = {"ok": True, "name": sent["name"], "path": out, "sha256": hashlib.sha256(data).hexdigest()}
+    if os.environ.get("FAKE_NO_PATH"):
+        del ans["path"]                   # a console older than the path field
+    print(json.dumps(ans))
 '''
 
 
@@ -124,7 +132,7 @@ def env(tmp_path, monkeypatch):
     b.chmod(b.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("STAND_CONSOLE_BIN", str(b))
     monkeypatch.setenv("FAKE_STORE", str(tmp_path / "store.json"))
-    for k in ("FAKE_NO_EVENT", "FAKE_CORRUPT"):
+    for k in ("FAKE_NO_EVENT", "FAKE_CORRUPT", "FAKE_NO_PATH", "FAKE_FETCH_FAIL"):
         monkeypatch.delenv(k, raising=False)
     return tmp_path
 
@@ -186,12 +194,40 @@ def test_fail_sha_mismatch(env, monkeypatch):
         run(env, "video")
 
 
+def test_fail_fetch_media_names_peer_error(env, monkeypatch):
+    """A failed fetch-media names the console's own error and its last stderr
+    line in the reason, with the address, ids and login masked."""
+    monkeypatch.setenv("FAKE_FETCH_FAIL", "1")
+    with pytest.raises(S.StepFail, match="peer fetch-media .* failed") as e:
+        run(env, "archive")
+    why = str(e.value)
+    assert "rc=1 error=download error: 502 Bad Gateway" in why
+    assert "stderr=fetch failed: GET http://<ip>:8448/_matrix/media for <id> in <id> by <id>" in why
+    for leak in ("192.168", "$evAbCdEf", "!roomAbCdEf", "bc_win_b1"):
+        assert leak not in why
+
+
 def test_image_fails_when_exif_lost(env, monkeypatch):
     # app strips EXIF: the sent bytes differ, so sha fails first; with equal
     # sha but a plain fixture the Make check is what fails
     fx = M.make_fixtures(str(env / "fx"), "1")
     plain = open(fx["image"]["path"], "rb").read()
     assert M.exif_make(plain) is None
+    monkeypatch.setitem(M.SEND_FIXTURE, "image", "image")
+    with pytest.raises(S.StepFail, match="EXIF Make"):
+        run(env, "image")
+
+
+@pytest.mark.parametrize("kind", ["image", "image_exif"])
+def test_image_ok_when_console_omits_path(env, monkeypatch, kind):
+    # the stand's fixed console predates the path field: the EXIF check reads
+    # the file fetch-media wrote as <outdir>/<name>
+    monkeypatch.setenv("FAKE_NO_PATH", "1")
+    run(env, kind)
+
+
+def test_image_without_path_still_checks_exif(env, monkeypatch):
+    monkeypatch.setenv("FAKE_NO_PATH", "1")
     monkeypatch.setitem(M.SEND_FIXTURE, "image", "image")
     with pytest.raises(S.StepFail, match="EXIF Make"):
         run(env, "image")
@@ -204,3 +240,58 @@ def test_old_binary_fails(env, monkeypatch):
     monkeypatch.setenv("STAND_CONSOLE_BIN", str(b))
     with pytest.raises(S.StepFail, match="no send-file"):
         run(env, "file")
+
+
+class CollapsedSc(FakeSc):
+    """While `collapsed`, the tree is the stub a dead accessibility bridge
+    serves (a window plus a few groups, no ids); `padded` adds nameless
+    groups to a healthy tree."""
+
+    def __init__(self, tmp, collapsed=False, padded=False):
+        super().__init__(tmp)
+        self.collapsed, self.padded = collapsed, padded
+
+    def screen_nodes(self):
+        if self.collapsed:
+            stub = [{"id": "", "type": "ControlType.Pane", "name": "BareChat",
+                     "box": (0, 0, 10, 10), "offscreen": False}]
+            return stub + [{"id": "", "type": "ControlType.Group", "name": "",
+                            "box": (0, 2 * i, 5, 5), "offscreen": False}
+                           for i in range(1, 5)]
+        out = super().screen_nodes()
+        if self.padded:
+            out += [{"id": "", "type": "ControlType.Group", "name": f"f{i}",
+                     "box": (0, 600 + i, 20, 620 + i), "offscreen": False}
+                    for i in range(9)]
+        return out
+
+
+def run_sc(env, sc, kind):
+    gdir = env / "guest"
+    gdir.mkdir(exist_ok=True)
+
+    def put(name, blob):
+        p = gdir / name
+        p.write_bytes(blob)
+        return str(p)
+    M.send_step(sc, kind, nodes=sc.screen_nodes, poll=lambda f, t: f(),
+                put=put, sleep=lambda s: None)
+    return sc
+
+
+def test_collapsed_reader_tree_fails_named_no_relaunch(env):
+    # FakeSc has no reset_to_known: a relaunch attempt would raise
+    # AttributeError instead of the StepFail below.
+    sc = CollapsedSc(env, collapsed=True)
+    with pytest.raises(S.StepFail,
+                       match=r"reader tree collapsed: 5 node\(s\) under a live window"):
+        run_sc(env, sc, "video")
+    assert sc.clicks == []
+
+
+def test_missing_widget_on_healthy_tree_not_called_collapsed(env):
+    sc = CollapsedSc(env, padded=True)
+    sc.no_browse = True
+    with pytest.raises(S.StepFail, match="Browse files .* not found") as e:
+        run_sc(env, sc, "file")
+    assert "collapsed" not in str(e.value)

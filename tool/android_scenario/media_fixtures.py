@@ -26,7 +26,7 @@ import scenario_lib as lib
 KINDS = ["file", "archive", "nonlatin", "image", "image_exif", "images_multi",
          "video", "voice", "video_note", "sticker"]
 SEND_KINDS = ["file", "archive", "nonlatin", "image", "image_exif", "images_multi", "video"]
-LARGE_KINDS = ["file_large"]  # plan only with SCENARIO_MEDIA_LARGE=1 (moves 200 MiB through the stand)
+LARGE_KINDS = ["file_large"]  # planned by default with the media steps; SCENARIO_MEDIA_LARGE=0 turns them off (moves 200 MiB through the stand)
 LARGE_SIZE = 100 * 1024 * 1024 + 1
 LARGE_CHUNK = 1024 * 1024
 LARGE_WAIT_S = 300
@@ -79,6 +79,46 @@ def write_large(path, size=LARGE_SIZE, chunk=LARGE_CHUNK):
             left -= len(b)
             i += 1
     return h.hexdigest()
+
+
+# purpose: Bytes of the large fixture: LARGE_SIZE, clamped to the server's upload limit (m.upload.size)
+#   when it states one. A missing, zero or malformed limit leaves LARGE_SIZE.
+def large_size(limit=None):
+    try:
+        lim = int(limit) if limit not in (None, "") and not isinstance(limit, bool) else 0
+    except (TypeError, ValueError):
+        lim = 0
+    return min(LARGE_SIZE, lim) if lim > 0 else LARGE_SIZE
+
+
+# purpose: (size, why) of the large fixture for this run. The peer asks the stand once per run
+#   (`peer.py uploadlimit`, its own login, GET /_matrix/media/v3/config) and the answer is kept on the
+#   runner. why names the size and the limit; when the limit cannot be read it says so (never a pass
+#   dressed up as a measured limit).
+def large_plan(r):
+    got = getattr(r, "_large_limit", None)
+    if got is None:
+        ok, out = r.peer_full("uploadlimit")
+        j = last_json(out)
+        if ok and j.get("ok") is True and "limit" in j:
+            got = ("none", None) if j["limit"] in (None, 0) else ("limit", j["limit"])
+            if got[0] == "limit" and (not isinstance(got[1], int) or isinstance(got[1], bool) or got[1] < 0):
+                got = ("unknown", "malformed limit %r" % (j["limit"],))
+        else:
+            got = ("unknown", j.get("error") or "peer uploadlimit gave no answer")
+        try:
+            r._large_limit = got
+        except AttributeError:
+            pass
+    kind, val = got
+    if kind == "limit":
+        size = large_size(val)
+        if size == val:
+            return size, "size %d = server limit %d" % (size, val)
+        return size, "size %d = LARGE_SIZE, server limit %d is larger" % (size, val)
+    if kind == "none":
+        return LARGE_SIZE, "size %d = LARGE_SIZE, server states no upload limit" % LARGE_SIZE
+    return LARGE_SIZE, "size %d = LARGE_SIZE, server upload limit unknown (%s)" % (LARGE_SIZE, val)
 
 
 def minimal_pdf():
@@ -135,8 +175,9 @@ def _run(cmd):
         raise RuntimeError("%s failed: %s" % (cmd[0], r.stderr.decode("utf-8", "replace")[-200:]))
 
 
-def make_fixture(kind, outdir, name=None):
-    """Write the fixture of `kind` into outdir. Returns dict(path, name, mime, sha256, kind)."""
+def make_fixture(kind, outdir, name=None, size=None):
+    """Write the fixture of `kind` into outdir. Returns dict(path, name, mime, sha256, kind).
+    `size` only applies to file_large (default LARGE_SIZE)."""
     cons_kind, fname, mime = SPEC[kind]
     fname = name or fname
     os.makedirs(outdir, exist_ok=True)
@@ -144,7 +185,7 @@ def make_fixture(kind, outdir, name=None):
     if kind in ("file", "nonlatin"):
         open(p, "wb").write(minimal_pdf())
     elif kind == "file_large":
-        write_large(p)
+        write_large(p, LARGE_SIZE if size is None else size)
     elif kind == "archive":
         with zipfile.ZipFile(p, "w") as z:
             z.writestr("a.txt", "media fixture archive\n")
@@ -165,8 +206,8 @@ def make_fixture(kind, outdir, name=None):
             "sha256": sha256_file(p)}
 
 
-def fixtures_for(kind, outdir):
-    fx = [make_fixture(kind, outdir)]
+def fixtures_for(kind, outdir, size=None):
+    fx = [make_fixture(kind, outdir, size=size) if size is not None else make_fixture(kind, outdir)]
     if kind == "images_multi":
         fx.append(make_fixture(kind, outdir, "media-multi-2.jpg"))
     return fx
@@ -229,13 +270,15 @@ def step_recv(r, kind, key="enc"):
     if _need_new_binary(r):
         return False, "-", OLD_BINARY
     d = r.dev
-    fixes = fixtures_for(kind, os.path.join(d.outdir, "media-fixtures"))
+    size, size_why = large_plan(r) if kind in LARGE_KINDS else (None, "")
+    fixes = fixtures_for(kind, os.path.join(d.outdir, "media-fixtures"), size)
     before = _marker_count(d.nodes(), kind)
     events = []
     for fx in fixes:
         ok, j = _peer_send(r, key, fx)
         if not ok:
-            return False, "-", "peer sendfile failed for %s (%s)" % (fx["name"], j.get("error", "no ok"))
+            return False, "-", "peer sendfile failed for %s (%s)%s" % (fx["name"], j.get("error", "no ok"),
+                                                                       "; " + size_why if size_why else "")
         events.append(j)
     names = [fx["name"] for fx in fixes]
     box = {"why": ""}
@@ -256,7 +299,8 @@ def step_recv(r, kind, key="enc"):
         if blind(ns2):
             return False, name, "phone screen unreadable: uiautomator dump failed"
         return False, name, box["why"]
-    return True, name, "peer sent %s (sha256 %s)" % (",".join(names), ",".join(f["sha256"][:12] for f in fixes))
+    return True, name, "peer sent %s (sha256 %s)%s" % (",".join(names), ",".join(f["sha256"][:12] for f in fixes),
+                                                      "; " + size_why if size_why else "")
 
 
 # --- send: share intent -----------------------------------------------------
@@ -588,7 +632,9 @@ def step_send(r, kind, key="enc"):
         return False, "-", OLD_BINARY
     d = r.dev
     outdir = os.path.join(d.outdir, "media-fixtures")
-    first = make_fixture(kind, outdir, "send-%s-%s" % (r.stamp, SPEC[kind][1]))
+    fname = "send-%s-%s" % (r.stamp, SPEC[kind][1])
+    size, size_why = large_plan(r) if kind in LARGE_KINDS else (None, "")
+    first = make_fixture(kind, outdir, fname, size=size) if size is not None else make_fixture(kind, outdir, fname)
     fxs = [first]
     if kind == "images_multi":
         fxs.append(make_fixture(kind, outdir, "send-%s-media-multi-2.jpg" % r.stamp))
@@ -636,8 +682,9 @@ def step_send(r, kind, key="enc"):
                 return False, name, "peer fetched %s but its file %s cannot be read: %s" % (fx["name"], got, e)
             if make != EXIF_MAKE:
                 return False, name, "EXIF Make lost in %s" % fx["name"]
-    return True, name, "app sent %s, peer sha256 equals fixture's %s" % (
-        ",".join(f["name"] for f in fxs), ",".join(f["sha256"][:12] for f in fxs))
+    return True, name, "app sent %s, peer sha256 equals fixture's %s%s" % (
+        ",".join(f["name"] for f in fxs), ",".join(f["sha256"][:12] for f in fxs),
+        "; " + size_why if size_why else "")
 
 
 # --- app-originated voice / video note / sticker -----------------------------

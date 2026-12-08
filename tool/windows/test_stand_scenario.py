@@ -104,6 +104,7 @@ def _a_login(tmp_path, monkeypatch, bodies=("barechat http://x",), pw_id=True,
             fu.at_enter = [dict(n) for n in fu.nodes]
             fu.clear()               # the form goes away, the list shows
             fu.add("chatlist.search", "Search rooms", (10, 10, 300, 50))
+            fu.add("chatlist.popup-room-options", "Ещё", (310, 10, 350, 50))
         return out
     sc.gi = gi
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
@@ -371,10 +372,10 @@ def test_table_has_a_row_with_a_frame_for_every_step(tmp_path, monkeypatch):
     assert (_bare(line), rc) == (f"SCENARIO: OK steps={len(S.STEPS)}", 0)
     rows = [r.split("\t") for r in
             open(os.path.join(sc.out, "steps.tsv")).read().splitlines()]
-    assert rows[0] == ["step", "result", "frame", "ms"]
+    assert rows[0] == ["step", "result", "frame", "ms", "reason"]
     assert [r[0] for r in rows[1:]] == list(S.STEPS) + [S.PASSWORD_STEP]
-    for name, result, frame, ms in rows[1:]:
-        assert result == "OK" and ms == ""
+    for name, result, frame, ms, reason in rows[1:]:
+        assert result == "OK" and ms == "" and reason == "-"
         assert name == S.PASSWORD_STEP or os.path.isfile(frame)
 
 
@@ -394,6 +395,38 @@ def test_failed_step_row_has_its_frame_and_the_run_stops(tmp_path,
                                           ("three", "SKIP"),
                                           (S.PASSWORD_STEP, "OK")]
     assert all(os.path.isfile(r[2]) for r in rows[:2])
+    assert all(len(r) == 5 for r in rows)
+    assert rows[1][4] == "nope"
+
+
+def _reason_cells(tmp_path, monkeypatch, text):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+
+    def boom():
+        raise S.StepFail(text)
+    _run(sc, [("one", lambda: None), ("two", boom)])
+    with open(os.path.join(sc.out, "steps.tsv")) as fh:
+        return [r.split("\t") for r in fh.read().splitlines()[1:]]
+
+
+def test_steps_tsv_fail_row_carries_the_stepfail_text(tmp_path, monkeypatch):
+    rows = _reason_cells(tmp_path, monkeypatch, "attach button missing")
+    assert len(rows[0]) == 5 and rows[0][4] == "-"
+    assert rows[1][1] == "FAIL" and rows[1][4] == "attach button missing"
+
+
+def test_steps_tsv_reason_tabs_and_newlines_add_no_columns(tmp_path,
+                                                           monkeypatch):
+    rows = _reason_cells(tmp_path, monkeypatch, "a\tb\nc\r\nd")
+    assert all(len(r) == 5 for r in rows)
+    assert rows[1][4] == "a b c d"
+
+
+def test_steps_tsv_reason_is_cut_and_masked(tmp_path, monkeypatch):
+    rows = _reason_cells(tmp_path, monkeypatch,
+                         "user bc_win_x1 lacks a button " + "x" * 400)
+    assert "bc_win_x1" not in rows[1][4] and "<login>" in rows[1][4]
+    assert len(rows[1][4]) <= 300
 
 
 # -- the three new gates ---------------------------------------------------
@@ -1019,11 +1052,28 @@ def test_recorded_processes_stop_on_signal(tmp_path, monkeypatch):
         os.kill(os.getpid(), _signal.SIGTERM)
     sc = _hostscn(tmp_path, monkeypatch, [p], [("a", hit)])
     try:
-        with pytest.raises(KeyboardInterrupt):
-            sc.execute()
+        # the outer timeout's SIGTERM still yields a readable SCENARIO line
+        line, rc = sc.execute()
+        assert _bare(line).startswith("SCENARIO: FAIL step=")
+        assert f"run killed mid-step: signal {int(_signal.SIGTERM)}" in line
+        assert rc == 1
         assert _gone(p)
     finally:
         p.kill()
+
+
+def test_signal_after_a_failed_step_names_that_step(tmp_path, monkeypatch):
+    sc = None
+
+    def bad():   # records its row the way Scenario.steps() wrappers do
+        sc.record("a", "FAIL", None, "FAIL a broken")
+        raise S.StepFail("broken")
+
+    def hit():
+        os.kill(os.getpid(), _signal.SIGTERM)
+    sc = _hostscn(tmp_path, monkeypatch, [], [("a", bad), ("b", hit)])
+    line, rc = sc.execute()
+    assert _bare(line).startswith("SCENARIO: FAIL step=a ") and rc == 1
 
 
 def test_foreign_process_with_a_recorded_pid_is_not_touched(tmp_path, monkeypatch):
@@ -1824,6 +1874,57 @@ def test_signin_error_fails_at_once_with_the_login_masked(
         sc.await_signin(grab)
     assert "wa123456" not in str(exc.value)
     assert "<login>" in str(exc.value)
+
+
+def test_signin_without_the_chat_list_is_not_an_ok(tmp_path, monkeypatch):
+    # 07.12: the tree read missed the form while the app stayed on it; the
+    # step said OK and chat_list failed instead. No list -> no OK.
+    sc, notes, grab = _await(tmp_path, monkeypatch, [(False, "вход", False)])
+    with pytest.raises(S.StepFail, match=r"sign-in not confirmed after "
+                                         rf"{S.LOGIN_WAIT}s: the chat list "
+                                         "never showed"):
+        sc.await_signin(grab)
+    assert not any(n.startswith("sign-in took") for n in notes)
+
+
+def test_signin_waits_for_the_chat_list_after_the_form_goes(
+        tmp_path, monkeypatch):
+    blank = (False, "", False)
+    sc, notes, grab = _await(tmp_path, monkeypatch,
+                             [PROGRESS, blank, blank, LIST + (True,)])
+    sc.await_signin(grab)
+    assert notes == [f"sign-in took about {4 * S.LOGIN_POLL}s"]
+
+
+def test_signin_error_over_a_hidden_form_fails_at_once(tmp_path, monkeypatch):
+    err = (False, "не удалось подключиться к серверу", False)
+    sc, notes, grab = _await(tmp_path, monkeypatch, [err, LIST + (True,)])
+    with pytest.raises(S.StepFail, match="sign-in refused: .*не удалось"):
+        sc.await_signin(grab)
+
+
+def _uia(id="", name=""):
+    return {"id": id, "type": "ControlType.Button", "name": name,
+            "box": (10, 10, 110, 50), "offscreen": False, "value": "",
+            "focus": False}
+
+
+def test_a_signin_view_reports_form_and_chat_list_from_the_tree(
+        tmp_path, monkeypatch):
+    import uia_reader as U
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o")})
+    sc.frame_a = lambda name: name
+    reads = iter([
+        [_uia(U.login_ids()["server"], "Сервер")],
+        [_uia(U.semantics_id("chatlist", "popup-room-options"), "Ещё")],
+        [],
+    ])
+    sc.uia_nodes = lambda step: next(reads)
+    form, _, listed = sc.a_signin_view()
+    assert form and not listed
+    form, _, listed = sc.a_signin_view()
+    assert not form and listed
+    assert sc.a_signin_view() == (True, "", False)
 
 
 def _a_screens(tmp_path, monkeypatch, texts):
@@ -3378,6 +3479,63 @@ def test_recv_ba_pass_has_no_extra_fields(tmp_path, monkeypatch):
     log = "2027-01-15T08:00:05Z WARN Failed to decrypt event\n"
     sc = _recv_diag_sc(tmp_path, monkeypatch, log, True)
     sc.recv_ba()   # no raise
+
+
+def _bl(ts, rest):
+    return f"2027-01-15T{ts}Z INFO core: {rest}\n"
+
+
+def test_b_share_lines_drops_lines_before_since():
+    log = (_bl("07:59:00", "room_key_share: devices_pre=9 members=9 post=[]")
+           + _bl("08:00:05", "room_key_share: devices_pre=1 members=1 post=[S0/W1/N0]"))
+    out = S.b_share_lines(log, SEND_MS / 1000.0)
+    assert "devices_pre=1" in out and "devices_pre=9" not in out
+
+
+def test_b_share_lines_keeps_only_marker_lines():
+    log = (_bl("08:00:01", "sync ok") + _bl("08:00:02", "recipient_refresh: n=2")
+           + _bl("08:00:03", "other noise"))
+    out = S.b_share_lines(log, SEND_MS / 1000.0)
+    assert out == "recipient_refresh: n=2"
+    assert S.b_share_lines(_bl("08:00:01", "sync ok"), SEND_MS / 1000.0) == "none"
+    assert S.b_share_lines("no timestamp otk-refill: x\n", 0.0) == "none"
+
+
+def test_b_share_lines_keeps_last_limit():
+    log = "".join(_bl(f"08:00:0{i}", f"zero_recipient_devices: n={i}")
+                  for i in range(1, 7))
+    out = S.b_share_lines(log, SEND_MS / 1000.0, limit=3)
+    assert out == " | ".join(f"zero_recipient_devices: n={i}" for i in (4, 5, 6))
+
+
+def test_b_share_lines_reads_ansi_coloured_timestamps():
+    log = ("\x1b[2m2027-01-15T07:00:00Z\x1b[0m members_without_devices: old\n"
+           "\x1b[2m2027-01-15T08:00:07Z\x1b[0m members_without_devices: new\n")
+    assert S.b_share_lines(log, SEND_MS / 1000.0) == "members_without_devices: new"
+
+
+def test_b_share_lines_masks_logins():
+    log = _bl("08:00:05", "otk-refill: user bc_ab_cd12 short")
+    out = S.b_share_lines(log, SEND_MS / 1000.0)
+    assert "bc_ab_cd12" not in out and "<L>" in out
+
+
+def test_recv_ba_fail_note_carries_b_share(tmp_path, monkeypatch):
+    sc = _recv_diag_sc(tmp_path, monkeypatch, "", False)
+    home = tmp_path / "homeB-x"
+    home.mkdir()
+    (home / "stand.log").write_text(
+        _bl("08:00:04", "room_key_share: devices_pre=1 members=1 post=[S0/W1/N0]"))
+    sc.home_b = str(home)
+    msg = _fail_msg(sc)
+    assert ("b_share=room_key_share: devices_pre=1 members=1 "
+            "post=[S0/W1/N0]") in msg
+
+
+def test_recv_ba_fail_note_b_share_unread_without_stand_log(tmp_path, monkeypatch):
+    sc = _recv_diag_sc(tmp_path, monkeypatch, "", False)
+    sc.home_b = str(tmp_path / "nonexistent")
+    assert "b_share=unread" in _fail_msg(sc)
 
 
 def test_recv_diagnosis_reads_coloured_log_timestamps():

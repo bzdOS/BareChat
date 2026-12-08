@@ -52,7 +52,10 @@ elif a[0] == "fetch-media":
     print(json.dumps({"ok": True, "path": out, "sha256": hashlib.sha256(data).hexdigest(),
                       "msgtype": mt, "name": s["name"], "size": len(data),
                       "voice": s["msgtype"] == "m.audio" and not os.environ.get("FAKE_NO_VOICE_FLAG"),
-                      "video_note": False}))
+                      "video_note": False} if not os.environ.get("FAKE_NO_PATH") else
+                     {"ok": True, "sha256": hashlib.sha256(data).hexdigest(), "msgtype": mt,
+                      "name": s["name"], "size": len(data), "video_note": False,
+                      "voice": s["msgtype"] == "m.audio"}))
 '''
 
 REC, STOP = "Record voice message", "Stop recording"
@@ -199,7 +202,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("STAND_CONSOLE_BIN", str(b))
     monkeypatch.setenv("FAKE_STORE", str(tmp_path / "store.json"))
     for k in ("FAKE_NO_EVENT", "FAKE_CORRUPT", "FAKE_MSGTYPE",
-              "FAKE_NO_VOICE_FLAG"):
+              "FAKE_NO_VOICE_FLAG", "FAKE_NO_PATH"):
         monkeypatch.delenv(k, raising=False)
     return tmp_path
 
@@ -332,6 +335,14 @@ def test_voice_missing_voice_flag(env, monkeypatch):
     monkeypatch.setenv("FAKE_NO_VOICE_FLAG", "1")
     with pytest.raises(S.StepFail, match="no voice flag"):
         run(env, "voice")
+
+
+@pytest.mark.parametrize("kind", ["voice", "sticker", "image_exif"])
+def test_ok_when_console_omits_path(env, monkeypatch, kind):
+    # the stand's fixed console predates fetch-media's path field: the checks
+    # read the file it wrote as <outdir>/<name>
+    monkeypatch.setenv("FAKE_NO_PATH", "1")
+    run(env, kind)
 
 
 # --- sticker -----------------------------------------------------------------

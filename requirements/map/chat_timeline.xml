@@ -799,4 +799,12 @@
     <issues>BareChat</issues>
     <user_summary>An idle app no longer redraws every second because the server keeps repeating the same news.</user_summary>
   </quiet_sync_round_not_repainted_req>
+  <sync_slot_merge_keeps_undrained_events_req ID="REQ-CHAT-091" ISSUES="0" OPEN="0">
+    <actor>A user whose app is busy for several seconds (a big account, a stalled UI) while messages keep arriving</actor>
+    <action>has a chat open or looks at the chat list while two or more sync rounds finish before the app reads the first one's result</action>
+    <goal>no message is lost to the UI: when a successful non-echo sync round finds the result slot still unread, the core merges the older payload into the new one instead of overwriting it (merge_sync_payload): next_batch is the newer one; rooms match by room_id, a room only in one payload is kept; for a room in both the new_events are the older ones followed by the newer ones without a repeated event_id; when the newer round is limited its room stands as is (Dart back-paginates from its prev_batch), and when only the older one was limited the room stays limited with the older prev_batch; latest_event and its time come from the larger latest_event_time (tie: newer); other keys of the newer payload win and keys only the older has are kept; an unparsable payload yields the newer one; echo rounds still never overwrite an unread slot</goal>
+    <verify>Rust unit tests on merge_sync_payload: an event of the older payload survives a newer payload for the same room; an only-older room survives a newer payload without it; a duplicate event_id appears once; a limited newer room replaces; a limited older room keeps limited and its prev_batch; latest_event follows the larger time; garbage input returns the newer. A loop test against a mock homeserver: round 1 delivers a joined room with one message, round 2 delivers another room, the slot is not read for 7 s, one poll then carries the first room's message in new_events; with the slot overwritten instead of merged it fails.</verify>
+    <issues>BareChat</issues>
+    <user_summary>A message that arrives while the app is busy still shows up in the open chat and the list.</user_summary>
+  </sync_slot_merge_keeps_undrained_events_req>
 </chat_timeline_area>

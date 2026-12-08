@@ -730,6 +730,57 @@ pub(crate) async fn known_recipient_devices(room: &Room) -> Vec<(OwnedUserId, ru
     out
 }
 
+// START_ROOM_KEY_SHARE_LINE_FN
+/// purpose: format the count-only diagnostic line for one encrypted send.
+/// input: devices known before the send; per other active member
+///   (session and not withheld, withheld no_olm, neither) counts.
+/// output: `room_key_share: devices_pre=<n> members=<n> post=[S<a>/W<b>/N<c>,...]`.
+/// sideEffects: none; never carries user, device or room ids or keys.
+// END_ROOM_KEY_SHARE_LINE_FN
+pub(crate) fn room_key_share_line(pre_devices: usize, per_member: &[(usize, usize, usize)]) -> String {
+    let post: Vec<String> = per_member.iter().map(|(s, w, n)| format!("S{s}/W{w}/N{n}")).collect();
+    format!("room_key_share: devices_pre={} members={} post=[{}]", pre_devices, per_member.len(), post.join(","))
+}
+
+// START_ROOM_KEY_SHARE_COUNTS_FN
+/// purpose: after a send, count per other active member how many devices got
+///   an Olm session (S), were withheld no_olm (W) or neither (N).
+/// input: the room.
+/// output: one (S, W, N) tuple per other active member, in read order.
+/// sideEffects: reads the local device and session stores only.
+// END_ROOM_KEY_SHARE_COUNTS_FN
+pub(crate) async fn room_key_share_counts(room: &Room) -> Vec<(usize, usize, usize)> {
+    let client = room.client();
+    let own_user_id = client.user_id().map(|u| u.to_owned());
+    let members = client
+        .state_store()
+        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
+        .await
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for member in members {
+        if own_user_id.as_deref() == Some(member.as_ref()) {
+            continue;
+        }
+        let (mut s, mut w, mut n) = (0usize, 0usize, 0usize);
+        if let Ok(devices) = client.encryption().get_user_devices(&member).await {
+            for d in devices.devices() {
+                let withheld = d.was_withheld_code_sent();
+                let session = olm_session_exists(room, &member, &d.device_id().to_owned()).await;
+                if withheld {
+                    w += 1;
+                } else if session {
+                    s += 1;
+                } else {
+                    n += 1;
+                }
+            }
+        }
+        out.push((s, w, n));
+    }
+    out
+}
+
 /// REQ-E2EE-025: reads, for each `(user, device)` pair in `devices`, whether
 /// matrix-sdk-crypto's own `Device::was_withheld_code_sent` (identities/
 /// device.rs in the vendored matrix-sdk-crypto-0.18.0 crate — "Returns true

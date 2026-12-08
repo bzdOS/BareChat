@@ -96,3 +96,35 @@ def test_node_with_the_id_wins_over_a_same_name_node_without_it():
     fu.add("", "Record voice message", (0, 0, 40, 40), type=BTN)
     fu.add(SEND, "Stop recording", (100, 200, 140, 240), type=BTN)
     assert M.named_node(_nodes(fu), ["Record voice message"], SEND) is None
+
+
+class _ClickSc:
+    def __init__(self):
+        self.clicks = []
+
+    def click(self, xy):
+        self.clicks.append(xy)
+
+
+def test_import_photos_miss_names_the_lookup_verdict_and_nodes():
+    # The sheet is open but its button's name appears twice (an ambiguous
+    # name lookup): the step reason must carry the lookup's hit count and the
+    # named nodes with their types, not a bare "sheet did not open".
+    import stand_scenario as S
+    fu = FakeUia()
+    fu.add("chat.chat-composer-emoji-stickers", "Emoji and stickers",
+           (0, 0, 40, 40), type=BTN)
+    fu.add("chat.chat-composer-sticker-entry", "Stickers", (0, 50, 40, 90),
+           type=BTN)
+    for i in range(2):
+        fu.add("", "Сделать стикеры из ваших фото (JPEG, PNG)",
+               (100 + i * 50, 200, 140 + i * 50, 240), type=BTN, msaa=True)
+    sc = _ClickSc()
+    with pytest.raises(S.StepFail) as e:
+        M.send_sticker(sc, lambda: _nodes(fu), lambda f, t: f(),
+                       lambda s: None, "C:/x.png", "pack")
+    why = str(e.value)
+    assert "import-photos control not found" in why
+    assert "name /" in why and ": 2 hits" in why
+    assert "Button:Сделать стикеры из ваших фото (JPEG, PNG)" in why
+    assert len(sc.clicks) == 2  # sticker control and menu entry only

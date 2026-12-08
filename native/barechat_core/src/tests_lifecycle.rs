@@ -648,4 +648,94 @@ mod media_upload_limit_tests {
         *bc.media_upload_limit.lock().unwrap() = Some(1234);
         assert_eq!(barechat_media_upload_limit(h), 1234);
     }
+
+    // REQ-CHAT-049: against a mock homeserver advertising spec versions up to
+    // v1.11 and stating m.upload.size = 50 MiB on the media config, the FFI
+    // must return 52428800 (not -1), whichever of the two media-config paths
+    // the server serves.
+    async fn limit_against_mock(tag: &str, versions: &'static str, serve_v1: bool, serve_v3: bool) -> i32 {
+        use matrix_sdk::{SessionMeta, SessionTokens};
+        use std::ffi::CString;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+        init_logging();
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let hs_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else { return };
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 8192];
+                    let mut pending = String::new();
+                    loop {
+                        let header_end = loop {
+                            if let Some(i) = pending.find("\r\n\r\n") { break i + 4; }
+                            match socket.read(&mut buf).await {
+                                Ok(0) | Err(_) => return,
+                                Ok(k) => pending.push_str(&String::from_utf8_lossy(&buf[..k])),
+                            }
+                        };
+                        let headers = pending[..header_end].to_string();
+                        pending.drain(..header_end);
+                        let path = headers.lines().next().unwrap_or("").split_whitespace().nth(1).unwrap_or("").to_string();
+                        let mut status = "200 OK";
+                        let body = if path.contains("/versions") {
+                            format!("{{\"versions\":{versions},\"unstable_features\":{{}}}}")
+                        } else if (serve_v1 && path.starts_with("/_matrix/client/v1/media/config"))
+                            || (serve_v3 && path.starts_with("/_matrix/media/v3/config"))
+                        {
+                            "{\"m.upload.size\":52428800}".to_string()
+                        } else {
+                            status = "404 Not Found";
+                            "{\"errcode\":\"M_UNRECOGNIZED\",\"error\":\"nope\"}".to_string()
+                        };
+                        let resp = format!(
+                            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{body}",
+                            body.len());
+                        if socket.write_all(resp.as_bytes()).await.is_err() { return; }
+                    }
+                });
+            }
+        });
+        let store = std::env::temp_dir().join(format!("bc_uplimit_{tag}_{}", std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&store).unwrap();
+        let store = store.to_str().unwrap().to_owned();
+        let session = MatrixSession {
+            meta: SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: "ULDEVICE".into() },
+            tokens: SessionTokens { access_token: "tok_ul".to_owned(), refresh_token: None },
+        };
+        save_session(&store, &hs_url, &session, None);
+        let s = store.clone();
+        let addr = tokio::task::spawn_blocking(move || {
+            let db = CString::new(s.as_str()).unwrap();
+            barechat_init(db.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        assert!(addr != 0, "barechat_init must succeed");
+        let v = tokio::task::spawn_blocking(move || barechat_media_upload_limit(addr as *const BareChatClient)).await.unwrap();
+        let _ = tokio::task::spawn_blocking(move || barechat_destroy(addr as *mut BareChatClient)).await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+        v
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn mock_server_v1_11_with_authenticated_media_config_gives_50_mib() {
+        let v = limit_against_mock("v111", "[\"v1.1\",\"v1.5\",\"v1.11\"]", true, false).await;
+        assert_eq!(v, 52_428_800);
+    }
+
+    // Negative control for the two tests around it: a server that does not
+    // serve the media config path its versions imply must give -1.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn mock_server_without_the_implied_media_config_path_gives_unknown() {
+        let v = limit_against_mock("neg", "[\"v1.1\",\"v1.11\"]", false, true).await;
+        assert_eq!(v, -1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn mock_server_old_versions_with_legacy_media_config_gives_50_mib() {
+        let v = limit_against_mock("v3", "[\"v1.1\"]", false, true).await;
+        assert_eq!(v, 52_428_800);
+    }
 }
