@@ -147,24 +147,77 @@ def _fail(text):
     return StepFail(text)
 
 
-# purpose: PowerShell that stops the stub process named in $pidf (only if its command line names $stub)
-#   and sets $res: NONE (no pid file), STOPPED (the pid is no longer listed), LEFT (still listed after
-#   10 s). The kill is asynchronous and Wait-Process may return before the process is gone, so the
-#   pid is polled for the whole 10 s instead of being checked once right after the kill.
+# purpose: PowerShell that stops the stub process named in $pidf and prints ONE result line:
+#   <STATE> stop_err=[text] taskkill_rc=<n or -> taskkill_out=[text] exe=[text]
+#   STATE: NONE (no pid file), STOPPED (Stop-Process ended it), STOPPED_AFTER_TASKKILL (it survived
+#   Stop-Process and the 10 s poll, `taskkill /PID p /T /F` ended it), LEFT (still alive after both),
+#   REUSED (the pid belongs to a process whose command line does not name $stub: not killed).
+#   Stop-Process runs with -ErrorAction Stop, its error text goes into stop_err. The kill is
+#   asynchronous, so the pid is polled for 10 s; after taskkill for 2 s more.
 STOP_STUB_PS = (
-    "$res = 'NONE'\n"
+    "$res = 'NONE'; $err = ''; $tkrc = '-'; $tkout = ''; $exe = ''\n"
+    "function Clean($t) { (([string]$t) -replace '\\s+', ' ').Trim() }\n"
+    "function Gone($n) {\n"
+    "  foreach ($i in 1..$n) {\n"
+    "    if (-not (Get-Process -Id $p -ErrorAction SilentlyContinue)) { return $true }\n"
+    "    Start-Sleep -Milliseconds 500\n"
+    "  }\n"
+    "  return $false\n"
+    "}\n"
     "if (Test-Path -LiteralPath $pidf) {\n"
     "  $p = [int](Get-Content -LiteralPath $pidf -Raw)\n"
     "  $pr = Get-CimInstance Win32_Process -Filter \"ProcessId=$p\" -ErrorAction SilentlyContinue\n"
-    "  if ($pr -and $pr.CommandLine -like ('*' + $stub + '*')) {\n"
-    "    Stop-Process -Id $p -Force -ErrorAction SilentlyContinue\n"
+    "  if ($pr -and -not ($pr.CommandLine -like ('*' + $stub + '*'))) {\n"
+    "    $res = 'REUSED'; $exe = Clean ($pr.ExecutablePath + ' | ' + $pr.CommandLine)\n"
+    "  } else {\n"
+    "    if ($pr) {\n"
+    "      try { Stop-Process -Id $p -Force -ErrorAction Stop } catch { $err = Clean $_.Exception.Message }\n"
+    "    }\n"
+    "    if (Gone 20) { $res = 'STOPPED' }\n"
+    "    else {\n"
+    "      $res = 'LEFT'\n"
+    "      $ErrorActionPreference = 'Continue'\n"
+    "      $tkout = Clean (& taskkill.exe /PID $p /T /F 2>&1 | Out-String); $tkrc = $LASTEXITCODE\n"
+    "      if (Gone 4) { $res = 'STOPPED_AFTER_TASKKILL' }\n"
+    "    }\n"
     "  }\n"
-    "  $res = 'LEFT'\n"
-    "  foreach ($i in 1..20) {\n"
-    "    if (-not (Get-Process -Id $p -ErrorAction SilentlyContinue)) { $res = 'STOPPED'; break }\n"
-    "    Start-Sleep -Milliseconds 500\n"
-    "  }\n"
-    "}\n")
+    "}\n"
+    "$line = $res + ' stop_err=[' + $err + '] taskkill_rc=' + $tkrc + ' taskkill_out=[' + $tkout + '] exe=[' + $exe + ']'\n")
+
+
+STOP_STATES = ("STOPPED_AFTER_TASKKILL", "STOPPED", "NONE", "LEFT", "REUSED")
+
+
+def parse_stop_result(out):
+    """(state, whole result line) from the output of a stop script; (None, text) if no line."""
+    for ln in (out or "").splitlines():
+        words = ln.split()
+        if words and words[0] in STOP_STATES:
+            return words[0], " ".join(words)
+    return None, " ".join((out or "").split())[-300:]
+
+
+def stop_stub(sc, g, what, cleanup=False):
+    """THE one place that stops the stub process (Run.halt and Run.stop both go here): builds the
+    script from STOP_STUB_PS, runs it in the guest, returns the result line. Raises StepFail
+    unless the stub is stopped (STOPPED, STOPPED_AFTER_TASKKILL; also NONE when cleanup)."""
+    import guest_agent
+    q = guest_agent.ps_quote
+    script = (f"# {what} the stub process\n"
+              f"$stub={q(g['stub'])}; $pidf={q(g['pid'])}\n"
+              + (f"$key={q(g['key'])}; $log={q(g['log'])}; $portf={q(g['port'])}\n"
+                 f"$deny={q(g['deny'])}; $detail={q(g['detail'])}\n" if cleanup else "")
+              + STOP_STUB_PS
+              + ("Remove-Item -LiteralPath $stub,$key,$log,$portf,$pidf,$deny,$detail -Force "
+                 "-ErrorAction SilentlyContinue\n" if cleanup else "")
+              + "$line\n")
+    rc, out = sc.ps(script)
+    state, line = parse_stop_result(out)
+    ok = ("STOPPED", "STOPPED_AFTER_TASKKILL") + (("NONE",) if cleanup else ())
+    if rc != 0 or state not in ok:
+        raise _fail(f"the agent stub process could not be stopped in the guest: {line}"
+                    + (f" (guest rc {rc})" if rc != 0 else ""))
+    return line
 
 
 class Run:
@@ -263,18 +316,7 @@ class Run:
     def halt(self):
         """Stop the stub PROCESS by pid, keep its key, logs and files (the network is not touched):
         nothing listens on its port afterwards. A process still alive raises."""
-        import guest_agent
-        q = guest_agent.ps_quote
-        script = (
-            "# halt the stub process, keep its files\n"
-            f"$stub={q(self.g['stub'])}; $pidf={q(self.g['pid'])}\n"
-            + STOP_STUB_PS
-            + "$res\n")
-        rc, out = self.sc.ps(script)
-        words = (out or "").split()
-        if rc != 0 or "STOPPED" not in words:
-            raise _fail("the agent stub process could not be stopped in the guest: "
-                        + " ".join((out or "").split())[-120:])
+        stop_stub(self.sc, self.g, "halt")
         self.sc.say(f"agent stub process stopped, nothing listens on port {self.port}")
 
     def restart_same_port(self):
@@ -348,22 +390,9 @@ class Run:
         is still alive afterwards raises."""
         if not self.up:
             return
-        import guest_agent
-        q = guest_agent.ps_quote
         self.fetch_log()
         self._fetch("detail", self.host_detail)
-        script = (
-            f"$stub={q(self.g['stub'])}; $key={q(self.g['key'])}; $log={q(self.g['log'])}\n"
-            f"$portf={q(self.g['port'])}; $pidf={q(self.g['pid'])}\n"
-            f"$deny={q(self.g['deny'])}; $detail={q(self.g['detail'])}\n"
-            + STOP_STUB_PS
-            + "Remove-Item -LiteralPath $stub,$key,$log,$portf,$pidf,$deny,$detail -Force -ErrorAction SilentlyContinue\n"
-            "$res\n")
-        rc, out = self.sc.ps(script)
-        words = (out or "").split()
-        if rc != 0 or "LEFT" in words or not ({"STOPPED", "NONE"} & set(words)):
-            raise _fail("the agent stub could not be stopped in the guest: "
-                        + " ".join((out or "").split())[-120:])
+        stop_stub(self.sc, self.g, "stop and clean up", cleanup=True)
         self.up = False
         self.sc.say("agent stub stopped, guest key file deleted")
 
