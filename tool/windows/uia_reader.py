@@ -29,6 +29,8 @@ import re
 import sys
 import time
 
+import guest_csharp
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 IDS_PATH = os.path.join(os.path.dirname(HERE), "scenario", "generated",
                         "ids_g.py")
@@ -103,8 +105,7 @@ Write-Output ("UIAW`t{0}" -f $wins)
 #   (flutter_window.cc OnGetObject) and has a native UIA provider only when
 #   built with FLUTTER_ENGINE_USE_UIA, so the tree is reached through MSAA and
 #   the MSAA-to-UIA proxy. One line: "UIAV<TAB>via=msaa-wake views=<n> sent=<n>".
-WAKE_SCRIPT = r"""
-Add-Type @'
+WAKE_CS = r"""
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -134,7 +135,8 @@ public static class BcWake {
     return new int[] { views, sent };
   }
 }
-'@
+"""
+WAKE_SCRIPT = guest_csharp.preamble(WAKE_CS, "BcWake") + r"""
 $ids = @(Get-Process -Name @NAME@ -ErrorAction SilentlyContinue | ForEach-Object { [uint32]$_.Id })
 $r = [BcWake]::Wake($ids)
 Write-Output ("UIAV`tvia=msaa-wake views={0} sent={1}" -f $r[0], $r[1])
@@ -153,10 +155,7 @@ Write-Output ("UIAV`tvia=msaa-wake views={0} sent={1}" -f $r[0], $r[1])
 # lines are the same UIA1 lines (AutomationId empty); the header line is
 # "UIAM<TAB>views=<n> nodes=<n>". A password (STATE_SYSTEM_PROTECTED or a
 # name matching the password regex) prints only "#<length>", never its text.
-MSAA_SCRIPT = r"""
-try {
-Add-Type -AssemblyName Accessibility
-Add-Type -ReferencedAssemblies 'Accessibility' -TypeDefinition @'
+MSAA_CS = r"""
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -290,7 +289,12 @@ public static class BcMsaa {
     return res.ToArray();
   }
 }
-'@
+"""
+MSAA_SCRIPT = r"""
+try {
+Add-Type -AssemblyName Accessibility
+""" + guest_csharp.preamble(
+    MSAA_CS, "BcMsaa", ("Accessibility",)) + r"""
 $ids = @(Get-Process -Name @NAME@ -ErrorAction SilentlyContinue | ForEach-Object { [uint32]$_.Id })
 [BcMsaa]::Read($ids, @PWNAME@) | ForEach-Object { Write-Output $_ }
 } catch {

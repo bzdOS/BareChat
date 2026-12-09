@@ -73,7 +73,10 @@ def test_generator_same_bytes_as_android(tmp_path):
 def test_guest_csharp_generator_same_bytes_as_python(tmp_path):
     """The script the guest runs, executed by pwsh here (TEMP line dropped)."""
     out = str(tmp_path / "g.bin")
+    import guest_csharp
     script = M.guest_gen_script(out, SMALL, M.LARGE_CHUNK)
+    # the dll cache of the guest is on E:; here it is a folder of the test
+    script = script.replace(guest_csharp.CACHE_DIR, str(tmp_path / "cache"))
     script = "\n".join(script.splitlines()[1:])   # the E: TEMP line is guest-only
     ps = tmp_path / "gen.ps1"
     ps.write_text(script)

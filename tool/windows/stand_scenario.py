@@ -1781,6 +1781,71 @@ class Scenario:
         raise StepFail(f"{label} did not take focus after {FOCUS_TRIES} "
                        f"clicks{tail}")
 
+    LAYOUT_PS = (
+        'Add-Type -Namespace Bc -Name Kb -MemberDefinition \''
+        '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();'
+        '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
+        '[DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint t);\'; '
+        '$p = [uint32]0; $t = [Bc.Kb]::GetWindowThreadProcessId([Bc.Kb]::GetForegroundWindow(), [ref]$p); '
+        '$l = [int]([Bc.Kb]::GetKeyboardLayout($t).ToInt64() -band 0xFFFF); '
+        '"{0:X4} ({1})" -f $l, [System.Globalization.CultureInfo]::GetCultureInfo($l).Name')
+
+    def foreground_layout(self):
+        """The keyboard layout of the guest's foreground window, '0419 (ru-RU)'
+        (user32 GetKeyboardLayout of the foreground window's thread), read in
+        the interactive session; a failed read is reported as such."""
+        try:
+            rc, out = self.ps1(self.LAYOUT_PS)
+        except Exception as exc:  # noqa: BLE001 - evidence only
+            return f"unknown ({type(exc).__name__}: {exc})"
+        out = (out or "").strip().splitlines()
+        return out[-1] if rc == 0 and out else f"unknown (rc={rc})"
+
+    def clear_field(self, label, locate, read=True):
+        """The ONLY place the harness sends Ctrl+A: select all and delete in
+        the focused field, once. Where the field's value is readable
+        (read=True) it must be empty after: otherwise StepFail naming what
+        the field holds and the foreground window's keyboard layout. No other
+        key sequence is tried, no retry (a wrong layout is a product defect to
+        report, not to work around)."""
+        self.gi("key", "Ctrl+A")
+        self.gi("key", "Backspace")
+        time.sleep(FIELD_FOCUS_SETTLE)
+        if not read:
+            return
+        left = self.uia_pick(label, locate)["value"] or ""
+        if left.strip():
+            raise StepFail(f"{label}: select-all had no effect: field holds "
+                           f"'{left.strip()}', foreground layout "
+                           f"{self.foreground_layout()}")
+
+    def replace_field_text(self, label, locate, text, mismatch=None,
+                           click=True, secret=False):
+        """The one replace-the-content step of an input ("" = clear): focus
+        the field (verify_focus; click=False keeps the focus the caller
+        has), select all and delete (clear_field), type text if any, then
+        read the value back over UIA and compare. secret=True: the value is
+        not readable (a password), nothing is read back."""
+        if click:
+            self.verify_focus(label, locate)
+        self.clear_field(label, locate, read=not secret)
+        if not text:
+            return
+        if secret:
+            self.gi("type", "--stdin", stdin=text)
+        else:
+            self.type_a(text)
+        time.sleep(FIELD_FOCUS_SETTLE)
+        if secret:
+            return
+        node = self.uia_pick(label, locate)
+        if node["value"] is None:
+            raise StepFail(f"{label}: UIA missed: no UIA contract: the "
+                           "field has no readable value")
+        if node["value"].strip() != text.strip():
+            raise StepFail(mismatch or f"{label} holds '{node['value'].strip()}', "
+                           f"not the typed text")
+
     def type_and_verify(self, label, locate, text, mismatch, tail="",
                         tries=TYPE_TRIES, click=True, expect=None):
         """The one typing step of an input: focus the field (verify_focus),
@@ -1796,7 +1861,7 @@ class Scenario:
             if click:
                 self.verify_focus(label, locate, tail)
             if attempt:
-                self.gi("key", "Ctrl+A")   # replace what the lost typing left
+                self.clear_field(label, locate)   # replace what the lost typing left
             self.type_a(expect if attempt and expect is not None else text)
             time.sleep(FIELD_FOCUS_SETTLE)
             node = self.uia_pick(label, locate)
@@ -1839,10 +1904,10 @@ class Scenario:
             self.frame_a("01b-out")
             if self.a_start_state(STEP_WAIT) != "form":
                 raise StepFail("could not reach the sign-in form")
-        self.focus_field("server")
-        time.sleep(FIELD_FOCUS_SETTLE)   # keys sent at once are lost
-        self.gi("key", "Ctrl+A")
-        self.type_a(self.cfg["STAND_HOMESERVER"].rstrip("/"))
+        self.replace_field_text(f"{LOGIN_FIELD_NAMES['server']} field",
+                                self.login_node("server"),
+                                self.cfg["STAND_HOMESERVER"].rstrip("/"),
+                                mismatch="homeserver not in field")
         time.sleep(FIELD_FOCUS_SETTLE)
         # a tooltip of the server field stays while the pointer is over it
         self.click(PARK_POINT)

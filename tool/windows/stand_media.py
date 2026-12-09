@@ -1238,9 +1238,10 @@ def guest_gen_script(gpath, size=None, chunk=LARGE_CHUNK):
     """PowerShell for the guest: compile the generator into E: (TEMP), write
     the file at gpath (an E:\\ path), print `SHA256=<hex>`."""
     import guest_agent
+    import guest_csharp
     size = LARGE_SIZE if size is None else size
     return (guest_agent.SESSION1_TEMP_PS + "\n$ErrorActionPreference = 'Stop'\n"
-            "Add-Type -TypeDefinition @'\n" + GUEST_GEN_CS.replace("__SEED__", LARGE_SEED).strip() + "\n'@\n"
+            + guest_csharp.preamble(GUEST_GEN_CS.replace("__SEED__", LARGE_SEED).strip(), "BcLarge") +
             "$sha = [BcLarge]::Run(" + guest_agent.ps_quote(gpath) +
             f", {size}, {chunk})\n"
             "Write-Output \"SHA256=$sha\"\n")

@@ -70,6 +70,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guest_agent as G  # noqa: E402
+import guest_csharp  # noqa: E402
 from guest_decode import decode_guest_bytes  # noqa: E402,F401 (re-export)
 
 NAME = "guest_launch"
@@ -77,6 +78,11 @@ TASK = "bc-guest-launch"
 
 
 # CONTRACT: tag -> "" or "-<tag>" with anything outside [A-Za-z0-9_] removed
+# CONTRACT: launch script text with @CSHARP@ -> the guest_csharp preamble of W_CS
+def with_csharp(launch):
+    return launch.replace("@CSHARP@", guest_csharp.preamble(W_CS, "W"))
+
+
 def log_tag_part(tag):
     clean = "".join(c for c in str(tag or "") if c.isalnum() and c.isascii()
                     or c == "_")
@@ -90,6 +96,21 @@ CLOSE_TIMEOUT = 30
 CAPTURE_TIMEOUT = 60  # seconds the guest screen capture may take before frame_error=timeout
 # Worst case of the evidence probes in LAUNCH (15 + 8 + 8 + 10 s bounds).
 EVIDENCE_BUDGET = 45
+
+W_CS = r"""
+using System;
+using System.Runtime.InteropServices;
+public class W {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
+}
+"""
+
 
 LAUNCH = r"""
 @S1TEMP@
@@ -107,20 +128,12 @@ Remove-Item $rf, (Join-Path $out 'frame.png') -Force -ErrorAction SilentlyContin
 @REP@
 try {
   Add-Type -AssemblyName System.Drawing
-  $wSrc = @'
-using System;
-using System.Runtime.InteropServices;
-public class W {
-  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
-}
-'@
-  Add-Type $wSrc
+  # the C# is compiled once into a hashed dll (guest_csharp); the same block
+  # runs again inside the capture job, which is a runspace of its own
+  $wLoad = {
+@CSHARP@
+  }
+  & $wLoad
   [void][W]::SetProcessDPIAware()
   function Wiggle { foreach ($i in 1..3) { [void][W]::SetCursorPos(200 + $i * 7, 200 + $i * 5); [W]::mouse_event(1, 3, 3, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 150 } }
   Rep ('whoami=' + (whoami))
@@ -227,7 +240,7 @@ public class W {
         $o = Invoke-Bounded {
           param($a)
           Add-Type -AssemblyName System.Drawing
-          Add-Type $a[0]
+          try { Invoke-Expression $a[0] } catch { 'frame_error=' + $_.Exception.Message; return }
           [void][W]::SetProcessDPIAware()
           $L = [int]$a[1]; $T = [int]$a[2]; $w = [int]$a[3]; $ht = [int]$a[4]; $png = $a[5]
           $black = 1
@@ -250,7 +263,7 @@ public class W {
           "frame_size=${w}x${ht}"
           "frame_black=$black"
           'frame_sha256=' + (Get-FileHash $png -Algorithm SHA256).Hash.ToLower()
-        } @CAPTURE_SEC@ @($wSrc, $r.L, $r.T, $w, $ht, $png)
+        } @CAPTURE_SEC@ @($wLoad.ToString(), $r.L, $r.T, $w, $ht, $png)
         # lock state at the moment of capture, so a black frame can be told
         # from an app fault: LogonUI in the user session (credential screen)
         # and LockApp there (the clock lock screen, which has no LogonUI);
@@ -259,7 +272,7 @@ public class W {
         Rep ('locked=' + @(Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object SessionId -eq $mySess).Count)
         Rep ('lockapp=' + @(Get-Process LockApp -ErrorAction SilentlyContinue | Where-Object SessionId -eq $mySess).Count)
         if ($o -eq 'timeout') { Rep 'frame_error=timeout' }
-        else { foreach ($l in ($o -split "`n")) { if ($l -match '^frame_(size|black|sha256)=') { Rep $l } } }
+        else { foreach ($l in ($o -split "`n")) { if ($l -match '^frame_(size|black|sha256|error)=') { Rep $l } } }
       }
     }
     Collect-Evidence $p $true
@@ -561,6 +574,7 @@ def main():
                   .replace("@SEMTRACE@",
                            semantics_trace_lines(args.semantics_trace)
                            .replace("@LOGTAG@", log_tag_part(args.log_tag))))
+        launch = with_csharp(launch)
         G.guest_write(script, b"\xef\xbb\xbf" + launch.encode("utf-8"))
         try:
             rc, text = G.guest_ps(START.replace("@S1TEMPPREP@", G.SESSION1_TEMP_PREP)

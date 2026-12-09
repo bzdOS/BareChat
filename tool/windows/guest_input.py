@@ -56,6 +56,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guest_agent as G  # noqa: E402
+import guest_csharp  # noqa: E402
 import guest_worker as W  # noqa: E402   the run's long-lived guest worker (guest_ps when it is off)
 
 NAME = "guest_input"
@@ -89,14 +90,7 @@ KEYS = {"enter": (0x0D, False), "return": (0x0D, False),
         "end": (0x23, True), "pageup": (0x21, True),
         "pagedown": (0x22, True)}
 
-SCRIPT = r"""
-@S1TEMP@
-$ErrorActionPreference = 'Continue'
-$kind = @KIND@
-$out = @OUT@
-$rf = Join-Path $out 'report.txt'
-@REP@
-$src = @'
+INP_CS = r"""
 using System;
 using System.Runtime.InteropServices;
 public class Inp {
@@ -182,22 +176,26 @@ public class Inp {
     if (l.Count > 0) SendInput((uint)l.Count, l.ToArray(), Size());
   }
 }
-'@
+"""
+
+
+SCRIPT = r"""
+@S1TEMP@
+$ErrorActionPreference = 'Continue'
+$kind = @KIND@
+$out = @OUT@
+$rf = Join-Path $out 'report.txt'
+@REP@
 try {
-  # Add-Type runs inside the try: a compile failure (locked temp file, scan)
-  # is reported by its own message, retried once, never lost
-  if (-not ('Inp' -as [type])) {
-    try { Add-Type -TypeDefinition $src -ErrorAction Stop }
-    catch {
-      Rep ('ADDTYPE: ' + ([string]$_.Exception.Message -replace '\s+', ' ').Substring(0, [Math]::Min(300, ([string]$_.Exception.Message -replace '\s+', ' ').Length)))
-      Start-Sleep -Seconds 1
-      if (-not ('Inp' -as [type])) {
-        try { Add-Type -TypeDefinition $src -ErrorAction Stop }
-        catch {
-          Rep ('ADDTYPE: ' + ([string]$_.Exception.Message -replace '\s+', ' ').Substring(0, [Math]::Min(300, ([string]$_.Exception.Message -replace '\s+', ' ').Length)))
-        }
-      }
-    }
+  # ONE helper (guest_csharp) compiles the C# once into a hashed dll and
+  # loads it by path; a failure is reported by its own message and stops
+  # this run, there is no inline compile to fall back to
+  try {
+@CSHARP@
+  } catch {
+    $m = [string]$_.Exception.Message -replace '\s+', ' '
+    Rep ('ADDTYPE: ' + $m.Substring(0, [Math]::Min(300, $m.Length)))
+    throw
   }
   [void][Inp]::SetProcessDPIAware()
   Rep ('session=' + (Get-Process -Id $PID).SessionId)
@@ -461,7 +459,8 @@ def build_script(kind, x=0, y=0, keys=None, text="", path="", right=False,
     return (SCRIPT.replace("@S1TEMP@", G.SESSION1_TEMP_PS)
             .replace("@REP@", G.REP_PS).replace("@USERSESSIONREP@", G.USER_SESSION_REP_PS)
             .replace("@KIND@", G.ps_quote(kind))
-            .replace("@BODY@", body).replace("@FINALLY@", fin))
+            .replace("@BODY@", body).replace("@FINALLY@", fin)
+            .replace("@CSHARP@", guest_csharp.preamble(INP_CS, "Inp")))
 
 
 # CONTRACT: pid -> per-run scheduled task name (concurrent runs do not collide)
