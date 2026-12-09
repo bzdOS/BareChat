@@ -446,6 +446,107 @@ mod abort_pending_send_tests {
         teardown(addr, store, server).await;
     }
 
+    /// (i) The user deletes a message whose PUT is in flight and the answer is
+    /// lost (the server may or may not have stored it). The queue goes back
+    /// to sending once the link is back. Whatever then happens must end with
+    /// the message gone for everybody: either it never reaches the server, or
+    /// it does and a redaction follows it. Never "stored and not redacted".
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn deleted_in_flight_send_with_lost_answer_never_ends_stored_and_unredacted() {
+        init_logging();
+        let (addr, store, server, puts, ctl) = setup_ctl("i").await;
+        let st = store.clone();
+        let ctl2 = ctl.clone();
+        let (out, pending, rows, puts_n) = tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                let room = send_in_flight(&c, &st, "txn-abort-i", &puts, &ctl2).await;
+                let rid = RoomId::parse(ROOM).unwrap();
+                let out = abort_pending_send_and_forget(&c, Some(&st), &rid, "txn-abort-i").await.expect("abort");
+                ctl2.send_status.store(0, std::sync::atomic::Ordering::SeqCst);
+                ctl2.release.notify_waiters();
+                ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(1000)).await;
+                // The link is back.
+                ctl2.send_status.store(200, std::sync::atomic::Ordering::SeqCst);
+                room.send_queue().set_enabled(true);
+                tokio::time::sleep(Duration::from_millis(4000)).await;
+                let pending = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
+                let n = puts.lock().unwrap().len();
+                (out, pending, outbox_count(&st).unwrap(), n)
+            })
+        }).await.unwrap();
+        let reds = ctl.redacts.lock().unwrap().clone();
+        eprintln!("ABORT_I outcome={out:?} puts={puts_n} redacts={reds:?} pending={pending:?} rows={rows}");
+        assert!(puts_n <= 1 || !reds.is_empty(), "the message was stored and never redacted (puts={puts_n}, redacts={reds:?})");
+        assert!(pending.is_empty(), "echo still pending: {pending:?}");
+        assert_eq!(rows, 0, "outbox row survived");
+        teardown(addr, store, server).await;
+    }
+
+    /// (j) The app's own path, FFI only: `barechat_send_message_start` sends a
+    /// text, its PUT is held at the server, the user deletes it with
+    /// `barechat_abort_pending_send` (the txn read from `barechat_get_pending_sends`),
+    /// the server then answers. The room must end without the message: the
+    /// event never stored, or stored AND redacted; the pending list is empty
+    /// and the outbox row is gone. A confirmed answer to the send job is
+    /// redacted by the caller like the chat does (`barechat_redact`), which
+    /// must not leave a second, unredacted copy either.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn app_delete_of_a_text_whose_put_is_held_leaves_nothing_visible() {
+        init_logging();
+        let (addr, store, server, puts, ctl) = setup_ctl("j").await;
+        let st = store.clone();
+        let ctl2 = ctl.clone();
+        let (outcome, job, pending_after, rows, puts_n) = tokio::task::spawn_blocking(move || {
+            let h = addr as *mut BareChatClient;
+            let room = CString::new(ROOM).unwrap();
+            let call = |p: *mut std::os::raw::c_char| {
+                let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().to_string();
+                barechat_free_string(p);
+                s
+            };
+            ctl2.hold.store(true, std::sync::atomic::Ordering::SeqCst);
+            let op = CString::new("send:j").unwrap();
+            let j = CString::new(r#"{"msgtype":"m.text","body":"delete-me"}"#).unwrap();
+            assert_eq!(barechat_send_message_start(h, room.as_ptr(), j.as_ptr(), op.as_ptr()), 0);
+            for _ in 0..100 {
+                if !puts.lock().unwrap().is_empty() { break; }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            assert_eq!(puts.lock().unwrap().len(), 1, "precondition: the PUT is in flight");
+            let pend: serde_json::Value = serde_json::from_str(&call(barechat_get_pending_sends(h, room.as_ptr()))).unwrap();
+            let txn = pend[0]["transaction_id"].as_str().expect("pending entry").to_string();
+            let txn_c = CString::new(txn).unwrap();
+            let outcome = call(barechat_abort_pending_send(h, room.as_ptr(), txn_c.as_ptr()));
+            ctl2.release.notify_waiters();
+            ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
+            // The send job's own end.
+            let mut job = String::new();
+            for _ in 0..400 {
+                let a = call(barechat_job_poll(h, op.as_ptr()));
+                if a != "{}" && !a.is_empty() { job = a; break; }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            // The chat redacts the confirmed event when the job returned one.
+            if let Some(eid) = serde_json::from_str::<serde_json::Value>(&job).ok().and_then(|v| v["event_id"].as_str().map(str::to_owned)) {
+                let eid = CString::new(eid).unwrap();
+                let none = CString::new("").unwrap();
+                let rop = CString::new("redact:j").unwrap();
+                barechat_redact_start(h, room.as_ptr(), eid.as_ptr(), none.as_ptr(), rop.as_ptr());
+            }
+            std::thread::sleep(Duration::from_millis(3000));
+            let pending_after = call(barechat_get_pending_sends(h, room.as_ptr()));
+            (outcome, job, pending_after, outbox_count(&st).unwrap(), puts.lock().unwrap().len())
+        }).await.unwrap();
+        let reds = ctl.redacts.lock().unwrap().clone();
+        eprintln!("ABORT_J outcome={outcome} job={job} puts={puts_n} redacts={reds:?} pending={pending_after} rows={rows}");
+        assert!(puts_n == 0 || !reds.is_empty(), "stored and never redacted: puts={puts_n}");
+        assert_eq!(pending_after, "[]", "an echo is still listed");
+        assert_eq!(rows, 0, "outbox row survived");
+        teardown(addr, store, server).await;
+    }
+
     /// The FFI export: aborts a queued message and removes its sqlite outbox
     /// row, so the outbox flush that runs on the next sync tick does not
     /// enqueue it again. Without the row delete the flush re-sends it (the

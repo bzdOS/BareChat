@@ -348,7 +348,12 @@ mod send_queue_resume_tests {
     /// it is up, the server is stopped (refused), a text and a file are
     /// queued, the server returns. Both must reach the room within 60 s
     /// (the scenario's window) with no action but the sync loop's own.
-    async fn run(encrypted: bool) {
+    async fn run(encrypted: bool) { run_with_ui(encrypted, None).await; }
+
+    /// `ui_poll_ms`: the UI takes finished sync rounds (barechat_sync_poll, the
+    /// call the Flutter app uses) every that many ms for the whole test, outage
+    /// included; None = nobody takes rounds (the loop waits its 5 s slot limit).
+    async fn run_with_ui(encrypted: bool, ui_poll_ms: Option<u64>) {
         init_logging();
         let hs = Arc::new(Hs::default());
         hs.hold_ms.store(30_000, Ordering::SeqCst);
@@ -356,6 +361,19 @@ mod send_queue_resume_tests {
         if encrypted { give_peer_a_device(&hs).await; }
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
+        let ui_stop = Arc::new(AtomicBool::new(false));
+        if let Some(ms) = ui_poll_ms {
+            let stop = ui_stop.clone();
+            tokio::spawn(async move {
+                while !stop.load(Ordering::SeqCst) {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        let p = barechat_sync_poll(h as *mut BareChatClient);
+                        barechat_free_string(p);
+                    }).await;
+                    tokio::time::sleep(Duration::from_millis(ms)).await;
+                }
+            });
+        }
         assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await, "the loop must sync twice while the server is up");
         // control: online media send reaches the room
         let big = vec![7u8; 200_000];
@@ -383,6 +401,7 @@ mod send_queue_resume_tests {
             for (m, p, _) in hs.log.lock().unwrap().iter() { eprintln!("[req] {m} {p}"); }
             eprintln!("[poll] text={} file={}", poll(h, "t_off"), poll(h, "m_off"));
         }
+        ui_stop.store(true, Ordering::SeqCst);
         destroy(h).await;
         srv.stop();
         assert!(ok_text, "first queued item never reached the room within {RESUME_BOUND_S} s of the server returning (waited {took:?})");
@@ -397,6 +416,26 @@ mod send_queue_resume_tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn text_and_file_queued_while_refused_reach_the_room_encrypted_room() {
         run(true).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn queued_items_reach_the_room_while_the_ui_takes_rounds_plain_room() {
+        run_with_ui(false, Some(100)).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn queued_items_reach_the_room_while_the_ui_takes_rounds_encrypted_room() {
+        run_with_ui(true, Some(100)).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn queued_items_reach_the_room_while_the_ui_takes_rounds_slowly_encrypted_room() {
+        run_with_ui(true, Some(3000)).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn queued_items_reach_the_room_while_the_ui_takes_rounds_slowly_plain_room() {
+        run_with_ui(false, Some(3000)).await;
     }
 
     /// A room joined in the very round that also starts the queue resume (an
