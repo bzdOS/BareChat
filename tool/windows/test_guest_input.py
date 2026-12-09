@@ -804,6 +804,9 @@ def _run_pwsh_report(script, tmp_path):
     out = tmp_path / "out"
     out.mkdir()
     ps = tmp_path / "s.ps1"
+    import guest_csharp
+    # the dll cache of the guest is on E:; here it is a folder of the test
+    script = script.replace(guest_csharp.CACHE_DIR, str(tmp_path / "cache"))
     ps.write_text(script.replace("@OUT@", I.G.ps_quote(str(out))),
                   encoding="utf-8-sig")
     subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-File", str(ps)],
@@ -812,13 +815,13 @@ def _run_pwsh_report(script, tmp_path):
 
 
 def test_broken_csharp_is_reported_by_addtype_not_lost(tmp_path):
-    # real PowerShell: the C# source cannot compile, so Add-Type fails; the
-    # report must carry ADDTYPE (twice: one retry), not only a bare
-    # type-not-found
+    # real PowerShell: the C# source cannot compile, so the helper fails; the
+    # report must carry ADDTYPE (once: no retry, no inline fallback) with the
+    # BCCS reason, not only a bare type-not-found
     s = I.build_script("click", x=1, y=2).replace("public class Inp",
                                                   "public clas Inp")
     rep = _run_pwsh_report(s, tmp_path)
-    assert rep.count("ADDTYPE: ") == 2, rep
+    assert rep.count("ADDTYPE: ") == 1 and "ADDTYPE: BCCS Inp:" in rep, rep
     assert "EXCEPTION" in rep and rep.rstrip().endswith("END")
     ok, text = I.judge("click", I.parse(rep), 0)
     assert not ok and "Add-Type failed" in text

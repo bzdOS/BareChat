@@ -44,6 +44,9 @@ class FakeUia:
         self.replace_next = False
         self.drop_typing = 0     # swallow this many typings (lost keys)
         self.drop_clicks = 0     # swallow this many clicks (no focus move)
+        self.ctrl_a_noop = False  # Ctrl+A selects nothing (the RU-layout defect)
+        self.layout = "0419 (ru-RU)"   # what the foreground-layout read answers
+        self.ctrl_a_stacks = []  # per Ctrl+A: names of the calling functions
 
     def add(self, id="", name="", box=(0, 0, 10, 10), type="Text",
             focus=False, value=None, secret=None, off=False, msaa=False):
@@ -71,6 +74,8 @@ class FakeUia:
         return out
 
     def ps1(self, script):
+        if "GetKeyboardLayout" in script:   # the foreground keyboard layout read
+            return 0, self.layout + "\n"
         if "BcWake" in script:       # the MSAA wake query: always answered
             self.wakes = getattr(self, "wakes", 0) + 1
             return 0, "UIAV\tvia=msaa-wake views=1 sent=2\n"
@@ -96,7 +101,18 @@ class FakeUia:
             for n in hit:
                 n["focus"] = True
         elif args[0] == "key" and args[1] == "Ctrl+A":
-            self.replace_next = True
+            import sys
+            f, names = sys._getframe(1), []
+            while f is not None:
+                names.append(f.f_code.co_name)
+                f = f.f_back
+            self.ctrl_a_stacks.append(names)
+            self.replace_next = not self.ctrl_a_noop
+        elif args[0] == "key" and args[1] == "Backspace":
+            for n in self.nodes:
+                if n["focus"] and n["secret"] is None and n["value"]:
+                    n["value"] = "" if self.replace_next else n["value"][:-1]
+            self.replace_next = False
         elif args[0] == "type":
             if self.drop_typing > 0:
                 self.drop_typing -= 1

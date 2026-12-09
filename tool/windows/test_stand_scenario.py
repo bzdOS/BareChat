@@ -1653,7 +1653,9 @@ def test_a_homeserver_not_in_its_field_fails_before_the_username(
     with pytest.raises(S.StepFail, match="homeserver not in field"):
         sc.login()
     assert _secret_sent(calls) == []
-    assert ("type", "bc_win_wa123456") in [c[0] for c in calls]  # typed first
+    # the typed server text is read back at once (replace_field_text): the form stops there,
+    # the username is never typed
+    assert ("type", "bc_win_wa123456") not in [c[0] for c in calls]
     assert not _enter_pressed(calls)
 
 

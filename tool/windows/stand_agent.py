@@ -556,13 +556,9 @@ def open_settings(sc, step, tag):
 def type_secret(sc, step, label, rx, text):
     """Focus the field through UIA, replace its content with text typed on stdin."""
     try:
-        sc.verify_focus(label, pick(rx, edit=True))
+        sc.replace_field_text(label, pick(rx, edit=True), text, secret=True)
     except Exception as exc:
         raise _fail(f"{label}: {exc}") from None
-    time.sleep(0.5)
-    sc.gi("key", "Ctrl+A")
-    sc.gi("type", "--stdin", stdin=text)
-    time.sleep(0.5)
 
 
 def open_chat(sc, step, frame):
@@ -639,13 +635,10 @@ def agent_setup(sc, run):
     wait(sc, "agent-setup-row", step, lambda n: has(n, BASE_FIELD) and has(n, KEY_FIELD),
          "the Custom row did not open its base and key fields", 10)
     try:
-        sc.verify_focus("custom base field", pick(BASE_FIELD, edit=True))
+        sc.replace_field_text("custom base field", pick(BASE_FIELD, edit=True), run.base,
+                              "the base URL typed into the Custom row is not in the field")
     except Exception as exc:
         raise _fail(f"custom base field: {exc}") from None
-    sc.gi("key", "Ctrl+A")
-    sc.type_and_verify("custom base field", pick(BASE_FIELD, edit=True), run.base,
-                       "the base URL typed into the Custom row is not in the field",
-                       click=False, expect=run.base)
     sc.gi("key", "Enter")
     time.sleep(1)
     type_secret(sc, step, "API key field", KEY_FIELD, run.key)
@@ -837,10 +830,7 @@ def agent_search(sc, run):
     pick = _pick_by_id(ID_SEARCH_FIELD)
 
     def clear_keys():                      # the platform's primitive: focus the field, select all, delete
-        sc.verify_focus("room search field", pick)
-        sc.gi("key", "Ctrl+A")
-        sc.gi("key", "Backspace")
-        time.sleep(1)
+        sc.replace_field_text("room search field", pick, "")
 
     def field_text():                      # semantics read: the field's value from a fresh UIA read
         return sc.uia_pick("room search field", pick)["value"] or ""

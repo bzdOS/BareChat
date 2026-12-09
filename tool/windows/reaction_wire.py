@@ -45,12 +45,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "tool", "scenario"))
+import guest_csharp  # noqa: E402
 USER_PREFIX = "bc_win_"
 GUEST_DIR = "E:\\bc-p1171"
 
-GUEST_SCRIPT = r"""
-$ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
+BC_CS = r"""
 using System; using System.Runtime.InteropServices; using System.Text;
 public static class BC {
   [DllImport("kernel32.dll", SetLastError=true)] public static extern bool SetDllDirectory(string d);
@@ -66,7 +65,10 @@ public static class BC {
   public static byte[] B(string s) { if (s == null) return null; var b = Encoding.UTF8.GetBytes(s); var o = new byte[b.Length + 1]; Array.Copy(b, o, b.Length); return o; }
   public static string S(IntPtr p) { if (p == IntPtr.Zero) return ""; int n = 0; while (Marshal.ReadByte(p, n) != 0) n++; var b = new byte[n]; Marshal.Copy(p, b, 0, n); return Encoding.UTF8.GetString(b); }
 }
-'@
+"""
+
+GUEST_SCRIPT = ("$ErrorActionPreference = 'Stop'\n"
+                + guest_csharp.preamble(BC_CS, "BC") + r"""
 [BC]::SetDllDirectory((Split-Path -Parent @DLL@)) | Out-Null
 $h = [BC]::barechat_init([BC]::B(@DB@), $null)
 if ($h -eq [IntPtr]::Zero) { 'STAGE init FAIL'; exit 1 }
@@ -93,7 +95,7 @@ if ($rc -ne 0) { 'STAGE reaction FAIL ' + ([BC]::S([BC]::barechat_last_error($h)
 'STAGE reaction OK'
 [BC]::barechat_destroy($h)
 exit 0
-"""
+""")
 
 
 def fail(msg):

@@ -39,13 +39,12 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "tool", "scenario"))
 import reaction_wire as RW  # noqa: E402
 import guest_agent as G  # noqa: E402
+import guest_csharp  # noqa: E402
 import guest_retention as GR  # noqa: E402
 
 GUEST_DIR = "E:\\bc-prevexit"
 
-PINVOKE = r"""
-$ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
+PINVOKE_CS = r"""
 using System; using System.Runtime.InteropServices; using System.Text;
 public static class BC {
   [DllImport("kernel32.dll", SetLastError=true)] public static extern bool SetDllDirectory(string d);
@@ -62,9 +61,12 @@ public static class BC {
   public static byte[] B(string s) { if (s == null) return null; var b = Encoding.UTF8.GetBytes(s); var o = new byte[b.Length + 1]; Array.Copy(b, o, b.Length); return o; }
   public static string S(IntPtr p) { if (p == IntPtr.Zero) return ""; int n = 0; while (Marshal.ReadByte(p, n) != 0) n++; var b = new byte[n]; Marshal.Copy(p, b, 0, n); return Encoding.UTF8.GetString(b); }
 }
-'@
-[BC]::SetDllDirectory((Split-Path -Parent @DLL@)) | Out-Null
 """
+
+PINVOKE = ("$ErrorActionPreference = 'Stop'\n"
+           + guest_csharp.preamble(PINVOKE_CS, "BC") + r"""
+[BC]::SetDllDirectory((Split-Path -Parent @DLL@)) | Out-Null
+""")
 
 WRITER = PINVOKE + r"""
 $h = [BC]::barechat_init([BC]::B(@DB@), $null)

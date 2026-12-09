@@ -767,7 +767,7 @@ def test_search_clear_that_does_not_clear_fails_naming_the_field(tmp_path, monke
     sc.gi = gi
     res = _run_agent_steps(sc)
     assert not res[0] and res[2] == "agent_search", res
-    assert "still holds" in res[3] and "after the clear" in res[3], res[3]
+    assert "select-all had no effect: field holds" in res[3] and "foreground layout 0419" in res[3], res[3]
 
 
 def test_search_clear_focuses_the_field_before_the_keys(tmp_path, monkeypatch):
