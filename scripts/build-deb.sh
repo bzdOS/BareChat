@@ -19,10 +19,11 @@
 # the executable's real (symlink-resolved) path, so invoking BareChat via
 # the /usr/bin symlink still finds ../lib next to the real binary.
 #
-# Depends: is computed for real via dpkg-shlibdeps against the actual
-# installed binary's ELF NEEDED entries, not hand-guessed package names
-# (which drift across Ubuntu/Debian releases — e.g. libssl1.1 vs libssl3,
-# libjsoncpp1 vs libjsoncpp25).
+# Depends: and Recommends: come from the one schema (linux/packaging/packages.yaml
+# `requires` deb column and `dlopen` section) through the generated deb.env, NOT
+# from dpkg-shlibdeps on the build host: a t64-era host writes ...t64 names
+# that Debian 12 / Ubuntu 22.04 cannot install. The old names are satisfied by
+# the t64 packages' Provides on later releases.
 set -euo pipefail
 
 if [ "$#" -ne 4 ]; then
@@ -113,7 +114,6 @@ trap 'rm -rf "$WORK"' EXIT
 
 PKGROOT="$WORK/pkgroot"
 INSTALL_DIR="$PKGROOT$DEB_INSTALL_DIR"
-INSTALL_REL="${DEB_INSTALL_DIR#/}"
 install -d "$INSTALL_DIR" "$PKGROOT$(dirname "$DEB_BIN_SYMLINK")" "$PKGROOT/DEBIAN"
 
 cp -r "$BUNDLE_DIR"/. "$INSTALL_DIR/"
@@ -122,56 +122,8 @@ ln -s "$DEB_BIN_TARGET" "$PKGROOT$DEB_BIN_SYMLINK"
 install -Dm644 "$REPO_ROOT/$DEB_DESKTOP_SRC" "$PKGROOT$DEB_DESKTOP_DEST"
 install -Dm644 "$REPO_ROOT/$DEB_ICON_SRC" "$PKGROOT$DEB_ICON_DEST"
 
-# `dpkg-shlibdeps` refuses to run at all without a debian/control it can
-# read a package name from (verified: `dpkg-shlibdeps: error: cannot read
-# debian/control` without one) — write a throwaway one, used only for that
-# sanity check, then remove the whole debian/ directory again before
-# building so it never ends up shipped inside the package itself.
-DEPENDS=""
-if command -v dpkg-shlibdeps >/dev/null 2>&1; then
-  install -d "$PKGROOT/debian"
-  {
-    echo "Source: ${DEB_NAME}"
-    echo "Priority: optional"
-    echo "Maintainer: ${DEB_MAINTAINER}"
-    echo
-    echo "Package: ${DEB_NAME}"
-    echo "Architecture: ${DEB_ARCH}"
-    echo "Description: ${DEB_SUMMARY}"
-  } > "$PKGROOT/debian/control"
-  # The many "$ORIGIN ... could not be identified"/"cannot find library
-  # lib*_plugin.so" warnings below are expected and harmless: those are
-  # BareChat's own bundled Flutter plugin libraries (private, loaded via
-  # RPATH, not owned by any distro package), not missing system
-  # dependencies — dpkg-shlibdeps still correctly resolves every *system*
-  # library (GTK, cairo, pango, glib, atk, ...) into shlibs:Depends below.
-  # Inspect the main binary AND every ELF shared object under lib/: the
-  # Flutter plugins (audioplayers -> libgstapp/libgstreamer, secure storage ->
-  # libsecret, ...) carry system dependencies the main binary does not name,
-  # and a package without them installs fine but dies at start-up with
-  # "error while loading shared libraries". `-l` points at the bundled lib/
-  # so libraries shipped inside the package itself (libflutter_linux_gtk.so,
-  # libonnxruntime.so, ...) are not turned into package requirements.
-  #
-  # libdartjni.so is deliberately NOT passed: it NEEDs libjvm.so (a JRE) and
-  # would add a JRE to Depends. It belongs to the transitive package:jni, and
-  # no BareChat Dart code imports package:jni, so nothing dlopens it at run
-  # time. It stays in the package (removing it needs proof nothing loads it);
-  # it is only left out of the dependency scan.
-  SHLIBS_ARGS=(-e "$INSTALL_REL/barechat")
-  while IFS= read -r so; do
-    case "$so" in
-      */libdartjni.so) continue ;;
-    esac
-    if head -c 4 "$so" 2>/dev/null | grep -q 'ELF'; then
-      SHLIBS_ARGS+=(-e "${so#"$PKGROOT"/}")
-    fi
-  done < <(find "$INSTALL_DIR/lib" -type f -name '*.so*' 2>/dev/null | sort)
-  SHLIBS_OUT="$(cd "$PKGROOT" && dpkg-shlibdeps -O --ignore-missing-info \
-    -l"$INSTALL_REL/lib" "${SHLIBS_ARGS[@]}" 2>/dev/null || true)"
-  DEPENDS="$(printf '%s\n' "$SHLIBS_OUT" | sed -n 's/^shlibs:Depends=//p')"
-  rm -rf "$PKGROOT/debian"
-fi
+# Refuse to package a bundle that dlopen()s a library the schema does not know.
+python3 "$REPO_ROOT/scripts/check_bundle_dlopen.py" "$BUNDLE_DIR"
 
 {
   echo "Package: ${DEB_NAME}"
@@ -179,8 +131,9 @@ fi
   echo "Section: net"
   echo "Priority: optional"
   echo "Architecture: ${DEB_ARCH}"
-  if [ -n "$DEPENDS" ]; then
-    echo "Depends: ${DEPENDS}"
+  echo "Depends: ${DEB_DEPENDS}"
+  if [ -n "$DEB_RECOMMENDS" ]; then
+    echo "Recommends: ${DEB_RECOMMENDS}"
   fi
   echo "Maintainer: ${DEB_MAINTAINER}"
   echo "Homepage: ${DEB_HOMEPAGE}"

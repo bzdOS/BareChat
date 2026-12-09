@@ -26,9 +26,21 @@ GONE_EN = "You\n(redacted)\nMessage removed\nEncrypted\nSent 17 Nov, 15:27"
 PEER = "peer-enc 1\nЗашифровано\nПолучено 17 нояб., 15:22"
 
 
+def rid(sem_id):
+    return "im.barechat:id/" + sem_id
+
+
+# A frame entry is a desc, or a (desc, semantics id) tuple that also carries a resource-id.
+MENU = ("Удалить", lib.DELETE_MENU_ID)
+CONFIRM = ("Удалить", lib.DELETE_CONFIRM_ID)
+
+
 def dump(*descs):
-    rows = ['<node class="android.widget.Button" text="" content-desc=%s bounds="[0,%d][400,%d]"/>'
-            % (quoteattr(d), 100 + i * 100, 190 + i * 100) for i, d in enumerate(descs)]
+    rows = []
+    for i, d in enumerate(descs):
+        d, sid = d if isinstance(d, tuple) else (d, "")
+        rows.append('<node class="android.widget.Button" text="" content-desc=%s resource-id=%s bounds="[0,%d][400,%d]"/>'
+                    % (quoteattr(d), quoteattr(rid(sid) if sid else ""), 100 + i * 100, 190 + i * 100))
     return lib.parse_dump("<hierarchy>" + "".join(rows) + "</hierarchy>")
 
 
@@ -68,9 +80,8 @@ class DeleteState(unittest.TestCase):
     def test_arb_strings_both_locales(self):
         self.assertIn("Сообщение удалено", MARKERS)
         self.assertIn("Message removed", MARKERS)
-        acts = lib.arb_strings(lib.DELETE_ACTION_KEYS)
-        self.assertIn("Delete", acts)
-        self.assertIn("Удалить", acts)
+        self.assertEqual(lib.DELETE_MENU_ID, "chat.chat-menu-delete")
+        self.assertEqual(lib.DELETE_CONFIRM_ID, "chat.chat-delete-confirm")
 
 
 class PeerSide(unittest.TestCase):
@@ -139,32 +150,38 @@ if __name__ == "__main__":
     unittest.main()
 
 
-# The live run of 30.11 tapped "Удалить у меня" (local hide) instead of "Удалить": a substring
-# needle hits the first node in document order. The menu button must be the delete-for-everyone one.
+# Live run of 08.12: a text needle ("delete" from the en arb) hit the message bubble "delete-me ..."
+# first in document order. The delete targets are picked by Semantics id, never by text.
 class MenuNeedle(unittest.TestCase):
-    ACTS = lib.arb_strings(lib.DELETE_ACTION_KEYS)
-    HIDE = lib.arb_strings(lib.HIDE_FOR_ME_KEYS)
-
-    def pick(self, *descs):
-        n = lib.delete_button(dump(*descs), self.ACTS, self.HIDE)
+    def pick(self, sem_id, *descs):
+        n = lib.node_by_id(dump(*descs), sem_id)
         return n["desc"] if n else None
 
-    def test_delete_for_me_first_is_skipped_ru(self):
-        self.assertEqual(self.pick("Удалить у меня", "Удалить"), "Удалить")
+    def test_menu_found_by_id_not_for_me(self):
+        self.assertEqual(self.pick(lib.DELETE_MENU_ID, "Удалить у меня", "Ответить", MENU), "Удалить")
 
-    def test_delete_for_me_first_is_skipped_en(self):
-        self.assertEqual(self.pick("Delete for me", "Delete"), "Delete")
+    def test_for_me_without_id_is_never_picked(self):
+        self.assertIsNone(self.pick(lib.DELETE_MENU_ID, "Ответить", "Удалить у меня", "Delete for me", "Удалить"))
 
-    def test_only_delete_for_me_is_none(self):
-        self.assertIsNone(self.pick("Ответить", "Удалить у меня"))
-
-    def test_delete_first_is_taken(self):
-        self.assertEqual(self.pick("Удалить", "Удалить у меня"), "Удалить")
-
-    def test_confirm_skips_hide_for_me_dialog_button(self):
-        n = lib.delete_button(dump("Отмена", "Удалить у меня", "Удалить"),
-                              lib.arb_strings(lib.DELETE_CONFIRM_KEYS), self.HIDE)
+    def test_confirm_found_by_id(self):
+        n = lib.node_by_id(dump("Отмена", "Удалить у меня", CONFIRM), lib.DELETE_CONFIRM_ID)
         self.assertEqual(n["desc"], "Удалить")
+        self.assertIsNone(lib.node_by_id(dump("Отмена", CONFIRM), lib.DELETE_MENU_ID))
+
+    def test_regression_bubble_with_delete_word_is_not_picked(self):
+        bubble = "delete-me 120000\nЗашифровано\nОтправлено 17 нояб., 15:21"
+        ns = dump(bubble, "Ответить", MENU)
+        self.assertEqual(lib.node_by_id(ns, lib.DELETE_MENU_ID)["desc"], "Удалить")
+        self.assertIsNone(lib.node_by_id(dump(bubble), lib.DELETE_MENU_ID))
+
+    def test_real_dump_has_no_menu_and_bubble_not_returned(self):
+        path = ("/var/lib/barechat-autobuild/run-ded717ea4682/scn/run-release-20261208T223239Z-1366932/"
+                "38-delete-first-poll.xml")
+        if not os.path.exists(path):
+            self.skipTest("real dump absent")
+        ns = lib.parse_dump(open(path, encoding="utf-8").read())
+        self.assertIsNone(lib.node_by_id(ns, lib.DELETE_MENU_ID))
+        self.assertIsNone(lib.node_by_id(ns, lib.DELETE_CONFIRM_ID))
 
 
 # Live run 25/28: the delete action sits below the fold of the message menu, so a lookup in one
@@ -182,7 +199,7 @@ class FakeDev:
     def nodes(self):
         frames = self.stages[self.stage]
         descs = frames[min(self.frame, len(frames) - 1)]
-        self.last_xml = "<xml>" + "|".join(descs) + "</xml>"
+        self.last_xml = "<xml>" + "|".join(d[0] if isinstance(d, tuple) else d for d in descs) + "</xml>"
         return dump(*descs)
 
     def save_xml(self, label, xml):
@@ -240,8 +257,8 @@ class SwipeToDelete(unittest.TestCase):
 
     def test_action_below_fold_found_after_swipe_and_for_me_not_picked(self):
         dev, res = self.run_step([
-            [["Ответить", "Копировать"], ["Ответить", "Удалить у меня", "Удалить"]],
-            [["Отмена"], ["Удалить"]],
+            [["Ответить", "Копировать"], ["Ответить", "Удалить у меня", MENU]],
+            [["Отмена"], [CONFIRM]],
             [[GONE_RU]],
         ])
         self.assertEqual(dev.taps, ["Удалить", "Удалить"])
@@ -250,17 +267,34 @@ class SwipeToDelete(unittest.TestCase):
 
     def test_confirm_below_fold_found_after_swipe(self):
         dev, res = self.run_step([
-            [["Удалить"]],
-            [["Отмена", "Подробнее"], ["Отмена", "Удалить у меня", "Удалить"]],
+            [[MENU]],
+            [["Отмена", "Подробнее"], ["Отмена", "Удалить у меня", CONFIRM]],
             [[GONE_RU]],
         ])
         self.assertEqual(dev.taps, ["Удалить", "Удалить"])
         self.assertNotIn("Удалить у меня", dev.taps)
 
+    def test_step_regression_bubble_not_tapped_menu_by_id(self):
+        bubble = "delete-me 120000\nЗашифровано"
+        dev, res = self.run_step([
+            [[bubble, "Ответить", MENU]],
+            [[bubble, CONFIRM]],
+            [[GONE_RU]],
+        ])
+        self.assertEqual(dev.taps, ["Удалить", "Удалить"])
+        self.assertFalse(any(t.startswith("delete-me") for t in dev.taps))
+
+    def test_step_only_bubble_no_tap_fails_no_delete_action(self):
+        bubble = "delete-me 120000\nЗашифровано"
+        dev, res = self.run_step([[[bubble]]])
+        self.assertEqual(dev.taps, [])
+        self.assertFalse(res[0])
+        self.assertIn("no delete action in the message menu", res[2])
+
     def test_failed_delete_saves_menu_and_first_poll_dumps(self):
         dev, res = self.run_step([
-            [["MENU-FRAME", "Удалить"]],
-            [["Удалить"]],
+            [["MENU-FRAME", MENU]],
+            [[CONFIRM]],
             [["POLL-ONE"], ["POLL-TWO"]],
         ])
         self.assertFalse(res[0])
@@ -277,8 +311,8 @@ class SwipeToDelete(unittest.TestCase):
 
     def test_passing_delete_saves_no_extra_dumps(self):
         dev, res = self.run_step([
-            [["MENU-FRAME", "Удалить"]],
-            [["Удалить"]],
+            [["MENU-FRAME", MENU]],
+            [[CONFIRM]],
             [[GONE_RU]],
         ], peer=lambda *a, c=iter(range(1, 99)): (True, "peer redacted ok room=enc redacted_from_sender=%d" % next(c)))
         self.assertTrue(res[0], res)
@@ -408,7 +442,7 @@ class BlindDeleteStep(unittest.TestCase):
 
     class Dev(FakeDev):
         def __init__(self, scripts, clock):
-            FakeDev.__init__(self, [[["Удалить"]], [["Удалить"]], [[GONE_RU]]])
+            FakeDev.__init__(self, [[[MENU]], [[CONFIRM]], [[GONE_RU]]])
             self.scripts, self.clock, self.cur, self.dump_failures = list(scripts), clock, [], []
             self.composed = []
 

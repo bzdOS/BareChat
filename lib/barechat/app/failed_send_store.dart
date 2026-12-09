@@ -4,8 +4,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/app/secure_storage.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// One text message whose send was given up on (a non-recoverable error that
@@ -66,7 +66,7 @@ class FailedSend {
 class FailedSendStore {
   const FailedSendStore._();
 
-  static const _storage = FlutterSecureStorage();
+  static final _storage = openSecureStorage();
   static const _prefix = 'failed_sends_v1|';
 
   /// Tests point the fallback files at a temp directory.

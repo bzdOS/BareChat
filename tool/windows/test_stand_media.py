@@ -14,6 +14,8 @@ import os
 import stat
 import sys
 
+import re
+
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -126,14 +128,23 @@ def test_file_fails_when_name_never_shown(env):
         run(env, "file", text="nothing here", box_seq=[(0, 0, 9, 9), (1, 1, 9, 9)])
 
 
-def test_bubble_evidence_ok_for_image_and_noted(env):
-    sc = run(env, "image", text="", box_seq=[(0, 0, 9, 9), (0, 5, 9, 20)])
-    assert any("new message bubble" in n for n in sc.notes)
+@pytest.mark.parametrize("kind", ["image", "images_multi", "video", "voice",
+                                  "video_note", "sticker"])
+def test_preview_kinds_pass_on_the_name_in_a_tree_without_ids(env, kind):
+    fx = M.make_fixtures(str(env / "fx"), "123456")
+    names = [it["name"] for it in M.items_for(kind, fx)]
+    sc = FakeSc(env)
+    M.recv_step(sc, kind, poll=lambda f, t: f(),
+                nodes=lambda: [_tnode("", "blah " + n, (500, 500 + 30 * i,
+                                                        600, 520 + 30 * i))
+                               for i, n in enumerate(names)])
 
 
-def test_image_fails_when_bubble_unchanged(env):
+@pytest.mark.parametrize("kind", ["image", "images_multi", "sticker"])
+def test_moved_bubble_without_the_name_is_no_evidence(env, kind):
     with pytest.raises(S.StepFail, match="did not appear"):
-        run(env, "image", text="", box_seq=[(0, 0, 9, 9)])
+        run(env, kind, text="", box_seq=[(0, 0, 9, 9), (0, 5, 9, 20),
+                                         (0, 9, 9, 30)])
 
 
 def test_miss_lists_the_named_nodes_of_the_last_read(env):
@@ -145,7 +156,9 @@ def test_miss_lists_the_named_nodes_of_the_last_read(env):
 
 
 def test_multi_sends_three(env):
-    run(env, "images_multi", text="x", box_seq=[(0, 0, 1, 1), (0, 2, 1, 3)] * 3)
+    fx = M.make_fixtures(str(env / "fx"), "123456")
+    names = " ".join(it["name"] for it in M.items_for("images_multi", fx))
+    run(env, "images_multi", text=names)
     assert len(open(env / "log").read().splitlines()) == 3
 
 
@@ -301,3 +314,60 @@ def test_dialog_shown_reads_uia_names_both_locales_case_insensitive():
     assert M.dialog_shown([n("Имя файла:")])
     assert not M.dialog_shown([n("Search"), n("")])
     assert not M.dialog_shown([])
+
+
+# --- send_file: the failure reason carries the measured cause ---------------------------------------
+class _SendSc:
+    ub = "b1"
+
+    def secret(self, s):
+        return "hunter2pw"
+
+    def user(self, s):
+        return "u_" + s
+
+
+def _send_with(monkeypatch, rc, out, err):
+    def run(cmd, **kw):
+        assert "hunter2pw" not in " ".join(cmd)
+        return type("R", (), {"returncode": rc, "stdout": out, "stderr": err})()
+    monkeypatch.setattr(M.subprocess, "run", run)
+    with pytest.raises(S.StepFail) as e:
+        M.send_file(_SendSc(), "bc", {}, "!r:x", {"path": "/p", "args": []})
+    return str(e.value)
+
+
+def test_send_file_reason_has_stderr_cause(monkeypatch):
+    msg = _send_with(monkeypatch, 1, "", "noise\nerror: login failed: M_FORBIDDEN\n\n")
+    assert msg.startswith("peer send-file failed: rc=1")
+    assert "M_FORBIDDEN" in msg
+
+
+def test_send_file_reason_never_holds_the_password_or_tokens(monkeypatch):
+    msg = _send_with(monkeypatch, 1, "", "login hunter2pw failed token syt_abcDEF_123 end")
+    assert "hunter2pw" not in msg and "syt_abcDEF_123" not in msg
+    assert "<pw>" in msg and "<T>" in msg
+
+
+def test_send_file_reason_has_json_error(monkeypatch):
+    msg = _send_with(monkeypatch, 1, 'x\n{"ok":false,"error":"upload: 413"}\n', "other")
+    assert "upload: 413" in msg and "other" not in msg
+
+
+def test_send_file_reason_cause_cut_to_200(monkeypatch):
+    msg = _send_with(monkeypatch, 1, "", "e" * 500)
+    assert msg.count("e") < 230 and "e" * 200 in msg and "e" * 201 not in msg.replace("peer send-file failed", "")
+
+
+def test_send_file_queued_names_the_wait_and_the_console_cause(monkeypatch):
+    msg = _send_with(monkeypatch, 1, '{"ok":false,"queued":true,"error":"echo not seen"}',
+                     "sync slow syt_abcDEF_123")
+    assert re.fullmatch(r"peer send-file failed: queued, not confirmed in time "
+                        r"\(\d+\.\d s, rc=1: echo not seen\)", msg), msg
+
+
+def test_send_file_queued_without_json_error_takes_stderr(monkeypatch):
+    msg = _send_with(monkeypatch, 1, '{"ok":false,"queued":true}',
+                     "noise\nwaited 20 s for the echo, token syt_abcDEF_123\n")
+    assert msg.startswith("peer send-file failed: queued, not confirmed in time (")
+    assert "waited 20 s for the echo" in msg and "syt_abcDEF_123" not in msg

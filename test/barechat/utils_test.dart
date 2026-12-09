@@ -248,10 +248,14 @@ void main() {
       expect(store.byId('!a')!.name, 'A2');
     });
 
-    test('sorts by latest activity', () {
+    // The room order comes from the core (chat_list.rs); RoomStore keeps
+    // contents only.
+    test('keeps every merged room with its latest activity (no ordering)', () {
       final store = RoomStore();
       store.merge([room('!a', ts: 1), room('!b', ts: 2)]);
-      expect(store.rooms.first.id, '!b');
+      expect(store.rooms.map((r) => r.id).toSet(), {'!a', '!b'});
+      expect(store.byId('!a')!.latestEventTime, 1);
+      expect(store.byId('!b')!.latestEventTime, 2);
     });
 
     // REQ-CHAT-001/009/019/035 regression: BCRoom.copyWith previously had no

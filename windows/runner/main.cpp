@@ -12,35 +12,6 @@
 #include <fstream>
 #include <string>
 
-namespace {
-void LaunchLog(const std::string& stage) {
-  auto now = std::chrono::system_clock::now();
-  auto time = std::chrono::system_clock::to_time_t(now);
-  std::tm tm{};
-  localtime_s(&tm, &time);
-  char buf[32];
-  std::strftime(buf, sizeof(buf), "%H:%M:%S", &tm);
-  // Not std::getenv: MSVC flags it C4996, and the standard settings build with
-  // /W4 /WX, so the warning is an error that stops the runner compiling. The
-  // Win32 call needs no suppression. The first call returns the required size
-  // (including the terminator), or 0 when TEMP is unset or empty.
-  std::string path = ".";
-  const DWORD needed = GetEnvironmentVariableA("TEMP", nullptr, 0);
-  if (needed > 0) {
-    std::string temp(needed, '\0');
-    const DWORD written = GetEnvironmentVariableA("TEMP", temp.data(), needed);
-    if (written > 0 && written < needed) {
-      temp.resize(written);
-      path = temp;
-    }
-  }
-  path += "\\barechat-launch.log";
-  std::ofstream f(path, std::ios::app);
-  if (f) {
-    f << "[" << buf << "] " << stage << std::endl;
-  }
-}
-}  // namespace
 
 // Exported by the app_links plugin's own native Windows implementation
 // (~/.pub-cache/hosted/pub.dev/app_links-7.2.1/windows/app_links_plugin.cpp,
@@ -223,9 +194,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  LaunchLog("exit: message loop ended");
   ::CoUninitialize();
+  LaunchLog("exit: CoUninitialize done");
   if (single_instance_mutex != nullptr) {
     ::CloseHandle(single_instance_mutex);
   }
+  LaunchLog("exit: WinMain return");
   return EXIT_SUCCESS;
 }

@@ -1,0 +1,4 @@
+{"note": "Frozen 'logic in UI' decision sites of lib/barechat (Dart). May only shrink. Regenerate with: python3 scripts/check_ui_logic.py --write-baseline",
+ "frozen": [
+  {"class": "retry-timer", "count": 1, "file": "lib/barechat/devtools/semantics_trace.dart", "function": "_Session.flush", "needle": "Future.delayed"}
+]}

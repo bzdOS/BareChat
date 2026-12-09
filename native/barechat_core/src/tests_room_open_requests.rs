@@ -267,7 +267,10 @@ mod room_open_request_tests {
         for (n, k) in &rows { println!("{}", k.line(n)); }
         let by = |n: &str| rows.iter().find(|(m, _)| m == n).map(|(_, k)| k).unwrap();
         let total = |n: &str| { let k = by(n); k.awaited.len() + k.background.len() };
-        assert!(by("get_room_start (encrypted room)").ms < DELAY_MS as u128, "get_room waited on the network");
+        // Every request the server answers takes DELAY_MS, so "did not wait on the
+        // network" is "made no request before returning", not a wall-time bound.
+        assert!(by("get_room_start (encrypted room)").awaited.is_empty(),
+            "get_room waited on the network: {:?}", by("get_room_start (encrypted room)").awaited);
         assert_eq!(total("get_members_start local_only=1"), 0);
         assert_eq!(total("get_members_start local_only=0, second"), 0, "after one full read the list is synced");
         for what in ["tombstone", "power_levels", "room_emotes", "encryption (in sync)"] {

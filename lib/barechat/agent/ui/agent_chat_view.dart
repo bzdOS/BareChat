@@ -15,19 +15,29 @@ import 'package:barechat/barechat/agent/ui/agent_step_row.dart';
 import 'package:barechat/barechat/agent/ui/model_picker.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
+import 'package:barechat/barechat/agent/domain/room_access.dart';
+import 'package:barechat/barechat/agent/domain/room_tools.dart';
+import 'package:barechat/barechat/agent/agent_chat_sources.dart';
+import 'package:barechat/barechat/agent/reminders_runtime.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
-import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatIds, AgentChatKeys;
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/widgets/bubble_shape.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart' show BCInputBar;
 
 /// Small dedicated chat view for the on-device agent contact. It is not a
 /// Matrix room. Only the send_message_to_contact tool posts to a room, and
 /// only after the user confirmed it in this chat.
+/// A token count for the usage line: 950 stays 950, 12400 reads 12.4k.
+String agentTokensLabel(int n) {
+  if (n < 1000) return '$n';
+  final k = (n / 1000).toStringAsFixed(1);
+  return '${k.endsWith('.0') ? k.substring(0, k.length - 2) : k}k';
+}
+
 class AgentChatView extends StatefulWidget {
   final AgentClient? client;
   final AgentStore? store;
@@ -44,6 +54,10 @@ class AgentChatView extends StatefulWidget {
   /// Whether the hub overview button is built. Off in 0.6 release builds,
   /// see [kHubViewEnabled]; a parameter so tests can exercise both values.
   final bool hubViewEnabled;
+
+  /// The conversation to open. Null is a new one: it exists in the chat list
+  /// from its first message on, not before.
+  final String? conversationId;
   static const extraToolsTimeout = Duration(seconds: 5);
   const AgentChatView({
     super.key,
@@ -52,6 +66,7 @@ class AgentChatView extends StatefulWidget {
     this.tools,
     this.extraTools,
     this.hubViewEnabled = kHubViewEnabled,
+    this.conversationId,
   });
 
   @override
@@ -61,11 +76,23 @@ class AgentChatView extends StatefulWidget {
 class _AgentChatViewState extends State<AgentChatView> {
   late final AgentStore _store = widget.store ?? AgentStore.instance;
   late final AgentClient _client =
-      widget.client ?? AgentClient(http.Client());
+      widget.client ?? AgentClient(const CoreAgentTransport());
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
   List<AgentMessage> _messages = [];
   bool _busy = false;
+
+  /// Stable id of this conversation: its row in the chat list and its messages.
+  late final String _conversationId =
+      widget.conversationId ?? AgentStore.newId();
+
+  /// The id the provider sees; Clear starts a new one.
+  String _session = AgentStore.newId();
+
+  /// Tokens of the last answer: what the model read, how much of it the
+  /// provider already had in its cache, what it wrote. Shown under the chat so
+  /// a prompt that stopped hitting the cache is seen, not paid for quietly.
+  AgentUsage _usage = AgentUsage.none;
   ToolConfirmation? _pending;
   Completer<bool>? _decision;
   // Extra tools start loading when the chat opens; the send waits for them at
@@ -123,35 +150,55 @@ class _AgentChatViewState extends State<AgentChatView> {
     return _registry = ToolRegistry([..._defaultTools(), ...extra]);
   }
 
-  static List<AgentTool> _defaultTools() => [
-    CreateReminderTool(ReminderStore()),
-    ListRoomsTool(() {
-      try {
-        return [
-          for (final r in BareChatBackend().rooms)
-            if (r.membership == BCMembership.join)
-              RoomEntry(r.id, r.displayName, isDirect: r.isDirectChat),
-        ];
-      } catch (_) {
-        return const [];
-      }
-    }),
-    SendMessageToContactTool(
-      roomName: (id) {
-        try {
-          return BareChatBackend().rooms
-              .where((r) => r.id == id)
-              .map((r) => r.displayName)
-              .firstOrNull;
-        } catch (_) {
-          return null;
-        }
-      },
-      sender: (id, text) async {
-        await BareChatBackend().sendTextMessage(id, text);
-      },
-    ),
-  ];
+  List<AgentTool> _defaultTools() {
+    final chats = AgentChatSources(
+      store: _store,
+      currentConversation: _conversationId,
+    );
+    final access = AgentRoomAccess.instance;
+    return [
+      CurrentTimeTool(),
+      CreateReminderTool(
+        AgentReminders.instance.store,
+        AgentReminders.instance.scheduler,
+      ),
+      ListRemindersTool(AgentReminders.instance.store),
+      CancelReminderTool(
+        AgentReminders.instance.store,
+        AgentReminders.instance.scheduler,
+      ),
+      ListRoomsTool(
+        chats.rooms,
+        agentChats: chats.agentChats,
+        access: access,
+      ),
+      ReadRoomTool(
+        read: chats.readPage,
+        roomName: chats.roomName,
+        access: access,
+      ),
+      SearchMessagesTool(
+        search: chats.search,
+        roomName: chats.roomName,
+        access: access,
+      ),
+      SendMessageToContactTool(
+        roomName: (id) {
+          try {
+            return BareChatBackend().rooms
+                .where((r) => r.id == id)
+                .map((r) => r.displayName)
+                .firstOrNull;
+          } catch (_) {
+            return null;
+          }
+        },
+        sender: (id, text) async {
+          await BareChatBackend().sendTextMessage(id, text);
+        },
+      ),
+    ];
+  }
 
   Future<bool> _confirm(ToolConfirmation c) {
     final done = Completer<bool>();
@@ -174,7 +221,8 @@ class _AgentChatViewState extends State<AgentChatView> {
   @override
   void initState() {
     super.initState();
-    _loadSelection();
+    _client.sessionId = _session;
+    _loadConversation();
     // Start the hub tools now so the first send does not wait for hubd.
     if (widget.tools == null) {
       _extraLoad = _startExtra();
@@ -184,9 +232,6 @@ class _AgentChatViewState extends State<AgentChatView> {
     }
     // Version for the OpenCode Go User-Agent; never awaited by a send.
     PlatformInfos.getVersion().then((v) => _client.appVersion = v);
-    _store.loadHistory().then((h) {
-      if (mounted) setState(() => _messages = h);
-    });
     _store.loadEffort().then((e) {
       // auto (nothing saved) keeps the client as constructed.
       if (e != AgentEffort.auto && mounted) setState(() => _client.effort = e);
@@ -196,8 +241,23 @@ class _AgentChatViewState extends State<AgentChatView> {
   /// REQ-MISC-038: the choice belongs to this conversation; a chat with none
   /// of its own starts from the saved default (REQ-MISC-036), and nothing
   /// saved leaves the client as constructed (anthropic + default model).
+  Future<void> _loadConversation() async {
+    try {
+      if (widget.conversationId != null) {
+        final c = await _store.conversation(_conversationId);
+        final h = await _store.loadConversationHistory(_conversationId);
+        if (c != null) _session = c.session;
+        if (mounted) setState(() => _messages = h);
+      }
+    } catch (e) {
+      debugPrint('AgentChatView: conversation not loaded: ${e.runtimeType}');
+    }
+    _client.sessionId = _session;
+    await _loadSelection();
+  }
+
   Future<void> _loadSelection() async {
-    final id = await _store.loadSessionId();
+    final id = _session;
     final sel = await _store.loadChatSelection(id);
     final p = sel.provider;
     if (p == null || !mounted) return;
@@ -212,7 +272,7 @@ class _AgentChatViewState extends State<AgentChatView> {
     final l10n = L10n.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final ok = await _store.saveChatSelection(
-      await _store.loadSessionId(),
+      _session,
       _client.provider,
       _client.model,
       _client.customBase,
@@ -299,6 +359,24 @@ class _AgentChatViewState extends State<AgentChatView> {
     super.dispose();
   }
 
+  /// The agent's answer carries the reply id and its error text the error id
+  /// (the stand scenarios find them by id, then compare the text); the user's
+  /// own bubble carries none.
+  // The bubble text carries an explicit accessible label: on Windows the MSAA proxy gives the
+  // scenario nothing but the name, and a SelectableText exposes its text as a value only.
+  Widget _tagged(AgentMessage m, Widget text) {
+    final id = m.isError
+        ? AgentChatIds.agentError
+        : m.role == 'assistant'
+        ? AgentChatIds.agentReply
+        : null;
+    if (id == null) return text;
+    return withSemanticsId(
+      id,
+      Semantics(label: m.text, child: ExcludeSemantics(child: text)),
+    );
+  }
+
   String _errorText(L10n l10n, AgentException e) => switch (e.kind) {
     AgentErrorKind.badKey => l10n.agentErrorBadKey,
     AgentErrorKind.network => l10n.agentErrorNetwork,
@@ -318,8 +396,9 @@ class _AgentChatViewState extends State<AgentChatView> {
       _busy = true;
     });
     final key = await _store.readKey(_client.provider);
-    _client.sessionId = await _store.loadSessionId();
+    _client.sessionId = _session;
     AgentMessage reply;
+    var usage = AgentUsage.none;
     if (!_client.isConfigured) {
       reply = AgentMessage(
         'assistant',
@@ -337,6 +416,7 @@ class _AgentChatViewState extends State<AgentChatView> {
             _messages,
             tools: await _loadTools(),
             confirm: _confirm,
+            onUsage: (u) => usage += u,
             onToolResult: (name, result) {
               if (mounted) {
                 setState(() {
@@ -359,18 +439,52 @@ class _AgentChatViewState extends State<AgentChatView> {
         );
       }
     }
-    if (!mounted) return;
-    setState(() {
+    // Leaving the chat while it answers does not lose the exchange.
+    if (mounted) {
+      setState(() {
+        _messages = [..._messages, reply];
+        _busy = false;
+        _usage = usage;
+      });
+    } else {
       _messages = [..._messages, reply];
-      _busy = false;
-    });
-    await _store.saveHistory(_messages);
+    }
+    await _saveConversation();
   }
 
+  Future<void> _saveConversation() async {
+    try {
+      await _store.saveConversation(_conversationId, _session, _messages);
+    } catch (e) {
+      debugPrint('AgentChatView: conversation not saved: ${e.runtimeType}');
+    }
+  }
+
+  /// A new chat in place of this one; this one stays in the chat list.
+  void _newChat() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => AgentChatView(
+          client: widget.client,
+          store: widget.store,
+          tools: widget.tools,
+          extraTools: widget.extraTools,
+          hubViewEnabled: widget.hubViewEnabled,
+        ),
+      ),
+    );
+  }
+
+  /// Empties this chat: its row goes from the list (a conversation with
+  /// nothing in it is not kept) and the provider gets a new session.
   Future<void> _clear() async {
-    setState(() => _messages = []);
-    await _store.saveHistory(const []);
-    _client.sessionId = await _store.resetSessionId();
+    setState(() {
+      _messages = [];
+      _usage = AgentUsage.none;
+    });
+    _session = AgentStore.newId();
+    _client.sessionId = _session;
+    await _saveConversation();
     // The cleared chat keeps the provider and model the user was using.
     if (mounted) await _saveChoice();
   }
@@ -414,6 +528,13 @@ class _AgentChatViewState extends State<AgentChatView> {
                 context,
               ).push(MaterialPageRoute(builder: (_) => const McpPage())),
             )),
+          if (_messages.isNotEmpty)
+            withSemanticsIdAndTooltip(AgentChatIds.agentNewChat, l10n.agentNewChat, IconButton(
+              key: AgentChatKeys.agentNewChat,
+              tooltip: l10n.agentNewChat,
+              icon: const Icon(Icons.add_comment_outlined),
+              onPressed: _busy ? null : _newChat,
+            )),
           withSemanticsIdAndTooltip(AgentChatIds.agentClear, l10n.agentClearChat, IconButton(
             key: AgentChatKeys.agentClear,
             tooltip: l10n.agentClearChat,
@@ -426,7 +547,7 @@ class _AgentChatViewState extends State<AgentChatView> {
         children: [
           Expanded(
             child: _messages.isEmpty
-                ? Center(child: Text(l10n.agentEmptyChat))
+                ? Center(child: withSemanticsId(AgentChatIds.agentEmptyChat, Text(l10n.agentEmptyChat)))
                 : ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.all(12),
@@ -447,11 +568,8 @@ class _AgentChatViewState extends State<AgentChatView> {
                             : Alignment.centerLeft,
                         child: Container(
                           margin: const EdgeInsets.symmetric(vertical: 3),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          constraints: const BoxConstraints(maxWidth: 520),
+                          padding: EdgeInsets.all(bubbleInset()),
+                          constraints: BoxConstraints(maxWidth: bubbleMaxWidth(context)),
                           decoration: BoxDecoration(
                             color: m.isError
                                 ? p.redSoft
@@ -461,17 +579,18 @@ class _AgentChatViewState extends State<AgentChatView> {
                             border: mine || m.isError
                                 ? null
                                 : Border.all(color: p.bd),
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: bubbleCorners(outgoing: mine),
+                            boxShadow: bubbleShadow,
                           ),
                           child: m.role == 'assistant' && !m.isError && _hubTool != null
                               ? Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    SelectableText(
+                                    _tagged(m, SelectableText(
                                       m.text,
                                       style: TextStyle(color: p.ink),
-                                    ),
+                                    )),
                                     withSemanticsId(AgentChatIds.agentHubTask, FilledButton.icon(
                                       key: AgentChatKeys.agentHubTask,
                                       style: FilledButton.styleFrom(
@@ -486,12 +605,12 @@ class _AgentChatViewState extends State<AgentChatView> {
                                     )),
                                   ],
                                 )
-                              : SelectableText(
+                              : _tagged(m, SelectableText(
                                   m.text,
                                   style: TextStyle(
                                     color: m.isError ? p.red : p.ink,
                                   ),
-                                ),
+                                )),
                         ),
                       );
                     },
@@ -507,13 +626,17 @@ class _AgentChatViewState extends State<AgentChatView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.agentConfirmTitle,
+                      p.read ? l10n.agentReadTitle : l10n.agentConfirmTitle,
                       style: theme.textTheme.titleSmall,
                     ),
                     const SizedBox(height: 6),
-                    Text(l10n.agentConfirmRoom(p.room)),
+                    Text(
+                      p.read
+                          ? l10n.agentReadRoom(p.room)
+                          : l10n.agentConfirmRoom(p.room),
+                    ),
                     const SizedBox(height: 4),
-                    withSemanticsId(AgentChatIds.agentConfirmText, Text(p.text, key: AgentChatKeys.agentConfirmText)),
+                    withSemanticsId(AgentChatIds.agentConfirmText, Text(p.read ? l10n.agentReadNote : p.text, key: AgentChatKeys.agentConfirmText)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
@@ -525,7 +648,7 @@ class _AgentChatViewState extends State<AgentChatView> {
                         withSemanticsId(AgentChatIds.agentConfirmSend, FilledButton(
                           key: AgentChatKeys.agentConfirmSend,
                           onPressed: () => _decide(true),
-                          child: Text(l10n.send),
+                          child: Text(p.read ? l10n.agentReadAllow : l10n.send),
                         )),
                       ],
                     ),
@@ -534,6 +657,21 @@ class _AgentChatViewState extends State<AgentChatView> {
               ),
             )),
           if (_busy) const AgentTypingPill(),
+          if (!_busy && !_usage.isEmpty)
+            Padding(
+              key: const ValueKey('agentUsage'),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+              child: Text(
+                l10n.agentUsageLine(
+                  agentTokensLabel(_usage.inputTokens),
+                  agentTokensLabel(_usage.cachedTokens),
+                  agentTokensLabel(_usage.outputTokens),
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           // The same bar as the room chat, with the field and Send only: an
           // agent takes text, not files, voice, stickers or timers.
           BCInputBar(

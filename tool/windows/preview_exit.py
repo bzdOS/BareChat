@@ -36,7 +36,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "tool", "android_scenario"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "tool", "scenario"))
 import reaction_wire as RW  # noqa: E402
 import guest_agent as G  # noqa: E402
 import guest_retention as GR  # noqa: E402
@@ -141,9 +141,9 @@ def main():
     ua, ub = "wa" + tag, "wb" + tag
     pw_a, pw_b = RW.secret(env, ua), RW.secret(env, ub)
     os.environ["SCENARIO_DIR"] = tempfile.mkdtemp(prefix="prevx")
-    import peer as P  # noqa: E402
+    import peer_core as P  # noqa: E402
     b = RW.USER_PREFIX + ub
-    me = P.console(b, pw_b, ["login"], b)
+    me = P.login(b, pw_b, b)
     uid = ((me.get("session") or {}).get("user_id")) or ""
     if not me.get("ok") or ":" not in uid:
         RW.fail("peer login: %s" % str(me.get("error"))[:80])
@@ -153,11 +153,11 @@ def main():
     try:
         for name, hard in (("A destroy", False), ("B hard-exit", True)):
             key = name[0]
-            r = P.console(b, pw_b, ["create-room", "prevx%s %d" % (key, int(time.time())), "--encrypt"], b)
+            r = P.create_room(b, pw_b, b, "prevx%s %d" % (key, int(time.time())))
             if not r.get("ok"):
                 RW.fail("peer create-room: %s" % str(r.get("error"))[:80])
             room = r["room_id"]
-            inv = P.console(b, pw_b, ["invite", room, "@%s:%s" % (RW.USER_PREFIX + ua, domain)], b)
+            inv = P.invite(b, pw_b, b, room, "@%s:%s" % (RW.USER_PREFIX + ua, domain))
             if not inv.get("ok"):
                 RW.fail("peer invite: %s" % str(inv.get("error"))[:80])
             store = GUEST_DIR + "\\store" + key

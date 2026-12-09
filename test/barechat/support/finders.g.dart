@@ -62,6 +62,10 @@ abstract final class UserSettingsFinders {
   static Finder get dangerZone =>
       find.bySemanticsIdentifier(UserSettingsIds.dangerZone);
   static Finder get dangerZoneByKey => find.byKey(UserSettingsKeys.dangerZone);
+  static Finder get appSettings =>
+      find.bySemanticsIdentifier(UserSettingsIds.appSettings);
+  static Finder get appSettingsByKey =>
+      find.byKey(UserSettingsKeys.appSettings);
 }
 
 abstract final class ChatlistFinders {
@@ -84,6 +88,10 @@ abstract final class ChatlistFinders {
       find.bySemanticsIdentifier(ChatlistIds.favouritesSectionHeader);
   static Finder get favouritesSectionHeaderByKey =>
       find.byKey(ChatlistKeys.favouritesSectionHeader);
+  static Finder get inactiveSectionHeader =>
+      find.bySemanticsIdentifier(ChatlistIds.inactiveSectionHeader);
+  static Finder get inactiveSectionHeaderByKey =>
+      find.byKey(ChatlistKeys.inactiveSectionHeader);
   static Finder get popupRoomOptions =>
       find.bySemanticsIdentifier(ChatlistIds.popupRoomOptions);
   static Finder get popupRoomOptionsByKey =>
@@ -114,6 +122,13 @@ abstract final class ChatlistFinders {
   static Finder get menuLogout =>
       find.bySemanticsIdentifier(ChatlistIds.menuLogout);
   static Finder get menuLogoutByKey => find.byKey(ChatlistKeys.menuLogout);
+  static Finder get searchField =>
+      find.bySemanticsIdentifier(ChatlistIds.searchField);
+  static Finder get searchFieldByKey => find.byKey(ChatlistKeys.searchField);
+  static Finder get searchSummary =>
+      find.bySemanticsIdentifier(ChatlistIds.searchSummary);
+  static Finder get searchSummaryByKey =>
+      find.byKey(ChatlistKeys.searchSummary);
 }
 
 abstract final class AppSettingsFinders {
@@ -236,6 +251,8 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.quickReaction);
   static Finder get reactionChip =>
       find.bySemanticsIdentifier(ChatIds.reactionChip);
+  static Finder get messageRetry =>
+      find.bySemanticsIdentifier(ChatIds.messageRetry);
   static Finder get urlPreviewStack =>
       find.bySemanticsIdentifier(ChatIds.urlPreviewStack);
   static Finder urlPreviewStackByKey(String url) =>
@@ -323,6 +340,9 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.xEditHistoryOpen);
   static Finder get xEditHistoryOpenByKey =>
       find.byKey(ChatKeys.xEditHistoryOpen);
+  static Finder get chatMenuEdit =>
+      find.bySemanticsIdentifier(ChatIds.chatMenuEdit);
+  static Finder get chatMenuEditByKey => find.byKey(ChatKeys.chatMenuEdit);
   static Finder get chatMenuDelete =>
       find.bySemanticsIdentifier(ChatIds.chatMenuDelete);
   static Finder get chatMenuDeleteByKey => find.byKey(ChatKeys.chatMenuDelete);
@@ -477,6 +497,9 @@ abstract final class AgentChatFinders {
   static Finder get agentClear =>
       find.bySemanticsIdentifier(AgentChatIds.agentClear);
   static Finder get agentClearByKey => find.byKey(AgentChatKeys.agentClear);
+  static Finder get agentNewChat =>
+      find.bySemanticsIdentifier(AgentChatIds.agentNewChat);
+  static Finder get agentNewChatByKey => find.byKey(AgentChatKeys.agentNewChat);
   static Finder get agentMcp =>
       find.bySemanticsIdentifier(AgentChatIds.agentMcp);
   static Finder get agentMcpByKey => find.byKey(AgentChatKeys.agentMcp);
@@ -518,6 +541,44 @@ abstract final class AgentChatFinders {
   static Finder get agentTyping =>
       find.bySemanticsIdentifier(AgentChatIds.agentTyping);
   static Finder get agentTypingByKey => find.byKey(AgentChatKeys.agentTyping);
+  static Finder get agentModelPicker =>
+      find.bySemanticsIdentifier(AgentChatIds.agentModelPicker);
+  static Finder get agentModelPickerByKey =>
+      find.byKey(AgentChatKeys.agentModelPicker);
+  static Finder get agentEffortOptionAuto =>
+      find.bySemanticsIdentifier(AgentChatIds.agentEffortOptionAuto);
+  static Finder get agentEffortOptionAutoByKey =>
+      find.byKey(AgentChatKeys.agentEffortOptionAuto);
+  static Finder get agentEffortOptionLow =>
+      find.bySemanticsIdentifier(AgentChatIds.agentEffortOptionLow);
+  static Finder get agentEffortOptionLowByKey =>
+      find.byKey(AgentChatKeys.agentEffortOptionLow);
+  static Finder get agentEffortOptionMedium =>
+      find.bySemanticsIdentifier(AgentChatIds.agentEffortOptionMedium);
+  static Finder get agentEffortOptionMediumByKey =>
+      find.byKey(AgentChatKeys.agentEffortOptionMedium);
+  static Finder get agentEffortOptionHigh =>
+      find.bySemanticsIdentifier(AgentChatIds.agentEffortOptionHigh);
+  static Finder get agentEffortOptionHighByKey =>
+      find.byKey(AgentChatKeys.agentEffortOptionHigh);
+  static Finder get agentEffortOptionXhigh =>
+      find.bySemanticsIdentifier(AgentChatIds.agentEffortOptionXhigh);
+  static Finder get agentEffortOptionXhighByKey =>
+      find.byKey(AgentChatKeys.agentEffortOptionXhigh);
+  static Finder get agentEffortOptionMax =>
+      find.bySemanticsIdentifier(AgentChatIds.agentEffortOptionMax);
+  static Finder get agentEffortOptionMaxByKey =>
+      find.byKey(AgentChatKeys.agentEffortOptionMax);
+  static Finder get agentEmptyChat =>
+      find.bySemanticsIdentifier(AgentChatIds.agentEmptyChat);
+  static Finder get agentEmptyChatByKey =>
+      find.byKey(AgentChatKeys.agentEmptyChat);
+  static Finder get agentReply =>
+      find.bySemanticsIdentifier(AgentChatIds.agentReply);
+  static Finder get agentReplyByKey => find.byKey(AgentChatKeys.agentReply);
+  static Finder get agentError =>
+      find.bySemanticsIdentifier(AgentChatIds.agentError);
+  static Finder get agentErrorByKey => find.byKey(AgentChatKeys.agentError);
 }
 
 abstract final class AgentMcpFinders {
@@ -566,6 +627,34 @@ abstract final class AgentListEntryFinders {
       find.bySemanticsIdentifier(AgentListEntryIds.agentListEntrySetup);
   static Finder get agentListEntrySetupByKey =>
       find.byKey(AgentListEntryKeys.agentListEntrySetup);
+  static Finder get agentListChat =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListChat);
+  static Finder agentListChatByKey(String chatId) =>
+      find.byKey(AgentListEntryKeys.agentListChat(chatId));
+  static Finder get agentListNewChat =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListNewChat);
+  static Finder get agentListNewChatByKey =>
+      find.byKey(AgentListEntryKeys.agentListNewChat);
+  static Finder get agentListDeleteConfirm =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListDeleteConfirm);
+  static Finder get agentListDeleteConfirmByKey =>
+      find.byKey(AgentListEntryKeys.agentListDeleteConfirm);
+  static Finder get agentListRename =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListRename);
+  static Finder get agentListRenameByKey =>
+      find.byKey(AgentListEntryKeys.agentListRename);
+  static Finder get agentListDelete =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListDelete);
+  static Finder get agentListDeleteByKey =>
+      find.byKey(AgentListEntryKeys.agentListDelete);
+  static Finder get agentListRenameField =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListRenameField);
+  static Finder get agentListRenameFieldByKey =>
+      find.byKey(AgentListEntryKeys.agentListRenameField);
+  static Finder get agentListRenameConfirm =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListRenameConfirm);
+  static Finder get agentListRenameConfirmByKey =>
+      find.byKey(AgentListEntryKeys.agentListRenameConfirm);
 }
 
 abstract final class AgentSettingsFinders {
@@ -613,6 +702,18 @@ abstract final class AgentSettingsFinders {
       find.bySemanticsIdentifier(AgentSettingsIds.agentEffortSelect);
   static Finder get agentEffortSelectByKey =>
       find.byKey(AgentSettingsKeys.agentEffortSelect);
+  static Finder get agentAccessRoom =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentAccessRoom);
+  static Finder agentAccessRoomByKey(String roomId) =>
+      find.byKey(AgentSettingsKeys.agentAccessRoom(roomId));
+  static Finder get agentAccessRevoke =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentAccessRevoke);
+  static Finder agentAccessRevokeByKey(String roomId) =>
+      find.byKey(AgentSettingsKeys.agentAccessRevoke(roomId));
+  static Finder get agentAccessEmpty =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentAccessEmpty);
+  static Finder get agentAccessEmptyByKey =>
+      find.byKey(AgentSettingsKeys.agentAccessEmpty);
 }
 
 abstract final class StoryComposerFinders {
@@ -714,10 +815,12 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   UserSettingsIds.serverUnavailable: UserSettingsKeys.serverUnavailable,
   UserSettingsIds.customFieldsTimedOut: UserSettingsKeys.customFieldsTimedOut,
   UserSettingsIds.dangerZone: UserSettingsKeys.dangerZone,
+  UserSettingsIds.appSettings: UserSettingsKeys.appSettings,
   ChatlistIds.bcChatListItemHighlightContainer: ChatlistKeys.bcChatListItemHighlightContainer,
   ChatlistIds.chatListItemDisambiguator: ChatlistKeys.chatListItemDisambiguator,
   ChatlistIds.moreFilters: ChatlistKeys.moreFilters,
   ChatlistIds.favouritesSectionHeader: ChatlistKeys.favouritesSectionHeader,
+  ChatlistIds.inactiveSectionHeader: ChatlistKeys.inactiveSectionHeader,
   ChatlistIds.popupRoomOptions: ChatlistKeys.popupRoomOptions,
   ChatlistIds.menuJoinRoom: ChatlistKeys.menuJoinRoom,
   ChatlistIds.menuNewDm: ChatlistKeys.menuNewDm,
@@ -726,6 +829,8 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatlistIds.menuHideEmpty: ChatlistKeys.menuHideEmpty,
   ChatlistIds.menuManualOrder: ChatlistKeys.menuManualOrder,
   ChatlistIds.menuLogout: ChatlistKeys.menuLogout,
+  ChatlistIds.searchField: ChatlistKeys.searchField,
+  ChatlistIds.searchSummary: ChatlistKeys.searchSummary,
   AppSettingsIds.agentSettingsTile: AppSettingsKeys.agentSettingsTile,
   AppSettingsIds.agentMcpTile: AppSettingsKeys.agentMcpTile,
   MediaSettingsIds.mediaArchiveTile: MediaSettingsKeys.mediaArchiveTile,
@@ -750,6 +855,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.timelineBox: ChatKeys.timelineBox,
   ChatIds.xEditHistoryDialog: ChatKeys.xEditHistoryDialog,
   ChatIds.xEditHistoryOpen: ChatKeys.xEditHistoryOpen,
+  ChatIds.chatMenuEdit: ChatKeys.chatMenuEdit,
   ChatIds.chatMenuDelete: ChatKeys.chatMenuDelete,
   ChatIds.chatDeleteConfirm: ChatKeys.chatDeleteConfirm,
   ChatIds.xTickDeleted: ChatKeys.xTickDeleted,
@@ -781,6 +887,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentInput: AgentChatKeys.agentInput,
   AgentChatIds.agentSend: AgentChatKeys.agentSend,
   AgentChatIds.agentClear: AgentChatKeys.agentClear,
+  AgentChatIds.agentNewChat: AgentChatKeys.agentNewChat,
   AgentChatIds.agentMcp: AgentChatKeys.agentMcp,
   AgentChatIds.agentConfirmText: AgentChatKeys.agentConfirmText,
   AgentChatIds.agentModelChip: AgentChatKeys.agentModelChip,
@@ -791,6 +898,16 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentHubTask: AgentChatKeys.agentHubTask,
   AgentChatIds.agentHubOverview: AgentChatKeys.agentHubOverview,
   AgentChatIds.agentTyping: AgentChatKeys.agentTyping,
+  AgentChatIds.agentModelPicker: AgentChatKeys.agentModelPicker,
+  AgentChatIds.agentEffortOptionAuto: AgentChatKeys.agentEffortOptionAuto,
+  AgentChatIds.agentEffortOptionLow: AgentChatKeys.agentEffortOptionLow,
+  AgentChatIds.agentEffortOptionMedium: AgentChatKeys.agentEffortOptionMedium,
+  AgentChatIds.agentEffortOptionHigh: AgentChatKeys.agentEffortOptionHigh,
+  AgentChatIds.agentEffortOptionXhigh: AgentChatKeys.agentEffortOptionXhigh,
+  AgentChatIds.agentEffortOptionMax: AgentChatKeys.agentEffortOptionMax,
+  AgentChatIds.agentEmptyChat: AgentChatKeys.agentEmptyChat,
+  AgentChatIds.agentReply: AgentChatKeys.agentReply,
+  AgentChatIds.agentError: AgentChatKeys.agentError,
   AgentMcpIds.mcpCommand: AgentMcpKeys.mcpCommand,
   AgentMcpIds.mcpArgs: AgentMcpKeys.mcpArgs,
   AgentMcpIds.mcpConnect: AgentMcpKeys.mcpConnect,
@@ -803,11 +920,18 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentMcpIds.mcpArgsOk: AgentMcpKeys.mcpArgsOk,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
+  AgentListEntryIds.agentListNewChat: AgentListEntryKeys.agentListNewChat,
+  AgentListEntryIds.agentListDeleteConfirm: AgentListEntryKeys.agentListDeleteConfirm,
+  AgentListEntryIds.agentListRename: AgentListEntryKeys.agentListRename,
+  AgentListEntryIds.agentListDelete: AgentListEntryKeys.agentListDelete,
+  AgentListEntryIds.agentListRenameField: AgentListEntryKeys.agentListRenameField,
+  AgentListEntryIds.agentListRenameConfirm: AgentListEntryKeys.agentListRenameConfirm,
   AgentSettingsIds.agentProviderSelect: AgentSettingsKeys.agentProviderSelect,
   AgentSettingsIds.agentCustomBase: AgentSettingsKeys.agentCustomBase,
   AgentSettingsIds.agentModelField: AgentSettingsKeys.agentModelField,
   AgentSettingsIds.agentModelLoad: AgentSettingsKeys.agentModelLoad,
   AgentSettingsIds.agentEffortSelect: AgentSettingsKeys.agentEffortSelect,
+  AgentSettingsIds.agentAccessEmpty: AgentSettingsKeys.agentAccessEmpty,
   StoryComposerIds.storyPickCamera: StoryComposerKeys.storyPickCamera,
   StoryComposerIds.storyPickPhoto: StoryComposerKeys.storyPickPhoto,
   StoryComposerIds.storyPickVideo: StoryComposerKeys.storyPickVideo,

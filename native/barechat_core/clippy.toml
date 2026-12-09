@@ -1,0 +1,19 @@
+# The send queue is woken in exactly one place: e2ee_guard::enable_send_queue
+# (its #[allow(clippy::disallowed_methods)]). A queue woken anywhere else
+# encrypts its pending requests on whatever megolm session the room has, which
+# a device that appeared meanwhile never received.
+#
+# A message is queued only at the named enqueue sites, each with its own
+# #[allow(clippy::disallowed_methods)]: timeline::send_event_cancellable (every
+# event) and media_send::run_media_send_inner (the video note's raw content).
+# The site gives the request its one transaction id for its whole life; every
+# retry, replay and resume re-uses that id. A second enqueue call elsewhere is a second send
+# path, which makes a second server event (a new transaction id) per message.
+disallowed-methods = [
+    { path = "matrix_sdk::send_queue::RoomSendQueue::send_raw_with_txn", reason = "use timeline::send_event_cancellable (one send path, one transaction id)" },
+    { path = "matrix_sdk::send_queue::RoomSendQueue::send_raw", reason = "use timeline::send_event_cancellable (one send path, one transaction id)" },
+    { path = "matrix_sdk::send_queue::RoomSendQueue::send", reason = "use timeline::send_event_cancellable (one send path, one transaction id)" },
+    { path = "matrix_sdk::send_queue::SendQueue::set_enabled", reason = "use e2ee_guard::enable_send_queue" },
+    { path = "matrix_sdk::send_queue::RoomSendQueue::set_enabled", reason = "use e2ee_guard::enable_send_queue" },
+    { path = "matrix_sdk::send_queue::SendQueue::respawn_tasks_for_rooms_with_unsent_requests", reason = "use e2ee_guard::enable_send_queue" },
+]

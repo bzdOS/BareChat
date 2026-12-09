@@ -57,6 +57,7 @@ pub extern "C" fn barechat_login_with_token(
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
     let account = bc.account.clone();
+    session_event(&bc.account, crate::session_model::SessionEvent::LoginStarted);
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
@@ -117,6 +118,7 @@ pub extern "C" fn barechat_login_with_access_token(
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
     let account = bc.account.clone();
+    session_event(&bc.account, crate::session_model::SessionEvent::LoginStarted);
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
@@ -244,6 +246,89 @@ async fn resolve_homeserver_within(input: &str, limit: Duration) -> Result<Strin
     }
 }
 
+// START_LOOKS_LIKE_SCHEMELESS_HOST_PORT
+/// purpose: Tell a scheme-less `host:port` / IPv4 literal / `localhost` (a
+///   self-hoster pointing straight at a server, who left the scheme off) from
+///   a bare server name such as `matrix.org` (`.well-known` discovery input).
+///   Same rule the Dart `looksLikeSchemelessHostPort` has, which still serves
+///   `normalizeHomeserver`.
+/// input: the trimmed text the user typed.
+/// output: true for the self-hoster shape.
+/// sideEffects: none.
+// END_LOOKS_LIKE_SCHEMELESS_HOST_PORT
+fn looks_like_schemeless_host_port(hs: &str) -> bool {
+    if hs.is_empty() || hs.contains("://") {
+        return false;
+    }
+    // A leading "//" is still scheme-less; strip it so the shape checks see host:port.
+    let without_prefix = hs.strip_prefix("//").unwrap_or(hs);
+    let just_host = without_prefix.split('/').next().unwrap_or("");
+    let has_explicit_port = just_host
+        .rsplit_once(':')
+        .is_some_and(|(_, p)| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    let host_only = just_host.split(':').next().unwrap_or("");
+    let octets: Vec<&str> = host_only.split('.').collect();
+    let is_ipv4_literal = octets.len() == 4
+        && octets.iter().all(|o| (1..=3).contains(&o.len()) && o.bytes().all(|b| b.is_ascii_digit()));
+    has_explicit_port || is_ipv4_literal || host_only == "localhost"
+}
+
+// START_HOMESERVER_CANDIDATES
+/// purpose: The ordered addresses to try for what the user typed: HTTPS
+///   first, then one plain-HTTP retry, only for a scheme-less host:port shape
+///   (never a silent downgrade of an explicit scheme or of a bare domain).
+/// input: the raw text of the homeserver field.
+/// output: one address (a full URL, a bare name or empty text: itself) or two.
+/// sideEffects: none.
+// END_HOMESERVER_CANDIDATES
+pub(crate) fn homeserver_candidates(input: &str) -> Vec<String> {
+    let t = input.trim();
+    if t.is_empty() || t.contains("://") {
+        return vec![t.to_string()];
+    }
+    if looks_like_schemeless_host_port(t) {
+        return vec![format!("https://{t}"), format!("http://{t}")];
+    }
+    vec![t.to_string()]
+}
+
+/// How long one candidate may take before the walk calls it a timeout.
+const HOMESERVER_TRY_BOUND: Duration = Duration::from_secs(30);
+
+// START_RESOLVE_HOMESERVER_INPUT
+/// purpose: The login form's pre-flight in one call: raw user input in, the
+///   resolved homeserver URL or the error out. Walks [homeserver_candidates]
+///   in order, each try bounded; the first that resolves wins; when all fail
+///   the LAST candidate's error is returned (its text keeps the kind
+///   `errcode_kind` / `auth_error_kind` read).
+/// input: the raw homeserver field text.
+/// output: the resolved URL, or the last candidate's error text; a try that
+///   exceeds the bound gives "Timed out contacting the homeserver".
+/// sideEffects: network probes only.
+// END_RESOLVE_HOMESERVER_INPUT
+pub(crate) async fn resolve_homeserver_input(input: &str) -> Result<String, String> {
+    walk_homeserver_candidates(input, HOMESERVER_TRY_BOUND, |c| async move { resolve_homeserver(&c).await }).await
+}
+
+/// [resolve_homeserver_input] with the per-try bound and the per-candidate
+/// resolver as parameters (tests only pass something other than the defaults).
+async fn walk_homeserver_candidates<F, Fut>(input: &str, per_try: Duration, resolve: F) -> Result<String, String>
+where
+    F: Fn(String) -> Fut,
+    Fut: std::future::Future<Output = Result<String, String>>,
+{
+    let candidates = homeserver_candidates(input);
+    let mut last_err = String::new();
+    for c in candidates {
+        match tokio::time::timeout(per_try, resolve(c)).await {
+            Ok(Ok(url)) => return Ok(url),
+            Ok(Err(e)) => last_err = e,
+            Err(_) => last_err = "Timed out contacting the homeserver".to_string(),
+        }
+    }
+    Err(last_err)
+}
+
 /// Probe-only homeserver resolution: performs the exact same discovery
 /// `make_client` does for a real login/register (bare-name `.well-known`
 /// lookup, or a reachability check for a full URL — see `make_client`'s doc
@@ -251,7 +336,9 @@ async fn resolve_homeserver_within(input: &str, limit: Duration) -> Result<Strin
 /// can show a distinct "Verifying server…" step (REQ-AUTH-011: "fast enough
 /// not to timeout but slow enough to be visible... without blocking login")
 /// before ever touching credentials — exactly what the login screen does
-/// with this at lib/barechat/ui/login.dart's `_verifyHomeserver`. Bounded to
+/// with this at lib/barechat/ui/login.dart's `_verifyHomeserver`. Takes the
+/// raw field text: [resolve_homeserver_input] builds the https/http candidates
+/// and bounds each try (30s). Each candidate is itself bounded to
 /// 20s so a server that accepts the TCP connection but never answers can't
 /// hang the "verifying" step indefinitely — long enough to cover the
 /// double round trip a `server_name_or_homeserver_url` input can take
@@ -269,7 +356,7 @@ pub extern "C" fn barechat_discover_homeserver(
     let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let hs = ffi_core::cstr_arg!(bc, input).to_owned();
     spawn_async_job(bc, &op, async move {
-        resolve_homeserver(&hs)
+        resolve_homeserver_input(&hs)
             .await
             .map(|hs| serde_json::json!({"homeserver": hs}).to_string())
     })
@@ -753,5 +840,119 @@ mod discovery_timeout_tests {
         assert!(err.contains("Timed out contacting the homeserver"), "got: {err}");
         assert_eq!(crate::error_kinds::auth_error_kind(&err), Some("timeout"));
         drop(listener);
+    }
+}
+
+// START_HOMESERVER_INPUT_TESTS
+// purpose: Behaviour tests of the raw-input homeserver resolution
+//   (REQ-AUTH-011/018): candidate rules ported from the Dart
+//   `homeserverCandidates`, the https-then-http walk on a mock homeserver,
+//   the last candidate's error kind, the per-try bound, and the full-URL case.
+// END_HOMESERVER_INPUT_TESTS
+#[cfg(test)]
+mod homeserver_input_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// Plain-HTTP mock homeserver: serves `/_matrix/client/versions`, 404 for the
+    /// rest, and drops a connection whose first bytes are not an HTTP request
+    /// (what an https attempt against a plain port looks like: a TLS hello).
+    async fn plain_http_homeserver() -> std::net::SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 8192];
+                    let n = match sock.read(&mut buf).await { Ok(n) if n > 0 => n, _ => return };
+                    let head = String::from_utf8_lossy(&buf[..n]).to_string();
+                    if !head.starts_with("GET ") { return; }
+                    let path = head.split_whitespace().nth(1).unwrap_or("/");
+                    let (code, body) = if path.contains("/_matrix/client/versions") {
+                        (200, r#"{"versions":["v1.1"]}"#)
+                    } else { (404, "{}") };
+                    let resp = format!(
+                        "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len());
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        addr
+    }
+
+    #[test]
+    fn candidates_follow_the_dart_rules() {
+        assert_eq!(homeserver_candidates("127.0.0.1:8449"), ["https://127.0.0.1:8449", "http://127.0.0.1:8449"]);
+        assert_eq!(homeserver_candidates("  localhost:8008 "), ["https://localhost:8008", "http://localhost:8008"]);
+        assert_eq!(homeserver_candidates("localhost"), ["https://localhost", "http://localhost"]);
+        assert_eq!(homeserver_candidates("127.0.0.1"), ["https://127.0.0.1", "http://127.0.0.1"]);
+        assert_eq!(homeserver_candidates("//127.0.0.1:8449"), ["https:////127.0.0.1:8449", "http:////127.0.0.1:8449"]);
+        assert_eq!(homeserver_candidates("http://127.0.0.1:8449"), ["http://127.0.0.1:8449"]);
+        assert_eq!(homeserver_candidates("https://matrix.org"), ["https://matrix.org"]);
+        assert_eq!(homeserver_candidates("matrix.org"), ["matrix.org"]);
+        assert_eq!(homeserver_candidates(""), [""]);
+    }
+
+    /// (a) https fails, http answers: the result is the http address.
+    #[tokio::test]
+    async fn schemeless_input_falls_back_to_http_when_https_fails() {
+        let addr = plain_http_homeserver().await;
+        let got = tokio::time::timeout(Duration::from_secs(20), resolve_homeserver_input(&addr.to_string()))
+            .await
+            .expect("did not finish")
+            .expect("the http candidate answers");
+        assert_eq!(got.trim_end_matches('/'), format!("http://{addr}"));
+    }
+
+    /// (b) every candidate fails: the error is the LAST candidate's, with its kind.
+    #[tokio::test]
+    async fn all_candidates_failing_returns_the_last_error_kind() {
+        let err = walk_homeserver_candidates("10.0.0.1:8448", Duration::from_secs(5), |c| async move {
+            if c.starts_with("https://") {
+                Err("dns error: failed to lookup address".to_string())
+            } else {
+                Err("the server returned an error: [502] <non-json bytes>".to_string())
+            }
+        })
+        .await
+        .expect_err("all fail");
+        assert!(err.contains("[502]"), "must be the http (last) candidate's error: {err}");
+        assert_eq!(crate::error_kinds::errcode_kind(&err), Some("server_error"));
+    }
+
+    /// (c) a candidate that never answers is cut at the (injected) bound.
+    #[tokio::test]
+    async fn a_silent_candidate_is_cut_at_the_bound() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let started = std::time::Instant::now();
+        let err = walk_homeserver_candidates(&url, Duration::from_millis(300), |c| async move { resolve_homeserver(&c).await })
+            .await
+            .expect_err("a silent server must not resolve");
+        assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
+        assert!(err.contains("Timed out contacting the homeserver"), "got: {err}");
+        assert_eq!(crate::error_kinds::auth_error_kind(&err), Some("timeout"));
+        drop(listener);
+    }
+
+    /// (d) a full URL is tried once, as typed, and nothing else.
+    #[tokio::test]
+    async fn a_full_url_tries_only_itself() {
+        for typed in ["http://127.0.0.1:8449", "https://matrix.org"] {
+            let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+            let s2 = seen.clone();
+            let err = walk_homeserver_candidates(typed, Duration::from_secs(5), move |c| {
+                let s2 = s2.clone();
+                async move { s2.lock().unwrap().push(c); Err("connection refused".to_string()) }
+            })
+            .await
+            .expect_err("fails");
+            assert_eq!(*seen.lock().unwrap(), vec![typed.to_string()]);
+            assert_eq!(err, "connection refused");
+        }
     }
 }

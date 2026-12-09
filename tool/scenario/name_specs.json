@@ -1,0 +1,371 @@
+{
+ "comment": "NAME_SPECS of the Windows UIA reader as data: (group, key) of a generated semantics id -> the arb keys whose text is its accessible name, the match mode, Edit nodes only, prefer Button nodes, and the source line that draws it. A 'literal:<text>' arb key is the text itself. Loaded by tool/scenario/l10n_core.py.",
+ "specs": [
+  {
+   "group": "user-settings",
+   "key": "app-settings",
+   "arb_keys": [
+    "appSettingsTitle"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "user_settings.dart:1883-1893 OutlinedButton.icon label Text(l10n.appSettingsTitle) wrapped in withSemanticsId(UserSettingsIds.appSettings)"
+  },
+  {
+   "group": "chat",
+   "key": "menu-room-settings",
+   "arb_keys": [
+    "roomSettingsTitle"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "chat_view.dart room options entry: label roomSettingsTitle, tooltip chatViewConfigureRoomTooltip as a separate field (name_forms splits)"
+  },
+  {
+   "group": "chat",
+   "key": "chat-header-room-name",
+   "arb_keys": [
+    "chatViewRoomSettingsLabel"
+   ],
+   "mode": "prefix",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "chat_view.dart:6659 header Semantics(button) label chatViewRoomSettingsLabel(name) = 'Room settings: {name}' / 'Настройки комнаты: {name}'; arb_names cuts at '{', so the prefix keeps the colon and the popup item roomSettingsTitle (no colon) never matches"
+  },
+  {
+   "group": "login",
+   "key": "homeserver",
+   "arb_keys": [
+    "loginHomeserverFieldLabel"
+   ],
+   "mode": "prefix",
+   "edit_only": true,
+   "prefer_button": false,
+   "source": "login.dart:1776 labelText"
+  },
+  {
+   "group": "login",
+   "key": "username",
+   "arb_keys": [
+    "loginUsernameFieldLabel"
+   ],
+   "mode": "prefix",
+   "edit_only": true,
+   "prefer_button": false,
+   "source": "login.dart:1893 labelText"
+  },
+  {
+   "group": "login",
+   "key": "password",
+   "arb_keys": [
+    "password"
+   ],
+   "mode": "prefix",
+   "edit_only": true,
+   "prefer_button": false,
+   "source": "login.dart:1930 labelText l10n.password; the value is hidden (utils.dart:990)"
+  },
+  {
+   "group": "chat",
+   "key": "chat-composer-field",
+   "arb_keys": [
+    "chatInputMessageHint",
+    "chatInputAddCaptionHint"
+   ],
+   "mode": "prefix",
+   "edit_only": true,
+   "prefer_button": false,
+   "source": "chat_input.dart:1071-1075 hintText (name kept by the REQ-PLAT-058 Semantics label)"
+  },
+  {
+   "group": "chatlist",
+   "key": "search-field",
+   "arb_keys": [
+    "chatListSearchChatsSemantics"
+   ],
+   "mode": "prefix",
+   "edit_only": true,
+   "prefer_button": false,
+   "source": "chat_list.dart:1615-1618 Semantics(identifier: ChatlistIds.searchField, label: l10n.chatListSearchChatsSemantics) around the TextField; the name reaches the Edit node (the labelText and hint follow it, hence prefix; the 'Search chats (Ctrl+F)' tooltip is a Button, never an Edit)"
+  },
+  {
+   "group": "chatlist",
+   "key": "popup-room-options",
+   "arb_keys": [
+    "more"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "chat_list.dart:2585-2600 icon Semantics label l10n.more"
+  },
+  {
+   "group": "chatlist",
+   "key": "menu-new-group",
+   "arb_keys": [
+    "chatListNewGroupMenuItem"
+   ],
+   "mode": "prefix",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "chat_list.dart:2652-2657 ListTile title"
+  },
+  {
+   "group": "chatlist",
+   "key": "menu-logout",
+   "arb_keys": [
+    "logout"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "chat_list.dart:2725-2730 ListTile title l10n.logout"
+  },
+  {
+   "group": "room-settings",
+   "key": "enable-encryption",
+   "arb_keys": [
+    "enableEncryption"
+   ],
+   "mode": "prefix",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "room_settings.dart:1834-1839 OutlinedButton label (a tooltip text may follow the name, hence prefix)"
+  },
+  {
+   "group": "dialog",
+   "key": "confirm",
+   "arb_keys": [
+    "logout",
+    "roomSettingsEnable"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "utils.dart:1533-1541 FilledButton Text(confirmLabel): logout (chat_list.dart:1969) and enable encryption (room_settings.dart:669-673)"
+  },
+  {
+   "group": "room-settings",
+   "key": "back",
+   "arb_keys": [
+    "back"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "room_settings.dart:929-938 label and tooltip l10n.back"
+  },
+  {
+   "group": "app-settings",
+   "key": "back",
+   "arb_keys": [
+    "back"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "app_settings_page.dart:67-77 label and tooltip l10n.back"
+  },
+  {
+   "group": "chat",
+   "key": "chat-composer-attach-file",
+   "arb_keys": [
+    "chatInputAttachFileTooltip"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "chat_input.dart:900-912 IconButton Semantics(button) label and tooltip l10n.chatInputAttachFileTooltip"
+  },
+  {
+   "group": "chat",
+   "key": "cancel-upload",
+   "arb_keys": [
+    "chatViewCancelUpload"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "message_bubble.dart:2802-2818 pending-bubble X control: withSemanticsIdAndTooltip(ChatIds.cancelUpload, l10n.chatViewCancelUpload) 'Cancel upload' / «Отменить отправку»; the MSAA walk carries no AutomationId, so without this entry the lookup can never find it"
+  },
+  {
+   "group": "chat",
+   "key": "attach-sheet-files",
+   "arb_keys": [
+    "files"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "media_sheet.dart:103-112 ListTile title l10n.files"
+  },
+  {
+   "group": "chat",
+   "key": "recent-files-browse",
+   "arb_keys": [
+    "recentFilesBrowse"
+   ],
+   "mode": "prefix",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "recent_files_picker.dart:108-116 TextButton.icon label l10n.recentFilesBrowse ('Browse files…' / «Обзор файлов…»)"
+  },
+  {
+   "group": "chat",
+   "key": "chat-composer-emoji-stickers",
+   "arb_keys": [
+    "chatInputEmojiStickersTooltip"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "chat_input.dart:822-830 Semantics(button) label and tooltip chatInputEmojiStickersTooltip"
+  },
+  {
+   "group": "chat",
+   "key": "chat-composer-sticker-entry",
+   "arb_keys": [
+    "chatInputStickersTooltip"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "chat_input.dart:881-891 popup entry Text chatInputStickersTooltip ('Stickers'); exact, so 'Emoji and stickers' never matches"
+  },
+  {
+   "group": "chat",
+   "key": "chat-send-button",
+   "arb_keys": [
+    "send"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "chat_input.dart:597-602 Semantics(button) label l10n.send with the attachment staged (tooltip send or chatInputScheduleSendTooltip, a separate name part); exact, so 'Send later' alone never matches"
+  },
+  {
+   "group": "agent-chat",
+   "key": "agent-model-picker",
+   "arb_keys": [
+    "agentModelPickTitle"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "model_picker.dart AlertDialog title Text(l10n.agentModelPickTitle) under withSemanticsId"
+  },
+  {
+   "group": "agent-chat",
+   "key": "agent-effort-option-high",
+   "arb_keys": [
+    "agentEffortHigh"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "model_picker.dart effort DropdownMenuItem child Text(agentEffortText) under withSemanticsId"
+  },
+  {
+   "group": "agent-chat",
+   "key": "agent-empty-chat",
+   "arb_keys": [
+    "agentEmptyChat"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "agent_chat_view.dart empty-chat placeholder Text(l10n.agentEmptyChat) under withSemanticsId"
+  },
+  {
+   "group": "agent-chat",
+   "key": "agent-typing",
+   "arb_keys": [
+    "agentWorking"
+   ],
+   "mode": "prefix",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "agent_step_row.dart AgentTypingPill caption Text(l10n.agentWorking) in the merged row"
+  },
+  {
+   "group": "agent-list-entry",
+   "key": "agent-list-entry",
+   "arb_keys": [
+    "agentName"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "agent_list_entry.dart ListTile title Text(l10n.agentName): the entry row of a chat list with no conversation yet"
+  },
+  {
+   "group": "agent-list-entry",
+   "key": "agent-list-chat",
+   "arb_keys": [
+    "agentName"
+   ],
+   "mode": "prefix",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "agent_list_entry.dart ListTile title agentName[: title] of a conversation row"
+  },
+  {
+   "group": "agent-chat",
+   "key": "agent-reply",
+   "arb_keys": [],
+   "mode": "dynamic",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "agent_chat_view.dart _tagged: Semantics(label: reply text) under withSemanticsId"
+  },
+  {
+   "group": "agent-chat",
+   "key": "agent-error",
+   "arb_keys": [],
+   "mode": "dynamic",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "agent_chat_view.dart _tagged: Semantics(label: error text) under withSemanticsId"
+  },
+  {
+   "group": "agent-chat",
+   "key": "agent-model-chip",
+   "arb_keys": [],
+   "mode": "dynamic",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "agent chat header chip: provider and model, compared by the caller"
+  },
+  {
+   "group": "agent-chat",
+   "key": "agent-effort-select",
+   "arb_keys": [],
+   "mode": "dynamic",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "model_picker.dart effort dropdown: shows the chosen effort's label, compared by the caller"
+  },
+  {
+   "group": "chatlist",
+   "key": "search-summary",
+   "arb_keys": [],
+   "mode": "dynamic",
+   "edit_only": false,
+   "prefer_button": false,
+   "source": "chat_list.dart _searchSummary Text(query summary), compared by the caller"
+  },
+  {
+   "group": "sticker-manager",
+   "key": "import-photos",
+   "arb_keys": [
+    "importPhotosTooltip"
+   ],
+   "mode": "exact",
+   "edit_only": false,
+   "prefer_button": true,
+   "source": "sticker_manager.dart:626-632 Semantics(button) label and tooltip importPhotosTooltip"
+  }
+ ]
+}

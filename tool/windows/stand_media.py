@@ -47,15 +47,17 @@ import re
 import struct
 import subprocess
 import time
+import types
 import urllib.request
 import zipfile
 
+# The media helpers shared with the Android and Linux harnesses live once in tool/scenario/media_core.py; this module
+# re-exports them under their old names.
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario"))
+import media_core as core  # noqa: E402
+
 PLATFORM = "windows"
-# One source for the media steps of all three stand harnesses: tool/scenario/media_steps.json (names, order, fixture
-# names / mimes / sizes, large-file rule, per-platform exceptions with their reasons).
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario", "media_steps.json"),
-          encoding="utf-8") as _f:
-    SHARED = json.load(_f)
+SHARED = core.SHARED  # tool/scenario/media_steps.json
 _STEPS = {s["name"]: s for s in SHARED["steps"]}
 STEP_ORDER = tuple(SHARED["platform_order"][PLATFORM])
 
@@ -104,9 +106,7 @@ STOP_TAKE_WAIT = 5    # seconds for the stop click to turn the button back to re
 UI_WAIT = 20          # seconds for a dialog/sheet of the sticker flow
 STICKER_TILE_WAIT = 60   # the import uploads the picture before its tile shows
 # peer msgtype and accepted mime prefixes of what the app sends
-APP_MSGTYPE = {k: v["msgtype"] for k, v in SHARED["app_expect"].items() if PLATFORM in v["platforms"]}
-APP_MIME_OK = {k: tuple(v["mime_ok"]) for k, v in SHARED["app_expect"].items()   # m4a is ISO media: `file` may say video/mp4
-               if PLATFORM in v["platforms"]}
+APP_MSGTYPE, APP_MIME_OK = core.app_expect(PLATFORM)
 OFFLINE_STEP_NAMES = tuple(n for n in STEP_ORDER if _STEPS[n]["direction"] in ("offline", "cancel"))
 OFFLINE_PENDING_WAIT = 20   # seconds for the pending marks to show while cut
 OFFLINE_PROBE_S = 10        # peer must NOT see the sends during the cut
@@ -124,9 +124,6 @@ LARGE_CHUNK = SHARED["large"]["chunk_bytes"]
 LARGE_WAIT_S = SHARED["large"]["wait_s"]
 LARGE_SEED = SHARED["large"]["seed_prefix"][PLATFORM]
 ARB_FILES = ("intl_en.arb", "intl_ru.arb")
-# kinds whose bubble carries the file name as text; the others show a preview
-# and the bubble itself is the evidence
-NAME_KINDS = ("file", "archive")
 
 
 def enabled(environ):
@@ -236,78 +233,29 @@ def large_note(sc):
 
 
 def write_large(path, size=LARGE_SIZE, chunk=LARGE_CHUNK):
-    """Deterministic content of exactly `size` bytes, chunk by chunk. Copy of
-    write_large in tool/android_scenario/media_fixtures.py: chunk i is
-    SHAKE-256(b"barechat-large-<i>"). Returns the sha256, computed while writing."""
-    h, left, i = hashlib.sha256(), size, 0
-    with open(path, "wb") as f:
-        while left > 0:
-            b = hashlib.shake_256((LARGE_SEED + "%d" % i).encode()).digest(min(chunk, left))
-            f.write(b)
-            h.update(b)
-            left -= len(b)
-            i += 1
-    return h.hexdigest()
+    """core.write_large with this platform's seed; returns the sha256."""
+    return core.write_large(path, size, chunk, LARGE_SEED)
 
 
 def step_names(environ):
     return STEP_NAMES if enabled(environ) else ()
 
 
-def sha256_of(path):
-    with open(path, "rb") as fh:
-        return hashlib.sha256(fh.read()).hexdigest()
-
-
-def minimal_pdf():
-    body = b"%PDF-1.4\n"
-    offs = []
-    for obj in (b"<< /Type /Catalog /Pages 2 0 R >>",
-                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"):
-        offs.append(len(body))
-        body += b"%d 0 obj\n%s\nendobj\n" % (len(offs), obj)
-    xref = len(body)
-    body += b"xref\n0 4\n0000000000 65535 f \n"
-    for o in offs:
-        body += b"%010d 00000 n \n" % o
-    body += b"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref
-    return body
+sha256_of = core.sha256_file
+minimal_pdf = core.minimal_pdf
+exif_make = core.jpeg_make
 
 
 def exif_segment(make=EXIF_MAKE):
     """An APP1 Exif segment with Orientation=1 and a Make tag."""
-    mk = make.encode() + b"\0"
-    # TIFF header (big endian), IFD0 with 2 entries: Make(0x010f), Orientation
-    ifd_off = 8
-    n = 2
-    data_off = ifd_off + 2 + n * 12 + 4
-    ifd = struct.pack(">H", n)
-    ifd += struct.pack(">HHII", 0x010F, 2, len(mk), data_off)
-    ifd += struct.pack(">HHIHH", 0x0112, 3, 1, 1, 0)
-    ifd += struct.pack(">I", 0)
-    tiff = b"MM\0\x2a" + struct.pack(">I", ifd_off) + ifd + mk
-    payload = b"Exif\0\0" + tiff
-    return b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    return core.exif_app1(make, orientation=1)
 
 
 def with_exif(jpeg, make=EXIF_MAKE):
-    return jpeg[:2] + exif_segment(make) + jpeg[2:]
+    return core.with_exif(jpeg, make, orientation=1)
 
 
-def exif_make(data):
-    """The Make string of the Exif APP1 segment in JPEG bytes, or None."""
-    i = data.find(b"Exif\0\0")
-    if i < 0:
-        return None
-    m = re.search(rb"([ -~]{3,40})\0", data[i + 6:i + 600])
-    return m.group(1).decode() if m else None
-
-
-def _run(cmd):
-    res = subprocess.run(cmd, capture_output=True, timeout=120)
-    if res.returncode != 0:
-        raise RuntimeError(f"{cmd[0]} failed")
+_run = core.run_tool
 
 
 def make_fixtures(outdir, tag):
@@ -323,12 +271,10 @@ def make_fixtures(outdir, tag):
                 fh.write(data)
         fx[kind] = {"path": path, "name": name, "args": args}
     add("file", _name("file", tag), _args("file"), minimal_pdf())
-    zpath = p(_name("archive", tag))
-    with zipfile.ZipFile(zpath, "w") as z:
-        z.writestr("a.txt", "bare " + tag)
+    core.write_archive(p(_name("archive", tag)), "bare " + tag)
     add("archive", _name("archive", tag), _args("archive"))
     add("nonlatin", _name("nonlatin", tag), _args("nonlatin"), minimal_pdf())
-    _run(["convert", "-size", "640x480", "gradient:red-blue", p("plain.jpg")])
+    core.make_jpeg(p("plain.jpg"), "gradient:red-blue")
     with open(p("plain.jpg"), "rb") as fh:
         plain = fh.read()
     os.remove(p("plain.jpg"))
@@ -339,39 +285,28 @@ def make_fixtures(outdir, tag):
         add(f"images_multi{i}", _name("images_multi", tag, i),
             _args("images_multi"),
             plain + bytes([i]))   # distinct bytes, still a decodable JPEG
-    _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-          "testsrc=size=320x320:rate=10", "-t", "2", "-pix_fmt", "yuv420p",
-          p(_name("video", tag))])
+    core.make_video(p(_name("video", tag)))
     add("video", _name("video", tag), _args("video"))
     add("video_note", _name("video_note", tag), _args("video_note"))
-    _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-          "sine=frequency=440:duration=2", "-c:a", "libopus",
-          p(_name("voice", tag))])
+    core.make_voice(p(_name("voice", tag)))
     add("voice", _name("voice", tag), _args("voice"))
-    _run(["convert", "-size", "512x512", "xc:green", p(_name("sticker", tag))])
+    core.make_sticker(p(_name("sticker", tag)))
     add("sticker", _name("sticker", tag), _args("sticker"))
     return fx
 
 
 def store_key(run):
-    return base64.b64encode(
-        hashlib.sha256(("stand-media-store-" + run).encode()).digest()).decode()
+    return core.store_key("stand-media-store-" + run)
 
 
 def console_env(sc, console_dir):
-    env = dict(sc.env)
-    for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY",
-              "ALL_PROXY", "all_proxy"):
-        env.pop(k, None)
+    env = core.clean_env(sc.env)
     env.update(BARECHAT_DB_PATH=console_dir, BARECHAT_STORE_KEY=store_key(sc.run),
                BARECHAT_HS=sc.cfg["STAND_HOMESERVER"].rstrip("/"))
     return env
 
 
-def console_has_send_file(binary, env):
-    res = subprocess.run([binary], capture_output=True, text=True, env=env,
-                         timeout=30)
-    return "send-file" in (res.stdout + res.stderr)
+console_has_send_file = core.has_send_file
 
 
 def send_file(sc, binary, env, room_id, item, extra=(), timeout=240):
@@ -380,18 +315,36 @@ def send_file(sc, binary, env, room_id, item, extra=(), timeout=240):
     pw = sc.secret(sc.ub)
     cmd = [binary, "send-file", sc.user(sc.ub), "-", room_id, item["path"],
            *item["args"], *extra]
-    res = subprocess.run(cmd, input=pw + "\n", capture_output=True, text=True,
-                         env=env, timeout=timeout)
+    t0 = time.monotonic()
+    rc, out, err = core.run_console(binary, cmd[1:], pw, env, timeout)
+    res = types.SimpleNamespace(returncode=rc, stdout=out, stderr=err)
+    secs = time.monotonic() - t0
     last = (res.stdout or "").strip().splitlines()
     try:
         ans = json.loads(last[-1]) if last else {}
     except ValueError:
         ans = {}
     if res.returncode != 0 or not ans.get("ok"):
-        why = "queued, not confirmed in time" if ans.get("queued") \
-            else f"rc={res.returncode}"
+        # a queued send names how long the peer waited and what the console said, so a red says
+        # whether the server was slow or the send failed (09.12: images_multi red with no cause)
+        why = (f"queued, not confirmed in time ({secs:.1f} s, {_cause(res, ans, pw)})"
+               if ans.get("queued") else _cause(res, ans, pw))
         raise_fail(f"peer send-file failed: {why}")
     return ans
+
+
+def _cause(res, ans, pw):
+    """rc plus the measured cause: the JSON error of the last stdout line, else the last
+    non-empty stderr line; 200 chars; the password and matrix tokens cut out."""
+    cause = ans.get("error") if isinstance(ans, dict) else None
+    if not cause:
+        errs = [x.strip() for x in (res.stderr or "").splitlines() if x.strip()]
+        cause = errs[-1] if errs else ""
+    cause = str(cause)
+    if pw:
+        cause = cause.replace(pw, "<pw>")
+    cause = re.sub(r"sy[td]_[A-Za-z0-9_]+", "<T>", cause)[:200]
+    return f"rc={res.returncode}" + (f": {cause}" if cause else "")
 
 
 def raise_fail(reason):
@@ -406,16 +359,6 @@ def items_for(kind, fx):
     return [fx[kind]]
 
 
-def bubble_boxes(nodes):
-    """Boxes of the message bubbles on screen (id chat.message-bubble,
-    message_bubble.dart:2936): a new message changes the set."""
-    sid = _ids_chat("message-bubble", "chat.message-bubble")
-    return frozenset(n["box"] for n in nodes if n["id"] == sid
-                     and not n["offscreen"]
-                     and n["box"][2] > n["box"][0]
-                     and n["box"][3] > n["box"][1])
-
-
 def name_shown(nodes, name):
     """Some on-screen node of the app carries the file's name in its
     accessible name (case-insensitive)."""
@@ -427,8 +370,10 @@ def name_shown(nodes, name):
 
 def recv_step(sc, kind, nodes=None, poll=None):
     """media_recv_<kind>: B sends, the app's chat must show it. Read through
-    UI Automation only: the file's name in a node's accessible name, or (for
-    kinds that print no name) a changed set of message bubbles; nodes() -> the
+    UI Automation only: the file's name in a node's accessible name, for every
+    kind (preview bubbles name the file too; a changed set of bubble boxes is
+    no evidence: under MSAA no node carries the bubble's id, and a box moves
+    for any reason); nodes() -> the
     UIA node list of a fresh read."""
     import stand_scenario as S
     import uia_reader
@@ -443,9 +388,7 @@ def recv_step(sc, kind, nodes=None, poll=None):
         raise S.StepFail(OLD_BINARY)
     fx = make_fixtures(os.path.join(base, "fixtures"), sc.run)
     room_id = sc._b_room_id()
-    notes = []
     for item in items_for(kind, fx):
-        before = bubble_boxes(nodes())
         ans = send_file(sc, binary, env, room_id, item)
         want = sha256_of(item["path"])
         if ans.get("sha256") != want:
@@ -453,28 +396,16 @@ def recv_step(sc, kind, nodes=None, poll=None):
                              f"differs from the fixture's")
         seen = {}
 
-        def shown(item=item, before=before):
+        def shown(item=item):
             ns = nodes()
             seen["last"] = ns
-            if name_shown(ns, item["name"]):
-                seen["how"] = "name"
-                return True
-            if kind not in NAME_KINDS and bubble_boxes(ns) != before:
-                seen["how"] = "bubble"
-                return True
-            return False
+            return name_shown(ns, item["name"])
         if not poll(shown, sc.cfg["sync_wait"] * 2):
             raise S.StepFail(f"{item['name']} did not appear in the app's "
                              "chat (UIA: no node named like it"
-                             + ("" if kind in NAME_KINDS else
-                                ", no new message bubble")
                              + "); named nodes seen: ["
                              + uia_reader.visible_names(seen.get("last", []), width=120)
                              + "]")
-        notes.append(seen["how"])
-    if "bubble" in notes:
-        sc.say(f"media_recv_{kind}: evidence is the new message bubble, not "
-               "the file name (preview bubbles carry no name)")
 
 
 # -- send direction: the app sends, the peer fetches -------------------------
@@ -503,8 +434,7 @@ def node_centre(nodes, semid):
     if node is None:
         LAST_MISS = f"{why}; {getattr(uia_reader, 'LAST_STATS', '')}"
         return None
-    b = node["box"]
-    return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+    return uia_reader.node_point(node)
 
 
 def dialog_shown(nodes):
@@ -634,14 +564,9 @@ def send_pending(sc, nodes, frame, poll):
 
 def arb_strings(keys, root=None):
     """The app's own label per key in the English and Russian arb files."""
-    root = root or os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))))
-    out = []
-    for f in ARB_FILES:
-        with open(os.path.join(root, "lib", "l10n", f), encoding="utf-8") as fh:
-            arb = json.load(fh)
-        out += [arb[k] for k in keys]
-    return out
+    import uia_reader   # puts tool/scenario on the path and loads l10n_core
+    return uia_reader.l10n_core.strings(
+        keys, root, tuple(f[len("intl_"):-len(".arb")] for f in ARB_FILES))
 
 
 def _visible(n):
@@ -681,8 +606,8 @@ def named_node(nodes, labels, semid=None, exact=False):
 
 
 def _centre(n):
-    b = n["box"]
-    return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+    import uia_reader
+    return uia_reader.node_point(n)
 
 
 def _screen_summary(nodes, limit=8):
@@ -704,36 +629,9 @@ def wait_node(nodes, poll, labels, semid=None, exact=False, wait=UI_WAIT):
 
 
 def check_app_media(kind, ans, fx=None):
-    """'' when the peer's fetch-media answer for the app's event is right for
-    voice/sticker, else the reason (type, voice flag, size, mime, decode, sha)."""
-    want = APP_MSGTYPE[kind]
-    if ans.get("msgtype") != want:
-        return "peer event is %s, expected %s" % (ans.get("msgtype"), want)
-    if kind == "voice" and ans.get("voice") is not True:
-        return "m.audio event has no voice flag"
-    if not isinstance(ans.get("size"), int) or ans["size"] <= 0:
-        return "downloaded content is empty (size %r)" % ans.get("size")
-    path = ans.get("path") or ""
-    mime = subprocess.run(["file", "--mime-type", "-b", path],
-                          capture_output=True, text=True,
-                          timeout=30).stdout.strip()
-    if not any(mime == m or (m.endswith("/") and mime.startswith(m))
-               for m in APP_MIME_OK[kind]):
-        return "mime of the downloaded %s is %r, expected one of %s" % (
-            kind, mime, "/".join(APP_MIME_OK[kind]))
-    if kind == "sticker":
-        r = subprocess.run(["identify", "-format", "%w %h", path + "[0]"],
-                           capture_output=True, text=True, timeout=30)
-        try:
-            w, h = (int(x) for x in r.stdout.split()[:2])
-        except ValueError:
-            w = h = 0
-        if w <= 0 or h <= 0:
-            return "downloaded sticker does not decode as an image"
-        if fx is not None and ans.get("sha256") != fx:
-            return "sticker sha256 mismatch: picked %s, peer fetched %s" % (
-                fx, ans.get("sha256"))
-    return ""
+    """'' when the peer's fetch-media answer for the app's event is right for the app's `kind`, else the reason
+    (core.check_app_media on the downloaded path; fx is the picked sticker's sha256)."""
+    return core.check_app_media(kind, ans, ans.get("path") or "", fx)
 
 
 def peer_app_media(sc, binary, env, room_id, sender, before, kind, poll,

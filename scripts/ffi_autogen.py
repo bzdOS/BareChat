@@ -37,6 +37,18 @@ JOB_METHODS = {'forget', 'set_unread_flag'}
 EXPORTED_ROOM_METHODS = ['leave', 'join', 'set_is_direct', 'discard_room_key',
                          'enable_encryption', 'forget', 'set_unread_flag']
 
+# START_ROOM_SUCCESS_HOOKS
+# purpose: Room methods whose success the core's chat list model must hear of at
+#   once (a join flips a pending invite to joined, enabling encryption sets the
+#   room's `is_encrypted`), mapped to the `AccountState` method the generated
+#   wrapper calls with the room id after an Ok result. Kept here so a
+#   regeneration keeps the hook.
+# END_ROOM_SUCCESS_HOOKS
+ROOM_SUCCESS_HOOKS = {
+    'join': 'chat_list_mark_joined',
+    'enable_encryption': 'chat_list_mark_encrypted',
+}
+
 # Methods known NOT to exist on the type (parsing artifacts)
 BLACKLIST = {
     'enable_encryption_with_state_event_encryption',
@@ -178,7 +190,11 @@ def gen_room_wrappers(ffi_room, job_methods=JOB_METHODS):
         for decl in local_decls:
             lines.append(decl)
         lines.append(f"    let res = bc.rt.block_on(async {{ room.{name}({', '.join(call_args[1:])}).await }});")
-        lines.append("    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }")
+        hook = ROOM_SUCCESS_HOOKS.get(name)
+        if hook:
+            lines.append(f"    if let Err(e) = res {{ set_err(bc, e); -1 }} else {{ bc.account.{hook}(room.room_id().as_str()); 0 }}")
+        else:
+            lines.append("    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }")
         lines.append("}")
         lines.append("")
         if name in job_methods:

@@ -193,6 +193,9 @@ def _build_script(monkeypatch, *extra):
     monkeypatch.setattr(GB.P, "git", lambda *a: b"0123456789abcdef0123\n")
     monkeypatch.setattr(GB.P, "push_core", lambda ns: "core (1 pushed, 0 skipped)")
     monkeypatch.setattr(GB.P, "push_tree", lambda ns: "tree 3 changed/9")
+    # the fake git has no core_source_id.cmake to read the prune dirs from
+    monkeypatch.setattr(GB, "core_source_dirs",
+                        lambda repo, commit: ["native/barechat_core"])
     monkeypatch.setattr(GB, "timed", lambda name, fn: fn())
     a = GB.make_parser().parse_args(
         ["--rev", "HEAD", "--core-id", "cid", "--publish-dir", "", *extra])

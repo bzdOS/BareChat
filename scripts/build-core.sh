@@ -281,6 +281,12 @@ if [ "$USEDMB" -gt "$MAXMB" ]; then
   fi
 # END_CARGO_DIR_CEILING
 fi
+# Compiler guard (clippy::disallowed_methods, see scripts/check_core_lints.sh): once per core build, on
+# the host target only (the lint does not depend on the target); same cargo dir as the build, no clean.
+if [ "$TARGET" = "${BARECHAT_CORE_LINT_TARGET:-x86_64-unknown-linux-gnu}" ]; then
+  env "${ENVV[@]}" CARGO_TARGET_DIR="$CT" "${PFX[@]}" "$ROOT/scripts/check_core_lints.sh" "$PFLAG" --target "$TARGET" \
+    || die "check_core_lints.sh: a disallowed method is called; nothing is published"
+fi
 env "${ENVV[@]}" CARGO_TARGET_DIR="$CT" "${PFX[@]}" cargo build "$PFLAG" --locked \
   --target "$TARGET" --manifest-path "$ROOT/native/barechat_core/Cargo.toml"
 BUILT="$CT/$TARGET/$PROFILE/$LIB"

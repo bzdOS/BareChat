@@ -40,6 +40,7 @@
 #     guest_write/guest_read restart the whole operation, write with a sha256
 #     read-back.
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -112,41 +113,103 @@ def _ping_wait(pause, attempts):
     raise GuestError(f"guest agent did not answer guest-ping: {last}")
 
 
+# Per-process count of what this process asked of the guest agent, so a step's
+# time can be set against its number of guest calls (tool/scenario/run_core.py
+# StepMeter reads these). EXEC_COUNTS: guest-exec calls by kind ("input" for
+# guest_input.py, "uia" for the in-process UI Automation reads, "other");
+# AGENT_CALLS: every agent command, one virsh round trip each.
+EXEC_COUNTS = {}
+AGENT_CALLS = [0]
+_exec_kind = ["other"]
+
+
+# CONTRACT: kind -> the guest-exec calls made until the end of the with block,
+#   and by default after it, count under that kind (process-wide, one thread)
+@contextlib.contextmanager
+def exec_kind(kind):
+    old = _exec_kind[0]
+    _exec_kind[0] = kind
+    try:
+        yield
+    finally:
+        _exec_kind[0] = old
+
+
+# CONTRACT: -> a copy of the counters, to take a difference of later
+def exec_snapshot():
+    return {"exec": dict(EXEC_COUNTS), "calls": AGENT_CALLS[0]}
+
+
+# CONTRACT: snapshot -> ({kind: guest-exec calls since}, agent calls since)
+def exec_since(snap):
+    ex = {k: v - snap["exec"].get(k, 0) for k, v in EXEC_COUNTS.items()
+          if v - snap["exec"].get(k, 0)}
+    return ex, AGENT_CALLS[0] - snap["calls"]
+
+
+# CONTRACT: -> the one stderr line a tool prints for its own counters, or ""
+def exec_line():
+    if not AGENT_CALLS[0]:
+        return ""
+    parts = [f"{k}={v}" for k, v in sorted(EXEC_COUNTS.items())]
+    return "execs: " + " ".join(parts + [f"calls={AGENT_CALLS[0]}"])
+
+
 # START_AGENT
 # purpose: Send one qemu-agent command to the guest and return its result.
 # input:
 #   cmd: dict - {"execute": ..., "arguments": ...} agent command
-#   timeout: int - seconds for the host-side virsh call
-#   attempts: int - tries for a transient "agent not responding" miss
+#   timeout: int - seconds for the host-side virsh call; a call that hits it
+#     (subprocess.TimeoutExpired) is handled like a transient miss, never leaked
+#   attempts: int - tries for a transient "agent not responding" miss or a
+#     host-side timeout
 #   pause: float - seconds between attempts (tests pass 0 so they do not sleep)
+#   deadline: float|None - time.time() value after which no new attempt starts
+#     (a polling caller passes its own deadline so retries never outlive it)
 # output:
 #   return: the agent's "return" value (dict, list, ...)
 # sideEffects: [runs sudo virsh qemu-agent-command; effect depends on cmd]
 # preconditions:
 #   - BC_GUEST_DOMAIN is set and sudo allows virsh qemu-agent-command for it
 # tags: [io]
-# usedBy: [guest_write, guest_read, _exec, _ping_wait]
-def agent(cmd, timeout=120, attempts=6, pause=20.0):
+# usedBy: [guest_write, guest_read, _exec, run_encoded_ps, _ping_wait]
+def agent(cmd, timeout=120, attempts=6, pause=20.0, deadline=None):
     """One qemu-agent command; returns its 'return' value.
 
-    A transient miss is retried here only for commands where repeating the
-    command cannot change the guest's state (see IDEMPOTENT_COMMANDS). A
-    one-shot command (guest-file-write, guest-file-read, guest-exec) may have
-    run on the guest with only its answer lost, so it is never repeated here:
-    the transport waits for guest-ping to answer and raises GuestError, and
-    the caller restarts the whole operation (guest_write, guest_read). Hard
-    errors fail on the first try.
+    A transient miss or a host-side virsh timeout is retried here only for
+    commands where repeating the command cannot change the guest's state (see
+    IDEMPOTENT_COMMANDS). A one-shot command (guest-file-write, guest-file-read,
+    guest-exec) may have run on the guest with only its answer lost, so it is
+    never repeated here: the transport waits for guest-ping to answer and
+    raises GuestError, and the caller restarts the whole operation (guest_write,
+    guest_read). Hard errors fail on the first try. A host timeout never
+    escapes as TimeoutExpired: it ends as GuestError. With `deadline` set no
+    new attempt starts after it.
     """
     err = ""
+    AGENT_CALLS[0] += 1
+    if cmd.get("execute") == "guest-exec":
+        EXEC_COUNTS[_exec_kind[0]] = EXEC_COUNTS.get(_exec_kind[0], 0) + 1
     for attempt in range(attempts):
-        out = subprocess.run(
-            ["sudo", "/usr/bin/virsh", "qemu-agent-command", domain(),
-             json.dumps(cmd)],
-            capture_output=True, text=True, timeout=timeout)
-        if out.returncode == 0:
-            return json.loads(out.stdout)["return"]
-        err = out.stderr.strip()
-        if not _transient(err) or attempt + 1 >= attempts:
+        if deadline is not None and time.time() >= deadline:
+            err = err or "caller deadline passed before the call"
+            break
+        timed_out = False
+        try:
+            out = subprocess.run(
+                ["sudo", "/usr/bin/virsh", "qemu-agent-command", domain(),
+                 json.dumps(cmd)],
+                capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            err = f"host call timed out after {timeout}s"
+        if not timed_out:
+            if out.returncode == 0:
+                return json.loads(out.stdout)["return"]
+            err = out.stderr.strip()
+            if not _transient(err):
+                break
+        if attempt + 1 >= attempts:
             break
         if _idempotent(cmd):
             time.sleep(pause)
@@ -154,24 +217,191 @@ def agent(cmd, timeout=120, attempts=6, pause=20.0):
         # one-shot command: the guest may have done the work and lost only
         # the answer; never resend it, let the caller start over
         _ping_wait(pause, attempts)
+        if timed_out:
+            raise GuestError(
+                "virsh qemu-agent-command: answer lost to a host timeout, "
+                "command not resent: " + err)
         break
     raise GuestError("virsh qemu-agent-command: " + err)
 # END_AGENT
+_REAL_AGENT = agent
+
+
+# Handle bookkeeping for reclaim_handles (see there).
+_max_handle = None      # highest handle number guest-file-open returned to us
+_unclosed = set()       # handles whose guest-file-close failed
+_open_lost = False      # a guest-file-open raised since the last reclaim
+PROBE_PATH = "E:\\bc-gb-handle-probe.txt"   # scratch file, on E: never C:
+UNKNOWN_MAX_WINDOW = 16   # sweep depth when no handle number was ever seen
+
+
+# CONTRACT: path, mode -> agent guest-file-open -> handle | GuestError
+#   records _max_handle on success and sets _open_lost when the open raised
+def _open_handle(path, mode):
+    """guest-file-open that remembers what reclaim_handles needs to know."""
+    global _max_handle, _open_lost
+    try:
+        handle = agent({"execute": "guest-file-open",
+                        "arguments": {"path": path, "mode": mode}})
+    except Exception:   # GuestError and host timeout alike
+        _open_lost = True   # the guest may have opened it, answer lost
+        raise
+    if isinstance(handle, int) and (_max_handle is None or handle > _max_handle):
+        _max_handle = handle
+    return handle
 
 
 # CONTRACT: handle -> agent close, one retry -> None when closed, else the error
 def _close_handle(handle):
-    """Close an agent handle, one retry; None when closed, else the error."""
+    """Close an agent handle, one retry; None when closed, else the error.
+
+    A handle that could not be closed is remembered in _unclosed so that
+    reclaim_handles can try again later.
+    """
     last = None
     for _ in range(2):
         try:
             agent({"execute": "guest-file-close",
                    "arguments": {"handle": handle}})
+            _unclosed.discard(handle)
             return None
         except Exception as exc:   # GuestError and host timeout alike
             last = exc
             time.sleep(1)
+    _unclosed.add(handle)
     return last
+
+
+# START_RECLAIM_HANDLES
+# purpose: Close agent file handles this process leaked, so the files they
+#   keep locked can be opened again without restarting qemu-ga.
+# context: qemu-ga numbers handles with one rising counter and keeps the file
+#   locked while a handle is open. A guest-file-open whose answer was lost
+#   (transient miss, host timeout) or a close that failed twice leaves such a
+#   handle; every later open of that path then fails as "being used by
+#   another process" until qemu-ga restarts (measured 08.12: handle 613860
+#   leaked, probe open returned 613867, closing 613860 freed the file).
+# output:
+#   return: list of handles closed (guest-file-close answered)
+# sideEffects:
+#   - retries guest-file-close for every handle in _unclosed
+#   - when an open was lost since the last call: opens and closes the probe
+#     file E:\bc-gb-handle-probe.txt (never C:) and tries guest-file-close
+#     for every number between the highest handle seen and the probe's
+# preconditions:
+#   - the guest agent is used by one lane at a time (the windows-guest lane
+#     lock), so a handle number in the window (_max_handle, probe) can only
+#     be one of this process's own lost opens; another process's open handle
+#     there would be closed under it
+#   - if no open answer was ever seen in this process (_max_handle unknown)
+#     the sweep is not blind: it reaches back at most UNKNOWN_MAX_WINDOW
+#     handles below the probe
+# postconditions:
+#   - a close error (a number that is no open handle) is expected and ignored
+#   - nothing is sent when nothing was lost (_unclosed empty, no lost open)
+# tags: [io]
+# usedBy: [guest_write, guest_read]
+def reclaim_handles():
+    """Close leaked agent handles; returns the list of handles closed."""
+    global _max_handle, _open_lost
+    closed = []
+    for handle in sorted(_unclosed):
+        if _close_handle(handle) is None:
+            closed.append(handle)
+    if not _open_lost:
+        return closed
+    try:
+        probe = agent({"execute": "guest-file-open",
+                       "arguments": {"path": PROBE_PATH, "mode": "w"}})
+    except Exception:   # still lost; keep the flag and try at the next retry
+        return closed
+    _open_lost = False
+    _close_handle(probe)
+    if not isinstance(probe, int):
+        return closed
+    if _max_handle is None:
+        low = max(probe - UNKNOWN_MAX_WINDOW, 0)
+    else:
+        low = _max_handle
+    for handle in range(low + 1, probe):
+        try:
+            agent({"execute": "guest-file-close",
+                   "arguments": {"handle": handle}}, attempts=1, pause=0)
+            closed.append(handle)
+        except Exception:   # not an open handle: expected
+            pass
+    _max_handle = max(probe, _max_handle or 0)
+    return closed
+# END_RECLAIM_HANDLES
+
+
+STALE_WINDOW = 512   # default sweep depth of reclaim_stale_handles
+
+
+# START_RECLAIM_STALE_HANDLES
+# purpose: Close agent file handles leaked by a host process that has since
+#   died, so the guest files they keep locked can be deleted again without
+#   restarting qemu-ga.
+# context: reclaim_handles only knows the handles of ITS OWN process. A host
+#   process killed or timed out between guest-file-open and guest-file-close
+#   (guest_agent.py inside a guest_input.py run) leaves the handle open in
+#   qemu-ga for good (measured 09.12: E:\bc-guest\tmp\input1792438-127\
+#   report.txt held by qemu-ga itself, Restart Manager; every Windows lane
+#   verdict since then said prune=FAIL). Nobody remembers its number, but
+#   qemu-ga numbers handles with one rising counter, so the dead process's
+#   handle is some number below the counter value a fresh open returns now.
+# input:
+#   window: int - the numbers probe-window+1 .. probe-1 are tried; default
+#     STALE_WINDOW
+# output:
+#   return: list of handles closed (guest-file-close answered); raises
+#     GuestError when the probe file cannot be opened (the counter is unknown)
+# sideEffects:
+#   - opens and closes the probe file E:\bc-gb-handle-probe.txt (never C:)
+#   - one guest-file-close per number in (probe - window, probe), each with
+#     attempts=1 and pause=0: no retry, no sleep
+# preconditions:
+#   - NO other process uses the guest agent while this runs (the windows-guest
+#     lane lock held, called before the lane's build or scenario opens
+#     anything): a handle number in the window that is open and belongs to
+#     another live user would be closed under it
+# postconditions:
+#   - a close error (a number that is no open handle) is expected and ignored
+#   - cost is bounded: at most `window` agent calls plus the probe's two
+# rationale: the window is 512 because the cost cannot be cut below one call
+#   per number (a close is not an idempotent probe, so no binary or
+#   exponential search is possible) and one lane run opens on the order of
+#   100 handles (every guest_write attempt opens two, the write and its
+#   read-back), so 512 reaches back a few lane runs for a ~50 ms call each,
+#   about half a minute at worst. A leak older than that is not found; the
+#   caller still ends in its own FAIL, it is never hidden.
+# tags: [io]
+# usedBy: [guest_retention]
+def reclaim_stale_handles(window=STALE_WINDOW):
+    """Close agent handles leaked by dead processes; returns those closed."""
+    probe = agent({"execute": "guest-file-open",
+                   "arguments": {"path": PROBE_PATH, "mode": "w"}})
+    _close_handle(probe)
+    if not isinstance(probe, int):
+        return []
+    closed = []
+    for handle in range(max(probe - window, 0) + 1, probe):
+        try:
+            agent({"execute": "guest-file-close",
+                   "arguments": {"handle": handle}}, attempts=1, pause=0)
+            closed.append(handle)
+        except Exception:   # not an open handle: expected
+            pass
+    return closed
+# END_RECLAIM_STALE_HANDLES
+
+
+# CONTRACT: reclaim_handles whose own failure never hides the caller's error
+def _reclaim_quietly():
+    try:
+        return reclaim_handles()
+    except Exception:   # GuestError and host timeout alike
+        return []
 
 
 # START_GUEST_WRITE
@@ -183,6 +413,8 @@ def _close_handle(handle):
 #   path: str - guest path; the parent directory must already exist
 #   blob: bytes - whole file content
 #   retries: int - attempts before giving up (a locked file can fail once)
+#   verify: bool - read the guest copy back (default). False only for a file
+#     whose reader checks its own content hash (tool/windows/guest_worker.py)
 # output:
 #   return: None; raises GuestError after the last failed attempt, with the
 #     guest path in the message whatever the last error was
@@ -194,6 +426,9 @@ def _close_handle(handle):
 #   - no agent handle is left open: every handle guest-file-open returned is
 #     closed before the attempt is retried or the error is raised, and a close
 #     that fails is retried and then reported rather than dropped
+#   - before every retry attempt (never the first) reclaim_handles() closes
+#     handles lost to an unanswered open or a failed close, which would keep
+#     the file locked; what it closed is named in the final error
 # rationale: a one-shot guest-file-write missed by the agent may have taken
 #   effect with only its answer lost, so the transport raises instead of
 #   repeating the chunk; the whole write restarts from guest-file-open "w"
@@ -205,15 +440,17 @@ def _close_handle(handle):
 #   closed before the read-back so the verify is not refused as busy.
 # tags: [io]
 # usedBy: [guest_ps, guest_push, guest_launch]
-def guest_write(path, blob, retries=3):
+def guest_write(path, blob, retries=3, verify=True):
     """Write bytes to a guest file in 64 KB base64 pieces (parent must exist)."""
     last = None
-    for _ in range(retries):
+    reclaimed = []
+    for n in range(retries):
+        if n:   # a failed attempt may have leaked a handle that locks the file
+            reclaimed += _reclaim_quietly()
         handle = None
         attempt = None
         try:
-            handle = agent({"execute": "guest-file-open",
-                            "arguments": {"path": path, "mode": "w"}})
+            handle = _open_handle(path, "w")
             for off in range(0, len(blob), CHUNK):
                 agent({"execute": "guest-file-write", "arguments": {
                     "handle": handle,
@@ -223,7 +460,7 @@ def guest_write(path, blob, retries=3):
             handle = None
             if failure is not None:
                 attempt = failure
-            elif hashlib.sha256(guest_read(path)).hexdigest() != \
+            elif verify and hashlib.sha256(guest_read(path)).hexdigest() != \
                     hashlib.sha256(blob).hexdigest():
                 attempt = GuestError(
                     f"write {path}: guest copy differs from what was sent")
@@ -240,7 +477,8 @@ def guest_write(path, blob, retries=3):
             return
         last = attempt
         time.sleep(2)
-    raise GuestError(f"write {path}: {last}")
+    note = f" (reclaimed handles: {reclaimed})" if reclaimed else ""
+    raise GuestError(f"write {path}: {last}{note}")
 # END_GUEST_WRITE
 
 
@@ -264,9 +502,11 @@ def guest_write(path, blob, retries=3):
 def guest_read(path, retries=3):
     """Whole guest file as bytes, read until the agent says eof."""
     last = None
-    for _ in range(retries):
-        handle = agent({"execute": "guest-file-open",
-                        "arguments": {"path": path, "mode": "r"}})
+    reclaimed = []
+    for n in range(retries):
+        if n:   # a failed attempt may have leaked a handle that locks the file
+            reclaimed += _reclaim_quietly()
+        handle = _open_handle(path, "r")
         parts = []
         error = None
         try:
@@ -288,13 +528,70 @@ def guest_read(path, retries=3):
             return b"".join(parts)
         last = error
         time.sleep(2)
-    raise GuestError(f"read {path}: {last}")
+    note = f" (reclaimed handles: {reclaimed})" if reclaimed else ""
+    raise GuestError(f"read {path}: {last}{note}")
 # END_GUEST_READ
+
+
+# qemu-ga passes the guest's own Windows message: the stand guest is Russian
+# (ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND read "Не удается найти ...").
+MISSING_MARKS = ("cannot find", "no such file", "not found", "does not exist",
+                 "не удается найти", "не удаётся найти")
+
+
+# CONTRACT: path -> the file's bytes, or None when the guest has no such file;
+#   any other failure raises GuestError. One open, no retry and no sleep: for a
+#   caller that polls for a file to appear (a missing file is its normal case,
+#   so it is not a lost open and does not arm reclaim_handles).
+def guest_read_once(path):
+    global _max_handle, _open_lost
+    try:
+        handle = agent({"execute": "guest-file-open",
+                        "arguments": {"path": path, "mode": "r"}})
+    except GuestError as exc:
+        if any(m in str(exc).lower() for m in MISSING_MARKS):
+            return None
+        _open_lost = True
+        raise
+    except Exception:
+        _open_lost = True
+        raise
+    if isinstance(handle, int) and (_max_handle is None or handle > _max_handle):
+        _max_handle = handle
+    parts, error = [], None
+    try:
+        while True:
+            data = agent({"execute": "guest-file-read",
+                          "arguments": {"handle": handle, "count": CHUNK}})
+            parts.append(base64.b64decode(data.get("buf-b64", "")))
+            if data.get("eof"):
+                break
+    except Exception as exc:
+        error = exc
+    failure = _close_handle(handle)
+    if error is not None or failure is not None:
+        raise GuestError(f"read {path}: {error or failure}")
+    return b"".join(parts)
 
 
 # sleeps between the first status checks of _exec: a short command is seen
 # within tens of ms, a long one settles at 1 s per check
 _EXEC_BACKOFF = (0.05, 0.1, 0.2, 0.4)
+
+
+# CONTRACT: deadline -> host-side timeout for one status poll: the default,
+#   cut to the time left, never below 1 s (a poll never outlives its caller)
+def _poll_timeout(deadline, default=120):
+    return max(1, min(default, int(deadline - time.time())))
+
+
+# CONTRACT: callable, deadline -> kwargs that make a status poll respect the
+#   caller deadline; only for the real transport, an injected agent function
+#   (tests, other transports) keeps its own signature
+def _poll_kwargs(call, deadline):
+    if call is not _REAL_AGENT:
+        return {}
+    return {"timeout": _poll_timeout(deadline), "deadline": deadline}
 
 
 # CONTRACT: agent(guest-exec) -> poll guest-exec-status -> exitcode | GuestError
@@ -306,7 +603,8 @@ def _exec(path, args, timeout):
     n = 0
     while time.time() < deadline:
         res = agent({"execute": "guest-exec-status",
-                     "arguments": {"pid": pid}})
+                     "arguments": {"pid": pid}},
+                    **_poll_kwargs(agent, deadline))
         if res.get("exited"):
             return res.get("exitcode")
         time.sleep(_EXEC_BACKOFF[n] if n < len(_EXEC_BACKOFF) else 1)
@@ -337,11 +635,12 @@ def run_encoded_ps(script, powershell, timeout, poll=1, bypass=True,
                    capture=True, agent_fn=None, error=GuestError,
                    timeout_msg=None):
     call = agent_fn or agent
+    extra = lambda d: _poll_kwargs(call, d)  # noqa: E731
     pid = call(encoded_ps_payload(script, powershell, bypass, capture))["pid"]
     deadline = time.time() + timeout
     while time.time() < deadline:
         res = call({"execute": "guest-exec-status",
-                    "arguments": {"pid": pid}})
+                    "arguments": {"pid": pid}}, **extra(deadline))
         if res.get("exited"):
             out = decode_guest_bytes(base64.b64decode(res.get("out-data", "")))
             return res.get("exitcode", -1), out
@@ -679,6 +978,9 @@ def ps_quote(s):
 # CONTRACT: (ok, name, text) -> print verdict line -> exit 0|1
 def finish(ok, name, text):
     """Print the one-line verdict and exit 0/1."""
+    line = exec_line()
+    if line:   # stderr: the harness logs it per tool call
+        print(line, file=sys.stderr, flush=True)
     print(("OK " if ok else "FAIL ") + f"{name}: {text}")
     sys.exit(0 if ok else 1)
 

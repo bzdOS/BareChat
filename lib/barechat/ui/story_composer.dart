@@ -222,7 +222,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
       // `_cameraSupported` gate on the button itself), report it via this
       // screen's own existing `_error`/error-colored Text convention
       // instead of letting the exception propagate unhandled.
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = friendlyError(e, L10n.of(context)));
       return;
     }
     if (xFile == null || !mounted) return;
@@ -294,7 +294,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = friendlyError(e));
+      setState(() => _error = friendlyError(e, L10n.of(context)));
     } finally {
       if (mounted) setState(() => _posting = false);
     }

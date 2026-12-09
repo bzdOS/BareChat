@@ -6,6 +6,7 @@
 #include <flutter_windows.h>
 
 #include "resource.h"
+#include "utils.h"
 
 // Declared in win32_window.h so other translation units can find this app's
 // own top-level window by class name (e.g. main.cpp's single-instance guard).
@@ -161,6 +162,7 @@ Win32Window::MessageHandler(HWND hwnd,
                             LPARAM const lparam) noexcept {
   switch (message) {
     case WM_DESTROY:
+      LaunchLog("exit: WM_DESTROY");
       window_handle_ = nullptr;
       Destroy();
       if (quit_on_close_) {

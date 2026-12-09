@@ -33,6 +33,7 @@ if [ ! -x "$BUNDLE_DIR/barechat" ]; then
   echo "error: $BUNDLE_DIR/barechat not found or not executable" >&2
   exit 1
 fi
+python3 "$REPO_ROOT/scripts/check_bundle_dlopen.py" "$BUNDLE_DIR"
 python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --check
 eval "$(python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --env)"
 

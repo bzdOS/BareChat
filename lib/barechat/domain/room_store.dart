@@ -73,9 +73,8 @@ class RoomStore {
   final Set<String> _pendingLeave = {};
 
   List<BCRoom> get rooms {
-    final list = _rooms.values.toList();
-    list.sort((a, b) => b.sortTime.compareTo(a.sortTime));
-    return list;
+    // No order is decided here: the chat list's order is the core's.
+    return _rooms.values.toList();
   }
 
   bool get isEmpty => _rooms.isEmpty;
@@ -442,6 +441,29 @@ class RoomStore {
   }
 }
 
+/// The rooms of the cold-start seed, marked as joined.
+///
+/// `barechat_get_rooms` reads `client.joined_rooms()` from the local store, so
+/// every room it returns is joined, but its JSON carries no `membership` field
+/// (only a sync batch writes one) and [BCRoom.fromJson] reads a missing field as
+/// [BCMembership.unknown]. A sync batch lists only the rooms that changed, so
+/// every other seeded room stayed `unknown` for the whole session: the chat
+/// list, which hides only invites, showed it, while everything that asks for
+/// `join` (the agent's `list_rooms`, the direct-chat list, the sort) did not
+/// see it. Only `unknown` is touched; a membership the core did report stays.
+List<BCRoom> seededAsJoined(List<BCRoom> rooms) => [
+  for (final r in rooms)
+    r.membership == BCMembership.unknown
+        ? r.copyWith(
+            membership: BCMembership.join,
+            // copyWith resets the poll-cycle fields to empty unless restated.
+            newEvents: r.newEvents,
+            limited: r.limited,
+            prevBatch: r.prevBatch,
+          )
+        : r,
+];
+
 /// Aggregate a space's own unread activity with the (recursive) sum of its
 /// children's — REQ-ROOM-007: unread counts propagate up to the space level,
 /// so a message in a room buried inside a space shows up as unread on the
@@ -528,62 +550,4 @@ Set<String> spaceChildRoomIds(List<BCRoom> allRooms) {
     if (room.isSpace) ids.addAll(room.spaceChildren);
   }
   return ids;
-}
-
-/// REQ-ROOM-030/REQ-FIND-009: split [rooms] by archived state for the chat
-/// list's filter. An archived room is meant to be out of the way of every
-/// *other* filter/view (the whole point of archiving it) — mirroring how a
-/// space's child room already gets a dedicated destination and is excluded
-/// from the flat "all" list via [spaceChildRoomIds] — so every filter except
-/// the dedicated "archived" one should call this with `showArchived: false`,
-/// and the "archived" filter itself with `showArchived: true`. Purely a
-/// predicate filter: it does not sort, so the caller's own recency
-/// comparator still decides ordering within either result — which is
-/// exactly how a message landing in an archived room ends up sorting to the
-/// top of the (now real) archived-only list, without a separate
-/// auto-unarchive rule (see REQ-ROOM-030's audit evidence for the reasoning
-/// — the same "sort, don't relabel" approach `m.lowpriority` already uses).
-///
-/// REQ-FIND-009: with [inactiveDays] > 0 a room that has had no activity for
-/// longer than that many days also counts as archived (see
-/// [isEffectivelyArchived]); a local view rule, nothing is sent to the server.
-List<BCRoom> filterByArchived(
-  List<BCRoom> rooms, {
-  required bool showArchived,
-  int inactiveDays = 0,
-  DateTime? now,
-}) {
-  final at = now ?? DateTime.now();
-  return rooms
-      .where(
-        (r) =>
-            isEffectivelyArchived(r, inactiveDays: inactiveDays, now: at) ==
-            showArchived,
-      )
-      .toList();
-}
-
-/// REQ-FIND-009: a room is archived when the user tagged it so, or when
-/// [inactiveDays] > 0 and its last activity ([BCRoom.sortTime], ms since
-/// epoch) is older than that many days. Never auto-archived: invites, rooms
-/// with unread notifications or highlights, favourites, and rooms whose
-/// activity time is unknown (0). A new event moves the time inside the window
-/// and so brings the room back by itself.
-bool isEffectivelyArchived(
-  BCRoom r, {
-  required int inactiveDays,
-  required DateTime now,
-}) {
-  if (r.isArchived) return true;
-  if (inactiveDays <= 0) return false;
-  if (r.membership == BCMembership.invite ||
-      r.isFavourite ||
-      r.notificationCount > 0 ||
-      r.highlightCount > 0) {
-    return false;
-  }
-  final t = r.sortTime;
-  if (t <= 0) return false;
-  final cutoff = now.subtract(Duration(days: inactiveDays));
-  return t < cutoff.millisecondsSinceEpoch;
 }

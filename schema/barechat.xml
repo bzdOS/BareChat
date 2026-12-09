@@ -27,6 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="server-unavailable" kind="text" semantics-id="user-settings.server-unavailable" key="user_settings_server_unavailable" l10n-key="userSettingsServerUnavailableBanner"/>
     <widget id="custom-fields-timed-out" kind="text" semantics-id="user-settings.custom-fields-timed-out" key="user_settings_custom_fields_timed_out" l10n-key="userSettingsCustomFieldsTimedOut"/>
     <widget id="danger-zone" kind="text" semantics-id="user-settings.danger-zone" key="user_settings_danger_zone" l10n-key="userSettingsDangerZone"/>
+    <widget id="app-settings" kind="button" semantics-id="user-settings.app-settings" key="app_settings_button"/>
   </screen>
 
   <screen id="chatlist">
@@ -35,6 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="chat-list-item-disambiguator" kind="text" semantics-id="chatlist.chat-list-item-disambiguator" key="chat_list_item_disambiguator"/>
     <widget id="more-filters" kind="button" semantics-id="chatlist.more-filters" key="chat_list_more_filters"/>
     <widget id="favourites-section-header" kind="button" semantics-id="chatlist.favourites-section-header" key="favourites_section_header"/>
+    <widget id="inactive-section-header" kind="button" semantics-id="chatlist.inactive-section-header" key="inactive_section_header"/>
     <widget id="popup-room-options" kind="button" semantics-id="chatlist.popup-room-options" key="chatlist_popup_room_options"/>
     <widget id="menu-join-room" kind="button" semantics-id="chatlist.menu-join-room" key="chatlist_menu_join_room"/>
     <widget id="menu-new-dm" kind="button" semantics-id="chatlist.menu-new-dm" key="chatlist_menu_new_dm"/>
@@ -45,6 +47,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="room-preview" kind="text" semantics-id="chatlist.room-preview"/>
     <widget id="room-row" kind="button" semantics-id="chatlist.room-row"/>
     <widget id="menu-logout" kind="button" semantics-id="chatlist.menu-logout" key="chatlist_menu_logout"/>
+    <widget id="search-field" kind="text-field" semantics-id="chatlist.search-field" key="chat_list_search_field"/>
+    <widget id="search-summary" kind="text" semantics-id="chatlist.search-summary" key="chat_list_search_summary"/>
   </screen>
 
   <screen id="app-settings">
@@ -109,6 +113,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="message-bubble" kind="list" semantics-id="chat.message-bubble"/>
     <widget id="quick-reaction" kind="button" semantics-id="chat.quick-reaction"/>
     <widget id="reaction-chip" kind="button" semantics-id="chat.reaction-chip"/>
+    <widget id="message-retry" kind="button" semantics-id="chat.message-retry"/>
     <widget id="url-preview-stack" kind="list" semantics-id="chat.url-preview-stack" key="bc-url-preview-stack-" param="url"/>
     <widget id="x-edit-version" kind="list" semantics-id="chat.x-edit-version" key="x_edit_version_" param="index" param-type="int"/>
     <widget id="bc-timestamp-text" kind="text" semantics-id="chat.bc-timestamp-text" key="bc-timestamp-text"/>
@@ -132,6 +137,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="timeline-box" kind="list" semantics-id="chat.timeline-box" key="timelineBox"/>
     <widget id="x-edit-history-dialog" kind="list" semantics-id="chat.x-edit-history-dialog" key="x_edit_history_dialog"/>
     <widget id="x-edit-history-open" kind="button" semantics-id="chat.x-edit-history-open" key="x_edit_history_open"/>
+    <widget id="chat-menu-edit" kind="button" semantics-id="chat.chat-menu-edit" key="chat_menu_edit"/>
     <widget id="chat-menu-delete" kind="button" semantics-id="chat.chat-menu-delete" key="chat_menu_delete"/>
     <widget id="chat-delete-confirm" kind="button" semantics-id="chat.chat-delete-confirm" key="chat_delete_confirm"/>
     <widget id="x-tick-deleted" kind="icon" semantics-id="chat.x-tick-deleted" key="x_tick_deleted"/>
@@ -281,6 +287,77 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-backend-got-redact" action="expect-backend-call" value="redact:$sent1" platforms="headless"/>
     <step id="expect-text-gone" action="expect-absent" semantics-id="chat.message-bubble" value="delete me" platforms="headless"/>
     <step id="expect-removed-label" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewMessageRemovedLabel" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless edit-own scenario: a message sent from the composer is edited through its message
+       menu: Edit puts its text back into the composer, the new text is sent, the scripted backend
+       records the edit of the real event id (the id its send answer returned) and reflects it back
+       as an m.replace event; the bubble shows the new text (once) and the "edited" mark, and the
+       old text is gone. Run by the generic widget test. -->
+  <scenario id="edit-own">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless"/>
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="backend-confirms" action="wait-sync" platforms="headless"/>
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
+    <step id="expect-not-edited-yet" action="expect-absent" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless"/>
+    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
+    <step id="choose-edit" action="tap" semantics-id="chat.chat-menu-edit" by="key" platforms="headless"/>
+    <step id="expect-composer-has-old-text" action="expect-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless"/>
+    <step id="enter-new-text" action="enter-text" semantics-id="chat.chat-composer-field" value="the original" platforms="headless"/>
+    <step id="tap-send-edit" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="expect-backend-got-edit" action="expect-backend-call" value="edit:$sent1 the original" platforms="headless"/>
+    <step id="expect-no-second-send" action="expect-backend-call" value="count:send:=1" platforms="headless"/>
+    <step id="expect-new-text" action="expect-text" semantics-id="chat.message-bubble" value="the original" platforms="headless"/>
+    <step id="expect-edited-mark" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless"/>
+    <step id="expect-old-text-gone" action="expect-absent" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
+    <step id="backend-reflects-edit" action="wait-sync" platforms="headless"/>
+    <step id="expect-new-text-after-sync" action="expect-text" semantics-id="chat.message-bubble" value="the original" platforms="headless"/>
+    <step id="expect-edited-mark-after-sync" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless"/>
+    <step id="expect-old-text-gone-after-sync" action="expect-absent" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
+    <step id="expect-one-bubble-per-message" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless agent scenarios. The chat list's agent row (with an API key saved) opens the agent
+       conversation; the model provider is the scripted core boundary of the test (the core's
+       agent HTTP call), which answers "answer from <model>" with the model the request named and
+       records "agent-model:<model>". agent-model-switch: one question is answered by the default
+       model, the model chip opens the picker, another model is picked, the chip shows it, and the
+       next answer comes from the picked model. agent-conversation-kept: after one exchange the
+       conversation is a row with its title and its last answer as preview; restart-app drops the
+       whole widget tree and the in-memory state and starts the app again on what was stored; the
+       row is still there with the same preview, and opening it shows the exchange. Run by the
+       generic widget test. -->
+  <scenario id="agent-model-switch">
+    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless"/>
+    <step id="expect-default-model-in-chip" action="expect-text" semantics-id="agent-chat.agent-model-chip" value="Anthropic · claude-sonnet-5-5" platforms="headless"/>
+    <step id="enter-first-question" action="enter-text" semantics-id="agent-chat.agent-input" value="first question" platforms="headless"/>
+    <step id="send-first-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
+    <step id="expect-answer-of-default-model" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
+    <step id="open-model-menu" action="tap" semantics-id="agent-chat.agent-model-chip" platforms="headless"/>
+    <step id="expect-model-menu" action="expect-present" semantics-id="agent-chat.agent-model-picker" platforms="headless"/>
+    <step id="pick-other-model" action="tap" semantics-id="agent-chat.agent-model-option" value="claude-haiku-5-5" platforms="headless"/>
+    <step id="expect-picked-model-in-chip" action="expect-text" semantics-id="agent-chat.agent-model-chip" value="Anthropic · claude-haiku-5-5" platforms="headless"/>
+    <step id="enter-second-question" action="enter-text" semantics-id="agent-chat.agent-input" value="second question" platforms="headless"/>
+    <step id="send-second-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
+    <step id="expect-answer-of-picked-model" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-haiku-5-5" platforms="headless"/>
+    <step id="expect-core-asked-default-model-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless"/>
+    <step id="expect-core-asked-picked-model-once" action="expect-backend-call" value="count:agent-model:claude-haiku-5-5=1" platforms="headless"/>
+  </scenario>
+
+  <scenario id="agent-conversation-kept">
+    <step id="expect-no-conversation-row-yet" action="expect-absent" semantics-id="agent-list-entry.agent-list-chat" platforms="headless"/>
+    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless"/>
+    <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="plan my week" platforms="headless"/>
+    <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
+    <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
+    <step id="restart" action="restart-app" platforms="headless"/>
+    <step id="expect-one-conversation-row" action="expect-count" semantics-id="agent-list-entry.agent-list-chat" value="1" platforms="headless"/>
+    <step id="expect-row-title" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="AI agent: plan my week" platforms="headless"/>
+    <step id="expect-row-preview" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="answer from claude-sonnet-5-5" platforms="headless"/>
+    <step id="open-kept-conversation" action="tap" semantics-id="agent-list-entry.agent-list-chat" platforms="headless"/>
+    <step id="expect-kept-question" action="expect-text" value="plan my week" platforms="headless"/>
+    <step id="expect-kept-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
   </scenario>
 
   <!-- Headless restart scenario: the app starts from the real route table with a saved session
@@ -463,6 +540,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-input" kind="text-field" semantics-id="agent-chat.agent-input" key="agent_input"/>
     <widget id="agent-send" kind="button" semantics-id="agent-chat.agent-send" key="agent_send"/>
     <widget id="agent-clear" kind="button" semantics-id="agent-chat.agent-clear" key="agent_clear"/>
+    <widget id="agent-new-chat" kind="button" semantics-id="agent-chat.agent-new-chat" key="agent_new_chat"/>
     <widget id="agent-mcp" kind="button" semantics-id="agent-chat.agent-mcp" key="agent_mcp"/>
     <widget id="agent-confirm-text" kind="text" semantics-id="agent-chat.agent-confirm-text" key="agent_confirm_text"/>
     <widget id="agent-model-chip" kind="button" semantics-id="agent-chat.agent-model-chip" key="agent_model_chip"/>
@@ -474,6 +552,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-hub-task" kind="button" semantics-id="agent-chat.agent-hub-task" key="agent_hub_task"/>
     <widget id="agent-hub-overview" kind="button" semantics-id="agent-chat.agent-hub-overview" key="agent_hub_overview"/>
     <widget id="agent-typing" kind="text" semantics-id="agent-chat.agent-typing" key="agent_typing"/>
+    <widget id="agent-model-picker" kind="text" semantics-id="agent-chat.agent-model-picker" key="agent_model_picker"/>
+    <widget id="agent-effort-option-auto" kind="list" semantics-id="agent-chat.agent-effort-option-auto" key="agent_effort_option_auto"/>
+    <widget id="agent-effort-option-low" kind="list" semantics-id="agent-chat.agent-effort-option-low" key="agent_effort_option_low"/>
+    <widget id="agent-effort-option-medium" kind="list" semantics-id="agent-chat.agent-effort-option-medium" key="agent_effort_option_medium"/>
+    <widget id="agent-effort-option-high" kind="list" semantics-id="agent-chat.agent-effort-option-high" key="agent_effort_option_high"/>
+    <widget id="agent-effort-option-xhigh" kind="list" semantics-id="agent-chat.agent-effort-option-xhigh" key="agent_effort_option_xhigh"/>
+    <widget id="agent-effort-option-max" kind="list" semantics-id="agent-chat.agent-effort-option-max" key="agent_effort_option_max"/>
+    <widget id="agent-empty-chat" kind="text" semantics-id="agent-chat.agent-empty-chat" key="agent_empty_chat"/>
+    <widget id="agent-reply" kind="text" semantics-id="agent-chat.agent-reply" key="agent_reply"/>
+    <widget id="agent-error" kind="text" semantics-id="agent-chat.agent-error" key="agent_error"/>
   </screen>
 
   <screen id="agent-mcp">
@@ -493,6 +581,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <screen id="agent-list-entry">
     <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry"/>
     <widget id="agent-list-entry-setup" kind="list" semantics-id="agent-list-entry.agent-list-entry-setup" key="agent_list_entry_setup"/>
+    <widget id="agent-list-chat" kind="list" semantics-id="agent-list-entry.agent-list-chat" key="agent_list_chat_" param="chatId"/>
+    <widget id="agent-list-new-chat" kind="list" semantics-id="agent-list-entry.agent-list-new-chat" key="agent_list_new_chat"/>
+    <widget id="agent-list-delete-confirm" kind="button" semantics-id="agent-list-entry.agent-list-delete-confirm" key="agent_list_delete_confirm"/>
+    <widget id="agent-list-rename" kind="button" semantics-id="agent-list-entry.agent-list-rename" key="agent_list_rename"/>
+    <widget id="agent-list-delete" kind="button" semantics-id="agent-list-entry.agent-list-delete" key="agent_list_delete"/>
+    <widget id="agent-list-rename-field" kind="text-field" semantics-id="agent-list-entry.agent-list-rename-field" key="agent_list_rename_field"/>
+    <widget id="agent-list-rename-confirm" kind="button" semantics-id="agent-list-entry.agent-list-rename-confirm" key="agent_list_rename_confirm"/>
   </screen>
 
   <screen id="agent-settings">
@@ -507,6 +602,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-model-field" kind="text-field" semantics-id="agent-settings.agent-model-field" key="agent_model_field"/>
     <widget id="agent-model-load" kind="button" semantics-id="agent-settings.agent-model-load" key="agent_model_load"/>
     <widget id="agent-effort-select" kind="button" semantics-id="agent-settings.agent-effort-select" key="agent_effort_select"/>
+    <widget id="agent-access-room" kind="list" semantics-id="agent-settings.agent-access-room" key="agent_access_room_" param="roomId"/>
+    <widget id="agent-access-revoke" kind="button" semantics-id="agent-settings.agent-access-revoke" key="agent_access_revoke_" param="roomId"/>
+    <widget id="agent-access-empty" kind="text" semantics-id="agent-settings.agent-access-empty" key="agent_access_empty"/>
   </screen>
 
   <screen id="story-composer">

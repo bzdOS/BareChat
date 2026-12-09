@@ -35,13 +35,21 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+/// Why [LocationBeaconUseCase.start] could not get a position.
+enum LocationDenial { servicesOff, permissionDeniedForever, permissionRequired }
+
 /// Thrown by [LocationBeaconUseCase.start] when location permission isn't
 /// granted, or the OS location service itself is off — the UI is expected
 /// to catch this and show a real explanation rather than silently doing
 /// nothing.
 class LocationPermissionDeniedException implements Exception {
+  /// English text for logs and tests; the UI shows [reason] in the interface language.
   final String message;
-  const LocationPermissionDeniedException(this.message);
+  final LocationDenial reason;
+  const LocationPermissionDeniedException(
+    this.message, [
+    this.reason = LocationDenial.permissionRequired,
+  ]);
   @override
   String toString() => message;
 }
@@ -189,6 +197,7 @@ class LocationBeaconUseCase extends ChangeNotifier {
     if (!serviceEnabled) {
       throw const LocationPermissionDeniedException(
         'Location services are turned off.',
+        LocationDenial.servicesOff,
       );
     }
     var permission = await GeolocatorPlatform.instance.checkPermission();
@@ -197,10 +206,14 @@ class LocationBeaconUseCase extends ChangeNotifier {
     }
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
+      final forever = permission == LocationPermission.deniedForever;
       throw LocationPermissionDeniedException(
-        permission == LocationPermission.deniedForever
+        forever
             ? 'Location permission was permanently denied. Enable it in system settings to share your live location.'
             : 'Location permission is required to share your live location.',
+        forever
+            ? LocationDenial.permissionDeniedForever
+            : LocationDenial.permissionRequired,
       );
     }
   }

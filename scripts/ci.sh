@@ -88,6 +88,9 @@ fi
 step "4/32" "cargo check"
 (cd native/barechat_core && cargo check 2>&1 | tail -3)
 
+step "4b/32" "core compiler guard: no disallowed method (clippy.toml) called outside its one allowed place"
+scripts/check_core_lints.sh
+
 step "5/32" "cargo build (libbarechat_core.so for FFI smoke tests)"
 (cd native/barechat_core && cargo build 2>&1 | tail -3)
 
@@ -114,6 +117,12 @@ python3 scripts/check_settings_reachability.py
 
 step "13/32" "route reachability (routes.dart vs context.go/push, App.router.go/push)"
 python3 scripts/check_route_reachability.py
+
+step "13b/32" "scenario selectors: no new text selector or blind scroll (tool/selector_baseline.json)"
+python3 tool/check_selectors.py
+
+step "13c/32" "logic in UI: no new decision site in Dart (tool/ui_logic_baseline.json)"
+python3 scripts/check_ui_logic.py
 
 # Before the evidence check, not after: check_evidence_reachability.py reads the
 # per-area audit files that this one proves the index actually agrees with. The

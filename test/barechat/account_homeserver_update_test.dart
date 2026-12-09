@@ -81,7 +81,8 @@ void main() {
 
     final a = AccountManager().accounts.single;
     expect(a.homeserver, 'http://127.0.0.1:8008');
-    expect(a.dbPath, '${docs.path}/barechat.db', reason: 'the store stays the account\'s own');
+    expect(a.dbPath, '${docs.path}/barechat_new_9.db',
+        reason: 'the account follows the store holding the new session');
     final saved = (await SharedPreferences.getInstance())
         .getStringList(kAccountRecordsPrefKey)!;
     expect(saved.single, contains('127.0.0.1:8008'));

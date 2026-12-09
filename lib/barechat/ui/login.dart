@@ -89,16 +89,6 @@ String normalizeHomeserver(String hs) {
   return t;
 }
 
-/// Ordered list of homeserver URLs to try for [hs]: HTTPS first, then a
-/// single HTTP retry, only for scheme-less host:port shapes. Used by
-/// [_verifyHomeserver].
-List<String> homeserverCandidates(String hs) {
-  final t = hs.trim();
-  if (t.isEmpty || t.contains('://')) return [t];
-  if (looksLikeSchemelessHostPort(t)) return ['https://$t', 'http://$t'];
-  return [t];
-}
-
 class BCLogin extends StatefulWidget {
   /// True when the screen was opened from a signed-in session to add one more
   /// account: it has its own title, a way back and a note that the current
@@ -243,9 +233,19 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     // step filled, the other two empty, Tab walking all three.
     // A remembered server is the case that triggers it, because that is the
     // branch that asks for the login step.
+    // A soft session end (account kept, token dead) sends the user here for
+    // that very account: its user id and homeserver are filled in, and win
+    // over the remembered server below.
+    final reauth = AccountManager().takePendingReauth();
+    if (reauth != null) {
+      _userController.text = reauth.userId;
+      if (reauth.homeserver.isNotEmpty) {
+        _homeserverController.text = reauth.homeserver;
+      }
+    }
     SharedPreferences.getInstance().then((p) {
       final last = stripTrailingSlashes((p.getString(_lastHsKey) ?? '').trim());
-      if (last.isNotEmpty && mounted) {
+      if (last.isNotEmpty && mounted && reauth == null) {
         _homeserverController.text = last;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -648,11 +648,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   /// login/register ever runs, using real `.well-known` discovery/
   /// reachability (native/barechat_core/src/lib.rs:barechat_discover_homeserver)
   /// rather than folding connectivity/discovery failures into the login
-  /// call's own generic error. `Future.wait` with a floor delay keeps this
-  /// visible even against a fast/local server — the requirement calls out
-  /// "not instantaneous to the point of appearing skipped" — while the
-  /// underlying call itself is bounded to 10s so a hung server can't make
-  /// this look frozen either.
+  /// call's own generic error. The step stays
+  /// visible while pending — the spinner and the "Verified" line show it
+  /// ran; the core call (which owns the https/http candidates and the
+  /// per-try 30 s bound) is the only thing awaited here.
   ///
   /// Homeserver-address defect fix (data-loss/security audit 2026-08-27):
   /// before ever touching the network, reject the specific input shape that
@@ -681,7 +680,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   /// single HTTP retry on connection failure, so a bare `host:port` no longer
   /// blocks login while never silently downgrading an explicit scheme.
   Future<bool> _verifyHomeserver(String rawHs) async {
-    final candidates = homeserverCandidates(rawHs);
     setState(() {
       _verifyingServer = true;
       _resolvedHomeserver = null;
@@ -689,34 +687,20 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       _errorKind = null;
     });
     try {
-      for (final candidate in candidates) {
-        try {
-          // Bounded. This wait used to have no bound of its own and inherited the
-          // job wait's three thousand polls — five minutes of a spinner on a login
-          // that has produced no error, no message and no line in any log. From
-          // outside, that is indistinguishable from an app that never sent
-          // anything at all, which is what a login that goes nowhere looks like
-          // when the homeserver answers the same credentials from a console.
-          final results = await Future.wait([
-            BareChatBackend().discoverHomeserver(candidate),
-            Future<void>.delayed(const Duration(milliseconds: 400)),
-          ]).timeout(_homeserverVerifyTimeout);
-          if (!mounted) return false;
-          setState(() => _resolvedHomeserver = results[0] as String);
-          return true;
-        } catch (e) {
-          if (candidate == candidates.last) {
-            if (mounted) {
-              setState(() {
-                _resolvedHomeserver = null;
-                _error = loginErrorText(L10n.of(context), e);
-                _errorKind = coreErrorKindOf(e);
-              });
-            }
-            return false;
-          }
-          // retry next candidate (http fallback for scheme-less)
-        }
+      // One core call: it builds the https/http candidates, tries them in
+      // order, bounds each try and returns the last candidate's typed error.
+      // This screen only shows the outcome.
+      final resolved = await BareChatBackend().discoverHomeserver(rawHs);
+      if (!mounted) return false;
+      setState(() => _resolvedHomeserver = resolved);
+      return true;
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _resolvedHomeserver = null;
+          _error = loginErrorText(L10n.of(context), e);
+          _errorKind = coreErrorKindOf(e);
+        });
       }
       return false;
     } finally {
@@ -731,9 +715,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   /// the sync loop, recording the account for account-switching, persisting
   /// a couple of prefs), not a precondition for the room list existing.
   static const _authTailStepBudget = Duration(seconds: 5);
-
-  /// How long a homeserver has to identify itself before the form says so.
-  static const _homeserverVerifyTimeout = Duration(seconds: 30);
 
   /// Shared tail of a successful login/register/SSO/access-token sign-in:
   /// start sync, register the account as switchable, persist prefs, and

@@ -15,7 +15,7 @@ pub extern "C" fn barechat_join(handle: *mut BareChatClient, room_id: *const c_c
     let bc = unsafe { &*handle };
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.join().await });
-    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+    if let Err(e) = res { set_err(bc, e); -1 } else { bc.account.chat_list_mark_joined(room.room_id().as_str()); 0 }
 }
 
 #[unsafe(no_mangle)]
@@ -40,7 +40,7 @@ pub extern "C" fn barechat_enable_encryption(handle: *mut BareChatClient, room_i
     let bc = unsafe { &*handle };
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.enable_encryption().await });
-    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+    if let Err(e) = res { set_err(bc, e); -1 } else { bc.account.chat_list_mark_encrypted(room.room_id().as_str()); 0 }
 }
 
 #[unsafe(no_mangle)]

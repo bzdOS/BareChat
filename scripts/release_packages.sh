@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Release package line: every asset of one master sha, no paid signing.
+#
+# Usage: scripts/release_packages.sh --version 0.6.0 --sha <sha> --out <dir>
+#          [--windows-zip F] [--macos-zip F] [--ios-ipa F] [--patterns F]
+#
+# Nothing is built here and nothing is read from the (never clean) trunk tree.
+# The inputs are what autobuild already built for that sha, in
+# $BARECHAT_AUTOBUILD_STATE/run-<sha12>/ (default /var/lib/barechat-autobuild):
+#   linux-bundle/                       the Linux bundle (barechat, lib/, data/)
+#   app-{armeabi-v7a,arm64-v8a,x86_64}-release.apk   with their .mode markers
+#   windows/release/*.zip               the Windows zip, when that lane ran
+# The APKs must be TAG builds (release cores, all three ABIs): a .mode of
+# "check" (the autobuild tick's fast profile, two ABIs) is refused. A missing
+# input is an error that names it. Windows, macOS and iOS may also come as files.
+#
+# Steps: sha is an ancestor of master and pubspec at that sha is --version ->
+# inputs present -> glibc floor of the Linux bundle -> APKs re-signed with OUR
+# key (zipalign, apksigner sign, apksigner verify --print-certs; the Android
+# Debug certificate is refused) -> release_assets.sh (deb, rpm x2, Arch, versioned
+# copies, SHA256SUMS, strings filter) -> MANIFEST.txt.
+#
+# Key: BARECHAT_ANDROID_KEYSTORE (the .jks) and BARECHAT_ANDROID_KEYPASS_FILE (a
+# file holding the password; passed to the tools as file:<path>, never as a value
+# on a command line or in the environment). BARECHAT_ANDROID_KEY_ALIAS (barechat).
+# scripts/make-android-release-key.sh makes both.
+# Seams (tests): BARECHAT_REPO (git repo, default this one), RELEASE_ASSETS_SH.
+set -euo pipefail
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
+export NO_PROXY='*' PYTHONDONTWRITEBYTECODE=1
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO="${BARECHAT_REPO:-$REPO_ROOT}"
+STATE="${BARECHAT_AUTOBUILD_STATE:-/var/lib/barechat-autobuild}"
+RELEASE_ASSETS="${RELEASE_ASSETS_SH:-$REPO_ROOT/scripts/release_assets.sh}"
+
+die() { echo "release_packages: error: $*" >&2; exit 1; }
+
+VERSION="" SHA="" OUT="" WINZIP="" MACZIP="" IPA="" PATTERNS="/dev/null"
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version) VERSION="${2:-}"; shift 2 ;;
+    --sha) SHA="${2:-}"; shift 2 ;;
+    --out) OUT="${2:-}"; shift 2 ;;
+    --windows-zip) WINZIP="${2:-}"; shift 2 ;;
+    --macos-zip) MACZIP="${2:-}"; shift 2 ;;
+    --ios-ipa) IPA="${2:-}"; shift 2 ;;
+    --patterns) PATTERNS="${2:-}"; shift 2 ;;
+    *) die "unknown argument: $1" ;;
+  esac
+done
+[ -n "$VERSION" ] || die "--version is required"
+[ -n "$SHA" ] || die "--sha is required"
+[ -n "$OUT" ] || die "--out is required"
+
+# --- the sha and its version -------------------------------------------------
+FULL="$(git -C "$REPO" rev-parse --verify -q "$SHA^{commit}")" || die "sha $SHA is not a commit of $REPO"
+git -C "$REPO" merge-base --is-ancestor "$FULL" refs/heads/master ||
+  die "sha $FULL is not an ancestor of master"
+PUBVER="$(git -C "$REPO" show "$FULL:pubspec.yaml" | sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' | head -n1)"
+[ "$PUBVER" = "$VERSION" ] || die "pubspec.yaml at $FULL has version '${PUBVER:-none}', not $VERSION"
+
+# --- the key (checked before any work) ---------------------------------------
+KS="${BARECHAT_ANDROID_KEYSTORE:-}"
+KPF="${BARECHAT_ANDROID_KEYPASS_FILE:-}"
+ALIAS="${BARECHAT_ANDROID_KEY_ALIAS:-barechat}"
+[ -n "$KS" ] || die "BARECHAT_ANDROID_KEYSTORE is not set (the release keystore; see scripts/make-android-release-key.sh)"
+[ -n "$KPF" ] || die "BARECHAT_ANDROID_KEYPASS_FILE is not set (a file holding the keystore password)"
+[ -f "$KS" ] || die "keystore not found: $KS"
+[ -s "$KPF" ] || die "key password file missing or empty: $KPF"
+
+find_tool() { # name -> path on stdout
+  local t="$1" p
+  if p="$(command -v "$t" 2>/dev/null)"; then printf '%s' "$p"; return 0; fi
+  if [ -n "${ANDROID_HOME:-}" ]; then
+    p="$(ls -d "$ANDROID_HOME"/build-tools/*/"$t" 2>/dev/null | sort -V | tail -1)"
+    [ -n "$p" ] && { printf '%s' "$p"; return 0; }
+  fi
+  return 1
+}
+APKSIGNER="$(find_tool apksigner)" || die "apksigner not found (PATH or \$ANDROID_HOME/build-tools)"
+ZIPALIGN="$(find_tool zipalign)" || die "zipalign not found (PATH or \$ANDROID_HOME/build-tools)"
+
+# --- the autobuild artifacts of that sha -------------------------------------
+RUN="$STATE/run-${FULL:0:12}"
+[ -d "$RUN" ] || die "no autobuild run directory for ${FULL:0:12}: $RUN"
+BUNDLE="$RUN/linux-bundle"
+[ -x "$BUNDLE/barechat" ] || die "Linux bundle missing: $BUNDLE/barechat"
+APKS=()
+for abi in armeabi-v7a arm64-v8a x86_64; do
+  a="$RUN/app-$abi-release.apk"
+  [ -f "$a" ] || die "release APK missing: $a (a tag-mode build builds all three ABIs; the check-mode tick builds two)"
+  m="$(cat "$a.mode" 2>/dev/null || true)"
+  [ "$m" = tag ] || die "APK $a has build mode '${m:-unknown}', not tag: not a release build"
+  APKS+=("$a")
+done
+if [ -z "$WINZIP" ]; then
+  shopt -s nullglob; wz=("$RUN"/windows/release/*.zip); shopt -u nullglob
+  [ "${#wz[@]}" -eq 1 ] || die "Windows zip missing: no single $RUN/windows/release/*.zip (pass --windows-zip)"
+  WINZIP="${wz[0]}"
+fi
+[ -f "$WINZIP" ] || die "Windows zip missing: $WINZIP"
+[ -z "$MACZIP" ] || [ -f "$MACZIP" ] || die "macOS zip missing: $MACZIP"
+[ -z "$IPA" ] || [ -f "$IPA" ] || die "iOS ipa missing: $IPA"
+[ -e "$PATTERNS" ] || die "patterns file not found: $PATTERNS"
+
+python3 "$REPO_ROOT/scripts/check_glibc_floor.py" "$BUNDLE" || die "Linux bundle fails the glibc floor (built outside the oldest-glibc container?)"
+
+# --- re-sign the APKs with our key -------------------------------------------
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
+WORK="$(mktemp -d "$OUT/.rp.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+SIGNED=()
+for a in "${APKS[@]}"; do
+  n="$(basename "$a")"
+  "$ZIPALIGN" -f -p 4 "$a" "$WORK/aligned-$n" || die "zipalign failed for $n"
+  "$APKSIGNER" sign --ks "$KS" --ks-key-alias "$ALIAS" --ks-pass "file:$KPF" --key-pass "file:$KPF" \
+    --out "$WORK/$n" "$WORK/aligned-$n" || die "apksigner sign failed for $n"
+  rm -f "$WORK/aligned-$n" "$WORK/$n.idsig"
+  certs="$("$APKSIGNER" verify --print-certs "$WORK/$n")" || die "apksigner verify failed for $n"
+  case "$certs" in
+    *"Android Debug"*) die "$n is signed with the Android Debug certificate" ;;
+  esac
+  [ -n "$certs" ] || die "apksigner verify printed no certificate for $n"
+  SIGNED+=("$WORK/$n")
+done
+
+# --- the asset set -----------------------------------------------------------
+ARGS=(--version "$VERSION" --linux-bundle "$BUNDLE" --windows-zip "$WINZIP" --patterns "$PATTERNS" --out "$OUT")
+for s in "${SIGNED[@]}"; do ARGS+=(--apk "$s"); done
+[ -z "$MACZIP" ] || ARGS+=(--macos-zip "$MACZIP")
+[ -z "$IPA" ] || ARGS+=(--ios-ipa "$IPA")
+bash "$RELEASE_ASSETS" "${ARGS[@]}" || die "release_assets.sh failed"
+[ -s "$OUT/SHA256SUMS" ] || die "release_assets.sh wrote no SHA256SUMS"
+
+{
+  echo "BareChat release $VERSION"
+  echo "sha: $FULL"
+  echo "version: $VERSION (pubspec at that sha)"
+  echo "source run: $RUN"
+  echo "built_by: release_packages.sh on $(hostname)"
+  echo "builders: linux bundle and APKs from autobuild run; deb/rpm/arch by build-*.sh here; windows zip: $WINZIP; macos zip: ${MACZIP:-none}; ios ipa: ${IPA:-none}"
+  echo "apk signing: our key ($ALIAS), verified not the Android Debug certificate"
+  echo "assets (sha256):"
+  sed 's/^/  /' "$OUT/SHA256SUMS"
+} > "$OUT/MANIFEST.txt"
+echo "release_packages: OK, $OUT/MANIFEST.txt"

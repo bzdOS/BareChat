@@ -27,6 +27,19 @@ String agentEffortText(L10n l10n, AgentEffort e) => switch (e) {
   AgentEffort.max => l10n.agentEffortMax,
 };
 
+/// purpose: The semantics id of one entry of the reasoning-effort menu.
+/// input: e: AgentEffort.
+/// output: String - the id that carries the effort value (stand scenarios).
+/// sideEffects: none.
+String _effortOptionId(AgentEffort e) => switch (e) {
+  AgentEffort.auto => AgentChatIds.agentEffortOptionAuto,
+  AgentEffort.low => AgentChatIds.agentEffortOptionLow,
+  AgentEffort.medium => AgentChatIds.agentEffortOptionMedium,
+  AgentEffort.high => AgentChatIds.agentEffortOptionHigh,
+  AgentEffort.xhigh => AgentChatIds.agentEffortOptionXhigh,
+  AgentEffort.max => AgentChatIds.agentEffortOptionMax,
+};
+
 /// purpose: Ask the user for a model name.
 /// input: context; models: ids to offer (may be empty); current: preselected id; failed: show the "list could not be loaded" note; note: other reason text shown above the manual field (e.g. no key saved); provider/onProvider/noKey: when [onProvider] is given the dialog also offers every provider (those in [noKey] marked "no key"); choosing one calls [onProvider] and closes the dialog with null so the caller can reopen it for the new provider.
 /// output: `Future<String?>` - chosen model id, null when dismissed or the provider was changed.
@@ -46,17 +59,41 @@ Future<String?> showAgentModelPicker(
   final l10n = L10n.of(context);
   var eff = effort ?? AgentEffort.auto;
   final controller = TextEditingController(text: current ?? '');
+  // The field opens with the current model in it; the list is filtered only
+  // by what the user types, so every model is offered until then.
+  var typed = false;
   return showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
-        final q = controller.text.trim().toLowerCase();
+        final q = typed ? controller.text.trim().toLowerCase() : '';
         final shown = [
           for (final m in models)
             if (q.isEmpty || m.toLowerCase().contains(q)) m,
         ];
+        final free = [
+          for (final m in shown)
+            if (provider != null && isFreeModel(provider, m)) m,
+        ];
+        final paid = [
+          for (final m in shown)
+            if (!free.contains(m)) m,
+        ];
+        Widget tile(String m) => withSemanticsId(
+          AgentChatIds.agentModelOption,
+          ListTile(
+            key: AgentChatKeys.agentModelOption(m),
+            dense: true,
+            title: Text(m),
+            selected: m == current,
+            onTap: () => Navigator.of(ctx).pop(m),
+          ),
+        );
         return AlertDialog(
-          title: Text(l10n.agentModelPickTitle),
+          title: withSemanticsId(
+            AgentChatIds.agentModelPicker,
+            Text(l10n.agentModelPickTitle),
+          ),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -112,7 +149,10 @@ Future<String?> showAgentModelPicker(
                           for (final e in AgentEffort.values)
                             DropdownMenuItem(
                               value: e,
-                              child: Text(agentEffortText(l10n, e)),
+                              child: withSemanticsId(
+                                _effortOptionId(e),
+                                Text(agentEffortText(l10n, e)),
+                              ),
                             ),
                         ],
                         onChanged: (e) {
@@ -130,7 +170,7 @@ Future<String?> showAgentModelPicker(
                     controller: controller,
                     autocorrect: false,
                     enableSuggestions: false,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() => typed = true),
                     decoration: InputDecoration(
                       labelText: l10n.agentModelManual,
                     ),
@@ -142,17 +182,18 @@ Future<String?> showAgentModelPicker(
                       height: 260,
                       child: ListView(
                         children: [
-                          for (final m in shown)
-                            withSemanticsId(
-                              AgentChatIds.agentModelOption,
-                              ListTile(
-                                key: AgentChatKeys.agentModelOption(m),
-                                dense: true,
-                                title: Text(m),
-                                selected: m == current,
-                                onTap: () => Navigator.of(ctx).pop(m),
+                          if (free.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text(
+                                l10n.agentModelFreeSection,
+                                style: Theme.of(ctx).textTheme.labelLarge,
                               ),
                             ),
+                            for (final m in free) tile(m),
+                            const Divider(),
+                          ],
+                          for (final m in paid) tile(m),
                         ],
                       ),
                     ),

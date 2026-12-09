@@ -161,7 +161,13 @@ class _ShellFrameState extends State<ShellFrame> {
     } else {
       content = KeyedSubtree(
         key: ValueKey<String>('shell-pane:$id'),
-        child: (widget.paneBuilder ?? _defaultPane)(context, id),
+        child: ShellPaneScope(
+          controller: _ctl,
+          child: Builder(
+            builder: (context) =>
+                (widget.paneBuilder ?? _defaultPane)(context, id),
+          ),
+        ),
       );
     }
     // A plain container node: a merge here would fold the whole chat's

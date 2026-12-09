@@ -12,6 +12,7 @@
 # usedBy: [pytest]
 # END_TEST_GUEST_KEEP_AWAKE_MODULE
 import os
+import re
 import sys
 
 import pytest
@@ -26,14 +27,19 @@ BEFORE = {"monitor_ac": "600", "standby_ac": "1800", "hibernate_ac": "0",
           "NoLockScreen": "unset", "autologon": "yes",
           "LogonUI_s1": "0", "LockApp_s1": "0",
           "DisablePrivacyExperience": "unset", "oobe_s1": "0",
-          "oobe_s1_after": "0"}
+          "oobe_s1_after": "0", "SetUpdateNotificationLevel": "unset",
+          "UpdateNotificationLevel": "unset",
+          "SetAutoRestartNotificationDisable": "unset",
+          "settings_s1": "0", "settings_s1_after": "0"}
 
 
 class FakeGuest:
     """Applies the script's setters to a table, prints the table."""
 
-    def __init__(self, state=None, stuck=(), oobe_sticks=False):
+    def __init__(self, state=None, stuck=(), oobe_sticks=False,
+                 settings_sticks=False):
         self.oobe_sticks = oobe_sticks
+        self.settings_sticks = settings_sticks
         self.state = dict(BEFORE if state is None else state)
         self.stuck = set(stuck)   # settings the guest refuses to take
         self.scripts = []
@@ -45,11 +51,18 @@ class FakeGuest:
                 if name not in self.stuck and self._issues(script, name):
                     self.state[name] = want
             n = self.state.get("oobe_s1", "0")
-            closes = "Stop-Process" in script and "WWAHost" in script
+            closes = self._closes(script, "Get-Oobe")
             if n.isdigit() and int(n) > 0 and closes and not self.oobe_sticks:
                 self.state["oobe_s1_after"] = "0"
             else:
                 self.state["oobe_s1_after"] = n
+            n = self.state.get("settings_s1", "0")
+            closes = self._closes(script, "Get-Settings")
+            if (n.isdigit() and int(n) > 0 and closes
+                    and not self.settings_sticks):
+                self.state["settings_s1_after"] = "0"
+            else:
+                self.state["settings_s1_after"] = n
         out = "".join(f"kv {k}={v}\n" for k, v in self.state.items())
         return 0, out + "END\n"
 
@@ -60,7 +73,15 @@ class FakeGuest:
                "hibernate_ac": "powercfg /change hibernate-timeout-ac 0"}
         if name in cmd:
             return cmd[name] in script
-        return "Set-Reg" in script and f"'{name}'" in script
+        want = re.escape(K.WANT[name])
+        return re.search(rf"^\s*Set-Reg \$\w+ '{name}' '?{want}'? ", script,
+                         re.M) is not None
+
+    @staticmethod
+    def _closes(script, getter):
+        # the close loop over the getter's processes stops each one
+        return re.search(r"foreach \(\$p in @\(" + getter + r"\)\) \{\s*"
+                         r"try \{ Stop-Process ", script) is not None
 
 
 def run(monkeypatch, guest, probe=False):
@@ -170,3 +191,37 @@ def test_autologon_is_reported_never_a_secret():
     s = K.build_script(True)
     assert "DefaultPassword" not in s
     assert "AutoAdminLogon" in s
+
+
+def test_settings_window_is_closed_and_reported(monkeypatch, capsys):
+    g = FakeGuest(state={**BEFORE, "settings_s1": "1",
+                         "settings_s1_after": "1"})
+    assert run(monkeypatch, g) == 0
+    out = capsys.readouterr().out
+    assert "KEEPAWAKE ok" in out and "settings_closed=1" in out
+    assert g.state["settings_s1_after"] == "0"
+
+
+def test_settings_window_that_will_not_close_is_an_environment_failure(
+        monkeypatch, capsys):
+    g = FakeGuest(state={**BEFORE, "settings_s1": "1",
+                         "settings_s1_after": "1"}, settings_sticks=True)
+    assert run(monkeypatch, g) == 1
+    out = capsys.readouterr().out
+    assert "ENVIRONMENT: Windows Settings window" in out
+    assert "KEEPAWAKE ok" not in out
+
+
+def test_probe_does_not_close_the_settings_window(monkeypatch, capsys):
+    before = {**BEFORE, "settings_s1": "1", "settings_s1_after": "1"}
+    g = FakeGuest(state=before)
+    assert run(monkeypatch, g, probe=True) == 1
+    assert g.state == before
+
+
+def test_update_notifications_are_turned_off(monkeypatch, capsys):
+    g = FakeGuest()
+    assert run(monkeypatch, g) == 0
+    assert g.state["UpdateNotificationLevel"] == "2"
+    assert g.state["SetUpdateNotificationLevel"] == "1"
+    assert g.state["SetAutoRestartNotificationDisable"] == "1"

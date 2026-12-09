@@ -19,6 +19,8 @@
 #     touched
 #   --repo/--rev/--guest-dir/--paths: tree part (git dir, sha or ref, guest
 #     destination, optional path prefixes)
+#   --prune P ...: tree-relative directories whose stale guest files (not in
+#     the tree at the commit) are deleted; default none
 #   BC_GUEST_DOMAIN: env, required (see guest_agent.py)
 # output:
 #   last line `OK guest_push: core <id8> ok (...), tree <sha12> N changed/M
@@ -26,7 +28,10 @@
 # sideEffects:
 #   - creates directories and writes files under --guest-store and --guest-dir
 #   - writes hash/dir list files and scripts in the guest scratch directory
-#   - never deletes a guest file other than its own scratch files
+#   - never deletes a guest file other than its own scratch files, with ONE
+#     exception: with --prune P ..., a guest file strictly under <guest-dir>\\P
+#     that git does not have at the pushed commit is deleted (nothing outside
+#     the given prefixes is ever deleted)
 # usedBy: [operators, build runners]
 # END_GUEST_PUSH_MODULE
 """Carry build inputs into the Windows guest, send only what differs, verify all.
@@ -46,6 +51,10 @@ Two independent parts, either or both per run:
       differs (or are missing) are sent; then all files are hashed again by the
       guest and a mismatch is a failure. The commit sha actually pushed is
       printed, because a ref such as `origin/master` moves.
+      --prune P ...: for each tree-relative directory P, guest files under it
+      that the commit does not have are deleted (push only writes, so files
+      git dropped would stay and change anything that hashes the directory on
+      disk). Nothing outside the given prefixes is ever deleted.
 
 Last line: `OK guest_push: ...` or `FAIL guest_push: <reason>`; exit 0 or 1.
 Needs BC_GUEST_DOMAIN (see guest_agent.py).
@@ -127,6 +136,104 @@ def ensure_dirs(dirs):
         "-Force -Path $d | Out-Null } }\n")
     if rc != 0:
         raise G.GuestError(f"mkdir script failed ({rc}): {text[-300:]}")
+
+
+# CONTRACT: list_path -> PowerShell source printing the full path of every regular file under each directory listed (one per line) in list_path
+def ps_prune_list_script(list_path):
+    return (
+        "# prune-list\n"
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8\n"
+        f"foreach ($d in [IO.File]::ReadAllLines({G.ps_quote(list_path)}, "
+        "[Text.Encoding]::UTF8)) {\n"
+        "  if (-not $d) { continue }\n"
+        "  Get-ChildItem -LiteralPath $d -Recurse -File -Force "
+        "-ErrorAction SilentlyContinue | ForEach-Object { "
+        "Write-Output $_.FullName }\n"
+        "}\n")
+
+
+# CONTRACT: list_path -> PowerShell source deleting every file path listed in list_path
+def ps_prune_delete_script(list_path):
+    return (
+        "# prune-delete\n"
+        f"foreach ($p in [IO.File]::ReadAllLines({G.ps_quote(list_path)}, "
+        "[Text.Encoding]::UTF8)) {\n"
+        "  if ($p) { Remove-Item -LiteralPath $p -Force }\n"
+        "}\n")
+
+
+# CONTRACT: (repo, commit, prefixes) -> {normalized prefix: set of tree files under it}; GuestError on a bad prefix
+def prune_keep(repo, commit, prune):
+    keep = {}
+    for raw in prune:
+        pre = raw.rstrip("/")
+        if (not pre or pre.startswith("/") or "\\" in pre or ":" in pre
+                or ".." in pre.split("/") or "." in pre.split("/")):
+            raise G.GuestError(f"bad prune prefix {raw!r}: must be a "
+                               "relative directory inside the tree")
+        ents, _ = tree_entries(repo, commit, [pre + "/"])
+        if not ents:
+            raise G.GuestError(f"prune prefix {raw!r} is not a directory "
+                               f"in the tree at {commit[:8]}")
+        keep[pre] = {n for n, _ in ents}
+    return keep
+
+
+# START_PRUNE_GUEST
+# purpose: Delete guest files under the prune prefixes that the tree at the
+#   commit does not have; prove none is left.
+# input: guest_dir, keep ({prefix: set of tree-relative files}, from prune_keep)
+# output: return: int - number of stale files deleted
+# sideEffects: [writes list files in the guest scratch dir; runs guest scripts;
+#   deletes guest files strictly under <guest_dir>\\<prefix>]
+# postconditions:
+#   - no file under any prefix is absent from keep (else GuestError)
+# tags: [io, persistence]
+# usedBy: [push_tree]
+def prune_guest(guest_dir, keep):
+    roots = {pre: guest_dir + "\\" + pre.replace("/", "\\") for pre in keep}
+    keep_l = {guest_dir.lower() + "\\" + n.replace("/", "\\").lower()
+              for names in keep.values() for n in names}
+    G.guest_mkdirs(G.guest_tmp())
+
+    def stale_files():
+        lst = G.guest_tmp() + f"\\prunelist{os.getpid()}.txt"
+        G.guest_write(lst, ("\n".join(roots.values()) + "\n").encode("utf-8"))
+        rc, text = G.guest_ps(ps_prune_list_script(lst))
+        if rc != 0:
+            raise G.GuestError(f"guest prune list failed ({rc}): "
+                               f"{text[-300:]}")
+        bases = [r.lower() + "\\" for r in roots.values()]
+        out = []
+        for line in text.lstrip("\ufeff").splitlines():
+            line = line.strip("\r")
+            if not line:
+                continue
+            if not any(line.lower().startswith(b) for b in bases):
+                raise G.GuestError(f"guest listed a path outside the prune "
+                                   f"prefixes: {line}")
+            if line.lower() not in keep_l:
+                out.append(line)
+        return out
+
+    stale = stale_files()
+    if stale:
+        lst = G.guest_tmp() + f"\\prunedel{os.getpid()}.txt"
+        G.guest_write(lst, ("\n".join(stale) + "\n").encode("utf-8"))
+        rc, text = G.guest_ps(ps_prune_delete_script(lst))
+        if rc != 0:
+            raise G.GuestError(f"guest prune delete failed ({rc}): "
+                               f"{text[-300:]}")
+        left = stale_files()
+        if left:
+            raise G.GuestError(f"{len(left)} stale file(s) remain after "
+                               f"prune, first: {left[0]}")
+        for n in stale[:20]:
+            print(f"  removed stale {n}")
+        if len(stale) > 20:
+            print(f"  ... and {len(stale) - 20} more")
+    return len(stale)
+# END_PRUNE_GUEST
 
 
 # ---------------------------------------------------------------- core part
@@ -233,10 +340,13 @@ def blob_hashes(repo, ents):
 # purpose: Make a guest directory match the git tree at a revision, sending
 #   only differing files, then verify all of them in the guest.
 # input:
-#   args: Namespace - repo, rev, guest_dir, paths
+#   args: Namespace - repo, rev, guest_dir, paths, prune (optional list of
+#     tree-relative directories; absent or empty = delete nothing)
 # output:
-#   return: str - `tree <sha12> N changed/M verified`
-# sideEffects: [creates guest directories; writes the differing files]
+#   return: str - `tree <sha12> N changed/M verified[, N stale removed]`
+# sideEffects: [creates guest directories; writes the differing files; with
+#   prune, deletes guest files under those prefixes that the commit lacks and
+#   no other guest file]
 # preconditions:
 #   - rev resolves to a commit in repo
 # postconditions:
@@ -259,6 +369,8 @@ def push_tree(args):
         raise G.GuestError(f"no files at {commit[:8]} for the given paths")
     objs = dict(ents)
     want = blob_hashes(args.repo, ents)
+    prune = list(getattr(args, "prune", None) or [])
+    keep = prune_keep(args.repo, commit, prune) if prune else {}
     gpath = {n: args.guest_dir + "\\" + n.replace("/", "\\") for n in objs}
     # END_PUSH_TREE_RESOLVE
 
@@ -285,7 +397,10 @@ def push_tree(args):
         print(f"  pushed {n}")
     if len(changed) > 20:
         print(f"  ... and {len(changed) - 20} more")
+    removed = prune_guest(args.guest_dir, keep) if keep else 0
     note = f", {skipped} non-regular skipped" if skipped else ""
+    if prune:
+        note += f", {removed} stale removed"
     return (f"tree {commit[:12]} {len(changed)} changed/{len(objs)} verified"
             f"{note}")
     # END_PUSH_TREE_VERIFY
@@ -304,6 +419,7 @@ def main():
     ap.add_argument("--rev")
     ap.add_argument("--guest-dir")
     ap.add_argument("--paths", nargs="*", default=[])
+    ap.add_argument("--prune", nargs="*", default=[])
     args = ap.parse_args()
     if not (args.core_store or args.repo):
         G.finish(False, NAME, "give --core-store ... and/or --repo ...")

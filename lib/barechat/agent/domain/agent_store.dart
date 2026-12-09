@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
+import 'package:barechat/barechat/agent/domain/text_cut.dart';
 import 'package:barechat/barechat/app/secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -210,70 +211,299 @@ class AgentStore extends ChangeNotifier {
     return ok;
   }
 
-  Future<List<AgentMessage>> loadHistory() async {
-    try {
+  // ── Conversations ───────────────────────────────────────────────────────
+  //
+  // Each conversation is a chat-list row of its own: the index (`agent_chats_v1`)
+  // lists them, the messages of one live under `agent_history_v1.<id>`. A value
+  // that cannot be read is copied to `<key>.unreadable` before anything is
+  // written over it, so a damaged value never costs the user the rest nor the
+  // damaged text itself.
+
+  static const _chatsName = 'agent_chats_v1';
+  static const _historyPrefix = '$_historyName.';
+
+  /// Suffix of the key a damaged value is copied to.
+  static const unreadableSuffix = '.unreadable';
+
+  // Per store, not per process: the app has one store ([instance]), and a
+  // chain shared by every instance would let a call that never finishes (a
+  // test that ended with one pending) hold all the others for good.
+  Future<void> _chain = Future.value();
+
+  /// Runs [body] after every earlier call: a read-modify-write of the index
+  /// must not interleave with another one.
+  Future<T> _locked<T>(Future<T> Function() body) {
+    final done = _chain.then((_) => body());
+    _chain = done.then((_) {}, onError: (_) {});
+    return done;
+  }
+
+  /// A fresh 128-bit id as 32 hex chars: a conversation id, or the session id
+  /// the provider sees (OpenCode Go's `x-opencode-session`, prompt-cache keys).
+  static String newId() => _newSessionId();
+
+  /// The conversations, most recently active first. The first call after an
+  /// update moves the single conversation of the earlier versions
+  /// (`agent_history_v1` + `agent_session_v1`) into the index.
+  Future<List<AgentConversation>> loadConversations() =>
+      _locked(_loadConversations);
+
+  Future<List<AgentConversation>> _loadConversations() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString(_chatsName);
+    final list = raw == null
+        ? await _migrateSingleChat(p)
+        : await _readIndex(p, raw);
+    if (raw != null) {
+      // Left over from before the index: a copy of a conversation that is in it.
+      if (p.containsKey(_historyName)) await p.remove(_historyName);
+      if (p.containsKey(sessionPref)) await p.remove(sessionPref);
+    }
+    return [...list]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
+  Future<AgentConversation?> conversation(String id) async {
+    for (final c in await loadConversations()) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  Future<List<AgentMessage>> loadConversationHistory(String id) =>
+      _locked(() async {
+        final p = await SharedPreferences.getInstance();
+        return _readHistory(p, '$_historyPrefix$id');
+      });
+
+  /// Writes the messages of conversation [id] and its row in the index, and
+  /// creates the row when the conversation is new. [session] is the id the
+  /// provider sees. The title is the first thing the user said, kept once set.
+  /// An empty [history] is a conversation with nothing in it: it is removed
+  /// (Clear), never kept as a blank row.
+  Future<void> saveConversation(
+    String id,
+    String session,
+    List<AgentMessage> history,
+  ) async {
+    if (history.isEmpty) return deleteConversation(id);
+    await _locked(() async {
       final p = await SharedPreferences.getInstance();
-      final raw = p.getString(_historyName);
-      if (raw == null) return [];
-      return [
-        for (final j in jsonDecode(raw) as List)
-          AgentMessage.fromJson(Map<String, dynamic>.from(j as Map)),
+      final raw = p.getString(_chatsName);
+      final index = [
+        ...(raw == null
+            ? await _migrateSingleChat(p)
+            : await _readIndex(p, raw)),
       ];
-    } catch (e) {
-      debugPrint('AgentStore.loadHistory failed: ${e.runtimeType}');
-      return [];
-    }
-  }
-
-  Future<void> saveHistory(List<AgentMessage> h) async {
-    try {
-      final p = await SharedPreferences.getInstance();
+      final at = index.indexWhere((c) => c.id == id);
       await p.setString(
-        _historyName,
-        jsonEncode([for (final m in h) m.toJson()]),
+        '$_historyPrefix$id',
+        jsonEncode([for (final m in history) m.toJson()]),
       );
-    } catch (e) {
-      debugPrint('AgentStore.saveHistory failed: ${e.runtimeType}');
-    }
+      final old = at < 0 ? null : index[at];
+      final next = AgentConversation(
+        id: id,
+        session: session,
+        title: old != null && old.title.isNotEmpty
+            ? old.title
+            : AgentConversation.titleOf(history),
+        preview: AgentConversation.previewOf(history),
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+      if (at < 0) {
+        index.add(next);
+      } else {
+        index[at] = next;
+      }
+      await _writeIndex(p, index);
+      if (old != null && old.session != session) {
+        await p.remove('$chatSelectionPrefix${old.session}');
+      }
+      notifyListeners();
+    });
   }
 
-  /// purpose: Stable id of the current agent conversation (sent to OpenCode Go as x-opencode-session); created on first use and kept across restarts.
-  /// input: none.
-  /// output: the id as a String - 32 hex chars (128 bit).
-  /// sideEffects: writes agent_session_v1 when none is stored yet.
-  Future<String> loadSessionId() async {
-    try {
-      final p = await SharedPreferences.getInstance();
-      final id = p.getString(sessionPref);
-      if (id != null && id.isNotEmpty) return id;
-      final fresh = _newSessionId();
-      await p.setString(sessionPref, fresh);
-      return fresh;
-    } catch (e) {
-      debugPrint('AgentStore.loadSessionId failed: ${e.runtimeType}');
-      return _newSessionId();
+  /// Gives conversation [id] the name [title] (one line, cut to what a row
+  /// shows). An empty [title] goes back to the first thing the user said. The
+  /// name is kept as the conversation goes on. False when there is no such
+  /// conversation.
+  Future<bool> renameConversation(String id, String title) => _locked(() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString(_chatsName);
+    if (raw == null) return false;
+    final index = [...await _readIndex(p, raw)];
+    final at = index.indexWhere((c) => c.id == id);
+    if (at < 0) return false;
+    final c = index[at];
+    var name = oneLine(title, AgentConversation.titleMax);
+    if (name.isEmpty) {
+      name = AgentConversation.titleOf(await _readHistory(p, '$_historyPrefix$id'));
     }
+    if (name == c.title) return true;
+    index[at] = AgentConversation(
+      id: c.id,
+      session: c.session,
+      title: name,
+      preview: c.preview,
+      updatedAt: c.updatedAt,
+    );
+    await _writeIndex(p, index);
+    notifyListeners();
+    return true;
+  });
+
+  /// Removes a conversation: its row, its messages and its model choice.
+  Future<void> deleteConversation(String id) => _locked(() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString(_chatsName);
+    if (raw == null) return;
+    final index = await _readIndex(p, raw);
+    final gone = index.where((c) => c.id == id).toList();
+    if (gone.isEmpty) return;
+    await _writeIndex(p, [
+      for (final c in index)
+        if (c.id != id) c,
+    ]);
+    await p.remove('$_historyPrefix$id');
+    for (final c in gone) {
+      await p.remove('$chatSelectionPrefix${c.session}');
+    }
+    notifyListeners();
+  });
+
+  Future<void> _writeIndex(SharedPreferences p, List<AgentConversation> list) =>
+      p.setString(_chatsName, jsonEncode([for (final c in list) c.toJson()]));
+
+  /// Copies a value that cannot be read aside, once per distinct text.
+  Future<void> _keepUnreadable(
+    SharedPreferences p,
+    String key,
+    String raw,
+  ) async {
+    debugPrint(
+      'AgentStore: part of $key is unreadable, kept as $key$unreadableSuffix',
+    );
+    await p.setString('$key$unreadableSuffix', raw);
   }
 
-  /// purpose: Start a new conversation id; called when the conversation is cleared.
-  /// input: none.
-  /// output: the id as a String - the new id.
-  /// sideEffects: overwrites agent_session_v1.
-  Future<String> resetSessionId() async {
-    final fresh = _newSessionId();
+  /// The messages stored under [key]; an entry that cannot be read is dropped
+  /// from the list after the stored text is kept aside.
+  Future<List<AgentMessage>> _readHistory(
+    SharedPreferences p,
+    String key,
+  ) async {
+    final raw = p.getString(key);
+    if (raw == null) return [];
+    return _parseHistory(p, key, raw);
+  }
+
+  Future<List<AgentMessage>> _parseHistory(
+    SharedPreferences p,
+    String key,
+    String raw,
+  ) async {
+    final out = <AgentMessage>[];
+    var damaged = false;
     try {
-      final p = await SharedPreferences.getInstance();
-      await p.setString(sessionPref, fresh);
-    } catch (e) {
-      debugPrint('AgentStore.resetSessionId failed: ${e.runtimeType}');
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) throw const FormatException('not a list');
+      for (final j in decoded) {
+        try {
+          out.add(AgentMessage.fromJson(Map<String, dynamic>.from(j as Map)));
+        } catch (_) {
+          damaged = true;
+        }
+      }
+    } catch (_) {
+      damaged = true;
     }
-    return fresh;
+    if (damaged) await _keepUnreadable(p, key, raw);
+    return out;
+  }
+
+  Future<List<AgentConversation>> _readIndex(
+    SharedPreferences p,
+    String raw,
+  ) async {
+    final out = <AgentConversation>[];
+    var damaged = false;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) throw const FormatException('not a list');
+      for (final j in decoded) {
+        final c = AgentConversation.fromJson(j);
+        if (c == null) {
+          damaged = true;
+        } else {
+          out.add(c);
+        }
+      }
+    } catch (_) {
+      damaged = true;
+    }
+    if (!damaged) return out;
+    await _keepUnreadable(p, _chatsName, raw);
+    // The messages are still there: bring back a row for each conversation the
+    // index no longer names.
+    final known = {for (final c in out) c.id};
+    var n = 0;
+    for (final key in p.getKeys().toList()..sort()) {
+      if (!key.startsWith(_historyPrefix) || key.endsWith(unreadableSuffix)) {
+        continue;
+      }
+      final id = key.substring(_historyPrefix.length);
+      if (known.contains(id)) continue;
+      final messages = await _readHistory(p, key);
+      if (messages.isEmpty) continue;
+      out.add(
+        AgentConversation(
+          id: id,
+          session: id,
+          title: AgentConversation.titleOf(messages),
+          preview: AgentConversation.previewOf(messages),
+          updatedAt: DateTime.now().millisecondsSinceEpoch - n++,
+        ),
+      );
+    }
+    await _writeIndex(p, out);
+    return out;
+  }
+
+  /// The earlier versions kept one conversation: `agent_history_v1` and the
+  /// session id `agent_session_v1`. It becomes the first row, keeping its
+  /// session id so its model choice (keyed by session) stays with it.
+  Future<List<AgentConversation>> _migrateSingleChat(
+    SharedPreferences p,
+  ) async {
+    final rawHistory = p.getString(_historyName);
+    final session = p.getString(sessionPref);
+    if (rawHistory == null) return [];
+    final messages = await _parseHistory(p, _historyName, rawHistory);
+    if (messages.isEmpty) return [];
+    final id = (session != null && session.isNotEmpty) ? session : newId();
+    await p.setString(
+      '$_historyPrefix$id',
+      jsonEncode([for (final m in messages) m.toJson()]),
+    );
+    final list = [
+      AgentConversation(
+        id: id,
+        session: id,
+        title: AgentConversation.titleOf(messages),
+        preview: AgentConversation.previewOf(messages),
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    ];
+    await _writeIndex(p, list);
+    await p.remove(_historyName);
+    await p.remove(sessionPref);
+    return list;
   }
 
   static String _newSessionId() {
     final r = Random.secure();
     return [
-      for (var i = 0; i < 16; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      for (var i = 0; i < 16; i++)
+        r.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join();
   }
 
@@ -290,4 +520,77 @@ class AgentSelection {
   final String? model;
   final String? customBase;
   const AgentSelection(this.provider, this.model, this.customBase);
+}
+
+/// One conversation of the agent: a row in the chat list.
+class AgentConversation {
+  /// Stable: the key of its messages, its row, how a tool names it.
+  final String id;
+
+  /// What the provider sees as the conversation id; Clear starts a new one.
+  final String session;
+
+  /// The first thing the user said, until there is something.
+  final String title;
+
+  /// The end of the last message, for the row.
+  final String preview;
+
+  /// Milliseconds since the epoch of the last write.
+  final int updatedAt;
+  const AgentConversation({
+    required this.id,
+    required this.session,
+    this.title = '',
+    this.preview = '',
+    required this.updatedAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'session': session,
+    'title': title,
+    'preview': preview,
+    'updated': updatedAt,
+  };
+
+  static AgentConversation? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = j['id'];
+    final session = j['session'];
+    if (id is! String || id.isEmpty || session is! String || session.isEmpty) {
+      return null;
+    }
+    return AgentConversation(
+      id: id,
+      session: session,
+      title: j['title'] is String ? j['title'] as String : '',
+      preview: j['preview'] is String ? j['preview'] as String : '',
+      updatedAt: (j['updated'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// The longest name a row shows.
+  static const titleMax = 40;
+  static const _previewMax = 80;
+
+  /// The first user message, on one line.
+  static String titleOf(List<AgentMessage> h) {
+    for (final m in h) {
+      if (m.role == 'user' && m.text.trim().isNotEmpty) {
+        return oneLine(m.text, titleMax);
+      }
+    }
+    return '';
+  }
+
+  /// The last thing said (not a tool step), on one line.
+  static String previewOf(List<AgentMessage> h) {
+    for (final m in h.reversed) {
+      if (m.role != 'tool' && !m.isError && m.text.trim().isNotEmpty) {
+        return oneLine(m.text, _previewMax);
+      }
+    }
+    return '';
+  }
 }

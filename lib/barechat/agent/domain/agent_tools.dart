@@ -4,7 +4,11 @@
 
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'reminders.dart';
+import 'room_access.dart';
+import 'text_cut.dart';
+
+export 'reminders.dart';
 
 /// A tool call failed in a way the model should hear about (bad arguments,
 /// unknown room). The message goes back to the model as an error result.
@@ -15,13 +19,33 @@ class ToolError implements Exception {
   String toString() => 'ToolError($message)';
 }
 
-/// What the user is asked to approve before an outward tool runs: the exact
-/// room and the exact text that would be sent.
+/// What the user is asked to approve before a tool runs: for an outward tool
+/// the exact room and the exact text that would be sent; for a tool that reads
+/// ([read]) the chat the agent asks to read.
 class ToolConfirmation {
   final String toolName;
   final String room;
   final String text;
-  const ToolConfirmation(this.toolName, this.room, this.text);
+
+  /// True when the user is asked to let the agent read [room], not to send
+  /// [text] into it.
+  final bool read;
+
+  /// What the model hears when the user declines; null: "declined by user".
+  final String? declinedText;
+
+  /// Runs after the user said yes and before the tool: the place to remember
+  /// the consent.
+  final Future<void> Function()? onApproved;
+
+  const ToolConfirmation(
+    this.toolName,
+    this.room,
+    this.text, {
+    this.read = false,
+    this.declinedText,
+    this.onApproved,
+  });
 }
 
 /// A capability the model may call on the device.
@@ -40,6 +64,12 @@ abstract class AgentTool {
   /// [ToolError] when the arguments are unusable.
   ToolConfirmation confirmation(Map<String, dynamic> args) =>
       throw UnsupportedError('local tool has no confirmation');
+
+  /// A tool that reads what other people wrote asks first, once per chat: the
+  /// request to show the user, or null when nothing needs asking. Throws
+  /// [ToolError] when the arguments are unusable. Unlike [outward], the tool
+  /// decides per call.
+  Future<ToolConfirmation?> consent(Map<String, dynamic> args) async => null;
 
   /// Runs the tool and returns a short result for the model and the chat.
   Future<String> run(Map<String, dynamic> args);
@@ -68,67 +98,97 @@ class ToolRegistry {
 
   bool get isEmpty => _tools.isEmpty;
   AgentTool? byName(String name) => _tools[name];
-  List<Map<String, dynamic>> toApi() => [
-    for (final t in _tools.values) t.toApi(),
-  ];
+  /// The tools by name. The request carries them in this one order, whatever
+  /// order the MCP and hub tools were discovered in: the tool list is the start
+  /// of the prompt, and a provider reuses its cached prefix only when every byte
+  /// of it is the same as in the last request.
+  List<AgentTool> get _sorted =>
+      _tools.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+
+  List<Map<String, dynamic>> toApi() => [for (final t in _sorted) t.toApi()];
   List<Map<String, dynamic>> toOpenAi() => [
-    for (final t in _tools.values) t.toOpenAi(),
+    for (final t in _sorted) t.toOpenAi(),
   ];
 }
 
-class Reminder {
-  final String title;
-  final DateTime time;
-  const Reminder(this.title, this.time);
-  Map<String, dynamic> toJson() => {
-    'title': title,
-    'time': time.toUtc().toIso8601String(),
+/// The device's clock and zone, for the model. It has no other way to know the
+/// date, and the system prompt must stay the same bytes from request to request
+/// (a provider reuses its cached prefix only then), so the time is a tool.
+class CurrentTimeTool extends AgentTool {
+  CurrentTimeTool({DateTime Function()? now}) : _now = now ?? DateTime.now;
+  final DateTime Function() _now;
+
+  @override
+  String get name => 'current_time';
+  @override
+  String get description =>
+      "The device's current local date, time, weekday and UTC offset. Call it "
+      'before setting a reminder for a time given relative to now or by a '
+      'weekday ("in an hour", "tomorrow at 9").';
+  @override
+  Map<String, dynamic> get inputSchema => {
+    'type': 'object',
+    'properties': <String, dynamic>{},
   };
-}
 
-/// App-local reminder storage (SharedPreferences). No OS notification is
-/// scheduled in this slice.
-class ReminderStore {
-  static const _name = 'agent_reminders_v1';
-
-  Future<List<Reminder>> load() async {
-    try {
-      final p = await SharedPreferences.getInstance();
-      final raw = p.getString(_name);
-      if (raw == null) return [];
-      return [
-        for (final j in jsonDecode(raw) as List)
-          Reminder(
-            (j as Map)['title'] as String,
-            DateTime.parse(j['time'] as String),
-          ),
-      ];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<void> add(Reminder r) async {
-    final all = [...await load(), r];
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_name, jsonEncode([for (final x in all) x.toJson()]));
+  @override
+  Future<String> run(Map<String, dynamic> args) async {
+    final t = _now();
+    return '${localIso(t)} (${_weekday(t)}, ${t.timeZoneName})';
   }
 }
 
+const _weekdays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+String _weekday(DateTime t) => _weekdays[t.weekday - 1];
+
+/// [t] as local ISO 8601 with its UTC offset ("2026-12-09T09:00:00+03:00").
+String localIso(DateTime t) {
+  final l = t.toLocal();
+  final off = l.timeZoneOffset;
+  final sign = off.isNegative ? '-' : '+';
+  final h = off.inHours.abs().toString().padLeft(2, '0');
+  final m = (off.inMinutes.abs() % 60).toString().padLeft(2, '0');
+  final base = l.toIso8601String();
+  final dot = base.indexOf('.');
+  final clock = dot < 0 ? base : base.substring(0, dot);
+  return '$clock$sign$h:$m';
+}
+
+/// A reminder that rings: stored, and put on the clock. If nothing can ring
+/// (notifications off, the system refused) it is not stored and the model hears
+/// why; it says how it will ring (system, or only while the app runs).
 class CreateReminderTool extends AgentTool {
+  /// iOS holds 64 pending local notifications; a few stay free for the rest.
+  static const maxUpcoming = 60;
+  static const maxTitle = 500;
+
   final ReminderStore store;
-  CreateReminderTool(this.store);
+  final ReminderScheduler scheduler;
+  final DateTime Function() _now;
+  CreateReminderTool(this.store, this.scheduler, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   @override
   String get name => 'create_reminder';
   @override
   String get description =>
-      'Store a reminder on this device. time is an ISO 8601 date-time.';
+      'Set a reminder: the device shows a notification with the title at the '
+      'given time. time is an ISO 8601 date-time with the UTC offset; without '
+      "an offset it is the device's local time. It must be in the future: "
+      'call current_time first for anything relative to now.';
   @override
   Map<String, dynamic> get inputSchema => {
     'type': 'object',
     'properties': {
-      'title': {'type': 'string'},
+      'title': {'type': 'string', 'description': 'what to remind of'},
       'time': {'type': 'string', 'description': 'ISO 8601 date-time'},
     },
     'required': ['title', 'time'],
@@ -139,9 +199,109 @@ class CreateReminderTool extends AgentTool {
     final title = (args['title'] as Object?)?.toString().trim() ?? '';
     final time = DateTime.tryParse((args['time'] as Object?)?.toString() ?? '');
     if (title.isEmpty) throw const ToolError('title is required');
+    if (title.length > maxTitle) {
+      throw const ToolError('title is too long (500 characters at most)');
+    }
     if (time == null) throw const ToolError('time must be ISO 8601');
-    await store.add(Reminder(title, time));
-    return 'Reminder saved: $title at ${time.toIso8601String()}';
+    final now = _now();
+    if (!time.isAfter(now)) {
+      throw ToolError(
+        'time is not in the future; it is now ${localIso(now)}',
+      );
+    }
+    if ((await store.upcoming()).length >= maxUpcoming) {
+      throw const ToolError(
+        'there are $maxUpcoming upcoming reminders already; cancel one first',
+      );
+    }
+    final r = await store.add(title, time);
+    final ReminderDelivery how;
+    try {
+      how = await scheduler.schedule(r);
+    } on ReminderScheduleException catch (e) {
+      await store.remove(r.id);
+      throw ToolError('the reminder was not set: ${e.message}');
+    } catch (_) {
+      await store.remove(r.id);
+      throw const ToolError('the reminder was not set: it could not be scheduled');
+    }
+    final when = localIso(time);
+    return switch (how) {
+      ReminderDelivery.os =>
+        'Reminder set (id ${r.id}): "$title" at $when. The device will '
+            'notify at that time, even with the app closed.',
+      ReminderDelivery.whileRunning =>
+        'Reminder set (id ${r.id}): "$title" at $when. This device can '
+            'notify only while the app is running; tell the user so.',
+    };
+  }
+}
+
+/// Local, read-only: the reminders still to come.
+class ListRemindersTool extends AgentTool {
+  final ReminderStore store;
+  ListRemindersTool(this.store);
+
+  @override
+  String get name => 'list_reminders';
+  @override
+  String get description =>
+      'List the upcoming reminders: id, title and local time, soonest first.';
+  @override
+  Map<String, dynamic> get inputSchema => {
+    'type': 'object',
+    'properties': <String, dynamic>{},
+  };
+
+  @override
+  Future<String> run(Map<String, dynamic> args) async {
+    final list = await store.upcoming();
+    if (list.isEmpty) return 'No upcoming reminders.';
+    return jsonEncode([
+      for (final r in list)
+        {'id': r.id, 'title': r.title, 'time': localIso(r.time)},
+    ]);
+  }
+}
+
+/// Takes an upcoming reminder off the clock and out of the store.
+class CancelReminderTool extends AgentTool {
+  final ReminderStore store;
+  final ReminderScheduler scheduler;
+  CancelReminderTool(this.store, this.scheduler);
+
+  @override
+  String get name => 'cancel_reminder';
+  @override
+  String get description =>
+      'Cancel an upcoming reminder by its id (from list_reminders or '
+      'create_reminder).';
+  @override
+  Map<String, dynamic> get inputSchema => {
+    'type': 'object',
+    'properties': {
+      'id': {'type': 'integer'},
+    },
+    'required': ['id'],
+  };
+
+  @override
+  Future<String> run(Map<String, dynamic> args) async {
+    final raw = args['id'];
+    final id = raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '');
+    if (id == null) throw const ToolError('id must be an integer');
+    final upcoming = await store.upcoming();
+    final r = upcoming.where((x) => x.id == id).firstOrNull;
+    if (r == null) throw const ToolError('no upcoming reminder has that id');
+    try {
+      await scheduler.cancel(id);
+    } catch (_) {
+      throw const ToolError(
+        'the reminder is still set: the system did not let it go',
+      );
+    }
+    await store.remove(id);
+    return 'Reminder cancelled: "${r.title}"';
   }
 }
 
@@ -190,34 +350,73 @@ class SendMessageToContactTool extends AgentTool {
   }
 }
 
-/// One joined room as the model may see it: id, name and direct-chat flag
-/// only. Never message contents or members.
+/// One chat as the model sees it in the list: a joined Matrix room or one of
+/// the user's conversations with the agent. [lastText] and [lastSender] are
+/// content: the list shows them only for a chat the agent may read.
 class RoomEntry {
   final String id;
   final String name;
   final bool isDirect;
-  const RoomEntry(this.id, this.name, {this.isDirect = false});
+
+  /// Messages not read yet; 0 when none or not known.
+  final int unread;
+
+  /// Time of the last activity, milliseconds since the epoch; 0 when unknown.
+  final int activity;
+
+  /// One of the user's conversations with the agent ([id] is `agent:<id>`).
+  final bool isAgentChat;
+
+  /// The conversation the model is in right now.
+  final bool isCurrent;
+  final String? lastText;
+  final String? lastSender;
+  const RoomEntry(
+    this.id,
+    this.name, {
+    this.isDirect = false,
+    this.unread = 0,
+    this.activity = 0,
+    this.isAgentChat = false,
+    this.isCurrent = false,
+    this.lastText,
+    this.lastSender,
+  });
 }
 
-/// Local, read-only: lists the rooms the user is joined to so the model can
-/// find a room_id. Needs no confirmation.
+/// Local, read-only: lists the user's chats so the model can find a room_id and
+/// see what is unread. Needs no confirmation; it names the chats and counts
+/// what is unread but shows a message only from a chat the agent may read.
 class ListRoomsTool extends AgentTool {
   static const maxEntries = 50;
+  static const maxPreview = 120;
   final List<RoomEntry> Function() rooms;
-  ListRoomsTool(this.rooms);
+
+  /// The user's conversations with the agent, when the app has them.
+  final Future<List<RoomEntry>> Function()? agentChats;
+  final AgentRoomAccess? access;
+  ListRoomsTool(this.rooms, {this.agentChats, this.access});
 
   @override
   String get name => 'list_rooms';
   @override
   String get description =>
-      'List the chat rooms the user has joined: id, name and is_direct. '
-      'Optional query filters by name, case-insensitive. At most 50 rooms '
-      'are returned.';
+      "List the user's chats, most recently active first: the rooms they "
+      'have joined and their conversations with you (id "agent:…", '
+      'is_current marks this one). Each has id, name, is_direct, unread '
+      '(messages not read yet), last_active and readable: true when '
+      'read_room works without asking the user, and only then last_message. '
+      'Options: query filters by name, case-insensitive; only_unread keeps '
+      'the chats with unread messages. At most 50 are returned.';
   @override
   Map<String, dynamic> get inputSchema => {
     'type': 'object',
     'properties': {
       'query': {'type': 'string', 'description': 'name filter (optional)'},
+      'only_unread': {
+        'type': 'boolean',
+        'description': 'only chats with unread messages (optional)',
+      },
     },
   };
 
@@ -226,11 +425,51 @@ class ListRoomsTool extends AgentTool {
     final q = ((args['query'] as Object?)?.toString() ?? '')
         .trim()
         .toLowerCase();
-    final out = [
-      for (final r in rooms())
-        if (q.isEmpty || r.name.toLowerCase().contains(q))
-          {'id': r.id, 'name': r.name, 'is_direct': r.isDirect},
-    ].take(maxEntries).toList();
+    final onlyUnread = args['only_unread'] == true;
+    final List<RoomEntry> all;
+    try {
+      final chats = agentChats;
+      all = [...rooms(), if (chats != null) ...await chats()];
+    } catch (_) {
+      // Not an empty list: the model would tell the user they have no chats.
+      throw const ToolError('the chat list is not available right now');
+    }
+    if (all.isEmpty) {
+      return 'No joined rooms in the chat list yet. If the user has chats, '
+          'the list is still loading: say so and try again in a moment.';
+    }
+    final shown = [
+      for (final r in all)
+        if ((q.isEmpty || r.name.toLowerCase().contains(q)) &&
+            (!onlyUnread || r.unread > 0))
+          r,
+    ]..sort((a, b) => b.activity.compareTo(a.activity));
+    final out = <Map<String, dynamic>>[];
+    for (final r in shown.take(maxEntries)) {
+      final readable = access != null
+          ? await access!.allows(r.id)
+          : AgentRoomAccess.isAgentChat(r.id);
+      final last = r.lastText;
+      out.add({
+        'id': r.id,
+        'name': r.name,
+        'is_direct': r.isDirect,
+        if (r.isAgentChat) 'is_agent_chat': true,
+        if (r.isCurrent) 'is_current': true,
+        'unread': r.unread,
+        if (r.activity > 0)
+          'last_active': localIso(
+            DateTime.fromMillisecondsSinceEpoch(r.activity),
+          ),
+        'readable': readable,
+        if (readable && last != null && last.isNotEmpty)
+          'last_message': {
+            if (r.lastSender != null) 'from': r.lastSender,
+            'text': oneLine(last, maxPreview),
+          },
+      });
+    }
+    if (out.isEmpty && onlyUnread && q.isEmpty) return 'No unread chats.';
     return jsonEncode(out);
   }
 }

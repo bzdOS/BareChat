@@ -77,10 +77,58 @@ pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_ch
                 }
                 out
             });
+            // The snapshot seeds the core's chat list (unknown rooms only).
+            bc.account.feed_chat_list(client.user_id().map(|u| u.as_str()), &rooms, true);
+            crate::chat_list_hydrate::spawn_hydration(bc.rt.handle(), bc.account.clone(), client.clone());
             to_c_string(&serde_json::to_string(&rooms).unwrap_or_default())
         }
         None => to_c_string("[]"),
     }
+}
+
+// START_BARECHAT_CHAT_LIST_STATE
+/// purpose: The chat list this account shows, ready-made: sections (invites,
+///   favourites, active, inactive), preview kinds, badge counts, built from the
+///   rows the sync ticks and `barechat_get_rooms` fed the core's model.
+/// input: `config_json`: a ChatListConfig (every key optional; empty = default).
+/// output: `{"ok":true,"rev":N,"state":{...}}` or `{"ok":false,"error":"..."}`.
+/// sideEffects: none (reads the model and the system clock).
+// END_BARECHAT_CHAT_LIST_STATE
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_chat_list_state(handle: *const BareChatClient, config_json: *const c_char) -> *mut c_char {
+    let bc = handle_ref!(handle, err_json("null client handle"));
+    let cfg = ffi_core::cstr_arg!(config_json).to_owned();
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let m = bc.account.chat_list.lock().unwrap_or_else(|e| e.into_inner());
+    to_c_string(&crate::chat_list::chat_list_state_json(&m, &cfg, now_ms))
+}
+
+// START_BARECHAT_CHAT_LIST_COMPUTE
+/// purpose: The chat list for a given row list, with no account or handle:
+///   the same rules as `barechat_chat_list_state`, fed a fresh model.
+/// input: `rows_json` array of room rows (the `barechat_get_rooms` shape),
+///   `own_user` the signed-in user id ("" = none), `config_json` a
+///   ChatListConfig (every key optional; empty = default).
+/// output: `{"ok":true,"rev":N,"state":{...}}` or `{"ok":false,"error":"..."}`.
+/// sideEffects: none (reads the system clock unless the config sets `now_ms`).
+// END_BARECHAT_CHAT_LIST_COMPUTE
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_chat_list_compute(
+    rows_json: *const c_char,
+    own_user: *const c_char,
+    config_json: *const c_char,
+) -> *mut c_char {
+    let rows = ffi_core::cstr_arg!(rows_json).to_owned();
+    let own = ffi_core::cstr_arg!(own_user).to_owned();
+    let cfg = ffi_core::cstr_arg!(config_json).to_owned();
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    to_c_string(&crate::chat_list::chat_list_compute_json(&rows, &own, &cfg, now_ms))
 }
 
 /// REQ-ROOM/multi-account live verification: `room.state()` (matrix-sdk's
@@ -105,18 +153,11 @@ pub(crate) fn room_state_str(state: matrix_sdk::RoomState) -> &'static str {
 /// room's own membership. Reaches the network: `room_to_json_async` asks the
 /// server for the space marker state event (and the space children of a space).
 pub(crate) async fn single_room_json(state: &Arc<AccountState>, client: &Client, room: &Room) -> serde_json::Value {
-    let mut json = room_to_json_async(state, client, room).await;
-        // FC (found live against a real homeserver while fixing
-        // T0.3/multi_account_sync_test.dart): this previously
-        // hardcoded `"join"` unconditionally, so any caller
-        // polling `getRoom(...)?.membership` to learn whether a
-        // just-sent join (or invite/leave) had actually landed
-        // saw a false "join" from the very first call — a real
-        // product bug, not just a test artifact, since nothing
-        // else in this codebase computes `BCRoom.membership` for
-        // a single-room lookup outside a sync response bucket.
-    json["membership"] = serde_json::json!(room_state_str(room.state()));
-    json
+    // The membership is `room_to_json`'s own (the room's state, not a
+    // hardcoded "join": found live in multi_account_sync_test.dart, where a
+    // caller polling `getRoom(...)?.membership` for a just-sent join, invite or
+    // leave saw a false "join" from the very first call).
+    room_to_json_async(state, client, room).await
 }
 
 #[unsafe(no_mangle)]

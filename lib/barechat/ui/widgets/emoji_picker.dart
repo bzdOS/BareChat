@@ -5,6 +5,7 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_data.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -118,8 +119,8 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
         controller: _searchCtrl,
         decoration: InputDecoration(
           hintText: widget.reactionsOnly
-              ? 'Search reactions...'
-              : 'Search emoji...',
+              ? (maybeL10n(context)?.emojiPickerSearchReactionsHint ?? 'Search reactions...')
+              : (maybeL10n(context)?.emojiPickerSearchEmojiHint ?? 'Search emoji...'),
           prefixIcon: const Icon(Icons.search, size: 20),
           isDense: true,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
@@ -131,6 +132,22 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
         }),
       ),
     );
+  }
+
+  /// The name of an [emojiCategories] key in the interface language; a key
+  /// with no translation (none today) is shown as it is.
+  String _categoryLabel(String category) {
+    final l10n = maybeL10n(context);
+    return switch (category) {
+      'Smileys' => l10n?.emojiCategorySmileys,
+      'Gestures' => l10n?.emojiCategoryGestures,
+      'People' => l10n?.emojiCategoryPeople,
+      'Animals' => l10n?.emojiCategoryAnimals,
+      'Food' => l10n?.emojiCategoryFood,
+      'Travel' => l10n?.emojiCategoryTravel,
+      'Symbols' => l10n?.emojiCategorySymbols,
+      _ => null,
+    } ?? category;
   }
 
   Widget _categoryTabs(ThemeData theme) {
@@ -173,12 +190,12 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
         children: [
           Row(
             children: [
-              Expanded(child: _sectionLabel(theme, 'Recently used')),
+              Expanded(child: _sectionLabel(theme, (maybeL10n(context)?.emojiPickerRecentlyUsed ?? 'Recently used'))),
               Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: IconButton(
                   icon: const Icon(Icons.close, size: 16),
-                  tooltip: 'Clear recent',
+                  tooltip: (maybeL10n(context)?.emojiPickerClearRecent ?? 'Clear recent'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
                     AppState().clearRecentEmoji();
@@ -196,7 +213,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
             _sectionLabel(
               theme,
               emojiCategories.keys.contains(_selectedCategory)
-                  ? _selectedCategory
+                  ? _categoryLabel(_selectedCategory)
                   : '',
             ),
             _grid(theme, emojis, 24),
@@ -206,7 +223,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
     } else if (emojis.isEmpty) {
       grid = Center(
         child: Text(
-          'No emoji found',
+          (maybeL10n(context)?.emojiPickerNoResults ?? 'No emoji found'),
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
       );
@@ -370,7 +387,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
           ),
           IconButton(
             icon: const Icon(Icons.close, size: 16),
-            tooltip: 'Hide preview',
+            tooltip: (maybeL10n(context)?.chatViewHidePreviewLabel ?? 'Hide preview'),
             visualDensity: VisualDensity.compact,
             onPressed: () => setState(() => _previewDismissed = true),
           ),

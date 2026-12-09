@@ -22,6 +22,7 @@ import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -59,7 +60,7 @@ Future<void> openDmAndReplyToStory(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      ).showSnackBar(SnackBar(content: Text(friendlyError(e, maybeL10n(context)))));
     }
   }
 }

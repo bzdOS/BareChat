@@ -141,6 +141,37 @@ def test_close_script_and_verdict():
     assert not ok and "still running" in text
 
 
+def test_close_left_reports_last_exit_stage():
+    kv = {"session": "1", "sent": "0", "expected": "1", "left": "1",
+          "exitstage": "[12:00:01] exit: engine release begin"}
+    ok, text = I.judge("close", kv, 0)
+    assert not ok and "1 process(es) still running after close" in text
+    assert "last exit stage: [12:00:01] exit: engine release begin" in text
+
+
+def test_close_left_without_exitstage_says_none():
+    ok, text = I.judge("close", {"session": "1", "sent": "0", "expected": "1",
+                                 "left": "1"}, 0)
+    assert not ok and text.endswith("last exit stage: none")
+
+
+def test_close_ok_ignores_exitstage():
+    ok, text = I.judge("close", {"session": "1", "sent": "1", "expected": "1",
+                                 "left": "0", "exitstage": "exit: x"}, 0)
+    assert ok and "closed 1 of 1" in text and "exit stage" not in text
+
+
+def test_close_script_reads_launch_log_only_when_left():
+    s = I.build_script("close", name="barechat")
+    assert "exitstage=" in s and "ReadWrite" in s
+
+
+def test_close_exitstage_parses_end_to_end():
+    kv = I.parse("session=1\nusersession=1\nsent=0\nexpected=1\nleft=1\n"
+                 "exitstage=[12:00:01] exit: WM_DESTROY\nEND\n")
+    assert kv["exitstage"] == "[12:00:01] exit: WM_DESTROY"
+
+
 def test_close_parses():
     assert I.parse_args(["close", "barechat.exe"]).name == "barechat.exe"
 
@@ -694,6 +725,25 @@ def test_session1_text_failures_raise_and_still_clean_up(monkeypatch, report,
     assert fake.removals == 1 and not fake.present
 
 
+def test_session1_calls_of_one_process_never_reuse_a_guest_file(monkeypatch):
+    # the scenario makes many session-1 calls from one host pid; a file name
+    # shared between calls fails the next write while anything in the guest
+    # still holds the previous one
+    paths = []
+    fake = _S1Guest(GOOD)
+    real_write = fake.guest_write
+
+    def write(path, blob):
+        paths.append(path)
+        real_write(path, blob)
+    fake.guest_write = write
+    _s1(monkeypatch, fake)
+    _s1(monkeypatch, fake)
+    assert len(paths) == 2 and paths[0] != paths[1]
+    assert all(p.startswith("C:\\g\\input") and p.endswith(".ps1")
+               for p in paths)
+
+
 def test_session1_text_start_failure_cleans_up(monkeypatch):
     fake = _S1Guest(None, start_rc=1)
     with pytest.raises(I.G.GuestError, match="could not start"):
@@ -859,7 +909,7 @@ def test_scrub_once_loop_without_checked_raises_cleanup_not_confirmed(
         I._scrub_once(OUT, SCR)
 
 
-def test_session_report_first_read_after_half_a_second(monkeypatch):
+def test_session_report_first_read_after_150_ms(monkeypatch):
     sleeps = []
     fake = _FakeGuest(report=b"session=1\nEND\n")
     monkeypatch.setattr(I.G, "guest_ps", fake.guest_ps)
@@ -867,10 +917,10 @@ def test_session_report_first_read_after_half_a_second(monkeypatch):
     monkeypatch.setattr(I.G, "guest_write", fake.guest_write)
     monkeypatch.setattr(I.time, "sleep", sleeps.append)
     assert "END" in I.session_report("start", OUT, SCR, blob=b"x")
-    assert sleeps == [0.5]
+    assert sleeps == [0.15]   # was 0.5: the first look comes early
 
 
-def test_session_report_polls_every_second_after_the_first(monkeypatch):
+def test_session_report_polls_back_off_to_one_second(monkeypatch):
     sleeps, reads = [], []
     fake = _FakeGuest()
 
@@ -884,7 +934,8 @@ def test_session_report_polls_every_second_after_the_first(monkeypatch):
     monkeypatch.setattr(I.G, "guest_write", fake.guest_write)
     monkeypatch.setattr(I.time, "sleep", sleeps.append)
     I.session_report("start", OUT, SCR, blob=b"x")
-    assert sleeps == [0.5, 1, 1]
+    assert sleeps == [0.15, 0.15, 0.2]   # was [0.5, 1, 1]
+    assert [I._poll_sleep(n) for n in (0, 7, 8, 50)] == [0.15, 0.75, 1.0, 1.0]
 
 
 def test_normal_click_op_round_trips(monkeypatch):
@@ -894,3 +945,68 @@ def test_normal_click_op_round_trips(monkeypatch):
     cleanup = [s for s in fake.scripts if "schtasks /End" in s
                or "Win32_Process" in s or "Remove-Item" in s]
     assert len(cleanup) == 1
+
+
+class _Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+def _phases_drive(monkeypatch, capsys, fake, blob, costs):
+    clock = _Clock()
+    monkeypatch.setattr(I.time, "monotonic", clock)
+
+    def timed(name, fn):
+        def run(*a, **k):
+            clock.t += costs[name]
+            return fn(*a, **k)
+        return run
+    fake.guest_ps = timed("start", fake.guest_ps)
+    fake.guest_read = timed("read", fake.guest_read)
+    fake.guest_write = timed("write", fake.guest_write)
+    monkeypatch.setattr(I, "scrub_guest", timed("scrub", lambda *a, **k: ""))
+    try:
+        _drive(monkeypatch, fake, blob=blob)
+    finally:
+        err = capsys.readouterr().err
+    return err
+
+
+def test_session_report_phase_line_has_ms_per_phase_and_polls(monkeypatch, capsys):
+    reads = iter([I.G.GuestError("no"), I.G.GuestError("no"), b"END\n"])
+
+    def read(path):
+        v = next(reads)
+        if isinstance(v, Exception):
+            raise v
+        return v
+    fake = _FakeGuest()
+    fake.guest_read = read
+    err = _phases_drive(monkeypatch, capsys, fake, b"x",
+                        {"write": 0.5, "start": 0.25, "read": 0.125, "scrub": 0.75})
+    assert "phases: write=500 start=250 wait=375 polls=3 scrub=750" in err.splitlines()
+
+
+def test_session_report_phase_line_without_blob_has_write_zero(monkeypatch, capsys):
+    fake = _FakeGuest(report=b"END\n")
+    err = _phases_drive(monkeypatch, capsys, fake, None,
+                        {"write": 5, "start": 0.5, "read": 0.25, "scrub": 1})
+    assert "phases: write=0 start=500 wait=250 polls=1 scrub=1000" in err.splitlines()
+
+
+def test_session_report_phase_line_survives_a_failed_start(monkeypatch, capsys):
+    fake = _FakeGuest()
+
+    def boom(script, timeout=0):
+        raise I.G.GuestError("start boom")
+    fake.guest_ps = boom
+    clock = _Clock()
+    monkeypatch.setattr(I.time, "monotonic", clock)
+    monkeypatch.setattr(I, "scrub_guest", lambda *a, **k: "")
+    with pytest.raises(I.G.GuestError, match="start boom"):
+        _drive(monkeypatch, fake, blob=b"x")
+    err = capsys.readouterr().err
+    assert "phases: write=0 start=0 wait=- polls=0 scrub=0" in err.splitlines()

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'agent_fake_core.dart';
 
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
@@ -54,14 +55,15 @@ Widget _app(Widget home) => MaterialApp(
 
 Future<AgentStore> _storeWithAssistant() async {
   final store = AgentStore(secure: _MemSecure());
-  await store.saveHistory([AgentMessage('user', 'hi'), AgentMessage('assistant', 'Do the thing')]);
+  await store.saveConversation(AgentStore.newId(), AgentStore.newId(), [AgentMessage('user', 'hi'), AgentMessage('assistant', 'Do the thing')]);
   return store;
 }
 
 Future<void> _open(WidgetTester t, AgentStore store, List<AgentTool> hub, {bool hubView = false}) async {
   await t.pumpWidget(_app(AgentChatView(
-    client: AgentClient(MockClient((_) async => http.Response('{}', 200))),
+    client: AgentClient(fakeCore(MockClient((_) async => http.Response('{}', 200)))),
     store: store,
+    conversationId: (await store.loadConversations()).firstOrNull?.id,
     extraTools: () async => hub,
     hubViewEnabled: hubView,
   )));

@@ -19,7 +19,11 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
+import 'package:barechat/barechat/agent/domain/agent_client.dart';
+import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -35,7 +39,11 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -43,6 +51,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'agent_fake_core.dart';
 import 'support/finders.g.dart';
 import 'support/media_scenario_fixtures.dart';
 import 'support/sticker_scenario_fixtures.dart';
@@ -95,7 +104,7 @@ Map<String, String> loadEnglish() {
 /// tap is waited for. Registered by scenario id; an unknown id fails the test.
 class Fixture {
   Fixture(this.pump, this.afterTap,
-      {this.finish, this.emit, this.calls, this.sync, this.arm});
+      {this.finish, this.emit, this.calls, this.sync, this.arm, this.restart});
   final Future<void> Function(WidgetTester) pump;
   final Future<void> Function(WidgetTester) afterTap;
 
@@ -125,6 +134,11 @@ class Fixture {
   /// `files:<name>[,<name>]` for the document picker, `media:<name>[,<name>]`
   /// for the photo and video picker; null when the scenario has no picker.
   final void Function(String spec)? arm;
+
+  /// Starts the app again on what was stored (the restart-app step): the
+  /// widget tree and every in-memory object are dropped and rebuilt, the
+  /// stored data stays; null when the scenario has no restart.
+  final Future<void> Function(WidgetTester)? restart;
 }
 
 class _ChatBackend implements MatrixBackend {
@@ -200,7 +214,7 @@ class _ChatBackend implements MatrixBackend {
       body: f[1],
       messageType: type,
       eventType: 'm.room.message',
-      originServerTs: 1700000200000 + seq,
+      originServerTs: _t0 + 200000 + seq,
       status: BCEventStatus.sent,
       content: content,
     );
@@ -230,6 +244,41 @@ class _ChatBackend implements MatrixBackend {
   final List<String> reactions = [];
   final List<BCEvent> _reflected = [];
 
+  /// The edits the app sent, as the server holds them: `m.replace` events.
+  /// Served by [getMessages] and reflected once with the next sync answer.
+  final List<BCEvent> _edits = [];
+
+  @override
+  Future<String?> sendEdit(
+    String roomId,
+    String editEventId,
+    String newText, {
+    String msgtype = 'm.text',
+    String? mentionsJson,
+    String? originalContentJson,
+  }) async {
+    calls.add('edit:$editEventId $newText');
+    final id = '\$edit${_edits.length + 1}';
+    final ev = BCEvent(
+      id,
+      senderId: '@me:localhost',
+      body: '* $newText',
+      messageType: msgtype,
+      eventType: 'm.room.message',
+      originServerTs: _t0 + 400000 + _edits.length,
+      status: BCEventStatus.sent,
+      content: {
+        'msgtype': msgtype,
+        'body': '* $newText',
+        'm.new_content': {'msgtype': msgtype, 'body': newText},
+        'm.relates_to': {'rel_type': 'm.replace', 'event_id': editEventId},
+      },
+    );
+    _edits.add(ev);
+    _reflected.add(ev);
+    return id;
+  }
+
   @override
   Future<void> redact(String roomId, String eventId, {String? reason}) async {
     calls.add('redact:$eventId');
@@ -247,7 +296,7 @@ class _ChatBackend implements MatrixBackend {
         '\$react${reactions.length}',
         senderId: '@me:localhost',
         eventType: 'm.reaction',
-        originServerTs: 1700000300000 + reactions.length,
+        originServerTs: _t0 + 300000 + reactions.length,
         status: BCEventStatus.sent,
         content: {
           'm.relates_to': {
@@ -375,7 +424,7 @@ class _ChatBackend implements MatrixBackend {
           membership: BCMembership.join,
           memberCount: 3,
           isEncrypted: true,
-          latestEventTime: 1700000200000,
+          latestEventTime: _t0 + 200000,
           newEvents: [
             ...reflected,
             for (final b in bodies)
@@ -389,7 +438,7 @@ class _ChatBackend implements MatrixBackend {
                   body: b,
                   messageType: 'm.text',
                   eventType: 'm.room.message',
-                  originServerTs: 1700000200000 + _incomingSeq,
+                  originServerTs: _t0 + 200000 + _incomingSeq,
                   status: BCEventStatus.sent,
                 ),
           ],
@@ -405,7 +454,7 @@ class _ChatBackend implements MatrixBackend {
       body: sent[i],
       messageType: 'm.text',
       eventType: 'm.room.message',
-      originServerTs: 1700000100000 + i * 1000,
+      originServerTs: _t0 + 100000 + i * 1000,
       redacted: redacted.contains(id),
       status: BCEventStatus.sent,
     );
@@ -417,6 +466,7 @@ class _ChatBackend implements MatrixBackend {
     String? from,
     int limit = 30,
   }) async => BCMessagesResult([
+    ..._edits.reversed,
     for (var i = 0; i < sent.length; i++) _ownEvent(i),
     for (var i = 0; i < 3; i++)
       BCEvent(
@@ -426,7 +476,7 @@ class _ChatBackend implements MatrixBackend {
         body: 'body number $i',
         messageType: 'm.text',
         eventType: 'm.room.message',
-        originServerTs: 1700000000000 + (3 - i) * 60000,
+        originServerTs: _t0 + (3 - i) * 60000,
         status: BCEventStatus.sent,
       ),
   ], end: '');
@@ -586,6 +636,95 @@ Fixture _restartFixture() {
   }, finish: () => BareChatBackend().stopSync());
 }
 
+/// Secure storage in memory: the agent's API key lives here, and a restart
+/// keeps it as the device's keystore does.
+class _MemSecure extends FlutterSecureStorage {
+  _MemSecure();
+  final m = <String, String>{};
+  @override
+  Future<String?> read({required String key, dynamic iOptions, dynamic aOptions, dynamic lOptions, dynamic webOptions, dynamic mOptions, dynamic wOptions}) async => m[key];
+  @override
+  Future<void> write({required String key, required String? value, dynamic iOptions, dynamic aOptions, dynamic lOptions, dynamic webOptions, dynamic mOptions, dynamic wOptions}) async {
+    m[key] = value!;
+  }
+  @override
+  Future<void> delete({required String key, dynamic iOptions, dynamic aOptions, dynamic lOptions, dynamic webOptions, dynamic mOptions, dynamic wOptions}) async {
+    m.remove(key);
+  }
+}
+
+/// The core boundary of the agent: the app's agent chat sends its model
+/// request through the backend's `agentHttp`. This answers it like a model
+/// provider that names itself: `answer from <model>` with the model the
+/// request asked for, and records `agent-model:<model>` for every request.
+class _AgentCoreBackend extends RustSdkBackend {
+  _AgentCoreBackend(this.calls);
+  final List<String> calls;
+
+  late final AgentTransport _core = fakeCore(
+    MockClient((req) async {
+      final model = (jsonDecode(req.body) as Map<String, dynamic>)['model'] as String;
+      calls.add('agent-model:$model');
+      return http.Response(
+        jsonEncode({
+          'content': [
+            {'type': 'text', 'text': 'answer from $model'},
+          ],
+        }),
+        200,
+      );
+    }),
+  );
+
+  @override
+  Future<Map<String, dynamic>> agentHttp(
+    Map<String, dynamic> request, {
+    Future<void>? abort,
+  }) => _core.send(request, abort: abort);
+}
+
+/// The agent's rows in the chat list (an API key is saved): the real list
+/// entry opens the real agent chat. The agent store is the app's singleton,
+/// rebuilt on a restart over the same preferences and key storage.
+Fixture _agentFixture() {
+  final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
+  final calls = <String>[];
+  final backend = _AgentCoreBackend(calls);
+  final savedStore = AgentStore.instance;
+  Future<void> start(WidgetTester tester) async {
+    AgentStore.instance = AgentStore(secure: secure);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const Scaffold(body: SingleChildScrollView(child: AgentListEntry())),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  return Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    PackageInfo.setMockInitialValues(
+      appName: 'BareChat',
+      packageName: 'chat.barechat.barechat',
+      version: 'test-version',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    BareChatBackend.injectTestBackend(backend);
+    await start(tester);
+  }, _settle,
+      finish: () => AgentStore.instance = savedStore,
+      calls: () => calls,
+      restart: (tester) async {
+        // the whole tree goes away, then the app starts on what was stored
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await start(tester);
+      });
+}
+
 /// Drives the fake clock and the real event loop (the app's sync poll is a
 /// fake-clock Timer plus awaits) until [done] holds; a hard cap fails loudly.
 Future<void> _driveUntil(WidgetTester tester, bool Function() done) async {
@@ -676,6 +815,11 @@ final Map<String, Fixture> fixtures = {
   'receive-sticker': _chatListToRoomFixture(canEmit: true),
   // a saved session: the real route table opens the chat list, not the login
   'restart': _restartFixture(),
+  // a sent message is edited through its menu; the backend records the edit and reflects it
+  'edit-own': _chatListToRoomFixture(),
+  // the agent's rows in the chat list; the model request goes to a scripted core
+  'agent-model-switch': _agentFixture(),
+  'agent-conversation-kept': _agentFixture(),
 };
 
 Finder _find(Step s, String sid) {
@@ -802,6 +946,7 @@ Future<void> runStep(
   List<String> Function()? calls,
   Future<void> Function(WidgetTester)? sync,
   void Function(String spec)? arm,
+  Future<void> Function(WidgetTester)? restart,
 }) async {
   try {
     if (!s.wired) throw TestFailure('no widget carries the semantics id (wired=no)');
@@ -873,6 +1018,10 @@ Future<void> runStep(
         await tester.pump();
         await tester.tap(target);
         await afterTap(tester);
+      case 'restart-app':
+        final again = restart;
+        if (again == null) throw TestFailure('this scenario has no restart');
+        await again(tester);
       case 'arm-picker':
         final set = arm;
         if (set == null) throw TestFailure('this scenario has no fake picker');
@@ -976,6 +1125,10 @@ class _QuietAudio extends AudioplayersPlatformInterface {
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
+/// Recent base time: the chat list parks rooms idle for over 30 days in a
+/// collapsed Inactive section, so fixture events must not be years old.
+final int _t0 = DateTime.now().millisecondsSinceEpoch - 3600000;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GlobalAudioplayersPlatformInterface.instance = _QuietGlobalAudio();
@@ -1020,7 +1173,7 @@ void main() {
         for (final s in loadSteps(f.readAsStringSync())) {
           await runStep(tester, s, english, fixture.afterTap,
               emit: fixture.emit, calls: fixture.calls, sync: fixture.sync,
-              arm: fixture.arm);
+              arm: fixture.arm, restart: fixture.restart);
         }
       } finally {
         FlutterError.onError = onError;

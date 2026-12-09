@@ -50,7 +50,7 @@
 #                       installed app (debuggable means capture)
 # output: per step `OK <step>` or `FAIL <step> <reason>`, then one line
 #   `SCENARIO: OK steps=N/N mode=.. apk=<sha256>` or `SCENARIO: FAIL ...`; the
-#   table steps.tsv (step, result, method, evidence, reason, ms) and the journal
+#   table steps.tsv (step, result, method, evidence, reason, ms, execs) and the journal
 #   scenario.log (the same lines as this output) in the run directory
 #   run-<mode>-<stamp>-<pid>.
 #   rc 0 only if every step is OK. The release build blocks screen capture, so
@@ -78,8 +78,12 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import scenario_lib as lib
+sys.path.insert(0, os.path.join(HERE, "..", "scenario"))
+import run_core  # noqa: E402   StepMeter: per-step wall ms and device calls
+import expect_core  # noqa: E402   texts, waits, verdicts of the net/edit/preview steps (message_texts.json)
 import redaction_gate as gate  # noqa: E402
 import agent_steps  # noqa: E402
+import typing_core  # noqa: E402   typed text is checked typeable and read back from the field
 
 PKG = lib.APP_PKG
 
@@ -92,6 +96,39 @@ def need(name):
     return v
 
 
+class AdbHung(Exception):
+    """A host adb call outlived its timeout; the message names the command and the seconds."""
+
+
+METER = None   # the running Runner's StepMeter (set by Runner.__init__): adb_run counts every device call into it
+
+
+def adb_kind(argv):
+    """input = adb shell input ..., uia = the UI tree read (uiautomator dump and the cat of its file), other = any other adb."""
+    words = list(argv[1:])
+    if words[:1] == ["-s"]:
+        words = words[2:]
+    if words[:2] == ["shell", "input"]:
+        return "input"
+    if "uiautomator" in words or (words[:1] == ["exec-out"] and "/sdcard/scn.xml" in words):
+        return "uia"
+    return "other"
+
+
+def adb_run(argv, timeout, input=None):
+    """The one host runner for adb: subprocess.run(argv, capture_output) with a timeout.
+    A timeout becomes AdbHung('adb <first words, no serial> hung <N>s'), never a bare TimeoutExpired."""
+    words = list(argv[1:])
+    if words[:1] == ["-s"]:
+        words = words[2:]
+    if METER is not None:
+        METER.add({adb_kind(argv): 1}, 1)
+    try:
+        return subprocess.run(list(argv), capture_output=True, timeout=timeout, input=input)
+    except subprocess.TimeoutExpired:
+        raise AdbHung("adb %s hung %ds" % (" ".join(words[:2]), timeout)) from None
+
+
 class Device:
     def __init__(self, serial, outdir, mode="release"):
         self.serial, self.outdir, self.seq, self.mode = serial, outdir, 0, mode
@@ -102,23 +139,22 @@ class Device:
         self.blind_budget_s, self.blind_spent, self.clock = None, 0.0, time.monotonic
 
     def adb(self, *args, binary=False):
-        r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
+        r = adb_run(["adb", "-s", self.serial] + list(args), 120)
         return r.stdout if binary else r.stdout.decode("utf-8", "replace")
 
     def adb_full(self, *args):
         """Like adb(), but returns (returncode, stdout, stderr) as text."""
-        r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
+        r = adb_run(["adb", "-s", self.serial] + list(args), 120)
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
     def adb_stdin(self, script):
         """Run `script` in an `adb shell` that reads it from STDIN (so the text is no host argv word). Returns the rc."""
-        r = subprocess.run(["adb", "-s", self.serial, "shell"], input=script.encode("utf-8"),
-                           capture_output=True, timeout=120)
+        r = adb_run(["adb", "-s", self.serial, "shell"], 120, input=script.encode("utf-8"))
         return r.returncode
 
     def adb_state(self):
         """State of this serial in `adb devices` ('device', 'offline', ...), '' when absent."""
-        r = subprocess.run(["adb", "devices"], capture_output=True, timeout=60)
+        r = adb_run(["adb", "devices"], 60)
         for line in r.stdout.decode("utf-8", "replace").splitlines()[1:]:
             f = line.split()
             if len(f) >= 2 and f[0] == self.serial:
@@ -130,10 +166,13 @@ class Device:
         Returns '' when attached (or the serial is not host:port), else the reason."""
         if ":" not in self.serial:
             return ""
-        state = self.adb_state()
-        if state != "device":
-            subprocess.run(["adb", "connect", self.serial], capture_output=True, timeout=60)
+        try:
             state = self.adb_state()
+            if state != "device":
+                adb_run(["adb", "connect", self.serial], 60)
+                state = self.adb_state()
+        except AdbHung as e:
+            return str(e)
         if state != "device":
             return "device %s not attached (adb state: %s)" % (self.serial, state or "absent")
         return ""
@@ -148,8 +187,7 @@ class Device:
             self.made.append(base)
             return
         try:
-            r = subprocess.run(["adb", "-s", self.serial, "logcat", "-d", "-T", since],
-                               capture_output=True, timeout=120)
+            r = adb_run(["adb", "-s", self.serial, "logcat", "-d", "-T", since], 120)
             rc, err, out = r.returncode, r.stderr.decode("utf-8", "replace"), r.stdout.decode("utf-8", "replace")
         except Exception as e:  # a timeout or missing adb must also show in the file
             rc, err, out = "exception", repr(e), ""
@@ -258,6 +296,9 @@ class Device:
         self.adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "900")
 
     def type_text(self, text):
+        """`adb shell input text` types ASCII only and passes the text through the device shell: anything it cannot
+        type is refused here with the text named (typing_core.TypingFail), never silently dropped."""
+        typing_core.check_typeable(text, "the focused field")
         self.adb("shell", "input", "text", text.replace(" ", "%s"))
 
     def clear_field(self, node):
@@ -323,13 +364,41 @@ def _raise_killed(signum, _frame):
     raise ScenarioKilled(signal.Signals(signum).name)
 
 
+def message_plan(self):
+    """The message-operation steps of Runner.plan (self: the runner, a plain function so a stub runner works too), in the order of tool/scenario/message_steps.json (the one list the three
+    stand harnesses share); this table only says what each canonical step runs, needs and whether it is dirty."""
+    table = {
+        "message_react": (self.s_reaction_input, ["reopen_encrypted_chat", "encrypted_peer_to_phone"], {}),
+        "message_react_wire_encrypted": (self.s_reaction_wire, ["message_react"], {}),
+        "message_react_no_empty_own_bubble": (self.s_reaction_no_empty_bubble, ["message_react"], {}),
+        "message_react_visible_both_sides": (self.s_reaction_both_sides, ["message_react"], {}),
+        "message_react_redact_app_alive": (self.s_reaction_redact_app_alive, ["message_react"],
+                                           {"dirty": True}),
+        "message_react_redacted_no_trace": (self.s_reaction_redacted_no_trace,
+                                            ["message_react_redact_app_alive"], {}),
+        "message_react_redacted_no_trace_after_restart": (self.s_reaction_redacted_no_trace_after_restart,
+                                                          ["message_react_redacted_no_trace"], {}),
+        "message_delete_both_sides": (self.s_delete_message, ["reopen_encrypted_chat"], {}),
+    }
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario", "message_steps.json"),
+              encoding="utf-8") as f:
+        shared = json.load(f)
+    pname = {x["name"]: x["platform_names"]["android"] for x in shared["steps"] if "android" in x["platform_names"]}
+    out = []
+    for canon in shared["platform_order"]["android"]:
+        fn, needs, kw = table[canon]
+        out.append(dict(name=pname[canon], fn=fn, needs=[pname.get(n, n) for n in needs], **kw))
+    return out
+
+
 class Runner:
     def __init__(self, dev, peer_env):
         self.cur_step = ""
         self.dev, self.peer_env = dev, peer_env
         self.reach = lib.stand_reach
         self.rows, self.notes = [], []
-        self.row_ms = []  # parallel to rows: step start to result, ms (steps.tsv last column)
+        self.row_ms = []  # parallel to rows: step start to result, ms (steps.tsv ms column)
+        self._ensure_meter()
         self.clock = time.monotonic
         self._step_t0 = None
         self.stamp = time.strftime("%H%M%S")
@@ -341,18 +410,41 @@ class Runner:
         self.latency = []  # (step, delay_ms or None, limit_ms)
         self.peer_calls = []  # (args, rc, stdout, stderr) of the running step, for failure evidence
 
+    def _ensure_meter(self):
+        """The StepMeter of this runner (also for a Runner a test built without __init__) and the table's execs list; makes adb_run count into it."""
+        global METER
+        if getattr(self, "meter", None) is None:
+            self.meter = run_core.StepMeter(lambda: self.clock())   # clock looked up late: a test swaps r.clock
+            self.row_execs = []  # parallel to rows: the step's device calls "execs input=2 uia=1 calls=40" or "-" (steps.tsv last column)
+        METER = self.meter
+
     def peer(self, *args):
         r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py")] + list(args),
                            env=self.peer_env, capture_output=True, text=True, timeout=400)
         self.peer_calls.append((args, r.returncode, r.stdout, r.stderr))
-        return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1]
+        self.peer_last = (r.returncode, r.stderr)
+        if r.returncode != 0:  # a failed call carries its measured cause, never a bare last line
+            return False, lib.peer_cause(r.returncode, r.stdout, r.stderr, lib.peer_env_secrets(self.peer_env))
+        return True, (r.stdout.strip().splitlines() or [""])[-1]
 
     def peer_full(self, *args, timeout=400):
         """Whole stdout of a peer command (evidence only). `timeout` bounds the child process."""
         r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py")] + list(args),
                            env=self.peer_env, capture_output=True, text=True, timeout=timeout)
         self.peer_calls.append((args, r.returncode, r.stdout, r.stderr))
+        self.peer_last = (r.returncode, r.stderr)
         return r.returncode == 0, r.stdout
+
+    def peer_prune(self):
+        """Delete the account devices earlier runs left behind, before this run makes its own. Never raises."""
+        try:
+            ok, out = self.peer_full("prune", timeout=600)
+            for line in out.splitlines():
+                print(line)
+            if not ok:
+                print("peer prune: helper failed")
+        except Exception as e:  # must not change the verdict
+            print("peer prune: %s" % type(e).__name__)
 
     def peer_logout(self):
         """End the peer and third console sessions of this run. Never raises, never touches the rows."""
@@ -406,10 +498,12 @@ class Runner:
         return "; evidence: " + ", ".join(names)
 
     def record(self, name, ok, files, note=""):
-        t0, self._step_t0 = self._step_t0, None
-        ms = 0 if t0 is None else int(round((self.clock() - t0) * 1000))
+        self._step_t0 = None
+        self._ensure_meter()
+        ms = self.meter.end()   # 0 for a row of a step never begun (skip)
         self.rows.append((name, ok, files, note))
         self.row_ms.append(ms)
+        self.row_execs.append(self.meter.line() or "-")
         print(lib.mark(name, ok, note, ms), flush=True)
 
     def skip(self, name, why):
@@ -443,6 +537,8 @@ class Runner:
     def step(self, name, fn):
         self.cur_step = name
         self._step_t0 = self.clock()
+        self._ensure_meter()
+        self.meter.begin()   # the one place a step starts; record() ends it
         self.dev.made, self.dev.flat = [], []
         self.peer_calls = []
         try:
@@ -519,12 +615,14 @@ class Runner:
             time.sleep(0.7)
         try:
             d.type_text(text)
-        except subprocess.TimeoutExpired:
+        except AdbHung:
             # adb to the device can stall for minutes; a hung injection may or
             # may not have typed the text, so empty the composer and type again
             time.sleep(5)
             d.clear_field(self.composer(d.nodes()))
             d.type_text(text)
+        # the text must be in the composer before it is sent (a send of nothing is not "sent")
+        typing_core.verify_landed(d, typing_core.last_edit, text, "the message composer")
         self.send_composer()
 
     def message_node(self, ns, text):
@@ -564,9 +662,13 @@ class Runner:
         time.sleep(1.5)
         return d.nodes()
 
-    def menu_item(self, needles, max_swipes=6, pick=None):
+    def menu_item(self, needles=None, max_swipes=6, pick=None, ident=None):
+        # ident: the item's Semantics identifier (resource-id); then no text is matched at all.
         d = self.dev
-        if pick is None:
+        if ident is not None:
+            def pick(ns):
+                return lib.node_by_id(ns, ident)
+        elif pick is None:
             def pick(ns):
                 return lib.find(ns, needles, cls="Button")
         for _ in range(max_swipes + 1):
@@ -618,11 +720,20 @@ class Runner:
             if fields is None:
                 name, _ = d.evidence("login-fields-missing")
                 return False, name, why
+            if key == "password":
+                # an obscured field exposes no text (text="" before and after typing): never read back, only
+                # checked typeable (the value is never named); the sign-in below is the proof it landed
+                if not value:
+                    return False, "-", "the password for the sign-in is empty"
+                typing_core.check_secret_typeable(value, "the password field")
+                d.clear_field(fields[key])
+                d.type_text(value)
+                continue
             d.clear_field(fields[key])
             d.type_text(value)
-        if d.keyboard_shown():
-            d.adb("shell", "input", "keyevent", "111")
-            time.sleep(1)
+            # read back from a fresh dump (the keyboard moves the layout, so the field is found by its content)
+            typing_core.verify_landed(d, typing_core.edit_holding(value), value, "the %s field" % key)
+        lib.hide_keyboard(d)
         ns = d.nodes()
         btn = [n for n in ns if n["cls"] == "Button" and n["desc"] in ("Войти", "Sign in", "Log in", "Login")][0]
         d.tap_node(btn)
@@ -658,6 +769,9 @@ class Runner:
         note = "; ".join(self.login_notes + ["notification permission " + fl])
         if "no deny button on the permission prompt" in self.login_notes:
             return False, name, note
+        if not lib.is_chat_list(ns) and lib.is_login_screen(ns):
+            note += ("; sign-in did not complete: the login screen is still shown after the password was typed "
+                     "(the password field is obscured and not read back; the value is not printed)")
         return lib.is_chat_list(ns), name, note
 
     def s_frame_list_menu(self):
@@ -1225,16 +1339,13 @@ class Runner:
             why = ("message to delete not found: uiautomator dump failed (%s)" % fails[-1][:120]
                    if fails else "message to delete not found")
             return {"name": name, "failed": lib.setup_failure(why)}
-        needles = lib.arb_strings(lib.DELETE_ACTION_KEYS)
-        hide = lib.arb_strings(lib.HIDE_FOR_ME_KEYS)
-        action = self.menu_item(needles, pick=lambda n: lib.delete_button(n, needles, hide))
+        action = self.menu_item(ident=lib.DELETE_MENU_ID)
         if action is None:
             name, _ = d.evidence("delete-no-menu")
             return {"name": name, "failed": "no delete action in the message menu"}
         d.tap_node(action)
         time.sleep(1.5)
-        confirm_keys = lib.arb_strings(lib.DELETE_CONFIRM_KEYS)
-        confirm = self.menu_item(confirm_keys, pick=lambda n: lib.delete_button(n, confirm_keys, hide))
+        confirm = self.menu_item(ident=lib.DELETE_CONFIRM_ID)
         if confirm is None:
             # No confirm tap means no deletion; going on would only end as a misleading
             # "peer does not see the message as redacted". Keep the dialog dump and stop here.
@@ -1361,12 +1472,12 @@ class Runner:
 
     def s_net_offline_peer_message(self):
         d = self.dev
-        text = "offline %s" % self.stamp
+        text = expect_core.text("net_peer_text", "android", stamp=self.stamp)
         ok, line = self.peer("reply", "enc", text)
-        time.sleep(12)
+        time.sleep(expect_core.wait("net_offline_settle", "android"))
         name, ns = d.evidence("net-offline")
         got = lib.message_visible(ns, text)
-        return ok and not got, name, line if not got else "message reached the app while its network was cut"
+        return ok and not got, name, line if not got else expect_core.verdict("net_peer_leaked_while_cut", "android")
 
     def s_net_restore(self):
         d = self.dev
@@ -1378,17 +1489,18 @@ class Runner:
 
     def s_net_peer_after(self):
         d = self.dev
-        text = "offline %s" % self.stamp
+        text = expect_core.text("net_peer_text", "android", stamp=self.stamp)
         bad = self.room_guard(d.nodes())
         if bad:
             name, _ = d.evidence("net-peer-message-arrived")
             return False, name, bad
-        ns = d.wait_for(lambda n: lib.message_visible(n, text), 90)
+        ns = d.wait_for(lambda n: lib.message_visible(n, text),
+                        expect_core.wait("net_reconnect", "android"))
         name, ns = d.evidence("net-peer-message-arrived")
         return lib.encrypted_message_visible(ns, text), name, lib.encrypted_message_reason(ns, text)
 
     def s_net_phone_after(self):
-        text = "back %s" % self.stamp
+        text = expect_core.text("net_phone_text", "android", stamp=self.stamp)
         bad = self.room_guard(self.dev.nodes())
         if bad:
             name, _ = self.dev.evidence("net-phone-sent")
@@ -1397,7 +1509,8 @@ class Runner:
         self.hide_keyboard()
         name, ns = self.dev.evidence("net-phone-sent")
         shown = lib.message_visible(ns, text)
-        ok, line = self.peer("wait", "enc", os.environ["SCENARIO_PHONE"], text, "120")
+        ok, line = self.peer("wait", "enc", os.environ["SCENARIO_PHONE"], text,
+                            str(expect_core.wait("net_phone_after_peer_wait", "android")))
         return shown and ok, name, line
 
     def s_repeat_peer_to_phone(self, i):
@@ -1437,6 +1550,7 @@ class Runner:
     def run_repeat(self, n):
         if not self.stand_reach():
             return
+        self.peer_prune()
         peer_ok, line = self.peer("setup")
         if not peer_ok:
             self.record("peer_setup", False, [], line)
@@ -1459,6 +1573,7 @@ class Runner:
     def run(self):
         if not self.stand_reach():
             return
+        self.peer_prune()
         peer_ok, line = self.peer("setup")
         if not peer_ok:
             self.record("peer_setup", False, [], line)
@@ -1501,18 +1616,7 @@ class Runner:
         p += [e("cold_start_%d" % i, lambda i=i: self.s_cold_start(i), ["login"], dirty=True)
               for i in (1, 2, 3)]
         p += [e("reopen_encrypted_chat", lambda: self.s_open_enc("enc"), ["accept_invite"]),
-              e("reaction_input_phone", self.s_reaction_input,
-                ["reopen_encrypted_chat", "encrypted_peer_to_phone"]),
-              e("reaction_wire_encrypted_only", self.s_reaction_wire, ["reaction_input_phone"]),
-              e("reaction_no_empty_own_bubble", self.s_reaction_no_empty_bubble, ["reaction_input_phone"]),
-              e("reaction_visible_both_sides", self.s_reaction_both_sides, ["reaction_input_phone"]),
-              e("reaction_redact_app_alive", self.s_reaction_redact_app_alive,
-                ["reaction_input_phone"], dirty=True),
-              e("reaction_redacted_no_trace", self.s_reaction_redacted_no_trace, ["reaction_redact_app_alive"]),
-              e("reaction_redacted_no_trace_after_restart", self.s_reaction_redacted_no_trace_after_restart,
-                ["reaction_redacted_no_trace"]),
-              e("delete_message_both_sides", self.s_delete_message, ["reopen_encrypted_chat"]),
-              ] + self.media_plan() + [
+              ] + message_plan(self) + self.media_plan() + [
               e(x["name"], x["fn"], x["needs"], dirty=x.get("dirty", False)) for x in agent_steps.plan_entries(self)
               ] + [
               e("net_cut", self.logcat_on_fail("net_cut", self.s_net_cut), ["reopen_encrypted_chat"]),
@@ -1766,6 +1870,16 @@ def run_with_peer_logout(r, body):
 def run_main(parent, outdir):
     need("STAND_HOMESERVER"); need("STAND_ACCOUNTS_FILE"); need("BC_CONSOLE_BIN")
     dev = Device(need("ANDROID_SERIAL"), outdir)
+    try:
+        return run_main_checked(parent, outdir, dev)
+    except AdbHung as e:  # a hung host adb outside a step: named FAIL, no traceback
+        print("FAIL " + str(e))
+        print("SCENARIO: FAIL steps=0/1 mode=unknown apk=none failed=adb")
+        lib.discard_run(outdir)
+        return 1
+
+
+def run_main_checked(parent, outdir, dev):
     sha = install(dev)
     if getattr(dev, "reset_failure", ""):
         print("FAIL reset_app " + dev.reset_failure)
@@ -1833,9 +1947,12 @@ def run_main(parent, outdir):
     for n in r.notes:
         print("note: " + n, file=sys.stderr)
     with open(os.path.join(outdir, "steps.tsv"), "w", encoding="utf-8") as f:
-        f.write(lib.steps_table(r.rows, mode, sha, getattr(r, "row_ms", None)))
+        f.write(lib.steps_table(r.rows, mode, sha, getattr(r, "row_ms", None),
+                                  getattr(r, "row_execs", None) if getattr(r, "row_ms", None) is not None else None))
     for step, delay, limit in r.latency:
         print(lib.latency_line(step, delay, limit))
+    if getattr(r, "meter", None) is not None:
+        print("steps " + r.meter.total_line())   # wall ms and device calls summed over the steps
     print(lib.final_line(r.rows, mode, sha))
     print("RESULT: " + lib.commit_run(parent, outdir, mode))
     if killed is not None:

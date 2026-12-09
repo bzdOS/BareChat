@@ -6,24 +6,37 @@
 name = "barechat_core"
 version = "0.1.0"
 edition = "2024"
+# ONE tree, ONE build, ONE executable: nothing is auto-discovered. The only
+# program is bc_console (below); former helper programs are its hidden
+# subcommands, former integration tests are crate modules (src/tests_*.rs).
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+[[bin]]
+name = "bc_console"
+path = "src/bin/bc_console.rs"
 
 [lib]
 name = "barechat_core"
-# "rlib" added alongside "cdylib" so that two separate pieces of work can each
-# run a genuinely separate OS PROCESS against this crate's real code, which is
-# the only honest way to test what they test:
-#   * src/bin/repro_send.rs (REQ-CHAT-064/065) is SIGKILLed by its test to
-#     prove a message survives a real process death -- an in-process dropped
-#     future cannot stand in for that.
-#   * examples/racefix_*.rs (REQ-E2EE-016) run Alice and Bob as two processes
-#     with separate stores, because a one-process test of a two-party protocol
-#     proves nothing: a client will happily "encrypt and decrypt" for itself
-#     while the key-sharing path is dead, which is exactly how this project's
-#     E2EE stayed broken under a green suite.
-  # Both need to `use barechat_core::...` as ordinary Rust rather than through
-  # dlopen. Flutter's FFI loader only ever opens the cdylib artifact, which stays
-  # first-listed; the extra rlib output is inert for it.
-  #
+# "rlib" is added alongside "cdylib" so that the crate's own tests and its
+# single executable bc_console can use this code as ordinary Rust rather than
+# through dlopen. Two pieces of work need a genuinely separate OS PROCESS, and
+# both are hidden subcommands of bc_console (the crate builds no other binary):
+#   * `bc_console repro-send` / `repro-send-media` (REQ-CHAT-064/065, src/
+#     console_repro.rs) are SIGKILLed by tests_send_repro to prove a message
+#     survives a real process death -- an in-process dropped future cannot
+#     stand in for that.
+#   * `bc_console racefix ...` (REQ-E2EE-016, src/console_racefix.rs) runs
+#     Alice and Bob as two processes with separate stores, because a
+#     one-process test of a two-party protocol proves nothing: a client will
+#     happily "encrypt and decrypt" for itself while the key-sharing path is
+#     dead, which is exactly how this project's E2EE stayed broken under a
+#     green suite.
+# Flutter's FFI loader only ever opens the cdylib artifact, which stays
+# first-listed; the extra rlib output is inert for it.
+#
   # `staticlib` is third, and only the iOS pod needs it. Android keeps taking
   # the cdylib: the FFI loader dlopens libbarechat_core.so by path, and adding a
   # crate-type does not change which artifact the loader opens — it still finds
@@ -159,13 +172,8 @@ rusqlite = { version = "=0.37.0", features = ["bundled"] }
 # dependency above and carries the client-api request builders, so this adds
 # no new crate to the graph.
 ruma-client-api = "0.24"
-# REQ-E2EE-022 falsification harness only (examples/log_filter_check.rs):
-# `tracing` itself is already in this crate's dependency graph transitively
-# (via matrix-sdk et al. — see Cargo.lock), but an example can only use a
-# crate declared directly, hence this dev-only direct dependency. Pinned to
-# the same 0.1 line already resolved transitively so this doesn't add a
-# second `tracing` version to the graph.
-tracing = "0.1"
+# (REQ-E2EE-022's log-filter harness is now `bc_console racefix log-filter-check`,
+# which uses the regular `tracing` dependency above; no dev-only copy needed.)
 
 # deadpool-sync 0.2.0 is the last published version of the crate (checked:
 # `cargo update -p deadpool-sync --dry-run` reports nothing to lock, and the

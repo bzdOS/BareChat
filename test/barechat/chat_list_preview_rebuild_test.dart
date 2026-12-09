@@ -32,8 +32,8 @@ class _Backend implements MatrixBackend {
   @override
   Future<List<BCRoom>> getRooms() async =>
       [
-        BCRoom('!r:l', name: 'Room', latestEventTime: 1000),
-        BCRoom('!s:l', name: 'Other', latestEventTime: 900),
+        BCRoom('!r:l', name: 'Room', latestEventTime: _recent + 1000),
+        BCRoom('!s:l', name: 'Other', latestEventTime: _recent + 900),
       ];
   @override
   Future<BCMessagesResult> getMessages(String roomId,
@@ -46,6 +46,10 @@ class _Backend implements MatrixBackend {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// Recent base time: rooms idle for over 30 days go to the collapsed
+/// Inactive section, which these tests are not about.
+final int _recent = DateTime.now().millisecondsSinceEpoch - 3600000;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -68,7 +72,7 @@ void main() {
     // Rows already restored from the store, no preview yet.
     BareChatBackend()
         .syncStoreForTest
-        .merge([BCRoom('!r:l', name: 'Room', latestEventTime: 1000)]);
+        .merge([BCRoom('!r:l', name: 'Room', latestEventTime: _recent + 1000)]);
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

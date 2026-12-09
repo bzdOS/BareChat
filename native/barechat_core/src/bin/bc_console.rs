@@ -248,6 +248,7 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
     match result {
         barechat_core::SendOutcome::Sent(event_id) => out(&serde_json::json!({"ok": true, "op": "send", "event_id": event_id})),
         barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "send", "queued": true, "local_id": txn_id})),
+        barechat_core::SendOutcome::Failed(txn_id, e) => out(&serde_json::json!({"ok": false, "op": "send", "failed": true, "local_id": txn_id, "error": e})),
     }
     Ok(())
 }
@@ -269,6 +270,7 @@ async fn cmd_send_reply(hs: &str, user: &str, pass: &str, device_id: Option<&str
     match result {
         barechat_core::SendOutcome::Sent(event_id) => out(&serde_json::json!({"ok": true, "op": "send-reply", "event_id": event_id})),
         barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "send-reply", "queued": true, "local_id": txn_id})),
+        barechat_core::SendOutcome::Failed(txn_id, e) => out(&serde_json::json!({"ok": false, "op": "send-reply", "failed": true, "local_id": txn_id, "error": e})),
     }
     Ok(())
 }
@@ -303,7 +305,7 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
     // run a manual outbox flush here — that would send the same request a
     // second time (set_enabled already respawns it), producing duplicate
     // server events (the 967 finding).
-    client.send_queue().set_enabled(true).await;
+    barechat_core::enable_send_queue(&barechat_core::AccountState::shared(), &client, true).await;
     // Give the queue a moment to retry over the restored network.
     tokio::time::sleep(Duration::from_secs(4)).await;
     // Best-effort cleanup of stale outbox rows only:
@@ -329,13 +331,12 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
     // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
     barechat_core::refill_own_one_time_keys(&client).await;
     // Re-enable the send queue now that sync has populated the room list.
-    client.send_queue().set_enabled(true).await;
+    barechat_core::enable_send_queue(&barechat_core::AccountState::shared(), &client, true).await;
     // REQ-CHAT-065: a process that died mid-send left a durably queued
     // request in the sqlite store. On this fresh login the client does not
     // yet know about it, so re-enable + respawn the per-room send tasks
     // now that sync has populated the room list, then give the queue a
     // moment to retry over the (now restored) network before reading.
-    client.send_queue().respawn_tasks_for_rooms_with_unsent_requests().await;
     tokio::time::sleep(Duration::from_secs(4)).await;
     // A refresh after the first sync already succeeded: the cache read below
     // answers either way, so a failed refresh does not fail the command.
@@ -506,6 +507,13 @@ async fn cmd_rooms(hs: &str, user: &str, pass: &str, device_id: Option<&str>) ->
     Ok(())
 }
 
+async fn cmd_chat_list(hs: &str, user: &str, pass: &str, device_id: Option<&str>, cfg_json: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    first_sync(&client).await?;
+    out(&barechat_core::console_chat_list_json(&client, cfg_json).await?);
+    Ok(())
+}
+
 async fn cmd_view(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     first_sync(&client).await?;
@@ -545,6 +553,77 @@ async fn cmd_send_file(hs: &str, user: &str, pass: &str, device_id: Option<&str>
     let (line, confirmed) = barechat_core::console_media::console_send_file(&client, room_id, path, opts).await?;
     out(&line);
     if !confirmed { std::process::exit(1); }
+    Ok(())
+}
+
+/// `prune-devices <user> <pass> [--older-than-hours N] [--dry-run] [--logout-self]`: deletes the account's other
+/// devices not seen for more than N hours (default 24), never the session running it. Prints one
+/// JSON line (counts and the deleted ids; never the password).
+async fn cmd_prune_devices(hs: &str, user: &str, pass: &str, device_id: Option<&str>, args: &[&str]) -> Result<(), String> {
+    let mut hours = 24u64;
+    let mut dry = false;
+    let mut logout_self = false;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i] {
+            "--dry-run" => { dry = true; i += 1; }
+            "--logout-self" => { logout_self = true; i += 1; }
+            "--older-than-hours" => {
+                hours = args.get(i + 1).and_then(|v| v.parse().ok()).ok_or("--older-than-hours needs a number")?;
+                i += 2;
+            }
+            other => return Err(format!("unknown option: {other}")),
+        }
+    }
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let (listed, stale, deleted) = barechat_core::device_prune::prune_devices(&client, pass, hours, dry).await
+        .map_err(|e| e.replace(pass, "<password>"))?;
+    // The cleanup's own login is one more device: a one-shot cleanup removes it again.
+    let self_out = if logout_self { client.matrix_auth().logout().await.is_ok() } else { false };
+    out(&serde_json::json!({"ok": true, "op": "prune-devices", "dry_run": dry, "logged_out_self": self_out, "older_than_hours": hours,
+        "listed": listed, "stale": stale.len(), "deleted": deleted, "stale_ids": stale}));
+    Ok(())
+}
+
+/// `prune-rooms <user> <pass> [--older-than-hours N] [--peer <user>]... [--dry-run] [--logout-self]`: leaves and forgets every
+/// joined or invited room created by the account or by a named peer whose last activity is older than N hours
+/// (default 24). Rooms of anyone else are never touched. Prints one JSON line of counts (no ids, no names).
+async fn cmd_prune_rooms(hs: &str, user: &str, pass: &str, device_id: Option<&str>, args: &[&str]) -> Result<(), String> {
+    let mut hours = 24u64;
+    let mut dry = false;
+    let mut peers: Vec<String> = Vec::new();
+    let mut logout_self = false;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i] {
+            "--dry-run" => { dry = true; i += 1; }
+            "--logout-self" => { logout_self = true; i += 1; }
+            "--older-than-hours" => {
+                hours = args.get(i + 1).and_then(|v| v.parse().ok()).ok_or("--older-than-hours needs a number")?;
+                i += 2;
+            }
+            "--peer" => {
+                let p = args.get(i + 1).ok_or("--peer needs a user")?;
+                peers.push(p.to_string());
+                i += 2;
+            }
+            other => return Err(format!("unknown option: {other}")),
+        }
+    }
+    let client = authed_client(hs, user, pass, device_id).await?;
+    // A peer given as a bare name is the same server's user: complete it with the account's own server name.
+    let own = client.user_id().ok_or("not logged in")?.to_string();
+    let server = own.split_once(':').map(|x| x.1).unwrap_or("").to_string();
+    let peers: Vec<String> = peers.into_iter().map(|p| {
+        if p.starts_with('@') { p } else { format!("@{p}:{server}") }
+    }).collect();
+    first_sync(&client).await?;
+    let c = barechat_core::room_prune::prune_rooms(&client, &peers, hours, dry).await
+        .map_err(|e| e.replace(pass, "<password>"))?;
+    // The cleanup's own login is one more device: a one-shot cleanup removes it again.
+    let self_out = if logout_self { client.matrix_auth().logout().await.is_ok() } else { false };
+    out(&serde_json::json!({"ok": true, "op": "prune-rooms", "dry_run": dry, "logged_out_self": self_out, "older_than_hours": hours,
+        "joined": c.joined, "invited": c.invited, "matched": c.matched, "left": c.left, "forgotten": c.forgotten, "failed": c.failed}));
     Ok(())
 }
 
@@ -763,26 +842,31 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     eprintln!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     eprintln!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
+    eprintln!("  prune-devices <user> <pass> [--older-than-hours N] [--dry-run] [--logout-self]: deletes the account's other devices not seen for N hours (default 24; UIA password answer), never the running session; prints counts and ids");
+    eprintln!("  prune-rooms <user> <pass> [--older-than-hours N] [--peer <user>]... [--dry-run] [--logout-self]: leaves and forgets joined or invited rooms created by the account or a named peer with no activity for N hours (default 24); other people's rooms are never touched; prints counts only");
     eprintln!("  send-file <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--mime TYPE] [--duration-ms N] [--dims WxH] [--thumb PATH] [--wait SECS]: sends a file through the app's media path; prints one JSON line with event_id, kind, name, size, sha256 (exit 1 with queued:true when not confirmed in time)");
     eprintln!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
     eprintln!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
     eprintln!("  timeline <user> <pass> <room-id> [limit]: events carry redacted and reactions [{{key,count}}]");
     eprintln!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
+    eprintln!("  chat-list [--config JSON]: READ-ONLY, the core's chat list (sections, previews, counts) as barechat_chat_list_state returns it");
     eprintln!("  rooms | view <room-id> [limit=50]: READ-ONLY, see tool/console/READONLY-VIEW.md (with BC_TOKEN_FILE no user/pass)");
     std::process::exit(2);
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     println!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     println!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
+    println!("  prune-devices <user> <pass> [--older-than-hours N] [--dry-run] [--logout-self]: deletes the account's other devices not seen for N hours (default 24; UIA password answer), never the running session; prints counts and ids");
+    println!("  prune-rooms <user> <pass> [--older-than-hours N] [--peer <user>]... [--dry-run] [--logout-self]: leaves and forgets joined or invited rooms created by the account or a named peer with no activity for N hours (default 24); other people's rooms are never touched; prints counts only");
     println!("  send-file <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--mime TYPE] [--duration-ms N] [--dims WxH] [--thumb PATH] [--wait SECS]: sends a file through the app's media path; prints one JSON line with event_id, kind, name, size, sha256 (exit 1 with queued:true when not confirmed in time)");
     println!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
     println!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
@@ -995,6 +1079,7 @@ async fn probe_roundtrip(hs: &str, user: &str, pass: &str, room_id: &str, body: 
     let eid = match barechat_core::send_text_message_checked_with_outbox(&acct, None, None, &room, val).await.map_err(|e| e.to_string())? {
         barechat_core::SendOutcome::Sent(e) => e.to_string(),
         barechat_core::SendOutcome::Queued(_) => return Err("send was queued, not sent".to_string()),
+        barechat_core::SendOutcome::Failed(_, e) => return Err(e),
     };
     let sent_ms = t.elapsed().as_millis() as u64;
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
@@ -1452,8 +1537,26 @@ mod tests {
     }
 }
 
-#[tokio::main]
-async fn main() {
+/// Entry point. The hidden test/diagnostic subcommands (`repro-send`,
+/// `repro-send-media`, `racefix ...`) are dispatched BEFORE any runtime exists:
+/// `barechat_init` builds its own tokio runtime and panics inside another one,
+/// and `racefix log-filter-check` must be the first to install the logger.
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
+        Some("repro-send") => std::process::exit(barechat_core::console_repro::repro_send(&args[1..])),
+        Some("repro-send-media") => std::process::exit(barechat_core::console_repro::repro_send_media(&args[1..])),
+        Some("racefix") => std::process::exit(barechat_core::console_racefix::dispatch(&args[2..])),
+        _ => {}
+    }
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("tokio runtime")
+        .block_on(real_main());
+}
+
+async fn real_main() {
     barechat_core::init_logging();
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 2 { usage(); }
@@ -1528,6 +1631,13 @@ async fn main() {
             cmd_timeline(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), limit).await
         }
         "rooms" => cmd_rooms(&hs, get(0, "user"), get(1, "pass"), device_id).await,
+        "chat-list" => {
+            let cfg = match pos.iter().position(|p| *p == "--config") {
+                Some(i) => *pos.get(i + 1).unwrap_or_else(|| { eprintln!("--config needs a JSON value"); usage(); }),
+                None => "",
+            };
+            cmd_chat_list(&hs, get(0, "user"), get(1, "pass"), device_id, cfg).await
+        }
         "view" => {
             let limit: u64 = pos.get(3).and_then(|s| s.parse().ok()).unwrap_or(50);
             cmd_view(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), limit).await
@@ -1555,6 +1665,8 @@ async fn main() {
             let r = probe_revoke(&hs, get(0, "user"), get(1, "pass")).await;
             step_exit("revoke", t, r, get(1, "pass"))
         }
+        "prune-rooms" => cmd_prune_rooms(&hs, get(0, "user"), get(1, "pass"), device_id, &pos[pos.len().min(2)..]).await,
+        "prune-devices" => cmd_prune_devices(&hs, get(0, "user"), get(1, "pass"), device_id, &pos[pos.len().min(2)..]).await,
         "ensure-backup" => cmd_ensure_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
         "reset-backup" => cmd_reset_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
         "recover-backup" => cmd_recover_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key")).await,

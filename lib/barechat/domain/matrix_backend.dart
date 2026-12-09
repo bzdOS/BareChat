@@ -148,6 +148,22 @@ class MessageQueuedException implements Exception {
       'Message queued, not yet confirmed sent (local id: $localId)';
 }
 
+/// Thrown by [MatrixBackend.sendMessage]/[MatrixBackend.sendMedia] when the
+/// send failed for good but the core still HOLDS it: [localId] is the
+/// transaction id it is listed under in [MatrixBackend.getPendingSends]
+/// (wedged, with the core's own `can_retry`). The failed message lives in the
+/// core, not in the caller: Retry is [MatrixBackend.retryPendingSend] with
+/// this id, Discard is [MatrixBackend.abortPendingSend]. [reason] is the
+/// core's error text. A failure the core does NOT hold (nothing was queued,
+/// nothing to resend) is a plain exception instead.
+class MessageFailedException implements Exception {
+  final String localId;
+  final String reason;
+  const MessageFailedException(this.localId, this.reason);
+  @override
+  String toString() => 'Message send failed (local id: $localId): $reason';
+}
+
 /// Thrown by [MatrixBackend.sendMedia] when the send was cancelled with
 /// [MatrixBackend.cancelSend] while it was running: nothing was sent.
 class MessageCancelledException implements Exception {
@@ -754,6 +770,13 @@ abstract class MatrixBackend {
   /// request had gone out) or `not_found` (the queue does not hold it: it was
   /// confirmed and dropped, or never queued). A core error throws.
   Future<String> abortPendingSend(String roomId, String txnId);
+
+  /// Sends a wedged own message again, by transaction id (the
+  /// `transaction_id` of a pending entry whose `can_retry` the core set).
+  /// Returns `retried` (queued to go out again), `not_wedged`, `not_found` or
+  /// `bytes_gone` (an attachment whose cached bytes are no longer there). A
+  /// core error throws.
+  Future<String> retryPendingSend(String roomId, String txnId);
   Future<void> setUnreadFlag(String roomId, int unread);
   Future<void> setIsDirect(String roomId, int is_direct);
   Future<void> discardRoomKey(String roomId);

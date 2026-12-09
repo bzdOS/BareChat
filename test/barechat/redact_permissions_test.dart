@@ -17,6 +17,8 @@
 // disposable test room.
 import 'dart:convert';
 
+import 'package:barechat/barechat/domain/core_error_kind.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart' show CoreError;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -157,43 +159,33 @@ void main() {
 
   // covers: REQ-MOD-003
   group('REQ-MOD-003: isBulkRedactRateLimited', () {
-    test('detects M_LIMIT_EXCEEDED', () {
+    test('a failure the core classified as a rate limit is rate-limited', () {
       expect(
         isBulkRedactRateLimited(
-          Exception(
-            'Redact failed: [429 / M_LIMIT_EXCEEDED] Too many requests',
-          ),
+          const CoreError('Redact failed: [429 / M_LIMIT_EXCEEDED] Too many requests',
+              kind: CoreErrorKind.limitExceeded),
         ),
         true,
       );
     });
 
-    test('detects a bare 429 status prefix', () {
-      expect(
-        isBulkRedactRateLimited(Exception('Redact failed: [429] rate limited')),
-        true,
-      );
+    test('Dart does not read the text: an unclassified rate-limit wording is not one', () {
+      expect(isBulkRedactRateLimited(const CoreError('Redact failed: [429] rate limited')), false);
+      expect(isBulkRedactRateLimited(Exception('Redact failed: [429 / M_LIMIT_EXCEEDED]')), false);
     });
 
-    test(
-      'a permanent rejection (M_FORBIDDEN) is not treated as rate-limited',
-      () {
-        expect(
-          isBulkRedactRateLimited(
-            Exception('Redact failed: [403 / M_FORBIDDEN] insufficient power'),
-          ),
-          false,
-        );
-      },
-    );
-
-    test('an unrelated error is not treated as rate-limited', () {
+    test('a permanent rejection (forbidden) is not treated as rate-limited', () {
       expect(
         isBulkRedactRateLimited(
-          Exception('SocketException: connection refused'),
+          const CoreError('Redact failed: [403 / M_FORBIDDEN] insufficient power',
+              kind: CoreErrorKind.forbidden),
         ),
         false,
       );
+    });
+
+    test('an unrelated error is not treated as rate-limited', () {
+      expect(isBulkRedactRateLimited(Exception('SocketException: connection refused')), false);
     });
   });
 
@@ -412,7 +404,7 @@ void main() {
             if (eventId == 'm1') {
               attempts++;
               if (attempts <= 2)
-                throw Exception('[429 / M_LIMIT_EXCEEDED] slow down');
+                throw const CoreError('[429 / M_LIMIT_EXCEEDED] slow down', kind: CoreErrorKind.limitExceeded);
             }
           },
           sleep: (d) async {
@@ -451,7 +443,7 @@ void main() {
           getMessages: fakeGetMessages(),
           redact: (roomId, eventId, {reason}) async {
             if (eventId == 'm1')
-              throw Exception('[429 / M_LIMIT_EXCEEDED] slow down');
+              throw const CoreError('[429 / M_LIMIT_EXCEEDED] slow down', kind: CoreErrorKind.limitExceeded);
           },
           sleep: (_) async {},
         );

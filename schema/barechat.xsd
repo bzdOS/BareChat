@@ -73,6 +73,7 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="tap-text"/>
       <xs:enumeration value="arm-picker"/>
       <xs:enumeration value="expect-media"/>
+      <xs:enumeration value="restart-app"/>
     </xs:restriction>
   </xs:simpleType>
 

@@ -1,0 +1,26 @@
+{
+ "comment": "Texts, waits and verdict wording of the net-cut/restore, edit and restart-preview steps that the three stand harnesses spelled separately. Per-platform values stay per platform (nothing is unified or lengthened here); read through tool/scenario/expect_core.py. Placeholders: {run} Linux run id, {stamp} Android run stamp. A wait is seconds, or {\"sync_wait\": N} = N times the harness's own sync wait (Windows STAND_SYNC_WAIT). Step names are not here (core_steps.json, message_steps.json). Test: tool/scenario/test_expect_core.py.",
+ "texts": {
+  "net_peer_text": {"windows": "offline from B", "android": "offline {stamp}", "linux": "after-outage-b-{run}"},
+  "net_phone_text": {"windows": "after restore from A", "android": "back {stamp}", "linux": "after-outage-a-{run}"},
+  "edit_suffix": {"windows": " v1", "linux": " v1"}
+ },
+ "lists": {
+  "stale_previews": {"windows": ["no messages yet", "пока нет сообщений"]}
+ },
+ "waits": {
+  "net_offline_settle": {"windows": {"sync_wait": 1}, "android": 12},
+  "net_reconnect": {"windows": {"sync_wait": 4}, "android": 90},
+  "net_phone_after_peer_wait": {"android": 120, "linux": 60},
+  "net_peer_after_wait": {"linux": 60}
+ },
+ "verdicts": {
+  "net_peer_leaked_while_cut": {
+   "windows": "A got B's message during the cut: the block does not work",
+   "android": "message reached the app while its network was cut"
+  },
+  "net_peer_missing_after_restore": {
+   "windows": "A did not show B's message after the network came back"
+  }
+ }
+}

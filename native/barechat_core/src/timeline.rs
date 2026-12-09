@@ -33,14 +33,16 @@ use super::*;
 /// cache here means "we don't know whether the room has messages", not
 /// "the room has no messages". Reporting the former as the latter is a
 /// silent lie the user has no way to detect.
-pub(crate) fn cache_fallback_response(cached_events: &[serde_json::Value]) -> Option<String> {
+///
+/// `cached_events` is the event cache's list, oldest first. The answer has
+/// the shape and order of a live backward `/messages` page (newest first, at
+/// most `limit`), the same as [cached_messages_response]: a page in the other
+/// order drew the chat upside down while the network was down.
+pub(crate) fn cache_fallback_response(cached_events: &[serde_json::Value], limit: usize) -> Option<String> {
     if cached_events.is_empty() {
         return None;
     }
-    Some(serde_json::json!({
-        "events": cached_events, "end": "", "start": "",
-        "fromCache": true,
-    }).to_string())
+    Some(cached_messages_response(cached_events, limit))
 }
 
 #[cfg(test)]
@@ -55,7 +57,7 @@ mod cache_fallback_tests {
     /// success — instead of `None` (fall through to the real error).
     #[test]
     fn empty_cache_does_not_fabricate_a_successful_empty_room() {
-        assert_eq!(cache_fallback_response(&[]), None);
+        assert_eq!(cache_fallback_response(&[], 30), None);
     }
 
     /// The actual fallback this requirement asks for: a non-empty cache
@@ -65,11 +67,27 @@ mod cache_fallback_tests {
     #[test]
     fn non_empty_cache_is_surfaced_and_tagged_from_cache() {
         let cached = vec![serde_json::json!({"id": "$evt1", "body": "hello from before offline"})];
-        let resp = cache_fallback_response(&cached).expect("non-empty cache must be surfaced");
+        let resp = cache_fallback_response(&cached, 30).expect("non-empty cache must be surfaced");
         let parsed: serde_json::Value = serde_json::from_str(&resp).unwrap();
         assert_eq!(parsed["fromCache"], serde_json::json!(true));
         assert_eq!(parsed["events"], serde_json::json!(cached));
         assert_eq!(parsed["end"], serde_json::json!(""));
+    }
+
+    /// The fallback page after a failed live load is ordered like the live
+    /// page it stands in for (newest first, `limit` newest), the same as the
+    /// cache-only read: the event cache lists oldest first, and handing that
+    /// through drew the offline chat in reverse.
+    #[test]
+    fn fallback_page_is_newest_first_like_a_live_page_and_the_cache_read() {
+        let all: Vec<_> = (1..=5).map(|n| serde_json::json!({"id": format!("$e{n}")})).collect();
+        let fb: serde_json::Value = serde_json::from_str(&cache_fallback_response(&all, 3).unwrap()).unwrap();
+        let cr: serde_json::Value = serde_json::from_str(&cached_messages_response(&all, 3)).unwrap();
+        let ids = |v: &serde_json::Value| v["events"].as_array().unwrap().iter()
+            .map(|e| e["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(ids(&fb), vec!["$e5", "$e4", "$e3"]);
+        assert_eq!(ids(&fb), ids(&cr));
+        assert_eq!(fb["fromCache"], serde_json::json!(true));
     }
 }
 
@@ -159,17 +177,19 @@ pub extern "C" fn barechat_get_cached_messages(
         Err(_) => { set_err(bc, "invalid room_id"); return -1; }
     };
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+    let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
         let Some(room) = client.get_room(&room_id) else {
             return Ok(cached_messages_response(&[], lim));
         };
-        let jsons: Vec<serde_json::Value> = match room.event_cache().await {
+        let mut jsons: Vec<serde_json::Value> = match room.event_cache().await {
             Ok((cache, _handles)) => match cache.events().await {
                 Ok(events) => events.iter().filter_map(timeline_event_to_json).collect(),
                 Err(_) => Vec::new(),
             },
             Err(_) => Vec::new(),
         };
+        crate::timeline_view::tag_room_events(&account, room_id.as_str(), &mut jsons);
         Ok(cached_messages_response(&jsons, lim))
     })
 }
@@ -227,7 +247,8 @@ fn get_messages_job(bc: &mut BareChatClient, op: &str, rid: String, from_str: St
 
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, op, async move { messages_page_json(&client, &room_id, from_str, lim).await })
+    let account = bc.account.clone();
+    spawn_async_job(bc, op, async move { messages_page_json_in(&account, &client, &room_id, from_str, lim).await })
 }
 
 // START_MESSAGES_PAGE_JSON
@@ -238,6 +259,12 @@ fn get_messages_job(bc: &mut BareChatClient, op: &str, rid: String, from_str: St
 /// output: the JSON string, or the error text.
 /// sideEffects: one network request; fills the room event cache.
 pub(crate) async fn messages_page_json(client: &Client, room_id: &RoomId, from_str: String, lim: u64) -> Result<String, String> {
+    messages_page_json_in(&AccountState::default(), client, room_id, from_str, lim).await
+}
+
+/// `messages_page_json` that tags every event with `"vis"` using (and
+/// updating) the account's per-room reaction ids.
+pub(crate) async fn messages_page_json_in(state: &AccountState, client: &Client, room_id: &RoomId, from_str: String, lim: u64) -> Result<String, String> {
     // REQ-E2EE-007: routed through matrix-sdk's own `Room::messages()`
     // (matrix-sdk-0.18.0 src/room/mod.rs) instead of a raw
     // `client.send(get_message_events::v3::Request)` + this function's
@@ -324,10 +351,11 @@ pub(crate) async fn messages_page_json(client: &Client, room_id: &RoomId, from_s
                     if is_first_page {
                         if let Ok((cache, _handles)) = room.event_cache().await {
                             if let Ok(events) = cache.events().await {
-                                let jsons: Vec<serde_json::Value> = events.iter()
+                                let mut jsons: Vec<serde_json::Value> = events.iter()
                                     .filter_map(|e| timeline_event_to_json(e))
                                     .collect();
-                                if let Some(resp) = cache_fallback_response(&jsons) {
+                                crate::timeline_view::tag_room_events(state, room_id.as_str(), &mut jsons);
+                                if let Some(resp) = cache_fallback_response(&jsons, lim as usize) {
                                     return Ok(resp);
                                 }
                             }
@@ -336,9 +364,10 @@ pub(crate) async fn messages_page_json(client: &Client, room_id: &RoomId, from_s
                     return Err(e.to_string());
                 }
             };
-            let events: Vec<serde_json::Value> = response.chunk.iter()
+            let mut events: Vec<serde_json::Value> = response.chunk.iter()
                 .filter_map(timeline_event_to_json)
                 .collect();
+            crate::timeline_view::tag_room_events(state, room_id.as_str(), &mut events);
             // `chunk_len` next to `events` is what makes one run
             // conclusive instead of a guess: 0 against 8 means the SDK
             // handed us an empty page, a shortfall means this conversion
@@ -366,11 +395,12 @@ pub(crate) async fn messages_page_json(client: &Client, room_id: &RoomId, from_s
             req.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
             if !from_str.is_empty() { req.from = Some(from_str); }
             let response = client.send(req).await.map_err(|e| e.to_string())?;
-            let events: Vec<serde_json::Value> = response.chunk.iter().map(|raw| {
+            let mut events: Vec<serde_json::Value> = response.chunk.iter().map(|raw| {
                 let event_id = raw.get_field::<String>("event_id").ok().flatten().unwrap_or_default();
                 let sender = raw.get_field::<String>("sender").ok().flatten().unwrap_or_default();
                 raw_timeline_to_json(raw.json().get(), &event_id, &sender)
             }).collect();
+            crate::timeline_view::tag_room_events(state, room_id.as_str(), &mut events);
             Ok(serde_json::json!({
                 "events": events, "end": response.end.as_deref().unwrap_or(""), "start": response.start,
             }).to_string())
@@ -510,7 +540,7 @@ pub extern "C" fn barechat_send_message(
             "queued": true,
             "local_id": txn_id,
         }).to_string()),
-        Err(e) => { set_err(bc, &e); err_json(&e) }
+        Ok(SendOutcome::Failed(_, e)) | Err(e) => { set_err(bc, &e); err_json(&e) }
     }
 }
 
@@ -649,6 +679,7 @@ fn send_message_start_typed(
         match send_event_with_outbox_cancellable(&account, db_path.as_deref(), store_key.as_ref(), &room, &event_type, val, tok).await? {
             Some(SendOutcome::Sent(event_id)) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
             Some(SendOutcome::Queued(txn_id)) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
+            Some(SendOutcome::Failed(txn_id, e)) => Ok(serde_json::json!({"failed": true, "local_id": txn_id, "reason": e}).to_string()),
             None => Ok(serde_json::json!({"cancelled": true}).to_string()),
         }
     })
@@ -674,6 +705,9 @@ fn send_message_start_typed(
 /// way (a `SendError` from the queue below), not a new failure shape.
 pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>) -> Result<SendOutcome, String> {
     match send_text_message_cancellable(state, room, val, txn_id, None).await? {
+        // No outbox here: a failed request is only a wedged queue entry, and
+        // this helper's contract is "an error string on a given-up send".
+        Some(SendOutcome::Failed(_, e)) => Err(e),
         Some(o) => Ok(o),
         None => Err("send cancelled".to_string()),
     }
@@ -697,6 +731,7 @@ pub(crate) const DEFAULT_SEND_EVENT_TYPE: &str = "m.room.message";
 /// `m.sticker` is its own event type, not an `m.room.message` with a msgtype).
 /// Same persisted send queue, same encryption, same bounded wait; only the
 /// type handed to the queue differs.
+#[allow(clippy::disallowed_methods)]
 pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, event_type: &str, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>, send_token: Option<&str>) -> Result<Option<SendOutcome>, String> {
     if crate::media_send::inflight_cancelled(send_token) { return Ok(None); }
     // REQ-E2EE-016: make sure every recipient's device list is known
@@ -769,67 +804,77 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
     // network still gets a real event id back synchronously, same as
     // before this fix.
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    match wait_text_outcome(&mut updates, &txn_id, deadline).await {
+        TextWaitEnd::Sent(event_id) => {
+            // REQ-E2EE-025: the event itself is confirmed sent, but that
+            // is exactly the fact this requirement says is not enough —
+            // re-read the same devices' withheld flags now that
+            // matrix-sdk's own `preshare_room_key` has had its one
+            // chance to run, and diff against the pre-send snapshot.
+            if room.encryption_state().is_encrypted() {
+                tracing::info!("{}", room_key_share_line(known_devices.len(), &room_key_share_counts(room).await));
+            }
+            let post_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
+            if all_known_devices_newly_went_no_olm(&pre_send_withheld, &post_send_withheld) {
+                return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+            }
+            // REQ-E2EE-026: the diff above cannot see the REPEATED case —
+            // a device whose latch was already `true` before this send
+            // (stale from an earlier message) is deliberately treated as
+            // ambiguous there. Ask the one live, non-stale question the
+            // latch cannot answer: does an Olm session for that device
+            // exist RIGHT NOW? No session means this send's room key
+            // reached nobody, exactly the silent failure this requirement
+            // is about — report it, do not call it ordinary success.
+            if member_missing_delivery_after_send(room).await {
+                return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+            }
+            Ok(Some(SendOutcome::Sent(event_id)))
+        }
+        TextWaitEnd::Cancelled => Ok(None),
+        // Given up, but the request stays in the queue as a wedged
+        // one: the caller gets its transaction id, so Retry and
+        // Discard name the same request (never a second copy).
+        TextWaitEnd::Failed(e) => Ok(Some(SendOutcome::Failed(txn_id.to_string(), e))),
+        // Still durably queued (or parked on a recoverable error, retried
+        // once the queue is re-enabled): queued, not a guessed failure.
+        TextWaitEnd::Queued => Ok(Some(SendOutcome::Queued(txn_id.to_string()))),
+    }
+}
+
+/// How the bounded wait for one text send ended.
+pub(crate) enum TextWaitEnd { Sent(String), Cancelled, Failed(String), Queued }
+
+/// The bounded wait for the outcome of a queued text send, until the fixed
+/// `deadline` (never extended). Other sends' updates are skipped. A lagged
+/// receiver (the room's channel is shared and flooded by media upload
+/// progress) lost updates, possibly ours, but the send is not known to be
+/// stuck: keep waiting within the same deadline. A closed channel is queued.
+pub(crate) async fn wait_text_outcome(
+    updates: &mut tokio::sync::broadcast::Receiver<RoomSendQueueUpdate>,
+    txn_id: &ruma_common::OwnedTransactionId,
+    deadline: tokio::time::Instant,
+) -> TextWaitEnd {
+    use tokio::sync::broadcast::error::RecvError;
     loop {
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        if remaining.is_zero() {
-            return Ok(Some(SendOutcome::Queued(txn_id.to_string())));
-        }
+        if remaining.is_zero() { return TextWaitEnd::Queued; }
         match tokio::time::timeout(remaining, updates.recv()).await {
-            Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id }))
-                if transaction_id == txn_id =>
-            {
-                // REQ-E2EE-025: the event itself is confirmed sent, but that
-                // is exactly the fact this requirement says is not enough —
-                // re-read the same devices' withheld flags now that
-                // matrix-sdk's own `preshare_room_key` has had its one
-                // chance to run, and diff against the pre-send snapshot.
-                if room.encryption_state().is_encrypted() {
-                    tracing::info!("{}", room_key_share_line(known_devices.len(), &room_key_share_counts(room).await));
-                }
-                let post_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
-                if all_known_devices_newly_went_no_olm(&pre_send_withheld, &post_send_withheld) {
-                    return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
-                }
-                // REQ-E2EE-026: the diff above cannot see the REPEATED case —
-                // a device whose latch was already `true` before this send
-                // (stale from an earlier message) is deliberately treated as
-                // ambiguous there. Ask the one live, non-stale question the
-                // latch cannot answer: does an Olm session for that device
-                // exist RIGHT NOW? No session means this send's room key
-                // reached nobody, exactly the silent failure this requirement
-                // is about — report it, do not call it ordinary success.
-                let mut post_send_sessions = Vec::with_capacity(known_devices.len());
-                for (user, device_id) in known_devices.iter() {
-                    post_send_sessions.push(olm_session_exists(room, user, device_id).await);
-                }
-                if withheld_device_without_olm_session(&pre_send_withheld, &post_send_sessions) {
-                    return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
-                }
-                return Ok(Some(SendOutcome::Sent(event_id.to_string())));
+            Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id })) if &transaction_id == txn_id => {
+                return TextWaitEnd::Sent(event_id.to_string());
             }
-            Ok(Ok(RoomSendQueueUpdate::CancelledLocalEvent { transaction_id }))
-                if transaction_id == txn_id =>
-            {
-                return Ok(None);
+            Ok(Ok(RoomSendQueueUpdate::CancelledLocalEvent { transaction_id })) if &transaction_id == txn_id => {
+                return TextWaitEnd::Cancelled;
             }
-            Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable }))
-                if transaction_id == txn_id =>
-            {
-                if is_recoverable {
-                    // Not abandoned: still durably queued, will be
-                    // retried once the queue is re-enabled (reconnect).
-                    return Ok(Some(SendOutcome::Queued(txn_id.to_string())));
-                }
-                return Err(error.to_string());
+            Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable })) if &transaction_id == txn_id => {
+                if is_recoverable { return TextWaitEnd::Queued; }
+                return TextWaitEnd::Failed(error.to_string());
             }
-            // An update for some other in-flight request in this room —
-            // keep waiting for ours.
+            // An update for some other in-flight request in this room.
             Ok(Ok(_)) => continue,
-            // Broadcast channel lagged/closed: the request is still
-            // durably queued regardless: report it as queued rather
-            // than guessing at a failure that may not have happened.
-            Ok(Err(_)) => return Ok(Some(SendOutcome::Queued(txn_id.to_string()))),
-            Err(_) => return Ok(Some(SendOutcome::Queued(txn_id.to_string()))),
+            Ok(Err(RecvError::Lagged(_))) => continue,
+            Ok(Err(RecvError::Closed)) => return TextWaitEnd::Queued,
+            Err(_) => return TextWaitEnd::Queued,
         }
     }
 }
@@ -883,27 +928,65 @@ pub(crate) async fn send_event_with_outbox_cancellable(
         let _ = outbox_insert_typed(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str), key, event_type);
     }
     let res = send_event_cancellable(state, room, event_type, val, Some(txn_owned), send_token).await;
+    settle_outbox_row(db_path, &txn_str, res)
+}
+
+
+/// Settles the outbox row of one send attempt by its outcome, and turns a
+/// failure before the queue into [SendOutcome::Failed]. Shared by the first
+/// attempt and by the retry of a failed row.
+pub(crate) fn settle_outbox_row(
+    db_path: Option<&str>,
+    txn_str: &str,
+    res: Result<Option<SendOutcome>, String>,
+) -> Result<Option<SendOutcome>, String> {
+    // A failure before the queue took the request (the recipient-device guard,
+    // a queue or store error): the outbox row is the core's record of it. It
+    // is marked failed (not deleted, not replayed by [flush_outbox]) so the
+    // message is listed as pending with `can_retry` and is resent exactly once
+    // by `barechat_retry_pending_send`, or dropped by `barechat_abort_pending_send`.
+    // The one Err that comes after the event reached the server (the room key
+    // reached nobody) holds nothing: its row goes, the message exists.
+    // A `Failed` coming in is one the queue wedged after taking it: the queue
+    // holds it, the row has no more to do.
+    let queue_wedged = matches!(res, Ok(Some(SendOutcome::Failed(_, _))));
+    let res = match res {
+        Err(e) if e == NO_OLM_WITHHELD_DEVICES_ERROR => {
+            if let Some(db) = db_path { let _ = outbox_delete(db, txn_str); }
+            Err(e)
+        }
+        Err(e) => match db_path {
+            Some(db) if outbox_mark_failed(db, txn_str, FAILED_BEFORE_QUEUE).is_ok() => {
+                Ok(Some(SendOutcome::Failed(txn_str.to_string(), e)))
+            }
+            _ => Err(e),
+        },
+        other => other,
+    };
     if let Ok(Some(SendOutcome::Sent(_))) = &res {
         if let Some(db) = db_path {
-            let _ = outbox_delete(db, &txn_str);
+            let _ = outbox_delete(db, txn_str);
         }
     }
     // Queued: the request is already persisted in matrix-sdk's send queue,
     // which delivers this exact transaction by itself once re-enabled. The
     // outbox row exists only to cover the window before the queue accepted
     // the send; keeping it would let [flush_outbox] enqueue a second copy
-    // after the queue has already delivered the first.
+    // after the queue has already delivered the first. The same holds for a
+    // request the queue wedged after accepting it.
     if let (Ok(Some(SendOutcome::Queued(_))), Some(db)) = (&res, db_path) {
-        let _ = outbox_delete(db, &txn_str);
+        let _ = outbox_delete(db, txn_str);
+    }
+    if let (true, Some(db)) = (queue_wedged, db_path) {
+        let _ = outbox_delete(db, txn_str);
     }
     // Cancelled before the queue took it, or aborted from it: no row may stay
     // behind for flush_outbox to send later.
     if let (Ok(None), Some(db)) = (&res, db_path) {
-        let _ = outbox_delete(db, &txn_str);
+        let _ = outbox_delete(db, txn_str);
     }
     res
 }
-
 
 /// Outcome of a durably-queued send, once the bounded wait in
 /// `barechat_send_message` resolves (or times out). See that function's own
@@ -919,6 +1002,172 @@ pub enum SendOutcome {
     /// request again later (e.g. after the room is reopened or the app is
     /// restarted).
     Queued(String),
+    /// The send failed for good, but the core still HOLDS it under this
+    /// transaction id: either as a wedged request of the send queue, or (a
+    /// failure before the queue took it) as a failed outbox row. It is listed
+    /// by `barechat_get_pending_sends` with `can_retry`; `barechat_retry_pending_send`
+    /// resends that same transaction, `barechat_abort_pending_send` drops it.
+    /// Carries the transaction id and the error text.
+    Failed(String, String),
+}
+
+/// Short stable name of a send-queue wedge cause (the wire word for
+/// `wedge_reason`); `None` is not wedged.
+pub(crate) fn wedge_reason_str(e: &matrix_sdk_base::store::QueueWedgeError) -> &'static str {
+    use matrix_sdk_base::store::QueueWedgeError as W;
+    match e {
+        W::InsecureDevices { .. } => "insecure_devices",
+        W::IdentityViolations { .. } => "identity_violations",
+        W::CrossVerificationRequired => "cross_verification_required",
+        W::MissingMediaContent => "missing_media_content",
+        W::InvalidMimeType { .. } => "invalid_mime_type",
+        W::GenericApiError { .. } => "other",
+    }
+}
+
+/// What the state store knows about one media send, keyed by the media event's
+/// transaction id (the `FinishUpload` dependent request's own id).
+pub(crate) struct MediaSendState {
+    /// Error of the wedged `MediaUpload` request, which matrix-sdk's
+    /// `local_echoes` hides (it rebuilds the echo with `send_error: None`).
+    pub error: Option<matrix_sdk_base::store::QueueWedgeError>,
+    /// `Some(false)`: an upload request is still pending and its cached bytes
+    /// are gone from the media store. `None`: no upload request left.
+    pub bytes_present: Option<bool>,
+}
+
+/// Media sends of `room` still in the queue's `FinishUpload` stage.
+pub(crate) async fn media_send_states(
+    client: &Client,
+    room_id: &RoomId,
+) -> Result<HashMap<String, MediaSendState>, String> {
+    use matrix_sdk_base::store::{DependentQueuedRequestKind, QueuedRequestKind};
+    let store = client.state_store();
+    let reqs = store.load_send_queue_requests(room_id).await.map_err(|e| e.to_string())?;
+    let deps = store.load_dependent_queued_requests(room_id).await.map_err(|e| e.to_string())?;
+    let mut out = HashMap::new();
+    for dep in deps {
+        let DependentQueuedRequestKind::FinishUpload { file_upload, thumbnail_info, .. } = dep.kind else { continue };
+        let event_txn = dep.own_transaction_id.to_string();
+        let mut state = MediaSendState { error: None, bytes_present: None };
+        for r in &reqs {
+            let QueuedRequestKind::MediaUpload { cache_key, related_to, .. } = &r.kind else { continue };
+            let is_ours = r.transaction_id == file_upload
+                || thumbnail_info.as_ref().is_some_and(|t| t.txn == r.transaction_id)
+                || related_to.as_str() == event_txn;
+            if !is_ours { continue; }
+            if state.error.is_none() { state.error = r.error.clone(); }
+            let present = match client.media_store().lock().await {
+                Ok(g) => matches!(g.get_media_content(cache_key).await, Ok(Some(_))),
+                Err(_) => false,
+            };
+            state.bytes_present = Some(state.bytes_present.unwrap_or(true) && present);
+        }
+        out.insert(event_txn, state);
+    }
+    Ok(out)
+}
+
+/// The JSON entries of [`barechat_get_pending_sends`] for one room:
+/// `{transaction_id, body, msgtype, wedged, created_at_ms, kind, wedge_reason,
+/// can_retry}`. A media send wedged in its upload step is reported wedged too
+/// (the error is read from the stored upload request, see
+/// [`media_send_states`]).
+pub(crate) async fn pending_sends_json(client: &Client, room: &Room) -> Result<Vec<serde_json::Value>, String> {
+    pending_sends_json_with_outbox(client, room, None, None).await
+}
+
+/// [pending_sends_json] plus the sends that failed before the queue took them
+/// (failed outbox rows of this room, see `outbox::FAILED_BEFORE_QUEUE`): each is
+/// `wedged` with `wedge_reason` "failed_before_queue" and `can_retry` true.
+pub(crate) async fn pending_sends_json_with_outbox(
+    client: &Client,
+    room: &Room,
+    db_path: Option<&str>,
+    key: Option<&[u8; 32]>,
+) -> Result<Vec<serde_json::Value>, String> {
+    let mut out = pending_queue_sends_json(client, room).await?;
+    let Some(db) = db_path else { return Ok(out) };
+    let failed = crate::outbox::outbox_failed_txns(db);
+    if failed.is_empty() { return Ok(out); }
+    let room_id = room.room_id().to_string();
+    for (row_room, txn, content, event_type) in crate::outbox::outbox_list_typed_with_key(db, key)? {
+        if row_room != room_id || !failed.contains(&txn) { continue; }
+        // The queue holding the same transaction wins (its entry is listed above).
+        if out.iter().any(|e| e["transaction_id"] == txn.as_str()) { continue; }
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) else { continue };
+        let body = val.get("body").and_then(|b| b.as_str()).unwrap_or("").to_string();
+        let msgtype = val.get("msgtype").and_then(|b| b.as_str())
+            .unwrap_or(if event_type == "m.sticker" { "m.sticker" } else { "m.text" }).to_string();
+        // A held media send keeps its bytes in a file: without it there is
+        // nothing to send again.
+        let held_media = event_type == crate::outbox::HELD_MEDIA_EVENT_TYPE;
+        out.push(serde_json::json!({
+            "transaction_id": txn,
+            "body": body,
+            "msgtype": msgtype,
+            "wedged": true,
+            "created_at_ms": outbox_created_at_ms(db, &txn),
+            "kind": if held_media { "media" } else { "text" },
+            "wedge_reason": crate::outbox::FAILED_BEFORE_QUEUE,
+            "can_retry": !held_media || crate::outbox::held_media_file_exists(db, &txn),
+        }));
+    }
+    Ok(out)
+}
+
+/// Creation time of an outbox row in ms (the row keeps seconds); 0 when unknown.
+fn outbox_created_at_ms(db: &str, txn: &str) -> u64 {
+    let Ok(conn) = crate::outbox::outbox_open(db) else { return 0 };
+    conn.query_row("SELECT created_at FROM outbox WHERE txn_id = ?1", rusqlite::params![txn], |r| r.get::<_, i64>(0))
+        .map(|s| (s.max(0) as u64) * 1000)
+        .unwrap_or(0)
+}
+
+async fn pending_queue_sends_json(client: &Client, room: &Room) -> Result<Vec<serde_json::Value>, String> {
+    use matrix_sdk_base::store::QueueWedgeError as W;
+    let (echoes, _updates) = room.send_queue().subscribe().await.map_err(|e| e.to_string())?;
+    let media = media_send_states(client, room.room_id()).await?;
+    // Sends the user deleted while they were in flight: still queued until the
+    // server answers, but not pending any more.
+    let aborted = crate::outbox::aborted_txns(client, room.room_id()).await?;
+    let mut out = Vec::new();
+    for echo in echoes {
+        if aborted.contains(echo.transaction_id.as_str()) { continue; }
+        let LocalEchoContent::Event { serialized_event, send_handle, send_error } = echo.content else {
+            continue; // reactions/redactions — out of scope here
+        };
+        let (raw, _event_type) = serialized_event.raw();
+        let Ok(val) = raw.deserialize_as::<serde_json::Value>() else { continue };
+        let body = val.get("body").and_then(|b| b.as_str()).unwrap_or("").to_string();
+        let msgtype = val.get("msgtype").and_then(|b| b.as_str()).unwrap_or("m.text").to_string();
+        let txn = echo.transaction_id.to_string();
+        let ms = media.get(&txn);
+        let is_media = ms.is_some() || matches!(msgtype.as_str(), "m.image" | "m.video" | "m.audio" | "m.file");
+        let error = send_error.or_else(|| ms.and_then(|m| m.error.clone()));
+        let bytes_ok = ms.and_then(|m| m.bytes_present).unwrap_or(true);
+        let can_retry = error.as_ref().is_some_and(|e| !matches!(e, W::MissingMediaContent | W::InvalidMimeType { .. }))
+            && (!is_media || bytes_ok);
+        out.push(serde_json::json!({
+            "transaction_id": txn,
+            "body": body,
+            "msgtype": msgtype,
+            "wedged": error.is_some(),
+            "created_at_ms": send_handle.created_at.get(),
+            "kind": if is_media { "media" } else { "text" },
+            "wedge_reason": error.as_ref().map(wedge_reason_str),
+            "can_retry": can_retry,
+        }));
+    }
+    // Media sends the send guard still holds back: pending from the user's send on.
+    for (txn, fname, ms) in crate::media_send::preparing_media(room.room_id().as_str()) {
+        if out.iter().any(|e| e["transaction_id"] == txn.as_str()) { continue; }
+        out.push(serde_json::json!({
+            "transaction_id": txn, "body": fname, "msgtype": "m.file", "wedged": false,
+            "created_at_ms": ms, "kind": "media", "wedge_reason": null, "can_retry": false,
+        }));
+    }
+    Ok(out)
 }
 
 /// REQ-CHAT-064/065: list every message-like send for `room_id` that
@@ -958,27 +1207,11 @@ pub extern "C" fn barechat_get_pending_sends(
         Ok(r) => r, Err(e) => return e,
     };
 
-    let result: Result<Vec<serde_json::Value>, String> = bc.rt.block_on(async {
-        let (echoes, _updates) = room.send_queue().subscribe().await.map_err(|e| e.to_string())?;
-        let mut out = Vec::new();
-        for echo in echoes {
-            let LocalEchoContent::Event { serialized_event, send_handle, send_error } = echo.content else {
-                continue; // reactions/redactions/media — out of scope here
-            };
-            let (raw, _event_type) = serialized_event.raw();
-            let Ok(val) = raw.deserialize_as::<serde_json::Value>() else { continue };
-            let body = val.get("body").and_then(|b| b.as_str()).unwrap_or("").to_string();
-            let msgtype = val.get("msgtype").and_then(|b| b.as_str()).unwrap_or("m.text").to_string();
-            out.push(serde_json::json!({
-                "transaction_id": echo.transaction_id.to_string(),
-                "body": body,
-                "msgtype": msgtype,
-                "wedged": send_error.is_some(),
-                "created_at_ms": send_handle.created_at.get(),
-            }));
-        }
-        Ok(out)
-    });
+    let client = match bc.client.clone() { Some(c) => c, None => return err_json("not logged in") };
+    let db = bc.db_path.clone();
+    let key = bc.store_key;
+    let result: Result<Vec<serde_json::Value>, String> =
+        bc.rt.block_on(async { pending_sends_json_with_outbox(&client, &room, db.as_deref(), key.as_ref()).await });
 
     match result {
         Ok(list) => to_c_string(&serde_json::Value::Array(list).to_string()),

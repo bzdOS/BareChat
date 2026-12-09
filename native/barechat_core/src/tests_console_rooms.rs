@@ -19,6 +19,19 @@ mod console_rooms_tests {
 
     const DELAY_MS: u64 = 150;
 
+    /// Requests held in their DELAY_MS wait right now / the most at once.
+    #[derive(Default)]
+    struct Gauge { now: std::sync::atomic::AtomicUsize, peak: std::sync::atomic::AtomicUsize }
+    impl Gauge {
+        async fn hold(&self) {
+            use std::sync::atomic::Ordering::SeqCst;
+            let k = self.now.fetch_add(1, SeqCst) + 1;
+            self.peak.fetch_max(k, SeqCst);
+            tokio::time::sleep(Duration::from_millis(DELAY_MS)).await;
+            self.now.fetch_sub(1, SeqCst);
+        }
+    }
+
     fn rid(i: usize) -> String { format!("!r{i:02}:localhost") }
 
     fn ev(ty: &str, state_key: Option<&str>, content: serde_json::Value, n: u64, sender: &str) -> serde_json::Value {
@@ -49,11 +62,11 @@ mod console_rooms_tests {
     }
 
     /// `fail_state`: rooms whose index makes /state answer 500 (`fail_messages` likewise for /messages).
-    async fn serve(listener: TcpListener, n: usize, fail_state: Arc<dyn Fn(usize) -> bool + Send + Sync>,
+    async fn serve(listener: TcpListener, n: usize, gauge: Arc<Gauge>, fail_state: Arc<dyn Fn(usize) -> bool + Send + Sync>,
                    fail_messages: Arc<dyn Fn(usize) -> bool + Send + Sync>) {
         loop {
             let Ok((mut socket, _)) = listener.accept().await else { return };
-            let (fs, fm) = (fail_state.clone(), fail_messages.clone());
+            let (fs, fm, g) = (fail_state.clone(), fail_messages.clone(), gauge.clone());
             tokio::spawn(async move {
                 let mut buf = vec![0u8; 8192];
                 let mut pending = String::new();
@@ -88,13 +101,13 @@ mod console_rooms_tests {
                     let body = if path.starts_with("/_matrix/client/v3/sync") {
                         sync_body(n)
                     } else if let (true, Some(i)) = (is_state_all, idx) {
-                        tokio::time::sleep(Duration::from_millis(DELAY_MS)).await;
+                        g.hold().await;
                         if fs(i) {
                             status = "400 Bad Request";
                             "{\"errcode\":\"M_UNKNOWN\",\"error\":\"boom\"}".to_string()
                         } else { serde_json::Value::Array(room_state()).to_string() }
                     } else if let (true, Some(i)) = (path.contains("/messages"), idx) {
-                        tokio::time::sleep(Duration::from_millis(DELAY_MS)).await;
+                        g.hold().await;
                         if fm(i) {
                             status = "400 Bad Request";
                             "{\"errcode\":\"M_UNKNOWN\",\"error\":\"boom\"}".to_string()
@@ -124,13 +137,14 @@ mod console_rooms_tests {
         }
     }
 
-    /// Runs console_rooms_json over `n` synced rooms; returns (result, wall ms, joined_rooms order).
+    /// Runs console_rooms_json over `n` synced rooms; returns (result, peak simultaneous per-room requests, joined_rooms order).
     async fn run(tag: &str, n: usize, fs: impl Fn(usize) -> bool + Send + Sync + 'static,
-                 fm: impl Fn(usize) -> bool + Send + Sync + 'static) -> (serde_json::Value, u128, Vec<String>) {
+                 fm: impl Fn(usize) -> bool + Send + Sync + 'static) -> (serde_json::Value, usize, Vec<String>) {
         init_logging();
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let hs_url = format!("http://{}", listener.local_addr().unwrap());
-        let server = tokio::spawn(serve(listener, n, Arc::new(fs), Arc::new(fm)));
+        let gauge = Arc::new(Gauge::default());
+        let server = tokio::spawn(serve(listener, n, gauge.clone(), Arc::new(fs), Arc::new(fm)));
         let store = std::env::temp_dir().join(format!("bc_conrooms_{tag}_{}", std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&store).unwrap();
@@ -152,25 +166,28 @@ mod console_rooms_tests {
             bc.rt.block_on(async {
                 c.sync_once(SyncSettings::default().timeout(Duration::from_secs(1))).await.expect("sync");
                 let order: Vec<String> = c.joined_rooms().iter().map(|r| r.room_id().to_string()).collect();
-                let t = std::time::Instant::now();
                 let v = console_rooms_json(&c, 50).await.expect("console_rooms_json");
-                (v, t.elapsed().as_millis(), order)
+                (v, 0usize, order)
             })
         }).await.unwrap();
         let _ = tokio::task::spawn_blocking(move || barechat_destroy(addr as *mut BareChatClient)).await;
         let _ = std::fs::remove_dir_all(&store);
         server.abort();
-        out
+        let (v, _, order) = out;
+        (v, gauge.peak.load(std::sync::atomic::Ordering::SeqCst), order)
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn rooms_run_concurrently_and_keep_joined_order() {
-        let (v, ms, order) = run("speed", 16, |_| false, |_| false).await;
+        let (v, peak, order) = run("speed", 16, |_| false, |_| false).await;
         assert_eq!(order.len(), 16, "all rooms synced");
         let got: Vec<String> = v["rooms"].as_array().unwrap().iter().map(|r| r["room_id"].as_str().unwrap().to_owned()).collect();
         assert_eq!(got, order, "output order must equal joined_rooms order");
         assert_eq!(v["ok"], true, "{v}");
-        assert!(ms < 3200, "16 rooms x 2 x {DELAY_MS} ms sequentially is 4800 ms, 8 at a time is about 600 ms; the bound leaves room for a loaded host; took {ms} ms");
+        // Concurrency is measured where it is observable, at the server: the
+        // most per-room requests held at once. A sequential run never
+        // exceeds 1; wall time says nothing on a loaded host.
+        assert!(peak >= 2, "per-room requests must overlap, at most {peak} were in flight at once");
         assert_eq!(v["failed_rooms"], 0, "{v}");
     }
 

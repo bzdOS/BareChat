@@ -1,0 +1,22 @@
+{
+ "comment": "The run-skeleton steps (sign-in, room, message exchange, restart, network cut) that mean the same thing in the three stand harnesses, under ONE canonical name; platform_names is the name the step carries in each harness's steps.tsv today (nothing is renamed here: autobuild and the tests read the platform names). A platform without an entry has no such step. The message, media, agent and search steps have their own lists (message_steps.json, media_steps.json, agent_steps.json, search_steps.json). Test: tool/scenario/test_run_core.py (the android and windows names exist in their tables). Names that clash are listed under conflicts and are NOT resolved here.",
+ "steps": [
+  {"name": "login", "platform_names": {"linux": "login_a", "windows": "login", "android": "login"}},
+  {"name": "open_room", "platform_names": {"windows": "chat_open", "android": "open_encrypted_chat"}},
+  {"name": "send_a_to_b", "platform_names": {"linux": "a_to_b", "windows": "send_ab", "android": "encrypted_phone_to_peer"}},
+  {"name": "receive_b_to_a", "platform_names": {"linux": "b_to_a", "windows": "recv_ba", "android": "encrypted_peer_to_phone"}},
+  {"name": "restart_app", "platform_names": {"linux": "restart_a", "windows": "restart", "android": "relaunch_session_kept"}},
+  {"name": "network_cut", "platform_names": {"linux": "net_down", "windows": "net_cut", "android": "net_cut"}},
+  {"name": "network_restore", "platform_names": {"linux": "net_up", "windows": "net_restore", "android": "net_restore"}},
+  {"name": "send_after_restore", "platform_names": {"linux": "send_after", "windows": "send_after_restore", "android": "net_phone_message_after_restore"}},
+  {"name": "receive_after_restore", "platform_names": {"linux": "recv_after", "windows": "recv_after_restore", "android": "net_peer_message_after_restore"}}
+ ],
+ "conflicts": [
+  "login: linux login_a, windows and android login",
+  "network_cut / network_restore: linux net_down / net_up, windows and android net_cut / net_restore",
+  "send_a_to_b / receive_b_to_a: three names each (a_to_b, send_ab, encrypted_phone_to_peer; b_to_a, recv_ba, encrypted_peer_to_phone)",
+  "restart_app: linux restart_a, windows restart, android relaunch_session_kept; windows also has restart_history and e2ee_preview_after_restart, android preview_after_restart (a preview step, not a restart)",
+  "send_after_restore / receive_after_restore: linux send_after / recv_after, windows send_after_restore / recv_after_restore, android net_phone_message_after_restore / net_peer_message_after_restore",
+  "linux steps with no counterpart elsewhere by name: start_a, join_a, invite_a, room_state, restart_chat; windows chat_list, encrypt, b_join, settings, unread_before_restart; android accept_invite, new_room_*, cold_start_*"
+ ]
+}

@@ -16,6 +16,8 @@
 #   passes the original, serial script)
 # END_PUSH_BUILD_PARALLEL_TEST
 set -u
+# the test starts a newer tip while an older run waits for a lane; supersede is covered by test_push_build_supersede.sh
+export PB_SUPERSEDE=0
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="${1:-$HERE/push_build.sh}"
 T="$(mktemp -d)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT

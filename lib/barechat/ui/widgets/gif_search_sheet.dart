@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:barechat/barechat/domain/tenor_gif_service.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 
 /// Returned by [BCGifSearchSheet] when the user opts to pick a local
@@ -102,13 +103,13 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'GIF search',
+                        (maybeL10n(context)?.gifSearchTitle ?? 'GIF search'),
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
                     TextButton.icon(
                       icon: const Icon(Icons.folder_open_outlined),
-                      label: const Text('Pick a .gif file instead'),
+                      label: Text((maybeL10n(context)?.gifPickFileInstead ?? 'Pick a .gif file instead')),
                       onPressed: () =>
                           Navigator.pop(context, kBrowseGifFileRequested),
                     ),
@@ -130,7 +131,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'GIF search is unavailable — no Tenor API key is configured for this build.',
+                            (maybeL10n(context)?.gifSearchUnavailable ?? 'GIF search is unavailable — no Tenor API key is configured for this build.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -139,7 +140,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                           const SizedBox(height: 12),
                           FilledButton.tonalIcon(
                             icon: const Icon(Icons.folder_open_outlined),
-                            label: const Text('Pick a .gif file instead'),
+                            label: Text((maybeL10n(context)?.gifPickFileInstead ?? 'Pick a .gif file instead')),
                             onPressed: () =>
                                 Navigator.pop(context, kBrowseGifFileRequested),
                           ),
@@ -156,7 +157,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                     autofocus: true,
                     onChanged: _onChanged,
                     decoration: InputDecoration(
-                      hintText: 'Search GIFs (e.g. "laugh")...',
+                      hintText: (maybeL10n(context)?.gifSearchHint ?? 'Search GIFs (e.g. "laugh")...'),
                       isDense: true,
                       prefixIcon: const Icon(Icons.search, size: 20),
                       border: OutlineInputBorder(
@@ -183,7 +184,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                       : !_searchedOnce
                       ? Center(
                           child: Text(
-                            'Type a keyword to search for GIFs',
+                            (maybeL10n(context)?.gifSearchPrompt ?? 'Type a keyword to search for GIFs'),
                             style: TextStyle(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -192,7 +193,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                       : _results.isEmpty
                       ? Center(
                           child: Text(
-                            'No GIFs found',
+                            (maybeL10n(context)?.gifNoResults ?? 'No GIFs found'),
                             style: TextStyle(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -222,8 +223,8 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                             return Semantics(
                               button: true,
                               label: gif.description.isEmpty
-                                  ? 'GIF result'
-                                  : 'GIF: ${gif.description}',
+                                  ? (maybeL10n(context)?.gifResultLabel ?? 'GIF result')
+                                  : (maybeL10n(context)?.gifResultLabelWithDescription(gif.description) ?? 'GIF: ${gif.description}'),
                               child: Material(
                                 color: Colors.transparent,
                                 child: InkWell(

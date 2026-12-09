@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatKeys, AgentListEntryKeys, AgentSettingsKeys;
+import 'agent_fake_core.dart';
 
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
@@ -99,7 +100,7 @@ void main() {
     final store = AgentStore(secure: sec);
     var status = 200;
     final client = AgentClient(
-      MockClient(
+      fakeCore(MockClient(
         (r) async => http.Response(
           jsonEncode({
             'content': [
@@ -108,7 +109,7 @@ void main() {
           }),
           status,
         ),
-      ),
+      )),
     );
     await t.pumpWidget(_app(AgentChatView(client: client, store: store)));
     await t.pumpAndSettle();
@@ -118,7 +119,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('hello'), findsOneWidget);
     expect(find.text('fake reply'), findsOneWidget);
-    expect((await store.loadHistory()).length, 2);
+    final saved = (await store.loadConversations()).single;
+    expect((await store.loadConversationHistory(saved.id)).length, 2);
+    expect(saved.title, 'hello', reason: 'the row is titled by the first thing said');
+    expect(saved.preview, 'fake reply');
 
     status = 401;
     await t.enterText(find.byKey(AgentChatKeys.agentInput), 'again');

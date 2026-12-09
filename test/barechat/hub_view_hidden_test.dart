@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'agent_fake_core.dart';
 
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
@@ -37,7 +38,7 @@ const _overview = ValueKey('agent_hub_overview');
 
 /// [hubView] null: use the widget default (the compile-time switch).
 Future<void> _open(WidgetTester t, {bool? hubView}) async {
-  final client = AgentClient(MockClient((_) async => http.Response('{}', 200)));
+  final client = AgentClient(fakeCore(MockClient((_) async => http.Response('{}', 200))));
   final store = AgentStore(secure: _MemSecure());
   Future<List<AgentTool>> hub() async => [_HubTool()];
   await t.pumpWidget(MaterialApp(

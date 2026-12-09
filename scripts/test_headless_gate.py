@@ -14,7 +14,7 @@ N_TSV = len(glob.glob(os.path.join(ROOT, "tool", "scenario", "generated", "*.hea
 def fake(path, code=0, out=""):
     log = str(path) + ".argv"
     with open(path, "w") as f:
-        f.write('#!/bin/sh\necho "$@" >> "%s"\n' % log)
+        f.write('#!/bin/sh\necho "$@" >> "%s"\necho "$LD_LIBRARY_PATH" >> "%s.ld"\n' % (log, log))
         if out:
             f.write("echo '%s'\n" % out)
         f.write("exit %d\n" % code)
@@ -22,10 +22,26 @@ def fake(path, code=0, out=""):
     return log
 
 
-def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None):
-    fl, py = tmp_path / "fflutter", tmp_path / "fpython"
-    logs = {"flutter": fake(fl, *flutter), "python": fake(py, *python)}
+def fake_build(path, create=True, code=0, out=""):
+    """Stub core build: records its call, optionally creates the .so under $CARGO_TARGET_DIR."""
+    log = str(path) + ".argv"
+    with open(path, "w") as f:
+        f.write('#!/bin/sh\necho "$@" >> "%s"\n' % log)
+        if out:
+            f.write("echo '%s'\n" % out)
+        if create:
+            f.write('mkdir -p "$CARGO_TARGET_DIR/release" && : > "$CARGO_TARGET_DIR/release/libbarechat_core.so"\n')
+        f.write("exit %d\n" % code)
+    os.chmod(path, 0o755)
+    return log
+
+
+def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None):
+    fl, py, bd = tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild"
+    logs = {"flutter": fake(fl, *flutter), "python": fake(py, *python),
+            "build": fake_build(bd, **(build or {})), "target": str(tmp_path / "target")}
     e = {"PATH": os.environ["PATH"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
+         "HG_CORE_BUILD_CMD": str(bd), "HG_CORE_TARGET_DIR": logs["target"],
          "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
     e.update(env or {})
     p = subprocess.run(["bash", SCRIPT] + args, capture_output=True, text=True, env=e)
@@ -102,3 +118,34 @@ def test_both_skip(tmp_path):
     assert p.returncode == 0
     assert last(p).startswith("HEADLESS GATE: OK app=skip core=skip:skip ")
     assert argv(logs["flutter"]) is None and argv(logs["python"]) is None
+
+
+def test_core_lib_built_and_on_ld_library_path(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip"], env={"LD_LIBRARY_PATH": "/prev"})
+    assert p.returncode == 0, p.stdout
+    assert "app=ok" in last(p)
+    assert argv(logs["build"]) is not None
+    assert os.path.exists(logs["target"] + "/release/libbarechat_core.so")
+    assert open(logs["flutter"] + ".ld").read().strip() == logs["target"] + "/release:/prev"
+
+
+def test_core_lib_build_failure_named_flutter_not_run(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip"],
+                  build=dict(create=False, code=101, out="error: could not compile x"))
+    assert p.returncode == 1
+    assert "part=app app=fail" in last(p)
+    assert "core library build failed: error: could not compile x" in last(p)
+    assert argv(logs["flutter"]) is None
+
+
+def test_core_lib_missing_after_build(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip"], build=dict(create=False))
+    assert p.returncode == 1
+    assert "core library missing after build: " + logs["target"] + "/release/libbarechat_core.so" in last(p)
+    assert argv(logs["flutter"]) is None
+
+
+def test_app_skip_builds_nothing(tmp_path):
+    p, logs = run(tmp_path, ["--app", "skip", "--core", "skip"])
+    assert p.returncode == 0
+    assert argv(logs["build"]) is None

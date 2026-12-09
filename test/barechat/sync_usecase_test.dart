@@ -6,6 +6,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/notification_decision.dart';
+import 'package:barechat/barechat/domain/room_store.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/services.dart';
@@ -168,6 +169,58 @@ void main() {
       useCase.stop();
     },
   );
+
+  // The core's room list for the seed has no `membership` field, so BCRoom.fromJson
+  // reads it as unknown; a sync lists only changed rooms, so the rest stayed
+  // unknown and every `membership == join` filter (the agent's list_rooms)
+  // saw an empty list while the chat list showed the rooms.
+  test('a seeded room with no membership in the core JSON is joined, so join filters see it', () async {
+    final unknownFromJson = BCRoom.fromJson({'id': '!a:localhost', 'name': 'Alice'});
+    expect(unknownFromJson.membership, BCMembership.unknown, reason: 'what the core hands over');
+    final backend = _FakeBackend([])
+      ..cachedRooms = [
+        unknownFromJson,
+        BCRoom('!invite:localhost', membership: BCMembership.invite),
+        BCRoom('!left:localhost', membership: BCMembership.leave),
+        BCRoom.fromJson({'id': '!b:localhost', 'name': 'Bob', 'membership': 'join'}),
+      ];
+    final useCase = SyncUseCase(backend);
+    useCase.start();
+    await Future.delayed(const Duration(milliseconds: 50));
+
+    BCRoom room(String id) => useCase.store.rooms.firstWhere((r) => r.id == id);
+    expect(room('!a:localhost').membership, BCMembership.join);
+    expect(room('!b:localhost').membership, BCMembership.join);
+    expect(room('!invite:localhost').membership, BCMembership.invite, reason: 'an invite is not made a join');
+    expect(
+      useCase.store.rooms.where((r) => r.membership == BCMembership.join).map((r) => r.id),
+      containsAll(['!a:localhost', '!b:localhost']),
+    );
+    expect(room('!a:localhost').name, 'Alice');
+    useCase.stop();
+  });
+
+  test('seededAsJoined changes only the membership, not the rest of the room', () {
+    final r = BCRoom(
+      '!x:localhost',
+      name: 'X',
+      membership: BCMembership.unknown,
+      unreadCount: 3,
+      isFavourite: true,
+      latestEventTime: 42,
+      limited: true,
+      prevBatch: 'tok',
+    );
+    final out = seededAsJoined([r]).single;
+    expect(out.membership, BCMembership.join);
+    expect(out.name, 'X');
+    expect(out.unreadCount, 3);
+    expect(out.isFavourite, isTrue);
+    expect(out.latestEventTime, 42);
+    expect(out.limited, isTrue);
+    expect(out.prevBatch, 'tok');
+    expect(identical(seededAsJoined([BCRoom('!j:localhost')]).single.membership, BCMembership.join), isTrue);
+  });
 
   // covers: REQ-MISC-024
   test(

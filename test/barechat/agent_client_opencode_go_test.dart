@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'agent_fake_core.dart';
 
 // REQ-MISC-035
 
@@ -32,10 +33,10 @@ AgentClient _client(
   AgentProvider p, {
   http.Response? res,
 }) => AgentClient(
-  MockClient((r) async {
+  fakeCore(MockClient((r) async {
     reqs.add(r);
     return res ?? _ok(_reply('ok'));
-  }),
+  })),
   provider: p,
   model: 'm',
   appVersion: '1.2.3',
@@ -169,13 +170,17 @@ void main() {
     expect(await z.listModels(AgentProvider.opencode, _key), hasLength(6));
   });
 
-  test('session id persists across store reload and changes on reset', () async {
-    final a = await AgentStore().loadSessionId();
+  test('a conversation keeps its session id across store reload and gets a new one on Clear', () async {
+    final id = AgentStore.newId();
+    final a = AgentStore.newId();
     expect(a, matches(RegExp(r'^[0-9a-f]{32}$')));
-    expect(await AgentStore().loadSessionId(), a);
-    final b = await AgentStore().resetSessionId();
+    final said = [const AgentMessage('user', 'hi')];
+    await AgentStore().saveConversation(id, a, said);
+    expect((await AgentStore().conversation(id))!.session, a);
+    final b = AgentStore.newId();
     expect(b, isNot(a));
-    expect(b, matches(RegExp(r'^[0-9a-f]{32}$')));
-    expect(await AgentStore().loadSessionId(), b);
+    await AgentStore().saveConversation(id, b, said);
+    expect((await AgentStore().conversation(id))!.session, b);
+    expect((await AgentStore().loadConversations()).single.id, id, reason: 'the row is the same one');
   });
 }

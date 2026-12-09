@@ -43,7 +43,8 @@ CASES = [
     ("chat-composer-attach-file", "chat.chat-composer-attach-file",
      ["Attach a file", "Прикрепить файл"]),
     ("attach-sheet-files", "chat.attach-sheet-files", ["Files", "Файлы"]),
-    ("recent-files-browse", "chat.recent-files-browse", ["Browse files…"]),
+    ("recent-files-browse", "chat.recent-files-browse",
+     ["Browse files…", "Обзор файлов…"]),
     # the staged-file send button: label "Send", tooltip "Send later" (or
     # "Send" again), joined by ". " in the MSAA name
     ("chat-send-button", "chat.chat-send-button",
@@ -98,3 +99,17 @@ def test_reaction_chip_miss_lists_each_hit():
         + "'" in detail
     assert "A" * 61 not in detail
     assert "type=ControlType.Text box=(50, 2, 90, 40) name='heart'" in detail
+
+
+def test_no_literal_name_is_a_localized_string():
+    # A "literal:" name is matched as-is in every locale. Once the widget's
+    # label comes from l10n, the literal is only its English text and the
+    # widget is not found on a Russian stand: the entry must name the l10n key.
+    import json
+    with open(os.path.join(U.ARB_DIR, "intl_en.arb"), encoding="utf-8") as fh:
+        english = {v.strip().lower() for k, v in json.load(fh).items()
+                   if not k.startswith("@") and isinstance(v, str)}
+    stale = [(ids, k) for ids, spec in U.NAME_SPECS.items() for k in spec[0]
+             if k.startswith("literal:")
+             and k[len("literal:"):].strip().lower() in english]
+    assert stale == []

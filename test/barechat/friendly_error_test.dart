@@ -35,21 +35,24 @@ void main() {
     );
   });
 
-  test('without a kind the text still decides, as before', () {
+  test('without a kind only the network and timeout words of the text decide', () {
     final byText = {
-      'M_FORBIDDEN: Wrong password': 'Wrong password — please try again',
-      'M_FORBIDDEN: no power': 'You don\'t have permission to do that',
-      'M_UNKNOWN_TOKEN': 'Session expired — please sign in again',
-      'M_UNRECOGNIZED': 'This server doesn\'t support that yet',
-      'M_NOT_FOUND': 'Not found',
-      'M_LIMIT_EXCEEDED': 'Rate limited — slow down',
-      'M_USER_IN_USE': 'This username is taken',
       'SocketException: x': 'Network error — check your connection',
       'request timeout': 'Request timed out',
     };
     for (final e in byText.entries) {
       expect(friendlyError(Exception(e.key)), e.value, reason: e.key);
       expect(friendlyError(CoreError(e.key)), e.value, reason: 'CoreError ${e.key}');
+    }
+  });
+
+  test('a Matrix errcode in the text of an unclassified error is not read by Dart', () {
+    for (final m in [
+      'M_FORBIDDEN: Wrong password', 'M_UNKNOWN_TOKEN', 'M_UNRECOGNIZED',
+      'M_NOT_FOUND', 'M_LIMIT_EXCEEDED', 'M_USER_IN_USE',
+    ]) {
+      expect(friendlyError(Exception(m)), 'Exception: $m', reason: m);
+      expect(friendlyError(CoreError(m)), 'Exception: $m', reason: 'CoreError $m');
     }
   });
 

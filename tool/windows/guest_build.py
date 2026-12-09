@@ -386,6 +386,21 @@ CORE_SOURCE_DIRS = ("native/barechat_core", "native/ffi-core", "native/vendor")
 CORE_ID_SCRIPT = "native/core_source_id.cmake"
 
 
+# CONTRACT: (repo, commit) -> the directories `set(_dirs ...)` of the commit's own core_source_id.cmake; GuestError if absent
+def core_source_dirs(repo, commit):
+    """Single source of truth for which tree directories the core id hashes."""
+    try:
+        text = P.git(repo, "show", f"{commit}:{CORE_ID_SCRIPT}").decode()
+    except subprocess.CalledProcessError:
+        raise G.GuestError(f"{CORE_ID_SCRIPT} not found at {commit[:8]}")
+    m = re.search(r"^\s*set\(\s*_dirs\s+([^)]*)\)", text, re.M)
+    dirs = m.group(1).split() if m else []
+    if not dirs:
+        raise G.GuestError(f"no set(_dirs ...) in {CORE_ID_SCRIPT} at "
+                           f"{commit[:8]}")
+    return dirs
+
+
 def core_source_id(repo, commit):
     blob = P.git(repo, "archive", "--format=tar", commit, CORE_ID_SCRIPT,
                  *CORE_SOURCE_DIRS)
@@ -425,7 +440,8 @@ def require_core(core_store, target, core_id):
 # guest already held every input: no core file and no tree file was pushed
 def inputs_unchanged(core, tree):
     return bool(re.search(r"\(0 pushed,", core or "")
-                and re.search(r" 0 changed/", tree or ""))
+                and re.search(r" 0 changed/", tree or "")
+                and not re.search(r", [1-9]\d* stale removed", tree or ""))
 
 
 # START_GUEST_BUILD_MAIN
@@ -501,13 +517,15 @@ def run_build(a, info=None):
         if not a.core_id:
             a.core_id = core_source_id(a.repo, commit)
             require_core(a.core_store, a.target, a.core_id)
+        prune = core_source_dirs(a.repo, commit)
         def push():
             pushed["core"] = P.push_core(SimpleNamespace(
                 core_store=a.core_store, core_id=a.core_id, target=a.target,
                 guest_store=gstore))
             print(pushed["core"])
             pushed["tree"] = P.push_tree(SimpleNamespace(
-                repo=a.repo, rev=commit, guest_dir=gdir, paths=[]))
+                repo=a.repo, rev=commit, guest_dir=gdir, paths=[],
+                prune=prune))
             print(pushed["tree"])
         timed("deliver", lambda: retry_busy(push))
     if not a.verify_only:

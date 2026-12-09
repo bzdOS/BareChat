@@ -11,12 +11,31 @@
 //   [openRoom] first and only navigates by route when the pane is not showing.
 // contract: openRoom(id) selects id in the pane and notifies [roomId] listeners;
 //   it does nothing useful while [paneActive] is false, so callers check that first.
+//   closeRoom() is its inverse (the pane shows its empty state again). closeChat(context)
+//   is the ONE way a chat view leaves itself: it clears the pane when the chat is hosted
+//   in one (ShellPaneScope above it), otherwise it navigates to /bc/rooms.
 // END_SHELL_SCOPE
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
 
 class ShellController {
+  bool _paneActive = false;
+
+  /// The controller whose three-column pane is on screen right now. A route
+  /// pushed over the pane's page (room settings) sits outside its
+  /// ShellPaneScope, so closeChat reaches the pane through this.
+  static ShellController? _visiblePane;
+
   /// True while the three-column layout is on screen.
-  bool paneActive = false;
+  bool get paneActive => _paneActive;
+  set paneActive(bool v) {
+    _paneActive = v;
+    if (v) {
+      _visiblePane = this;
+    } else if (identical(_visiblePane, this)) {
+      _visiblePane = null;
+    }
+  }
 
   /// Room shown in the right pane; null shows the empty state.
   final ValueNotifier<String?> roomId;
@@ -26,5 +45,46 @@ class ShellController {
 
   void openRoom(String id) => roomId.value = id;
 
-  void dispose() => roomId.dispose();
+  /// Clears the pane's room so it shows its empty state again.
+  void closeRoom() => roomId.value = null;
+
+  void dispose() {
+    if (identical(_visiblePane, this)) _visiblePane = null;
+    roomId.dispose();
+  }
+}
+
+/// Marks the subtree ShellFrame renders as the right pane's open chat, so the
+/// chat can tell it sits in a pane (and not on its own route) when it closes.
+class ShellPaneScope extends InheritedWidget {
+  final ShellController controller;
+
+  const ShellPaneScope({
+    super.key,
+    required this.controller,
+    required super.child,
+  });
+
+  static ShellController? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ShellPaneScope>()?.controller;
+
+  @override
+  bool updateShouldNotify(ShellPaneScope old) => controller != old.controller;
+}
+
+/// The one way an open chat leaves the screen (back arrow, Esc, edge swipe,
+/// leave, forget, room gone). In a ShellFrame pane the route stays `/bc/rooms`,
+/// so `go` alone would do nothing: the pane's room is cleared instead. Anywhere
+/// else the chat is its own route and the app goes to the room list.
+void closeChat(BuildContext context) {
+  final pane = ShellPaneScope.maybeOf(context);
+  if (pane != null) {
+    pane.closeRoom();
+    return;
+  }
+  // On a route (settings pushed from the pane's chat, or the chat's own
+  // route): a pane showing under it still holds the room, and `go` back to the
+  // list reuses that page, so clear the pane's room too.
+  ShellController._visiblePane?.closeRoom();
+  context.go('/bc/rooms');
 }

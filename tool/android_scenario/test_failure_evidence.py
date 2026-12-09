@@ -147,9 +147,13 @@ class DeleteConfirm(unittest.TestCase):
             i = min(len(peer_calls) - 1, len(redacted_lines) - 1)
             return True, redacted_lines[i]
 
-        def menu_item(needles, max_swipes=6, pick=None):
+        def menu_item(needles=None, max_swipes=6, pick=None, ident=None):
+            # both picks go by Semantics identifier, never by a text needle
+            assert needles is None and pick is None, (needles, pick)
             if len(taps) == 0:
+                assert ident == lib.DELETE_MENU_ID, ident
                 return "menu-action"
+            assert ident == lib.DELETE_CONFIRM_ID, ident
             return {"label": confirm_label} if confirm_label else None
         r.peer, r.menu_item = peer, menu_item
         r.stamp = "x"
@@ -172,16 +176,6 @@ class DeleteConfirm(unittest.TestCase):
             self.assertIn("<dialog/>", open(os.path.join(td, name)).read())
             self.assertEqual(len(taps), 1)  # only the menu action, no confirm tap
             self.assertEqual([c for c in peer_calls], [("redacted", "enc", "phone")])  # the "before" read only
-
-    def test_confirm_labels_cover_english_and_russian(self):
-        keys = lib.arb_strings(lib.DELETE_CONFIRM_KEYS)
-        self.assertIn("Удалить", keys)
-        self.assertIn("Delete", keys)
-        ru = {"cls": "Button", "text": "Удалить", "desc": "", "bounds": (0, 0, 10, 10)}
-        en = dict(ru, text="Delete")
-        hide = lib.arb_strings(lib.HIDE_FOR_ME_KEYS)
-        for node in (ru, en):
-            self.assertIs(lib.delete_button([node], keys, hide), node)
 
     def test_confirm_found_taps_it_and_redacted_on_third_poll_is_ok(self):
         with tempfile.TemporaryDirectory() as td:

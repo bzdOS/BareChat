@@ -19,6 +19,7 @@
 import 'dart:async';
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart' show RustSdkBackend;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/thread_unread.dart';
@@ -242,18 +243,18 @@ class _BCThreadViewState extends State<BCThreadView>
     final local =
         widget.controller.groupedThreadReplies()[widget.rootEvent.id] ??
         const <BCEvent>[];
+    if (_fetched.isEmpty) return local;
+    // The local object wins over the fetched one with the same id; the merged
+    // order (oldest first, one entry per id) is the core's
+    // (barechat_order_events).
     final byId = <String, BCEvent>{..._fetched};
     for (final e in local) {
       byId[e.id] = e;
     }
-    if (_fetched.isEmpty) return local;
-    final indexed = byId.values.toList();
-    final order = {for (var i = 0; i < indexed.length; i++) indexed[i].id: i};
-    indexed.sort((a, b) {
-      final c = a.originServerTs.compareTo(b.originServerTs);
-      return c != 0 ? c : order[a.id]!.compareTo(order[b.id]!);
-    });
-    return indexed;
+    final order = RustSdkBackend.orderEvents([
+      for (final e in byId.values) {'id': e.id, 'ts': e.originServerTs},
+    ])[''];
+    return [for (final id in order ?? const <String>[]) byId[id]!];
   }
 
   bool _isOutgoing(BCEvent e) => e.senderId == widget.currentUserId;
@@ -465,7 +466,7 @@ void showThreadListSheet(
               (e.threadSummaryCount ?? 0) > 0)
             e,
       ];
-      roots.sort((a, b) => b.originServerTs.compareTo(a.originServerTs));
+      // controller.events is the timeline newest first: the sheet keeps it.
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),

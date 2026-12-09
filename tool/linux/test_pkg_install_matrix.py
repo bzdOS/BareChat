@@ -306,3 +306,48 @@ def test_verify_script(tmp_path):
     assert _sh(m.verify_script(str(b), str(d)), tmp_path, tmp_path).returncode == 0
     b.chmod(0o644)
     assert _sh(m.verify_script(str(b), str(d)), tmp_path, tmp_path).returncode == 1
+
+
+# ---- required dlopen sonames (in no ELF NEEDED entry, so ldd cannot see them) --
+
+def test_required_dlopen_sonames_come_from_packages_yaml():
+    import yaml
+    rows = yaml.safe_load(open(m.DEFAULT_PACKAGES))["dlopen"]
+    want = [r["soname"] for r in rows if r["need"] == "required"]
+    assert "libEGL.so.1" in want and "libasound.so.2" not in want
+    assert m.packaging(m.DEFAULT_PACKAGES)[3] == want
+
+
+def test_ldd_step_script_carries_the_required_sonames(tmp_path):
+    scripts = []
+    class C(FakeContainer):
+        def run(self, script, timeout):
+            scripts.append(script)
+            return 0, ""
+    m.main([_pkgs(tmp_path), str(tmp_path / "w"), "--only", "debian-13"], make_container=C)
+    assert "ldconfig -p | grep -qF -- libEGL.so.1" in scripts[1]
+    assert "libasound.so.2" not in scripts[1]  # optional: not checked
+
+
+def test_unresolved_dlopen_soname_fails_ldd_column_and_names_it(tmp_path):
+    out = "dlopen soname libEGL.so.1 does not resolve (ldconfig -p)"
+    rc, rows, _ = _run(tmp_path, "debian-13", {"debian:13": {1: (1, out)}})
+    assert rc == 1 and rows[1][2] == "FAIL" and rows[1][1] == "PASS"
+    assert "libEGL.so.1" in rows[1][6]
+
+
+def _ldconfig(tmp_path, listing):
+    fake = tmp_path / "fakebin"
+    fake.mkdir(exist_ok=True)
+    _exe(fake / "ldconfig", "#!/bin/sh\ncat <<'EOF'\n%s\nEOF\n" % listing)
+    return fake
+
+
+def test_dlopen_script_really_fails_when_ldconfig_lacks_the_soname(tmp_path):
+    inst, fake = _tree(tmp_path, "\tlibc.so.6 => /lib/libc.so.6")
+    _ldconfig(tmp_path, "\tlibEGL.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libEGL.so.1")
+    script = m.ldd_script(str(inst), [], ["libEGL.so.1"])
+    assert _sh(script, tmp_path, fake).returncode == 0
+    _ldconfig(tmp_path, "\tlibGL.so.1 (libc6,x86-64) => /usr/lib/libGL.so.1")
+    p = _sh(script, tmp_path, fake)
+    assert p.returncode == 1 and "dlopen soname libEGL.so.1 does not resolve" in p.stdout

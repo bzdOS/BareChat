@@ -114,7 +114,7 @@ pub fn mark_recipient_stale(state: &AccountState, user_id: &str) {
 /// real disposable Synapse) both ways: reproduced the zero-`/keys/claim`,
 /// zero-decrypt failure with this call removed, and confirmed `/keys/claim`
 /// fires and the recipient decrypts real plaintext with it in place — see
-/// `native/barechat_core/examples/racefix_{alice,bob}.rs` and this file's
+/// `bc_console racefix base alice|bob` (`src/console_racefix.rs`) and this file's
 /// own `e2ee_rootcause_diagnostic` test module.
 /// REQ-CHAT-064/065 regression, found and fixed by this pass's own
 /// verification rerun (not by inspection): this used to call
@@ -896,36 +896,57 @@ pub(crate) async fn olm_session_exists(
 }
 
 /// REQ-E2EE-026: the send-time decision, split out as a pure function of the
-/// per-device booleans so it can be falsified without a homeserver — the same
-/// reason `all_known_devices_newly_went_no_olm` is a pure function. Both
-/// vectors are parallel over the SAME `known_recipient_devices` snapshot
-/// (`withheld` = the pre-send `m.no_olm` latch read by `no_olm_withheld_flags`,
-/// `has_session` = `olm_session_exists`), which is what makes an index-wise
-/// pairing sound.
+/// per-device values so it can be falsified without a homeserver — the same
+/// reason `all_known_devices_newly_went_no_olm` is a pure function. The three
+/// slices are parallel over the SAME `known_recipient_devices` snapshot
+/// (`users` = the owner of each device, `withheld` = the pre-send `m.no_olm`
+/// latch read by `no_olm_withheld_flags`, `has_session` = `olm_session_exists`),
+/// which is what makes an index-wise pairing sound.
 ///
-/// `true` = withhold the ordinary-success report for this send: some known
-/// recipient device carries the sticky no-olm latch AND has no Olm session,
-/// so this send's room key demonstrably reached nobody on that device. The
-/// latch is what scopes the check to devices that have already withheld a key
-/// at least once; without it, a device that simply has no session yet (a
-/// brand-new device whose first room key has not been claimed, or one this
-/// client has never spoken to) would be reported as a failure, which would be
-/// a false positive on an ordinary successful send.
+/// The rule is per recipient MEMBER, not per device. `true` = withhold the
+/// ordinary-success report for this send: some member has NO device holding an
+/// Olm session after the send AND at least one of that member's devices
+/// carries the sticky no-olm latch, so this send's room key demonstrably
+/// reached none of that member's devices. A member with at least one device
+/// holding a session is delivered, whatever its other devices look like: an
+/// old abandoned device with exhausted one-time keys stays latched and
+/// sessionless forever, and judging per device would fail every send to a
+/// member whose live device decrypts fine. The latch scopes the check to
+/// members that have already withheld a key at least once; without it, a
+/// member that simply has no session yet (a brand-new device whose first room
+/// key has not been claimed, or one this client has never spoken to) would be
+/// reported as a failure, a false positive on an ordinary successful send.
 ///
 /// Deliberately `false` (ordinary success) in every ambiguous case, matching
 /// `all_known_devices_newly_went_no_olm`'s direction:
-///   - empty `withheld` (nothing to check) => false;
-///   - length mismatch (the vectors cannot be trusted to pair up) => false;
-///   - a latched device that DOES have a session => false — it recovered, and
-///     flagging it is exactly the false positive this requirement exists to
-///     avoid.
+///   - empty input (nothing to check) => false;
+///   - length mismatch (the slices cannot be trusted to pair up) => false;
+///   - a member whose latched device DOES have a session, or who has another
+///     device with a session => false.
+pub(crate) fn member_without_olm_delivery<K: Eq + std::hash::Hash>(
+    users: &[K],
+    withheld: &[bool],
+    has_session: &[bool],
+) -> bool {
+    if users.is_empty() || users.len() != withheld.len() || withheld.len() != has_session.len() {
+        return false;
+    }
+    // per member: (any device latched, any device holds a session)
+    let mut members: std::collections::HashMap<&K, (bool, bool)> = std::collections::HashMap::new();
+    for ((user, w), s) in users.iter().zip(withheld).zip(has_session) {
+        let e = members.entry(user).or_insert((false, false));
+        e.0 |= *w;
+        e.1 |= *s;
+    }
+    members.values().any(|(latched, session)| *latched && !*session)
+}
+
+/// The per-device-only form: every device is its own member. Kept so the
+/// REQ-E2EE-026 device-level unit tests keep exercising the one rule above.
+#[cfg(test)]
 pub(crate) fn withheld_device_without_olm_session(withheld: &[bool], has_session: &[bool]) -> bool {
-    !withheld.is_empty()
-        && withheld.len() == has_session.len()
-        && withheld
-            .iter()
-            .zip(has_session.iter())
-            .any(|(was_withheld, session)| *was_withheld && !*session)
+    let users: Vec<usize> = (0..withheld.len()).collect();
+    member_without_olm_delivery(&users, withheld, has_session)
 }
 
 /// Known devices and their `m.no_olm` flags, read before a send is queued, so
@@ -955,12 +976,194 @@ pub(crate) async fn post_send_check(room: &Room, snap: &PreSendSnapshot) -> Resu
     if all_known_devices_newly_went_no_olm(&snap.pre_send_withheld, &post_send_withheld) {
         return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
     }
-    let mut post_send_sessions = Vec::with_capacity(snap.known_devices.len());
-    for (user, device_id) in snap.known_devices.iter() {
-        post_send_sessions.push(olm_session_exists(room, user, device_id).await);
-    }
-    if withheld_device_without_olm_session(&snap.pre_send_withheld, &post_send_sessions) {
+    if member_missing_delivery_after_send(room).await {
         return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
     }
     Ok(())
+}
+
+/// REQ-E2EE-026, read after the send: per other active member, over the
+/// member's devices as known NOW. The send itself queries the members' device
+/// keys, so a live device the pre-send snapshot never saw (a member that
+/// logged in again since this store last asked) is in this list and its new
+/// Olm session counts; reading the pre-send list instead judged such a member
+/// by its abandoned, latched devices alone and refused a send that every
+/// member decrypted. On a refusal one count-only room_key_share line is
+/// logged at WARN (no user, device or room ids).
+pub(crate) async fn member_missing_delivery_after_send(room: &Room) -> bool {
+    let devices = known_recipient_devices(room).await;
+    let withheld = no_olm_withheld_flags(room, &devices).await;
+    let mut sessions = Vec::with_capacity(devices.len());
+    for (user, device_id) in devices.iter() {
+        sessions.push(olm_session_exists(room, user, device_id).await);
+    }
+    let users: Vec<&OwnedUserId> = devices.iter().map(|(u, _)| u).collect();
+    let missing = member_without_olm_delivery(&users, &withheld, &sessions);
+    if missing {
+        tracing::warn!("{}", room_key_share_line(devices.len(), &room_key_share_counts(room).await));
+    }
+    missing
+}
+
+/// What one room's queue resume found and did, for the single info line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct QueueResumeNote {
+    /// Requests in the room's send queue (media uploads and events).
+    pub(crate) requests: usize,
+    /// Dependent requests (a media event waiting for its upload, reactions, edits, redactions).
+    pub(crate) dependent: usize,
+    pub(crate) key_discarded: bool,
+    /// The refresh outcomes, as in the send guard's line (`[ok]`, `[failed]`, `none`).
+    pub(crate) refresh: String,
+}
+
+impl QueueResumeNote {
+    /// Counts only: no room, user or device identifier.
+    pub(crate) fn line(&self) -> String {
+        format!("queue_resume: requests={} dependent={} key_discarded={} refresh={}",
+            self.requests, self.dependent, self.key_discarded, self.refresh)
+    }
+}
+
+// START_REFRESH_BEFORE_QUEUE_RESUME_FN
+/// purpose: (contract) re-asks the server for the devices of the other members
+///   of every encrypted room (or only of `only_room`) that holds an unsent
+///   send-queue request or a dependent one (a media event waiting behind its
+///   upload), before the queue is allowed to encrypt and send it.
+///   Writes this account's recipient_last_query only (REQ-E2EE-029).
+/// input: the account state, the client, an optional single room.
+/// output: none; best effort, bounded by `QUEUE_RESUME_REFRESH_BUDGET` per call.
+///   Each such room's outbound session is discarded first, so the queued
+///   request is encrypted with a session shared with the current devices.
+/// sideEffects: /keys/query requests; discards outbound room sessions; one
+///   info line `queue_resume: requests= dependent= key_discarded= refresh=` per room.
+// END_REFRESH_BEFORE_QUEUE_RESUME_FN
+///
+/// Why: the device refresh of the send guard runs when a send is QUEUED. With
+/// the network down it fails (outcome `Failed`, nothing stamped) and the send
+/// goes ahead on the devices already known. The queue then encrypts and sends
+/// after the network is back, and nothing asks again: a device B logged in
+/// meanwhile (or any device the stale list lacks) never receives the room key
+/// of the session that encrypted the message and reads it as "Can't find the
+/// room key to decrypt the event" (see `tests_offline_queue_key_share.rs`).
+/// The class is every request the send queue sends after a failure: text,
+/// reaction, edit, reply, redaction, state event, and the media upload and its
+/// event, because they all sit in the same persisted queue and are encrypted
+/// when the queue sends them, not when they were queued.
+///
+/// `only_stopped`: skip rooms whose queue is running (not stopped by an
+/// error); used by the callers that merely make sure the queue is enabled.
+async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client, only_room: Option<&RoomId>, only_stopped: bool) {
+    let work = async {
+        for room in client.joined_rooms() {
+            if only_room.is_some_and(|r| r != room.room_id()) { continue; }
+            if !room.encryption_state().is_encrypted() { continue; }
+            // Queued requests AND dependent ones: after the media upload
+            // request is sent, its event is a dependent request until the
+            // queue turns it into a request of its own.
+            let store = client.state_store();
+            let requests = store.load_send_queue_requests(room.room_id()).await.map(|r| r.len()).unwrap_or(0);
+            let mut dependent = None;
+            if requests == 0 {
+                let d = store.load_dependent_queued_requests(room.room_id()).await.map(|r| r.len()).unwrap_or(0);
+                if d == 0 { continue; }
+                dependent = Some(d);
+            }
+            if only_stopped && room.send_queue().is_enabled() { continue; }
+            // The outbound session the request would ride on was "shared"
+            // before the outage, but a to-device message that went out around
+            // it may never have reached the recipients, and the SDK never
+            // shares a session twice: the request would be sent on it as is
+            // and no recipient could read it. Discarding it (local, no
+            // network) makes the queue's send create a fresh session and
+            // share it with the devices known NOW. The queue is still
+            // disabled here, so nothing encrypts in between.
+            let key_discarded = match room.discard_room_key().await {
+                Ok(()) => true,
+                Err(e) => {
+                    tracing::warn!("queue_resume: discard_room_key failed: {e}");
+                    false
+                }
+            };
+            // Forced: a failed query during the outage left no stamp, but a
+            // query that "succeeded" a moment before the outage is just as
+            // unable to know a device that appeared during it.
+            let report = refresh_recipient_devices(state, &room, true, RECIPIENT_REFRESH_BUDGET).await;
+            let dependent = match dependent {
+                Some(d) => d,
+                None => store.load_dependent_queued_requests(room.room_id()).await.map(|r| r.len()).unwrap_or(0),
+            };
+            let note = QueueResumeNote { requests, dependent, key_discarded, refresh: report.labels() };
+            tracing::info!("{}", note.line());
+        }
+    };
+    if tokio::time::timeout(QUEUE_RESUME_REFRESH_BUDGET, work).await.is_err() {
+        tracing::info!("queue_resume: refresh budget ended");
+    }
+}
+
+/// Longest the device refresh of one queue resume may delay the re-enabling
+/// of the queue (all rooms together).
+pub const QUEUE_RESUME_REFRESH_BUDGET: Duration = Duration::from_secs(12);
+
+// START_ENABLE_SEND_QUEUE_FN
+/// purpose: (contract) THE ONE place in the core that enables the send queue
+///   (clippy.toml forbids `SendQueue::set_enabled` and `RoomSendQueue::set_enabled`
+///   everywhere else). Before the queue is woken, rooms whose queue is stopped
+///   (or, with `after_outage`, every room with unsent requests) and that still
+///   hold requests (queued or dependent) get their room key discarded and the
+///   recipients' devices re-asked, so a device that appeared meanwhile is in the
+///   session the queue encrypts with (the SDK never shares a session twice).
+///   A queue that runs is not touched unless `after_outage`.
+/// input: the account state, the client, whether the network was just down.
+/// output: none.
+/// sideEffects: /keys/query requests; discards outbound room sessions; wakes
+///   the send queue (and, through the SDK, every room with unsent requests).
+// END_ENABLE_SEND_QUEUE_FN
+#[allow(clippy::disallowed_methods)]
+pub async fn enable_send_queue(state: &AccountState, client: &Client, after_outage: bool) {
+    refresh_rooms_before_queue_resume(state, client, None, !after_outage).await;
+    client.send_queue().set_enabled(true).await;
+}
+
+/// Set while a background queue resume (device refresh, then the enable) runs,
+/// so the plain per-round enable of the sync loop cannot wake the queue before
+/// the refresh has finished. Cleared when the resume ends, however it ends.
+#[derive(Clone, Default)]
+pub(crate) struct QueueResumeGate(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+struct QueueResumeGateReset(QueueResumeGate);
+impl Drop for QueueResumeGateReset {
+    fn drop(&mut self) { (self.0).0.store(false, std::sync::atomic::Ordering::SeqCst); }
+}
+
+// START_RESUME_SEND_QUEUE_OFF_LOOP_FN
+/// purpose: (contract) what the sync loop does on a successful round for the
+///   send queue, without holding the round: it runs `enable_send_queue` as a
+///   background task (device refresh of the rooms with unsent requests, then
+///   the one enable). The first round after an outage (`*after_outage`,
+///   cleared here) refreshes every room with unsent requests; a plain round
+///   only the rooms whose queue was stopped. While that task runs no second
+///   one starts, so one enable is in flight at a time, after the refresh or
+///   when its budget ends.
+/// input: the account state, the client, whether the network was just down
+///   (taken), the gate shared by the rounds of one loop.
+/// output: none.
+/// sideEffects: spawns one task per round (none while one runs); /keys/query requests; wakes the queue.
+// END_RESUME_SEND_QUEUE_OFF_LOOP_FN
+pub(crate) async fn resume_send_queue_off_loop(
+    state: &std::sync::Arc<AccountState>,
+    client: &Client,
+    after_outage: &mut bool,
+    gate: &QueueResumeGate,
+) {
+    use std::sync::atomic::Ordering;
+    if gate.0.load(Ordering::SeqCst) { return; }
+    let outage = std::mem::replace(after_outage, false);
+    gate.0.store(true, Ordering::SeqCst);
+    let (state, client, reset) = (state.clone(), client.clone(), QueueResumeGateReset(gate.clone()));
+    tokio::spawn(async move {
+        let _reset = reset;
+        enable_send_queue(&state, &client, outage).await;
+    });
 }

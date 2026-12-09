@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart' show RustSdkBackend;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
@@ -56,6 +57,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:path_provider/path_provider.dart';
@@ -148,6 +150,27 @@ class MentionSuggestion {
     required this.roomId,
     this.sublabel,
   }) : kind = MentionSuggestionKind.space;
+}
+
+/// The joined room next to [currentId] in [orderedRooms] (which must already
+/// be in the core's chat-list order), wrapping around; null when there is
+/// nothing to switch to. No order is decided here.
+BCRoom? adjacentJoinedRoom(
+  List<BCRoom> orderedRooms,
+  String currentId, {
+  required bool forward,
+}) {
+  final rooms = orderedRooms
+      .where((r) => r.membership == BCMembership.join)
+      .toList();
+  if (rooms.length < 2) return null;
+  final idx = rooms.indexWhere((r) => r.id == currentId);
+  if (idx < 0) return null;
+  final next = forward
+      ? (idx + 1) % rooms.length
+      : (idx - 1 + rooms.length) % rooms.length;
+  final target = rooms[next];
+  return target.id == currentId ? null : target;
 }
 
 /// Pure candidate-building logic behind `_loadMentions` below (REQ-ROOM-012)
@@ -249,7 +272,7 @@ List<MentionSuggestion> buildMentionSuggestions(
 ) {
   if (!argsText.startsWith('@')) return _splitFirstToken(argsText);
   final body = argsText.substring(1);
-  // Longest name first, so e.g. a member literally named "Bob" can't
+  // Longest name wins, so e.g. a member literally named "Bob" can't
   // shadow another member named "Bob Smith" when both are prefixes of the
   // typed text.
   final byName = <String, String>{}; // candidate name -> that member's userId
@@ -261,17 +284,19 @@ List<MentionSuggestion> buildMentionSuggestions(
         : m.userId;
     if (local.isNotEmpty) byName.putIfAbsent(local, () => m.userId);
   }
-  final candidates = byName.keys.toList()
-    ..sort((a, b) => b.length.compareTo(a.length));
-  for (final name in candidates) {
+  // The longest name that fits the typed text wins: a scan for the maximum,
+  // no ordering (two different names cannot both fit at the same length).
+  String? best;
+  for (final name in byName.keys) {
     final matches = body == name || body.startsWith('$name ');
     if (!matches) continue;
-    final remaining = body.length > name.length
-        ? body.substring(name.length).trim()
-        : '';
-    return (byName[name]!, remaining);
+    if (best == null || name.length > best.length) best = name;
   }
-  return _splitFirstToken(argsText);
+  if (best == null) return _splitFirstToken(argsText);
+  final remaining = body.length > best.length
+      ? body.substring(best.length).trim()
+      : '';
+  return (byName[best]!, remaining);
 }
 
 (String, String) _splitFirstToken(String argsText) {
@@ -434,16 +459,9 @@ abstract class BCChatViewState extends State<BCChatView>
   int get _recordElapsed => _recordElapsedNotifier.value;
   set _recordElapsed(int v) => _recordElapsedNotifier.value = v;
   // REQ-CHAT-008: the just-finished recording's real elapsed time, captured
-  // right before `_recordElapsed` resets to 0 — so the immediate send in
-  // `_toggleRecording` can still attach a real `info.duration`, instead of
-  // `VoiceUseCase.sendVoice` being called with no duration at all as it
-  // always was before this fix. A LATER retry of a failed send
-  // (REQ-CHAT-024's `ChatController.retryVoiceSend`) deliberately does NOT
-  // read this field — it would have the exact same single-slot clobbering
-  // problem `ChatController.voiceFailedPath` fixes for the recording's
-  // file path if a second voice send failed (and updated this field) before
-  // the first one was retried, so the original duration is instead stamped
-  // directly onto that specific failed bubble and read back from there.
+  // right before `_recordElapsed` resets to 0, so the send can attach a real
+  // `info.duration`. A failed voice send is held by the core (it keeps the
+  // bytes and the duration); nothing here is read again for a retry.
   int? _lastRecordingDurationMs;
   bool _showScrollFab = false;
   bool _newBelow = false;
@@ -656,7 +674,7 @@ mixin ChatSlashCommands on BCChatViewState {
       case 'leave':
         try {
           await _backend.leaveRoom(widget.roomId);
-          if (mounted) context.go('/bc/rooms');
+          if (mounted) closeChat(context);
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -665,7 +683,7 @@ mixin ChatSlashCommands on BCChatViewState {
         try {
           await _backend.leaveRoom(widget.roomId);
           await _backend.forgetRoom(widget.roomId);
-          if (mounted) context.go('/bc/rooms');
+          if (mounted) closeChat(context);
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -1542,8 +1560,21 @@ mixin ChatMediaSender on BCChatViewState {
       // already renders the real message either type carries.
       await AppState().locationBeacon.start(widget.roomId, duration: duration);
     } catch (e) {
-      if (mounted)
-        showError(e, label: L10n.of(context).chatViewLabelLiveLocation);
+      if (mounted) {
+        final l10n = L10n.of(context);
+        showError(
+          e is LocationPermissionDeniedException
+              ? switch (e.reason) {
+                  LocationDenial.servicesOff => l10n.locationServicesOff,
+                  LocationDenial.permissionDeniedForever =>
+                    l10n.locationPermissionDeniedForever,
+                  LocationDenial.permissionRequired =>
+                    l10n.locationPermissionRequired,
+                }
+              : e,
+          label: l10n.chatViewLabelLiveLocation,
+        );
+      }
       return;
     }
     if (!mounted) return;
@@ -1868,6 +1899,8 @@ class BCChatViewController extends BCChatViewState
       _unreadCycleIndex = 0;
       _autoJumpedUnread = false;
       _autoJumpedToNotifEvent = false;
+      _autoPagesWithoutVisible = 0;
+      _autoPageVisibleBaseline = 0;
       _loadMemberAvatars();
     }
   }
@@ -1955,7 +1988,10 @@ class BCChatViewController extends BCChatViewState
 
   void _onCtrl() {
     if (!mounted) return;
-    final newestId = _ctrl.events.isNotEmpty ? _ctrl.events.first.id : null;
+    // The rendered list: a reaction or hidden state event is not a message
+    // the user can see arrive, so it must not raise the "new below" pill.
+    final visible = _ctrl.filteredEvents;
+    final newestId = visible.isNotEmpty ? visible.first.id : null;
     final newMessageArrived = newestId != null && newestId != _lastNewestId;
     if (newMessageArrived) _lastNewestId = newestId;
     // An own send that has just appeared as a pending bubble (text, file,
@@ -1963,7 +1999,7 @@ class BCChatViewController extends BCChatViewState
     // pulls the list to the bottom wherever the user had scrolled to, as the
     // text send already did on its own. Without it a file sent from a list
     // scrolled a little up stayed below the viewport.
-    final newest = _ctrl.events.isNotEmpty ? _ctrl.events.first : null;
+    final newest = visible.isNotEmpty ? visible.first : null;
     final ownPendingArrived =
         newMessageArrived &&
         newest != null &&
@@ -2022,10 +2058,26 @@ class BCChatViewController extends BCChatViewState
   /// cannot reach anything. It goes away by itself once the timeline outgrows
   /// the window, and [hasMore] stops the paging when the server says there is
   /// nothing older, so this cannot walk a whole room's history on its own.
+  ///
+  /// The loop is bounded by what the user SEES, not by the raw model: pages
+  /// made only of events the timeline does not draw (reactions, edits, thread
+  /// replies, hidden state, ignored senders) leave the rendered list short, so
+  /// `maxScrollExtent` stays 0 and the scroll signal alone would page the whole
+  /// room's history. At most a few (the core's bound) automatic pages
+  /// are spent in a row without a new visible event; a visible event (or a
+  /// room change) resets the budget.
   bool _autoPaging = false;
+
+  /// The counters handed to the core's paging decision (the bound itself,
+  /// consecutive automatic pages without a new visible event, lives in the
+  /// core). Scroll-driven paging ([_onScroll]) is not limited by it.
+  int _autoPagesWithoutVisible = 0;
+  int _autoPageVisibleBaseline = 0;
 
   void _maybeAutoPageOlderHistory() {
     if (_autoPaging) return;
+    // Raw emptiness is right here: it means "nothing loaded yet", which is
+    // the only state where asking for older history makes no sense.
     if (!_ctrl.hasMore || _ctrl.events.isEmpty) return;
     // Everything that needs layout is asked AFTER the frame: this runs from a
     // controller notification, which can land before the timeline has attached
@@ -2035,9 +2087,35 @@ class BCChatViewController extends BCChatViewState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _autoPaging) return;
       if (!_scrollController.hasClients) return;
-      if (_scrollController.position.maxScrollExtent > 0) return;
+      final visibleCount = _ctrl.filteredEvents.length;
+      final Map<String, dynamic> decision;
+      try {
+        decision = RustSdkBackend.timelinePageMore({
+          'visible_before': _autoPageVisibleBaseline,
+          'visible_after': visibleCount,
+          'pages_without_visible': _autoPagesWithoutVisible,
+          'can_scroll': _scrollController.position.maxScrollExtent > 0,
+          'has_more': _ctrl.hasMore,
+        });
+      } catch (e) {
+        debugPrint('BCChatView: core paging decision unavailable: $e');
+        return;
+      }
+      if (decision['page'] != true) return;
+      if (visibleCount > _autoPageVisibleBaseline) {
+        // A visible event arrived since the last automatic page (or this is
+        // the first one): the budget starts over.
+        _autoPagesWithoutVisible = 0;
+      }
+      _autoPagesWithoutVisible++;
+      _autoPageVisibleBaseline = visibleCount;
       _autoPaging = true;
-      _ctrl.loadMore().whenComplete(() => _autoPaging = false);
+      _ctrl.loadMore().whenComplete(() {
+        _autoPaging = false;
+        // loadMore()'s own notification lands while the flag is still set, so
+        // the next step is asked from here; the page budget bounds the chain.
+        if (mounted) _maybeAutoPageOlderHistory();
+      });
     });
   }
 
@@ -2170,10 +2248,12 @@ class BCChatViewController extends BCChatViewState
   void _bringRowIntoBuildRange(String eventId) {
     if (!_scrollController.hasClients) return;
     if (_timelineRowKeys[eventId]?.currentContext != null) return;
-    final index = _ctrl.events.indexWhere((e) => e.id == eventId);
+    // Offsets live in the rendered list, so index and length come from it.
+    final shown = _ctrl.filteredEvents;
+    final index = shown.indexWhere((e) => e.id == eventId);
     if (index <= 0) return;
     final position = _scrollController.position;
-    final estimate = position.maxScrollExtent * index / _ctrl.events.length;
+    final estimate = position.maxScrollExtent * index / shown.length;
     _scrollController.jumpTo(
       estimate.clamp(position.minScrollExtent, position.maxScrollExtent),
     );
@@ -2431,7 +2511,7 @@ class BCChatViewController extends BCChatViewState
             _mentionResults = buildMentionSuggestions(
               query,
               members: members,
-              rooms: _backend.rooms,
+              rooms: _backend.roomsInCoreOrder,
             );
           });
         },
@@ -2595,7 +2675,9 @@ class BCChatViewController extends BCChatViewState
     if (fr == null || fr.isEmpty) return 0;
     final idx = _ctrl.events.indexWhere((e) => e.id == fr);
     if (idx < 0) return 0;
-    return idx;
+    // Only events the user can see count as unread (not reactions etc.).
+    final shownIds = _ctrl.filteredEvents.map((e) => e.id).toSet();
+    return _ctrl.events.take(idx).where((e) => shownIds.contains(e.id)).length;
   }
 
   /// Number of current search matches that sit above the read marker, i.e. in
@@ -2760,49 +2842,30 @@ class BCChatViewController extends BCChatViewState
   /// used to be the always-visible 'Most active' line the UX audit found
   /// there.
   String get _activeSendersSummary {
-    final counts = <String, int>{};
-    final me = _backend.userId;
-    for (final e in _ctrl.events) {
-      if (e.eventType == 'm.reaction') continue;
-      if (e.messageType == null || e.messageType!.isEmpty) continue;
-      final sender = e.senderId;
-      if (sender == null || sender.isEmpty || sender == me) continue;
-      counts[sender] = (counts[sender] ?? 0) + 1;
-    }
-    if (counts.isEmpty) return '';
-    final sorted = counts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final parts = sorted
-        .take(3)
-        .map((e) => '${shortSenderId(e.key)} (${e.value})');
+    final top = _topSenders(3);
+    if (top.isEmpty) return '';
+    final parts = top.map((e) => '${shortSenderId(e.$1)} (${e.$2})');
     return L10n.of(context).chatViewMostActivePrefix(parts.join(' · '));
   }
+
+  /// The busiest senders among the loaded messages, most messages first, at
+  /// most [limit] of them: counted, ranked and tie-broken by the core
+  /// (barechat_top_senders), which skips reactions, events without a message
+  /// type, empty senders and the local user.
+  List<(String, int)> _topSenders(int limit) => RustSdkBackend.topSenders([
+    for (final e in _ctrl.events)
+      {
+        'sender': e.senderId,
+        'event_type': e.eventType,
+        'message_type': e.messageType,
+      },
+  ], _backend.userId ?? '', limit: limit);
 
   /// The most frequent sender among the loaded messages (excluding the local
   /// user), or null when there is none. Used by the header 'Most active' tap
   /// target to jump to that sender's newest message. Shares the counting
-  /// rules with [_activeSendersSummary].
-  String? get _topSenderId {
-    final counts = <String, int>{};
-    final me = _backend.userId;
-    for (final e in _ctrl.events) {
-      if (e.eventType == 'm.reaction') continue;
-      if (e.messageType == null || e.messageType!.isEmpty) continue;
-      final sender = e.senderId;
-      if (sender == null || sender.isEmpty || sender == me) continue;
-      counts[sender] = (counts[sender] ?? 0) + 1;
-    }
-    if (counts.isEmpty) return null;
-    String? top;
-    var topCount = 0;
-    counts.forEach((k, v) {
-      if (v > topCount) {
-        top = k;
-        topCount = v;
-      }
-    });
-    return top;
-  }
+  /// with [_activeSendersSummary] (both ask [_topSenders]).
+  String? get _topSenderId => _topSenders(1).firstOrNull?.$1;
 
   /// Scroll to the newest loaded message from the room's most active sender,
   /// highlighting it (Ctrl+Shift+Y). No-op when nobody else has sent anything
@@ -3050,7 +3113,8 @@ class BCChatViewController extends BCChatViewState
   /// Tooltip for the 'Newest' scroll FAB: names the room and, when known, the
   /// newest sender.
   String get _newestTooltip {
-    final ev = _ctrl.events.isNotEmpty ? _ctrl.events.first : null;
+    final shown = _ctrl.filteredEvents;
+    final ev = shown.isNotEmpty ? shown.first : null;
     final sender = ev?.senderId;
     final room = _ctrl.roomName ?? widget.roomId;
     final l10n = L10n.of(context);
@@ -3107,17 +3171,12 @@ class BCChatViewController extends BCChatViewState
   /// room, naming it in a brief snackbar since keyboard navigation has no
   /// drag feedback. No-op when there is nothing to switch to.
   void _switchAdjacentRoom({required bool forward}) {
-    final rooms = _backend.rooms
-        .where((r) => r.membership == BCMembership.join)
-        .toList();
-    if (rooms.length < 2) return;
-    final idx = rooms.indexWhere((r) => r.id == widget.roomId);
-    if (idx < 0) return;
-    final next = forward
-        ? (idx + 1) % rooms.length
-        : (idx - 1 + rooms.length) % rooms.length;
-    final target = rooms[next];
-    if (target.id == widget.roomId) return;
+    final target = adjacentJoinedRoom(
+      _backend.roomsInCoreOrder,
+      widget.roomId,
+      forward: forward,
+    );
+    if (target == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -3520,7 +3579,7 @@ class BCChatViewController extends BCChatViewState
     try {
       await _backend.leaveRoom(widget.roomId);
       if (!mounted) return;
-      context.go('/bc/rooms');
+      closeChat(context);
     } catch (e) {
       if (mounted)
         showError(e, label: L10n.of(context).chatViewLabelFailedToLeave);
@@ -3702,7 +3761,7 @@ class BCChatViewController extends BCChatViewState
 
   void _selectAll() {
     setState(() {
-      for (final ev in _ctrl.events) {
+      for (final ev in _ctrl.filteredEvents) {
         _ctrl.selected.add(ev.id);
       }
     });
@@ -4296,8 +4355,8 @@ class BCChatViewController extends BCChatViewState
           ),
         );
     } else if (mounted &&
-        _ctrl.events.isNotEmpty &&
-        _ctrl.events.first.status == BCEventStatus.sent) {
+        _ctrl.filteredEvents.isNotEmpty &&
+        _ctrl.filteredEvents.first.status == BCEventStatus.sent) {
       ChatViewSentToast.show(context);
     }
     _editCtrl.clear();
@@ -4468,7 +4527,9 @@ class BCChatViewController extends BCChatViewState
   }
 
   Future<void> _forwardEvent(BCEvent event) async {
-    final rooms = _backend.rooms.where((r) => r.id != widget.roomId).toList();
+    final rooms = _backend.roomsToPostInCoreOrder
+        .where((r) => r.id != widget.roomId)
+        .toList();
     if (rooms.isEmpty) {
       showError(L10n.of(context).chatViewNoOtherRoomsToForward);
       return;
@@ -5325,7 +5386,7 @@ class BCChatViewController extends BCChatViewState
           tooltip: l10n.chatViewForwardSelectedTooltip,
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
-            final rooms = _backend.rooms
+            final rooms = _backend.roomsToPostInCoreOrder
                 .where((r) => r.id != widget.roomId)
                 .toList();
             if (rooms.isEmpty) {
@@ -6091,9 +6152,9 @@ class BCChatViewController extends BCChatViewState
           // REQ-CHAT-048: with no reply/selection/search/composer-draft to
           // dismiss first, Esc closes the chat and returns to the room
           // list — the same action as the app bar's back button
-          // (`context.go('/bc/rooms')`, used consistently for "leave this
+          // (`closeChat(context)`, used consistently for "leave this
           // room" everywhere else in this file).
-          context.go('/bc/rooms');
+          closeChat(context);
           return KeyEventResult.handled;
         }
         if (event is KeyDownEvent &&
@@ -6127,14 +6188,7 @@ class BCChatViewController extends BCChatViewState
             c.replyTo == null &&
             !c.selectionMode &&
             !c.searchMode) {
-          final lastOwn = c.myMessages
-              .where(
-                (e) =>
-                    e.status == BCEventStatus.sent &&
-                    !e.isRedaction &&
-                    !e.redacted,
-              )
-              .firstOrNull;
+          final lastOwn = c.upArrowEditTarget();
           if (lastOwn != null) {
             _startEdit(lastOwn);
             return KeyEventResult.handled;
@@ -6189,7 +6243,7 @@ class BCChatViewController extends BCChatViewState
               return KeyEventResult.handled;
             case LogicalKeyboardKey.keyA:
               if (shiftPressed) {
-                if (_ctrl.events.isNotEmpty) {
+                if (_ctrl.filteredEvents.isNotEmpty) {
                   setState(() => c.selectionMode = true);
                   _selectAll();
                 }
@@ -6211,7 +6265,7 @@ class BCChatViewController extends BCChatViewState
               break;
             case LogicalKeyboardKey.keyH:
               if (shiftPressed) {
-                context.go('/bc/rooms');
+                closeChat(context);
                 return KeyEventResult.handled;
               }
               setState(() => _headerExpanded = !_headerExpanded);
@@ -6627,7 +6681,7 @@ class BCChatViewController extends BCChatViewState
           if (startDx != null &&
               startDx <= _edgeSwipeZone &&
               details.primaryVelocity! > 0) {
-            context.go('/bc/rooms');
+            closeChat(context);
             return;
           }
           // A mouse click with 1-2 px of jitter on the composer or on the
@@ -6639,16 +6693,13 @@ class BCChatViewController extends BCChatViewState
           )) {
             return;
           }
-          final rooms = _backend.rooms
-              .where((r) => r.membership == BCMembership.join)
-              .toList();
-          if (rooms.length < 2) return;
-          final idx = rooms.indexWhere((r) => r.id == widget.roomId);
-          if (idx < 0) return;
-          final next = details.primaryVelocity! < 0
-              ? (idx + 1) % rooms.length
-              : (idx - 1 + rooms.length) % rooms.length;
-          context.go(roomLocation(rooms[next].id));
+          final target = adjacentJoinedRoom(
+            _backend.roomsInCoreOrder,
+            widget.roomId,
+            forward: details.primaryVelocity! < 0,
+          );
+          if (target == null) return;
+          context.go(roomLocation(target.id));
         },
         child: Scaffold(
           appBar: AppBar(
@@ -7034,14 +7085,14 @@ class BCChatViewController extends BCChatViewState
                   // reported actions=- and `activate "Back to rooms"` failed with
                   // "exposes no tap/longPress action". The action below is the SAME
                   // call the child runs, so the two cannot drift apart.
-                  onTap: () => context.go('/bc/rooms'),
+                  onTap: () => closeChat(context),
                   child: SizedBox(
                     width: 48,
                     height: 48,
                     child: IconButton(
                       icon: const Icon(Icons.arrow_back),
                       tooltip: l10n.chatViewShortcutBackToRooms,
-                      onPressed: () => context.go('/bc/rooms'),
+                      onPressed: () => closeChat(context),
                     ),
                   ),
                 )),
@@ -7807,35 +7858,29 @@ class BCChatViewController extends BCChatViewState
                                                   }
                                                 }
                                               : null,
-                                          // REQ-CHAT-024: a failed voice bubble never
-                                          // has a resendable `content` (see
-                                          // ChatController.sendMedia's identical
-                                          // failure shape) — its Retry instead has to
-                                          // go through VoiceUseCase's own on-disk
-                                          // retry machinery for the SPECIFIC file this
-                                          // bubble's own `voiceFailedPath` names,
-                                          // gated on that rather than the generic
-                                          // canRetrySend (which would always say "no"
-                                          // here since content is null). Non-voice
-                                          // failures keep the pre-existing generic
-                                          // path: canRetrySend guards against offering
-                                          // a broken "Retry" on a media send that
-                                          // failed at the UPLOAD step (no url/file to
-                                          // resend) — see its own doc comment.
+                                          // A failed own send is held by the core:
+                                          // Retry is offered only for a `queued-<txn>`
+                                          // bubble the core marked can_retry, and is
+                                          // the core's retry of that txn; the app
+                                          // never resends a copy itself.
                                           onRetry:
                                               event.status !=
                                                   BCEventStatus.error
                                               ? null
-                                              : event.messageType == 'm.audio'
-                                              ? (voiceFailedPath(event) != null
-                                                    ? () => c.retryVoiceSend(
-                                                        _voice,
-                                                        event,
+                                              : event.id.startsWith('queued-')
+                                              // A wedged send the core still
+                                              // holds: Retry is the core's call
+                                              // (canRetry), and it re-sends the
+                                              // same queue request, never a
+                                              // second copy.
+                                              ? (event.canRetry
+                                                    ? () => c.retryPending(
+                                                        event.id.substring(
+                                                          'queued-'.length,
+                                                        ),
                                                       )
                                                     : null)
-                                              : (canRetrySend(event)
-                                                    ? () => c.retrySend(event)
-                                                    : null),
+                                              : null,
                                           onReport: () => _reportMessage(event),
                                           onViewProfile: () =>
                                               _showProfile(event.senderId),
@@ -7874,22 +7919,11 @@ class BCChatViewController extends BCChatViewState
                                             r,
                                             onError: showError,
                                           ),
-                                          // REQ-CHAT-024: a failed voice bubble's temp
-                                          // id was never a real server event, so the
-                                          // generic _deleteMessage (which redacts by
-                                          // event id) would only fail — discard it
-                                          // (and its still-on-disk recording, if any)
-                                          // locally instead, via VoiceUseCase.
+                                          // Discard of a failed own send goes to the
+                                          // core (abort by txn); no redaction.
                                           onDelete:
-                                              event.messageType == 'm.audio' &&
-                                                  event.status ==
-                                                      BCEventStatus.error
-                                              ? () => c.discardVoiceSend(
-                                                  _voice,
-                                                  event,
-                                                )
-                                              : event.status ==
-                                                    BCEventStatus.error
+                                              event.status ==
+                                                  BCEventStatus.error
                                               ? () => c.discardFailedSend(event)
                                               : () => _deleteMessage(event),
                                           onCancelUpload: outgoing &&
@@ -8228,7 +8262,7 @@ class BCChatViewController extends BCChatViewState
                             // pills) and gives them a solid backdrop so neither the
                             // "▲ N%" label nor the sticky day label ever overlaps
                             // bubble content.
-                            if (_showScrollFab && _ctrl.events.isNotEmpty)
+                            if (_showScrollFab && c.filteredEvents.isNotEmpty)
                               Positioned(
                                 top: 6,
                                 left: 0,
@@ -8249,7 +8283,7 @@ class BCChatViewController extends BCChatViewState
                                   ),
                                 ),
                               ),
-                            if (_showScrollFab && _ctrl.events.isNotEmpty)
+                            if (_showScrollFab && c.filteredEvents.isNotEmpty)
                               Positioned(
                                 top: 8,
                                 left: 0,
@@ -8562,6 +8596,7 @@ class BCChatViewController extends BCChatViewState
                           event: c.editing!,
                           onCancel: _cancelEdit,
                           label: l10n.chatViewEditingLabel,
+                          editing: true,
                           resolveMxc: _backend.resolveMxc,
                         ),
                       if (_textController.text.isNotEmpty)

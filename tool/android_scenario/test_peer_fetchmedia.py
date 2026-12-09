@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import peer  # noqa: E402
+import peer_core  # noqa: E402
 import scenario_lib as lib  # noqa: E402
 
 PEER = lib.full_name("peer")
@@ -51,7 +52,7 @@ class Run:
             return real(*a, **k)
         env = {"SCENARIO_DIR": self.tmp, "BC_CONSOLE_BIN": self.bin, "STAND_HOMESERVER": "http://x"}
         with mock.patch.dict(os.environ, env), \
-                mock.patch.object(peer.subprocess, "run", spy), \
+                mock.patch.object(peer_core.subprocess, "run", spy), \
                 mock.patch.object(peer, "accounts", lambda: {PEER: "pw", lib.full_name("phone"): "pw2"}), \
                 mock.patch("sys.stdout", new_callable=__import__("io").StringIO):
             with open(os.path.join(self.tmp, "rooms.json"), "w") as f:

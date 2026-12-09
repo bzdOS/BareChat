@@ -34,6 +34,8 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+# shellcheck source=l10n_re.sh
+. "$here/l10n_re.sh"   # l10n_re, login_form_re: every UI label needle comes from the arb files
 # shellcheck source=stand_wl.sh
 . "$here/stand_wl.sh"
 # shellcheck source=stand_lib.sh
@@ -75,6 +77,10 @@ umask 077
 mkdir -p "$out"; chmod 700 "$out"
 export STAND_WL_RUN="$out/run"; mkdir -p "$STAND_WL_RUN"
 table="$out/steps.tsv"; log="$out/scenario.log"; : >"$table"; : >"$log"
+# every row of steps.tsv (this file's steps and wl_gates.sh's gate and repeat rows) goes through steps_row, which adds
+# the step's wall ms as a 5th column (time since the previous row, the first since this point); stand_lib's 4-column writer is shadowed
+export WL_STEP_MARK="$out/.step-mark"; wl_step_begin "$WL_STEP_MARK"
+steps_row() { wl_timed_row "$@"; }
 export WL_HS_URL STAND_ACCOUNTS_FILE="$WL_ACCOUNTS" STAND_HOMESERVER="$WL_HS_URL"
 peer() { ${WL_PEER_CMD:-python3 "$here/wl_peer.py"} "$@"; }
 accounts() { "${WL_ACCOUNTS_CMD:-$repo/scripts/stand_accounts.sh}" "$@"; }
@@ -92,6 +98,13 @@ rkey="${room//[!0-9]/}"; [ -n "$rkey" ] || rkey="$room"
 room_re="(^|[^0-9])$rkey([^0-9]|\$)"
 say() { printf '%s\n' "$*" >>"$log"; }
 pw_of() { accounts get "$1" --password; }
+# purpose: Delete the stale devices of both accounts before setup, through the shared tool/scenario/stand_prep.py (the
+#   password is read there from STAND_ACCOUNTS_FILE and goes to bc_console on stdin). A failed prune never changes the verdict.
+# input: globals ua, ub, repo. output: none; the notes go to the log.
+prune_stale_devices() {
+  ${WL_PREP_CMD:-python3 "$repo/tool/scenario/stand_prep.py"} prune "bc_lin_$ua" "bc_lin_$ub" >>"$log" 2>&1 || say "peer prune: helper failed"
+  return 0
+}
 
 # purpose: Stop everything this run recorded, restart the server if it was stopped.
 # input: globals pids, hs_stopped. output: none; sets left. sideEffects: TERM/KILL on recorded pids.
@@ -147,6 +160,7 @@ fail() {
   crash_dump   # the app process is gone: what the system kept about its death goes to crash-<pid>.txt (wl_stall.sh)
   steps_row "$table" "$1" FAIL "$last_frame" "$why"
   say "FAIL $1 ${2:+$why}"
+  wl_total_line "$table" "$repo" | tee -a "$log"
   printf 'SCENARIO: FAIL step=%s table=%s\n' "$1" "$table"; exit 1
 }
 # purpose: Count a step that has a frame of its own. input: $1 name, $2 evidence text.
@@ -181,15 +195,15 @@ composer_read() {
 }
 # purpose: The one needle that says "the chat list is on screen": the name of the room search field in the accessibility
 #   tree, l10n chatListSearchRoomsHint «Поиск комнат…» / "Search rooms…" (chat_list.dart:1477-1509, the same text as
-#   search_needle). Lower case match on the tree text, an ERE.
-list_needle() { printf '%s' '(поиск комнат|search rooms)'; }
+#   search_field_act: the field is found by id, this stays text). Lower case match on the tree text, an ERE.
+list_needle() { l10n_re chatListSearchRoomsHint; }
 # purpose: The first-sync state of the chat list: the header «Чаты (N)» / "Chats (N)" is on screen and
 #   no list is (no search field), i.e. signed in and syncing, not a failure. input: $1 the tree text
 #   (lower case, as sem_text prints it). output: none; rc 0 if syncing, 1 if not. The "(N)" is required,
 #   a bare "чаты" is not enough.
 chats_syncing() {
-  printf '%s' "$1" | grep -Eq '(чаты|chats) ?[(\[{]? ?[0-9]+' || return 1
-  printf '%s' "$1" | grep -Eq "$(list_needle)|вход в barechat|имя пользователя" && return 1
+  printf '%s' "$1" | grep -Eq "$(l10n_re --suffix ' ?[(\[{]? ?[0-9]+' chats)" || return 1
+  printf '%s' "$1" | grep -Eq "$(list_needle)|$(login_form_re)" && return 1
   return 0
 }
 # purpose: Re-shoot every 3 s until the frame's text matches. input: name, step, extended regex, [seconds].
@@ -276,9 +290,11 @@ sem_act() {
 #   A miss (rc 1) also writes $out/miss-<verb>.txt (sem_tree_save; once per verb, WL_MISS_DUMP_MAX files per run, default
 #   3) and names it at the end of sem_why.
 media_sem_act() {
-  local pid all rc why mf try=0; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  local pid all rc why mf try=0 selargs selneedle; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  # SEM_ID set: select by accessible id (--id), no needle; else by the regex needle $2
+  if [ -n "${SEM_ID:-}" ]; then selargs=(--id "$SEM_ID"); selneedle=(); else selargs=(--regex); selneedle=("$2"); fi
   while :; do
-    all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --regex ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} ${3:+--role "$3"} ${SEM_ACTION:+--action "$SEM_ACTION"} "$2" 2>&1; echo "rc=$?")"
+    all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act "${selargs[@]}" ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} ${3:+--role "$3"} ${SEM_ACTION:+--action "$SEM_ACTION"} ${selneedle[@]+"${selneedle[@]}"} 2>&1; echo "rc=$?")"
     rc="${all##*rc=}"
     if [ "$rc" != 124 ] || [ "$try" != 0 ]; then break; fi
     try=1; stall_dump "act-$1"; sleep "${WL_TREE_RETRY_PAUSE:-1}"
@@ -307,28 +323,53 @@ sem_field() {
 # purpose: The semantics name of the chat composer: the label chat_input.dart gives it (l10n chatInputMessageHint
 #   "Message..." / «Сообщение...», or chatInputAddCaptionHint "Add a caption..." / «Добавьте подпись...» while
 #   an image is staged), at the start of the name. Lower case is not needed: the match ignores case. An ERE.
-composer_needle() { printf '%s' '^(сообщение|message|добавьте подпись|add a caption)'; }
+composer_needle() { l10n_re --start chatInputMessageHint chatInputAddCaptionHint; }
 # purpose: The semantics name of the composer's attach button: l10n chatInputAttachFileTooltip, "Attach a file" /
 #   «Прикрепить файл» (chat_input.dart ~899-909: Semantics(button: true, label = tooltip = the l10n text,
 #   excludeSemantics)). An ERE, no `$` (the match runs on "name\ndescription"). media_ui asks for it WITHOUT a
 #   role: the accept button, also asked with 'push button', missed in the same 05.12 run, so that role name is
 #   not trustworthy for a Flutter node (the miss line of media_ui_sem_act shows the real one).
-attach_needle() { printf '%s' '^(прикрепить файл|attach a file)'; }
+attach_needle() { l10n_re --start chatInputAttachFileTooltip; }
 # purpose: The semantics name of the attach sheet's Files entry: l10n files, "Files" / «Файлы» (media_sheet.dart
 #   ~103-108: Semantics(identifier) > ListTile(title)). An ERE ending in \b, not `$`: the match runs on
 #   "name\ndescription", and `$` fails as soon as the node has a description.
-files_needle() { printf '%s' '^(файлы|files)\b'; }
+files_needle() { l10n_re --start --end word files; }
 # purpose: The semantics name of the Accept button of an invite row (chat_list_item.dart:715-729,
 #   FilledButton.tonal(child: Text(l10n.accept)); a Material button is its own semantics node, its name is the
 #   text) and of the invite dialog (chat_list.dart:857-860, FilledButton(child: Text(accept))): l10n accept,
 #   "Accept" / «Принять». An ERE ending in \b, not `$` (the match runs on "name\ndescription"). No role is
 #   asked: 'push button' was asked here and the step logged `accept: frame` in the 05.12 run.
-accept_needle() { printf '%s' '^(принять|accept)\b'; }
-# purpose: The semantics name of the chat list's room search field. chat_list.dart:1477-1509: MergeSemantics >
-#   Semantics(label: chatListSearchChatsSemantics "Search chats" / «Поиск чатов») > TextField(labelText:
-#   chatListSearchRoomsHint "Search rooms…" / «Поиск комнат…»): the merged node's name is the semantic label
-#   FIRST, then the visible label, so a needle anchored at "search rooms" never matched. Not anchored, no role.
-search_needle() { printf '%s' '(поиск комнат|search rooms)'; }
+accept_needle() { l10n_re --start --end word accept; }
+# purpose: The invite dialog's room-id line, "Room ID: !x:y" / «ID комнаты: !x:y» (l10n roomSettingsRoomIdLabel, cut at its
+#   {roomId} placeholder). The scenario runs the app in Russian, so a typed English literal never matched. An ERE/Python regex.
+room_id_needle() { l10n_re --start roomSettingsRoomIdLabel; }
+# purpose: The attach sheet's browse entry, l10n recentFilesBrowse "Browse files…" / «Обзор файлов…». An ERE.
+browse_needle() { l10n_re --start recentFilesBrowse; }
+# purpose: The accessible id of the chat list's search field, read from the shared tool/scenario/search_steps.json
+#   (the one source of the Linux, Windows and Android harnesses). output: the id. Used only where field_locator says "id"
+#   (Windows, Android); Linux ATK carries no ids, see search_field_act.
+search_field_id() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["field_id"])' "$here/../scenario/search_steps.json"; }
+# purpose: The search flows this harness runs, from the shared search_steps.json. Prints "<canonical name> <name of the step
+#   in this harness>" per line.
+search_flow_list() {
+  python3 -c 'import json, sys
+for f in json.load(open(sys.argv[1], encoding="utf-8"))["flows"]:
+    if "linux" in f["platform_names"]:
+        print(f["name"], f["platform_names"]["linux"])' "$here/../scenario/search_steps.json"
+}
+# purpose: How this harness finds the search field, "id" or "name", from field_locator.linux.by of the shared search_steps.json.
+search_field_locator() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["field_locator"]["linux"]["by"])' "$here/../scenario/search_steps.json"; }
+# purpose: The accessible NAME needle of the chat list's search field, built from the l10n key that search_steps.json names
+#   (field_locator.linux.l10n_key, chatListSearchRoomsHint «Поиск комнат…» / "Search rooms…"; chat_list.dart MergeSemantics >
+#   Semantics(label chatListSearchChatsSemantics) > TextField(labelText): the merged name is the semantic label first, then the
+#   visible label, so the needle is not anchored). An ERE. Linux needs the name: the Flutter Linux embedder exports no Semantics id to ATK.
+search_needle() { l10n_re "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["field_locator"]["linux"]["l10n_key"])' "$here/../scenario/search_steps.json")"; }
+# purpose: Act on the chat list's search field the way the shared search_steps.json says for Linux: by accessible name (the
+#   Linux AT-SPI tree carries no ids), by id only if the file says "id". output: as media_sem_act (rc, sem_why).
+search_field_act() {
+  if [ "$(search_field_locator)" = id ]; then SEM_ID="$(search_field_id)" media_sem_act "search field"
+  else media_sem_act "search field" "$(search_needle)"; fi
+}
 # purpose: Which accessibility applications are the portal file chooser: every one but the app itself (the
 #   nested session's registry holds only the app and what it started). Override: WL_CHOOSER_APP (a Python regex
 #   on the application name, case-insensitive search).
@@ -341,20 +382,20 @@ chooser_app_re() { printf '%s' "${WL_CHOOSER_APP:-^(?!barechat$)}"; }
 #   sticker_manager.dart:628 tooltip importPhotosTooltip; ok_needle: BCInputDialog's hardcoded 'Ok' (dialogs.dart:37, ru
 #   catalogue "Ок" too); skip_needle / replace_needle: the exact buttons (NOT "Skip All"); record_needle / stop_needle:
 #   chat_input.dart:566-567 (one button, label by state); video_note_needle: l10n videoNoteAttach.
-emoji_needle() { printf '%s' '^(emoji and stickers|эмодзи и стикеры)'; }
-sticker_entry_needle() { printf '%s' '^(stickers|стикеры)(\n|$)'; }
-sticker_import_needle() { printf '%s' '^(make stickers from your photos|сделать стикеры из ваших фото)'; }
-ok_needle() { printf '%s' '^(ok|ок)(\n|$)'; }
-skip_needle() { printf '%s' '^(skip|пропустить)(\n|$)'; }
-replace_needle() { printf '%s' '^(replace|заменить)(\n|$)'; }
-record_needle() { printf '%s' '^(record voice message|записать голосовое сообщение)'; }
-stop_needle() { printf '%s' '^(stop recording|остановить запись)'; }
-video_note_needle() { printf '%s' '^(video message|видеокружок)'; }
+emoji_needle() { l10n_re --start chatInputEmojiStickersTooltip; }
+sticker_entry_needle() { l10n_re --start --end eol chatInputStickersTooltip; }
+sticker_import_needle() { l10n_re --start --cut " (" importPhotosTooltip; }
+ok_needle() { l10n_re --start --end eol ok; }
+skip_needle() { l10n_re --start --end eol skip; }
+replace_needle() { l10n_re --start --end eol replace; }
+record_needle() { l10n_re --start chatInputRecordVoiceTooltip; }
+stop_needle() { l10n_re --start chatInputStopRecordingTooltip; }
+video_note_needle() { l10n_re --start videoNoteAttach; }
 # purpose: The tile of an imported sticker: "Sticker: <name>" / «Стикер: <name>» (sticker_manager.dart:1368 stickerLabelNamed),
 #   the name without its extension, regex-escaped. input: $1 file name. output: the ERE.
 sticker_tile_needle() {
   local stem="${1%.*}"
-  printf '%s' "^(sticker|стикер): .*$(printf '%s' "$stem" | sed 's/[][\.*^$+?(){}|\\\/]/\\&/g')"
+  printf '%s' "$(l10n_re --start stickerLabelNamed).*$(printf '%s' "$stem" | sed 's/[][\.*^$+?(){}|\\\/]/\\&/g')"
 }
 chooser_cancel_needle() { printf '%s' '^(отмена|cancel)\b'; }
 chooser_open_needle() { printf '%s' '^(открыть|open|выбрать|select)\b'; }
@@ -389,7 +430,8 @@ wait_text() {
     shot "$1" "$2"
     sem_has "$3"; rc=$?
     text=""; [ "$rc" = 2 ] || text="$(sem_text)"
-    [ "$rc" = 0 ] && { say "wait_text $2: semantics"; return 0; }
+    # the matched nodes go to the log: a hit must name what it matched (a gate once passed on text outside the bubble)
+    [ "$rc" = 0 ] && { say "$(mask_logins "wait_text $2: semantics${sem_hits:+ matched: $sem_hits}")"; return 0; }
     [ $((SECONDS - t)) -ge "$lim" ] && break
     sleep 3
   done
@@ -405,10 +447,11 @@ wait_text() {
   say "$(mask_logins "wait_text $2: semantics missed '$3' within ${lim}s; tree had $(printf '%s\n' "$text" | grep -c .) names: $(printf '%s' "$text" | tr '\n' '|' | cut -c1-300); full names in $names_f")"
   return 1
 }
-# the open chat: the composer's hint or the header's member count («2 участника»); the chat list has
-# neither word. The hint is faint and OCR often misses it (04.12 b_to_a went red on a frame that showed
-# B's message in the open chat), the header count is dark text every OCR pass reads.
-chat_re='сообщение|участник'
+# the open chat: the composer's field, whose accessible name starts with its hint (composer_needle). Only the chat
+# screen has it. The member count is no proof: a chat-list row without a preview shows it too («1 участник»), so
+# the count made join_a take the list right after the join for an opened chat and b_to_a then looked into a chat
+# that was never opened (08.12, 4 of 7 Linux runs).
+chat_re="$(composer_needle)"
 
 # purpose: Start the app in the profile with an unlocked, empty-password keyring on its own session
 #   bus (the saved session lives in the keyring), and record every pid of it.
@@ -481,6 +524,7 @@ lo_start="$(lo_check "$t0")"
 base_pids="$(lo_pids "$lo_start")"
 steps_row "$table" leftover_start OK "" "baseline: $lo_start"
 say "leftover baseline: $lo_start"
+prune_stale_devices
 
 # ---- provenance and preconditions ----
 [ -x "$WL_BUNDLE/barechat" ] || fail provenance "no executable barechat in the bundle"
@@ -599,7 +643,7 @@ wl_nested_start >>"$log" 2>&1 || fail start_sway "nested sway started"
 pids="$pids $(cat "$STAND_WL_RUN/sway.pid")"
 app_start "$homeA" "$out/app-a1.log"
 wl_wait_first_frame "$out/app-a1.log" 90 2>>"$log" || fail start_a "first frame of the app"
-wait_text 01-start-a start_a 'вход в barechat|имя пользователя' 30 || fail start_a "login form shown after start"
+wait_text 01-start-a start_a "$(login_form_re)" 30 || fail start_a "login form shown after start"
 step start_a "login form"
 
 # ---- 2 sign in ----
@@ -609,7 +653,7 @@ signed=0; lnote="chat list after sign-in"; lt=$SECONDS
 for try in 1 2 3; do
   if [ "$try" -gt 1 ]; then
     # nothing is typed unless the login form is proven to be on screen: a password must never reach the chat composer
-    if ! wait_text "02-login-a-retry$try" login_a 'вход в barechat|имя пользователя' 5; then
+    if ! wait_text "02-login-a-retry$try" login_a "$(login_form_re)" 5; then
       # a slow first sync paints the list after the wait of the earlier attempt: that is signed in, nothing is typed
       if printf '%s' "$text" | grep -Eq "$(list_needle)"; then
         lnote="chat list after sign-in; shown after $((SECONDS - lt))s, only on the check before retry $try, nothing retyped"
@@ -652,17 +696,16 @@ say "room encryption: $enc"
 # the app bar). The app may still hold an earlier
 # run's invites until its next sync; the filter hides them.
 shot 03-search-a invite_a
-# the field is found by its semantics name only (search_needle); a miss fails the step with the reason
-media_sem_act "search field" "$(search_needle)" || fail invite_a "room search field: $sem_why"
+# the field is found by its accessible name (search_field_act; Linux ATK has no ids); a miss fails the step with the reason
+search_field_act || fail invite_a "room search field: $sem_why"
 sleep 1
 wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
 # Only this run's own room name proves the invite: the generic banner also matches an invite
 # left over from an earlier run.
 wait_text 03-invite-a invite_a "$room_re" || {
-  case "$text" in
-    *"требуют вашего внимания"*|*lite-*) fail invite_a "invite to $room not listed on A; saw foreign invites only" ;;
-    *) fail invite_a "invite to $room not listed on A" ;;
-  esac
+  case "$text" in *lite-*) fail invite_a "invite to $room not listed on A; saw foreign invites only" ;; esac
+  printf '%s' "$text" | grep -Eq "$(l10n_re chatListInvitesAttentionHint)" && fail invite_a "invite to $room not listed on A; saw foreign invites only"
+  fail invite_a "invite to $room not listed on A"
 }
 step invite_a "invite row of $room; room state: $enc; leftover invites of A: $dec"
 
@@ -688,8 +731,8 @@ jr="$(peer joined "$tokB" "$rid" "$mxid_a" 30)" || fail join_a "A among the join
 # dialog, not the chat. Then Accept is pressed in that dialog and the room is tapped again.
 # How many dialog Accepts were needed goes into the evidence, so the defect stays in the table.
 # What is on screen is read from the accessibility tree only (sem_has): "chat opened" = chat_re (the composer's
-# name or the header's member count, in the tree), "invite dialog up" = its "Room ID: !..." line (chat_list.dart:822,
-# a hardcoded English Text, so its semantics label is that text). A tree that cannot be read fails the step.
+# field name, in the tree; not the member count, which the list row shows too), "invite dialog up" = its "Room ID: !..." line (chat_list.dart:822,
+# a localised Text (l10n roomSettingsRoomIdLabel), so its semantics label is that text, in the app's locale). A tree that cannot be read fails the step.
 dlg=0; opened=0
 for i in 1 2 3 4; do
   shot 04-list-a join_a
@@ -705,7 +748,7 @@ for i in 1 2 3 4; do
   sem_has "$chat_re"; src=$?
   [ "$src" = 2 ] && fail open_a "$sem_why"
   if [ "$src" = 0 ]; then opened=1; break; fi
-  sem_has 'room id: '; src=$?
+  sem_has "$(room_id_needle)"; src=$?
   [ "$src" = 2 ] && fail open_a "$sem_why"
   if [ "$src" = 0 ]; then
     # the dialog's Accept is pressed through the accessibility tree only (accept_needle)
@@ -721,7 +764,7 @@ step join_a "A joined on the server ($jr); room opened into a chat; invite-dialo
 # intl_ru.arb:1155, intl_en.arb:1736), shown while the room is confirmed unencrypted. A plain room must show it
 # (waited for: it follows the join), an encrypted one must not. A tree that cannot be read fails the step with the
 # reason (wait_text / sem_has), a miss fails it with the needle.
-banner_re='не защищена сквозным шифрованием|is not end-to-end encrypted'
+banner_re="$(l10n_re chatViewUnencryptedBannerText)"
 sleep 1
 case "$enc" in
   plain) wait_text 06-chat-room-state room_state "$banner_re" 20 || fail room_state "the accessibility tree has no «room is not end-to-end encrypted» notice (/$banner_re/) although the server says the room is plain" ;;
@@ -757,7 +800,7 @@ media_recv_steps() {
 # purpose: Helpers of media_ui submit/send (semantics only, no frame). The staged-attachment proof is the app's own
 #   "Remove attachment" control (BCPendingAttachmentBar / BCPendingFilesBar, chat_input.dart: the IconButton tooltip, a
 #   node name) or the staged file's name; it is in the tree while a file waits above the composer, gone after send.
-media_staged_needle() { printf '%s' '(remove attachment|удалить вложение)'; }
+media_staged_needle() { l10n_re composerRemoveAttachmentTooltip; }
 # purpose: Put a path into the chooser's location entry (the caller has already pressed Ctrl+L, and Ctrl+A when the entry
 #   may hold text). First through the AT-SPI EditableText interface (wl_semantics.py settext: the text is set whole and read
 #   back, no key is typed; the GTK entry's autocompletion ate the leading "/var" of a typed path, 06.12 media_send_file);
@@ -865,7 +908,7 @@ media_ui() {
     attach) media_sem_act attach "$(attach_needle)" || return 1
       sleep 1.5 ;;
     files) media_sem_act "files entry" "$(files_needle)" || return 1 ;;
-    browse) media_sem_act browse '^browse files' || return 1
+    browse) media_sem_act browse "$(browse_needle)" || return 1
       sleep 1.5 ;;
     send) composer_focus || { printf '%s\n' "$sem_why"; return 1; }
       sleep 0.5; wl_input key Return; sleep 2
@@ -982,9 +1025,9 @@ media_ui() {
 #   over Icon(semanticLabel chatViewCancelUpload) "Cancel upload" / «Отменить отправку»; waiting_needle: the queued
 #   status Text chatViewWaitingToSend "Waiting to send…" / «Ожидает отправки…»; notsent_needle: the permanent failure
 #   status chatViewNotSentTapToRetry "Not sent — tap to retry" / «Не отправлено — нажмите…».
-cancel_needle() { printf '%s' '^(отменить отправку|cancel upload)'; }
-waiting_needle() { printf '%s' '(ожидает отправки|waiting to send)'; }
-notsent_needle() { printf '%s' '(не отправлено|not sent)'; }
+cancel_needle() { l10n_re --start chatViewCancelUpload; }
+waiting_needle() { l10n_re chatViewWaitingToSend; }
+notsent_needle() { l10n_re --cut " —" chatViewNotSentTapToRetry; }
 # purpose: What A's app showed when a send step missed (06.12/07.12 media_send_images_multi: the files were selected and
 #   Open pressed, yet no event came, and the row's only frame was the previous step's): one frame 16-media-send-<kind>-fail.png
 #   as the row's evidence picture (read by nothing) and the app's accessibility tree 16-media-send-<kind>-tree.txt, so the
@@ -994,11 +1037,30 @@ media_send_fail_evidence() {
   wl_frame "$out/16-media-send-$1-fail.png" 2>>"$log" && [ -s "$out/16-media-send-$1-fail.png" ] && last_frame="$out/16-media-send-$1-fail.png"
   sem_tree_save "$out/16-media-send-$1-tree.txt" >/dev/null 2>&1 || true
 }
+# purpose: export -f the given functions AND every shell function their bodies call, transitively, so a child
+#   `bash -c media_ui` never meets "command not found" for a helper added later. The list was kept by hand and missed
+#   twice: stall_dump (06.12 media_send_archive) and chooser_files_needle (09.12 media_send_images_multi). The bodies
+#   are bash's own parsed definitions (declare -f), not the source text.
+# input: $@ root function names (an undefined name is skipped). output: none; the functions are exported.
+export_fn_closure() {
+  local -A defined=() seen=(); local -a todo=("$@"); local f w
+  for f in $(declare -F | awk '{print $3}'); do defined[$f]=1; done
+  while [ "${#todo[@]}" -gt 0 ]; do
+    f="${todo[${#todo[@]}-1]}"; unset "todo[${#todo[@]}-1]"
+    [ -n "${defined[$f]:-}" ] && [ -z "${seen[$f]:-}" ] || continue
+    seen[$f]=1
+    for w in $(declare -f "$f" | tr -c 'A-Za-z0-9_' ' '); do
+      [ -n "${defined[$w]:-}" ] && [ -z "${seen[$w]:-}" ] && todo+=("$w")
+    done
+  done
+  [ "${#seen[@]}" -gt 0 ] && export -f "${!seen[@]}"
+  return 0
+}
 # purpose: A's app attaches each fixture through the portal file chooser; wl_media.py app-send checks B fetched it (steps media_send_<kind>).
 # input: none (globals media_on, ua, ub, rid, out, run, log, here). A no-op when media_on != 1.
 media_send_steps() {
   export out STAND_WL_RUN STAND_IO here log WL_SEMANTICS_CMD WL_SEMANTICS_TIMEOUT
-  export -f stall_dump wl_on wl_input media_ui chooser_confirm media_staged_needle media_location_set media_location_check media_stage_wait media_sent_check say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle
+  export_fn_closure l10n_re browse_needle stall_dump wl_on wl_input media_ui chooser_confirm media_staged_needle media_location_set media_location_check media_stage_wait media_sent_check say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle
   if [ "$media_on" = 1 ]; then
     export WL_MEDIA_UI_CMD="bash -c 'media_ui \"\$@\"' media_ui"
     for mk in $(media_kinds send); do
@@ -1138,48 +1200,83 @@ shot 08-a-to-b a_to_b
 fw="$(peer wait "$tokB" "$rid" "$ma" 40 "bc_lin_$ua")" || fail a_to_b "B received A's message on the server: $fw"
 step a_to_b "B read A's message on the server ($fw); frame is A's chat after sending"
 
+# purpose: The message-operation steps of this lane, in the order of the single list the three stand harnesses share
+#   (tool/scenario/message_steps.json). Prints "<canonical name> <name of the step in this harness>" per line.
+message_step_list() {
+  python3 -c 'import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+n = {s["name"]: s["platform_names"] for s in d["steps"]}
+for c in d["platform_order"]["linux"]:
+    print(c, n[c]["linux"])' "$here/../scenario/message_steps.json"
+}
+
+# purpose: A edits its message (step $1). input: $1 step name; globals run, tokB, rid, ua, log. Uses me, sets known, ne.
+message_edit_step() {
+  send_a "$me" edit_send
+  fw="$(peer wait "$tokB" "$rid" "$me" 40 "bc_lin_$ua")" || fail edit_send "B received the message to be edited: $fw"
+  known="$(peer ids "$tokB" "$rid" "bc_lin_$ua")" || fail "$1" "A's event ids read from the server: $known"
+  known="${known#ids=}"
+  wl_input key Up; sleep 1
+  ok=0
+  for i in 1 2 3; do
+    printf '%s' "$EXP_TEXT_EDIT_SUFFIX" | wl_input type; sleep 1
+    shot 08c-edit-typed "$1"; composer_read "$1"; text="$composer_txt"
+    case "$text" in *"$me$EXP_TEXT_EDIT_SUFFIX"*) ok=1; break ;; esac
+  done
+  [ "$ok" = 1 ] || fail "$1" "the edit box holds the old text with ' v1' appended before Return"
+  wl_input key Return; sleep 2
+  wait_text 08d-edit-a "$1" "$me$EXP_TEXT_EDIT_SUFFIX" || fail "$1" "the edited text is not shown"
+  ne="$(peer ids "$tokB" "$rid" "bc_lin_$ua")" || fail "$1" "A's event ids read after the edit: $ne"
+  ne="${ne#ids=}"
+  [ "$ne" != "$known" ] || fail "$1" "the edit did not arrive in the room: no new event of A in it"
+  step "$1" "A's chat shows '$me v1'; the server has a new event of A for the edit"
+}
+
+# purpose: the message after the edit is an event of its own (step $1). input: $1 step name; globals me, mx, ne from message_edit_step.
+message_edit_next_event_step() {
+  send_a "$mx" "$1"
+  nw="$(peer newmsg "$tokB" "$rid" "$mx" 40 "bc_lin_$ua" "$ne")" || fail "$1" "the next message arrived as an event of its own: $nw"
+  wait_text 08e-next-a "$1" "$me$EXP_TEXT_EDIT_SUFFIX && $mx" || fail "$1" "A's chat shows the edited message and the next one as separate messages"
+  step "$1" "the next message is a separate new event ($nw), the edited one is still shown"
+}
+
+# purpose: Runs every message-operation step the shared list names for this harness, in its order.
+message_steps() {
+  local lines line canon pname
+  mapfile -t lines < <(message_step_list)   # not a read loop: the steps read the terminal and would eat its input
+  [ "${#lines[@]}" -gt 0 ] || fail message_steps "the shared message step list is empty: $(message_step_list 2>&1 | tail -1)"
+  for line in "${lines[@]}"; do
+    canon="${line%% *}"; pname="${line#* }"
+    case "$canon" in
+      message_edit) message_edit_step "$pname" ;;
+      message_edit_next_event) message_edit_next_event_step "$pname" ;;
+      *) fail "$pname" "the shared message step $canon has no implementation in this harness" ;;
+    esac
+  done
+}
+
 # ---- 6b A edits its message, then writes the next one ----
 # Same proof as the Windows scenario's edit step: the edit box is opened by a key (Up, no click),
 # " v1" is appended so the box is proven to hold the old text, Return sends, A's chat shows the
 # edited text, and the server has a NEW event of A. Then the next message must arrive as an event of
 # its own (not an m.replace edit of the edited one: an app that stays in edit mode would do that).
-me="to-edit-$run"; mx="after-edit-$run"
-send_a "$me" edit_send
-fw="$(peer wait "$tokB" "$rid" "$me" 40 "bc_lin_$ua")" || fail edit_send "B received the message to be edited: $fw"
-known="$(peer ids "$tokB" "$rid" "bc_lin_$ua")" || fail edit "A's event ids read from the server: $known"
-known="${known#ids=}"
-wl_input key Up; sleep 1
-ok=0
-for i in 1 2 3; do
-  printf '%s' " v1" | wl_input type; sleep 1
-  shot 08c-edit-typed edit; composer_read edit; text="$composer_txt"
-  case "$text" in *"$me v1"*) ok=1; break ;; esac
-done
-[ "$ok" = 1 ] || fail edit "the edit box holds the old text with ' v1' appended before Return"
-wl_input key Return; sleep 2
-wait_text 08d-edit-a edit "$me v1" || fail edit "the edited text is not shown"
-ne="$(peer ids "$tokB" "$rid" "bc_lin_$ua")" || fail edit "A's event ids read after the edit: $ne"
-ne="${ne#ids=}"
-[ "$ne" != "$known" ] || fail edit "the edit did not arrive in the room: no new event of A in it"
-step edit "A's chat shows '$me v1'; the server has a new event of A for the edit"
-send_a "$mx" next_after_edit
-nw="$(peer newmsg "$tokB" "$rid" "$mx" 40 "bc_lin_$ua" "$ne")" || fail next_after_edit "the next message arrived as an event of its own: $nw"
-wait_text 08e-next-a next_after_edit "$me v1 && $mx" || fail next_after_edit "A's chat shows the edited message and the next one as separate messages"
-step next_after_edit "the next message is a separate new event ($nw), the edited one is still shown"
+mx="after-edit-$run"; me="to-edit-$run"
+eval "$(python3 "$here/../scenario/expect_core.py" dump linux "run=$run")" || fail edit_send "expect_core.py dump failed"
+message_steps
 
 # ---- 7 restart A with its saved session ----
 app_stop
 app_start "$homeA" "$out/app-a2.log"
 wl_wait_first_frame "$out/app-a2.log" 90 2>>"$log" || fail restart_a "first frame of the restarted app"
 wait_text 09-restart-a restart_a "$(list_needle)" 60 || fail restart_a "chat list shown after restart"
-printf '%s' "$text" | grep -Eq 'вход в barechat|имя пользователя' && fail restart_a "sign-in form shown after restart"
+printf '%s' "$text" | grep -Eq "$(login_form_re)" && fail restart_a "sign-in form shown after restart"
 # The room is waited for, not looked up once: the list can paint before the room does. A room that
 # shows only after waiting is a finding of its own (a room joined just before quitting is missing
 # from the restored cache), so the delay goes into the step note and is never hidden.
 # A's fixed account keeps old rooms with unread messages, and the list puts unread rooms above this
 # (already read) room by design, so the room is looked up through the list's search field.
 rt=$SECONDS; rlim=$(( sync_wait * wait_pct / 100 ))
-media_sem_act "search field" "$(search_needle)" || fail restart_a "room search field after restart: $sem_why"
+search_field_act || fail restart_a "room search field after restart: $sem_why"
 sleep 1
 wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
 shot 09-restart-a restart_a
@@ -1206,22 +1303,27 @@ step restart_chat "both messages shown after restart"
 # wl_input from stdin: it is in no argv, no log, no table row. (The app's own masked display, first 3 and last 4
 # characters, is in tree dumps of a failed wait; for the stub key that is no secret.)
 # Needles are the l10n labels, EN and RU (lib/barechat/agent/ui/*.dart): the tree has labels, not semantics ids.
-agent_entry_needle() { printf '%s' '^(ai agent|ии-агент)\b'; }              # chat_list AgentListEntry title (l10n agentName)
-app_settings_btn_needle() { printf '%s' '^(app settings|настройки приложения)'; }   # user_settings button (appSettingsTitle)
-agent_tile_needle() { printf '%s' '^(ai agents / api key|ии-агенты / api-ключ)'; }  # app-settings.agent-settings-tile (agentSettingsTitle)
+# purpose: The ids the agent's chat is opened by, from the shared agent_entry_steps.json: the conversation row first, then
+#   the single entry row. One id per line.
+agent_entry_ids() {
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(d["conversation"]); print(d["new_chat"])' "$here/../scenario/agent_entry_steps.json"
+}
+agent_entry_needle() { l10n_re --start --end word agentName; }              # chat_list AgentListEntry title (l10n agentName)
+app_settings_btn_needle() { l10n_re --start appSettingsTitle; }   # user_settings button (appSettingsTitle)
+agent_tile_needle() { l10n_re --start agentSettingsTitle; }  # app-settings.agent-settings-tile (agentSettingsTitle)
 custom_row_needle() { printf '%s' '^custom \(openai-compatible\)'; }         # agent-settings.agent-provider-row, AgentProvider.custom title
-base_needle() { printf '%s' '^(base url|базовый url)'; }                     # agent-settings.agent-custom-base (agentCustomBaseLabel)
-key_field_needle() { printf '%s' '^(api key|api-ключ)\b'; }                  # agent-settings.agent-key-input (agentKeyLabel)
-key_save_needle() { printf '%s' '^(save key|сохранить ключ)'; }              # agent-settings.agent-key-save (agentKeySave)
-key_saved_needle() { printf '%s' '^(replace key|заменить ключ)'; }           # the same button once a key is stored (agentKeyReplace)
+base_needle() { l10n_re --start --cut " (" agentCustomBaseLabel; }                     # agent-settings.agent-custom-base (agentCustomBaseLabel)
+key_field_needle() { l10n_re --start --end word agentKeyLabel; }                  # agent-settings.agent-key-input (agentKeyLabel)
+key_save_needle() { l10n_re --start agentKeySave; }              # agent-settings.agent-key-save (agentKeySave)
+key_saved_needle() { l10n_re --start agentKeyReplace; }           # the same button once a key is stored (agentKeyReplace)
 masked_needle() { printf '%s' 'stu••••••'; }                                # agent-settings.agent-key-masked: AgentStore.mask = first 3 + 6 bullets + last 4; the stub key starts "stub-"
 chip_any_needle() { printf '%s' '^.+ · .+'; }                                # agent-chat.agent-model-chip "<provider> · <model>"
 chip_custom_needle() { printf '%s' '^custom \(openai-compatible\) · '; }
 chip_model_needle() { printf '%s' "^custom \\(openai-compatible\\) · $1\$"; }
-model_dialog_needle() { printf '%s' '(choose model|выбор модели)'; }        # agentModelPickTitle
-agent_input_needle() { printf '%s' '^(message the agent|сообщение агенту)'; }  # agent-chat.agent-input hint (agentMessageHint)
-agent_send_needle() { printf '%s' '^(send|отправить)$'; }                    # agent-chat.agent-send tooltip (send)
-agent_prompt_re() { printf '%s' 'add an api key to chat|добавьте api-ключ'; }  # agentListEntryPrompt: shown while the active provider has no key
+model_dialog_needle() { l10n_re agentModelPickTitle; }        # agentModelPickTitle
+agent_input_needle() { l10n_re --start agentMessageHint; }  # agent-chat.agent-input hint (agentMessageHint)
+agent_send_needle() { l10n_re --start --end dollar send; }                    # agent-chat.agent-send tooltip (send)
+agent_prompt_re() { l10n_re agentListEntryPrompt; }  # agentListEntryPrompt: shown while the active provider has no key
 re_escape() { printf '%s' "$1" | sed 's/[][\.*^$()+?{|]/\\&/g'; }
 agent_on=1; [ "${WL_AGENT:-1}" = 0 ] && agent_on=0
 agent_stub_pid=""; aport=""; akey="$out/agent-key.txt"
@@ -1255,7 +1357,7 @@ agent_stub_start() {
     ( umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' | sed 's/^/stub-/' >"$akey" ); chmod 600 "$akey"
   fi
   : >"$out/agent-stub.out"; rm -f "$agent_deny"; aport=""
-  python3 "$here/../scenario/agent_stub.py" --port "$port" --key-file "$akey" --log "$out/agent-stub.log" --gone-model stub-gone \
+  python3 "$here/../scenario/agent_stub.py" --port "$port" --key-file "$akey" --log "$out/agent-stub.log" --gone-model "$AG_GONE" \
     --deny-file "$agent_deny" --detail-log "$out/agent-stub.detail" >"$out/agent-stub.out" 2>>"$log" &
   agent_stub_pid=$!; pids="$pids $agent_stub_pid"
   local i; for i in $(seq 50); do aport="$(sed -n 's/^PORT //p' "$out/agent-stub.out")"; [ -n "$aport" ] && break; sleep 0.2; done
@@ -1270,7 +1372,13 @@ agent_stub_stop() {
 }
 # purpose: Open the agent chat from the chat list and wait until its header chip shows. input: $1 step, $2 frame name.
 agent_open_chat() {
-  media_sem_act "agent list entry" "$(agent_entry_needle)" || fail "$1" "agent entry in the chat list: $sem_why"
+  # by the row's id (tool/scenario/agent_entry_steps.json), never its title: the add-a-key row has the same title
+  # and opens the key page. The conversation row first, else the single entry row of a chat with no conversation.
+  local aid
+  for aid in $(agent_entry_ids); do
+    SEM_ID="$aid" media_sem_act "agent list entry" && break
+  done
+  [ -n "${sem_why:-}" ] && fail "$1" "agent entry in the chat list: $sem_why"
   wait_text "$2" "$1" "$(chip_any_needle)" 20 || fail "$1" "agent chat not open: no provider/model chip in the tree"
 }
 # purpose: Open the chip's picker, choose model $3 from the list the provider returned. input: $1 step, $2 frame tag, $3 model id.
@@ -1287,14 +1395,18 @@ agent_send() {
 }
 
 # the error texts and the spinner (l10n agentErrorHttp / agentErrorBadKey / agentErrorNetwork / agentWorking, EN and RU)
-agent_err_http_needle() { printf '%s' "(the service returned an error \\(http $1\\)|сервис вернул ошибку \\(http $1\\))"; }
-agent_err_key_needle() { printf '%s' '(the api key was rejected|api-ключ отклонён)'; }
-agent_err_net_needle() { printf '%s' '(network error|ошибка сети)'; }
-agent_working_re() { printf '%s' '(the agent is working|агент работает)'; }
-agent_clear_needle() { printf '%s' '^(clear conversation|очистить переписку)'; }   # agent-chat.agent-clear tooltip (agentClearChat)
-agent_empty_needle() { printf '%s' '(say hello to your agent|поздоровайтесь с агентом)'; }   # agentEmptyChat
-effort_select_needle() { printf '%s' '^(default|по умолчанию)(\n|$)'; }        # agent-chat.agent-effort-select shows its value, agentEffortAuto (named by its value like the provider menu: live check)
-effort_high_needle() { printf '%s' '^(high|высокий)(\n|$)'; }                  # agentEffortHigh
+agent_err_http_needle() { l10n_re --suffix "$1\\)" agentErrorHttp; }
+agent_err_key_needle() { l10n_re --first-sentence agentErrorBadKey; }
+agent_err_net_needle() { l10n_re --first-sentence agentErrorNetwork; }
+agent_working_re() { l10n_re agentWorking; }
+agent_clear_needle() { l10n_re --start agentClearChat; }   # agent-chat.agent-clear tooltip (agentClearChat)
+agent_empty_needle() { l10n_re agentEmptyChat; }   # agentEmptyChat
+effort_select_needle() { l10n_re --start --end eol agentEffortAuto; }        # agent-chat.agent-effort-select shows its value, agentEffortAuto (named by its value like the provider menu: live check)
+effort_high_needle() { l10n_re --start --end eol agentEffortHigh; }                  # agentEffortHigh
+# purpose: The expectations of the agent steps (stub models, message prefixes, waits, stub log lines) come from the one core the three
+#   harnesses share: tool/scenario/agent_core.py (`dump shell` prints AG_* variables). Only the UI primitives stay in this script.
+ag_chat_log() { local t="$AG_LOG_CHAT"; t="${t/\{model\}/$1}"; t="${t/\{status\}/$2}"; printf '^%s' "$t"; }   # stub log line of a chat request (ERE)
+ag_detail_high() { local t="$AG_LOG_DETAIL_HIGH"; printf '^%s' "${t/\{model\}/$1}"; }   # detail log line of a high-effort request (ERE)
 # purpose: How many lines of the stub log match the ERE $1.
 agent_log_count() { grep -c -E -- "$1" "$out/agent-stub.log" 2>/dev/null || true; }
 # purpose: Wait up to $3 s (default 20) until the stub log has at least $2 lines matching the ERE $1.
@@ -1304,7 +1416,7 @@ agent_wait_log() { local i; for i in $(seq "${3:-20}"); do [ "$(agent_log_count 
 #   input: $1 step, $2 frame name, $3 error needle, $4 what the error is about.
 agent_expect_error() {
   local spin=""
-  if ! wait_text "$2" "$1" "$3" 30; then
+  if ! wait_text "$2" "$1" "$3" "$AG_ERROR_WAIT"; then
     printf '%s' "$text" | grep -Eq "$(agent_working_re)" && spin=" (the 'agent is working' spinner is still shown: endless wait)"
     fail "$1" "no visible error about $4 within 30 s$spin"
   fi
@@ -1313,6 +1425,7 @@ agent_expect_error() {
 }
 
 if [ "$agent_on" = 1 ]; then
+  eval "$(python3 "$here/../scenario/agent_core.py" dump shell)" || fail agent_setup "agent_core.py dump shell failed"
   agent_stub_start
   say "agent stub on 127.0.0.1:$aport, key saved to $akey (not logged)"
   # agent_setup: Custom provider, base = the stub, key pasted and saved. The first saved key makes its provider the active one
@@ -1349,89 +1462,89 @@ if [ "$agent_on" = 1 ]; then
     ctitle="$(printf '%s\n' "$text" | grep -E ' · ' | head -1 | sed 's/ · .*//')"
     media_sem_act "agent model chip" "$(chip_any_needle)" || fail agent_pick_model "model chip: $sem_why"
     wait_text agent-pick-provider-dialog agent_pick_model "$(model_dialog_needle)" 20 || fail agent_pick_model "model picker not shown"
-    media_sem_act "agent provider select" "^$(re_escape "$ctitle")( \\((no key|нет ключа)\\))?\$" || fail agent_pick_model "provider menu: $sem_why"
-    media_sem_act "agent provider option" "^custom \\(openai-compatible\\)( \\((no key|нет ключа)\\))?\$" || fail agent_pick_model "Custom provider option: $sem_why"
+    media_sem_act "agent provider select" "^$(re_escape "$ctitle")( \\($(l10n_re agentProviderNoKey)\\))?\$" || fail agent_pick_model "provider menu: $sem_why"
+    media_sem_act "agent provider option" "^custom \\(openai-compatible\\)( \\($(l10n_re agentProviderNoKey)\\))?\$" || fail agent_pick_model "Custom provider option: $sem_why"
   fi
-  agent_choose_model agent_pick_model pick stub-free-b
-  wait_text agent-pick-done agent_pick_model "$(chip_model_needle stub-free-b)" 20 || fail agent_pick_model "chip does not show stub-free-b after the pick"
-  grep -q '^GET /v1/models model=- status=200' "$out/agent-stub.log" || fail agent_pick_model "the stub never answered a model list request with 200 (the app did not load the list through the key)"
-  step agent_pick_model "model list loaded from the stub (GET /v1/models 200), stub-free-b picked, chip shows Custom (OpenAI-compatible) · stub-free-b"
+  agent_choose_model agent_pick_model pick ${AG_PICKED}
+  wait_text agent-pick-done agent_pick_model "$(chip_model_needle ${AG_PICKED})" "$AG_CHIP_WAIT" || fail agent_pick_model "chip does not show ${AG_PICKED} after the pick"
+  grep -q "^$AG_LOG_MODELS_OK" "$out/agent-stub.log" || fail agent_pick_model "the stub never answered a model list request with 200 (the app did not load the list through the key)"
+  step agent_pick_model "model list loaded from the stub (GET /v1/models 200), ${AG_PICKED} picked, chip shows Custom (OpenAI-compatible) · ${AG_PICKED}"
 
   # agent_reply: a unique message; the reply names the model the app sent and the hash of THIS message
-  amsg="agent-ping-$run"; asha="$(printf '%s' "$amsg" | sha256sum | cut -c1-8)"
+  amsg="${AG_PFX_PING}-$run"; asha="$(printf '%s' "$amsg" | sha256sum | cut -c1-8)"
   agent_send agent_reply "$amsg"
-  wait_text agent-reply agent_reply "STUB-REPLY stub-free-b $asha" 60 || fail agent_reply "no reply 'STUB-REPLY stub-free-b $asha' in the chat (wrong model, wrong message or no reply)"
-  grep -q '^POST /v1/chat/completions model=stub-free-b status=200' "$out/agent-stub.log" || fail agent_reply "the stub log has no accepted request for model stub-free-b"
-  step agent_reply "reply STUB-REPLY stub-free-b $asha shown; the stub log has the request for stub-free-b with status 200"
+  wait_text agent-reply agent_reply "STUB-REPLY ${AG_PICKED} $asha" "$AG_REPLY_WAIT" || fail agent_reply "no reply 'STUB-REPLY ${AG_PICKED} $asha' in the chat (wrong model, wrong message or no reply)"
+  grep -q "$(ag_chat_log "$AG_PICKED" 200)" "$out/agent-stub.log" || fail agent_reply "the stub log has no accepted request for model ${AG_PICKED}"
+  step agent_reply "reply STUB-REPLY ${AG_PICKED} $asha shown; the stub log has the request for ${AG_PICKED} with status 200"
 
   # agent_chat_restart: the per-chat choice and the history are kept over a restart
   agent_fresh 3 agent_chat_restart
   agent_open_chat agent_chat_restart agent-chat-restart-open
-  wait_text agent-chat-restart-chip agent_chat_restart "$(chip_model_needle stub-free-b)" 20 || fail agent_chat_restart "chip does not show stub-free-b after restart: the per-chat model was not kept"
+  wait_text agent-chat-restart-chip agent_chat_restart "$(chip_model_needle ${AG_PICKED})" "$AG_CHIP_WAIT" || fail agent_chat_restart "chip does not show ${AG_PICKED} after restart: the per-chat model was not kept"
   # the history is stored by AgentStore.saveHistory and loaded by AgentChatView, so the reply must be back
-  wait_text agent-chat-restart-history agent_chat_restart "STUB-REPLY stub-free-b $asha" 20 || fail agent_chat_restart "the previous reply is not shown after restart (the agent history is persisted by the app)"
-  step agent_chat_restart "after restart the chat chip still shows stub-free-b and the previous reply is shown"
+  wait_text agent-chat-restart-history agent_chat_restart "STUB-REPLY ${AG_PICKED} $asha" 20 || fail agent_chat_restart "the previous reply is not shown after restart (the agent history is persisted by the app)"
+  step agent_chat_restart "after restart the chat chip still shows ${AG_PICKED} and the previous reply is shown"
 
   # agent_switch_mid_chat: same chat, the model menu switches stub-free-b -> stub-free-a; the next reply carries a, the earlier b reply stays
-  agent_choose_model agent_switch_mid_chat switch stub-free-a
-  wait_text agent-switch-chip agent_switch_mid_chat "$(chip_model_needle stub-free-a)" 20 || fail agent_switch_mid_chat "chip does not show stub-free-a after the switch in the model menu"
-  amsg2="agent-switch-$run"; asha2="$(printf '%s' "$amsg2" | sha256sum | cut -c1-8)"
+  agent_choose_model agent_switch_mid_chat switch ${AG_SWITCHED}
+  wait_text agent-switch-chip agent_switch_mid_chat "$(chip_model_needle ${AG_SWITCHED})" "$AG_CHIP_WAIT" || fail agent_switch_mid_chat "chip does not show ${AG_SWITCHED} after the switch in the model menu"
+  amsg2="${AG_PFX_SWITCH}-$run"; asha2="$(printf '%s' "$amsg2" | sha256sum | cut -c1-8)"
   agent_send agent_switch_mid_chat "$amsg2"
-  wait_text agent-switch-reply agent_switch_mid_chat "STUB-REPLY stub-free-a $asha2" 60 || fail agent_switch_mid_chat "no reply 'STUB-REPLY stub-free-a $asha2' after the switch (the old model was still used, or no reply)"
-  printf "%s" "$text" | grep -qi "STUB-REPLY stub-free-b $asha" || fail agent_switch_mid_chat "the earlier stub-free-b reply is gone from the chat after the switch"
-  agent_wait_log '^POST /v1/chat/completions model=stub-free-a status=200' 1 5 || fail agent_switch_mid_chat "the stub log has no accepted request for model stub-free-a"
-  step agent_switch_mid_chat "model switched stub-free-b -> stub-free-a in the chat's menu: the next reply is STUB-REPLY stub-free-a $asha2, the earlier stub-free-b reply is still in the history"
+  wait_text agent-switch-reply agent_switch_mid_chat "STUB-REPLY ${AG_SWITCHED} $asha2" "$AG_REPLY_WAIT" || fail agent_switch_mid_chat "no reply 'STUB-REPLY ${AG_SWITCHED} $asha2' after the switch (the old model was still used, or no reply)"
+  printf "%s" "$text" | grep -qi "STUB-REPLY ${AG_PICKED} $asha" || fail agent_switch_mid_chat "the earlier ${AG_PICKED} reply is gone from the chat after the switch"
+  agent_wait_log "$(ag_chat_log "$AG_SWITCHED" 200)" 1 "$AG_LOG_WAIT_SHORT" || fail agent_switch_mid_chat "the stub log has no accepted request for model ${AG_SWITCHED}"
+  step agent_switch_mid_chat "model switched ${AG_PICKED} -> ${AG_SWITCHED} in the chat's menu: the next reply is STUB-REPLY ${AG_SWITCHED} $asha2, the earlier ${AG_PICKED} reply is still in the history"
 
   # agent_model_missing: a model the list offers but chat answers 404 for. A visible error within 30 s, no spinner, the composer takes the next message
-  agent_choose_model agent_model_missing gone stub-gone
-  wait_text agent-gone-chip agent_model_missing "$(chip_model_needle stub-gone)" 20 || fail agent_model_missing "chip does not show stub-gone after the pick"
-  agent_send agent_model_missing "agent-gone-$run"
+  agent_choose_model agent_model_missing gone ${AG_GONE}
+  wait_text agent-gone-chip agent_model_missing "$(chip_model_needle ${AG_GONE})" "$AG_CHIP_WAIT" || fail agent_model_missing "chip does not show ${AG_GONE} after the pick"
+  agent_send agent_model_missing "${AG_PFX_GONE}-$run"
   agent_expect_error agent_model_missing agent-gone-error "$(agent_err_http_needle 404)" "a model the provider answers 404 for (HTTP 404)"
-  agent_wait_log '^POST /v1/chat/completions model=stub-gone status=404' 1 5 || fail agent_model_missing "the stub log has no 404 for model stub-gone: the app did not send the picked model"
-  agent_send agent_model_missing "agent-gone2-$run"
-  agent_wait_log '^POST /v1/chat/completions model=stub-gone status=404' 2 20 || fail agent_model_missing "the composer did not take a second message after the error (the stub saw only one request)"
-  agent_choose_model agent_model_missing back stub-free-a
-  wait_text agent-gone-back agent_model_missing "$(chip_model_needle stub-free-a)" 20 || fail agent_model_missing "chip does not show stub-free-a after going back from stub-gone"
-  step agent_model_missing "model stub-gone (listed, chat 404): a visible HTTP 404 error text within 30 s, no spinner, a second message was sent; back on stub-free-a"
+  agent_wait_log "$(ag_chat_log "$AG_GONE" 404)" 1 "$AG_LOG_WAIT_SHORT" || fail agent_model_missing "the stub log has no 404 for model ${AG_GONE}: the app did not send the picked model"
+  agent_send agent_model_missing "${AG_PFX_GONE2}-$run"
+  agent_wait_log "$(ag_chat_log "$AG_GONE" 404)" 2 "$AG_LOG_WAIT_LONG" || fail agent_model_missing "the composer did not take a second message after the error (the stub saw only one request)"
+  agent_choose_model agent_model_missing back ${AG_SWITCHED}
+  wait_text agent-gone-back agent_model_missing "$(chip_model_needle ${AG_SWITCHED})" "$AG_CHIP_WAIT" || fail agent_model_missing "chip does not show ${AG_SWITCHED} after going back from ${AG_GONE}"
+  step agent_model_missing "model ${AG_GONE} (listed, chat 404): a visible HTTP 404 error text within 30 s, no spinner, a second message was sent; back on ${AG_SWITCHED}"
 
   # agent_bad_key: the stub rejects every request (deny file, no key in it). A visible key error, no hang; the stub restored, the next message is answered
   : >"$agent_deny"
-  agent_send agent_bad_key "agent-badkey-$run"
+  agent_send agent_bad_key "${AG_PFX_BADKEY}-$run"
   agent_expect_error agent_bad_key agent-badkey-error "$(agent_err_key_needle)" "the API key (the stub answers 401)"
-  agent_wait_log '^POST /v1/chat/completions model=stub-free-a status=401' 1 5 || fail agent_bad_key "the stub log has no 401 for the message: the app did not send it"
+  agent_wait_log "$(ag_chat_log "$AG_SWITCHED" 401)" 1 "$AG_LOG_WAIT_SHORT" || fail agent_bad_key "the stub log has no 401 for the message: the app did not send it"
   rm -f "$agent_deny"
-  amsg3="agent-key-ok-$run"; asha3="$(printf '%s' "$amsg3" | sha256sum | cut -c1-8)"
+  amsg3="${AG_PFX_KEY_OK}-$run"; asha3="$(printf '%s' "$amsg3" | sha256sum | cut -c1-8)"
   agent_send agent_bad_key "$amsg3"
-  wait_text agent-badkey-ok agent_bad_key "STUB-REPLY stub-free-a $asha3" 60 || fail agent_bad_key "no reply 'STUB-REPLY stub-free-a $asha3' after the stub accepts the key again (the chat is stuck after the error)"
-  step agent_bad_key "stub rejecting the key (401): a visible 'API key was rejected' text, no spinner; after the stub is restored the next reply STUB-REPLY stub-free-a $asha3 arrived"
+  wait_text agent-badkey-ok agent_bad_key "STUB-REPLY ${AG_SWITCHED} $asha3" "$AG_REPLY_WAIT" || fail agent_bad_key "no reply 'STUB-REPLY ${AG_SWITCHED} $asha3' after the stub accepts the key again (the chat is stuck after the error)"
+  step agent_bad_key "stub rejecting the key (401): a visible 'API key was rejected' text, no spinner; after the stub is restored the next reply STUB-REPLY ${AG_SWITCHED} $asha3 arrived"
 
   # agent_no_network: the stub process is stopped; a visible network error, no hang; the stub started again on the SAME port, the next message is answered
   agent_stub_stop
-  agent_send agent_no_network "agent-net-$run"
+  agent_send agent_no_network "${AG_PFX_NET}-$run"
   agent_expect_error agent_no_network agent-net-error "$(agent_err_net_needle)" "the network (nothing listens on port $aport)"
   agent_stub_start "$aport"
-  amsg4="agent-net-ok-$run"; asha4="$(printf '%s' "$amsg4" | sha256sum | cut -c1-8)"
+  amsg4="${AG_PFX_NET_OK}-$run"; asha4="$(printf '%s' "$amsg4" | sha256sum | cut -c1-8)"
   agent_send agent_no_network "$amsg4"
-  wait_text agent-net-ok agent_no_network "STUB-REPLY stub-free-a $asha4" 60 || fail agent_no_network "no reply 'STUB-REPLY stub-free-a $asha4' after the stub is back on the same port (the chat is stuck after the network error)"
-  step agent_no_network "stub stopped: a visible network error text, no spinner; stub restarted on port <same>, the next reply STUB-REPLY stub-free-a $asha4 arrived"
+  wait_text agent-net-ok agent_no_network "STUB-REPLY ${AG_SWITCHED} $asha4" "$AG_REPLY_WAIT" || fail agent_no_network "no reply 'STUB-REPLY ${AG_SWITCHED} $asha4' after the stub is back on the same port (the chat is stuck after the network error)"
+  step agent_no_network "stub stopped: a visible network error text, no spinner; stub restarted on port <same>, the next reply STUB-REPLY ${AG_SWITCHED} $asha4 arrived"
 
-  # agent_two_chats: the app has ONE agent conversation; 'Clear conversation' starts a new one (new session id, per-chat model saved under it).
+  # agent_two_chats: the app keeps one row per agent conversation; 'Clear conversation' empties this one and gives it a new session id (per-chat model saved under it; no blank row stays).
   # The new conversation gets stub-free-b; the stub log shows each conversation sent its own model; the first one is not reachable any more.
-  na="$(agent_log_count '^POST /v1/chat/completions model=stub-free-a status=200')"; nb="$(agent_log_count '^POST /v1/chat/completions model=stub-free-b status=200')"
+  na="$(agent_log_count "$(ag_chat_log "$AG_SWITCHED" 200)")"; nb="$(agent_log_count "$(ag_chat_log "$AG_PICKED" 200)")"
   media_sem_act "agent clear" "$(agent_clear_needle)" || fail agent_two_chats "Clear conversation button: $sem_why"
   wait_text agent-two-empty agent_two_chats "$(agent_empty_needle)" 20 || fail agent_two_chats "the new conversation is not empty after Clear conversation"
-  wait_text agent-two-chip agent_two_chats "$(chip_model_needle stub-free-a)" 20 || fail agent_two_chats "the new conversation lost the provider/model chip (stub-free-a expected until changed)"
-  agent_choose_model agent_two_chats two stub-free-b
-  wait_text agent-two-pick agent_two_chats "$(chip_model_needle stub-free-b)" 20 || fail agent_two_chats "chip does not show stub-free-b in the new conversation"
-  amsg5="agent-two-$run"; asha5="$(printf '%s' "$amsg5" | sha256sum | cut -c1-8)"
+  wait_text agent-two-chip agent_two_chats "$(chip_model_needle ${AG_SWITCHED})" "$AG_CHIP_WAIT" || fail agent_two_chats "the new conversation lost the provider/model chip (${AG_SWITCHED} expected until changed)"
+  agent_choose_model agent_two_chats two ${AG_PICKED}
+  wait_text agent-two-pick agent_two_chats "$(chip_model_needle ${AG_PICKED})" "$AG_CHIP_WAIT" || fail agent_two_chats "chip does not show ${AG_PICKED} in the new conversation"
+  amsg5="${AG_PFX_TWO}-$run"; asha5="$(printf '%s' "$amsg5" | sha256sum | cut -c1-8)"
   agent_send agent_two_chats "$amsg5"
-  wait_text agent-two-reply agent_two_chats "STUB-REPLY stub-free-b $asha5" 60 || fail agent_two_chats "no reply 'STUB-REPLY stub-free-b $asha5' in the new conversation"
-  [ "$(agent_log_count '^POST /v1/chat/completions model=stub-free-b status=200')" -gt "$nb" ] || fail agent_two_chats "the stub saw no new request for stub-free-b from the new conversation"
-  [ "$(agent_log_count '^POST /v1/chat/completions model=stub-free-a status=200')" = "$na" ] || fail agent_two_chats "the new conversation still sent stub-free-a requests after its model was set to stub-free-b"
+  wait_text agent-two-reply agent_two_chats "STUB-REPLY ${AG_PICKED} $asha5" "$AG_REPLY_WAIT" || fail agent_two_chats "no reply 'STUB-REPLY ${AG_PICKED} $asha5' in the new conversation"
+  [ "$(agent_log_count "$(ag_chat_log "$AG_PICKED" 200)")" -gt "$nb" ] || fail agent_two_chats "the stub saw no new request for ${AG_PICKED} from the new conversation"
+  [ "$(agent_log_count "$(ag_chat_log "$AG_SWITCHED" 200)")" = "$na" ] || fail agent_two_chats "the new conversation still sent ${AG_SWITCHED} requests after its model was set to ${AG_PICKED}"
   agent_fresh two agent_two_chats
   agent_open_chat agent_two_chats agent-two-reopen
-  wait_text agent-two-kept agent_two_chats "$(chip_model_needle stub-free-b) && STUB-REPLY stub-free-b $asha5" 20 || fail agent_two_chats "after reopening the chat the chip is not stub-free-b with its reply: the new conversation's own model/history was not kept"
-  step agent_two_chats "Clear conversation started a new agent conversation (the app has no second chat entry): it got stub-free-b, the stub log has the earlier conversation's requests on stub-free-a (unchanged, $na) and the new one's on stub-free-b; kept after reopening"
+  wait_text agent-two-kept agent_two_chats "$(chip_model_needle ${AG_PICKED}) && STUB-REPLY ${AG_PICKED} $asha5" 20 || fail agent_two_chats "after reopening the chat the chip is not ${AG_PICKED} with its reply: the new conversation's own model/history was not kept"
+  step agent_two_chats "Clear conversation started a new agent conversation (emptied, new session id, no blank row left behind): it got ${AG_PICKED}, the stub log has the earlier conversation's requests on ${AG_SWITCHED} (unchanged, $na) and the new one's on ${AG_PICKED}; kept after reopening"
 
   # agent_effort_restart: the picker offers 'Reasoning effort' for every provider incl. Custom (model_picker.dart onEffort). Set High, restart, it is kept,
   # and the next request carries reasoning_effort=high (stub detail log)
@@ -1440,17 +1553,17 @@ if [ "$agent_on" = 1 ]; then
   media_sem_act "agent effort select" "$(effort_select_needle)" || fail agent_effort_restart "effort menu: $sem_why"
   wait_text agent-effort-menu agent_effort_restart "$(effort_high_needle)" 10 || fail agent_effort_restart "effort menu has no High entry"
   media_sem_act "agent effort high" "$(effort_high_needle)" || fail agent_effort_restart "High effort entry: $sem_why"
-  media_sem_act "agent model option" "^$(re_escape stub-free-b)\$" || fail agent_effort_restart "closing the picker (model option stub-free-b): $sem_why"
+  media_sem_act "agent model option" "^$(re_escape ${AG_PICKED})\$" || fail agent_effort_restart "closing the picker (model option ${AG_PICKED}): $sem_why"
   agent_fresh effort agent_effort_restart
   agent_open_chat agent_effort_restart agent-effort-reopen
   media_sem_act "agent model chip" "$(chip_any_needle)" || fail agent_effort_restart "model chip after restart: $sem_why"
   wait_text agent-effort-kept agent_effort_restart "$(model_dialog_needle) && $(effort_high_needle)" 20 || fail agent_effort_restart "after restart the picker does not show effort High: the effort was not kept"
-  media_sem_act "agent model option" "^$(re_escape stub-free-b)\$" || fail agent_effort_restart "closing the picker after restart: $sem_why"
-  nh="$(grep -c -E '^model=stub-free-b effort=high status=200' "$out/agent-stub.detail" 2>/dev/null || true)"
-  amsg6="agent-effort-$run"; asha6="$(printf '%s' "$amsg6" | sha256sum | cut -c1-8)"
+  media_sem_act "agent model option" "^$(re_escape ${AG_PICKED})\$" || fail agent_effort_restart "closing the picker after restart: $sem_why"
+  nh="$(grep -c -E "$(ag_detail_high "$AG_PICKED")" "$out/agent-stub.detail" 2>/dev/null || true)"
+  amsg6="${AG_PFX_EFFORT}-$run"; asha6="$(printf '%s' "$amsg6" | sha256sum | cut -c1-8)"
   agent_send agent_effort_restart "$amsg6"
-  wait_text agent-effort-reply agent_effort_restart "STUB-REPLY stub-free-b $asha6" 60 || fail agent_effort_restart "no reply 'STUB-REPLY stub-free-b $asha6' after the restart"
-  [ "$(grep -c -E '^model=stub-free-b effort=high status=200' "$out/agent-stub.detail" 2>/dev/null || true)" -gt "$nh" ] || fail agent_effort_restart "the request after restart did not carry reasoning_effort=high (stub detail log)"
+  wait_text agent-effort-reply agent_effort_restart "STUB-REPLY ${AG_PICKED} $asha6" "$AG_REPLY_WAIT" || fail agent_effort_restart "no reply 'STUB-REPLY ${AG_PICKED} $asha6' after the restart"
+  [ "$(grep -c -E "$(ag_detail_high "$AG_PICKED")" "$out/agent-stub.detail" 2>/dev/null || true)" -gt "$nh" ] || fail agent_effort_restart "the request after restart did not carry reasoning_effort=high (stub detail log)"
   step agent_effort_restart "Reasoning effort High set in the Custom provider's picker is kept over an app restart, and the next request carries reasoning_effort=high"
 
   # agent_search: the chat list's search. DESIGNED BEHAVIOUR (chat_list.dart _chatListItems, test chat_list_agent_row_search_test.dart):
@@ -1460,7 +1573,7 @@ if [ "$agent_on" = 1 ]; then
   agent_fresh search agent_search
   aname="$(printf '%s\n' "$text" | grep -Eim1 "$(agent_entry_needle)" | sed 's/[[:space:]]*$//')"
   [ -n "$aname" ] || fail agent_search "the agent entry's visible name is not in the chat list"
-  media_sem_act "search field" "$(search_needle)" || fail agent_search "room search field: $sem_why"
+  search_field_act || fail agent_search "room search field: $sem_why"
   sleep 1; wl_input key ctrl+a; printf '%s' "$aname" | wl_input type; sleep 2
   wait_text agent-search-typed agent_search "(match|соответству).*$(re_escape "$aname")" 20 || fail agent_search "the search summary for '$aname' is not shown: the search was not applied"
   printf '%s' "$text" | grep -Eq "$(agent_entry_needle)" && fail agent_search "the agent row is still listed while searching for '$aname' (the app hides it by design)"
@@ -1499,8 +1612,8 @@ agent_free_steps() {
     media_sem_act "agent model chip" "$(chip_any_needle)" || fail "$st" "model chip: $sem_why"
     wait_text "agent-f-$prov-picker" "$st" "$(model_dialog_needle)" 20 || fail "$st" "model picker not shown"
     if ! printf '%s' "$text" | grep -Eqi "^$(re_escape "$title")( |$)"; then
-      media_sem_act "agent provider select" "^custom \\(openai-compatible\\)( \\((no key|нет ключа)\\))?\$" || fail "$st" "provider menu: $sem_why"
-      media_sem_act "agent provider option" "^$(re_escape "$title")( \\((no key|нет ключа)\\))?\$" || fail "$st" "provider option $title: $sem_why"
+      media_sem_act "agent provider select" "^custom \\(openai-compatible\\)( \\($(l10n_re agentProviderNoKey)\\))?\$" || fail "$st" "provider menu: $sem_why"
+      media_sem_act "agent provider option" "^$(re_escape "$title")( \\($(l10n_re agentProviderNoKey)\\))?\$" || fail "$st" "provider option $title: $sem_why"
     fi
     agent_choose_model "$st" "f-$prov" "$model"
     agent_send "$st" "Reply with exactly this token and nothing else: $tok"
@@ -1512,7 +1625,7 @@ agent_free_steps() {
       sleep 3
     done
     [ "$n" -ge 2 ] || fail "$st" "no reply carrying $tok within the wait (token in $n tree lines, need the message and the reply)"
-    printf '%s' "$text" | grep -Eq "(the api key was rejected|network error|the service returned an error|the agent returned an empty reply|ключ api отклонён)" && fail "$st" "an agent error text is shown instead of a reply"
+    printf '%s' "$text" | grep -Eq "$(l10n_re --first-sentence agentErrorBadKey agentErrorNetwork agentErrorEmpty)|$(l10n_re agentErrorHttp)" && fail "$st" "an agent error text is shown instead of a reply"
     step "$st" "model $model of $prov answered with the requested token; key came from the keys file by name (never logged)"
   done 3< <(python3 -I -c '
 import json, sys
@@ -1524,7 +1637,7 @@ agent_free_steps
 # agent_return: back in the room chat, as the outage steps below expect
 if [ "$agent_on" = 1 ]; then
   agent_fresh return agent_return
-  media_sem_act "search field" "$(search_needle)" || fail agent_return "room search field: $sem_why"
+  search_field_act || fail agent_return "room search field: $sem_why"
   sleep 1; wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
   wait_text agent-return-search agent_return "$room_re" || fail agent_return "room $room not in the list after the agent steps"
   for i in 1 2 3; do
@@ -1563,7 +1676,7 @@ while :; do
   sem_has "$offline_re"; off=$?
   [ "$off" = 2 ] && fail net_up "$sem_why"
   if [ "$off" = 1 ]; then
-    sem_has "синхронизировано|сообщение"; src=$?
+    sem_has "$(l10n_re chatListSyncedStatusAt chatInputMessageHint)"; src=$?
     [ "$src" = 2 ] && fail net_up "$sem_why"
     [ "$src" = 0 ] && break
   fi
@@ -1573,14 +1686,14 @@ done
 be="$(peer enc "$tokB" "$rid")" || fail net_up "side B's session survived the server restart (a restart without a fixed token secret ends every session): $be"
 step net_up "server back; app no longer shows the no-network state; B's session survived the restart"
 sleep "${WL_UP_SETTLE:-0}"   # seconds the app is given after it reports itself synchronized
-mr="after-outage-a-$run"
+mr="$EXP_TEXT_NET_PHONE_TEXT"
 send_a "$mr" send_after
 shot 13-send-after send_after
-fw="$(peer wait "$tokB" "$rid" "$mr" 60 "bc_lin_$ua")" || fail send_after "B received A's message sent after the outage: $fw"
+fw="$(peer wait "$tokB" "$rid" "$mr" "$EXP_WAIT_NET_PHONE_AFTER_PEER_WAIT" "bc_lin_$ua")" || fail send_after "B received A's message sent after the outage: $fw"
 step send_after "B read A's message after the outage ($fw)"
-mn="after-outage-b-$run"
+mn="$EXP_TEXT_NET_PEER_TEXT"
 peer send "$tokB" "$rid" "$mn" >>"$log" 2>&1 || fail recv_after "side B sent a message after the outage"
-wait_text 14-recv-after recv_after "$mn" 60 bubbles || fail recv_after "B's message after the outage shown in A's chat"
+wait_text 14-recv-after recv_after "$mn" "$EXP_WAIT_NET_PEER_AFTER_WAIT" bubbles || fail recv_after "B's message after the outage shown in A's chat"
 step recv_after "A's chat shows B's message sent after the outage"
 
 # ---- media (on unless WL_MEDIA=0): receive direction, then send direction ----
@@ -1599,4 +1712,5 @@ for p in $(lo_pids "$lo_end"); do case " $base_pids " in *" $p "*) ;; *) new="$n
 steps_row "$table" leftover_end OK "" "no new leftover; $lo_end"
 done_flag=1
 verdict_printed=1
+wl_total_line "$table" "$repo" | tee -a "$log"
 printf 'SCENARIO: OK steps=%s table=%s\n' "$steps" "$table"

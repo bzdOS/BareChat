@@ -17,14 +17,14 @@ export RACEFIX_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9'
 suffix="$(date +%s | tail -c 7)$$"
 hand="$(mktemp)"
 blog="$(mktemp)"
-cargo build --examples >"$blog" 2>&1 || { cat "$blog" >&2; rm -f "$blog"; echo "cargo build failed" >&2; exit 1; }
-echo "[probe] recompiled crates:"; grep -E '^ *(Compiling|Finished)' "$blog" || echo "  (none: examples were up to date)"
+cargo build --bin bc_console >"$blog" 2>&1 || { cat "$blog" >&2; rm -f "$blog"; echo "cargo build failed" >&2; exit 1; }
+echo "[probe] recompiled crates:"; grep -E '^ *(Compiling|Finished)' "$blog" || echo "  (none: bc_console was up to date)"
 rm -f "$blog"
-bin="${CARGO_TARGET_DIR:-target}/debug/examples"
-"$bin/racefix_reaction_alice" "$suffix" "$hand" &
+bin="${CARGO_TARGET_DIR:-target}/debug/bc_console"
+"$bin" racefix reaction alice "$suffix" "$hand" &
 apid=$!
 rc=0
-"$bin/racefix_reaction_bob" "$suffix" "$hand" || rc=$?
+"$bin" racefix reaction bob "$suffix" "$hand" || rc=$?
 wait "$apid" || { echo "alice process failed" >&2; rc=1; }
 rm -f "$hand"
 exit "$rc"

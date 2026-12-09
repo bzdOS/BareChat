@@ -17,6 +17,7 @@ CHECKS=(
   check_requirements_index.py
   test_gen_schema.py test_check_schema_xsd.py test_gen_scenario.py
   check_no_double_free.py test_check_no_double_free.py check_arb_duplicates.py
+  ../tool/check_selectors.py ../tool/test_check_selectors.py
 )
 # Red on base but not yet fixed go here (informational unless STRICT=1). Empty since fb3.
 KNOWN_RED=()

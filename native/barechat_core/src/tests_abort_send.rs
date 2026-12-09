@@ -19,6 +19,24 @@ mod abort_pending_send_tests {
 
     type Puts = Arc<std::sync::Mutex<Vec<String>>>;
 
+    /// Run-time controls of the mock: while `hold` is set a `PUT /send` is
+    /// recorded but its answer is withheld until `release` fires, then it is
+    /// answered with `send_status`. Redaction PUTs are recorded in `redacts`.
+    struct Ctl {
+        hold: std::sync::atomic::AtomicBool,
+        release: tokio::sync::Notify,
+        send_status: std::sync::atomic::AtomicU16,
+        redacts: std::sync::Mutex<Vec<String>>,
+    }
+    fn ctl() -> Arc<Ctl> {
+        Arc::new(Ctl {
+            hold: std::sync::atomic::AtomicBool::new(false),
+            release: tokio::sync::Notify::new(),
+            send_status: std::sync::atomic::AtomicU16::new(200),
+            redacts: std::sync::Mutex::new(Vec::new()),
+        })
+    }
+
     fn sync_body() -> String {
         serde_json::json!({
             "next_batch": "s_abort_1",
@@ -40,10 +58,11 @@ mod abort_pending_send_tests {
     /// Minimal homeserver: `/sync` answers one joined room, `PUT .../send/...`
     /// is recorded (path) and confirmed, absent state/account data is 404,
     /// everything else an empty object.
-    async fn serve(listener: TcpListener, puts: Puts) {
+    async fn serve(listener: TcpListener, puts: Puts, ctl: Arc<Ctl>) {
         loop {
             let Ok((mut socket, _)) = listener.accept().await else { return };
             let puts = puts.clone();
+            let ctl = ctl.clone();
             tokio::spawn(async move {
                 let mut buf = vec![0u8; 8192];
                 let mut pending = String::new();
@@ -74,7 +93,23 @@ mod abort_pending_send_tests {
                         sync_body()
                     } else if method == "PUT" && path.contains("/send/") {
                         puts.lock().unwrap().push(path.clone());
-                        "{\"event_id\":\"$confirmed:localhost\"}".to_string()
+                        if ctl.hold.load(std::sync::atomic::Ordering::SeqCst) {
+                            ctl.release.notified().await;
+                        }
+                        let st = ctl.send_status.load(std::sync::atomic::Ordering::SeqCst);
+                        if st == 0 {
+                            // The request arrived; the answer never does.
+                            return;
+                        }
+                        if st == 200 {
+                            "{\"event_id\":\"$confirmed:localhost\"}".to_string()
+                        } else {
+                            status = "500 Internal Server Error";
+                            "{\"errcode\":\"M_UNKNOWN\",\"error\":\"boom\"}".to_string()
+                        }
+                    } else if method == "PUT" && path.contains("/redact/") {
+                        ctl.redacts.lock().unwrap().push(path.clone());
+                        "{\"event_id\":\"$redaction:localhost\"}".to_string()
                     } else if (path.contains("/state/") || path.contains("/account_data/")) && method == "GET" {
                         status = "404 Not Found";
                         "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"not found\"}".to_string()
@@ -106,10 +141,16 @@ mod abort_pending_send_tests {
     /// Real client (via `barechat_init`, saved session) that has synced the
     /// mock's room. Returns (handle address, store dir, server task, PUT log).
     async fn setup(tag: &str) -> (usize, String, tokio::task::JoinHandle<()>, Puts) {
+        let (a, b, c, d, _) = setup_ctl(tag).await;
+        (a, b, c, d)
+    }
+
+    async fn setup_ctl(tag: &str) -> (usize, String, tokio::task::JoinHandle<()>, Puts, Arc<Ctl>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let hs_url = format!("http://{}", listener.local_addr().unwrap());
         let puts: Puts = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let server = tokio::spawn(serve(listener, puts.clone()));
+        let ctl = ctl();
+        let server = tokio::spawn(serve(listener, puts.clone(), ctl.clone()));
         let store = std::env::temp_dir()
             .join(format!("bc_abort_{tag}_{}", std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
@@ -136,7 +177,7 @@ mod abort_pending_send_tests {
                 c.sync_once(SyncSettings::default().timeout(Duration::from_secs(1))).await.expect("sync");
             });
         }).await.unwrap();
-        (addr, store, server, puts)
+        (addr, store, server, puts, ctl)
     }
 
     async fn teardown(addr: usize, store: String, server: tokio::task::JoinHandle<()>) {
@@ -239,6 +280,169 @@ mod abort_pending_send_tests {
         }).await.unwrap();
         assert_eq!(out, AbortOutcome::NotFound);
         assert!(puts.lock().unwrap().is_empty());
+        teardown(addr, store, server).await;
+    }
+
+    /// Sets up an in-flight send: the PUT /send has reached the mock and its
+    /// answer is held. Returns once the mock has the request.
+    async fn send_in_flight(c: &Client, db: &str, txn: &str, puts: &Puts, ctl: &Ctl) -> Room {
+        ctl.hold.store(true, std::sync::atomic::Ordering::SeqCst);
+        let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+        let queue = room.send_queue();
+        queue.set_enabled(true);
+        outbox_insert(db, ROOM, r#"{"body":"delete-me","msgtype":"m.text"}"#, Some(txn)).expect("outbox row");
+        let t: ruma_common::OwnedTransactionId = txn.to_string().into();
+        queue.send_raw_with_txn(text_content("delete-me"), "m.room.message".into(), Some(t)).await.expect("queued");
+        for _ in 0..100 {
+            if !puts.lock().unwrap().is_empty() { break; }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(puts.lock().unwrap().len(), 1, "precondition: the PUT is in flight");
+        room
+    }
+
+    /// Polls up to 5 s for `f` to hold.
+    async fn within_5s(mut f: impl FnMut() -> bool) -> bool {
+        for _ in 0..100 {
+            if f() { return true; }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        f()
+    }
+
+    /// (e) The user deletes a message whose PUT /send is in flight and the
+    /// server then confirms it: whatever outcome word the core reports must be
+    /// true. `aborted` means the event gets redacted on the server, nothing is
+    /// left in the pending list and the outbox row is gone.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn abort_of_in_flight_send_ends_redacted_and_not_pending() {
+        init_logging();
+        let (addr, store, server, puts, ctl) = setup_ctl("e").await;
+        let st = store.clone();
+        let ctl2 = ctl.clone();
+        let (out, redacted, pending, rows) = tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                let room = send_in_flight(&c, &st, "txn-abort-e", &puts, &ctl2).await;
+                let rid = RoomId::parse(ROOM).unwrap();
+                let out = abort_pending_send_and_forget(&c, Some(&st), &rid, "txn-abort-e").await.expect("abort");
+                ctl2.release.notify_waiters();
+                ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
+                let c2 = ctl2.clone();
+                let redacted = within_5s(|| !c2.redacts.lock().unwrap().is_empty()).await;
+                let mut pending = Vec::new();
+                for _ in 0..40 {
+                    pending = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
+                    if pending.is_empty() { break; }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                (out, redacted, pending, outbox_count(&st).unwrap())
+            })
+        }).await.unwrap();
+        let reds = ctl.redacts.lock().unwrap().clone();
+        eprintln!("ABORT_E outcome={out:?} redacts={reds:?} pending={pending:?} rows={rows}");
+        // The request was on the wire: the core must not claim a clean abort.
+        assert_eq!(out, AbortOutcome::InFlight, "an in-flight send cannot be reported as aborted");
+        assert_eq!(out.as_str(), "already_sent");
+        assert!(redacted, "no redaction PUT reached the server after the send was confirmed");
+        assert!(reds[0].contains("$confirmed"), "redaction targets the wrong event: {reds:?}");
+        assert!(pending.is_empty(), "transaction still pending after abort+send: {pending:?}");
+        assert_eq!(rows, 0, "outbox row survived");
+        teardown(addr, store, server).await;
+    }
+
+    /// (f) Same, but the held PUT fails (500) after the abort: nothing was
+    /// sent so nothing is redacted, and nothing stays pending.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn abort_of_in_flight_send_that_then_fails_leaves_nothing_pending() {
+        init_logging();
+        let (addr, store, server, puts, ctl) = setup_ctl("f").await;
+        let st = store.clone();
+        let ctl2 = ctl.clone();
+        let (out, pending, rows) = tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                let room = send_in_flight(&c, &st, "txn-abort-f", &puts, &ctl2).await;
+                let rid = RoomId::parse(ROOM).unwrap();
+                let out = abort_pending_send_and_forget(&c, Some(&st), &rid, "txn-abort-f").await.expect("abort");
+                ctl2.send_status.store(500, std::sync::atomic::Ordering::SeqCst);
+                ctl2.release.notify_waiters();
+                ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
+                let mut pending = Vec::new();
+                for _ in 0..60 {
+                    pending = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
+                    if pending.is_empty() { break; }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                (out, pending, outbox_count(&st).unwrap())
+            })
+        }).await.unwrap();
+        eprintln!("ABORT_F outcome={out:?} pending={pending:?} rows={rows} ");
+        assert!(pending.is_empty(), "failed in-flight send still pending after abort: {pending:?}");
+        assert_eq!(rows, 0, "outbox row survived");
+        assert!(ctl.redacts.lock().unwrap().is_empty(), "redaction for an event that was never created");
+        teardown(addr, store, server).await;
+    }
+
+    /// (g) The held PUT reaches the server but its answer is lost (the
+    /// connection drops) after the abort. The server may have stored the
+    /// event, so the core must not claim a clean abort it cannot back, and the
+    /// echo must not stay listed as pending.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn abort_of_in_flight_send_whose_answer_is_lost_is_not_pending() {
+        init_logging();
+        let (addr, store, server, puts, ctl) = setup_ctl("g").await;
+        let st = store.clone();
+        let ctl2 = ctl.clone();
+        let (out, pending, rows) = tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                let room = send_in_flight(&c, &st, "txn-abort-g", &puts, &ctl2).await;
+                let rid = RoomId::parse(ROOM).unwrap();
+                let out = abort_pending_send_and_forget(&c, Some(&st), &rid, "txn-abort-g").await.expect("abort");
+                ctl2.send_status.store(0, std::sync::atomic::Ordering::SeqCst);
+                ctl2.release.notify_waiters();
+                ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
+                let mut pending = Vec::new();
+                for _ in 0..60 {
+                    pending = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
+                    if pending.is_empty() { break; }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                (out, pending, outbox_count(&st).unwrap())
+            })
+        }).await.unwrap();
+        eprintln!("ABORT_G outcome={out:?} pending={pending:?} rows={rows} redacts={:?}", ctl.redacts.lock().unwrap());
+        assert!(pending.is_empty(), "in-flight send with a lost answer still pending after abort: {pending:?}");
+        assert_eq!(rows, 0, "outbox row survived");
+        teardown(addr, store, server).await;
+    }
+
+    /// (h) Right after the abort of an in-flight send, before the server has
+    /// answered, the core must no longer list the transaction as a pending
+    /// send: the user deleted it, a bubble built from this list would be a
+    /// second copy of the message that was just taken back.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn aborted_in_flight_send_is_not_listed_as_pending_while_the_put_is_held() {
+        init_logging();
+        let (addr, store, server, puts, ctl) = setup_ctl("h").await;
+        let st = store.clone();
+        let ctl2 = ctl.clone();
+        let (out, listed) = tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                let room = send_in_flight(&c, &st, "txn-abort-h", &puts, &ctl2).await;
+                let rid = RoomId::parse(ROOM).unwrap();
+                let out = abort_pending_send_and_forget(&c, Some(&st), &rid, "txn-abort-h").await.expect("abort");
+                let listed = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
+                ctl2.release.notify_waiters();
+                ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
+                (out, listed)
+            })
+        }).await.unwrap();
+        eprintln!("ABORT_H outcome={out:?} listed={listed:?}");
+        assert!(listed.iter().all(|e| e["transaction_id"] != "txn-abort-h"),
+            "aborted send still listed as pending while in flight: {listed:?}");
         teardown(addr, store, server).await;
     }
 

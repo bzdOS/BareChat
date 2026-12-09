@@ -12,6 +12,7 @@
 ///   data    → show the child widget
 /// END_MODULE_LOADING_WRAPPER
 
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 
 /// purpose: Wraps a data widget with loading/error/empty states.
@@ -74,7 +75,7 @@ class LoadingWrapper<T extends StatefulWidget> extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton.tonal(
                   onPressed: onRetry,
-                  child: const Text('Retry'),
+                  child: Text((maybeL10n(context)?.retry ?? 'Retry')),
                 ),
               ],
             ],
@@ -96,7 +97,7 @@ class LoadingWrapper<T extends StatefulWidget> extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Nothing here',
+                  (maybeL10n(context)?.nothingHereLabel ?? 'Nothing here'),
                   style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ],

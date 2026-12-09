@@ -625,6 +625,12 @@ class BCEvent {
   /// of a sync delta; false when the core did not report it.
   final bool highlight;
 
+  /// True when the core says this wedged own send (a `queued-<txn>` bubble of
+  /// a pending-sends entry with `can_retry`) can be sent again through
+  /// `retryPendingSend`. The core decides; nothing derives it from the
+  /// message type or the wedge reason. False for every other event.
+  final bool canRetry;
+
   BCEvent(
     this.id, {
     this.senderId,
@@ -640,6 +646,7 @@ class BCEvent {
     this.utdReason,
     this.highlight = false,
     this.transactionId,
+    this.canRetry = false,
   });
 
   /// True for an event that is never a visible message in a preview: a
@@ -691,6 +698,7 @@ class BCEvent {
     utdReason: utdReason,
     highlight: highlight,
     transactionId: transactionId,
+    canRetry: canRetry,
   );
 
   /// Image caption extracted from content (#2438, #2305)

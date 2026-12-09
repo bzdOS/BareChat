@@ -26,6 +26,7 @@
 import importlib.util
 import os
 import re
+import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -425,25 +426,20 @@ def login_boxes(nodes, names=("server", "user", "password")):
     return found, missing
 
 
-ARB_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), "lib", "l10n")
-ARB_LOCALES = ("en", "ru")
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scenario"))
+import l10n_core  # noqa: E402  (the one arb reader of the three harnesses)
+
+ARB_DIR = l10n_core.ARB_DIR
+ARB_LOCALES = l10n_core.NAME_LOCALES
 
 
 def arb_names(key):
     """Lower-case accessible names of one l10n key in every locale the stand
     can run in (lib/l10n/intl_<locale>.arb). A placeholder string is cut at
     its first "{": what the app builds is "<prefix><argument>", so the prefix
-    is what is matched (chatViewReactWithLabel "React with {emoji}")."""
-    import json
-    out = []
-    for loc in ARB_LOCALES:
-        with open(os.path.join(ARB_DIR, f"intl_{loc}.arb"),
-                  encoding="utf-8") as fh:
-            text = json.load(fh)[key]
-        name = text.split("{", 1)[0].strip().lower()
-        if name and name not in out:
-            out.append(name)
-    return out
+    is what is matched (chatViewReactWithLabel "React with {emoji}").
+    Read by tool/scenario/l10n_core.py (shared with Android and Linux)."""
+    return l10n_core.names(key, ARB_LOCALES)
 
 
 def semantics_id(group, key):
@@ -476,6 +472,29 @@ def viewport_bounds(nodes, list_id=None):
     return out
 
 
+WINDOW_TYPES = ("ControlType.Pane", "ControlType.Window")
+
+
+# Guest screen work area, used when the read has no Pane/Window top (real MSAA
+# reads: types=ControlType.Group/Button/Text only). Source: the guest frame
+# agent-setup-app-settings of run 520e2f05: a 1280x720 screen whose taskbar
+# occupies y 672..720.
+SCREEN_WORK_AREA = ("screen work area", (0, 0, 1280, 672))
+
+
+def window_bounds(nodes):
+    """[(label, box)] of the area a click must lie in: the largest visible
+    node of the read when it is a Pane or a Window ("window from the read"),
+    else the guest screen work area (a read without such a container, as the
+    MSAA tree, names no window, but a point on the taskbar is still wrong)."""
+    vis = [n for n in nodes if visible(n)]
+    if vis:
+        top = max(vis, key=area)
+        if top["type"] in WINDOW_TYPES:
+            return [("window from the read", top["box"])]
+    return [SCREEN_WORK_AREA]
+
+
 def outside_bounds(pt, bounds):
     """(label, box) of the first area `pt` (x, y) is NOT inside, else None."""
     for label, b in bounds:
@@ -492,6 +511,15 @@ def centre(box):
     return round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2)
 
 
+def node_point(node):
+    """The ONE node-to-screen-point function of the Windows harness: the
+    centre of the node's UIA rect, in the same screen coordinates the node
+    was read in. Every click of a UIA node takes its point from here (through
+    Scenario.click_in_window / uia_point_in_window, or directly for a node
+    already picked)."""
+    return centre(node["box"])
+
+
 # Under the MSAA-to-UIA proxy (Flutter Windows without FLUTTER_ENGINE_USE_UIA)
 # AutomationId is EMPTY: Semantics.identifier reaches UIA_AutomationIdPropertyId
 # only through the native UIA provider (ax_platform_node_win.cc:2174
@@ -502,90 +530,7 @@ def centre(box):
 # A widget with NO label is not in it and is found by id alone:
 #   chat.message-bubble (message_bubble.dart:2936, a bare container),
 #   chatlist.room-row is matched by the room's name in room_row.
-NAME_SPECS = {
-    ("chat", "menu-room-settings"): (
-        ("roomSettingsTitle",), "exact", False, False,
-        "chat_view.dart room options entry: label roomSettingsTitle, tooltip "
-        "chatViewConfigureRoomTooltip as a separate field (name_forms splits)"),
-    ("chat", "chat-header-room-name"): (
-        ("chatViewRoomSettingsLabel",), "prefix", False, False,
-        "chat_view.dart:6659 header Semantics(button) label "
-        "chatViewRoomSettingsLabel(name) = 'Room settings: {name}' / "
-        "'Настройки комнаты: {name}'; arb_names cuts at '{', so the prefix "
-        "keeps the colon and the popup item roomSettingsTitle (no colon) "
-        "never matches"),
-    ("login", "homeserver"): (("loginHomeserverFieldLabel",), "prefix", True,
-                              False, "login.dart:1776 labelText"),
-    ("login", "username"): (("loginUsernameFieldLabel",), "prefix", True,
-                            False, "login.dart:1893 labelText"),
-    ("login", "password"): (("password",), "prefix", True, False,
-                            "login.dart:1930 labelText l10n.password; the "
-                            "value is hidden (utils.dart:990)"),
-    ("chat", "chat-composer-field"): (
-        ("chatInputMessageHint", "chatInputAddCaptionHint"), "prefix", True,
-        False, "chat_input.dart:1071-1075 hintText (name kept by the "
-        "REQ-PLAT-058 Semantics label)"),
-    ("chatlist", "popup-room-options"): (
-        ("more",), "exact", False, True,
-        "chat_list.dart:2585-2600 icon Semantics label l10n.more"),
-    ("chatlist", "menu-new-group"): (
-        ("chatListNewGroupMenuItem",), "prefix", False, True,
-        "chat_list.dart:2652-2657 ListTile title"),
-    ("chatlist", "menu-logout"): (
-        ("logout",), "exact", False, True,
-        "chat_list.dart:2725-2730 ListTile title l10n.logout"),
-    ("room-settings", "enable-encryption"): (
-        ("enableEncryption",), "prefix", False, True,
-        "room_settings.dart:1834-1839 OutlinedButton label (a tooltip text "
-        "may follow the name, hence prefix)"),
-    ("dialog", "confirm"): (
-        ("logout", "roomSettingsEnable"), "exact", False, True,
-        "utils.dart:1533-1541 FilledButton Text(confirmLabel): logout "
-        "(chat_list.dart:1969) and enable encryption "
-        "(room_settings.dart:669-673)"),
-    ("room-settings", "back"): (
-        ("back",), "exact", False, True,
-        "room_settings.dart:929-938 label and tooltip l10n.back"),
-    ("app-settings", "back"): (
-        ("back",), "exact", False, True,
-        "app_settings_page.dart:67-77 label and tooltip l10n.back"),
-    ("chat", "chat-composer-attach-file"): (
-        ("chatInputAttachFileTooltip",), "exact", False, True,
-        "chat_input.dart:900-912 IconButton Semantics(button) label and "
-        "tooltip l10n.chatInputAttachFileTooltip"),
-    ("chat", "cancel-upload"): (
-        ("chatViewCancelUpload",), "exact", False, True,
-        "message_bubble.dart:2802-2818 pending-bubble X control: "
-        "withSemanticsIdAndTooltip(ChatIds.cancelUpload, "
-        "l10n.chatViewCancelUpload) 'Cancel upload' / «Отменить отправку»; "
-        "the MSAA walk carries no AutomationId, so without this entry the "
-        "lookup can never find it"),
-    ("chat", "attach-sheet-files"): (
-        ("files",), "exact", False, True,
-        "media_sheet.dart:103-112 ListTile title l10n.files"),
-    ("chat", "recent-files-browse"): (
-        ("literal:Browse files\u2026",), "prefix", False, True,
-        "recent_files_picker.dart:108-116 TextButton.icon label: a hardcoded "
-        "English literal 'Browse files\u2026', NOT localized (no l10n key, "
-        "so no ru name exists)"),
-    ("chat", "chat-composer-emoji-stickers"): (
-        ("chatInputEmojiStickersTooltip",), "exact", False, True,
-        "chat_input.dart:822-830 Semantics(button) label and tooltip "
-        "chatInputEmojiStickersTooltip"),
-    ("chat", "chat-composer-sticker-entry"): (
-        ("chatInputStickersTooltip",), "exact", False, False,
-        "chat_input.dart:881-891 popup entry Text chatInputStickersTooltip "
-        "('Stickers'); exact, so 'Emoji and stickers' never matches"),
-    ("chat", "chat-send-button"): (
-        ("send",), "exact", False, True,
-        "chat_input.dart:597-602 Semantics(button) label l10n.send with the "
-        "attachment staged (tooltip send or chatInputScheduleSendTooltip, a "
-        "separate name part); exact, so 'Send later' alone never matches"),
-    ("sticker-manager", "import-photos"): (
-        ("importPhotosTooltip",), "exact", False, True,
-        "sticker_manager.dart:626-632 Semantics(button) label and tooltip "
-        "importPhotosTooltip"),
-}
+NAME_SPECS = l10n_core.NAME_SPECS   # data: tool/scenario/name_specs.json
 
 
 def _ids_module():
@@ -668,6 +613,53 @@ def unique_node_by_id(nodes, automation_id):
                   f"{len(by_name)} hits")
 
 
+def nodes_with_id(nodes, automation_id):
+    """-> the visible nodes of the widget with that id, in tree order: those that carry the AutomationId, else
+    (MSAA: no AutomationId at all) those its NAME_SPECS accessible name finds, else []. For a widget that
+    repeats (replies, conversation rows) or whose text is then compared by the caller; unique_node_by_id is
+    the one-node form."""
+    hit = [n for n in nodes if n["id"] == automation_id and visible(n)]
+    if hit:
+        return hit
+    spec = name_spec_for_id(automation_id)
+    if spec is None:
+        return []
+    names = spec_names(spec)
+    if spec[1] == "dynamic":
+        return [n for n in nodes if visible(n) and n["name"]]
+    by_name = [n for n in nodes if visible(n) and (not spec[2] or "Edit" in n["type"]) and any(
+        low == w if spec[1] == "exact" else low.startswith(w) for low in name_forms(n["name"]) for w in names)]
+    if spec[3]:
+        by_name = [n for n in by_name if "Button" in n["type"]] or by_name
+    return by_name
+
+
+def provider_row(nodes, rx):
+    """-> (node, None) of the provider ROW on the agent settings page whose
+    title matches the regex rx (lower-case name forms), else (None, why).
+    The default-provider dropdown shows the selected provider under the SAME
+    title (after a saved key: Custom), so a name alone names two nodes and the
+    smaller one is the dropdown. The row is told from it by the widget id when
+    the tree carries ids (agent-settings.agent-provider-row; the dropdown is
+    agent-settings.agent-provider-select and is never taken), and under MSAA
+    (no AutomationId) by the page's own order: the provider rows come before
+    the dropdown in the accessibility tree, so of several same-titled nodes the
+    FIRST is the row. A node carrying the dropdown's id is never a row. The
+    why names the counts only."""
+    ids = _ids_module().SEMANTICS_IDS["agent-settings"]
+    row_id, select_id = ids["agent-provider-row"], ids["agent-provider-select"]
+    named = [n for n in nodes if visible(n) and n["id"] != select_id
+             and any(re.search(rx, f) for f in name_forms(n["name"]))]
+    by_id_hits = [n for n in named if n["id"] == row_id]
+    if len(by_id_hits) == 1:
+        return by_id_hits[0], None
+    if len(by_id_hits) > 1:
+        return None, f"provider row {row_id}: {len(by_id_hits)} hits for /{rx}/"
+    if not named:
+        return None, f"no provider row named /{rx}/ ({len(nodes)} nodes read)"
+    return named[0], None
+
+
 def nodes_by_name(nodes, names, mode="exact", edit=False, skip_ids=()):
     """Visible nodes whose accessible name matches one of `names` (lower
     case) case-insensitively: mode "exact" (whole name) or "prefix"; edit
@@ -736,13 +728,26 @@ def visible_names(nodes, limit=40, width=40):
     return " | ".join(out) if out else "(none)"
 
 
-def smallest_by_name(nodes, names, label, **kw):
+MIN_TARGET_SIDE = 16   # px: no control is thinner (Material taps are 48 dp)
+
+
+def smallest_by_name(nodes, names, label, control=False, **kw):
     """-> (node, None) of the smallest matching node (a container around the
-    text is bigger than the text itself), else (None, "<label>:0 hits")."""
+    text is bigger than the text itself), else (None, "<label>:0 hits").
+    control=True: the node is to be CLICKED, not read. Flutter names one
+    control on several nodes (the Semantics button, its tooltip, wrappers) and
+    the smallest box can be a sliver whose centre lies outside the control, so
+    the order is: Button nodes before other types, nodes with both sides >=
+    MIN_TARGET_SIDE before slivers, then the smallest."""
     hit = nodes_by_name(nodes, names, **kw)
     if not hit:
         return None, (f"{label}:0 hits; wanted /{'|'.join(names)}/; named "
                       f"nodes seen: [{visible_names(nodes)}]")
+    if control:
+        hit = [n for n in hit if "Button" in n["type"]] or hit
+        hit = [n for n in hit if min(n["box"][2] - n["box"][0],
+                                     n["box"][3] - n["box"][1])
+               >= MIN_TARGET_SIDE] or hit
     return min(hit, key=area), None
 
 
@@ -871,6 +876,28 @@ def hover_emojis(nodes, y):
         if out and abs(centre(out[-1]["box"])[0] - c[0]) <= 6:
             continue
         out.append(n)
+    return out
+
+
+def overlapping(nodes, box):
+    """[(name, type, box)] of visible named nodes whose box intersects `box`.
+    A node that fully contains `box` and is more than 20 times its area
+    (window, containers) is skipped: it is the background, not an overlay."""
+    def size(b):
+        return max(0, b[2] - b[0]) * max(0, b[3] - b[1])
+    out = []
+    for n in nodes:
+        if not n.get("name") or not visible(n):
+            continue
+        b = n["box"]
+        if b[0] >= box[2] or b[2] <= box[0] or b[1] >= box[3] \
+                or b[3] <= box[1]:
+            continue
+        contains = (b[0] <= box[0] and b[1] <= box[1]
+                    and b[2] >= box[2] and b[3] >= box[3])
+        if contains and size(b) > 20 * size(box):
+            continue
+        out.append((n["name"], n.get("type"), tuple(b)))
     return out
 
 
@@ -1120,7 +1147,9 @@ def read_tree(ps, log=None):
             log(line)
 
     def once():
+        t0 = time.monotonic()
         rc, text = ps(script())
+        ms = int((time.monotonic() - t0) * 1000)   # the guest round trip of this read
         stray = stray_lines(text)
         if rc != 0:
             say(f"UIA read: rc={rc} output={stray!r}")
@@ -1131,7 +1160,7 @@ def read_tree(ps, log=None):
         for ln in text.splitlines():      # where the MSAA walk stops (no names)
             if ln.startswith("MSAADIAG "):
                 say(ln.rstrip("\r")[:200])
-        say(LAST_STATS + f" rc={rc}"
+        say(LAST_STATS + f" rc={rc} ms={ms}"
             + (f" output={stray!r}" if stray else ""))
         return nodes, wins
 
@@ -1232,7 +1261,7 @@ def back_button(nodes):
         if n is not None:
             return n, None
     n, why = smallest_by_name(nodes, arb_names("chatViewShortcutBackToRooms"),
-                              "back control")
+                              "back control", control=True)
     if n is not None:
         return n, None
     flutter = [x for x in nodes if x.get("msaa")]

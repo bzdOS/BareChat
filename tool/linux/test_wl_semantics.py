@@ -846,5 +846,155 @@ class SetTextTest(unittest.TestCase):
         self.assertEqual(rc, 64)
 
 
+class IdFakeAcc(FakeAcc):
+    """FakeAcc with an accessible id: ident is a string, an Exception to raise, or None for 'answers None'."""
+    def __init__(self, name, ident, role="push button", kids=(), actions=None):
+        super().__init__(name, 0, role, kids)
+        self.ident = ident
+
+    def get_accessible_id(self):
+        if isinstance(self.ident, Exception):
+            raise self.ident
+        return self.ident
+
+
+class AccessibleIdTests(unittest.TestCase):
+    def read(self, acc):
+        return s.collect(atspi=FakeAtspi([FakeAcc("barechat", 0, kids=[acc])]), wait=0, full=False)
+
+    def test_fake_with_id_method_gives_node_id(self):
+        nodes = self.read(IdFakeAcc("Search", "chatlist.search-field"))
+        self.assertEqual([n["id"] for n in nodes], ["", "chatlist.search-field"])
+
+    def test_fake_without_the_method_gives_empty_id(self):
+        self.assertEqual(self.read(FakeAcc("Search"))[1]["id"], "")
+
+    def test_method_that_raises_or_answers_none_gives_empty_id(self):
+        self.assertEqual(self.read(IdFakeAcc("Search", RuntimeError("dbus")))[1]["id"], "")
+        self.assertEqual(self.read(IdFakeAcc("Search", None))[1]["id"], "")
+
+    def test_tree_read_carries_id_and_tree_line_shows_it(self):
+        reg = FakeAtspi([FakeAcc("barechat", 0, kids=[IdFakeAcc("Search", "chatlist.search-field")])])
+        nodes = s.collect(atspi=reg, wait=0, full=True)
+        self.assertEqual(nodes[1]["id"], "chatlist.search-field")
+        self.assertTrue(s.tree_line(nodes[1]).endswith("\tid=chatlist.search-field"))
+        self.assertNotIn("id=", s.tree_line(nodes[0]))
+
+    def _stderr_of(self, argv, nodes):
+        old, err = sys.stderr, io.StringIO()
+        sys.stderr = err
+        try:
+            s.main(argv, reader=lambda pid, **kw: nodes, out=io.StringIO())
+        finally:
+            sys.stderr = old
+        return err.getvalue()
+
+    def test_tree_and_dump_count_ids_on_stderr_for_three_nodes_with_one_id(self):
+        reg = FakeAtspi([FakeAcc("barechat", 0, kids=[IdFakeAcc("Search", "chatlist.search-field"), FakeAcc("Other")])])
+        nodes = s.collect(atspi=reg, wait=0, full=True)
+        self.assertEqual(len(nodes), 3)
+        self.assertEqual(self._stderr_of(["tree"], nodes).strip(), "ids: with_id=1 of 3")
+        self.assertEqual(self._stderr_of(["dump"], nodes).strip(), "ids: with_id=1 of 3")
+
+    def test_field_and_text_answers_carry_no_count_line(self):
+        # the scenario merges stderr into the composer text it reads through `field`
+        nodes = [{"depth": 0, "role": "text", "name": "Message", "description": "", "x": 0, "y": 0, "w": 1, "h": 1,
+                  "states": [], "editable": True, "text": "hi", "id": "composer"}]
+        self.assertEqual(self._stderr_of(["field", "Message"], nodes), "")
+        self.assertEqual(self._stderr_of(["text"], nodes), "")
+
+
+IDNODES = [
+    {"role": "text", "name": "chatlist.search-field help text", "description": "", "id": "", "actions": ["Tap"], "text": None},
+    {"role": "text", "name": "Search", "description": "", "id": "chatlist.search-field", "actions": ["Focus"], "text": "q"},
+    {"role": "push button", "name": "Row", "description": "", "id": "root/list/chatlist.row", "actions": ["Tap"], "text": None},
+]
+
+
+class SelectByIdTests(unittest.TestCase):
+    def go(self, argv):
+        rec = Recorder()
+        old, err = sys.stderr, io.StringIO()
+        sys.stderr = err
+        try:
+            rc, out = run(argv, nodes=IDNODES, performer=rec)
+        finally:
+            sys.stderr = old
+        return rc, out, err.getvalue(), rec.calls
+
+    def test_act_id_picks_the_id_node_not_the_name_match(self):
+        rc, out, _, calls = self.go(["act", "--id", "chatlist.search-field"])
+        self.assertEqual((rc, calls), (0, [("Search", 0)]))
+
+    def test_id_path_ending_in_the_id_matches(self):
+        rc, _, _, calls = self.go(["act", "--id", "chatlist.row"])
+        self.assertEqual((rc, calls), (0, [("Row", 0)]))
+
+    def test_partial_segment_does_not_match_and_reason_names_the_id(self):
+        rc, _, err, calls = self.go(["act", "--id", "list.row"])
+        self.assertEqual((rc, calls), (1, []))
+        self.assertIn("accessible id 'list.row'", err)
+
+    def test_field_with_id(self):
+        rc, out, _, _ = self.go(["field", "--id", "chatlist.search-field"])
+        self.assertEqual((rc, out.strip()), (0, "q"))
+
+    def test_without_id_the_needle_still_matches_by_name(self):
+        rc, _, _, calls = self.go(["act", "chatlist.search-field"])
+        self.assertEqual((rc, calls), (0, [("chatlist.search-field help text", 0)]))
+
+
+class AncestryTests(unittest.TestCase):
+    """`ancestry`: the matched node with its ancestor chain, over the FULL tree (hidden branches included)."""
+    def reader(self, menu_inside_sheet=True):
+        item = HiddenStateAcc("React", 100, "push button")
+        other = FakeAcc("Reply", 100, "push button")
+        sheet = FakeAcc("sheet", 100, "panel", kids=[other, item] if menu_inside_sheet else [other])
+        ghost = HiddenStateAcc("hidden route", 100, "panel", kids=[HiddenStateAcc("React", 100, "push button")])
+        bubble = FakeAcc("hello bubble", 100, "text")
+        kids = [bubble, sheet] if menu_inside_sheet else [bubble, ghost]
+        app = FakeAcc("barechat", 100, kids=[FakeAcc("window", 100, "window", kids=kids)])
+
+        def read(pid, rects=False, **kw):
+            return s.collect(pid, atspi=FakeAtspi([app]), rects=rects, wait=0, **kw)
+        return read
+
+    def ancestry(self, reader, needle="^React$"):
+        buf = io.StringIO()
+        rc = s.main(["ancestry", "--regex", needle], reader=reader, out=buf)
+        return rc, buf.getvalue().splitlines()
+
+    def test_prints_chain_root_first_for_the_match(self):
+        rc, lines = self.ancestry(self.reader())
+        self.assertEqual(rc, 0)
+        self.assertEqual(lines[0], "MATCH 1 of 1")
+        chain = [l.strip().split("\t")[1] for l in lines[1:]]   # roles root first
+        names = [l.strip().split("\t")[4] for l in lines[1:]]
+        self.assertEqual(names, ["barechat", "window", "sheet", "React"])
+        self.assertEqual(chain[-1], "push button")
+
+    def test_siblings_are_not_in_the_chain(self):
+        _, lines = self.ancestry(self.reader())
+        self.assertFalse([l for l in lines if "Reply" in l or "hello bubble" in l])
+
+    def test_match_under_a_hidden_branch_is_found_with_its_states(self):
+        rc, lines = self.ancestry(self.reader(menu_inside_sheet=False))
+        self.assertEqual(rc, 0)
+        self.assertIn("hidden route", lines[3])
+        self.assertIn("enabled", lines[-1])
+
+    def test_no_match_is_rc1_and_prints_nothing(self):
+        rc, lines = self.ancestry(self.reader(), "^Nothing$")
+        self.assertEqual((rc, lines), (1, []))
+
+    def test_needle_is_required(self):
+        self.assertEqual(s.main(["ancestry"], reader=self.reader(), out=io.StringIO()), 64)
+
+    def test_tree_command_still_lists_every_node(self):
+        buf = io.StringIO()
+        self.assertEqual(s.main(["tree"], reader=self.reader(), out=buf), 0)
+        self.assertEqual(len(buf.getvalue().splitlines()), 6)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -101,6 +101,75 @@ functions:
   - name: barechat_get_rooms
     params: [{name: handle, type: pointer}]
     ret: string
+  # The chat list the core built from the sync ticks and the room snapshot:
+  # JSON {"ok":true,"rev":N,"state":{...}} or {"ok":false,"error":"..."}.
+  # Generated as RustSdkBackend.chatListState(configJson): the decoded map.
+  # REQ-PUSH-002: should the in-app "new message" banner show for this update
+  # of the list? rows_json: [{id, membership, is_muted, notification_count}].
+  # JSON {"room_id":"!x","kind":"new_message"}, {} for none, or
+  # {"ok":false,"error":"..."}. Generated as RustSdkBackend.chatListBanner (the decoded map).
+  - name: barechat_chat_list_banner
+    params:
+      - {name: handle, type: pointer}
+      - {name: rows_json, type: string}
+    ret: string
+    result: map
+    override: false
+    method: chatListBanner
+  - name: barechat_chat_list_state
+    params:
+      - {name: handle, type: pointer}
+      - {name: config_json, type: string}
+    ret: string
+    result: map
+    override: false
+  # The same chat list for a given row list, no account and no handle: a fresh
+  # model is fed the rows as a snapshot. Same JSON shape as chat_list_state.
+  # Hand-written static in ffi_overrides.tpl.dart
+  # (RustSdkBackend.chatListCompute): it needs no backend instance.
+  - name: barechat_chat_list_compute
+    params:
+      - {name: rows_json, type: string}
+      - {name: own_user, type: string}
+      - {name: config_json, type: string}
+    ret: string
+  # Which timeline events the user sees, decided by the core: events_json is an
+  # array of events, config_json a TimelineViewConfig (plus known_reaction_ids),
+  # the answer a JSON array of visible ids or {"error":"..."}. Stateless.
+  # Hand-written static in ffi_overrides.tpl.dart
+  # (RustSdkBackend.timelineVisibleIds): it needs no backend instance.
+  - name: barechat_timeline_visible_ids
+    params:
+      - {name: events_json, type: string}
+      - {name: config_json, type: string}
+      - {name: own_user, type: string}
+    ret: string
+  # The auto-paging decision: {"page":bool,"stop":"no_more_history"|"can_scroll"|
+  # "no_visible"|null} from {visible_before, visible_after, pages_without_visible,
+  # can_scroll, has_more}. Hand-written static (RustSdkBackend.timelinePageMore).
+  - name: barechat_timeline_page_more
+    params:
+      - {name: input_json, type: string}
+    ret: string
+  # Pure (no handle, no IO): the order of event ids, decided by the core. Input
+  # `[{"id","ts","group"?}]`; the answer `{"groups":{"<group>":[ids]}}` (no group
+  # = ""), per group oldest first (stable: ts, then input position), a repeated id
+  # once at its first position; `{"error"}` on bad input. Dart sends ids and
+  # timestamps and rebuilds its list by id. Hand-written static
+  # (RustSdkBackend.orderEvents): it needs no backend instance.
+  - name: barechat_order_events
+    params:
+      - {name: events_json, type: string}
+    ret: string
+  # Pure (no handle, no IO): the busiest senders. Input `{"me","limit"?,"events":
+  # [{"sender","event_type","message_type"}]}`; the answer `{"top":[[sender,count],..]}`,
+  # most messages first, equal counts: first seen wins. Reactions, events without a
+  # message_type, empty senders and `me` are not counted. Hand-written static
+  # (RustSdkBackend.topSenders).
+  - name: barechat_top_senders
+    params:
+      - {name: input_json, type: string}
+    ret: string
   # barechat_get_room (blocking) is deliberately not bound here: it asks the
   # server for the space marker and parks the calling thread meanwhile. Dart
   # uses the _start job twin; result via barechat_job_poll(handle, op).
@@ -459,6 +528,17 @@ functions:
       - {name: room_id, type: string}
       - {name: txn_id, type: string}
     ret: string
+  # Sends a wedged own message again, by transaction id (the transaction_id of
+  # a barechat_get_pending_sends entry whose can_retry is true). Answer
+  # `{"result": "retried" | "not_wedged" | "not_found" | "bytes_gone"}` or
+  # `{"error"}`. Hand-written override in scripts/ffi_overrides.tpl.dart
+  # (retryPendingSend, off the UI isolate).
+  - name: barechat_retry_pending_send
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: txn_id, type: string}
+    ret: string
   # Cancels an own send (file, image, video, voice, video circle) that is still
   # uploading or queued: nothing reaches the room, now or after a restart.
   # `local_id` is the token the send was started with (info_json.send_token of
@@ -498,6 +578,26 @@ functions:
       - {name: thumb_data, type: bytes}
       - {name: thumb_len, type: i32}
       - {name: thumb_mime, type: string}
+      - {name: op, type: string}
+    ret: i32
+  # REQ-MISC-035: the agent chat's HTTP transport (native/barechat_core/src/agent_http.rs).
+  # `request_json` is {method,url,headers{},body,headers_timeout_ms,
+  # idle_timeout_ms,no_subscription_on_403}; the job result (job_poll) is
+  # {ok,status,body,error_kind:bad_key|network|http|no_subscription|timeout|
+  # aborted|null,error_detail}. The API key travels only inside `headers`, in
+  # memory. Called only by the agentHttp override (scripts/ffi_overrides.tpl.dart);
+  # needs a handle but no signed-in account.
+  - name: barechat_agent_http_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: request_json, type: string}
+      - {name: op, type: string}
+    ret: i32
+  # Aborts the call running under job slot `op`: 1 when aborted (the job result
+  # becomes error_kind "aborted"), 0 when none was running.
+  - name: barechat_agent_http_cancel
+    params:
+      - {name: handle, type: pointer}
       - {name: op, type: string}
     ret: i32
   - name: barechat_search_user_directory
@@ -945,6 +1045,13 @@ functions:
     params:
       - {name: text, type: string}
       - {name: members_json, type: string}
+    ret: string
+  # Pure (no handle, no IO): the error kind (`error_kinds:` name) of a failure
+  # text that did not arrive as error JSON, or "" when the core does not
+  # classify it. Dart wraps such texts in a CoreError with this kind.
+  - name: barechat_error_kind
+    params:
+      - {name: text, type: string}
     ret: string
   # barechat_get_ignored_users (blocking) is deliberately not bound here: it is
   # a fresh server fetch. Dart uses the _start job twin.

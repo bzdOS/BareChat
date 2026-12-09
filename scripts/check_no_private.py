@@ -90,16 +90,16 @@ FIXTURE_VALUES = (
     # disposable mrgd homeserver the e2ee diagnostics above already use.
     'repro-pw',
     # REQ-E2EE-017/018/019's two-process acceptance harnesses
-    # (native/barechat_core/examples/racefix_*.rs). Same disposable homeserver,
+    # (`bc_console racefix ...`, native/barechat_core/src/console_racefix.rs). Same disposable homeserver,
     # same `bc_`-prefixed throwaway accounts created and abandoned by the test
-    # itself. Listed individually rather than allowlisting the whole examples/
-    # directory, because a directory-wide exemption would also hide a REAL
+    # itself. Listed individually rather than allowlisting the whole
+    # file, because a directory-wide exemption would also hide a REAL
     # credential someone pastes there later — which is the only thing this
     # check exists to catch.
     'e2ee-backup-race-pw-1!',
     'e2ee-sas-race-pw-1!',
     # ticket-160's cross-signing/recovery-reset acceptance example
-    # (native/barechat_core/examples/ticket_160.rs) and the Phase A two-process
+    # (`bc_console racefix ticket-160`, native/barechat_core/src/console_racefix.rs) and the Phase A two-process
     # harness (tool/harness/phase1_e2ee.dart). Same disposable homeserver and
     # same throwaway accounts as the entries above; both files were committed in
     # 8b4203c33 precisely so those results stop being reproducible on one

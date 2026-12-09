@@ -17,6 +17,7 @@ import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/config/themes.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds, ChatlistKeys;
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'package:flutter/material.dart';
 
@@ -123,19 +124,26 @@ class BCChatListItem extends StatelessWidget {
       _ => null,
     };
     final basePreview = room.typingUserIds.isNotEmpty
-        ? '${room.typingUserIds.length > 1 ? "${room.typingUserIds.length} people" : room.typingUserIds.first.split(':').first.replaceFirst('@', '')} typing...'
+        ? (room.typingUserIds.length > 1
+              ? l10n.chatListTypingMany(room.typingUserIds.length)
+              : l10n.chatListTypingOne(
+                  room.typingUserIds.first
+                      .split(':')
+                      .first
+                      .replaceFirst('@', ''),
+                ))
         : lastEvent?.eventType == 'm.call.invite'
         ? l10n.chatListCallInvitePreview
         : lastEvent?.messageType == 'm.image'
-        ? lastEvent?.caption ?? lastEvent?.body ?? 'Image'
+        ? lastEvent?.caption ?? lastEvent?.body ?? l10n.chatViewTypeImage
         : lastEvent?.messageType == 'm.audio'
-        ? 'Voice message'
+        ? l10n.voiceMessage
         : lastEvent?.messageType == 'm.video'
-        ? 'Video'
+        ? l10n.chatViewTypeVideo
         : lastEvent?.messageType == 'm.file'
-        ? lastEvent?.body ?? 'File'
+        ? lastEvent?.body ?? l10n.chatViewTypeFile
         : lastEvent?.messageType == 'm.sticker'
-        ? 'Sticker'
+        ? l10n.stickerLabel
         : lastEvent != null &&
               lastEvent.eventType == 'm.room.encrypted' &&
               (lastEvent.body ?? '').isEmpty
@@ -151,7 +159,7 @@ class BCChatListItem extends StatelessWidget {
         // written in (a queue, a fresh group) read "bridged from queues/..."
         // in the place a message goes, in 92 rows of one real account.
         : lastEvent == null && !room.isDirectChat && room.memberCount > 0
-        ? '${room.memberCount} members'
+        ? l10n.chatListMembersCount(room.memberCount)
         : room.isEncrypted &&
               (room.latestEventTime > 0 ||
                   room.hasNewMessages ||
@@ -281,7 +289,7 @@ class BCChatListItem extends StatelessWidget {
                             bottom: -1,
                             right: -1,
                             child: Tooltip(
-                              message: presenceLabel(presence),
+                              message: presenceLabel(presence, l10n),
                               child: Container(
                                 width: 10,
                                 height: 10,
@@ -432,7 +440,7 @@ class BCChatListItem extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.only(left: 6),
                                 child: Tooltip(
-                                  message: 'In folder "$folder"',
+                                  message: (maybeL10n(context)?.chatListItemInFolder(folder!) ?? 'In folder "$folder"'),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 6,
@@ -815,12 +823,12 @@ class BCChatListItem extends StatelessWidget {
                                   padding: const EdgeInsets.only(left: 8),
                                   child: Tooltip(
                                     message: notificationCountOverride != null
-                                        ? 'Includes unread messages from rooms in this space'
-                                        : 'Unread messages',
+                                        ? (maybeL10n(context)?.chatListUnreadInSpaceTooltip ?? 'Includes unread messages from rooms in this space')
+                                        : (maybeL10n(context)?.chatListUnreadMessagesTooltip ?? 'Unread messages'),
                                     child: Text(
                                       effectiveNotificationCount == 1
-                                          ? '1 unread'
-                                          : '$effectiveNotificationCount unread',
+                                          ? (maybeL10n(context)?.chatListUnreadCount(1) ?? '1 unread')
+                                          : (maybeL10n(context)?.chatListUnreadCount(effectiveNotificationCount) ?? '$effectiveNotificationCount unread'),
                                       style: TextStyle(
                                         fontSize: 11,
                                         color:

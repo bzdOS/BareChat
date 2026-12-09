@@ -13,6 +13,7 @@
 # usedBy: [pytest]
 # END_TEST_UIA_READER_MODULE
 import os
+import re
 import sys
 
 import pytest
@@ -208,9 +209,20 @@ def test_read_tree_logs_rc_and_stray_output():
     logged = []
     ps = lambda s: (0, "Add-Type : boom\nUIAW\t0\n")
     U.read_tree(with_wake(ps), logged.append)
-    assert [l for l in logged if l.startswith("UIA read")] == [
+    assert [re.sub(r" ms=\d+", "", l) for l in logged if l.startswith("UIA read")] == [
         "UIA read: windows=0 nodes=0 with_id=0 with_name=0 "
         "types=- rc=0 output='Add-Type : boom'"]
+
+
+def test_read_tree_logs_the_guest_round_trip_of_each_read():
+    logged = []
+
+    def ps(script):
+        U.time.sleep(0.05)          # a slow guest
+        return 0, "UIAW\t0\n"
+    U.read_tree(with_wake(ps), logged.append)
+    ms = [int(m.group(1)) for l in logged for m in [re.search(r" rc=0 ms=(\d+)$", l)] if m]
+    assert len(ms) == 1 and ms[0] >= 50, logged
     logged.clear()
     with pytest.raises(RuntimeError):
         U.read_tree(with_wake(lambda s: (5, "x" * 300)), logged.append)

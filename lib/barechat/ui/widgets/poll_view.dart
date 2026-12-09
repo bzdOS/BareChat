@@ -5,6 +5,7 @@
 // START_POLL_VIEW
 /// purpose: Matrix polls (MSC3381) — display m.poll.start events as interactive polls.
 // END_POLL_VIEW
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 
 class BCPollView extends StatelessWidget {
@@ -43,7 +44,7 @@ class BCPollView extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'Poll',
+                (maybeL10n(context)?.pollBadgeLabel ?? 'Poll'),
                 style: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.onSurfaceVariant,

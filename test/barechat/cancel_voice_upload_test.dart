@@ -3,8 +3,8 @@
 //
 // START_CANCEL_VOICE_UPLOAD_TEST
 // purpose: REQ-MEDIA-075. A voice message cancelled while it is being sent
-//   never reaches the room: during the upload nothing is sent at all; while the
-//   message send runs the core is asked to cancel it by the bubble id (the send
+//   never reaches the room: before the recording is handed over nothing is sent
+//   at all; while the core's send runs the core is asked to cancel it by the bubble id (the send
 //   token), no redaction is needed and the bubble is gone; only when the core
 //   says it was already sent is the real event redacted. A second voice send in
 //   the same room is untouched.
@@ -26,17 +26,35 @@ const _roomId = '!r:localhost';
 
 class _Backend extends B3ChatBackend {
   /// One gate per sendMessage call; completed by the test.
-  final sendGates = <Completer<String?>>[];
+  final sendGates = <Completer<Map<String, dynamic>?>>[];
   final sendTokens = <String?>[];
   final cancels = <({String room, String id})>[];
   final redacted = <String>[];
   bool cancelAnswer = true;
 
+  /// The voice message goes to the core as an attachment send.
   @override
-  Future<String?> sendMessage(String roomId, String contentJson,
-      {String? sendToken}) {
+  Future<Map<String, dynamic>?> sendMedia(
+    String roomId,
+    List<int> data,
+    String mimeType,
+    String filename, {
+    String? caption,
+    String? replyEventId,
+    int? width,
+    int? height,
+    int? durationMs,
+    bool isVoice = false,
+    bool videoNote = false,
+    List<int>? thumbnailBytes,
+    String? thumbnailMimeType,
+    int? thumbnailWidth,
+    int? thumbnailHeight,
+    String? sendToken,
+  }) {
+    expect(isVoice, isTrue, reason: 'a voice message is marked as voice');
     sendTokens.add(sendToken);
-    final g = Completer<String?>();
+    final g = Completer<Map<String, dynamic>?>();
     sendGates.add(g);
     return g.future;
   }
@@ -56,18 +74,21 @@ class _Backend extends B3ChatBackend {
   Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async => [];
 }
 
-/// VoiceUseCase whose upload stays pending until the test completes it; the
-/// message send itself is the real [VoiceUseCase.sendVoice].
+/// VoiceUseCase whose stop-recording step stays pending until the test
+/// completes it.
 class _Voice extends VoiceUseCase {
   _Voice(super.backend);
-  final uploadGates = <Completer<Map<String, dynamic>?>>[];
+  final uploadGates = <Completer<RecordedVoice?>>[];
 
   @override
-  Future<Map<String, dynamic>?> stopAndUpload(String roomId) {
-    final g = Completer<Map<String, dynamic>?>();
+  Future<RecordedVoice?> stopRecording() {
+    final g = Completer<RecordedVoice?>();
     uploadGates.add(g);
     return g.future;
   }
+
+  @override
+  Future<void> releaseRecording(RecordedVoice rec) async {}
 }
 
 class _NoRecord extends RecordPlatform {
@@ -84,7 +105,12 @@ class _NoRecord extends RecordPlatform {
 Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 20));
 
-const _media = {'url': 'mxc://localhost/abc', 'mimetype': 'audio/ogg'};
+const _media = RecordedVoice(
+  path: '/nonexistent/v.ogg',
+  bytes: [1, 2, 3],
+  mimeType: 'audio/ogg',
+  filename: 'voice.ogg',
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -115,7 +141,7 @@ void main() {
     t.v.uploadGates.single.complete(_media);
     await sending;
 
-    expect(t.b.sendGates, isEmpty, reason: 'sendMessage must not be called');
+    expect(t.b.sendGates, isEmpty, reason: 'nothing must reach the core');
     expect(t.b.cancels, isEmpty);
     expect(t.b.redacted, isEmpty);
     expect(t.c.events, isEmpty);
@@ -157,7 +183,7 @@ void main() {
     await _settle();
     expect(t.b.cancels, hasLength(1));
     expect(t.b.redacted, isEmpty, reason: 'the event id is not known yet');
-    t.b.sendGates.single.complete(r'$real');
+    t.b.sendGates.single.complete({'event_id': r'$real'});
     await sending;
     expect(await cancelled, isTrue);
 
@@ -187,7 +213,7 @@ void main() {
     await first;
     expect(t.b.cancels.map((e) => e.id), [firstBubble.id]);
 
-    t.b.sendGates[1].complete(r'$two');
+    t.b.sendGates[1].complete({'event_id': r'$two'});
     await second;
     expect(t.c.events.map((e) => e.id), [r'$two']);
     expect(t.b.redacted, isEmpty);

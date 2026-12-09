@@ -37,7 +37,7 @@ void main() {
     });
     test('non-iOS paths are unchanged', () {
       for (final p in [
-        '/home/u/.local/barechat.db',
+        '/home/me/.local/barechat.db',
         r'C:\Users\u\barechat.db',
         '/data/user/0/app/barechat.db',
       ]) {

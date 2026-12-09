@@ -11,6 +11,7 @@
 import 'package:barechat/barechat/features/sent_file_history.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show ChatIds, ChatKeys;
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -101,7 +102,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Send a file',
+                      (maybeL10n(context)?.recentFilesTitle ?? 'Send a file'),
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -110,7 +111,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                     child: TextButton.icon(
                       key: ChatKeys.recentFilesBrowse,
                       icon: const Icon(Icons.folder_open_outlined),
-                      label: const Text('Browse files…'),
+                      label: Text((maybeL10n(context)?.recentFilesBrowse ?? 'Browse files…')),
                       onPressed: () =>
                           Navigator.pop(context, kBrowseFilesRequested),
                     ),
@@ -125,7 +126,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                   autofocus: false,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: 'Search recent files...',
+                    hintText: (maybeL10n(context)?.recentFilesSearchHint ?? 'Search recent files...'),
                     isDense: true,
                     prefixIcon: const Icon(Icons.search, size: 20),
                     border: OutlineInputBorder(
@@ -145,7 +146,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                   ? Padding(
                       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                       child: Text(
-                        'Files you send from your device appear here so you can quickly find and resend them.',
+                        (maybeL10n(context)?.recentFilesEmpty ?? 'Files you send from your device appear here so you can quickly find and resend them.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -156,7 +157,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                   ? Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        'No matching files',
+                        (maybeL10n(context)?.recentFilesNoMatches ?? 'No matching files'),
                         style: TextStyle(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -180,7 +181,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                           ),
                           onTap: () => Navigator.pop(context, entry),
                           trailing: IconButton(
-                            tooltip: 'Remove from recent files',
+                            tooltip: (maybeL10n(context)?.recentFilesRemove ?? 'Remove from recent files'),
                             icon: const Icon(Icons.close, size: 18),
                             onPressed: () => _remove(entry),
                           ),

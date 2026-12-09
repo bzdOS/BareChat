@@ -30,8 +30,9 @@ pub(crate) async fn state_event_json(room: &Room, et: &str) -> String {
             // "state not synced yet" (a sync never marks a plain room's
             // encryption state as known), so an empty local answer for
             // the encryption event asks the server once. Only the
-            // server's own "not encrypted" answer is reported, as
-            // `{"unencrypted": true}`; anything else stays empty.
+            // server's own answer is reported: "not encrypted" as
+            // `{"unencrypted": true}`, "encrypted" as the event content;
+            // anything else stays empty.
             if merged.is_empty() && et == "m.room.encryption" {
                 let asked = tokio::time::timeout(
                     Duration::from_secs(8),
@@ -39,8 +40,27 @@ pub(crate) async fn state_event_json(room: &Room, et: &str) -> String {
                 )
                 .await;
                 if let Ok(result) = asked {
-                    if latest_encryption_flag(result) == Some(false) {
-                        merged.insert("unencrypted".to_owned(), serde_json::json!(true));
+                    match latest_encryption_flag(result) {
+                        Some(false) => {
+                            merged.insert("unencrypted".to_owned(), serde_json::json!(true));
+                        }
+                        // The server confirmed encryption. The request also
+                        // stored the event's content on the room, so pass that
+                        // on; a content the SDK keeps without an algorithm is
+                        // completed with the one algorithm rooms are
+                        // encrypted with, so the caller can tell "encrypted".
+                        Some(true) => {
+                            if let Some(m) = room.encryption_settings()
+                                .and_then(|c| serde_json::to_value(c).ok())
+                                .and_then(|v| v.as_object().cloned())
+                            {
+                                merged = m;
+                            }
+                            if !merged.get("algorithm").map(|a| a.is_string()).unwrap_or(false) {
+                                merged.insert("algorithm".to_owned(), serde_json::json!("m.megolm.v1.aes-sha2"));
+                            }
+                        }
+                        None => {}
                     }
                 }
             }

@@ -13,6 +13,7 @@
 ///   accent color) instead of looking like a bespoke, unstyled screen
 ///   (REQ-THEME-008 / REQ-THEME-009).
 /// END_PIN_PAD
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 
 class PinPad extends StatelessWidget {
@@ -88,7 +89,7 @@ class PinPad extends StatelessWidget {
                 child: IconButton(
                   onPressed: length > 0 ? onBackspace : null,
                   icon: const Icon(Icons.backspace_outlined),
-                  tooltip: 'Delete digit',
+                  tooltip: (maybeL10n(context)?.pinPadDeleteDigit ?? 'Delete digit'),
                 ),
               ),
             ],

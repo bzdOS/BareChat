@@ -146,7 +146,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
   /// (e.g. a share arriving in the sliver of time around app startup).
   List<BCRoom> get _allRooms {
     try {
-      return _backend.rooms;
+      return _backend.roomsToPostInCoreOrder;
     } catch (_) {
       return const [];
     }

@@ -3,7 +3,9 @@
 //
 // Chat list filter chips: one non-wrapping row, list starts right below it,
 // every BCChatFilter stays reachable (UX242 item 1).
+import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -16,6 +18,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// In-memory secure storage: the agent row shows nothing until its store has
+/// answered, so the store must (no key: the add-a-key row).
+class _MemSecure extends FlutterSecureStorage {
+  _MemSecure();
+  @override
+  Future<String?> read({required String key, dynamic iOptions, dynamic aOptions, dynamic lOptions, dynamic webOptions, dynamic mOptions, dynamic wOptions}) async => null;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +42,7 @@ void main() {
       'whats_new_seen_version': 'test-version',
     });
     await BareChatBackend().init();
+    AgentStore.instance = AgentStore(secure: _MemSecure());
   });
 
   setUp(() async {

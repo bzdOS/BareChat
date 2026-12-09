@@ -148,6 +148,116 @@ pub fn send_result_json(kind: ConsoleMediaKind, event_id: &str, name: &str, byte
            "size": bytes.len(), "sha256": sha256_hex(bytes)})
 }
 
+/// What the send queue knows about one queued send (all optional: nothing is
+/// invented when the queue shows nothing).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QueueState {
+    /// The queue's own error text for this local id (wedged / failed send).
+    pub error: Option<String>,
+    /// `Some(true)` when the event content already carries the uploaded mxc.
+    pub uploaded: Option<bool>,
+    /// `Some(false)` when the room's send queue is disabled (a recoverable
+    /// send error disables it).
+    pub queue_enabled: Option<bool>,
+    /// Where this send stands among the room's persisted requests.
+    pub position: Option<QueuePosition>,
+}
+
+/// One persisted send-queue request, reduced to what the position needs:
+/// its transaction id, the event transaction an upload belongs to, wedged or not.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueuedReqInfo { pub txn: String, pub related_to: Option<String>, pub wedged: bool }
+
+/// Place of one send in the room's persisted queue (the queue is FIFO and
+/// skips wedged requests, so the first unwedged request is the one being sent).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueuePosition {
+    /// Requests stored before the first request of this send.
+    pub ahead: usize,
+    /// How many of those are wedged (skipped by the queue).
+    pub ahead_wedged: usize,
+    /// This send's own request is stored (false once it is sent or while only a dependent).
+    pub own_stored: bool,
+    /// The first unwedged request of the queue is this send's own: it is the one on the wire.
+    pub being_sent: bool,
+}
+
+/// Pure: the position of the send `local_id` (event txn) in `reqs` (queue order).
+pub fn queue_position(reqs: &[QueuedReqInfo], local_id: &str) -> QueuePosition {
+    let own = |r: &QueuedReqInfo| r.txn == local_id || r.related_to.as_deref() == Some(local_id);
+    let idx = reqs.iter().position(own);
+    let ahead_n = idx.unwrap_or(reqs.len());
+    let ahead_wedged = reqs[..ahead_n].iter().filter(|r| r.wedged).count();
+    let being_sent = idx.is_some_and(|i| reqs[..i].iter().all(|r| r.wedged) && !reqs[i].wedged);
+    QueuePosition { ahead: ahead_n, ahead_wedged, own_stored: idx.is_some(), being_sent }
+}
+
+/// Reads the room's persisted requests in queue order.
+async fn persisted_requests(client: &Client, room_id: &RoomId) -> Option<Vec<QueuedReqInfo>> {
+    use matrix_sdk_base::store::QueuedRequestKind;
+    let reqs = client.state_store().load_send_queue_requests(room_id).await.ok()?;
+    Some(reqs.into_iter().map(|r| QueuedReqInfo {
+        related_to: match &r.kind { QueuedRequestKind::MediaUpload { related_to, .. } => Some(related_to.to_string()), _ => None },
+        wedged: r.is_wedged(),
+        txn: r.transaction_id.to_string(),
+    }).collect())
+}
+
+/// Reads the queue state of `local_id` in `room` (the echo's `send_error`,
+/// whether the content already holds an mxc, whether the queue is enabled).
+async fn queue_state_for(room: &Room, local_id: &str) -> QueueState {
+    let mut st = QueueState::default();
+    let queue = room.send_queue();
+    st.queue_enabled = Some(queue.is_enabled());
+    if let Some(reqs) = persisted_requests(&room.client(), room.room_id()).await {
+        st.position = Some(queue_position(&reqs, local_id));
+    }
+    if let Ok((echoes, _u)) = queue.subscribe().await {
+        for echo in echoes {
+            if echo.transaction_id.as_str() != local_id { continue; }
+            if let matrix_sdk::send_queue::LocalEchoContent::Event { serialized_event, send_error, .. } = echo.content {
+                st.error = send_error.map(|e| format!("{e:?}"));
+                let (raw, _ty) = serialized_event.raw();
+                if let Ok(v) = raw.deserialize_as::<Value>() {
+                    let has = v.get("url").and_then(|u| u.as_str()).map_or(false, |u| u.starts_with("mxc://"))
+                        || v.pointer("/file/url").and_then(|u| u.as_str()).map_or(false, |u| u.starts_with("mxc://"));
+                    st.uploaded = Some(has);
+                }
+            }
+            break;
+        }
+    }
+    st
+}
+
+/// The `send-file` result line for a send that is still queued after the
+/// wait. Carries `error`: a short human cause (seconds since the send began,
+/// the queue's error, upload state) so a failed peer call shows why.
+pub fn queued_line(local_id: &str, elapsed: Duration, idle: Duration, st: &QueueState) -> Value {
+    let mut msg = format!("send still queued: no progress for {} s, send ran {} s in all", idle.as_secs(), elapsed.as_secs());
+    match &st.error {
+        Some(e) => msg.push_str(&format!(", send-queue error: {}", e.chars().take(160).collect::<String>())),
+        None => msg.push_str(", no send-queue error reported"),
+    }
+    match st.uploaded {
+        Some(true) => msg.push_str(", upload finished"),
+        Some(false) => msg.push_str(", upload not finished"),
+        None => {}
+    }
+    if st.queue_enabled == Some(false) { msg.push_str(", room send queue disabled"); }
+    if let Some(p) = &st.position {
+        if !p.own_stored {
+            msg.push_str(&format!(", own request not in the persisted queue ({} request(s) stored)", p.ahead));
+        } else {
+            msg.push_str(&format!(", {} request(s) ahead in the persisted queue ({} wedged), this request {}",
+                p.ahead, p.ahead_wedged, if p.being_sent { "is being sent" } else { "is waiting behind an earlier one" }));
+        }
+    }
+    // The SDK send queue keeps its last step (key claim, to-device share, send_raw) private.
+    msg.push_str(", last SDK step not exposed");
+    json!({"ok": false, "queued": true, "local_id": local_id, "error": msg})
+}
+
 /// `send-file`: reads `path`, sends it as `opts.kind` (default from the
 /// extension) and returns the one result line. `Ok((json, confirmed))`;
 /// `confirmed == false` means the send is still queued (`{"ok":false,"queued":true,..}`).
@@ -163,7 +273,9 @@ pub async fn console_send_file(
     let mime = opts.mime.clone().unwrap_or_else(|| mime_from_name(&name).to_owned());
     let dims = opts.dims.or_else(|| png_dims(&data));
     let acct = AccountState::shared();
-    client.send_queue().set_enabled(true).await;
+    // Not a bare enable: a room queue stopped by an outage holds requests that
+    // would be encrypted on the old session the moment it is woken.
+    crate::e2ee_guard::enable_send_queue(&acct, client, false).await;
     ensure_recipient_devices_fresh(&acct, &room).await;
     match kind {
         ConsoleMediaKind::Sticker => {
@@ -171,8 +283,19 @@ pub async fn console_send_file(
             let upload: Value = serde_json::from_str(&upload).map_err(|e| e.to_string())?;
             let (ty, content) = raw_media_content(kind, &name, &opts.caption, &upload, &mime,
                 data.len() as u64, dims, opts.duration_ms)?;
-            let resp = room.send_raw(ty, content).await.map_err(|e| e.to_string())?;
-            Ok((send_result_json(kind, resp.response.event_id.as_str(), &name, &data), true))
+            // The app's own event send (guard, send queue, bounded wait): no
+            // second, direct send_raw implementation here.
+            let queue_room = room.clone();
+            let started = std::time::Instant::now();
+            match crate::timeline::send_event_cancellable(&acct, &room, ty, content, None, None).await? {
+                Some(crate::SendOutcome::Sent(event_id)) => Ok((send_result_json(kind, &event_id, &name, &data), true)),
+                Some(crate::SendOutcome::Queued(local_id)) => {
+                    let st = queue_state_for(&queue_room, &local_id).await;
+                    Ok((queued_line(&local_id, started.elapsed(), Duration::ZERO, &st), false))
+                }
+                Some(crate::SendOutcome::Failed(_, e)) => Err(e),
+                None => Err("send cancelled".to_string()),
+            }
         }
         _ => {
             let thumb = match &opts.thumb {
@@ -185,9 +308,16 @@ pub async fn console_send_file(
             let args = prepare_media_send(name.clone(), mime, opts.caption.clone(), String::new(),
                 info, thumb_mime, data.clone(), thumb)?;
             let wait = Duration::from_secs(opts.wait_secs.unwrap_or(MEDIA_SEND_WAIT.as_secs()));
+            let started = std::time::Instant::now();
+            let queue_room = room.clone();
             match run_media_send(acct, room, args, wait, Duration::ZERO).await? {
                 MediaSendOutcome::Sent(event_id, _) => Ok((send_result_json(kind, &event_id, &name, &data), true)),
-                MediaSendOutcome::Queued(local_id) => Ok((json!({"ok": false, "queued": true, "local_id": local_id}), false)),
+                MediaSendOutcome::Queued(local_id, idle) => {
+                    let elapsed = started.elapsed();
+                    let st = queue_state_for(&queue_room, &local_id).await;
+                    Ok((queued_line(&local_id, elapsed, idle, &st), false))
+                }
+                MediaSendOutcome::Failed(_, e) => Err(e),
                 MediaSendOutcome::Cancelled => Err("send cancelled".to_string()),
             }
         }

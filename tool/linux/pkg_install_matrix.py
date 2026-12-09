@@ -11,7 +11,8 @@ Usage: pkg_install_matrix.py <pkg-dir> <work-dir> [--only id,...]
 For each target of linux/packaging/install_matrix.yaml, in a fresh
 `docker run --rm` container with <pkg-dir> mounted read-only: install the
 local package with the distro package manager, verify the install (ldd on every
-ELF under /usr/lib/barechat, /usr/bin/barechat, the .desktop file), launch the
+ELF under /usr/lib/barechat, every `need: required` dlopen soname of packages.yaml in
+`ldconfig -p`, /usr/bin/barechat, the .desktop file), launch the
 app under xvfb-run and require it to stay alive, remove the package and check
 the files are gone. An rpm target installs the rpm of its `package_flavor`
 (el or suse). The ldd allow-list is packages.yaml `filter.sonames`. Writes <work-dir>/matrix.tsv and <work-dir>/<id>.log;
@@ -83,7 +84,7 @@ def xvfb_install_cmd(target):
 
 
 # Scripts are POSIX sh. Paths are parameters so the tests can run them locally.
-def ldd_script(install_dir, ignore):
+def ldd_script(install_dir, ignore, dlopen_required=()):
     ign = "|".join(i.replace(".", r"\.") for i in ignore) or "^$"
     return (
         'bad=0; n=0\n'
@@ -94,9 +95,18 @@ def ldd_script(install_dir, ignore):
         '  if [ -s /tmp/ldd.out ]; then bad=1; cat /tmp/ldd.out; fi\n'
         'done\n'
         'echo "ldd checked $n ELF files"\n'
+        + dlopen_lines(dlopen_required) +
         '[ "$n" -gt 0 ] || { echo "no ELF files under %(d)s"; exit 1; }\n'
         'exit $bad\n'
     ) % {"d": shlex.quote(install_dir), "ign": ign}
+
+
+def dlopen_lines(sonames):
+    """Every `need: required` dlopen soname must resolve in the container: it
+    is in no ELF NEEDED entry, so ldd cannot see a missing one (libEGL.so.1)."""
+    return "".join(
+        'ldconfig -p | grep -qF -- %s || { echo "dlopen soname %s does not resolve (ldconfig -p)"; bad=1; }\n'
+        % (shlex.quote(so), so) for so in sonames)
 
 
 def verify_script(bin_path, desktop):
@@ -169,16 +179,17 @@ class DockerContainer:
 
 
 def packaging(packages_yaml):
-    """(layout, ldd_ignore, {flavor: dist}) from the schema, the one source."""
+    """(layout, ldd_ignore, {flavor: dist}, required dlopen sonames) from the schema."""
     with open(packages_yaml) as f:
         s = yaml.safe_load(f)
     lay = s["layout"]
     return ((lay["install_dir"], lay["bin_symlink"], lay["desktop"]["dest"]),
             list(s["filter"]["sonames"]),
-            {k: v["dist"] for k, v in s["rpm_flavors"].items()})
+            {k: v["dist"] for k, v in s["rpm_flavors"].items()},
+            [r["soname"] for r in s["dlopen"] if r["need"] == "required"])
 
 
-def run_target(t, pkg_dir, launch_seconds, ldd_ignore, lay, make_container, log, dists=None):
+def run_target(t, pkg_dir, launch_seconds, ldd_ignore, lay, make_container, log, dists=None, dlopen_required=()):
     """Returns (row dict). Steps: install, ldd, launch, remove."""
     install_dir, bin_path, desktop = lay
     row = {"id": t["id"], "install": "SKIP", "ldd": "SKIP", "launch": "SKIP", "remove": "SKIP", "note": ""}
@@ -215,7 +226,7 @@ def run_target(t, pkg_dir, launch_seconds, ldd_ignore, lay, make_container, log,
         inst = "%s && %s" % (t["prepare"], t["install"].format(pkg=pkg, name="barechat"))
         installed, _ = step("install", "prepare+install", inst, 1800)
         if installed:
-            step("ldd", "verify+ldd", verify_script(bin_path, desktop) + ldd_script(install_dir, ldd_ignore), 600)
+            step("ldd", "verify+ldd+dlopen", verify_script(bin_path, desktop) + ldd_script(install_dir, ldd_ignore, dlopen_required), 600)
             step("launch", "launch", launch_script(bin_path, launch_seconds, xvfb_install_cmd(t)), launch_seconds + 1200)
             step("remove", "remove", "set -e\n%s\n%s" % (t["remove"].format(pkg=pkg, name="barechat"), gone_script(install_dir, bin_path)), 900)
     finally:
@@ -235,7 +246,7 @@ def main(argv=None, make_container=DockerContainer):
     ap.add_argument("--packages", default=DEFAULT_PACKAGES)
     a = ap.parse_args(argv)
     data = load_matrix(a.matrix)
-    lay, ignore, dists = packaging(a.packages)
+    lay, ignore, dists, dlopen_required = packaging(a.packages)
     targets = data["targets"]
     if a.only:
         want = [x for x in a.only.split(",") if x]
@@ -252,7 +263,7 @@ def main(argv=None, make_container=DockerContainer):
         out.write("\t".join(COLUMNS) + "\n")
         for t in targets:
             with open(os.path.join(a.work_dir, t["id"] + ".log"), "w") as log:
-                row = run_target(t, a.pkg_dir, a.launch_seconds, ignore, lay, make_container, log, dists)
+                row = run_target(t, a.pkg_dir, a.launch_seconds, ignore, lay, make_container, log, dists, dlopen_required)
             row.setdefault("seconds", 0)
             line = [str(row[c]).replace("\t", " ").replace("\n", " ") for c in COLUMNS]
             out.write("\t".join(line) + "\n")

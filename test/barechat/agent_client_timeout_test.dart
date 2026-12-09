@@ -4,7 +4,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'agent_fake_core.dart';
 
 const _key = 'sk-test-fake';
 const _hist = [AgentMessage('user', 'hi')];
@@ -69,93 +69,126 @@ class _MemSecure extends FlutterSecureStorage {
   }
 }
 
-/// A local server on a real socket. [onRequest] decides how to (not) answer.
-Future<HttpServer> _serve(Future<void> Function(HttpRequest) onRequest) async {
-  final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-  s.listen((r) => unawaited(onRequest(r).catchError((_) {})));
-  return s;
+/// A transport that records the request it was given and answers [reply] (or
+/// throws [error]).
+class _Rec implements AgentTransport {
+  _Rec({this.reply, this.error});
+  final Map<String, dynamic>? reply;
+  final Object? error;
+  final seen = <Map<String, dynamic>>[];
+
+  @override
+  Future<Map<String, dynamic>> send(
+    Map<String, dynamic> request, {
+    Future<void>? abort,
+  }) async {
+    seen.add(request);
+    if (error != null) throw error!;
+    return reply!;
+  }
 }
 
-AgentClient _client(HttpServer s, http.Client h) => AgentClient(
-  h,
-  provider: AgentProvider.custom,
-  model: 'm',
-  customBase: 'http://127.0.0.1:${s.port}/v1',
-  headersTimeout: _small,
-  idleTimeout: _small,
-);
+AgentClient _client(AgentTransport t, {AgentProvider p = AgentProvider.custom}) =>
+    AgentClient(
+      t,
+      provider: p,
+      model: 'm',
+      customBase: 'http://127.0.0.1:1/v1',
+      headersTimeout: _small,
+      idleTimeout: const Duration(milliseconds: 150),
+    );
 
-Future<AgentErrorKind> _failKind(AgentClient c) async {
+Future<AgentException> _fail(AgentClient c) async {
   try {
     await c.send(_key, _hist).timeout(_guard);
   } on AgentException catch (e) {
-    return e.kind;
+    return e;
   }
   fail('expected an AgentException');
 }
 
-const _ok = '{"choices":[{"message":{"content":"fine"}}]}';
+Map<String, dynamic> _failure(String kind, [int? status]) => {
+  'ok': false,
+  'status': status,
+  'body': null,
+  'error_kind': kind,
+  'error_detail': 'x',
+};
 
+const _ok = {
+  'ok': true,
+  'status': 200,
+  'body': {
+    'choices': [
+      {
+        'message': {'content': 'fine'},
+      },
+    ],
+  },
+  'error_kind': null,
+  'error_detail': null,
+};
+
+// REQ-MISC-035: the waiting itself (headers wait, idle wait between body
+// chunks, abort) is done by the core and proved against a real socket in
+// native/barechat_core/src/tests_agent_http.rs. Here: what the client asks of
+// the core and how it reads the core's answer.
 void main() {
-  // flutter_test turns every HttpClient into a 400 stub; these tests need real sockets.
-  setUpAll(() => HttpOverrides.global = null);
-  test(
-    'server accepts and never answers: network error by the timeout',
-    () async {
-      final hold = <HttpRequest>[];
-      final s = await _serve((r) async {
-        await r.drain<void>();
-        hold.add(r); // never answer
-      });
-      final h = http.Client();
-      addTearDown(() async {
-        h.close();
-        await s.close(force: true);
-      });
-      final sw = Stopwatch()..start();
-      expect(await _failKind(_client(s, h)), AgentErrorKind.network);
-      expect(sw.elapsed, lessThan(_guard));
-    },
-  );
-
-  test('headers sent, then the body stalls: idle timeout error', () async {
-    final s = await _serve((r) async {
-      await r.drain<void>();
-      r.response.statusCode = 200;
-      r.response.headers.contentType = ContentType.json;
-      r.response.headers.chunkedTransferEncoding = true;
-      r.response.write('{"choices":[');
-      await r.response.flush(); // then silence
-    });
-    final h = http.Client();
-    addTearDown(() async {
-      h.close();
-      await s.close(force: true);
-    });
-    expect(await _failKind(_client(s, h)), AgentErrorKind.network);
+  test('the request carries both timeouts of the client, in milliseconds', () async {
+    final t = _Rec(reply: _ok);
+    expect(await _client(t).send(_key, _hist), 'fine');
+    expect(t.seen, hasLength(1));
+    expect(t.seen.single['headers_timeout_ms'], 300);
+    expect(t.seen.single['idle_timeout_ms'], 150);
+    expect(t.seen.single['method'], 'POST');
+    expect(t.seen.single['url'], 'http://127.0.0.1:1/v1/chat/completions');
+    expect(t.seen.single['no_subscription_on_403'], isFalse);
   });
 
-  test(
-    'a normal fast server still works, also with a slow chunked body',
-    () async {
-      final s = await _serve((r) async {
-        await r.drain<void>();
-        r.response.headers.contentType = ContentType.json;
-        r.response.headers.chunkedTransferEncoding = true;
-        r.response.write(_ok.substring(0, 10));
-        await r.response.flush();
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        r.response.write(_ok.substring(10));
-        await r.response.close();
-      });
-      final h = http.Client();
-      addTearDown(() async {
-        h.close();
-        await s.close(force: true);
-      });
-      expect(await _client(s, h).send(_key, _hist).timeout(_guard), 'fine');
-    },
-  );
+  test('default timeouts are the long headers wait and the shorter idle wait', () async {
+    final t = _Rec(reply: _ok);
+    await AgentClient(t, provider: AgentProvider.custom, model: 'm', customBase: 'http://127.0.0.1:1/v1').send(_key, _hist);
+    expect(t.seen.single['headers_timeout_ms'], 180000);
+    expect(t.seen.single['idle_timeout_ms'], 60000);
+  });
+
+  test('only OpenCode Go asks for 403 to mean no subscription', () async {
+    final t = _Rec(reply: _ok);
+    await _client(t, p: AgentProvider.openCodeGo).send(_key, _hist);
+    expect(t.seen.single['no_subscription_on_403'], isTrue);
+  });
+
+  test('timeout, aborted and network from the core are all a network error', () async {
+    for (final kind in ['timeout', 'aborted', 'network']) {
+      final e = await _fail(_client(_Rec(reply: _failure(kind))));
+      expect(e.kind, AgentErrorKind.network, reason: kind);
+      expect(e.toString(), isNot(contains(_key)));
+    }
+  });
+
+  test('a transport that throws is a network error', () async {
+    final e = await _fail(_client(_Rec(error: StateError(_key))));
+    expect(e.kind, AgentErrorKind.network);
+    expect(e.toString(), isNot(contains(_key)));
+  });
+
+  test('bad_key, no_subscription and http keep their status', () async {
+    expect(
+      (await _fail(_client(_Rec(reply: _failure('bad_key', 401))))).kind,
+      AgentErrorKind.badKey,
+    );
+    final go = await _fail(_client(_Rec(reply: _failure('no_subscription', 403))));
+    expect((go.kind, go.status), (AgentErrorKind.noSubscription, 403));
+    final h = await _fail(_client(_Rec(reply: _failure('http', 502))));
+    expect((h.kind, h.status), (AgentErrorKind.http, 502));
+  });
+
+  test('an ok answer whose body is not a JSON object is an empty reply', () async {
+    final e = await _fail(
+      _client(_Rec(reply: {'ok': true, 'status': 200, 'body': null})),
+    );
+    expect(e.kind, AgentErrorKind.emptyReply);
+  });
 
   testWidgets(
     'chat leaves working on a provider that never answers and can send again',
@@ -165,7 +198,7 @@ void main() {
       final store = AgentStore(secure: sec);
       var silent = true;
       final client = AgentClient(
-        MockClient((r) async {
+        fakeCore(MockClient((r) async {
           if (silent) return Completer<http.Response>().future;
           return http.Response(
             jsonEncode({
@@ -175,7 +208,7 @@ void main() {
             }),
             200,
           );
-        }),
+        })),
         headersTimeout: _small,
         idleTimeout: _small,
       );

@@ -390,7 +390,9 @@ void main(List<String> args) async {
   runApp(const App());
   // REQ-AUTH-013 (hard logout, no requirement of its own): server-ended session (hard logout) -> same local cleanup as
   // the explicit logout, then the sign-in screen with a short notice.
-  routeToSignInOnSessionEnd(
+  // Soft end (core says keep_account): nothing is wiped; the sign-in screen
+  // opens for that account with its id and server prefilled.
+  routeOnSessionEnd(
     signal: BareChatBackend().onSessionEnded,
     endSession: () async {
       final bc = BareChatBackend();
@@ -398,6 +400,17 @@ void main(List<String> args) async {
       await bc.wipeStore();
       await bc.logout();
       if (userId != null) await AccountManager().removeAccountByUserId(userId);
+    },
+    goToSignInKeepAccount: (end) {
+      AccountManager().beginReauth(BareChatBackend().userId);
+      App.router.go('/bc/login');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = App.router.routerDelegate.navigatorKey.currentContext;
+        if (ctx == null || !ctx.mounted) return;
+        ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+          SnackBar(content: Text(L10n.of(ctx).sessionExpiredSignInAgain)),
+        );
+      });
     },
     goToSignIn: () {
       App.router.go('/bc/login');

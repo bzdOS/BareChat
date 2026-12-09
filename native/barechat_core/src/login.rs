@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use super::*;
+use crate::session_model::SessionEvent;
 
 // ──────────────── auth ────────────────
 
@@ -34,6 +35,7 @@ pub extern "C" fn barechat_login(
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
     let account = bc.account.clone();
+    session_event(&bc.account, SessionEvent::LoginStarted);
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
@@ -256,6 +258,7 @@ pub extern "C" fn barechat_register(
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
     let account = bc.account.clone();
+    session_event(&bc.account, SessionEvent::LoginStarted);
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
@@ -319,6 +322,7 @@ pub extern "C" fn barechat_register_with_auth(
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
     let account = bc.account.clone();
+    session_event(&bc.account, SessionEvent::LoginStarted);
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {

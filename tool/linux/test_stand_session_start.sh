@@ -12,7 +12,15 @@ for b in Xvfb dbus-run-session gnome-keyring-daemon; do
 done
 tmp="$(mktemp -d "${TMPDIR:-/var/tmp}/stand-session-test.XXXXXX")"
 pids=""
-cleanup() { [ -z "$pids" ] || kill $pids 2>/dev/null || true; rm -rf "$tmp"; }
+cleanup() {
+  # session helpers (a11y bus, registry, gvfs) found by this session's bus address in environ, never by name
+  if [ -n "${busaddr:-}" ]; then
+    for e in $(grep -laF "DBUS_SESSION_BUS_ADDRESS=$busaddr" /proc/[0-9]*/environ 2>/dev/null || true); do
+      pids="$pids $(basename "$(dirname "$e")")"
+    done
+  fi
+  [ -z "$pids" ] || kill $pids 2>/dev/null || true; rm -rf "$tmp"
+}
 trap cleanup EXIT
 mkdir -p "$tmp/bundle"
 printf '#!/bin/sh\nexec sleep 60\n' >"$tmp/bundle/barechat"; chmod +x "$tmp/bundle/barechat"
@@ -30,4 +38,14 @@ kill -0 "$pid" 2>/dev/null || fail "client pid $pid not alive"
 [ "$(cat /proc/"$kr"/comm)" = gnome-keyring-d ] || fail "keyring pid $kr is not a keyring daemon"
 bus="$(tr '\0' '\n' </proc/"$pid"/environ | grep '^DBUS_SESSION_BUS_ADDRESS=')"
 tr '\0' '\n' </proc/"$kr"/environ | grep -qxF "$bus" || fail "keyring $kr belongs to another bus"
+busaddr="${bus#DBUS_SESSION_BUS_ADDRESS=}"
+for k in a11y_ms registry_ms gvfs_ms; do
+  v="$(val "$k")"
+  [[ "$v" =~ ^[0-9]+$ ]] || fail "$k missing or not an integer in the output line: '$v'"
+done
+found=0
+for p in $(pgrep -x at-spi-bus-laun); do
+  tr '\0' '\n' </proc/"$p"/environ | grep -qxF "$bus" && found=1
+done
+[ "$found" = 1 ] || fail "no at-spi-bus-launcher in this session"
 echo "PASS stand_session start"

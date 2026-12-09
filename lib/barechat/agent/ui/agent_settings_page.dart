@@ -5,13 +5,14 @@
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/domain/room_access.dart';
 import 'package:barechat/barechat/agent/ui/model_picker.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AgentSettingsIds, AgentSettingsKeys;
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 
 /// Per-provider API keys (one expandable row for every provider, saved keys
@@ -20,8 +21,21 @@ class AgentSettingsPage extends StatefulWidget {
   final AgentStore? store;
 
   /// Used for the model list call; tests inject a fake.
-  final http.Client? httpClient;
-  const AgentSettingsPage({super.key, this.store, this.httpClient});
+  final AgentTransport? transport;
+
+  /// Which chats the agent may read; the app's own by default.
+  final AgentRoomAccess? access;
+
+  /// The name of a chat for the list of allowed ones; the chat list's by
+  /// default. Null: the chat is not known (left, or not loaded yet).
+  final String? Function(String roomId)? roomName;
+  const AgentSettingsPage({
+    super.key,
+    this.store,
+    this.transport,
+    this.access,
+    this.roomName,
+  });
 
   @override
   State<AgentSettingsPage> createState() => _AgentSettingsPageState();
@@ -29,6 +43,9 @@ class AgentSettingsPage extends StatefulWidget {
 
 class _AgentSettingsPageState extends State<AgentSettingsPage> {
   late final AgentStore _store = widget.store ?? AgentStore.instance;
+  late final AgentRoomAccess _access =
+      widget.access ?? AgentRoomAccess.instance;
+  List<String> _allowedRooms = const [];
   final _controllers = {
     for (final p in AgentProvider.values) p: TextEditingController(),
   };
@@ -47,6 +64,27 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
 
   /// REQ-MISC-036: restore the saved choice; nothing saved means anthropic
   /// and its default model, as before multi-provider support.
+  static String? _backendRoomName(String id) {
+    try {
+      for (final r in BareChatBackend().rooms) {
+        if (r.id == id) return r.displayName;
+      }
+    } catch (_) {
+      // The chat list is not there (not started): the id stands in.
+    }
+    return null;
+  }
+
+  Future<void> _loadAllowed() async {
+    final ids = (await _access.allowed()).toList()..sort();
+    if (mounted) setState(() => _allowedRooms = ids);
+  }
+
+  Future<void> _revoke(String roomId) async {
+    await _access.revoke(roomId);
+    await _loadAllowed();
+  }
+
   Future<void> _init() async {
     final sel = await _store.loadSelection();
     final eff = await _store.loadEffort();
@@ -58,6 +96,9 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
       _modelController.text = sel.model ?? _provider.defaultModel ?? '';
     });
     await _reload();
+    // Last: the keys and the model are what the page is for; this list comes
+    // after them.
+    await _loadAllowed();
   }
 
   String? get _base => normalizeCustomBase(_baseController.text);
@@ -102,7 +143,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
     var failed = false;
     try {
       models = await AgentClient(
-        widget.httpClient ?? http.Client(),
+        widget.transport ?? const CoreAgentTransport(),
       ).listModels(_provider, key, customBase: _baseController.text);
     } catch (_) {
       failed = true;
@@ -113,6 +154,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
       models: models,
       current: _modelController.text,
       failed: failed,
+      provider: _provider,
     );
     if (picked != null) {
       setState(() => _modelController.text = picked);
@@ -201,12 +243,15 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
           spacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(
-              p.title,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: t.ink,
+            withSemanticsId(
+              AgentSettingsIds.agentProviderRow,
+              Text(
+                p.title,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: t.ink,
+                ),
               ),
             ),
             if (active)
@@ -428,6 +473,39 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
               ),
             ),
           ),
+          Divider(height: 32, color: t.bd),
+          Text(l10n.agentAccessTitle, style: head),
+          const SizedBox(height: 8),
+          if (_allowedRooms.isEmpty)
+            withSemanticsId(
+              AgentSettingsIds.agentAccessEmpty,
+              Text(
+                l10n.agentAccessEmpty,
+                key: AgentSettingsKeys.agentAccessEmpty,
+                style: TextStyle(fontSize: 12, color: t.ink3),
+              ),
+            ),
+          for (final id in _allowedRooms)
+            () {
+              final name = (widget.roomName ?? _backendRoomName)(id) ?? id;
+              return withSemanticsId(
+                AgentSettingsIds.agentAccessRoom,
+                ListTile(
+                  key: AgentSettingsKeys.agentAccessRoom(id),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: withSemanticsId(
+                    AgentSettingsIds.agentAccessRevoke,
+                    IconButton(
+                      key: AgentSettingsKeys.agentAccessRevoke(id),
+                      icon: const Icon(Icons.close),
+                      tooltip: l10n.agentAccessRevoke(name),
+                      onPressed: () => _revoke(id),
+                    ),
+                  ),
+                ),
+              );
+            }(),
         ],
       ),
     );

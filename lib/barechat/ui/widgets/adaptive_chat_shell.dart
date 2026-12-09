@@ -63,6 +63,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AdaptiveShellIds, AdaptiveShellKeys;
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 
 class AdaptiveChatShell extends StatefulWidget {
   /// Minimum width (logical pixels) the sidebar is offered at. Below this a
@@ -309,9 +310,9 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
           Positioned(
             top: 8,
             left: width - 4,
-            child: withSemanticsIdAndTooltip(AdaptiveShellIds.sidebarCollapseButton, 'Hide room list sidebar', IconButton(
+            child: withSemanticsIdAndTooltip(AdaptiveShellIds.sidebarCollapseButton, (maybeL10n(context)?.hideRoomListSidebarTooltip ?? 'Hide room list sidebar'), IconButton(
               key: AdaptiveShellKeys.sidebarCollapseButton,
-              tooltip: 'Hide room list sidebar',
+              tooltip: (maybeL10n(context)?.hideRoomListSidebarTooltip ?? 'Hide room list sidebar'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.first_page, size: 18),
               onPressed: () {

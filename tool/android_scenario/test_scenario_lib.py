@@ -872,7 +872,7 @@ class TestLoginFields(unittest.TestCase):
         dev = FakeDev([three_fields()], [True])
         f, _ = lib.login_fields(dev, sleep=lambda s: None)
         self.assertEqual(f["password"]["bounds"][1], 500)
-        self.assertEqual(dev.calls, [("shell", "input", "keyevent", "4")])
+        self.assertEqual(dev.calls, [("shell", "input", "keyevent", "KEYCODE_BACK")])
 
     def test_keyboard_down_sends_no_key(self):
         dev = FakeDev([three_fields()], [False])

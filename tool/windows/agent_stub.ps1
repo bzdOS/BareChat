@@ -10,14 +10,25 @@
 #   POST /v1/chat/completions  -> `Authorization: Bearer <key>` must equal the content of -KeyFile (401 otherwise); the reply
 #                                 content is "STUB-REPLY <model> <sha8>", sha8 = first 8 hex digits of the SHA-256 (UTF-8)
 #                                 of the last user message.
+#   Optional behaviour, all off unless asked for (the contract above is unchanged without these parameters), the same
+#   semantics and log format as the flags of tool/scenario/agent_stub.py:
+#     -GoneModel M   M is ALSO listed by /v1/models, but chat/completions for it is 404 {"error":{"message":"model not found"}}.
+#     -DenyFile D    while the file D exists every request is 401 (bad key), also for the right key; remove D and the stub
+#                    behaves normally again. The file's content is never read: no key is ever put in it.
+#     -DetailLog T   one more line per chat/completions request into T: `model=<m> effort=<reasoning_effort|-> status=<code>`
+#                    (the main log's line format is not touched).
+#   (agent_stub.py's --hang is not ported: no Windows step uses it.)
 #   One log line per request: `<METHOD> <path> model=<model|-> status=<code>`. The key is never logged.
 #   Writes `PORT <n>` to -PortFile once it listens. Binds 127.0.0.1 only.
-# input: -Port N (required, not 0), -KeyFile F, -Log L, -PortFile P
+# input: -Port N (required, not 0), -KeyFile F, -Log L, -PortFile P, optional -GoneModel M, -DenyFile D, -DetailLog T
 param(
   [Parameter(Mandatory = $true)][int]$Port,
   [Parameter(Mandatory = $true)][string]$KeyFile,
   [Parameter(Mandatory = $true)][string]$Log,
-  [Parameter(Mandatory = $true)][string]$PortFile
+  [Parameter(Mandatory = $true)][string]$PortFile,
+  [string]$GoneModel = '',
+  [string]$DenyFile = '',
+  [string]$DetailLog = ''
 )
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -54,8 +65,16 @@ function Send-Json($ctx, [int]$status, $obj, $model) {
   $ctx.Response.OutputStream.Close()
 }
 function Test-Authed($ctx) {
+  if ($DenyFile -and (Test-Path -LiteralPath $DenyFile)) { return $false }
   $got = [string]$ctx.Request.Headers['Authorization']
   return ($got.StartsWith('Bearer ') -and $got.Substring(7) -ceq $key)
+}
+
+function Write-Detail($req, $model, [int]$status) {
+  if (-not $DetailLog) { return }
+  $mdl = if ($model) { [string]$model } else { '-' }
+  $eff = if ($req -and $req.reasoning_effort) { [string]$req.reasoning_effort } else { '-' }
+  [IO.File]::AppendAllText($DetailLog, ('model={0} effort={1} status={2}' -f $mdl, $eff, $status) + "`n", $utf8)
 }
 
 $listener = New-Object System.Net.HttpListener
@@ -70,7 +89,9 @@ try {
       if ($ctx.Request.HttpMethod -eq 'GET') {
         if ($path -ne '/v1/models') { Send-Json $ctx 404 @{ error = @{ message = 'not found' } } $null; continue }
         if (-not (Test-Authed $ctx)) { Send-Json $ctx 401 @{ error = @{ message = 'bad key' } } $null; continue }
-        $data = @(foreach ($m in $models) { @{ id = $m; object = 'model' } })
+        $ids = @($models)
+        if ($GoneModel) { $ids += $GoneModel }
+        $data = @(foreach ($m in $ids) { @{ id = $m; object = 'model' } })
         Send-Json $ctx 200 @{ object = 'list'; data = $data } $null
       } elseif ($ctx.Request.HttpMethod -eq 'POST') {
         $reader = New-Object IO.StreamReader($ctx.Request.InputStream, $utf8)
@@ -80,7 +101,9 @@ try {
         $model = $null
         if ($req -and $req.model) { $model = [string]$req.model }
         if ($path -ne '/v1/chat/completions') { Send-Json $ctx 404 @{ error = @{ message = 'not found' } } $model; continue }
-        if (-not (Test-Authed $ctx)) { Send-Json $ctx 401 @{ error = @{ message = 'bad key' } } $model; continue }
+        if (-not (Test-Authed $ctx)) { Write-Detail $req $model 401; Send-Json $ctx 401 @{ error = @{ message = 'bad key' } } $model; continue }
+        if ($GoneModel -and $model -ceq $GoneModel) { Write-Detail $req $model 404; Send-Json $ctx 404 @{ error = @{ message = 'model not found' } } $model; continue }
+        Write-Detail $req $model 200
         $shown = if ($model) { $model } else { 'None' }
         $text = 'STUB-REPLY {0} {1}' -f $shown, (Get-Sha8 (Get-LastUserText $req.messages))
         $msg = @{ role = 'assistant'; content = $text }

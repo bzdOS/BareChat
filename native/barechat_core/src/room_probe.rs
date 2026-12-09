@@ -168,9 +168,20 @@ mod startup_progress_tests {
     }
 }
 
-/// purpose: Cache key of a room for the current account.
+/// purpose: Cache key of a room for the current account and membership. A
+///   probe finished while the user was only invited (the server may refuse the
+///   state read, or the stripped state may lack the event) says nothing about
+///   the room once it is joined, so a joined room has its own entry and the
+///   invite-time answer is never reused after the join.
 pub(crate) fn room_probe_key(room: &Room) -> String {
-    format!("{}|{}", room.own_user_id(), room.room_id())
+    let phase = if room.state() == matrix_sdk::RoomState::Joined { "joined" } else { "pending" };
+    format!("{}|{}|{}", room.own_user_id(), room.room_id(), phase)
+}
+
+/// purpose: Both membership-phase cache keys of a room (see [room_probe_key]).
+fn room_probe_keys(room: &Room) -> [String; 2] {
+    let base = format!("{}|{}", room.own_user_id(), room.room_id());
+    [format!("{base}|joined"), format!("{base}|pending")]
 }
 
 // START_ROOM_PROBE_CACHED
@@ -183,6 +194,43 @@ pub(crate) fn room_probe_cached(state: &AccountState, room: &Room) -> Option<Roo
 }
 // END_ROOM_PROBE_CACHED
 
+// START_PROBE_BOOKKEEPING
+/// purpose: Mark a probe for `key` as started, unless one is already in flight.
+/// input: the account state and the cache key.
+/// output: the key's invalidation generation at start, or None if already in flight.
+/// sideEffects: adds the key to the in-flight set.
+fn probe_begin(state: &AccountState, key: &str) -> Option<u64> {
+    if !state.room_probes_in_flight.lock().unwrap_or_else(|p| p.into_inner()).insert(key.to_string()) { return None; }
+    Some(state.room_probe_invalidations.lock().unwrap_or_else(|p| p.into_inner()).get(key).copied().unwrap_or(0))
+}
+
+/// purpose: Finish a probe: cache its result unless the key was invalidated
+///   since the probe started (the result may predate the state event that
+///   caused the invalidation, e.g. a join sync delivering m.room.encryption),
+///   in which case the result is dropped and the next render re-probes.
+/// input: the account state, the key, the generation from [probe_begin], the result.
+/// output: true if the result was cached.
+/// sideEffects: updates the cache; clears the key from the in-flight set.
+fn probe_finish(state: &AccountState, key: &str, generation: u64, probe: RoomProbe) -> bool {
+    let current = state.room_probe_invalidations.lock().unwrap_or_else(|p| p.into_inner()).get(key).copied().unwrap_or(0);
+    let cached = current == generation;
+    if cached {
+        state.room_probes.lock().unwrap_or_else(|p| p.into_inner()).insert(key.to_string(), probe);
+    }
+    state.room_probes_in_flight.lock().unwrap_or_else(|p| p.into_inner()).remove(key);
+    cached
+}
+
+/// purpose: Drop the cached answer for `key` and make any probe in flight for it discard its result.
+/// input: the account state and the key.
+/// output: none.
+/// sideEffects: bumps the key's generation; removes the cache entry.
+fn probe_invalidate(state: &AccountState, key: &str) {
+    *state.room_probe_invalidations.lock().unwrap_or_else(|p| p.into_inner()).entry(key.to_string()).or_insert(0) += 1;
+    state.room_probes.lock().unwrap_or_else(|p| p.into_inner()).remove(key);
+}
+// END_PROBE_BOOKKEEPING
+
 // START_SCHEDULE_ROOM_PROBE
 /// purpose: Start (once per room per account) the background probe that fills
 /// that account's cache. Returns immediately; never awaits the network.
@@ -192,7 +240,7 @@ pub(crate) fn room_probe_cached(state: &AccountState, room: &Room) -> Option<Roo
 pub(crate) fn schedule_room_probe(state: &Arc<AccountState>, client: &Client, room: &Room) {
     let key = room_probe_key(room);
     if state.room_probes.lock().unwrap_or_else(|p| p.into_inner()).contains_key(&key) { return; }
-    if !state.room_probes_in_flight.lock().unwrap_or_else(|p| p.into_inner()).insert(key.clone()) { return; }
+    let Some(generation) = probe_begin(state, &key) else { return; };
     startup_progress_update(state, |p| p.probe_scheduled());
     let (client, room, state) = (client.clone(), room.clone(), state.clone());
     tokio::spawn(async move {
@@ -211,9 +259,7 @@ pub(crate) fn schedule_room_probe(state: &Arc<AccountState>, client: &Client, ro
                 (space_marker, encrypted)
             }
         };
-        state.room_probes.lock().unwrap_or_else(|p| p.into_inner())
-            .insert(key.clone(), RoomProbe { space_marker, encrypted });
-        state.room_probes_in_flight.lock().unwrap_or_else(|p| p.into_inner()).remove(&key);
+        probe_finish(&state, &key, generation, RoomProbe { space_marker, encrypted });
         startup_progress_update(&state, |p| p.probe_finished());
     });
 }
@@ -235,7 +281,7 @@ pub(crate) fn register_probe_invalidation_handler(client: &Client, state: Arc<Ac
         async move {
             let ty = raw.get_field::<String>("type").ok().flatten().unwrap_or_default();
             if ty == SPACE_ROOM_MARKER_TYPE || ty == "m.room.encryption" {
-                state.room_probes.lock().unwrap_or_else(|p| p.into_inner()).remove(&room_probe_key(&room));
+                for k in room_probe_keys(&room) { probe_invalidate(&state, &k); }
             }
         }
     });
@@ -343,6 +389,10 @@ pub(crate) fn pick_joined_at(member_ts: Option<u64>, remembered: Option<u64>) ->
 /// populates the previously-dead `BCRoom.spaceChildren` Dart field.
 pub(crate) async fn room_to_json_async(state: &Arc<AccountState>, client: &Client, room: &Room) -> serde_json::Value {
     let mut json = room_to_json(room);
+    // Time/preview/counts the SDK's single accessors leave empty although the
+    // sync carried other evidence (encrypted-only history, no summary): every
+    // chat-list row passes through here, so it is filled in one place.
+    crate::room_json::fill_row_evidence(room, &mut json).await;
     // REQ-ROOM-044: overwrites `room_to_json`'s own `room.is_space()`-based
     // default (see that fn's comment on this field) with the presence-based
     // check — same pattern as `is_archived` just below, for the same reason
@@ -663,6 +713,11 @@ mod room_json_encryption_tests {
         let enc_json = room_to_json_async(&crate::AccountState::shared(), &client, &enc).await;
         let plain_json = room_to_json_async(&crate::AccountState::shared(), &client, &plain).await;
         server.abort();
+        // Every producer of room JSON carries the room's own membership; the
+        // Dart side reads a missing field as `unknown`, which hid every such
+        // room from everything that asks for `join`.
+        assert_eq!(enc_json["membership"], serde_json::json!("join"), "{enc_json}");
+        assert_eq!(plain_json["membership"], serde_json::json!("join"), "{plain_json}");
         assert_eq!(enc_json["is_encrypted"], serde_json::json!(true), "{enc_json}");
         // matrix-sdk reports Unknown for a room without an encryption event
         // whose state it cannot yet call complete; that must stay absent,
@@ -871,5 +926,46 @@ mod room_probe_tests {
         // leaves room for a loaded host, the peak check above is the exact one).
         assert!(wall < std::time::Duration::from_millis(5000), "wall {wall:?}");
         server.abort();
+    }
+}
+
+#[cfg(test)]
+mod probe_invalidation_race_tests {
+    use super::{probe_begin, probe_finish, probe_invalidate};
+    use crate::client_types::AccountState;
+    use super::RoomProbe;
+
+    const KEY: &str = "@a:x|!r:x|joined";
+    fn probe(encrypted: bool) -> RoomProbe { RoomProbe { space_marker: false, encrypted: Some(encrypted) } }
+    fn cached(st: &AccountState) -> Option<RoomProbe> { st.room_probes.lock().unwrap().get(KEY).copied() }
+    fn in_flight(st: &AccountState) -> bool { st.room_probes_in_flight.lock().unwrap().contains(KEY) }
+
+    #[test]
+    fn invalidation_during_probe_discards_result_and_clears_in_flight() {
+        let st = AccountState::shared();
+        let g = probe_begin(&st, KEY).unwrap();
+        probe_invalidate(&st, KEY);
+        assert!(!probe_finish(&st, KEY, g, probe(false)));
+        assert!(cached(&st).is_none());
+        assert!(!in_flight(&st));
+        assert!(probe_begin(&st, KEY).is_some(), "re-probe must be possible");
+    }
+
+    #[test]
+    fn probe_without_invalidation_is_cached() {
+        let st = AccountState::shared();
+        let g = probe_begin(&st, KEY).unwrap();
+        assert!(probe_finish(&st, KEY, g, probe(true)));
+        assert_eq!(cached(&st).unwrap().encrypted, Some(true));
+        assert!(!in_flight(&st));
+    }
+
+    #[test]
+    fn invalidation_before_start_does_not_discard_later_probe() {
+        let st = AccountState::shared();
+        probe_invalidate(&st, KEY);
+        let g = probe_begin(&st, KEY).unwrap();
+        assert!(probe_finish(&st, KEY, g, probe(true)));
+        assert_eq!(cached(&st).unwrap().encrypted, Some(true));
     }
 }

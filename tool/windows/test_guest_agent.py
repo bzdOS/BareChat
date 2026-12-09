@@ -287,3 +287,37 @@ def test_mkdirs_failure_is_not_cached(monkeypatch):
     monkeypatch.setattr(G, "_exec", lambda p, a, t: calls.append(a) or 0)
     G.guest_mkdirs("C:\\bad\\d")
     assert len(calls) == 5
+
+
+# -- the per-process guest call counters read by the step meter ---------------------------------------
+def test_agent_counts_guest_exec_by_kind_and_every_call(monkeypatch):
+    class R:
+        returncode, stdout, stderr = 0, '{"return": {"pid": 1}}', ""
+    monkeypatch.setattr(G.subprocess, "run", lambda *a, **k: R)
+    monkeypatch.setattr(G, "domain", lambda: "d")
+    monkeypatch.setattr(G, "EXEC_COUNTS", {})
+    monkeypatch.setattr(G, "AGENT_CALLS", [0])
+    snap = G.exec_snapshot()
+    G.agent({"execute": "guest-exec"})
+    with G.exec_kind("uia"):
+        G.agent({"execute": "guest-exec"})
+        G.agent({"execute": "guest-exec"})
+    G.agent({"execute": "guest-file-open"})
+    assert G.exec_since(snap) == ({"other": 1, "uia": 2}, 4)
+    assert G.exec_line() == "execs: other=1 uia=2 calls=4"
+
+
+def test_guest_read_once_missing_is_none_other_errors_raise(monkeypatch):
+    def agent(cmd, **kw):
+        raise G.GuestError(MSG[0])
+    MSG = ["failed to open file 'E:\\x': The system cannot find the file specified."]
+    monkeypatch.setattr(G, "agent", agent)
+    assert G.guest_read_once("E:\\x") is None
+    # the stand guest is a Russian Windows: qemu-ga gives its localized text
+    MSG[0] = "failed to open file 'E:\\x': Не удается найти указанный файл."
+    assert G.guest_read_once("E:\\x") is None
+    MSG[0] = "failed to open file 'E:\\x': Системе не удается найти указанный путь."
+    assert G.guest_read_once("E:\\x") is None
+    MSG[0] = "file is busy"
+    with pytest.raises(G.GuestError):
+        G.guest_read_once("E:\\x")

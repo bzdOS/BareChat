@@ -7,12 +7,17 @@
 # Last stdout line is the single verdict: "HEADLESS GATE: OK ..." or "... FAIL ...".
 # Exit: 0 OK, 1 FAIL, 2 usage error or missing console env.
 # Env: HG_FLUTTER (flutter), HG_PYTHON (python3), HG_OUT (log dir),
+#      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
+#      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
+#      dir, default native/barechat_core/target; <dir>/release goes to flutter's LD_LIBRARY_PATH),
 #      BC_CONSOLE_BIN, BARECHAT_HS, WL_USER_A, WL_USER_B (console core only).
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HG_FLUTTER="${HG_FLUTTER:-flutter}"
 HG_PYTHON="${HG_PYTHON:-python3}"
+HG_CORE_BUILD_CMD="${HG_CORE_BUILD_CMD:-cargo build --offline --release --lib}"
+HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-$ROOT/native/barechat_core/target}"
 
 # purpose: print a usage error to stderr and exit 2.
 # intent: bad arguments or env must never look like a gate verdict.
@@ -76,13 +81,39 @@ console_env_ok() {
   done
 }
 
+# purpose: make sure the native core library of THIS tree exists.
+# intent: the app part loads it through FFI; without it the scenarios die in a cryptic
+# cascade, so a failed build or a missing .so is named here. Cargo is incremental.
+# sets CORE_LIB_ERR (empty on success).
+build_core_lib() {
+  CORE_LIB_ERR=""
+  local lib="$HG_CORE_TARGET_DIR/release/libbarechat_core.so" rc
+  # shellcheck disable=SC2086  # the command is a word-split override on purpose
+  (cd "$ROOT/native/barechat_core" && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
+    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" $HG_CORE_BUILD_CMD) \
+    >"$OUT/core-lib-build.log" 2>&1
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    CORE_LIB_ERR="core library build failed: $(tail -n 1 "$OUT/core-lib-build.log" | cut -c1-160)"
+  elif [ ! -f "$lib" ]; then
+    CORE_LIB_ERR="core library missing after build: $lib"
+  fi
+}
+
 # purpose: run the app part (flutter schema widget test) and log it.
 # intent: sets APP_STATUS (ok|fail|skip) and APP_REASON.
 run_app() {
   APP_STATUS=skip
   APP_REASON=""
   [ "$APP" = run ] || return 0
-  (cd "$ROOT" && "${PREFIX[@]}" "$HG_FLUTTER" test test/barechat/schema_scenarios_test.dart) \
+  build_core_lib
+  if [ -n "$CORE_LIB_ERR" ]; then
+    APP_STATUS=fail
+    APP_REASON="$CORE_LIB_ERR"
+    return 0
+  fi
+  (cd "$ROOT" && LD_LIBRARY_PATH="$HG_CORE_TARGET_DIR/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    "${PREFIX[@]}" "$HG_FLUTTER" test test/barechat/schema_scenarios_test.dart) \
     >"$OUT/app.log" 2>&1
   local rc=$?
   if [ $rc -eq 0 ]; then

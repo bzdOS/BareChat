@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'agent_fake_core.dart';
 
 // REQ-MISC-035, REQ-MISC-036
 
@@ -85,7 +86,7 @@ class _Rec {
 }
 
 AgentClient _oa(_Rec r, AgentProvider p, {String? model = 'm-1', String? base}) =>
-    AgentClient(r.client, provider: p, model: model, customBase: base);
+    AgentClient(fakeCore(r.client), provider: p, model: model, customBase: base);
 
 const _hist = [AgentMessage('user', 'go')];
 
@@ -176,7 +177,7 @@ void main() {
       expect(_oa(_Rec(), AgentProvider.custom, base: 'http://x.org').isConfigured, isFalse);
       expect(_oa(_Rec(), AgentProvider.custom, base: 'https://x.org').isConfigured, isTrue);
       expect(_oa(_Rec(), AgentProvider.zai, model: null).isConfigured, isFalse);
-      expect(AgentClient(_Rec().client).isConfigured, isTrue);
+      expect(AgentClient(fakeCore(_Rec().client)).isConfigured, isTrue);
     });
 
     test('tool_calls runs the tool and sends role=tool with tool_call_id', () async {
@@ -270,7 +271,7 @@ void main() {
       }
       final net = MockClient((_) async => throw Exception('boom $_key'));
       try {
-        await AgentClient(net, provider: AgentProvider.zai, model: 'm').run(_key, _hist);
+        await AgentClient(fakeCore(net), provider: AgentProvider.zai, model: 'm').run(_key, _hist);
         fail('no exception');
       } on AgentException catch (e) {
         expect(e.kind, AgentErrorKind.network);
@@ -303,7 +304,7 @@ void main() {
       final r = _Rec();
       try {
         await AgentClient(
-          r.client,
+          fakeCore(r.client),
           provider: p,
           model: 'm',
           customBase: 'https://llm.example.test/v1',
@@ -358,7 +359,7 @@ void main() {
       final r = _Rec();
       final sec = _MemSecure()..m['agent_api_key_v1'] = _key;
       final store = AgentStore(secure: sec);
-      await t.pumpWidget(_app(AgentChatView(client: AgentClient(r.client), store: store, tools: ToolRegistry([]))));
+      await t.pumpWidget(_app(AgentChatView(client: AgentClient(fakeCore(r.client)), store: store, tools: ToolRegistry([]))));
       await t.pumpAndSettle();
       await t.tap(find.byKey(AgentChatKeys.agentModelChip));
       await t.pumpAndSettle();
@@ -380,7 +381,7 @@ void main() {
       final store = AgentStore(secure: _MemSecure());
       await t.binding.setSurfaceSize(const Size(800, 4000));
       addTearDown(() => t.binding.setSurfaceSize(null));
-      await t.pumpWidget(_app(AgentSettingsPage(store: store, httpClient: _Rec().client)));
+      await t.pumpWidget(_app(AgentSettingsPage(store: store, transport: fakeCore(_Rec().client))));
       await t.pumpAndSettle();
       await t.tap(find.byKey(AgentSettingsKeys.agentEffortSelect));
       await t.pumpAndSettle();
@@ -388,6 +389,30 @@ void main() {
       await t.pumpAndSettle();
       expect(await store.loadEffort(), AgentEffort.low);
     });
+  });
+
+  group('isFreeModel', () {
+    const table = <(AgentProvider, String, bool)>[
+      (AgentProvider.openrouter, 'meta/llama-3:free', true),
+      (AgentProvider.openrouter, 'META/Llama-3:FREE', true),
+      (AgentProvider.openrouter, 'meta/llama-3', false),
+      (AgentProvider.openrouter, 'x-free', false),
+      (AgentProvider.opencode, 'big-pickle-free', true),
+      (AgentProvider.opencode, 'qwen3-coder', false),
+      (AgentProvider.opencode, 'a:free', false),
+      (AgentProvider.openCodeGo, 'kimi-free', false),
+      (AgentProvider.openCodeGo, 'a:free', false),
+      (AgentProvider.anthropic, 'claude-sonnet-5-5', false),
+      (AgentProvider.anthropic, 'x-free', false),
+      (AgentProvider.commandcode, 'x-free', false),
+      (AgentProvider.zai, 'glm-free', false),
+      (AgentProvider.zaiCoding, 'glm:free', false),
+      (AgentProvider.custom, 'x-free', false),
+      (AgentProvider.custom, 'x:free', false),
+    ];
+    for (final (p, id, want) in table) {
+      test('${p.id} $id -> $want', () => expect(isFreeModel(p, id), want));
+    }
   });
 
   group('listModels', () {
@@ -477,7 +502,7 @@ void main() {
       final sec = _MemSecure()..m['agent_api_key_zai_v1'] = _key;
       final store = AgentStore(secure: sec);
       await store.saveSelection(AgentProvider.zai, null, null);
-      final client = AgentClient(r.client);
+      final client = AgentClient(fakeCore(r.client));
       await t.pumpWidget(_app(AgentChatView(client: client, store: store, tools: ToolRegistry([]))));
       await t.pumpAndSettle();
       expect(find.textContaining('Z.ai'), findsWidgets);
@@ -496,7 +521,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('glm-4.6'), findsOneWidget);
       // The choice is stored for this chat (REQ-MISC-038); the global default is untouched.
-      expect((await store.loadChatSelection(await store.loadSessionId())).model, 'glm-4.6');
+      expect((await store.loadChatSelection((await store.loadConversations()).single.session)).model, 'glm-4.6');
       expect((await store.loadSelection()).model, isNull);
 
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'again');
@@ -521,7 +546,7 @@ void main() {
       final store = AgentStore(secure: sec);
       await t.binding.setSurfaceSize(const Size(800, 4000));
       addTearDown(() => t.binding.setSurfaceSize(null));
-      await t.pumpWidget(_app(AgentSettingsPage(store: store, httpClient: r.client)));
+      await t.pumpWidget(_app(AgentSettingsPage(store: store, transport: fakeCore(r.client))));
       await t.pumpAndSettle();
       expect(find.byKey(AgentSettingsKeys.agentCustomBase), findsNothing);
 
@@ -543,7 +568,7 @@ void main() {
       // New chat starts from an anthropic-constructed client; the saved
       // selection must take over for the next request.
       final chat = _Rec();
-      await t.pumpWidget(_app(AgentChatView(client: AgentClient(chat.client), store: store, tools: ToolRegistry([]))));
+      await t.pumpWidget(_app(AgentChatView(client: AgentClient(fakeCore(chat.client)), store: store, tools: ToolRegistry([]))));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');
       await t.pump(); // Send follows the field: it is enabled by the frame after typing
@@ -557,7 +582,7 @@ void main() {
     testWidgets('custom provider shows the base field and flags http://', (t) async {
       final store = AgentStore(secure: _MemSecure());
       await store.saveSelection(AgentProvider.custom, null, null);
-      await t.pumpWidget(_app(AgentSettingsPage(store: store, httpClient: _Rec().client)));
+      await t.pumpWidget(_app(AgentSettingsPage(store: store, transport: fakeCore(_Rec().client))));
       await t.pumpAndSettle();
       // the provider list is a lazy ListView: the last row is not built until scrolled to
       await t.scrollUntilVisible(find.byKey(AgentSettingsKeys.agentProviderRow('custom')), 200, scrollable: find.byType(Scrollable).first);

@@ -29,6 +29,7 @@ printf 'scenario\n' > "$R/tool/linux/wl_scenario.sh"
 mkdir -p "$R/tool/showcase"; printf 'seed\n' > "$R/tool/showcase/seed.py"
 mkdir -p "$R/tool/scenario"; printf 'steps\n' > "$R/tool/scenario/media_steps.json"; printf 'stub\n' > "$R/tool/scenario/agent_stub.py"
 mkdir -p "$R/schema"; printf 'tokens\n' > "$R/schema/design_tokens.xml"
+mkdir -p "$R/lib/l10n"; printf 'arb-en\n' > "$R/lib/l10n/intl_en.arb"; printf 'arb-ru\n' > "$R/lib/l10n/intl_ru.arb"
 printf 'accounts\n' > "$R/scripts/stand_accounts.sh"; printf 'leftover\n' > "$R/scripts/leftover_check.py"
 case "${FED_MUTATE:-}" in
   manifest) sed -i '/sha256sum -c --quiet/,/not kept/d' "$R/tool/linux/spare_node.sh" ;;
@@ -66,6 +67,7 @@ chk "build on node" "$([ -f "$T/node/store/$A8/BASE.txt" ] && [ -f "$T/node/stor
 chk "BASE.txt has the full sha" "$(grep -c "^commit:  $A" "$T/node/store/$A8/BASE.txt")" 1
 chk "scenario sources on node" "$(cat "$T/node/src/wl-scn-src-$A8/tool/linux/wl_scenario.sh" 2>/dev/null)" scenario
 chk "design tokens (read by the pixel checks via token_hex.py) are on node" "$(cat "$T/node/src/wl-scn-src-$A8/schema/design_tokens.xml" 2>/dev/null)" tokens
+chk "app strings every UI needle is built from (l10n_needle.py reads lib/l10n) are on node" "$(cat "$T/node/src/wl-scn-src-$A8/lib/l10n/intl_en.arb" "$T/node/src/wl-scn-src-$A8/lib/l10n/intl_ru.arb" 2>/dev/null | tr '\n' ' ')" "arb-en arb-ru "
 chk "scripts the scenario calls are on node" "$(cat "$T/node/src/wl-scn-src-$A8/scripts/stand_accounts.sh" "$T/node/src/wl-scn-src-$A8/scripts/leftover_check.py" 2>/dev/null | tr '\n' ' ')" "accounts leftover "
 # a push does not replace a build while a run holds the node lock
 mkdir -p "$T/node/runs"; : > "$T/node/store/$A8/in-use"

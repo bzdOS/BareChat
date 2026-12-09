@@ -40,6 +40,71 @@ pub(crate) fn drain_redecrypted(buf: &Mutex<Vec<(String, serde_json::Value)>>, r
     }
 }
 
+/// Rooms with a background member fetch in flight (`user|room`): one fetch per
+/// room at a time.
+static MEMBER_RECOUNT_INFLIGHT: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+
+/// Bound of one background member fetch.
+const MEMBER_RECOUNT_BOUND: Duration = Duration::from_secs(8);
+
+/// Background half of the member count after a join (see
+/// [`crate::room_json::member_fetch_wanted`]): fetch the room's full member
+/// list under [`MEMBER_RECOUNT_BOUND`], then rebuild the room row and hand it
+/// to the client the way a tick does: into the core's chat list and, when the
+/// continuous loop's `state` is given, into its result slot (merged with an
+/// undrained payload), which `barechat_sync_poll` drains. The sync tick never
+/// waits for this. A second call for a room already being fetched returns
+/// `None` at once.
+pub(crate) fn spawn_member_recount(
+    account: Arc<AccountState>,
+    client: Client,
+    room_id: matrix_sdk::ruma::OwnedRoomId,
+    state: Option<Arc<Mutex<SyncState>>>,
+    unread: Option<Arc<Mutex<UnreadStore>>>,
+) -> Option<tokio::task::JoinHandle<()>> {
+    let key = format!("{}|{}", client.user_id().map(|u| u.to_string()).unwrap_or_default(), room_id);
+    if !MEMBER_RECOUNT_INFLIGHT.lock().unwrap_or_else(|p| p.into_inner()).insert(key.clone()) {
+        return None;
+    }
+    Some(tokio::spawn(async move {
+        let fetched = async {
+            let room = client.get_room(&room_id)?;
+            // The SDK may already hold the "members synced" flag (a sync without
+            // lazy loading), which makes sync_members a no-op.
+            room.mark_members_missing();
+            match tokio::time::timeout(MEMBER_RECOUNT_BOUND, room.sync_members()).await {
+                Ok(Ok(_)) => Some(room),
+                _ => None,
+            }
+        }.await;
+        MEMBER_RECOUNT_INFLIGHT.lock().unwrap_or_else(|p| p.into_inner()).remove(&key);
+        let Some(room) = fetched else { return };
+        let mut row = room_to_json_async(&account, &client, &room).await;
+        row["membership"] = serde_json::json!("join");
+        if let Some(flag) = room_encrypted_nonblocking(&account, &client, &room) {
+            row["is_encrypted"] = serde_json::json!(flag);
+        }
+        if let Some(u) = &unread {
+            let self_id = client.user_id().map(|u| u.to_string()).unwrap_or_default();
+            finish_unread(u, room_id.as_str(), &mut row, &[], &self_id, true);
+        }
+        let rows = vec![row];
+        account.feed_chat_list(client.user_id().map(|u| u.as_str()), &rows, false);
+        if let Some(state) = state {
+            let mut st = state.lock().unwrap_or_else(|p| p.into_inner());
+            let p = serde_json::json!({
+                "next_batch": st.next_batch.clone().unwrap_or_default(),
+                "rooms": rows,
+            }).to_string();
+            st.result = Some(match st.result.take() {
+                Some(old) => merge_sync_payload(&old, &p),
+                None => p,
+            });
+        }
+    }))
+}
+
 // ──────────────── sync ────────────────
 
 #[unsafe(no_mangle)]
@@ -85,9 +150,11 @@ pub extern "C" fn barechat_sync(
                         refill_own_one_time_keys(client).await;
                         let next_batch = resp.next_batch.clone();
                         let mut rooms = Vec::new();
+                        let mut recount: Vec<matrix_sdk::ruma::OwnedRoomId> = Vec::new();
                         for (room_id, update) in &resp.rooms.joined {
                             if let Some(room) = client.get_room(room_id) {
                 let mut room_json = joined_room_json_async(&bc.account, &client, &room, update, counts_before.get(room_id).copied()).await;
+                                if crate::room_json::member_fetch_wanted(&room, update, &room_json) { recount.push(room_id.clone()); }
                                 room_json["membership"] = serde_json::json!("join");
                                 if let Some(flag) = room_encrypted_nonblocking(&bc.account, &client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
@@ -100,6 +167,7 @@ pub extern "C" fn barechat_sync(
                             let mut new_events_json: Vec<serde_json::Value> =
                                 update.timeline.events.iter().filter_map(timeline_event_to_json).collect();
                             drain_redecrypted(&redecrypted, room_id.as_str(), &mut new_events_json);
+                            crate::timeline_view::tag_room_events(&bc.account, room_id.as_str(), &mut new_events_json);
                             room_json["new_events"] = serde_json::json!(new_events_json);
 
                             // REQ-CHAT-001: update latest_event from the sync
@@ -161,6 +229,12 @@ pub extern "C" fn barechat_sync(
                         }
                     }
 
+                    // The core's chat list takes the same rows Dart merges (one tick, once).
+                    bc.account.feed_chat_list(client.user_id().map(|u| u.as_str()), &rooms, false);
+                    crate::chat_list_hydrate::spawn_hydration(&tokio::runtime::Handle::current(), bc.account.clone(), client.clone());
+                    for id in recount {
+                        spawn_member_recount(bc.account.clone(), client.clone(), id, None, Some(bc.unread.clone()));
+                    }
                     flush_outbox(bc, &client).await;
                     to_c_string(&serde_json::json!({
                         "next_batch": next_batch,
@@ -937,7 +1011,6 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         Some(ffi_core::cstr_arg!(bc, since).to_owned())
     };
     let state = bc.sync.clone();
-    let session_ended = bc.session_ended.clone();
     // REQ-AUTH-034: progress and probes of THIS handle's account only.
     let account = bc.account.clone();
     spawn_redecrypt_listener(bc, client.clone());
@@ -994,12 +1067,26 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         let mut delay = Duration::from_secs(5);
         let mut probe_down = false;
         let mut round_no: u64 = 0;
+        // True until a round succeeds after a failed round (or at start).
+        let mut was_offline = true;
+        // The background queue resume of a round after an outage (see
+        // resume_send_queue_off_loop).
+        let resume_gate = crate::e2ee_guard::QueueResumeGate::default();
         // REQ-CHAT-089: invite-echo pacing state (see echo_step).
         let mut echo = EchoState::default();
         let mut echo_wait = Duration::ZERO;
         let mut last_published = std::time::Instant::now();
         loop {
-            let settings = sync_settings_for(next.as_deref());
+            // The first round after a failed one (or at start) must not be a
+            // long poll: the send queue is only woken by a successful round,
+            // and a held poll (SYNC_LONG_POLL, nothing to report) would keep
+            // queued sends waiting for up to that long after the server is
+            // back. The server answers a zero-timeout sync at once.
+            let settings = if was_offline && next.is_some() {
+                sync_settings_for(next.as_deref()).timeout(Duration::ZERO)
+            } else {
+                sync_settings_for(next.as_deref())
+            };
             let round_started = std::time::Instant::now();
             let first_round = round_no == 0;
             round_no += 1;
@@ -1037,6 +1124,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             // END_SYNC_BACKOFF_PROBE_GATE
             let mut server_answered = false;
             let mut payload: Option<String> = None;
+            // Rooms whose member list the server must still be asked for; the
+            // fetch starts after this round's payload is published.
+            let mut recount: Vec<matrix_sdk::ruma::OwnedRoomId> = Vec::new();
             let mut nb: Option<String> = None;
             let mut refill_pending = false;
             let mut echo_round = false;
@@ -1068,7 +1158,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     }
                     echo_wait = echo_pace_delay(echo.count);
                     delay = Duration::from_secs(5);
-                    sync_status_update(&state, |s| s.round_ok(unix_ms_now()));
+                    let now_ms = unix_ms_now();
+                    session_event(&account, crate::session_model::SessionEvent::SyncOk { now_ms, rooms_count: resp.rooms.joined.len() as u32 });
+                    sync_status_update(&state, |s| s.round_ok(now_ms));
                     startup_progress_update(&account, |p| { p.first_sync_done(); p.sync_round_ok(); });
                     // REQ-E2EE-003: keep the one-time-key pool refilled on
                     // every successful sync round (see refill_own_one_time_keys'
@@ -1098,7 +1190,11 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     // queue and reloads any room with unsent requests from
                     // the persisted store), so calling it on every tick is
                     // safe.
-                    client.send_queue().set_enabled(true).await;
+                    // After a failed round (or at the first round, when the
+                    // queue may hold requests persisted by an earlier run) the
+                    // recipients' devices are re-asked before the queue
+                    // encrypts anything: see e2ee_guard::enable_send_queue.
+                    crate::e2ee_guard::resume_send_queue_off_loop(&account, &client, &mut was_offline, &resume_gate).await;
                     let mut rooms: Vec<serde_json::Value> = Vec::new();
                     // An echoed receipt-only update is not rebuilt either.
                     for (room_id, update) in resp.rooms.joined.iter().filter(|_| !echo_round) {
@@ -1122,6 +1218,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             // is already registered — safe to call on every poll.
                             let _ = client.latest_events().await.listen_to_room(room_id).await;
                             let mut room_json = joined_room_json_async(&account, &client, &room, update, counts_before.get(room_id).copied()).await;
+                            if crate::room_json::member_fetch_wanted(&room, update, &room_json) { recount.push(room_id.clone()); }
                             room_json["membership"] = serde_json::json!("join");
                             if let Some(flag) = room_encrypted_nonblocking(&account, &client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
@@ -1134,6 +1231,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             let mut new_events_json: Vec<serde_json::Value> =
                                 update.timeline.events.iter().filter_map(timeline_event_to_json).collect();
                             drain_redecrypted(&redecrypted, room_id.as_str(), &mut new_events_json);
+                            crate::timeline_view::tag_room_events(&account, room_id.as_str(), &mut new_events_json);
                             // REQ-PUSH-008: `listen_to_room` above reliably seeds
                             // `latest_event` ONCE (via matrix-sdk's own "was None,
                             // recompute now" catch-up path), but was observed live
@@ -1196,13 +1294,15 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             rooms.push(room_json);
                         }
                     }
+                    // The core's chat list takes the same rows Dart merges (one tick, once).
+                    account.feed_chat_list(client.user_id().map(|u| u.as_str()), &rooms, false);
+                    crate::chat_list_hydrate::spawn_hydration(&tokio::runtime::Handle::current(), account.clone(), client.clone());
                     payload = Some(serde_json::json!({
                         "next_batch": resp.next_batch,
                         "rooms": rooms,
                     }).to_string());
                 }
                 Ok(Err(e)) => {
-                    let ended = error_kind_ends_session(e.client_api_error_kind());
                     // REQ-CHAT-064: the server DID answer this round — the
                     // route is up, so the backoff holds and the probe must
                     // not cut it (see the probe gate above).
@@ -1213,17 +1313,30 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     }
                     let err_kind = classify_sync_error(e.client_api_error_kind(), server_answered);
                     round_error = sync_error_log_suffix(err_kind, &e.to_string());
-                    sync_status_update(&state, |s| s.round_failed(err_kind, ended));
+                    // The session model decides whether the session is over
+                    // (hard or soft unknown token): then the loop stops.
+                    let status = e.as_client_api_error().map(|c| c.status_code.as_u16());
+                    let ended = session_sync_failed(
+                        &account,
+                        sync_failure_of(e.client_api_error_kind(), status, server_answered),
+                        unix_ms_now(),
+                    );
+                    sync_status_update(&state, |s| s.round_failed(err_kind));
                     startup_progress_update(&account, |p| p.sync_round_failed(&e.to_string()));
+                    was_offline = true;
                     if ended {
                         tracing::info!(
                             "sync round end first={first_round} round={round_no} outcome=session_ended ms={}",
                             round_started.elapsed().as_millis()
                         );
-                        // The server revoked the token for good: flag it for
-                        // Dart (barechat_session_ended) and stop retrying.
-                        session_ended.store(true, Ordering::SeqCst);
-                        startup_progress_update(&account, |p| p.sync_session_ended());
+                        // The server revoked the token (hard, or soft: a new
+                        // sign-in is needed either way): stop retrying. Only a
+                        // hard end raises the legacy flag Dart reads through
+                        // barechat_session_ended and marks the startup progress;
+                        // a soft logout keeps the account.
+                        if session_is_hard_ended(&account) {
+                            startup_progress_update(&account, |p| p.sync_session_ended());
+                        }
                         loop_guard.set_reason("session_ended");
                         break;
                     }
@@ -1240,7 +1353,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             Some("sync round timed out; network unreachable".to_string());
                     }
                     round_error = sync_error_log_suffix(SyncErrorKind::Network, "sync round timed out; network unreachable");
-                    sync_status_update(&state, |s| s.round_failed(SyncErrorKind::Network, false));
+                    session_event(&account, crate::session_model::SessionEvent::SyncError { now_ms: unix_ms_now(), failure: crate::session_model::SyncFailure::Timeout });
+                    sync_status_update(&state, |s| s.round_failed(SyncErrorKind::Network));
+                    was_offline = true;
                     startup_progress_update(&account, |p| p.sync_round_failed("sync round timed out; network unreachable"));
                 }
             }
@@ -1273,6 +1388,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     }
                     st.next_batch = Some(n);
                 }
+                for id in recount.drain(..) {
+                    spawn_member_recount(account.clone(), client.clone(), id, Some(state.clone()), Some(unread.clone()));
+                }
                 if echo_round {
                     // Stop/logout abort this task, which ends the sleep too.
                     tokio::time::sleep(echo_wait).await;
@@ -1286,11 +1404,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                 // two responses arrive within one Dart poll interval, and
                 // bounds the request rate if a server ever answers
                 // instantly.
-                let mut waited = Duration::ZERO;
-                while waited < Duration::from_secs(5) && state.lock().unwrap().result.is_some() {
-                    tokio::time::sleep(Duration::from_millis(50)).await;
-                    waited += Duration::from_millis(50);
-                }
+                wait_slot_drained(&state, SLOT_DRAIN_WAIT).await;
                 if refill_pending {
                     // Keys first, as before: the flush above may still be
                     // uploading this device's keys, and the refill polls the
@@ -1345,6 +1459,20 @@ pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char
     match st.result.take() {
         Some(p) => to_c_string(&p),
         None => to_c_string("{}"),
+    }
+}
+
+/// The longest a finished round waits for the UI to take the payload slot.
+pub(crate) const SLOT_DRAIN_WAIT: Duration = Duration::from_secs(5);
+
+/// Waits until the UI has taken the payload slot (`result` is None), but at
+/// most `limit` of REAL elapsed time. The limit is measured on the clock, not
+/// by summing the nominal 50 ms sleeps: on a loaded host each sleep returns
+/// late, and a sum of nominal lengths would stretch the wait several times.
+pub(crate) async fn wait_slot_drained(state: &Mutex<SyncState>, limit: Duration) {
+    let started = tokio::time::Instant::now();
+    while started.elapsed() < limit && state.lock().unwrap().result.is_some() {
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
 }
 
@@ -1605,5 +1733,46 @@ mod sync_response_shape_tests {
             sync_response_shape(&resp),
             "join=1 inv=0 left=0 tl=0 eph=m.receiptx1 room_acct=0 todev=0 acct=0 pres=0"
         );
+    }
+}
+
+#[cfg(test)]
+mod slot_drain_wait_tests {
+    use super::*;
+
+    /// A host so loaded that every timer wake-up is late: another task on the
+    /// same single thread blocks it for 200 ms at a time. The wait must still
+    /// end after `limit` of real time (here 1 s), not after limit/50ms wake-ups.
+    #[tokio::test(flavor = "current_thread")]
+    async fn slot_wait_counts_real_time_on_a_loaded_runtime() {
+        let state = Mutex::new(SyncState {
+            next_batch: None,
+            result: Some("undrained".to_owned()),
+            error: None,
+            status: Default::default(),
+        });
+        let hog = tokio::spawn(async {
+            loop {
+                std::thread::sleep(Duration::from_millis(200));
+                tokio::task::yield_now().await;
+            }
+        });
+        let started = std::time::Instant::now();
+        wait_slot_drained(&state, Duration::from_secs(1)).await;
+        let took = started.elapsed();
+        hog.abort();
+        assert!(took >= Duration::from_secs(1), "must wait the full limit when nobody drains: {took:?}");
+        assert!(took < Duration::from_millis(2500), "a 1 s wait took {took:?} on a loaded runtime: late wake-ups were counted as 50 ms each");
+    }
+
+    /// A drained slot ends the wait at once.
+    #[tokio::test(flavor = "current_thread")]
+    async fn slot_wait_returns_when_the_slot_is_empty() {
+        let state = Mutex::new(SyncState {
+            next_batch: None, result: None, error: None, status: Default::default(),
+        });
+        let started = std::time::Instant::now();
+        wait_slot_drained(&state, Duration::from_secs(5)).await;
+        assert!(started.elapsed() < Duration::from_millis(500));
     }
 }

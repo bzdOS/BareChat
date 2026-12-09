@@ -56,6 +56,16 @@ TEMPLATE = os.path.join(ROOT, 'lib/l10n/intl_en.arb')
 # (or more) keys that are allowed to share text, with the reason a human
 # checked and decided to keep them separate.
 ALLOWED = {
+    frozenset({'chatViewUnmuteItem', 'messageAudioUnmute'}):
+        "chatViewUnmuteItem is the room menu item that turns room "
+        "NOTIFICATIONS back on (ru 'Включить уведомления'). "
+        "messageAudioUnmute is the tooltip of the audio player's speaker "
+        "button that turns the SOUND back on (ru 'Включить звук'). Same "
+        "English word, different object; the Russian already differs.",
+    frozenset({'mute', 'messageAudioMute'}):
+        "mute is the notifications action; messageAudioMute is the audio "
+        "player's speaker button (ru 'Выключить звук'). Same English word, "
+        "different object; the Russian already differs.",
     frozenset({'agentMcpCall', 'notificationRuleCall'}):
         "agentMcpCall is a VERB on the button that runs an MCP tool from "
         "the agent contact's tool list (ru 'Вызвать'). notificationRuleCall "

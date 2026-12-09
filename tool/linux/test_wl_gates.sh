@@ -23,8 +23,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 gates_src="${WL_TEST_GATES:-$here/wl_gates.sh}"; scen_src="${WL_TEST_SCENARIO:-$here/wl_scenario.sh}"
 tmp="$(mktemp -d)"; trap 'kill $srv 2>/dev/null; rm -rf "$tmp"' EXIT
 cp "$here/wl_gates_lib.sh" "$tmp/lib.sh"
+. "$here/l10n_re.sh"   # the copy sits in $tmp: l10n_re (arb-built needles) is loaded from the repo
 if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then
-  sed -i 's/\*"пока нет сообщений"\*|\*"no messages yet"\*/*"zzz-never"*/; s/реакци\[яий\]|\[0-9\] reactions?|нажмите на реакцию|tap to toggle/zzz-never/; s/сообщение удалено|message removed|message deleted/zzz-never/; s/\[ "\$grew" -ge 1 \]/[ "$grew" -ge -999 ]/; s/\*"\$5"\*) why="\${why:+\$why; }text still shown on A"/*"zzz-never"*) why="x"/; s/\[ "\$ma" -gt 0 \]/[ "$ma" -gt -9 ]/; s/if g_room_listed "\$2" "\$3"; then printf '\''ok'\''; else printf '\''wrongroom'\''; fi/printf '\''ok'\'';/' "$tmp/lib.sh"
+  sed -i 's/\$(l10n_re noMessagesYet)/zzz-never/; s/реакци\[яий\]|\[0-9\] reactions?|нажмите на реакцию|tap to toggle/zzz-never/; s/\$(l10n_re chatViewMessageRemovedLabel)/zzz-never/; s/\[ "\$grew" -ge 1 \]/[ "$grew" -ge -999 ]/; s/\*"\$5"\*) why="\${why:+\$why; }text still shown on A"/*"zzz-never"*) why="x"/; s/\[ "\$ma" -gt 0 \]/[ "$ma" -gt -9 ]/; s/if g_room_listed "\$2" "\$3"; then printf '\''ok'\''; else printf '\''wrongroom'\''; fi/printf '\''ok'\'';/' "$tmp/lib.sh"
 fi
 # shellcheck source=/dev/null
 . "$tmp/lib.sh"
@@ -124,8 +125,7 @@ t repeat_red_bad_n test "$(g_repeat_verdict 20 x)" = "RED: 20/x lines did not la
 # unavailable tree (rc 2). Every call's argv goes to $SEMLOG.
 cat >"$tmp/sem.py" <<'PY'
 import os, re, sys
-a = sys.argv[1:]
-open(os.environ["SEMLOG"], "a").write(" ".join(a) + "\n")
+a = sys.argv[1:]   # the call is logged by the sem.sh launcher, before python starts: a call killed by the timeout while python is still importing is still a call
 if os.environ.get("SEM_SLOW") and a[0] in ("text", "focused") and len(open(os.environ["SEMLOG"]).read().splitlines()) <= int(os.environ["SEM_SLOW"]):
     import time; time.sleep(3)   # SEM_SLOW=n: the first n calls of this run hang past WL_SEMANTICS_TIMEOUT
 if os.environ.get("SEM_DOWN"):
@@ -149,7 +149,11 @@ if v == "act":
     if "--action" in opt and os.environ.get("SEM_NOACTION"):
         sys.stderr.write("MISS: the node has no %s action (stub)\n" % opt["--action"]); sys.exit(1)
     if not hit(pos[0]): sys.stderr.write("MISS: no node matching %s (stub)\n" % pos[0]); sys.exit(1)
+    if os.environ.get("SEM_ACT_CLOSES_MENU") and "--action" not in opt:   # a pressed menu item closes the menu (its "React" row goes)
+        open(tp, "w").write("".join(l + "\n" for l in tree if not re.fullmatch(r"React|Реакция", l)))
     sys.exit(0)
+if v == "ancestry":
+    print("MATCH 1 of 1\n0\tapplication\t-\t-1,-1,-1,-1\tbarechat\t\n  1\tpush button\tshowing\t-1,-1,-1,-1\tReact\t"); sys.exit(0)
 if v == "field":
     h = hit(pos[0])
     if not h: sys.exit(1)
@@ -161,16 +165,18 @@ if v == "focused":
     sys.stderr.write("MISS: no node matching %s (stub)\n" % pos[0]); sys.exit(4)
 sys.exit(1)
 PY
-export WL_SEMANTICS_CMD="python3 $tmp/sem.py" SEMLOG="$tmp/semlog" SEMTREE="$tmp/semtree" STAND_WL_RUN="$tmp/run"; mkdir -p "$tmp/run"
+printf '%s\n' '#!/bin/bash' 'printf "%s\n" "$*" >>"$SEMLOG"' "exec python3 \"$tmp/sem.py\" \"\$@\"" >"$tmp/sem.sh"
+export WL_SEMANTICS_CMD="bash $tmp/sem.sh" SEMLOG="$tmp/semlog" SEMTREE="$tmp/semtree" STAND_WL_RUN="$tmp/run"; mkdir -p "$tmp/run"
 : >"$SEMLOG"
 sed -n '/^has_all() {/,/^}/p;/^chats_syncing() {/,/^}/p;/^list_needle() /p;/^composer_needle() /p;/^sem_has() {/,/^}/p;/^sem_text() {/,/^}/p;/^media_sem_act() {/,/^}/p;/^composer_read() {/,/^}/p' "$scen_src" >"$tmp/scn.sh"
 sed -n '/^stall_dump() {/,/^}/p;/^crash_dump() {/,/^}/p' "${WL_TEST_STALL:-$here/wl_stall.sh}" >"$tmp/wrap.sh"
-sed -n '/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >>"$tmp/wrap.sh"
+sed -n '/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^menu_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >>"$tmp/wrap.sh"
 # shellcheck source=/dev/null
 . "$tmp/scn.sh"
 # shellcheck source=/dev/null
 . "$tmp/wrap.sh"
 say() { :; }
+mkdir -p "$tmp/ev"
 guard_reset() { : >"$frames_called"; : >"$SEMLOG"; rm -f "$tmp/failed"; }
 # a failed step: `fail` records the step and the reason and ends the subshell the wrapper ran in
 fail() { printf '%s: %s\n' "$1" "$2" >"$tmp/failed"; exit 7; }
@@ -221,7 +227,7 @@ run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints 
     say() { :; }
     steps_row() { printf '%s\n' "$2 $3 $5" >>"$tmp/rrows"; }
     with_b() { "$@"; }
-    wl_input() { printf '%s\n' "$*" >>"$tmp/rb"; return 0; }
+    wl_input() { printf '%s\n' "$*" >>"$tmp/rb"; [ "$1" = type ] && cat >/dev/null; return 0; }
     # a fixed clock: each call to date is the typing moment of one repeat (2 s apart, the first at +1 s), so the app log's INPUTTRACE lines can sit before,
     # between and after the typing moments at known offsets; the counter lives in a file because
     # date runs inside command substitution
@@ -351,7 +357,7 @@ t burst_truncated_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
 printf 'сообщение...\n' >"$SEMTREE"
 guard_reset; SEM_FOCUS=yes composer_focused; cfy=$?
 t composer_focused_tree_hit_focused test "$cfy" = 0
-t composer_focused_asks_focused_verb_by_needle test -n "$(grep -E '^focused --regex .*--role text \^\(сообщение\|message' "$SEMLOG")"
+t composer_focused_asks_focused_verb_by_needle test -n "$(grep -E '^focused --regex .*--role text \^\(message\|сообщение' "$SEMLOG")"
 guard_reset; SEM_FOCUS=no composer_focused; cfn=$?
 t composer_focused_tree_hit_not_focused test "$cfn" = 1
 guard_reset; SEM_FOCUS=miss composer_focused; cfm=$?; cwm="$composer_why"
@@ -370,17 +376,17 @@ t tree_read_down_fails_step test "$trc" = 7
 t tree_read_down_phrase failed_with "probe: accessibility tree unavailable (rc 2)"
 t tree_read_no_frame_helper_called frame_guard_clean
 # ---- hover_react: the bubble's LongPress action, then the first quick reaction by its label; no pointer, no frame ----
-shot() { :; }; sleep() { :; }; wl_input() { printf 'input %s\n' "$*" >>"$SEMLOG"; }
-hr_run() { guard_reset; ( hover_react hello-from-b-1 g2 ) >/dev/null 2>&1; hrc=$?; }
-printf 'hello-from-b-1\nReact with 👍\nReact with ❤\n' >"$SEMTREE"
+shot() { :; }; sleep() { :; }; wl_input() { printf 'input %s\n' "$*" >>"$SEMLOG"; [ "$1" != type ] || cat >/dev/null; }
+hr_run() { guard_reset; ( SEM_ACT_CLOSES_MENU=1 hover_react hello-from-b-1 g2 ) >/dev/null 2>&1; hrc=$?; }
+printf 'hello-from-b-1\nReact\nReact with 👍\nReact with ❤\n' >"$SEMTREE"
 hr_run
 t hover_react_tree_hit_goes_on test "$hrc" = 0
 t hover_react_long_press_by_semantics_action test -n "$(grep -E '^act --regex .*--action LongPress hello-from-b-1$' "$SEMLOG")"
-t hover_react_first_emoji_by_label test -n "$(grep -E '^act --regex \^\(react with\|реагировать:\)$' "$SEMLOG" )"
+t hover_react_first_emoji_by_label test -n "$(grep -E '^act --regex \^\(react with |реагировать: \)$' "$SEMLOG" )"
 t hover_react_first_emoji_after_long_press test "$(grep -n -E -- '--action LongPress|react with' "$SEMLOG" | grep '^[0-9]*:act' | head -1 | grep -c LongPress)" = 1
 t hover_react_no_frame_helper_called frame_guard_clean
 # the Russian label is the same menu
-printf 'hello-from-b-1\nРеагировать: 👍\n' >"$SEMTREE"; hr_run
+printf 'hello-from-b-1\nРеакция\nРеагировать: 👍\n' >"$SEMTREE"; hr_run
 t hover_react_ru_label_hit test "$hrc" = 0
 # tree miss, message node absent: the step returns 1 (the caller reports the miss), no reaction is pressed
 printf 'something else\n' >"$SEMTREE"; hr_run
@@ -400,12 +406,36 @@ printf 'hello-from-b-1\n' >"$SEMTREE"; guard_reset; ( SEM_DOWN=1 hover_react hel
 t hover_react_down_fails_step test "$hrc" = 7
 t hover_react_down_phrase failed_with "g2_react: accessibility tree unavailable"
 t hover_react_down_no_frame_helper frame_guard_clean
-# close_bar: an open menu gets Escape (3 tries), a closed one none; an unavailable tree fails
-printf 'hello-from-b-1\nReact with 👍\n' >"$SEMTREE"; guard_reset; ( close_bar ) >/dev/null 2>&1
-t close_bar_open_menu_escapes test "$(grep -c 'input key Escape' "$SEMLOG")" = 3
-printf 'hello-from-b-1\n' >"$SEMTREE"; guard_reset; ( close_bar ) >/dev/null 2>&1
+# the hover bar (React with <emoji>, pointer on a bubble) without a long-press menu is not a menu: hover_react does not take it
+# for the opened menu (4 tries, rc 2, no emoji pressed) and close_bar never sends Escape for it (Escape in a chat leaves it)
+printf 'hello-from-b-1\nReact with 👍\nReact with ❤\n' >"$SEMTREE"; hr_run
+t hover_react_hover_bar_only_is_not_menu_rc2 test "$hrc" = 2
+t hover_react_hover_bar_only_presses_nothing test -z "$(grep -E '^act .*react with' "$SEMLOG")"
+t hover_react_hover_bar_only_no_escape test "$(grep -c 'input key Escape' "$SEMLOG")" = 0
+# close_bar: only the long-press menu (its own "React" item) gets Escape, at most two; a hover bar or nothing none
+printf 'hello-from-b-1\nReact\nReact with 👍\n' >"$SEMTREE"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1; cbrc=$?
+t close_bar_stuck_menu_two_escapes test "$(grep -c 'input key Escape' "$SEMLOG")" = 2
+t close_bar_stuck_menu_fails_step test "$cbrc" = 7
+t close_bar_stuck_menu_phrase failed_with "close_bar: message menu still open after Escape"
+# the failure names a file with the matching node's role, states and ancestors, written only on this failure
+t close_bar_stuck_menu_evidence_named failed_with "close_bar-sem.txt"
+t close_bar_stuck_menu_evidence_has_ancestry test -n "$(grep -F 'MATCH 1 of 1' "$tmp/ev/close_bar-sem.txt" 2>/dev/null)"
+printf 'hello-from-b-1\nReact with \U0001F44D\n' >"$SEMTREE"; rm -f "$tmp/ev/close_bar-sem.txt"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
+t close_bar_ok_writes_no_evidence test ! -e "$tmp/ev/close_bar-sem.txt"
+printf 'hello-from-b-1\nReact\nReact with \U0001F44D\n' >"$SEMTREE"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
+printf 'hello-from-b-1\nРеакция\n' >"$SEMTREE"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
+t close_bar_ru_menu_escapes test "$(grep -c 'input key Escape' "$SEMLOG")" = 2
+# the menu closes on the first Escape: one Escape, no failure
+printf 'hello-from-b-1\nReact\nReact with 👍\n' >"$SEMTREE"; guard_reset
+( wl_input() { printf 'input %s\n' "$*" >>"$SEMLOG"; [ "$1" != type ] || cat >/dev/null; printf 'hello-from-b-1\nReact with 👍\n' >"$SEMTREE"; }; close_bar ) >/dev/null 2>&1; cbrc=$?
+t close_bar_menu_closes_after_one_escape test "$(grep -c 'input key Escape' "$SEMLOG")" = 1
+t close_bar_menu_closes_no_failure test "$cbrc" = 0 -a ! -e "$tmp/failed"
+printf 'hello-from-b-1\nReact with 👍\nReact with ❤\n' >"$SEMTREE"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1; cbrc=$?
+t close_bar_hover_bar_only_no_escape test "$(grep -c 'input key Escape' "$SEMLOG")" = 0
+t close_bar_hover_bar_only_no_failure test "$cbrc" = 0 -a ! -e "$tmp/failed"
+printf 'hello-from-b-1\n' >"$SEMTREE"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
 t close_bar_closed_menu_no_escape test "$(grep -c 'input key Escape' "$SEMLOG")" = 0
-guard_reset; ( SEM_DOWN=1 close_bar ) >/dev/null 2>&1
+guard_reset; ( out="$tmp/ev"; SEM_DOWN=1 close_bar ) >/dev/null 2>&1
 t close_bar_down_fails_step failed_with "close_bar: accessibility tree unavailable"
 t close_bar_no_frame_helper_called frame_guard_clean
 # ---- the repeat room check: a clean count in another room's composer counted ok in the run of
@@ -663,7 +693,7 @@ t del_green_3_to_2 dv "$dA1" "$dB1" 3 2 GREEN
 t del_red_count_same dv "$dA1" "$dB1" 2 2 RED
 t del_red_count_same_row_has_numbers test -n "$(g_delete_verdict "$dA0" "$dB0" "$dA1" "$dB1" del-1 2 2 api | grep -F "2 -> 2")"
 t del_red_count_two_to_zero dv "$dA1" "$dB1" 2 0 RED
-t del_green_en dv "чаты message deleted" "message deleted" 3 2 GREEN
+t del_green_en dv "чаты message removed" "message removed" 3 2 GREEN
 t del_red_text_still_on_a dv "$dA1 del-1" "$dB1" 3 2 RED
 t del_red_text_still_on_b dv "$dA1" "$dB1 del-1" 3 2 RED
 t del_red_no_marker_on_b dv "$dA1" "привет" 3 2 RED
@@ -718,7 +748,7 @@ t cross_count_none_zero test "$(g_deleted_cross_count "$(printf 'привет\n�
 t cross_not_a_stub test "$(g_deleted_marks "$(printf 'привет\nотправитель удалил это у себя')")" = 0
 t marks_ru_stub_counted test "$(g_deleted_marks "$(printf 'x\nсообщение удалено')")" = 1
 t marks_en_removed_counted test "$(g_deleted_marks "$(printf 'x\nmessage removed')")" = 1
-t marks_en_deleted_counted test "$(g_deleted_marks "$(printf 'x\nmessage deleted')")" = 1
+t marks_en_deleted_counted test "$(g_deleted_marks "$(printf 'x\nmessage removed')")" = 1
 t marks_unrelated_tree_zero test "$(g_deleted_marks "$(printf 'x\nпривет')")" = 0
 t marks_counts_lines test "$(g_deleted_marks "$(printf 'x\nсообщение удалено\nсообщение удалено')")" = 2
 t keep_into_verdict_cross_green test "$(g_delete_keep_verdict "$dA0" "$dB0" "$dA0" "$dB0" del-1 "$(g_deleted_cross_count "$dA0")" "$(g_deleted_cross_count "$dA0
@@ -775,7 +805,7 @@ t login_every_step_asked_the_tree test -n "$(grep -c '^text ' "$SEMLOG" | grep -
 t login_no_frame_helper_called frame_guard_clean
 # the tree is unavailable: the step FAILS with the phrase, nothing is typed
 guard_reset
-( export SEM_DOWN=1; frames=(x); shot() { :; }; sleep() { :; }; wl_input() { echo called >>"$tmp/calls"; }; : >"$tmp/calls"; ui_login u1 st ) >/dev/null 2>&1; udc=$?
+( export SEM_DOWN=1; frames=(x); shot() { :; }; sleep() { :; }; wl_input() { echo called >>"$tmp/calls"; [ "$1" != type ] || cat >/dev/null; }; : >"$tmp/calls"; ui_login u1 st ) >/dev/null 2>&1; udc=$?
 t login_tree_down_fails_step test "$udc" = 7
 t login_tree_down_phrase failed_with "st: accessibility tree unavailable (rc 2)"
 t login_tree_down_nothing_typed test ! -s "$tmp/calls"
@@ -814,7 +844,9 @@ eval "$(grep -E "^chat_re=" "$scen_src")"
 [ "${WL_TEST_MUTATE:-0}" = 1 ] && chat_re='сообщение'
 CHAT_NOHINT='scn-190658 < 1 сообщ. - 2 участника q hello-from-b-190658 только что'
 LIST_PREVIEW='поиск комнат все чаты scn-190658 hello-from-b-190658 4 сообщения'
-t chat_marker_header_count_passes has_all "$CHAT_NOHINT" "$chat_re && hello-from-b-190658"
+# since the marker is the composer field only, the header count alone is no open chat: a chat-list row without a
+# preview shows the member count too (08.12 join_a took the list for an opened chat)
+t chat_marker_header_count_alone_fails test -z "$(has_all "$CHAT_NOHINT" "$chat_re && hello-from-b-190658" && echo y)"
 t chat_marker_hint_alone_passes has_all "сообщение... hello-from-b-190658" "$chat_re && hello-from-b-190658"
 t chat_marker_list_preview_fails test -z "$(has_all "$LIST_PREVIEW" "$chat_re && hello-from-b-190658" && echo y)"
 # ---- type_send: Return is verified by the composer (a lost Return left the message unsent in 3 of 15 runs) ----

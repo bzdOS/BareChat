@@ -73,7 +73,7 @@ class _BCInputDialogState extends State<BCInputDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('Ok'),
+          child: Text(L10n.of(context).ok),
         ),
       ],
     );
@@ -105,13 +105,13 @@ class _BCCreateSpaceDialogState extends State<BCCreateSpaceDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('New Space'),
+      title: Text(L10n.of(context).chatListNewSpaceMenuItem),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Spaces group related rooms together, like a folder.',
+            L10n.of(context).newSpaceExplainer,
             style: TextStyle(
               fontSize: 12,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -121,22 +121,22 @@ class _BCCreateSpaceDialogState extends State<BCCreateSpaceDialog> {
           TextField(
             controller: _nameCtrl,
             autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Space name',
-              hintText: 'Required',
+            decoration: InputDecoration(
+              labelText: L10n.of(context).newSpaceNameLabel,
+              hintText: L10n.of(context).fieldRequiredHint,
             ),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _topicCtrl,
-            decoration: const InputDecoration(labelText: 'Topic (optional)'),
+            decoration: InputDecoration(labelText: L10n.of(context).newGroupTopicLabel),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _invitesCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Invite users (comma-separated)',
+            decoration: InputDecoration(
+              labelText: L10n.of(context).newGroupInvitesLabel,
             ),
           ),
         ],
@@ -161,7 +161,7 @@ class _BCCreateSpaceDialogState extends State<BCCreateSpaceDialog> {
                     invites: invites,
                   ));
                 },
-          child: const Text('Create'),
+          child: Text(L10n.of(context).create),
         ),
       ],
     );
