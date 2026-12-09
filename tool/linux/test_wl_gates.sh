@@ -170,7 +170,7 @@ export WL_SEMANTICS_CMD="bash $tmp/sem.sh" SEMLOG="$tmp/semlog" SEMTREE="$tmp/se
 : >"$SEMLOG"
 sed -n '/^has_all() {/,/^}/p;/^chats_syncing() {/,/^}/p;/^list_needle() /p;/^composer_needle() /p;/^sem_has() {/,/^}/p;/^sem_text() {/,/^}/p;/^media_sem_act() {/,/^}/p;/^composer_read() {/,/^}/p' "$scen_src" >"$tmp/scn.sh"
 sed -n '/^stall_dump() {/,/^}/p;/^crash_dump() {/,/^}/p' "${WL_TEST_STALL:-$here/wl_stall.sh}" >"$tmp/wrap.sh"
-sed -n '/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^menu_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >>"$tmp/wrap.sh"
+sed -n '/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^menu_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^close_bar_live_probe() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >>"$tmp/wrap.sh"
 # shellcheck source=/dev/null
 . "$tmp/scn.sh"
 # shellcheck source=/dev/null
@@ -420,6 +420,19 @@ t close_bar_stuck_menu_phrase failed_with "close_bar: message menu still open af
 # the failure names a file with the matching node's role, states and ancestors, written only on this failure
 t close_bar_stuck_menu_evidence_named failed_with "close_bar-sem.txt"
 t close_bar_stuck_menu_evidence_has_ancestry test -n "$(grep -F 'MATCH 1 of 1' "$tmp/ev/close_bar-sem.txt" 2>/dev/null)"
+# the liveness probe on the stuck-menu failure: frames hashed, distinct count decides the verdict (both directions)
+FRAMEDIR="$tmp/fr"; mkdir -p "$FRAMEDIR"; wl_frame() { fc=$((${fc:-0} + 1)); cp "$FRAMEDIR/$(( (fc - 1) % ${FRAMES_CYCLE:-1} ))" "$1"; }
+printf A >"$FRAMEDIR/0"; printf B >"$FRAMEDIR/1"
+printf 'hello-from-b-1\nReact\nReact with 👍\n' >"$SEMTREE"
+FRAMES_CYCLE=1 fc=0; guard_reset; rm -f "$tmp/ev/close_bar-sem.txt"; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
+t close_bar_probe_six_frames_taken test "$(grep -c '^frame [1-6] ' "$tmp/ev/close_bar-sem.txt")" = 6
+t close_bar_probe_identical_frames_one_distinct grep -Fq 'frames_distinct=1 of 6' "$tmp/ev/close_bar-sem.txt"
+t close_bar_probe_identical_frames_verdict_b grep -Fq 'verdict: six identical frames' "$tmp/ev/close_bar-sem.txt"
+t close_bar_probe_menu_after_pause_read grep -Fq 'menu_after_pause=present' "$tmp/ev/close_bar-sem.txt"
+FRAMES_CYCLE=2; fc=0; guard_reset; rm -f "$tmp/ev/close_bar-sem.txt"; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
+t close_bar_probe_blinking_frames_two_distinct grep -Fq 'frames_distinct=2 of 6' "$tmp/ev/close_bar-sem.txt"
+t close_bar_probe_blinking_frames_verdict_a grep -Fq 'verdict: the app keeps painting' "$tmp/ev/close_bar-sem.txt"
+unset -f wl_frame
 printf 'hello-from-b-1\nReact with \U0001F44D\n' >"$SEMTREE"; rm -f "$tmp/ev/close_bar-sem.txt"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
 t close_bar_ok_writes_no_evidence test ! -e "$tmp/ev/close_bar-sem.txt"
 printf 'hello-from-b-1\nReact\nReact with \U0001F44D\n' >"$SEMTREE"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
