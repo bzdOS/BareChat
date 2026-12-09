@@ -272,7 +272,43 @@ close_bar() {
   pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
   timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} ancestry --regex ${pid:+--pid "$pid"} "$(menu_needle)" >"$ev" 2>&1 \
     || printf '(ancestry read ended rc=%s)\n' "$?" >>"$ev"
-  fail close_bar "message menu still open after Escape (matching nodes with ancestors: $ev)"
+  close_bar_live_probe "$ev" "$pid"
+  fail close_bar "message menu still open after Escape (matching nodes with ancestors and the liveness probe: $ev)"
+}
+# purpose: Decide, from facts, between the two readings of "the tree holds the message menu but the frame shows none"
+#   (08-hover-a.png of the 09.12 g2_react failures, 3 of ~60 runs): (a) the app paints and its semantics hold a route that
+#   is not painted, or (b) the app paints nothing any more (frame clock stalled: the tree is the last semantics update,
+#   the frame is the last buffer). Frames are taken six times 0.3 s apart and hashed: the composer caret blinks every
+#   0.5 s, so a painting app gives more than one distinct hash; a stalled one gives one. The menu match is read again
+#   after a 2 s pause (a slow close would be gone), and the app's threads are dumped (stall_dump, step close_bar).
+#   input: $1 evidence file (appended), $2 app pid or empty. output: lines "frame <n> <sha256>", "frames_distinct=<k> of 6",
+#   "menu_after_pause=present|gone|unreadable" and a "verdict:" line in $1; the six frames close_bar-live-<n>.png in $out.
+#   One identical-hash result is not proof by itself (a composer without a blinking caret is identical too): the verdict
+#   line says so. Runs only on the close_bar failure.
+close_bar_live_probe() {
+  local ev="$1" pid="$2" i h seen="" distinct=0 src
+  {
+    echo "== liveness probe $(date -u +%FT%T.%3NZ)"
+    for i in 1 2 3 4 5 6; do
+      if wl_frame "${out:-.}/close_bar-live-$i.png" 2>/dev/null && [ -s "${out:-.}/close_bar-live-$i.png" ]; then
+        h="$(sha256sum <"${out:-.}/close_bar-live-$i.png" | cut -d' ' -f1)"
+      else h="no-frame"; fi
+      echo "frame $i $h"
+      case " $seen " in *" $h "*) ;; *) seen="$seen $h"; distinct=$((distinct + 1)) ;; esac
+      sleep 0.3
+    done
+    echo "frames_distinct=$distinct of 6"
+    sleep 2
+    timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} ancestry --regex ${pid:+--pid "$pid"} "$(menu_needle)" >/dev/null 2>&1; src=$?
+    case "$src" in 0) echo "menu_after_pause=present" ;; 1) echo "menu_after_pause=gone" ;; *) echo "menu_after_pause=unreadable" ;; esac
+    if [ "$distinct" -gt 1 ]; then
+      echo "verdict: the app keeps painting while its tree holds the menu (reading a: a semantics subtree that is not painted)"
+    else
+      echo "verdict: six identical frames: the app painted nothing in 1.8 s (reading b: stalled frame clock, see the stall dump), or the caret does not blink; not proof alone"
+    fi
+  } >>"$ev" 2>&1
+  stall_dump close_bar
+  return 0
 }
 
 # ================= side B: second app instance =================

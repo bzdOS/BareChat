@@ -1121,12 +1121,14 @@ media_net_cut() {
 # purpose: start the server again and wait until the app has dropped its no-network state (no user action in the app).
 media_net_restore() {
   local t
+  export WL_MEDIA_RESTART_EPOCH WL_MEDIA_NET_DROP_S WL_MEDIA_APP_LOG="${out:+$out/app-a1.log}"
+  WL_MEDIA_RESTART_EPOCH="$(date +%s)"; WL_MEDIA_NET_DROP_S=""
   hs_start_wait "$1"
   t=$SECONDS
   while :; do
     sem_has "$offline_re"; src=$?
     [ "$src" = 2 ] && fail "$1" "$sem_why"
-    [ "$src" = 1 ] && break
+    [ "$src" = 1 ] && { WL_MEDIA_NET_DROP_S=$(( $(date +%s) - WL_MEDIA_RESTART_EPOCH )); break; }
     [ $((SECONDS - t)) -ge "$net_wait" ] && fail "$1" "app still shows the no-network state after the server returned (matched: ${sem_hits:-?})"
     sleep 4
   done

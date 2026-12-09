@@ -629,6 +629,142 @@ def offline_stage(d, run, ui=None, sleep=time.sleep, clock=time.monotonic, dialo
     return True, "%s shown as pending (cancel control present, not failed)" % fx["name"]
 
 
+# ---- evidence for a failed offline-verify: where did the queued send stop? ----
+# Log paths (as the harness writes them): the homeserver's own log is the file tool/linux/tesths/start.sh redirects the
+# server's output to, $TESTHS_DATA/hs.log; start.sh recreates it (">") at every start, so it holds the requests since the
+# restart. wl_scenario.sh knows the server dir as $WL_HS_DIR (data under $WL_HS_DIR/data), so the candidates are
+# $WL_HS_LOG, $WL_HS_DIR/hs.log, $WL_HS_DIR/data/hs.log. A's app log during these steps is $out/app-a1.log (app_start in
+# wl_scenario.sh), exported as WL_MEDIA_APP_LOG. WL_MEDIA_RESTART_EPOCH is the epoch second of the server start and
+# WL_MEDIA_NET_DROP_S the seconds media_net_restore waited until the app dropped its no-network state.
+_TS_RE = re.compile(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:?\d{2})?")
+_REQ_RE = re.compile(r"\b(PUT|POST)\b\S*\s+\S*?(/send/|/upload)")
+_STATUS_RE = re.compile(r"(?<![\w./:-])([1-5]\d\d)(?![\w.:-])")
+_APP_RE = re.compile(r"send_queue|SendQueue|queue_resume|media_send|e2ee_guard")
+_MASKS = (
+    (re.compile(r"(?i)(access_token|token|password|authorization)([=:\"' ]+)(Bearer )?[^\s&\"',}]+"), r"\1\2<secret>"),
+    (re.compile(r"\bsyt_[A-Za-z0-9_\-.]+"), "<token>"),
+    (re.compile(r"[@!$#][A-Za-z0-9._=/+\-]+:[A-Za-z0-9.:\-]+"), "<id>"),
+    (re.compile(r"\$[A-Za-z0-9_+/\-]{20,}"), "<id>"),
+    (re.compile(r"\bb[ce]_[a-z]+_[a-z0-9]+"), "<login>"),
+    (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b"), "<ip>"),
+    (re.compile(r"\b[A-Za-z0-9_\-]{32,}\b"), "<blob>"),
+)
+
+
+def mask_evidence(text, secrets=()):
+    """Mask ids, logins, tokens, IPs and long opaque strings of one log line; each secret in `secrets` too."""
+    for sec in secrets:
+        if sec:
+            text = text.replace(sec, "<secret>")
+    for rx, rep in _MASKS:
+        text = rx.sub(rep, text)
+    return text
+
+
+def _line_epoch(line):
+    """Epoch seconds of the ISO timestamp the line carries (naive = local time), or None."""
+    m = _TS_RE.search(line)
+    if not m:
+        return None
+    try:
+        base = time.strptime(m.group(1) + " " + m.group(2), "%Y-%m-%d %H:%M:%S")
+        frac = float(m.group(3) or 0)
+        tz = m.group(4)
+        if not tz:
+            return time.mktime(base) + frac
+        import calendar
+        off = 0 if tz == "Z" else (1 if tz[0] == "+" else -1) * (int(tz[1:3]) * 3600 + int(tz[-2:]) * 60)
+        return calendar.timegm(base) - off + frac
+    except (ValueError, OverflowError):
+        return None
+
+
+def _read_lines(path):
+    """(lines, None) or (None, why)."""
+    try:
+        with open(path, "r", errors="replace") as f:
+            return f.read().splitlines(), None
+    except (OSError, TypeError) as e:
+        return None, "cannot read %s (%s)" % (os.path.basename(str(path)) or "no path", getattr(e, "strerror", None) or "no path given")
+
+
+def _server_part(hs_log, since_epoch):
+    lines, why = _read_lines(hs_log)
+    if lines is None:
+        return "unknown: " + why
+    n_send = n_up = untimed = 0
+    classes = {}
+    for ln in lines:
+        m = _REQ_RE.search(ln)
+        if not m:
+            continue
+        ep = _line_epoch(ln)
+        if ep is None:
+            untimed += 1
+        elif ep < since_epoch:
+            continue
+        if m.group(2) == "/send/":
+            n_send += 1
+        else:
+            n_up += 1
+        st = _STATUS_RE.findall(ln[m.end():])
+        k = (st[-1][0] + "xx") if st else "no-status"
+        classes[k] = classes.get(k, 0) + 1
+    cls = ", ".join("%s=%d" % kv for kv in sorted(classes.items())) or "none"
+    out = "PUT /send/: %d, POST /upload: %d since the restart (status %s)" % (n_send, n_up, cls)
+    if untimed:
+        out += "; %d of them untimed, counted" % untimed
+    return out
+
+
+def _app_part(app_log, since_epoch):
+    lines, why = _read_lines(app_log)
+    if lines is None:
+        return "unknown: " + why
+    timed = [(ln, _line_epoch(ln)) for ln in lines]
+    if not any(e is not None for _, e in timed):
+        return "unknown: app log has no timestamps, cannot cut at the restart"
+    after = [ln for ln, e in timed if e is not None and e >= since_epoch]
+    qr = sum(1 for ln in after if "queue_resume:" in ln)
+    sr = sum(1 for ln in after if "sync round" in ln)
+    last = [mask_evidence(ln)[:160] for ln in after if _APP_RE.search(ln)][-3:]
+    return "queue_resume lines: %d, sync round lines: %d; last matching: %s" % (qr, sr, " | ".join(last) or "none")
+
+
+def offline_evidence(hs_log, app_log, since_epoch, drop_s=None, secrets=()):
+    """Short, masked facts about where a queued send stopped after the server restart. Never raises."""
+    try:
+        since = float(since_epoch)
+    except (TypeError, ValueError):
+        why = "unknown: restart time not given"
+        return "evidence: server requests %s; app core %s; no-network drop %s" % (why, why, why)
+    try:
+        srv = _server_part(hs_log, since)
+    except Exception as e:  # evidence must never hide the real failure
+        srv = "unknown: %s" % type(e).__name__
+    try:
+        app = _app_part(app_log, since)
+    except Exception as e:
+        app = "unknown: %s" % type(e).__name__
+    try:
+        drop = "%.0fs after the server start" % float(drop_s)
+    except (TypeError, ValueError):
+        drop = "unknown: not measured"
+    return mask_evidence("evidence: server requests %s; app core %s; no-network drop %s" % (srv, app, drop), secrets)
+
+
+def _evidence_from_env(pw=""):
+    hs = os.environ.get("WL_HS_LOG", "")
+    if not hs:
+        base = os.environ.get("WL_HS_DIR", "")
+        for c in (os.path.join(base, "hs.log"), os.path.join(base, "data", "hs.log")) if base else ():
+            if os.path.isfile(c):
+                hs = c
+                break
+    return offline_evidence(hs, os.environ.get("WL_MEDIA_APP_LOG", ""), os.environ.get("WL_MEDIA_RESTART_EPOCH", ""),
+                            os.environ.get("WL_MEDIA_NET_DROP_S", ""), (pw,))
+
+
 def offline_verify(app_part, user, pw, room, d, run, binpath=None, sleep=time.sleep, clock=time.monotonic,
                    wait_s=FETCH_WAIT_S):
     """Server back, no user action: the peer must get the text and the file, sha256 equal to the fixture."""
@@ -646,7 +782,8 @@ def offline_verify(app_part, user, pw, room, d, run, binpath=None, sleep=time.sl
             break
         if clock() - t0 >= wait_s:
             lost = [n for n, e in (("text " + text, tev), ("file " + fx["name"], fev)) if not e]
-            return False, "queued send never left after the reconnect within %ss: %s not in the room" % (wait_s, " and ".join(lost))
+            return False, "queued send never left after the reconnect within %ss: %s not in the room; %s" % (
+                wait_s, " and ".join(lost), _evidence_from_env(pw))
         sleep(3)
     rc, js = _fetch(binpath, user, pw, room, d, fev.get("event_id"), os.path.join(d, "fetched"))
     if js is None or rc != 0 or not js.get("ok"):
@@ -688,7 +825,7 @@ def cancel_verify(app_part, user, pw, room, d, run, binpath=None, sleep=time.sle
     while True:
         ev = newest_app_event(_timeline_events(binpath, user, pw, room, d), app_part, name)
         if ev:
-            return False, "cancelled upload reached the room: peer timeline has %s (%s)" % (name, ev.get("event_id"))
+            return False, "cancelled upload reached the room: peer timeline has %s (%s); %s" % (name, ev.get("event_id"), _evidence_from_env(pw))
         if clock() - t0 >= wait_s:
             return True, "peer timeline had no %s during %ss after the reconnect" % (name, wait_s)
         sleep(3)
