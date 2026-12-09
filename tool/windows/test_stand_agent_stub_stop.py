@@ -30,10 +30,16 @@ $script:killed = $false
 function Test-Path { param([string]$LiteralPath) $true }
 function Get-Content { param([string]$LiteralPath, [switch]$Raw) '42' }
 function Get-CimInstance { param($ClassName, $Filter, $ErrorAction)
-  [pscustomobject]@{ ProcessId = 42; CommandLine = $spec.cmdline } }
+  [pscustomobject]@{ ProcessId = 42; CommandLine = $spec.cmdline; ExecutablePath = $spec.exe } }
 function Stop-Process { param([int]$Id, [switch]$Force, $ErrorAction)
-  Write-Output ('KILL ' + $Id); $script:killed = $true }
-function Wait-Process { param([int]$Id, $Timeout, $ErrorAction) }
+  Write-Output ('KILL ' + $Id)
+  if ($spec.stop_error -and "$ErrorAction" -eq "Stop") { throw $spec.stop_error }
+  if ($spec.stop_effective) { $script:killed = $true } }
+function taskkill.exe {
+  Write-Host ('TASKKILL ' + ($args -join ' '))
+  if ($spec.tk_effective) { $script:killed = $true }
+  $global:LASTEXITCODE = [int]$spec.tk_rc
+  $spec.tk_out }
 function Get-Process { param([int]$Id, $ErrorAction)
   if (-not $script:killed) { return [pscustomobject]@{ Id = $Id } }
   if ($script:listed -lt 0) { return [pscustomobject]@{ Id = $Id } }
@@ -44,8 +50,11 @@ function Remove-Item { param([string[]]$LiteralPath, [switch]$Force, $ErrorActio
 
 
 class FakeSc:
-    def __init__(self, listed_after_kill, cmdline):
-        self.spec = {"listed_after_kill": listed_after_kill, "cmdline": cmdline}
+    def __init__(self, listed_after_kill=0, cmdline=None, stop_effective=True, stop_error="",
+                 tk_effective=False, tk_rc=0, tk_out="", exe="C:\\Windows\\powershell.exe"):
+        self.spec = {"listed_after_kill": listed_after_kill, "cmdline": cmdline or STUB_CMD,
+                     "stop_effective": stop_effective, "stop_error": stop_error,
+                     "tk_effective": tk_effective, "tk_rc": tk_rc, "tk_out": tk_out, "exe": exe}
         self.said = []
         self.out = []
 
@@ -103,3 +112,70 @@ def test_pid_of_another_process_is_not_killed():
     with pytest.raises(StepFail):
         run.halt()
     assert "KILL" not in sc.out[-1]
+
+
+def result_line(sc):
+    lines = [ln for ln in sc.out[-1].splitlines() if not ln.startswith(("KILL", "TASKKILL"))]
+    assert len(lines) == 1, lines
+    return lines[0].strip()
+
+
+@pytest.mark.parametrize("op", ["halt", "stop"])
+def test_stopped_by_stop_process_exact_line(op):
+    sc = FakeSc(listed_after_kill=2)
+    getattr(make_run(sc), op)()
+    assert result_line(sc) == "STOPPED stop_err=[] taskkill_rc=- taskkill_out=[] exe=[]"
+    assert "TASKKILL" not in sc.out[-1]
+
+
+@pytest.mark.parametrize("op", ["halt", "stop"])
+def test_survives_stop_process_then_taskkill_works(op):
+    sc = FakeSc(stop_effective=False, tk_effective=True, tk_rc=0,
+                tk_out="SUCCESS: The process with PID 42 has been terminated.")
+    getattr(make_run(sc), op)()
+    assert "TASKKILL /PID 42 /T /F" in sc.out[-1]
+    assert result_line(sc) == ("STOPPED_AFTER_TASKKILL stop_err=[] taskkill_rc=0 taskkill_out="
+                               "[SUCCESS: The process with PID 42 has been terminated.] exe=[]")
+
+
+@pytest.mark.parametrize("op", ["halt", "stop"])
+def test_survives_taskkill_fails_with_stop_error_and_taskkill_rc(op):
+    sc = FakeSc(stop_effective=False, stop_error="Access is denied", tk_effective=False, tk_rc=1,
+                tk_out="ERROR: The process with PID 42 could not be terminated.")
+    run = make_run(sc)
+    with pytest.raises(StepFail) as e:
+        getattr(run, op)()
+    want = ("LEFT stop_err=[Access is denied] taskkill_rc=1 taskkill_out="
+            "[ERROR: The process with PID 42 could not be terminated.] exe=[]")
+    assert result_line(sc) == want
+    assert want in str(e.value)               # the step failure carries state, error text, rc
+
+
+@pytest.mark.parametrize("op", ["halt", "stop"])
+def test_pid_reused_by_another_exe_is_reported_and_not_killed(op):
+    sc = FakeSc(cmdline="C:\\Windows\\notepad.exe a.txt", exe="C:\\Windows\\notepad.exe")
+    with pytest.raises(StepFail) as e:
+        getattr(make_run(sc), op)()
+    assert "KILL" not in sc.out[-1] and "TASKKILL" not in sc.out[-1]
+    assert result_line(sc).startswith("REUSED ")
+    assert "notepad.exe" in str(e.value) and "REUSED" in str(e.value)
+
+
+def test_stop_process_error_text_is_returned_even_when_taskkill_then_works():
+    sc = FakeSc(stop_effective=False, stop_error="Cannot stop process", tk_effective=True)
+    make_run(sc).halt()
+    assert result_line(sc).startswith("STOPPED_AFTER_TASKKILL stop_err=[Cannot stop process] ")
+
+
+def test_both_callers_use_the_one_stop_function(monkeypatch):
+    """Guard: halt and stop each call stand_agent.stop_stub once (a call recorder, not a source
+    grep); a caller with its own stop script would not be recorded."""
+    calls = []
+    monkeypatch.setattr(stand_agent, "stop_stub",
+                        lambda sc, g, what, cleanup=False: calls.append((what, cleanup)))
+    sc = FakeSc()
+    run = make_run(sc)
+    run.halt()
+    run.stop()
+    assert calls == [("halt", False), ("stop and clean up", True)]
+    assert sc.out == []                       # neither caller sent a guest script of its own
