@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import peer  # noqa: E402
+import peer_core  # noqa: E402
 import scenario  # noqa: E402
 
 SECRET = "sentinel-pw-not-real-98765"
@@ -109,7 +110,7 @@ class PeerConsoleKeepsOutput(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.dict(os.environ, {"SCENARIO_DIR": d, "BC_CONSOLE_BIN": "/bin/fake",
                                              "STAND_HOMESERVER": "http://hs.invalid"}), \
-                mock.patch.object(peer.subprocess, "run", run), \
+                mock.patch.object(peer_core.subprocess, "run", run), \
                 mock.patch("builtins.print", side_effect=lambda *a, **k: err.append(" ".join(map(str, a)))):
             peer.console("alice", SECRET, ["send", "!r:hs", "hi"], "alice")
         text = "\n".join(err)

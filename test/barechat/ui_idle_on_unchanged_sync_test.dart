@@ -27,13 +27,13 @@ class _Backend implements MatrixBackend {
   @override
   Future<BCSyncResult?> syncPoll() async =>
       BCSyncResult('batch-${polls++}', rooms: [
-        BCRoom('!r:l', name: mutate ? 'Room $polls' : 'Room', latestEventTime: 1000,
+        BCRoom('!r:l', name: mutate ? 'Room $polls' : 'Room', latestEventTime: _recent + 1000,
             latestEvent: reactionTail
                 ? BCEvent('\$re', senderId: '@a:l', body: '',
                     messageType: 'm.text', eventType: 'm.reaction',
-                    originServerTs: 1000)
+                    originServerTs: _recent + 1000)
                 : null),
-        BCRoom('!s:l', name: 'Other', latestEventTime: 900),
+        BCRoom('!s:l', name: 'Other', latestEventTime: _recent + 900),
       ]);
   int polls = 0;
   bool reactionTail = false;
@@ -46,8 +46,8 @@ class _Backend implements MatrixBackend {
   @override
   Future<List<BCRoom>> getRooms() async =>
       [
-        BCRoom('!r:l', name: 'Room', latestEventTime: 1000),
-        BCRoom('!s:l', name: 'Other', latestEventTime: 900),
+        BCRoom('!r:l', name: 'Room', latestEventTime: _recent + 1000),
+        BCRoom('!s:l', name: 'Other', latestEventTime: _recent + 900),
       ];
   @override
   Future<BCMessagesResult> getMessages(String roomId,
@@ -56,12 +56,12 @@ class _Backend implements MatrixBackend {
     return BCMessagesResult([
           BCEvent('\$e', senderId: '@a:l', body: 'hello preview',
               messageType: 'm.text', eventType: 'm.room.message',
-              originServerTs: 1000),
+              originServerTs: _recent + 1000),
       ]);
   }
   @override
   Future<BCRoom?> getRoom(String roomId) async =>
-      BCRoom(roomId, name: 'Room', latestEventTime: 1000);
+      BCRoom(roomId, name: 'Room', latestEventTime: _recent + 1000);
   @override
   Future<List<BCUser>> getMembers(String roomId) async => const [];
   @override
@@ -75,6 +75,10 @@ class _Backend implements MatrixBackend {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// Recent base time: rooms idle for over 30 days go to the collapsed
+/// Inactive section, which these tests are not about.
+final int _recent = DateTime.now().millisecondsSinceEpoch - 3600000;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

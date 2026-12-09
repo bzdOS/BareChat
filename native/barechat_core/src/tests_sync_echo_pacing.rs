@@ -147,10 +147,11 @@ mod loop_tests {
 
     /// Answers every /sync at once with the same pending invite (a fresh
     /// next_batch each time), everything else with a versions document.
-    async fn serve(listener: TcpListener, syncs: Arc<AtomicUsize>, empty: bool) {
+    async fn serve(listener: TcpListener, syncs: Arc<AtomicUsize>, empty: bool, stamps: Arc<std::sync::Mutex<Vec<std::time::Instant>>>) {
         loop {
             let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
             let syncs = syncs.clone();
+            let stamps = stamps.clone();
             tokio::spawn(async move {
                 let mut pending: Vec<u8> = Vec::new();
                 let mut buf = vec![0u8; 8192];
@@ -176,6 +177,7 @@ mod loop_tests {
                     let path = head.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
                     let out = if path.contains("/sync") {
                         let n = syncs.fetch_add(1, AO::SeqCst) + 1;
+                        stamps.lock().unwrap().push(std::time::Instant::now());
                         if empty {
                             serde_json::json!({"next_batch": format!("s{n}")}).to_string()
                         } else { serde_json::json!({
@@ -206,7 +208,7 @@ mod loop_tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let hs_url = format!("http://{}", listener.local_addr().unwrap());
         let syncs = Arc::new(AtomicUsize::new(0));
-        let server = tokio::spawn(serve(listener, syncs.clone(), false));
+        let server = tokio::spawn(serve(listener, syncs.clone(), false, Default::default()));
 
         let store = std::env::temp_dir().join(format!(
             "bc_sync_echo_{}",
@@ -260,12 +262,10 @@ mod loop_tests {
 
     /// Answers every /sync at once with the same joined room whose whole
     /// update is one repeated read receipt (an echoing server).
-    async fn serve_receipt_echo(listener: TcpListener) {
-        let mut n = 0usize;
+    async fn serve_receipt_echo(listener: TcpListener, syncs: Arc<AtomicUsize>) {
         loop {
             let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
-            let counter = Arc::new(AtomicUsize::new(n));
-            let c2 = counter.clone();
+            let c2 = syncs.clone();
             tokio::spawn(async move {
                 let mut pending: Vec<u8> = Vec::new();
                 let mut buf = vec![0u8; 8192];
@@ -310,7 +310,6 @@ mod loop_tests {
                     if socket.write_all(resp.as_bytes()).await.is_err() { return; }
                 }
             });
-            n = counter.load(AO::SeqCst);
         }
     }
 
@@ -323,7 +322,8 @@ mod loop_tests {
         init_logging();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let hs_url = format!("http://{}", listener.local_addr().unwrap());
-        let server = tokio::spawn(serve_receipt_echo(listener));
+        let syncs = Arc::new(AtomicUsize::new(0));
+        let server = tokio::spawn(serve_receipt_echo(listener, syncs.clone()));
 
         let store = std::env::temp_dir().join(format!(
             "bc_sync_echo_redecrypt_{}",
@@ -356,9 +356,13 @@ mod loop_tests {
             barechat_free_string(ptr);
             serde_json::from_str::<serde_json::Value>(&s).unwrap_or_default()
         };
-        // Let the loop settle into echo rounds (round 1 rebuilds, round 2+ echo).
-        for _ in 0..6 {
-            tokio::time::sleep(Duration::from_millis(500)).await;
+        // Let the loop settle into echo rounds: round 1 rebuilds, round 2 is the
+        // first echo, from round 3 on the loop is paced. Wait for the third
+        // request itself, draining the slot as Dart does.
+        let settle = std::time::Instant::now();
+        while syncs.load(AO::SeqCst) < 3 {
+            assert!(settle.elapsed() < Duration::from_secs(120), "the loop never made 3 /sync requests");
+            tokio::time::sleep(Duration::from_millis(50)).await;
             let _ = poll();
         }
         unsafe { &*(handle as *const BareChatClient) }.redecrypted.lock().unwrap().push((
@@ -366,19 +370,22 @@ mod loop_tests {
             serde_json::json!({"event_id": "$late:localhost", "event_type": "m.room.message",
                 "sender": "@bob:localhost", "body": "late"}),
         ));
+        // Wait for the event itself. The deadline is only a hang guard: the
+        // event is delivered by the first rebuild round after the queue, one
+        // pace period (5 s) plus the round's own time, however slow the host.
         let mut delivered = false;
-        for _ in 0..40 {
-            tokio::time::sleep(Duration::from_millis(250)).await;
+        let waiting = std::time::Instant::now();
+        while !delivered && waiting.elapsed() < Duration::from_secs(120) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
             let v = poll();
             delivered |= v.get("rooms").and_then(|r| r.as_array()).map_or(false, |rs| rs.iter().any(|r| {
                 r["new_events"].as_array().map_or(false, |ev| ev.iter().any(|e| e["event_id"] == "$late:localhost"))
             }));
-            if delivered { break; }
         }
         let _ = tokio::task::spawn_blocking(move || barechat_destroy(handle as *mut BareChatClient)).await;
         server.abort();
         let _ = std::fs::remove_dir_all(&store);
-        assert!(delivered, "a redecrypted event queued during receipt echo rounds never reached Dart within 10 s");
+        assert!(delivered, "a redecrypted event queued during receipt echo rounds never reached Dart (waited 120 s as a hang guard)");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -387,7 +394,8 @@ mod loop_tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let hs_url = format!("http://{}", listener.local_addr().unwrap());
         let syncs = Arc::new(AtomicUsize::new(0));
-        let server = tokio::spawn(serve(listener, syncs.clone(), true));
+        let stamps: Arc<std::sync::Mutex<Vec<std::time::Instant>>> = Default::default();
+        let server = tokio::spawn(serve(listener, syncs.clone(), true, stamps.clone()));
 
         let store = std::env::temp_dir().join(format!(
             "bc_sync_early_empty_{}",
@@ -414,10 +422,14 @@ mod loop_tests {
         }).await.unwrap();
         assert_eq!(rc, 0);
 
-        // Drain the payload slot once a second, as Dart does.
+        // Drain the payload slot as Dart does, until what the test checks has
+        // happened: at least 2 published payloads (the first round's and a
+        // heartbeat) and 6 /sync requests seen by the server. The deadline is
+        // only a hang guard.
         let mut payloads = 0usize;
-        for _ in 0..12 {
-            tokio::time::sleep(Duration::from_secs(1)).await;
+        let waiting = std::time::Instant::now();
+        while (payloads < 2 || syncs.load(AO::SeqCst) < 6) && waiting.elapsed() < Duration::from_secs(120) {
+            tokio::time::sleep(Duration::from_millis(100)).await;
             let got = unsafe {
                 let ptr = barechat_sync_poll(handle as *mut BareChatClient);
                 let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
@@ -428,13 +440,21 @@ mod loop_tests {
             if v.get("next_batch").is_some() { payloads += 1; }
         }
         let n = syncs.load(AO::SeqCst);
+        let stamps = stamps.lock().unwrap().clone();
         let _ = tokio::task::spawn_blocking(move || barechat_destroy(handle as *mut BareChatClient)).await;
         server.abort();
         let _ = std::fs::remove_dir_all(&store);
 
         assert!(payloads >= 2, "echo rounds must still publish next_batch heartbeats (got {payloads})");
-        assert!(n <= 6, "{n} /sync requests in 12 s against a server that answers every empty sync at once");
-        assert!(n >= 3, "the loop must keep syncing, only slower (got {n})");
+        assert!(n >= 6, "the loop must keep syncing, only slower (got {n})");
+        // Pacing, measured on the requests themselves: requests 1-3 may follow
+        // at once, but every request after the third is made at least one pace
+        // period (5 s) after the previous one. A slow host only lengthens the
+        // gaps, so this lower bound does not depend on load.
+        let gaps: Vec<Duration> = stamps.windows(2).map(|w| w[1] - w[0]).collect();
+        for (i, g) in gaps.iter().enumerate().skip(2) {
+            assert!(*g >= Duration::from_millis(4900), "gap before /sync request {} was {g:?}, not paced; all gaps {gaps:?}", i + 2);
+        }
         eprintln!("EARLY_EMPTY_SYNC_REQUESTS={n} payloads={payloads}");
     }
 }

@@ -634,8 +634,10 @@ class Autosave(unittest.TestCase):
                     return "%s  %s" % (m.get(a[2], ""), a[2])
                 return ""
 
-        dev = Dev(self.tmp.name, [dump("Share to...", "RoomX"), dump("Auto-save media to gallery")])
-        dev.screens[1][0]["checked"] = True
+        dev = Dev(self.tmp.name, [dump("RoomX", rid="chat.chat-header-room-name"),
+                                  dump("Back", "Auto-save media to gallery", rid="room-settings.back")])
+        for n in dev.screens[1]:
+            n["checked"] = True
 
         def peer(*a):
             if a[0] == "redactev":
@@ -1256,10 +1258,10 @@ class AppSend(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         for p in (unittest.mock.patch.object(mf.time, "sleep", lambda s: None),
-                  unittest.mock.patch.object(mf, "mime_of", self.fake_mime),
+                  unittest.mock.patch.object(mf.core, "mime_of", self.fake_mime),  # check_app_media lives in media_core
                   unittest.mock.patch.object(mf, "UI_WAIT_S", 0.05),
                   unittest.mock.patch.object(mf, "STICKER_TILE_WAIT_S", 0.05),
-                  unittest.mock.patch.object(mf, "image_size", lambda p: (512, 512))):
+                  unittest.mock.patch.object(mf.core, "image_size", lambda p: (512, 512))):
             p.start()
             self.addCleanup(p.stop)
         self.mime = {}

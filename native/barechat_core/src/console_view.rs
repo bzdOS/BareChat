@@ -323,6 +323,31 @@ pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<se
     Ok(json!({"ok": true, "op": "rooms", "rooms": out, "failed_rooms": failed_rooms}))
 }
 
+// START_CONSOLE_CHAT_LIST_JSON
+/// purpose: `bc_console chat-list`: the chat list the core model builds for
+///   the signed-in account, in the exact JSON `barechat_chat_list_state`
+///   returns. Read-only: the joined and invited rooms are read from the local
+///   store (as `barechat_get_rooms` does after a first sync), fed as one
+///   snapshot into a fresh model, then `chat_list_state_json` renders it.
+/// input: a synced client, the ChatListConfig JSON ("" is the default).
+/// output: the parsed `chat_list_state_json` value (`ok` true or false).
+/// sideEffects: none.
+// END_CONSOLE_CHAT_LIST_JSON
+pub async fn console_chat_list_json(client: &Client, cfg_json: &str) -> Result<serde_json::Value, String> {
+    let mut rows: Vec<serde_json::Value> = Vec::new();
+    for room in client.joined_rooms().iter().chain(client.invited_rooms().iter()) {
+        rows.push(room_to_json(room));
+    }
+    let mut model = crate::chat_list::ChatListModel::new(client.user_id().map(|u| u.to_string()));
+    crate::chat_list::feed_rows(&mut model, &rows, true);
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    serde_json::from_str(&crate::chat_list::chat_list_state_json(&model, cfg_json, now_ms))
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod client_view_tests {
     use super::{client_view_from_events, client_view_with_names};

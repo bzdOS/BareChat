@@ -2,13 +2,12 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
-import 'package:http/http.dart' as http;
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
 
 /// One turn of an agent conversation. [role] is `user` or `assistant`.
 /// [isError] marks a locally generated error line: it is shown in the chat
@@ -61,15 +60,149 @@ class AgentException implements Exception {
   String toString() => 'AgentException($kind, $status)';
 }
 
+/// How long a provider keeps a cached prompt prefix after the last request that
+/// used it. Every request that reads the prefix renews it at no cost; the
+/// longer life costs twice the base input price to write instead of 1.25 times.
+/// A person chatting with an agent pauses for minutes at a time, so the hour is
+/// the default, as in Claude Code's main conversation.
+enum AgentCacheTtl {
+  fiveMinutes(null),
+  oneHour('1h');
+
+  const AgentCacheTtl(this.wire);
+
+  /// The `ttl` field of the Anthropic `cache_control`; absent for the default
+  /// five minutes.
+  final String? wire;
+
+  /// The `cache_control` object of a breakpoint.
+  Map<String, dynamic> get control => {
+    'type': 'ephemeral',
+    if (wire != null) 'ttl': wire,
+  };
+}
+
+/// What one request (or the sum of several) cost in tokens, as the provider
+/// reports it. [inputTokens] counts every prompt token the request carried,
+/// cached or not, so [cachedShare] is the part the provider did not have to
+/// read again.
+class AgentUsage {
+  /// Prompt tokens in all: read from the cache, written to it, and uncached.
+  final int inputTokens;
+
+  /// Prompt tokens answered from the cache.
+  final int cachedTokens;
+
+  /// Prompt tokens written to the cache by this request.
+  final int cacheWriteTokens;
+  final int outputTokens;
+  const AgentUsage({
+    this.inputTokens = 0,
+    this.cachedTokens = 0,
+    this.cacheWriteTokens = 0,
+    this.outputTokens = 0,
+  });
+
+  static const none = AgentUsage();
+
+  /// True when the provider reported nothing (a stub, an older server).
+  bool get isEmpty => inputTokens == 0 && outputTokens == 0;
+
+  /// Share of the prompt that came from the cache, 0..1.
+  double get cachedShare => inputTokens == 0 ? 0 : cachedTokens / inputTokens;
+
+  AgentUsage operator +(AgentUsage o) => AgentUsage(
+    inputTokens: inputTokens + o.inputTokens,
+    cachedTokens: cachedTokens + o.cachedTokens,
+    cacheWriteTokens: cacheWriteTokens + o.cacheWriteTokens,
+    outputTokens: outputTokens + o.outputTokens,
+  );
+
+  static int _n(Object? v) => v is num ? v.toInt() : 0;
+
+  /// The `usage` object of an Anthropic Messages response: `input_tokens` is
+  /// only what came after the last breakpoint, the cached parts are counted
+  /// apart, and the three add up to the whole prompt.
+  factory AgentUsage.fromAnthropic(Object? usage) {
+    if (usage is! Map) return none;
+    final read = _n(usage['cache_read_input_tokens']);
+    final write = _n(usage['cache_creation_input_tokens']);
+    return AgentUsage(
+      inputTokens: _n(usage['input_tokens']) + read + write,
+      cachedTokens: read,
+      cacheWriteTokens: write,
+      outputTokens: _n(usage['output_tokens']),
+    );
+  }
+
+  /// The `usage` object of an OpenAI-style chat/completions response.
+  /// `prompt_tokens` is the whole prompt; the cached part is reported under
+  /// `prompt_tokens_details.cached_tokens` (OpenAI, OpenRouter, Z.ai) or
+  /// `prompt_cache_hit_tokens` (DeepSeek-style servers).
+  factory AgentUsage.fromOpenai(Object? usage) {
+    if (usage is! Map) return none;
+    final details = usage['prompt_tokens_details'];
+    final detailMap = details is Map ? details : const {};
+    final cached = _n(detailMap['cached_tokens']) != 0
+        ? _n(detailMap['cached_tokens'])
+        : _n(usage['prompt_cache_hit_tokens']);
+    return AgentUsage(
+      inputTokens: _n(usage['prompt_tokens']),
+      cachedTokens: cached,
+      cacheWriteTokens: _n(detailMap['cache_write_tokens']),
+      outputTokens: _n(usage['completion_tokens']),
+    );
+  }
+}
+
+/// The one-request layer under [AgentClient] (REQ-MISC-035): the HTTP call to
+/// a provider, with its headers and idle timeouts, its abort and the
+/// classification of the failure, is done by the native core. [send] takes the
+/// core's request JSON (`method`, `url`, `headers`, `body`,
+/// `headers_timeout_ms`, `idle_timeout_ms`, `no_subscription_on_403`) and
+/// answers its result JSON (`ok`, `status`, `body`, `error_kind`:
+/// `bad_key`|`network`|`http`|`no_subscription`|`timeout`|`aborted`|null,
+/// `error_detail`). When [abort] completes the call is cancelled. Tests inject
+/// a fake. The request carries the API key in its headers: never log it.
+abstract class AgentTransport {
+  Future<Map<String, dynamic>> send(
+    Map<String, dynamic> request, {
+    Future<void>? abort,
+  });
+}
+
+/// The real transport: the core's `barechat_agent_http_start` job.
+class CoreAgentTransport implements AgentTransport {
+  const CoreAgentTransport();
+
+  @override
+  Future<Map<String, dynamic>> send(
+    Map<String, dynamic> request, {
+    Future<void>? abort,
+  }) {
+    final b = BareChatBackend();
+    final backend = b.isInitialized ? b.backend : null;
+    if (backend is! RustSdkBackend) {
+      // No native core to make the call: the same failure as an unreachable host.
+      return Future.value({
+        'ok': false,
+        'error_kind': 'network',
+        'error_detail': 'no core',
+      });
+    }
+    return backend.agentHttp(request, abort: abort);
+  }
+}
+
 /// Minimal non-streaming client for the Anthropic Messages API and for
-/// OpenAI-compatible chat endpoints (REQ-MISC-035). The [http.Client] is
+/// OpenAI-compatible chat endpoints (REQ-MISC-035). The [AgentTransport] is
 /// injected so tests never touch the network. The key is passed per call and
 /// is only ever placed in the auth header (`x-api-key` or `Bearer`).
 class AgentClient {
   static const defaultModel = 'claude-sonnet-5-5';
   static final endpoint = Uri.parse('https://api.anthropic.com/v1/messages');
 
-  final http.Client _http;
+  final AgentTransport _transport;
 
   /// Selected provider, model and custom base. Mutable: the chat header and
   /// settings change them and the next request uses the new values.
@@ -88,7 +221,7 @@ class AgentClient {
   String? sessionId;
 
   AgentClient(
-    this._http, {
+    this._transport, {
     this.provider = AgentProvider.anthropic,
     String? model,
     this.customBase,
@@ -98,7 +231,19 @@ class AgentClient {
     this.sessionId,
     this.headersTimeout = defaultHeadersTimeout,
     this.idleTimeout = defaultIdleTimeout,
+    this.promptCache = true,
+    this.cacheTtl = AgentCacheTtl.oneHour,
   }) : _model = model;
+
+  /// Ask the provider to cache the prompt prefix (Anthropic: `cache_control`
+  /// breakpoints on the last tool and the end of the conversation; OpenRouter
+  /// with an Anthropic model: one breakpoint on the last user turn). Providers
+  /// with implicit prefix caching need nothing from the request, only a prefix
+  /// that stays the same: the tools in one order, the history only appended to.
+  final bool promptCache;
+
+  /// Life of an Anthropic cache entry, see [AgentCacheTtl].
+  final AgentCacheTtl cacheTtl;
 
   /// Longest wait for the response headers (connect + first byte). A provider
   /// that accepts the connection and never answers fails with
@@ -134,13 +279,15 @@ class AgentClient {
   /// Conversation with tools: when the model asks for a tool the client runs
   /// it (outward tools only after [confirm] returns true) and sends the
   /// result back, until the model answers with text. More than [maxRounds]
-  /// tool rounds throws [AgentErrorKind.toolLoopCap].
+  /// tool rounds throws [AgentErrorKind.toolLoopCap]. [onUsage] gets the token
+  /// counts of every request of the run, one call per request.
   Future<String> run(
     String apiKey,
     List<AgentMessage> history, {
     ToolRegistry? tools,
     Future<bool> Function(ToolConfirmation)? confirm,
     void Function(String toolName, String result)? onToolResult,
+    void Function(AgentUsage usage)? onUsage,
     int maxRounds = maxToolRounds,
   }) {
     if (provider.wire == AgentWire.openaiChat) {
@@ -150,6 +297,7 @@ class AgentClient {
         tools: tools,
         confirm: confirm,
         onToolResult: onToolResult,
+        onUsage: onUsage,
         maxRounds: maxRounds,
       );
     }
@@ -159,6 +307,7 @@ class AgentClient {
       tools: tools,
       confirm: confirm,
       onToolResult: onToolResult,
+      onUsage: onUsage,
       maxRounds: maxRounds,
     );
   }
@@ -185,6 +334,7 @@ class AgentClient {
     ToolRegistry? tools,
     Future<bool> Function(ToolConfirmation)? confirm,
     void Function(String toolName, String result)? onToolResult,
+    void Function(AgentUsage usage)? onUsage,
     int maxRounds = maxToolRounds,
   }) async {
     final messages = <Map<String, dynamic>>[
@@ -195,6 +345,7 @@ class AgentClient {
     final useTools = tools != null && !tools.isEmpty;
     for (var round = 0; ; round++) {
       final body = await _post(apiKey, messages, useTools ? tools : null);
+      onUsage?.call(AgentUsage.fromAnthropic(body['usage']));
       final content = _blocks(body);
       final uses = [
         for (final b in content)
@@ -235,6 +386,7 @@ class AgentClient {
     ToolRegistry? tools,
     Future<bool> Function(ToolConfirmation)? confirm,
     void Function(String toolName, String result)? onToolResult,
+    void Function(AgentUsage usage)? onUsage,
     int maxRounds = maxToolRounds,
   }) async {
     final messages = <Map<String, dynamic>>[
@@ -245,6 +397,7 @@ class AgentClient {
     final useTools = tools != null && !tools.isEmpty;
     for (var round = 0; ; round++) {
       final body = await _postOpenai(apiKey, messages, useTools ? tools : null);
+      onUsage?.call(AgentUsage.fromOpenai(body['usage']));
       final Map message;
       try {
         message = ((body['choices'] as List).first as Map)['message'] as Map;
@@ -302,25 +455,68 @@ class AgentClient {
     final base = openaiBase(provider, customBase);
     if (base == null) throw const AgentException(AgentErrorKind.emptyReply);
     return _call(
-      (abort) => _req(
-        'POST',
-        Uri.parse('$base/chat/completions'),
-        abort,
-        headers: {
-          'authorization': 'Bearer $apiKey',
-          'content-type': 'application/json',
-          ..._goHeaders(provider, session: true),
-        },
-        body: jsonEncode({
-          'model': model,
-          'max_tokens': maxTokens,
-          'messages': messages,
-          if (tools != null) 'tools': tools.toOpenAi(),
-          ...effortFields(provider, effort),
-        }),
-      ),
+      'POST',
+      Uri.parse('$base/chat/completions'),
+      headers: {
+        'authorization': 'Bearer $apiKey',
+        'content-type': 'application/json',
+        ..._goHeaders(provider, session: true),
+      },
+      body: {
+        'model': model,
+        'max_tokens': maxTokens,
+        'messages': _openRouterBreakpoint(messages),
+        if (tools != null) 'tools': tools.toOpenAi(),
+        ...effortFields(provider, effort),
+      },
       provider: provider,
     );
+  }
+
+  /// OpenRouter passes `cache_control` through to an Anthropic model and caches
+  /// nothing without it, unlike the providers with implicit prefix caching. One
+  /// breakpoint on the last user turn covers the whole conversation before it;
+  /// the tool rounds of the current turn come after it and are not cached.
+  /// Any other route gets the messages as they are.
+  List<Map<String, dynamic>> _openRouterBreakpoint(
+    List<Map<String, dynamic>> messages,
+  ) {
+    if (!promptCache ||
+        provider != AgentProvider.openrouter ||
+        !model.startsWith('anthropic/')) {
+      return messages;
+    }
+    final i = messages.lastIndexWhere(
+      (m) => m['role'] == 'user' && m['content'] is String,
+    );
+    if (i < 0) return messages;
+    return [
+      ...messages.sublist(0, i),
+      {
+        'role': 'user',
+        'content': [
+          {
+            'type': 'text',
+            'text': messages[i]['content'],
+            'cache_control': const {'type': 'ephemeral'},
+          },
+        ],
+      },
+      ...messages.sublist(i + 1),
+    ];
+  }
+
+  /// The tool list of an Anthropic request with a breakpoint on its last tool:
+  /// everything up to and including it is one cached prefix shared by every
+  /// conversation that uses the same tools.
+  List<Map<String, dynamic>> _toolsWithBreakpoint(
+    List<Map<String, dynamic>> tools,
+  ) {
+    if (!promptCache || tools.isEmpty) return tools;
+    return [
+      ...tools.sublist(0, tools.length - 1),
+      {...tools.last, 'cache_control': cacheTtl.control},
+    ];
   }
 
   // START_AGENT_GO_HEADERS
@@ -355,15 +551,12 @@ class AgentClient {
     final base = openaiBase(provider, customBase);
     if (base == null) throw const AgentException(AgentErrorKind.emptyReply);
     final body = await _call(
-      (abort) => _req(
-        'GET',
-        Uri.parse('$base/models'),
-        abort,
-        headers: {
-          'authorization': 'Bearer $key',
-          ..._goHeaders(provider, session: false),
-        },
-      ),
+      'GET',
+      Uri.parse('$base/models'),
+      headers: {
+        'authorization': 'Bearer $key',
+        ..._goHeaders(provider, session: false),
+      },
       provider: provider,
     );
     try {
@@ -403,6 +596,13 @@ class AgentClient {
       final ok = confirm != null && await confirm(c);
       if (!ok) return 'declined by user';
     }
+    // A tool that reads other people's messages asks the user first, per chat.
+    final ask = await tool.consent(args);
+    if (ask != null) {
+      final ok = confirm != null && await confirm(ask);
+      if (!ok) return ask.declinedText ?? 'declined by user';
+      await ask.onApproved?.call();
+    }
     return tool.run(args);
   }
 
@@ -411,111 +611,72 @@ class AgentClient {
     List<Map<String, dynamic>> messages,
     ToolRegistry? tools,
   ) => _call(
-    (abort) => _req(
-      'POST',
-      endpoint,
-      abort,
-      headers: {
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'content-type': 'application/json',
-      },
-      body: jsonEncode({
-        'model': model,
-        'max_tokens': maxTokens,
-        'messages': messages,
-        if (tools != null) 'tools': tools.toApi(),
-        ...effortFields(provider, effort),
-      }),
-    ),
+    'POST',
+    endpoint,
+    headers: {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+    },
+    body: {
+      'model': model,
+      'max_tokens': maxTokens,
+      // Automatic caching: the breakpoint sits on the last block of the
+      // conversation and moves forward with it, so each turn writes only
+      // what is new and reads the rest.
+      if (promptCache) 'cache_control': cacheTtl.control,
+      'messages': messages,
+      if (tools != null) 'tools': _toolsWithBreakpoint(tools.toApi()),
+      ...effortFields(provider, effort),
+    },
   );
 
-  http.AbortableRequest _req(
-    String method,
-    Uri url,
-    Future<void> abort, {
-    required Map<String, String> headers,
-    String? body,
-  }) {
-    final r = http.AbortableRequest(method, url, abortTrigger: abort);
-    r.headers.addAll(headers);
-    if (body != null) r.body = body;
-    return r;
-  }
-
-  /// Collects [stream] into [out]; fails with [TimeoutException] when no
-  /// chunk arrives for [idleTimeout] (the timer restarts on every chunk).
-  Future<void> _drain(Stream<List<int>> stream, BytesBuilder out) {
-    final done = Completer<void>();
-    Timer? idle;
-    StreamSubscription<List<int>>? sub;
-    void fail(Object e) {
-      if (!done.isCompleted) done.completeError(e);
-    }
-
-    void arm() {
-      idle?.cancel();
-      idle = Timer(idleTimeout, () => fail(TimeoutException('idle')));
-    }
-
-    arm();
-    sub = stream.listen(
-      (c) {
-        out.add(c);
-        arm();
-      },
-      onError: fail,
-      onDone: () {
-        if (!done.isCompleted) done.complete();
-      },
-      cancelOnError: true,
-    );
-    return done.future.whenComplete(() {
-      idle?.cancel();
-      sub?.cancel();
-    });
-  }
-
-  /// Performs the request and maps failures; never carries key or body.
-  /// Waits at most [headersTimeout] for the headers and [idleTimeout] between
-  /// body chunks; on expiry the request is aborted and the failure is a
-  /// [AgentErrorKind.network] error (no retry). A 403 from [provider]
-  /// openCodeGo means no Go subscription.
+  /// Makes one provider request through the core ([AgentTransport]) and maps
+  /// its answer; never carries key or body. The core waits at most
+  /// [headersTimeout] for the headers and [idleTimeout] between body chunks,
+  /// aborts on expiry and classifies the failure (no retry): a timeout, an
+  /// abort and a connection failure are all [AgentErrorKind.network]. A 403
+  /// from [provider] openCodeGo is sent as `no_subscription_on_403` and comes
+  /// back as `no_subscription`.
   Future<Map> _call(
-    http.AbortableRequest Function(Future<void> abort) build, {
+    String method,
+    Uri url, {
+    required Map<String, String> headers,
+    Map<String, dynamic>? body,
     AgentProvider? provider,
   }) async {
-    final aborter = Completer<void>();
-    final http.Response res;
+    final Map<String, dynamic> res;
     try {
-      final streamed = await _http
-          .send(build(aborter.future))
-          .timeout(headersTimeout);
-      final bytes = BytesBuilder(copy: false);
-      await _drain(streamed.stream, bytes);
-      res = http.Response.bytes(
-        bytes.takeBytes(),
-        streamed.statusCode,
-        headers: streamed.headers,
-      );
+      res = await _transport.send({
+        'method': method,
+        'url': url.toString(),
+        'headers': headers,
+        'body': body,
+        'headers_timeout_ms': headersTimeout.inMilliseconds,
+        'idle_timeout_ms': idleTimeout.inMilliseconds,
+        'no_subscription_on_403': provider == AgentProvider.openCodeGo,
+      });
     } catch (_) {
-      if (!aborter.isCompleted) aborter.complete();
       throw const AgentException(AgentErrorKind.network);
     }
-    if (res.statusCode == 403 && provider == AgentProvider.openCodeGo) {
-      throw AgentException(AgentErrorKind.noSubscription, res.statusCode);
+    final status = res['status'] is num ? (res['status'] as num).toInt() : null;
+    switch (res['error_kind']) {
+      case null:
+        break;
+      case 'bad_key':
+        throw AgentException(AgentErrorKind.badKey, status);
+      case 'no_subscription':
+        throw AgentException(AgentErrorKind.noSubscription, status);
+      case 'http':
+        throw AgentException(AgentErrorKind.http, status);
+      default: // network, timeout, aborted
+        throw const AgentException(AgentErrorKind.network);
     }
-    if (res.statusCode == 401 || res.statusCode == 403) {
-      throw AgentException(AgentErrorKind.badKey, res.statusCode);
-    }
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw AgentException(AgentErrorKind.http, res.statusCode);
-    }
-    try {
-      return jsonDecode(utf8.decode(res.bodyBytes)) as Map;
-    } catch (_) {
+    final body0 = res['body'];
+    if (res['ok'] != true || body0 is! Map) {
       throw const AgentException(AgentErrorKind.emptyReply);
     }
+    return body0;
   }
 
   List<Map<String, dynamic>> _blocks(Map body) {

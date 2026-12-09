@@ -1,0 +1,350 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# START_RUN_CORE_MODULE
+# MODULE: run_core.py
+# purpose: The run machinery the stand scenarios share (Android tool/android_scenario, Windows
+#   tool/windows, Linux tool/linux): ONE step-table entry format (needs, dirty, ...), ONE
+#   skip-on-failed-dependency rule, ONE reset hook between independent steps, ONE steps.tsv writer
+#   (the columns of each platform are data in COLUMNS), ONE summary line. The platforms keep their
+#   dependency tables as data and thin drivers that call this module.
+# input: a list of (name, fn) steps, a plan name -> entry, the callbacks call/skip/reset/recover.
+# output: Outcome (status per step, steps done, failures); tsv text; the SCENARIO line.
+# sideEffects: write_table writes one file; the CLI prints.
+# usedBy: tool/windows/stand_scenario.py, tool/android_scenario/scenario_lib.py,
+#   tool/linux/test_wl_scenario.sh (the column check), tool/scenario/test_run_core.py
+# CLI: python3 tool/scenario/run_core.py deps <windows|android>   -> step TAB needs TAB dirty rows
+#      python3 tool/scenario/run_core.py columns <platform>       -> the steps.tsv header of a platform
+#      python3 tool/scenario/run_core.py total <steps.tsv>        -> "total wall_ms=N" summed from the ms column (5th, Linux)
+# END_RUN_CORE_MODULE
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# -- the step table -------------------------------------------------------------------------------
+# A plan is {step name: entry}. An entry (all keys but needs and dirty are optional):
+#   needs         steps that must have PASSED, else the step is a SKIP row "needs <root>" (the root is
+#                 the first failed step of the chain) and is not called;
+#   after_attempt steps that must have been RUN (passed or failed, not skipped); they need not pass;
+#   always        runs whatever else failed or was skipped, also after a failed reset (a cleanup), but
+#                 only after_attempt;
+#   dirty         a failure of the step leaves the app in a state nobody knows, so reset runs before the
+#                 next step;
+#   room          the step expects the scenario room open: if any step since the last reset failed
+#                 without a reset or was skipped, a reset comes first;
+#   recover       a failed step runs recover(name); when that fails every LATER recover step is skipped.
+
+
+# purpose: One entry of the step table. output: the dict the engine reads.
+def entry(needs=(), dirty=True, **more):
+    return {"needs": tuple(needs), "dirty": dirty, **more}
+
+
+# purpose: The root named by "needs <root>", or "" when the step may run. A need that is not in the
+#   schedule at all is no failure (scheduled None: no such filter, an unseen need is unmet).
+def unmet(plan_entry, status, scheduled=None):
+    for key in ("needs", "after_attempt"):
+        for n in plan_entry.get(key, ()):
+            st = status.get(n)
+            if key == "needs" and st == "ok":
+                continue
+            if key == "after_attempt" and st in ("ok", "fail"):
+                continue
+            if scheduled is not None and n not in scheduled:
+                continue
+            return st[1] if isinstance(st, tuple) else n
+    return ""
+
+
+class Outcome:
+    """status: name -> "ok" | "fail" | ("skip", root); done: steps that passed; fails: [(name, why)]."""
+
+    def __init__(self):
+        self.status, self.done, self.fails = {}, 0, []
+
+    def tri(self):
+        """The Android form: name -> True (passed), False (failed), None (skipped)."""
+        return {n: (True if s == "ok" else None if isinstance(s, tuple) else False)
+                for n, s in self.status.items()}
+
+
+# purpose: Run the steps in order under the plan. A step whose needs did not pass is not called and is
+#   skip(name, reason)ed; after a failed dirty step reset(after, passed) brings the app back (it is no
+#   step row); a failed reset ends the run for every later step but the "always" ones when
+#   reset_failure is "dead" (reason "reset failed after <step>: <why>"), and is ignored when "ignore".
+# input: steps [(name, fn)]; plan {name: entry}; call(name, fn) -> (ok, why) runs one step and never
+#   raises for a failed step; skip(name, reason); reset(after, passed) or None; recover(name) -> bool;
+#   reset_needs: steps that must have passed before a reset is tried; skip_text: the "needs" reason;
+#   ignore_unscheduled: a need that is not among the steps is no failure (Windows; Android counts it unmet).
+# output: Outcome.
+def run_steps(steps, plan, call, skip, reset=None, recover=None, reset_needs=(),
+              reset_failure="dead", skip_text="needs {root}", ignore_unscheduled=True):
+    out = Outcome()
+    status = out.status
+    dead = ""          # why the reset failed, once it did
+    broken = None      # the recover step that failed: later recover steps are skipped
+    last_bad = ""      # last step that failed or was skipped since a reset
+    unsettled = False  # such a step exists: the screen is not known
+    sched = {n for n, _ in steps} if ignore_unscheduled else None   # None: a need never scheduled counts as unmet
+
+    def passed():
+        return {n for n, st in status.items() if st == "ok"}
+
+    def do_reset(after):
+        nonlocal dead, unsettled
+        if reset is None or any(n not in passed() for n in reset_needs):
+            return
+        try:
+            reset(after, passed())
+        except Exception as exc:
+            if reset_failure == "dead":
+                dead = f"reset failed after {after}: " + " ".join(
+                    (str(exc) or type(exc).__name__).split())[:120]
+                return
+        unsettled = False
+
+    for name, fn in steps:
+        ent = plan.get(name, {})
+        always = ent.get("always", False)
+        if ent.get("recover") and broken:
+            root = status[broken][1] if isinstance(status.get(broken), tuple) else broken
+            status[name] = ("skip", root)
+            skip(name, f"chat not recoverable after {broken}")
+            continue
+        if always:
+            root = unmet({"after_attempt": ent.get("after_attempt", ())}, status, sched)
+            reason = skip_text.format(root=root) if root else ""
+        else:
+            root = unmet(ent, status, sched)
+            reason = dead or (skip_text.format(root=root) if root else "")
+        if not reason and ent.get("room") and unsettled and not dead:
+            do_reset(last_bad)
+            reason = dead
+        if reason:
+            status[name] = ("skip", root or name)
+            skip(name, reason)
+            if not always:
+                last_bad, unsettled = name, True
+            continue
+        ok, why = call(name, fn)
+        if ok:
+            status[name] = "ok"
+            out.done += 1
+            continue
+        status[name] = "fail"
+        out.fails.append((name, why))
+        last_bad, unsettled = name, True
+        if ent.get("recover") and recover:
+            try:
+                if not recover(name):
+                    broken = name
+            except Exception:
+                broken = name
+        if ent.get("dirty", False) and not dead:
+            do_reset(name)
+    return out
+
+
+# -- steps.tsv ------------------------------------------------------------------------------------
+# The columns each platform's autobuild-parsed table has TODAY. HEADER: the file starts with this header
+# line (Linux writes rows only). OPTIONAL_LAST: the last column may be left out (Android, no timing).
+COLUMNS = {
+    "windows": ("step", "result", "frame", "ms", "reason"),
+    "android": ("step", "result", "method", "evidence", "reason", "ms", "execs"),
+    "linux": ("step", "result", "frame", "reason"),
+}
+HEADER = {"windows": True, "android": True, "linux": False}
+OPTIONAL_LAST = {"android"}
+RESULTS = ("OK", "FAIL", "SKIP")
+
+
+# purpose: One tsv cell: tabs and newlines become spaces, so a row stays one line of its columns.
+def cell(value):
+    return str(value).replace("\t", " ").replace("\n", " ")
+
+
+# purpose: The text of a steps.tsv. rows: sequences in column order. comment: a first `# ...` line
+#   (Android: mode and apk hash). with_last False leaves the OPTIONAL_LAST column out of header and rows.
+#   drop: how many trailing columns to leave out (Android: 1 = no execs, 2 = no ms and no execs); it wins over with_last.
+def table_text(platform, rows, comment="", with_last=True, drop=None):
+    cols = COLUMNS[platform]
+    if drop is None:
+        drop = 0 if with_last else 1
+    if drop:
+        if platform not in OPTIONAL_LAST:
+            raise ValueError(f"{platform}: the last column is not optional")
+        cols = cols[:-drop]
+    lines = [comment] if comment else []
+    if HEADER[platform]:
+        lines.append("\t".join(cols))
+    for row in rows:
+        if len(row) != len(cols):
+            raise ValueError(f"{platform}: a row has {len(row)} cells, the table has {len(cols)} columns")
+        lines.append("\t".join(cell(c) for c in row))
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
+# purpose: Write the table; returns the path.
+def write_table(path, platform, rows, comment="", with_last=True):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(table_text(platform, rows, comment, with_last))
+    return path
+
+
+# purpose: The rows of a table text as {column: value} dicts (a comment line and the header are skipped);
+#   a row of another width than its columns raises.
+def parse_table(platform, text):
+    cols = COLUMNS[platform]
+    out = []
+    for ln in text.splitlines():
+        if not ln or ln.startswith("#"):
+            continue
+        cells = ln.split("\t")
+        if HEADER[platform] and cells[0] == "step" and cells[:2] == ["step", "result"]:
+            cols = cols[:len(cells)]
+            continue
+        if len(cells) != len(cols):
+            raise ValueError(f"{platform}: row {cells[:1]} has {len(cells)} cells, expected {len(cols)}")
+        out.append(dict(zip(cols, cells)))
+    return out
+
+
+# -- per-step time and guest calls ----------------------------------------------------------------
+# purpose: The wall time of each step (the `ms` column of the Windows and Android tables) and how many
+#   guest commands it made, by kind (guest-exec calls: input, uia = UI Automation reads, other) plus the
+#   agent round trips. begin() at the start of a step, add() for the calls a sub-process reported,
+#   end() at its row: the wall ms of the step (0 when it was never begun, a skipped step) and the sums.
+class StepMeter:
+    def __init__(self, clock=None):
+        self.clock = clock or (lambda: time.monotonic())   # looked up late: a test may patch time
+        self.t0 = None
+        self.execs, self.calls = {}, 0
+        self.total_ms, self.total_execs, self.total_calls = 0, {}, 0
+        self.last_execs, self.last_calls = {}, 0
+
+    def begin(self):
+        self.t0 = self.clock()
+        self.execs, self.calls = {}, 0
+
+    def add(self, execs=None, calls=0):
+        for k, v in (execs or {}).items():
+            self.execs[k] = self.execs.get(k, 0) + int(v)
+        self.calls += int(calls)
+
+    def end(self):
+        ms = 0 if self.t0 is None else max(0, int(round((self.clock() - self.t0) * 1000)))
+        self.t0 = None
+        self.total_ms += ms
+        for k, v in self.execs.items():
+            self.total_execs[k] = self.total_execs.get(k, 0) + v
+        self.total_calls += self.calls
+        self.last_execs, self.last_calls = self.execs, self.calls
+        self.execs, self.calls = {}, 0
+        return ms
+
+    # purpose: "execs input=2 uia=1 calls=40" of the step just ended, "" when it made no guest call
+    def line(self, execs=None, calls=None):
+        execs = self.last_execs if execs is None else execs
+        calls = self.last_calls if calls is None else calls
+        if not execs and not calls:
+            return ""
+        return "execs " + " ".join([f"{k}={v}" for k, v in sorted(execs.items())] + [f"calls={calls}"])
+
+    def total_line(self):
+        return (f"total wall_ms={self.total_ms} "
+                + self.line(self.total_execs, self.total_calls)).rstrip()
+
+
+# -- the summary line -----------------------------------------------------------------------------
+# purpose: The one `SCENARIO:` line push_build reads (step=<name> names the first failed step, never
+#   another token; table=<path> is added by the caller). Two forms, kept as the harnesses print them today:
+#   ran None (Windows):  SCENARIO: OK steps=N [skipped=K]  /  SCENARIO: FAIL step=<name> <reason> [skipped=K]
+#                        [other_failed=M]  (not "failed=": push_build.sh reads that token as the step name)
+#   ran given (Android): SCENARIO: OK steps=done/ran <extra> [skipped=K]  /  SCENARIO: FAIL step=<first>
+#                        steps=done/ran <extra> [skipped=K] failed=<names>
+def summary_line(ok, done, failed="", reason="", skipped=0, other_failed=0, ran=None, extra="",
+                 failed_names=()):
+    if ran is None:
+        tail = f" skipped={skipped}" if skipped else ""
+        if other_failed and not ok:
+            tail += f" other_failed={other_failed}"
+        if ok:
+            return f"SCENARIO: OK steps={done}" + tail
+        line = f"SCENARIO: FAIL step={failed}"
+        if reason:
+            line += " " + " ".join(reason.split())[:160]
+        return line + tail
+    tail = extra + (f" skipped={skipped}" if skipped else "")
+    if skipped and not ran:
+        return f"SCENARIO: FAIL step=none-ran steps=0/0 {tail} failed=none-ran"
+    if ran and done == ran:
+        return f"SCENARIO: OK steps={done}/{ran} {tail}"
+    names = list(failed_names)
+    return "SCENARIO: FAIL step=%s steps=%d/%d %s failed=%s" % (
+        names[0] if names else "none-ran", done, ran, tail, ",".join(names) or "none-ran")
+
+
+# -- the dependency tables as data (CLI) ----------------------------------------------------------
+def _android_plan():
+    sys.path.insert(0, os.path.join(HERE, "..", "android_scenario"))
+    import scenario  # noqa: E402
+    st = type("Stub", (), {})()
+    st.peer_env = {}
+    for attr in dir(scenario.Runner):
+        if attr.startswith("s_") or attr == "recover_media_chat":
+            setattr(st, attr, lambda *a, **k: None)
+    st.media_plan = lambda: []
+    st.logcat_on_fail = lambda name, fn: fn
+    return {x["name"]: entry(x.get("needs", ()), bool(x.get("dirty")),
+                             **({"always": True, "after_attempt": (x["cleanup_for"],)} if x.get("cleanup_for") else {}))
+            for x in scenario.Runner.plan(st)}
+
+
+def _windows_plan():
+    sys.path.insert(0, os.path.join(HERE, "..", "windows"))
+    import stand_scenario  # noqa: E402
+    return stand_scenario.PLAN
+
+
+# purpose: The dependency table of a platform as rows (step, needs joined by comma, dirty 0/1, extra).
+def deps_rows(platform):
+    if platform == "linux":
+        raise SystemExit("run_core: linux runs fail-fast (the first failed step ends the run), "
+                         "it has no per-step dependency table")
+    plan = {"windows": _windows_plan, "android": _android_plan}[platform]()
+    return [(n, ",".join(e.get("needs", ())) or "-", "1" if e.get("dirty") else "0") for n, e in plan.items()]
+
+
+# purpose: The StepMeter.total_line of a Linux steps.tsv whose rows may carry the wall ms as a 5th column
+#   (step, result, frame, reason, ms). Rows of 4 columns (old runs) or with a non-numeric 5th cell count 0 ms.
+# input: path of the steps.tsv. output: "total wall_ms=<sum>" (the shared format, no guest-call counts).
+def table_total_line(path):
+    meter = StepMeter()
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for raw in f:
+            cols = raw.rstrip("\n").split("\t")
+            if len(cols) >= 5 and cols[4].strip().isdigit():
+                meter.total_ms += int(cols[4])
+    return meter.total_line()
+
+
+def main(argv):
+    if len(argv) == 3 and argv[1] == "total":
+        print(table_total_line(argv[2]))
+        return 0
+    if len(argv) == 3 and argv[1] == "deps":
+        for row in deps_rows(argv[2]):
+            print("\t".join(row))
+        return 0
+    if len(argv) == 3 and argv[1] == "columns":
+        print("\t".join(COLUMNS[argv[2]]))
+        return 0
+    print("usage: run_core.py deps <windows|android> | columns <platform> | total <steps.tsv>", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,23 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+enter-message	enter-text	chat.chat-composer-field	-	-	-	teh original	-	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+backend-confirms	wait-sync	-	-	-	-	-	-	yes
+expect-sent-message	expect-text	chat.message-bubble	-	-	-	teh original	-	yes
+expect-not-edited-yet	expect-absent	chat.message-bubble	-	chatViewEditedTag	-	-	-	yes
+long-press-own-bubble	long-press	chat.message-bubble	-	-	-	teh original	-	yes
+choose-edit	tap	chat.chat-menu-edit	-	-	-	-	key	yes
+expect-composer-has-old-text	expect-text	chat.chat-composer-field	-	-	-	teh original	-	yes
+enter-new-text	enter-text	chat.chat-composer-field	-	-	-	the original	-	yes
+tap-send-edit	tap	chat.chat-send-button	-	-	-	-	-	yes
+expect-backend-got-edit	expect-backend-call	-	-	-	-	edit:$sent1 the original	-	yes
+expect-no-second-send	expect-backend-call	-	-	-	-	count:send:=1	-	yes
+expect-new-text	expect-text	chat.message-bubble	-	-	-	the original	-	yes
+expect-edited-mark	expect-text	chat.message-bubble	-	chatViewEditedTag	-	-	-	yes
+expect-old-text-gone	expect-absent	chat.message-bubble	-	-	-	teh original	-	yes
+backend-reflects-edit	wait-sync	-	-	-	-	-	-	yes
+expect-new-text-after-sync	expect-text	chat.message-bubble	-	-	-	the original	-	yes
+expect-edited-mark-after-sync	expect-text	chat.message-bubble	-	chatViewEditedTag	-	-	-	yes
+expect-old-text-gone-after-sync	expect-absent	chat.message-bubble	-	-	-	teh original	-	yes
+expect-one-bubble-per-message	expect-count	chat.message-bubble	-	-	-	4	-	yes

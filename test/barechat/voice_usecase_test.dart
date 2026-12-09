@@ -2,16 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-CHAT-024 (matches open FluffyChat issue #630 — voice messages
-// effectively lost when offline): VoiceUseCase.stopAndUpload used to delete
-// the just-recorded file unconditionally, whether or not the upload
-// succeeded, and had no try/catch at all around the upload call — so an
-// offline/failed voice recording vanished with no error and no way to
-// retry it. These tests exercise the fixed behavior (keep the file on
-// failure, retryUpload/discardFailedRecording) directly via
-// [VoiceUseCase.uploadPathForTesting] against a plain temp file, bypassing
-// [VoiceUseCase.startRecording]'s dependency on a real platform audio
-// recorder (unavailable/flaky in this headless test sandbox).
-import 'dart:convert';
+// effectively lost when offline): the recording file must survive until the
+// core has taken the send. VoiceUseCase now only records, reads the file
+// (readRecording) and releases it (releaseRecording); the upload, the send
+// queue and the retry decision live in the core (see failed_send_keep_test).
+// These tests use a plain temp file, bypassing startRecording's dependency
+// on a real platform audio recorder.
 import 'dart:io';
 
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -77,42 +73,9 @@ class _CapturingRecordPlatform extends RecordPlatform {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Minimal fake covering only what VoiceUseCase calls
-/// (uploadMediaForRoom/sendMessage) — everything else falls through to
-/// noSuchMethod, the same pattern call_signal_test.dart's _FakeBackend
-/// already uses for this same abstract interface.
+/// VoiceUseCase never calls the backend any more; everything falls through to
+/// noSuchMethod.
 class _FakeBackend implements MatrixBackend {
-  Map<String, dynamic>? Function(List<int> bytes)? uploadResult;
-  Object? uploadError;
-  final List<String> sentMessages = [];
-
-  /// REQ-CHAT-008: the actual Content-Type/filename arguments
-  /// [VoiceUseCase.uploadPathForTesting] passed on the most recent call —
-  /// these used to always be the literal 'audio/m4a'/'voice.m4a'; now they
-  /// depend on the uploaded path's own extension (`.ogg` for a genuine
-  /// Android Opus/Ogg recording).
-  String? lastMimeType;
-  String? lastFilename;
-
-  @override
-  Future<Map<String, dynamic>?> uploadMediaForRoom(
-    String roomId,
-    List<int> data,
-    String mimeType, {
-    String? filename,
-  }) async {
-    lastMimeType = mimeType;
-    lastFilename = filename;
-    if (uploadError != null) throw uploadError!;
-    return uploadResult?.call(data);
-  }
-
-  @override
-  Future<String?> sendMessage(String roomId, String body, {String? sendToken}) async {
-    sentMessages.add(body);
-    return '\$sent-event-id';
-  }
-
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -247,441 +210,91 @@ void main() {
     return file.path;
   }
 
-  group('VoiceUseCase.uploadPathForTesting — success path', () {
-    test('uploads the file, deletes it, and returns the media map', () async {
-      final backend = _FakeBackend()
-        ..uploadResult = (_) => {'url': 'mxc://server/abc'};
-      final voice = VoiceUseCase(backend);
+  group('VoiceUseCase.readRecording / releaseRecording', () {
+    test('reads the file into a RecordedVoice and keeps it on disk', () async {
+      final voice = VoiceUseCase(_FakeBackend());
       final path = await writeFakeRecording(tempDir);
 
-      final media = await voice.uploadPathForTesting('!room:example.org', path);
+      final rec = await voice.readRecording(path);
 
-      expect(media, {'url': 'mxc://server/abc'});
-      expect(voice.lastFailedPath, isNull);
+      expect(rec, isNotNull);
+      expect(rec!.bytes, [1, 2, 3, 4]);
+      expect(rec.mimeType, 'audio/m4a');
+      expect(rec.filename, 'voice.m4a');
       expect(
         await File(path).exists(),
-        isFalse,
-        reason: 'a successful upload should clean up the local file',
+        isTrue,
+        reason: 'the recording must survive until the core took the send (#630)',
       );
     });
 
-    test(
-      'missing file (already gone) returns null and clears any stale failed-path state',
-      () async {
-        final backend = _FakeBackend();
-        final voice = VoiceUseCase(backend);
-        final media = await voice.uploadPathForTesting(
-          '!room:example.org',
-          '${tempDir.path}/does-not-exist.m4a',
-        );
-        expect(media, isNull);
-        expect(voice.lastFailedPath, isNull);
-      },
-    );
-  });
+    test('an Ogg/Opus recording keeps its real container', () async {
+      final voice = VoiceUseCase(_FakeBackend());
+      final path = await writeFakeRecording(tempDir, 'voice.ogg');
 
-  group('VoiceUseCase.uploadPathForTesting — Content-Type follows the real recorded container '
-      '(REQ-CHAT-008)', () {
-    test(
-      'a .ogg path (genuine Android Opus/Ogg recording) uploads with Content-Type audio/ogg, '
-      'and the later m.audio info.mimetype matches it exactly',
-      () async {
-        final backend = _FakeBackend()
-          ..uploadResult = (_) => {'url': 'mxc://server/ogg'};
-        final voice = VoiceUseCase(backend);
-        final path = await writeFakeRecording(tempDir, 'voice.ogg');
+      final rec = await voice.readRecording(path);
 
-        await voice.uploadPathForTesting('!room:example.org', path);
-        expect(backend.lastMimeType, 'audio/ogg');
-        expect(backend.lastFilename, 'voice.ogg');
-
-        await voice.sendVoice('!room:example.org', {'url': 'mxc://server/ogg'});
-        expect(backend.sentMessages.last, contains('"mimetype":"audio/ogg"'));
-      },
-    );
-
-    test(
-      'a .m4a path (AAC fallback or iOS/macOS) uploads with Content-Type audio/m4a, '
-      'unchanged from before',
-      () async {
-        final backend = _FakeBackend()
-          ..uploadResult = (_) => {'url': 'mxc://server/m4a'};
-        final voice = VoiceUseCase(backend);
-        final path = await writeFakeRecording(tempDir, 'voice.m4a');
-
-        await voice.uploadPathForTesting('!room:example.org', path);
-        expect(backend.lastMimeType, 'audio/m4a');
-        expect(backend.lastFilename, 'voice.m4a');
-
-        await voice.sendVoice('!room:example.org', {'url': 'mxc://server/m4a'});
-        expect(backend.sentMessages.last, contains('"mimetype":"audio/m4a"'));
-      },
-    );
-
-    test(
-      'info.mimetype before any upload defaults to audio/m4a — the pre-existing local-echo '
-      'behavior, unaffected by this change',
-      () {
-        final voice = VoiceUseCase(_FakeBackend());
-        final content = voice.buildVoiceContent({'url': 'mxc://server/abc'});
-        expect((content['info'] as Map)['mimetype'], 'audio/m4a');
-      },
-    );
-  });
-
-  group(
-    'VoiceUseCase.uploadPathForTesting — failure is preserved, not silently destroyed (#630)',
-    () {
-      test(
-        'a null result from uploadMediaForRoom keeps the file and records lastFailedPath',
-        () async {
-          final backend = _FakeBackend()..uploadResult = (_) => null;
-          final voice = VoiceUseCase(backend);
-          final path = await writeFakeRecording(tempDir);
-
-          final media = await voice.uploadPathForTesting(
-            '!room:example.org',
-            path,
-          );
-
-          expect(media, isNull);
-          expect(voice.lastFailedPath, path);
-          expect(
-            await File(path).exists(),
-            isTrue,
-            reason:
-                'the recording must NOT be deleted on failure — this was the #630 data-loss bug',
-          );
-        },
-      );
-
-      test(
-        'a thrown exception (e.g. offline) is caught, not propagated, and also preserves the file',
-        () async {
-          final backend = _FakeBackend()
-            ..uploadError = Exception('network unreachable');
-          final voice = VoiceUseCase(backend);
-          final path = await writeFakeRecording(tempDir);
-
-          final media = await voice.uploadPathForTesting(
-            '!room:example.org',
-            path,
-          );
-
-          expect(media, isNull);
-          expect(voice.lastFailedPath, path);
-          expect(await File(path).exists(), isTrue);
-        },
-      );
-    },
-  );
-
-  group('VoiceUseCase.retryUpload', () {
-    test('no-op (returns null) when there is nothing to retry', () async {
-      final backend = _FakeBackend();
-      final voice = VoiceUseCase(backend);
-      expect(await voice.retryUpload('!room:example.org'), isNull);
+      expect(rec!.mimeType, 'audio/ogg');
+      expect(rec.filename, 'voice.ogg');
     });
 
-    test(
-      'retries the preserved file and succeeds once the backend recovers',
-      () async {
-        final backend = _FakeBackend()..uploadError = Exception('offline');
-        final voice = VoiceUseCase(backend);
-        final path = await writeFakeRecording(tempDir);
+    test('a missing file gives null', () async {
+      final voice = VoiceUseCase(_FakeBackend());
+      expect(await voice.readRecording('${tempDir.path}/none.m4a'), isNull);
+    });
 
-        final first = await voice.uploadPathForTesting(
-          '!room:example.org',
-          path,
-        );
-        expect(first, isNull);
-        expect(voice.lastFailedPath, path);
-
-        // "Network comes back" — same fake backend, now succeeds.
-        backend.uploadError = null;
-        backend.uploadResult = (_) => {'url': 'mxc://server/retry-ok'};
-
-        final retried = await voice.retryUpload('!room:example.org');
-        expect(retried, {'url': 'mxc://server/retry-ok'});
-        expect(voice.lastFailedPath, isNull);
-        expect(await File(path).exists(), isFalse);
-      },
-    );
-
-    test(
-      'a second failed retry still preserves the file and lastFailedPath',
-      () async {
-        final backend = _FakeBackend()..uploadResult = (_) => null;
-        final voice = VoiceUseCase(backend);
-        final path = await writeFakeRecording(tempDir);
-        await voice.uploadPathForTesting('!room:example.org', path);
-
-        final retried = await voice.retryUpload('!room:example.org');
-        expect(retried, isNull);
-        expect(voice.lastFailedPath, path);
-        expect(await File(path).exists(), isTrue);
-      },
-    );
-  });
-
-  group('VoiceUseCase.discardFailedRecording', () {
-    test('deletes the preserved file and clears lastFailedPath', () async {
-      final backend = _FakeBackend()..uploadResult = (_) => null;
-      final voice = VoiceUseCase(backend);
+    test('releaseRecording deletes the file', () async {
+      final voice = VoiceUseCase(_FakeBackend());
       final path = await writeFakeRecording(tempDir);
-      await voice.uploadPathForTesting('!room:example.org', path);
-      expect(voice.lastFailedPath, path);
+      final rec = await voice.readRecording(path);
 
-      await voice.discardFailedRecording();
+      await voice.releaseRecording(rec!);
 
-      expect(voice.lastFailedPath, isNull);
       expect(await File(path).exists(), isFalse);
     });
 
-    test('a no-op (no exception) when there is nothing to discard', () async {
-      final backend = _FakeBackend();
-      final voice = VoiceUseCase(backend);
-      await voice.discardFailedRecording();
-      expect(voice.lastFailedPath, isNull);
+    test('releaseRecording of an already deleted file does not throw', () async {
+      final voice = VoiceUseCase(_FakeBackend());
+      final path = await writeFakeRecording(tempDir);
+      final rec = await voice.readRecording(path);
+      await File(path).delete();
+
+      await voice.releaseRecording(rec!);
     });
-  });
-
-  // REQ-CHAT-024 (closing this ID's remaining voice gap): retryUploadAt/
-  // discardRecordingAt are the explicit-path counterparts of
-  // retryUpload/discardFailedRecording that ChatController's new
-  // sendVoiceMessage/retryVoiceSend/discardVoiceSend (chat_controller.dart)
-  // use instead — see chat_timeline_features_test.dart's own "REQ-CHAT-024
-  // (voice)" groups for the ChatController-side bubble bookkeeping this
-  // enables. This group proves the actual underlying race those exist to
-  // avoid: two voice sends failing before either is retried/discarded must
-  // not let the second clobber the first's retry target, which a caller
-  // that always re-read the single lastFailedPath slot at retry/discard
-  // time (rather than capturing it once, per-bubble, at failure time)
-  // would otherwise do.
-  group('VoiceUseCase.retryUploadAt / discardRecordingAt (ChatController integration, '
-      'REQ-CHAT-024)', () {
-    test(
-      'two rapid-fire failed sends: retrying/discarding via the explicit-path methods acts on '
-      'the SPECIFIC file named, not whichever recording failed last',
-      () async {
-        final backend = _FakeBackend()
-          ..uploadResult = (_) => null; // both uploads fail
-        final voice = VoiceUseCase(backend);
-        final pathA = await writeFakeRecording(tempDir, 'a.m4a');
-        final pathB = await writeFakeRecording(tempDir, 'b.m4a');
-
-        // Mirrors ChatController._markVoiceFailed: each failed send's own
-        // bubble captures voice.lastFailedPath immediately, at the moment of
-        // ITS OWN failure — not later, when the user actually taps Retry.
-        expect(
-          await voice.uploadPathForTesting('!room:example.org', pathA),
-          isNull,
-        );
-        final bubbleAPath = voice.lastFailedPath;
-        expect(bubbleAPath, pathA);
-
-        expect(
-          await voice.uploadPathForTesting('!room:example.org', pathB),
-          isNull,
-        );
-        final bubbleBPath = voice.lastFailedPath;
-        expect(bubbleBPath, pathB);
-
-        // The shared slot has since moved on to B — proving any caller that
-        // waited until retry time to read voice.lastFailedPath (instead of
-        // capturing it per-bubble at failure time) would have retried the
-        // WRONG file for bubble A.
-        expect(voice.lastFailedPath, pathB);
-        expect(bubbleAPath, isNot(equals(voice.lastFailedPath)));
-
-        // Retrying bubble A via ITS OWN captured path succeeds against A's
-        // file specifically, leaving B's file and B's own still-pending
-        // failure state (voice.lastFailedPath) completely untouched.
-        backend.uploadResult = (_) => {'url': 'mxc://server/a-retry-ok'};
-        final retriedA = await voice.retryUploadAt(
-          '!room:example.org',
-          bubbleAPath!,
-        );
-        expect(retriedA, {'url': 'mxc://server/a-retry-ok'});
-        expect(await File(pathA).exists(), isFalse);
-        expect(
-          await File(pathB).exists(),
-          isTrue,
-          reason: "B's file must survive A's retry",
-        );
-        expect(
-          voice.lastFailedPath,
-          pathB,
-          reason:
-              "retrying A must not disturb B's own still-pending failure state",
-        );
-
-        // Discarding B via its own captured path cleans up B's file and
-        // clears the (still B-referring) shared slot too.
-        await voice.discardRecordingAt(bubbleBPath!);
-        expect(await File(pathB).exists(), isFalse);
-        expect(voice.lastFailedPath, isNull);
-      },
-    );
-
-    test(
-      'retryUploadAt leaves lastFailedPath alone if it already refers to a DIFFERENT, more '
-      'recent failure than the path being retried',
-      () async {
-        final backend = _FakeBackend()..uploadResult = (_) => null;
-        final voice = VoiceUseCase(backend);
-        final pathA = await writeFakeRecording(tempDir, 'a.m4a');
-        final pathB = await writeFakeRecording(tempDir, 'b.m4a');
-        await voice.uploadPathForTesting('!room:example.org', pathA);
-        await voice.uploadPathForTesting(
-          '!room:example.org',
-          pathB,
-        ); // lastFailedPath is now B
-
-        backend.uploadResult = (_) => {'url': 'mxc://server/a-ok'};
-        await voice.retryUploadAt('!room:example.org', pathA);
-
-        expect(
-          voice.lastFailedPath,
-          pathB,
-          reason: "A's retry succeeding must not clear B's failure state",
-        );
-      },
-    );
-
-    test(
-      'discardRecordingAt only clears lastFailedPath when it still matches the discarded path',
-      () async {
-        final backend = _FakeBackend()..uploadResult = (_) => null;
-        final voice = VoiceUseCase(backend);
-        final pathA = await writeFakeRecording(tempDir, 'a.m4a');
-        final pathB = await writeFakeRecording(tempDir, 'b.m4a');
-        await voice.uploadPathForTesting('!room:example.org', pathA);
-        await voice.uploadPathForTesting(
-          '!room:example.org',
-          pathB,
-        ); // lastFailedPath is now B
-
-        await voice.discardRecordingAt(pathA);
-
-        expect(await File(pathA).exists(), isFalse);
-        expect(
-          voice.lastFailedPath,
-          pathB,
-          reason: "discarding A's already-superseded state must not touch B's",
-        );
-      },
-    );
   });
 
   group('VoiceUseCase.buildVoiceContent', () {
-    test(
-      'always attaches info.mimetype and the voice-message marker, matching what sendVoice '
-      'actually sends — used by ChatController to render the SAME shape for its optimistic '
-      'local echo, before this event has round-tripped through sync',
-      () {
-        final voice = VoiceUseCase(_FakeBackend());
-        final content = voice.buildVoiceContent({
-          'url': 'mxc://server/abc',
-        }, durationMs: 4200);
-
-        expect(content['msgtype'], 'm.audio');
-        expect(content['url'], 'mxc://server/abc');
-        expect(
-          content['org.matrix.msc3245.voice'],
-          <String, dynamic>{},
-        );
-        final info = content['info'] as Map;
-        expect(info['mimetype'], 'audio/m4a');
-        expect(info['duration'], 4200);
-      },
-    );
-
-    test(
-      'omits info.size when there was no prior successful upload in this VoiceUseCase '
-      'instance (e.g. building the local echo for a fresh recording about to be uploaded)',
-      () {
-        final voice = VoiceUseCase(_FakeBackend());
-        final content = voice.buildVoiceContent({'url': 'mxc://server/abc'});
-        expect((content['info'] as Map).containsKey('size'), isFalse);
-      },
-    );
-
-    test(
-      'sendVoice sends exactly this method\'s own output — not a separately drifting copy',
-      () async {
-        final backend = _FakeBackend();
-        final voice = VoiceUseCase(backend);
-        final media = {'url': 'mxc://server/abc'};
-        final expectedContent = voice.buildVoiceContent(media, durationMs: 999);
-
-        await voice.sendVoice('!room:example.org', media, durationMs: 999);
-
-        expect(backend.sentMessages.single, jsonEncode(expectedContent));
-      },
-    );
-  });
-
-  group('VoiceUseCase.sendVoice', () {
-    test('sends m.audio content built from the upload result', () async {
-      final backend = _FakeBackend();
-      final voice = VoiceUseCase(backend);
-      await voice.sendVoice('!room:example.org', {
+    test('always attaches info.mimetype and the voice-message marker', () {
+      final voice = VoiceUseCase(_FakeBackend());
+      final content = voice.buildVoiceContent({
         'url': 'mxc://server/abc',
       }, durationMs: 4200);
 
-      expect(backend.sentMessages, hasLength(1));
-      expect(backend.sentMessages.first, contains('"msgtype":"m.audio"'));
-      expect(backend.sentMessages.first, contains('"url":"mxc://server/abc"'));
-      expect(backend.sentMessages.first, contains('"duration":4200'));
+      expect(content['msgtype'], 'm.audio');
+      expect(content['url'], 'mxc://server/abc');
+      expect(content['org.matrix.msc3245.voice'], <String, dynamic>{});
+      final info = content['info'] as Map;
+      expect(info['mimetype'], 'audio/m4a');
+      expect(info['duration'], 4200);
     });
 
-    // REQ-CHAT-008: previously `info` was omitted entirely unless a caller
-    // passed durationMs (chat_view.dart's own caller never did), and even
-    // then never carried a mimetype/size — so a receiving client had no
-    // reliable signal this event was audio, let alone a voice message
-    // specifically rather than a generic file attachment.
-    test(
-      'always attaches info.mimetype, even with no durationMs and no prior upload',
-      () async {
-        final backend = _FakeBackend();
-        final voice = VoiceUseCase(backend);
-        await voice.sendVoice('!room:example.org', {'url': 'mxc://server/abc'});
-
-        expect(backend.sentMessages.first, contains('"mimetype":"audio/m4a"'));
-      },
-    );
-
-    test('attaches the org.matrix.msc3245.voice marker so spec-aware '
-        'clients (e.g. Element) render a real voice-message bubble', () async {
-      final backend = _FakeBackend();
-      final voice = VoiceUseCase(backend);
-      await voice.sendVoice('!room:example.org', {'url': 'mxc://server/abc'});
-
-      expect(
-        backend.sentMessages.first,
-        contains('"org.matrix.msc3245.voice":{}'),
-      );
+    test('omits info.size before any recording was read', () {
+      final voice = VoiceUseCase(_FakeBackend());
+      final content = voice.buildVoiceContent({'url': 'mxc://server/abc'});
+      expect((content['info'] as Map).containsKey('size'), isFalse);
     });
 
-    test('info.size reflects the real uploaded byte count after a genuine '
-        'stopAndUpload round-trip (not fabricated/omitted)', () async {
-      final backend = _FakeBackend();
-      backend.uploadResult = (bytes) => {'url': 'mxc://server/real'};
-      final voice = VoiceUseCase(backend);
-      final path =
-          '${Directory.systemTemp.path}/voice_size_test_${DateTime.now().microsecondsSinceEpoch}.m4a';
-      final bytes = List<int>.filled(777, 1);
-      await File(path).writeAsBytes(bytes);
-      addTearDown(() async {
-        if (await File(path).exists()) await File(path).delete();
-      });
+    test('info.size and mimetype follow the recording that was read', () async {
+      final voice = VoiceUseCase(_FakeBackend());
+      final path = '${tempDir.path}/big.ogg';
+      await File(path).writeAsBytes(List<int>.filled(777, 1));
+      await voice.readRecording(path);
 
-      final media = await voice.uploadPathForTesting('!room:example.org', path);
-      expect(media, isNotNull);
-      await voice.sendVoice('!room:example.org', media!, durationMs: 1000);
+      final info =
+          voice.buildVoiceContent({'url': 'mxc://server/abc'})['info'] as Map;
 
-      expect(backend.sentMessages.last, contains('"size":777'));
+      expect(info['size'], 777);
+      expect(info['mimetype'], 'audio/ogg');
     });
   });
 }

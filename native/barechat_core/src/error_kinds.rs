@@ -41,10 +41,26 @@ pub(crate) fn errcode_kind(msg: &str) -> Option<&'static str> {
     if msg.contains("M_USER_IN_USE") {
         return Some("user_in_use");
     }
+    // A rate limit whose errcode text was stripped still shows its status.
+    if msg.contains("[429") {
+        return Some("limit_exceeded");
+    }
     if msg.contains("timeout") {
         return Some("timeout");
     }
     None
+}
+
+/// FFI face of [errcode_kind] for a failure that did not come as error JSON
+/// (a blocking call's `barechat_last_error` text, or one read on a background
+/// isolate). Pure: no handle, no IO. Returns the kind name from the
+/// `error_kinds:` of ffi_spec.yaml, or an empty string for "not classified".
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_error_kind(text: *const c_char) -> *mut c_char {
+    if text.is_null() {
+        return to_c_string("");
+    }
+    to_c_string(errcode_kind(unsafe { cstr(text) }).unwrap_or(""))
 }
 
 #[cfg(test)]
@@ -62,6 +78,29 @@ mod errcode_kind_tests {
         ] {
             assert_eq!(errcode_kind(m), Some(k), "{m}");
         }
+    }
+
+    #[test]
+    fn a_429_status_without_its_errcode_is_a_rate_limit() {
+        assert_eq!(errcode_kind("Redact failed: [429] rate limited"), Some("limit_exceeded"));
+        assert_eq!(errcode_kind("[429 / M_LIMIT_EXCEEDED] slow down"), Some("limit_exceeded"));
+        assert_eq!(errcode_kind("[403 / M_FORBIDDEN] no"), Some("forbidden"));
+    }
+
+    #[test]
+    fn the_ffi_face_answers_the_kind_name_or_empty() {
+        use std::ffi::{CStr, CString};
+        let ask = |t: &str| {
+            let c = CString::new(t).unwrap();
+            let p = super::barechat_error_kind(c.as_ptr());
+            let out = unsafe { CStr::from_ptr(p) }.to_str().unwrap().to_owned();
+            unsafe { drop(CString::from_raw(p)) };
+            out
+        };
+        assert_eq!(ask("Redact failed: [429 / M_LIMIT_EXCEEDED] x"), "limit_exceeded");
+        assert_eq!(ask("M_UNKNOWN_TOKEN"), "session_expired");
+        assert_eq!(ask("boom"), "");
+        assert!(unsafe { CStr::from_ptr(super::barechat_error_kind(std::ptr::null())) }.to_bytes().is_empty());
     }
 
     #[test]

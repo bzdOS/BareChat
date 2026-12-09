@@ -15,9 +15,9 @@
 /// v1 scope, stated honestly (see this requirement's audit entry for the
 /// full account of what's still missing):
 ///  - Shows top-level joined spaces (a space not itself listed as a child
-///    of any other joined space — room_store.dart's `spaceChildRoomIds`,
-///    reused rather than re-deriving the same relation a second way) as
-///    the sidebar's root entries.
+///    of any other joined space; the core's chat list state decides which
+///    these are and their order, `top_level_spaces`) as the sidebar's root
+///    entries.
 ///  - Each space can be expanded in place to reveal its direct children —
 ///    both sub-spaces (further expandable, recursively) and sub-rooms —
 ///    entirely from [BCRoom.spaceChildren], which is already synced
@@ -34,7 +34,7 @@
 ///    [_BCSpacesSidebarState._maybeFetchOrder]/`_applyAdminOrder` below.
 ///  - REQ-ROOM-036: the rail is drag-resizable and can be collapsed, via
 ///    [BCSpacesRailShell] — see its own doc comment.
-///  - Known edge case: [spaceChildRoomIds] (reused as-is, not forked) treats
+///  - Known edge case: the core's top-level rule treats
 ///    any space appearing in its own `spaceChildren` — directly (a
 ///    self-loop) or via a closed cycle with no other top-level entry point
 ///    — as "already has a dedicated entry point elsewhere", so it has no
@@ -54,13 +54,14 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_store.dart'
-    show aggregatedHasUnread, aggregatedNotificationCount, spaceChildRoomIds;
+    show aggregatedHasUnread, aggregatedNotificationCount;
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show SpacesSidebarIds, SpacesSidebarKeys;
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 
 /// The hierarchy content itself: a scrollable tree of the user's top-level
 /// joined spaces, each expandable in place to reveal its direct children.
@@ -147,13 +148,17 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
   void _applyAdminOrder(String spaceId, List<BCRoom> children) {
     final order = _orderedChildIds[spaceId];
     if (order == null) return;
-    final index = {for (var i = 0; i < order.length; i++) order[i]: i};
+    // The order list already is the core's order: walk it, never re-sort.
+    final byId = {for (final c in children) c.id: c};
     final known = <BCRoom>[];
-    final unknown = <BCRoom>[];
-    for (final c in children) {
-      (index.containsKey(c.id) ? known : unknown).add(c);
+    for (final id in order) {
+      final c = byId.remove(id);
+      if (c != null) known.add(c);
     }
-    known.sort((a, b) => index[a.id]!.compareTo(index[b.id]!));
+    final unknown = [
+      for (final c in children)
+        if (byId.containsKey(c.id)) c,
+    ];
     children
       ..clear()
       ..addAll(known)
@@ -209,14 +214,8 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
     final theme = Theme.of(context);
     final rooms = _rooms;
     final byId = {for (final r in rooms) r.id: r};
-    final childIds = spaceChildRoomIds(rooms);
-    final topLevel =
-        rooms.where((r) => r.isSpace && !childIds.contains(r.id)).toList()
-          ..sort(
-            (a, b) => a.displayName.toLowerCase().compareTo(
-              b.displayName.toLowerCase(),
-            ),
-          );
+    // Which spaces are top level and in what order is the core's decision.
+    final topLevel = _backend.topLevelSpacesOf(rooms);
 
     // Self-contained Material ancestor: this widget can be placed directly
     // beside another route's own Scaffold (see BCSpacesRailShell) rather
@@ -231,7 +230,7 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
               child: Text(
-                'Spaces',
+                (maybeL10n(context)?.chatViewSpacesTooltip ?? 'Spaces'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -244,7 +243,7 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
                   ? Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text(
-                        'No spaces yet',
+                        (maybeL10n(context)?.chatListNoSpacesYet ?? 'No spaces yet'),
                         style: TextStyle(
                           fontSize: 12,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -362,7 +361,9 @@ class _SpaceTreeRow extends StatelessWidget {
     final theme = Theme.of(context);
     final displayName = room.displayName;
     return Tooltip(
-      message: room.isSpace ? 'Open this space' : 'Open this room',
+      message: room.isSpace
+          ? (maybeL10n(context)?.spacesSidebarOpenSpace ?? 'Open this space')
+          : (maybeL10n(context)?.openThisRoom ?? 'Open this room'),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -383,7 +384,9 @@ class _SpaceTreeRow extends StatelessWidget {
                           minWidth: 22,
                           minHeight: 22,
                         ),
-                        tooltip: expanded ? 'Collapse' : 'Expand',
+                        tooltip: expanded
+                            ? (maybeL10n(context)?.spacesSidebarCollapse ?? 'Collapse')
+                            : (maybeL10n(context)?.spacesSidebarExpand ?? 'Expand'),
                         icon: Icon(
                           expanded ? Icons.expand_more : Icons.chevron_right,
                         ),
@@ -423,8 +426,8 @@ class _SpaceTreeRow extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 6),
                   child: Tooltip(
                     message: room.isSpace
-                        ? 'Includes unread messages from rooms in this space'
-                        : 'Unread messages',
+                        ? (maybeL10n(context)?.chatListUnreadInSpaceTooltip ?? 'Includes unread messages from rooms in this space')
+                        : (maybeL10n(context)?.chatListUnreadMessagesTooltip ?? 'Unread messages'),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 5,
@@ -612,9 +615,9 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
           left: width - 4,
           child: Material(
             color: Colors.transparent,
-            child: withSemanticsIdAndTooltip(SpacesSidebarIds.railCollapseButton, 'Hide spaces sidebar', IconButton(
+            child: withSemanticsIdAndTooltip(SpacesSidebarIds.railCollapseButton, (maybeL10n(context)?.hideSpacesSidebarTooltip ?? 'Hide spaces sidebar'), IconButton(
               key: SpacesSidebarKeys.railCollapseButton,
-              tooltip: 'Hide spaces sidebar',
+              tooltip: (maybeL10n(context)?.hideSpacesSidebarTooltip ?? 'Hide spaces sidebar'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.first_page, size: 18),
               onPressed: () {

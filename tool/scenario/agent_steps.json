@@ -1,0 +1,109 @@
+{
+ "comment": "Single source of the AGENT chat steps of the three stand harnesses (Linux tool/linux/wl_scenario.sh agent block, Windows tool/windows/stand_agent.py agent_step_names, Android tool/android_scenario/agent_steps.py plan_entries). Test: tool/scenario/test_agent_steps_shared.py. agent_free_{provider} is a template, not a step name: the Linux harness emits one agent_free_<provider> step per entry of tool/scenario/agent_free_models.json (currently empty, so none), provider names are never hard-coded here; Windows and Android have no such leg.",
+ "steps": [
+  {
+   "name": "agent_setup"
+  },
+  {
+   "name": "agent_restart"
+  },
+  {
+   "name": "agent_pick_model"
+  },
+  {
+   "name": "agent_reply"
+  },
+  {
+   "name": "agent_chat_restart"
+  },
+  {
+   "name": "agent_switch_mid_chat"
+  },
+  {
+   "name": "agent_model_missing"
+  },
+  {
+   "name": "agent_bad_key"
+  },
+  {
+   "name": "agent_no_network"
+  },
+  {
+   "name": "agent_two_chats"
+  },
+  {
+   "name": "agent_effort_restart"
+  },
+  {
+   "name": "agent_search"
+  },
+  {
+   "name": "agent_free_{provider}",
+   "template": true,
+   "spec": "tool/scenario/agent_free_models.json"
+  },
+  {
+   "name": "agent_return"
+  }
+ ],
+ "platform_order": {
+  "linux": [
+   "agent_setup",
+   "agent_restart",
+   "agent_pick_model",
+   "agent_reply",
+   "agent_chat_restart",
+   "agent_switch_mid_chat",
+   "agent_model_missing",
+   "agent_bad_key",
+   "agent_no_network",
+   "agent_two_chats",
+   "agent_effort_restart",
+   "agent_search",
+   "agent_free_{provider}",
+   "agent_return"
+  ],
+  "windows": [
+   "agent_setup",
+   "agent_restart",
+   "agent_pick_model",
+   "agent_reply",
+   "agent_chat_restart",
+   "agent_switch_mid_chat",
+   "agent_model_missing",
+   "agent_bad_key",
+   "agent_no_network",
+   "agent_two_chats",
+   "agent_effort_restart",
+   "agent_search",
+   "agent_return"
+  ],
+  "android": [
+   "agent_setup",
+   "agent_restart",
+   "agent_pick_model",
+   "agent_reply",
+   "agent_chat_restart",
+   "agent_switch_mid_chat",
+   "agent_model_missing",
+   "agent_bad_key",
+   "agent_no_network",
+   "agent_two_chats",
+   "agent_effort_restart",
+   "agent_search",
+   "agent_return"
+  ]
+ },
+ "exceptions": [
+  {
+   "platform": "windows",
+   "step": "agent_free_{provider}",
+   "reason": "the Windows harness has no real-free-model leg (agent_free_<provider> steps are emitted by the Linux harness from agent_free_models.json only)"
+  },
+  {
+   "platform": "android",
+   "step": "agent_free_{provider}",
+   "reason": "the Android harness has no real-free-model leg (agent_free_<provider> steps are emitted by the Linux harness from agent_free_models.json only)"
+  }
+ ]
+}

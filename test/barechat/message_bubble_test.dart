@@ -4466,4 +4466,28 @@ void main() {
       },
     );
   });
+
+  // REQ-PLAT-020 / delete step: the scenario long-presses the message text
+  // with the composer still focused (keyboard up, list shifted up). The
+  // body's SelectionArea long-press-to-select recognizer sits deeper in the
+  // hit-test order, so in an arena tie it wins and the message menu never
+  // opened — every menu-time dump in the failing runs held no menu nodes.
+  // This is the suite's first test driving the menu through a raw pointer
+  // long-press (all earlier tests went through the semantics action — see
+  // openBubbleMenu above); it holds the arena win that makes that possible.
+  group('REQ-PLAT-020: raw long-press on the message text opens the menu', () {
+    testWidgets('long-press on the message text opens the message menu', (
+      tester,
+    ) async {
+      await tester.pumpWidget(bubbleOf(event('1', body: 'delete-me press'), outgoing: true));
+      await tester.pump();
+
+      await tester.longPress(find.text('delete-me press'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      tester.takeException(); // pre-existing sheet overflow, not under test
+
+      expect(find.byKey(ChatKeys.chatMenuDelete), findsOneWidget);
+    });
+  });
 }

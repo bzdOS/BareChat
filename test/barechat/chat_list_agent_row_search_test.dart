@@ -4,7 +4,9 @@
 // The on-device agent row belongs to the plain chat list only: while search
 // text is typed or a filter other than "all" is chosen it must not show, or it
 // sits above the only match and takes clicks meant for the room.
+import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -17,6 +19,14 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AgentListEntryKeys, ChatlistKeys;
+
+/// In-memory secure storage: the agent row reads its store before it shows
+/// anything, so the store must answer (no key: the add-a-key row).
+class _MemSecure extends FlutterSecureStorage {
+  _MemSecure();
+  @override
+  Future<String?> read({required String key, dynamic iOptions, dynamic aOptions, dynamic lOptions, dynamic webOptions, dynamic mOptions, dynamic wOptions}) async => null;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +48,7 @@ void main() {
       'whats_new_seen_version': 'test-version',
     });
     await BareChatBackend().init();
+    AgentStore.instance = AgentStore(secure: _MemSecure());
   });
 
   setUp(() async {

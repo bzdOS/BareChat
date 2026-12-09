@@ -61,6 +61,19 @@ class BCLongPress extends StatelessWidget {
   /// is read before the content the node holds; a hint is read after it.
   final String? semanticHint;
 
+  /// Overrides the wait before [onLongPress] fires for this call site.
+  /// The default (null) honors the system-configured accessibility delay
+  /// (REQ-PLAT-020). The message bubble passes a wait capped just under
+  /// Flutter's own kLongPressTimeout: the SelectionArea wrapping the
+  /// message body joins the gesture arena deeper (hit testing is
+  /// depth-first), so an equal or longer wait there loses the arena to
+  /// text selection and the message menu never opens — measured on the
+  /// device: with the press on the body text (e.g. keyboard up, right
+  /// after composing), the failing runs' menu-time dumps held no menu
+  /// nodes at all. The system delay is still honored whenever it is the
+  /// shorter one.
+  final Duration? longPressDuration;
+
   const BCLongPress({
     super.key,
     required this.child,
@@ -71,6 +84,7 @@ class BCLongPress extends StatelessWidget {
     this.behavior = HitTestBehavior.opaque,
     this.semanticLabel,
     this.semanticHint,
+    this.longPressDuration,
   });
 
   @override
@@ -100,8 +114,9 @@ class BCLongPress extends StatelessWidget {
     if (onLongPress != null) {
       gestures[LongPressGestureRecognizer] =
           GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-            () =>
-                LongPressGestureRecognizer(duration: SystemLongPress.duration),
+            () => LongPressGestureRecognizer(
+              duration: longPressDuration ?? SystemLongPress.duration,
+            ),
             (instance) => instance.onLongPress = _onLongPress,
           );
     }

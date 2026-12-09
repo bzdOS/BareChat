@@ -259,7 +259,7 @@ def test_ms_goes_to_the_log_and_to_the_trailing_column_of_steps_tsv(
     assert rows == [["step", "result", "frame", "ms", "reason"],
                     ["restart", "OK", "f1", "1500", "-"],
                     ["restart_history", "OK", "f2", "2500", "-"],
-                    ["other", "OK", "f3", "", "-"]]
+                    ["other", "OK", "f3", "0", "-"]]   # no measured ms and no begun step: wall 0, never empty
 
 
 def test_a_second_restart_does_not_rewrite_the_recorded_restart_ms(

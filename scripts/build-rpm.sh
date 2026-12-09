@@ -39,6 +39,7 @@ if [ ! -x "$BUNDLE_DIR/barechat" ]; then
   echo "error: $BUNDLE_DIR/barechat not found or not executable" >&2
   exit 1
 fi
+python3 "$REPO_ROOT/scripts/check_bundle_dlopen.py" "$BUNDLE_DIR"
 SPEC="$REPO_ROOT/linux/packaging/generated/barechat.spec"
 if [ -n "${BARECHAT_PKG_SPEC:-}" ]; then
   # Test hook (scripts/test_build_linux_packages.sh falsification): build

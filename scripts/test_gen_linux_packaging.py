@@ -39,12 +39,18 @@ def schema():
     return yaml.safe_load(open(SCHEMA, encoding='utf-8'))
 
 
-def schema_deps(family):
+def schema_deps(family, need='required'):
+    """requires rows plus the dlopen rows of `need` (required -> Requires,
+    optional -> Recommends); a deb entry may hold several space-separated names."""
     names = []
-    for row in schema()['requires']:
-        n = row.get(family, row['rpm'] if family == 'el' else None)
-        if n and n not in names:
-            names.append(n)
+    s = schema()
+    rows = list(s['requires']) if need == 'required' else []
+    rows += [r for r in s['dlopen'] if r['need'] == need]
+    for row in rows:
+        v = row.get(family, row['rpm'] if family == 'el' else None)
+        for n in (v or '').split():
+            if n not in names:
+                names.append(n)
     return names
 
 
@@ -53,6 +59,7 @@ def parse_spec(path):
     {'suse'|'el'|'default': [..]}} from the spec text."""
     tags, globs = {}, {}
     requires = {'suse': [], 'el': [], 'default': []}
+    recommends = {'suse': [], 'el': [], 'default': []}
     branch = None
     for line in open(path, encoding='utf-8').read().splitlines():
         if line.startswith('%if 0%{?suse_version}'):
@@ -75,14 +82,16 @@ def parse_spec(path):
         if m:
             if m.group(1) == 'Requires' and branch:
                 requires[branch].append(m.group(2).strip())
+            elif m.group(1) == 'Recommends' and branch:
+                recommends[branch].append(m.group(2).strip())
             else:
                 tags[m.group(1)] = m.group(2).strip()
-    return {'tags': tags, 'globals': globs, 'requires': requires}
+    return {'tags': tags, 'globals': globs, 'requires': requires, 'recommends': recommends}
 
 
 def pkgbuild_vars(path):
     out = subprocess.run(
-        ['bash', '-c', 'source "$1"; declare -p pkgname pkgver pkgrel depends arch options', '_', path],
+        ['bash', '-c', 'source "$1"; declare -p pkgname pkgver pkgrel depends optdepends arch options', '_', path],
         capture_output=True, text=True, check=True).stdout
     vals = {}
     for line in out.splitlines():
@@ -130,10 +139,49 @@ def test_spec_requires_equal_schema(spec):
     assert spec['requires']['default'] == schema_deps('rpm')
     # the families really differ where the schema says so
     assert 'libgtk-3-0' in spec['requires']['suse'] and 'gtk3' in spec['requires']['default']
+    # the run-time dlopen of libEGL is a requirement of each family, by its own name
+    assert 'libEGL1' in spec['requires']['suse'] and 'libglvnd-egl' not in spec['requires']['suse']
+    assert 'libglvnd-egl' in spec['requires']['el'] and 'libEGL1' not in spec['requires']['el']
+    assert 'libglvnd-egl' in spec['requires']['default']
+
+
+def test_spec_recommends_optional_dlopen(spec):
+    for branch, fam in (('suse', 'suse'), ('el', 'el'), ('default', 'rpm')):
+        assert spec['recommends'][branch] == schema_deps(fam, 'optional')
+        assert not set(spec['recommends'][branch]) & set(spec['requires'][branch])
+    assert 'alsa-lib' in spec['recommends']['el'] and 'libasound2' in spec['recommends']['suse']
+    # ignored rows (onnxruntime GPU providers) appear nowhere
+    text = open(os.path.join(GENERATED, 'barechat.spec'), encoding='utf-8').read()
+    assert 'onnx' not in text and 'cuda' not in text
 
 
 def test_pkgbuild_depends_equal_schema(pkgbuild):
     assert pkgbuild['depends'] == schema_deps('arch')
+    assert 'libglvnd' in pkgbuild['depends']
+    assert 'alsa-lib' not in pkgbuild['depends']
+
+
+def test_pkgbuild_optdepends_are_the_optional_dlopen_rows(pkgbuild):
+    assert [o.split(':')[0] for o in pkgbuild['optdepends']] == schema_deps('arch', 'optional')
+    assert all(': ' in o for o in pkgbuild['optdepends'])  # each has its why
+    assert 'alsa-lib' in [o.split(':')[0] for o in pkgbuild['optdepends']]
+
+
+def deb_env():
+    out = subprocess.run(
+        ['bash', '-c', 'source "$1"; printf "%s\\n%s\\n" "$DEB_DEPENDS" "$DEB_RECOMMENDS"', '_',
+         os.path.join(GENERATED, 'deb.env')], capture_output=True, text=True, check=True).stdout
+    dep, rec = out.split('\n')[:2]
+    return dep.split(', '), [r for r in rec.split(', ') if r]
+
+
+def test_deb_depends_are_old_names_from_the_deb_column():
+    dep, rec = deb_env()
+    assert dep == schema_deps('deb')
+    assert 'libgtk-3-0' in dep and 'libegl1' in dep and 'libglib2.0-0' in dep
+    assert not [d for d in dep + rec if 't64' in d]  # Debian 12 / Ubuntu 22.04 have no t64 names
+    assert 'libasound2' not in dep
+    assert rec == schema_deps('deb', 'optional') and 'libasound2' in rec
 
 
 def test_spec_filters_bundled_and_jvm(spec):

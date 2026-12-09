@@ -11,7 +11,7 @@ ANNOTATED: 0 tests (pre-existing `covers:` annotations confirmed here)
 
 | # | clause | before | after | evidence |
 |---|--------|--------|-------|----------|
-| C1 | (see evidence) | TEST | TEST | test/barechat/search_filter_test.dart:172 test "filterByArchived (REQ-FIND-009)" — expect(filterByArchived(rooms, showArchived: false).map((r) => r.id), ['!b', '!c']);; expect(filterByArchived(rooms, showArchived: true).map((r) => r.id), ['!a']); |
+| C1 | (see evidence) | TEST | TEST | native/barechat_core/src/tests_chat_list_feed.rs tests archived_filter_shows_exactly_the_effectively_archived_rooms, other_filters_exclude_effectively_archived_rooms, auto_archive_off_archives_only_the_tagged_room, unknown_activity_time_is_never_auto_archived, a_new_event_brings_an_auto_archived_room_back — assert_eq!(listed(&s), ["!edge1:hs", "!stale:hs", "!tagged:hs"]); |
 
 Full verify text (for reference): In chat list settings, options are available to automatically archive/unread chats or show/hide archived conversations, reducing manual curation.
 

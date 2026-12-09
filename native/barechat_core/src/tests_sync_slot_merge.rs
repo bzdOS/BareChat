@@ -238,9 +238,16 @@ mod loop_tests {
         }).await.unwrap();
         assert_eq!(rc, 0);
 
-        // The UI is stalled: no poll for longer than the 5 s drain wait, so
-        // the loop must have written a second round over the unread first.
-        tokio::time::sleep(Duration::from_secs(7)).await;
+        // The UI is stalled: nobody polls. The loop sends its third request
+        // only after round 2 was written over the unread round 1 (the drain
+        // wait holds each round back while the slot is unread), so wait for
+        // that event itself, not for a wall-clock span: on a loaded host
+        // init and round 1 alone can take longer than any fixed span. The
+        // deadline only stops a hung loop; it is not a tolerance.
+        let deadline = std::time::Instant::now() + Duration::from_secs(300);
+        while syncs.load(AO::SeqCst) < 3 && std::time::Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
         let got = unsafe {
             let ptr = barechat_sync_poll(handle as *mut BareChatClient);
             let s = CStr::from_ptr(ptr).to_string_lossy().to_string();

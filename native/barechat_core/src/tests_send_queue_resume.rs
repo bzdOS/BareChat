@@ -1,0 +1,641 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+// Scenario media_offline_send: the homeserver is stopped (connection REFUSED,
+// not a dead link), a text and a file are queued, the server returns; both
+// must reach the room without any user action. Driven through the same FFI the
+// app calls (barechat_init, barechat_sync_start, barechat_send_message_start,
+// barechat_send_media_start) against a local mock homeserver on a fixed port
+// that is really closed and re-bound. "Reached the room" is read from the
+// server's own request log (PUT /send/ with the body, the upload, the file
+// event), never from local state.
+#[cfg(test)]
+mod send_queue_resume_tests {
+    use super::*;
+    use matrix_sdk::{SessionMeta, SessionTokens};
+    use serde_json::{json, Value};
+    use std::ffi::{CStr, CString};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// The scenario allows 60 s for text, file upload and event after the
+    /// server returns; the core's own part (probe, refresh, queue) must be far
+    /// inside that, and must not wait for a held long poll (30 s) to end.
+    const RESUME_BOUND_S: u64 = 20;
+    const ROOM: &str = "!resume:localhost";
+    const ROOM2: &str = "!joined:localhost";
+    const ME: &str = "@me:localhost";
+    const PEER: &str = "@peer:localhost";
+
+    #[derive(Default)]
+    struct Hs {
+        /// (method, path-without-query, body) of every answered request.
+        log: Mutex<Vec<(String, String, String)>>,
+        synced: AtomicBool,
+        sync_rounds: AtomicUsize,
+        encrypted: AtomicBool,
+        /// How long a token /sync is held before it answers, as a real
+        /// homeserver holds the long poll (SYNC_LONG_POLL) when nothing happens.
+        hold_ms: AtomicUsize,
+        /// How long a /keys/query for the peer is held (a stalled server).
+        keys_query_hold_ms: AtomicUsize,
+        /// A second, encrypted room that the next token-less sync delivers.
+        second_room: AtomicBool,
+        /// Peer's device as /keys/query and /keys/claim answer: (id, keys, one-time key).
+        peer_dev: Mutex<Option<(String, Value, Option<(String, Value)>)>>,
+        /// A second device of the peer, listed by /keys/query only once `listed2` is set.
+        peer_dev2: Mutex<Option<(String, Value, Option<(String, Value)>)>>,
+        listed2: AtomicBool,
+        /// Status the server answers a message /send with (0 = 200): 403 wedges the request.
+        send_status: AtomicUsize,
+    }
+
+    impl Hs {
+        fn count(&self, pred: impl Fn(&str, &str, &str) -> bool) -> usize {
+            self.log.lock().unwrap().iter().filter(|(m, p, b)| pred(m, p, b)).count()
+        }
+    }
+
+    fn sync_body(encrypted: bool, second_room: bool) -> String {
+        let ev = |ty: &str, sk: &str, sender: &str, n: u32, c: Value| json!({
+            "type": ty, "sender": sender, "event_id": format!("$st{n}:localhost"), "state_key": sk,
+            "origin_server_ts": 1_700_000_000_000i64 + n as i64, "content": c});
+        let mut state = vec![
+            ev("m.room.create", "", ME, 1, json!({"creator": ME, "room_version": "10"})),
+            ev("m.room.member", ME, ME, 2, json!({"membership": "join"})),
+            ev("m.room.member", PEER, PEER, 3, json!({"membership": "join"})),
+        ];
+        if encrypted {
+            state.push(ev("m.room.encryption", "", ME, 4, json!({"algorithm": "m.megolm.v1.aes-sha2"})));
+        }
+        let mut joined = json!({ROOM: {
+            "state": {"events": state}, "timeline": {"limited": false, "events": []},
+        }});
+        if second_room {
+            let st2 = vec![
+                ev("m.room.create", "", PEER, 11, json!({"creator": PEER, "room_version": "10"})),
+                ev("m.room.member", PEER, PEER, 12, json!({"membership": "join"})),
+                ev("m.room.member", ME, ME, 13, json!({"membership": "join"})),
+                ev("m.room.encryption", "", PEER, 14, json!({"algorithm": "m.megolm.v1.aes-sha2"})),
+            ];
+            joined[ROOM2] = json!({"state": {"events": st2}, "timeline": {"limited": false, "events": [json!({"type": "m.room.message", "sender": PEER, "event_id": "$m15:localhost", "origin_server_ts": 1_700_000_001_000i64, "content": {"msgtype": "m.text", "body": "hi"}})]}});
+        }
+        json!({"next_batch": if second_room { "s_full2" } else { "s_1" }, "rooms": {"join": joined}}).to_string()
+    }
+
+    async fn handle(mut socket: tokio::net::TcpStream, hs: Arc<Hs>) {
+        let mut buf = vec![0u8; 65536];
+        let mut pending: Vec<u8> = Vec::new();
+        loop {
+            let header_end = loop {
+                if let Some(i) = pending.windows(4).position(|w| w == b"\r\n\r\n") { break i + 4; }
+                match socket.read(&mut buf).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => pending.extend_from_slice(&buf[..n]),
+                }
+            };
+            let headers = String::from_utf8_lossy(&pending[..header_end]).to_string();
+            let len: usize = headers.lines()
+                .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned()))
+                .and_then(|v| v.parse().ok()).unwrap_or(0);
+            while pending.len() < header_end + len {
+                match socket.read(&mut buf).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => pending.extend_from_slice(&buf[..n]),
+                }
+            }
+            let body_bytes = pending[header_end..header_end + len].to_vec();
+            let body = if headers.to_lowercase().contains("content-type: application/json") {
+                String::from_utf8_lossy(&body_bytes).to_string()
+            } else { format!("<{} bytes>", body_bytes.len()) };
+            pending.drain(..header_end + len);
+            let mut first = headers.lines().next().unwrap_or("").split_whitespace();
+            let method = first.next().unwrap_or("").to_owned();
+            let full = first.next().unwrap_or("").to_owned();
+            let path = full.split('?').next().unwrap_or("").to_owned();
+            // like a homeserver: a /sync with `timeout=N` is held up to N ms when nothing happens
+            let asked_ms: u64 = full.split('?').nth(1).unwrap_or("").split('&')
+                .find_map(|kv| kv.strip_prefix("timeout=")).and_then(|v| v.parse().ok()).unwrap_or(0);
+            hs.log.lock().unwrap().push((method.clone(), path.clone(), body.clone()));
+            let mut status = "200 OK";
+            let out: String = if path.ends_with("/sync") {
+                hs.sync_rounds.fetch_add(1, Ordering::SeqCst);
+                if !hs.synced.swap(true, Ordering::SeqCst) { sync_body(hs.encrypted.load(Ordering::SeqCst), hs.second_room.load(Ordering::SeqCst)) }
+                else {
+                    tokio::time::sleep(Duration::from_millis((hs.hold_ms.load(Ordering::SeqCst) as u64).min(asked_ms))).await;
+                    json!({"next_batch": "s_2"}).to_string()
+                }
+            } else if path.ends_with("/keys/upload") {
+                json!({"one_time_key_counts": {"signed_curve25519": 50}}).to_string()
+            } else if path.ends_with("/keys/query") {
+                let asked: Value = serde_json::from_str(&body).unwrap_or(json!({}));
+                let mut dk = json!({});
+                if asked["device_keys"].get(PEER).is_some() {
+                    let mut m = serde_json::Map::new();
+                    if let Some((id, keys, _)) = hs.peer_dev.lock().unwrap().as_ref() { m.insert(id.clone(), keys.clone()); }
+                    if hs.listed2.load(Ordering::SeqCst) {
+                        if let Some((id, keys, _)) = hs.peer_dev2.lock().unwrap().as_ref() { m.insert(id.clone(), keys.clone()); }
+                    }
+                    dk[PEER] = Value::Object(m);
+                }
+                let hold = hs.keys_query_hold_ms.load(Ordering::SeqCst) as u64;
+                if hold > 0 && asked["device_keys"].get(PEER).is_some() { tokio::time::sleep(Duration::from_millis(hold)).await; }
+                json!({"device_keys": dk, "failures": {}}).to_string()
+            } else if path.ends_with("/keys/claim") {
+                let mut m = serde_json::Map::new();
+                for slot in [&hs.peer_dev, &hs.peer_dev2] {
+                    if std::ptr::eq(slot, &hs.peer_dev2) && !hs.listed2.load(Ordering::SeqCst) { continue; }
+                    if let Some((id, _, otk)) = slot.lock().unwrap().as_mut() {
+                        if let Some((kid, k)) = otk.take() { m.insert(id.clone(), json!({kid: k})); }
+                    }
+                }
+                let mut otks = json!({});
+                if !m.is_empty() { otks[PEER] = Value::Object(m); }
+                json!({"one_time_keys": otks, "failures": {}}).to_string()
+            } else if path.contains("/sendToDevice/") {
+                "{}".to_string()
+            } else if path.ends_with("/media/config") {
+                json!({"m.upload.size": 100_000_000}).to_string()
+            } else if path.contains("/media/") && path.ends_with("/upload") {
+                json!({"content_uri": format!("mxc://localhost/up{}", hs.count(|_, p, _| p.ends_with("/upload")))}).to_string()
+            } else if method == "PUT" && path.contains("/send/") && hs.send_status.load(Ordering::SeqCst) == 403 {
+                status = "403 Forbidden";
+                json!({"errcode": "M_FORBIDDEN", "error": "no"}).to_string()
+            } else if method == "PUT" && path.contains("/send/") {
+                let txn = path.rsplit('/').next().unwrap_or("x");
+                json!({"event_id": format!("$sent_{txn}:localhost")}).to_string()
+            } else if method == "GET" && (path.contains("/state/") || path.contains("/account_data/")) {
+                status = "404 Not Found";
+                json!({"errcode": "M_NOT_FOUND", "error": "not found"}).to_string()
+            } else if path.ends_with("/members") || path.ends_with("/messages") {
+                json!({"chunk": [], "start": "s", "end": "e"}).to_string()
+            } else if path.ends_with("/versions") {
+                json!({"versions": ["v1.11"]}).to_string()
+            } else { "{}".to_string() };
+            let resp = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{out}", out.len());
+            if socket.write_all(resp.as_bytes()).await.is_err() { return; }
+        }
+    }
+
+    /// A server that can really be stopped (listener closed, every open
+    /// connection dropped: the next connect is REFUSED) and started again on
+    /// the same port.
+    struct Server {
+        port: u16,
+        hs: Arc<Hs>,
+        tasks: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
+    }
+
+    impl Server {
+        async fn start(hs: Arc<Hs>) -> Server {
+            let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = l.local_addr().unwrap().port();
+            let s = Server { port, hs, tasks: Default::default() };
+            s.run(l);
+            s
+        }
+        fn run(&self, l: TcpListener) {
+            let (hs, tasks) = (self.hs.clone(), self.tasks.clone());
+            let accept = tokio::spawn(async move {
+                loop {
+                    let Ok((sock, _)) = l.accept().await else { return };
+                    let h = tokio::spawn(handle(sock, hs.clone()));
+                    tasks.lock().unwrap().push(h);
+                }
+            });
+            self.tasks.lock().unwrap().push(accept);
+        }
+        fn stop(&self) {
+            for t in self.tasks.lock().unwrap().drain(..) { t.abort(); }
+        }
+        async fn restart(&self) {
+            let l = loop {
+                match TcpListener::bind(("127.0.0.1", self.port)).await {
+                    Ok(l) => break l,
+                    Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+                }
+            };
+            self.run(l);
+        }
+    }
+
+    /// Peer's own device from a real OlmMachine, so an encrypted send has a recipient.
+    async fn give_peer_a_device(hs: &Hs) {
+        use matrix_sdk_crypto::{types::requests::AnyOutgoingRequest, DecryptionSettings, EncryptionSyncChanges, OlmMachine, TrustRequirement};
+        let bob = OlmMachine::new(ruma::user_id!("@peer:localhost"), "PEERDEV".into()).await;
+        let counts = std::collections::BTreeMap::new();
+        bob.receive_sync_changes(
+            EncryptionSyncChanges { to_device_events: vec![], changed_devices: &Default::default(),
+                one_time_keys_counts: &counts, unused_fallback_keys: None, next_batch_token: None },
+            &DecryptionSettings { sender_device_trust_requirement: TrustRequirement::Untrusted },
+        ).await.unwrap();
+        for req in bob.outgoing_requests().await.unwrap() {
+            if let AnyOutgoingRequest::KeysUpload(up) = req.request() {
+                let dk = up.device_keys.as_ref().expect("device keys");
+                let (id, k) = up.one_time_keys.iter().next().expect("one-time key");
+                *hs.peer_dev.lock().unwrap() = Some(("PEERDEV".to_owned(),
+                    serde_json::from_str(dk.json().get()).unwrap(),
+                    Some((id.to_string(), serde_json::from_str(k.json().get()).unwrap()))));
+            }
+        }
+    }
+
+    fn fresh_dir(tag: &str) -> String {
+        let d = std::env::temp_dir().join(format!("bc_resume_{tag}_{}", std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&d).unwrap();
+        d.to_str().unwrap().to_owned()
+    }
+
+    static LAST_STORE: Mutex<Option<String>> = Mutex::new(None);
+
+    async fn open(srv: &Server) -> usize { open_in_store(srv).await.0 }
+
+    /// `open`, also returning the store directory, for a test that restarts the
+    /// app on its OWN store (LAST_STORE is shared by the tests running together).
+    async fn open_in_store(srv: &Server) -> (usize, String) {
+        let store = fresh_dir("s");
+        *LAST_STORE.lock().unwrap() = Some(store.clone());
+        let own = store.clone();
+        let session = MatrixSession {
+            meta: SessionMeta { user_id: UserId::parse(ME).unwrap(), device_id: "MEDEV".into() },
+            tokens: SessionTokens { access_token: "tok_me".into(), refresh_token: None },
+        };
+        save_session(&store, &format!("http://127.0.0.1:{}", srv.port), &session, None);
+        let h = tokio::task::spawn_blocking(move || {
+            let db = CString::new(store).unwrap();
+            barechat_init(db.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        assert!(h != 0, "barechat_init must restore the session");
+        let rc = tokio::task::spawn_blocking(move || barechat_sync_start(h as *mut BareChatClient, std::ptr::null())).await.unwrap();
+        assert_eq!(rc, 0, "sync start");
+        (h, own)
+    }
+
+    async fn destroy(h: usize) {
+        tokio::task::spawn_blocking(move || { barechat_destroy(h as *mut BareChatClient); }).await.unwrap();
+    }
+
+    /// A new session on the store the last `open` made (same account, same server).
+    async fn open_again(srv: &Server) -> usize {
+        let store = LAST_STORE.lock().unwrap().clone().expect("a store");
+        reopen(srv, store).await
+    }
+
+    async fn reopen(srv: &Server, store: String) -> usize {
+        let _ = srv;
+        let h = tokio::task::spawn_blocking(move || {
+            let db = CString::new(store).unwrap();
+            barechat_init(db.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        assert!(h != 0, "barechat_init must restore the saved session");
+        let rc = tokio::task::spawn_blocking(move || barechat_sync_start(h as *mut BareChatClient, std::ptr::null())).await.unwrap();
+        assert_eq!(rc, 0, "sync start");
+        h
+    }
+
+    fn start_text(h: usize, op: &str, body: &str) -> i32 {
+        let room = CString::new(ROOM).unwrap();
+        let op = CString::new(op).unwrap();
+        let j = CString::new(json!({"msgtype": "m.text", "body": body}).to_string()).unwrap();
+        barechat_send_message_start(h as *mut BareChatClient, room.as_ptr(), j.as_ptr(), op.as_ptr())
+    }
+
+    fn start_media(h: usize, op: &str, name: &str, data: &[u8]) -> i32 {
+        let room = CString::new(ROOM).unwrap();
+        let op = CString::new(op).unwrap();
+        let name = CString::new(name).unwrap();
+        let mime = CString::new("application/pdf").unwrap();
+        let empty = CString::new("").unwrap();
+        let info = CString::new(json!({"send_token": format!("tok-{op:?}")}).to_string()).unwrap();
+        barechat_send_media_start(
+            h as *mut BareChatClient, room.as_ptr(), data.as_ptr(), data.len() as i32,
+            mime.as_ptr(), name.as_ptr(), empty.as_ptr(), empty.as_ptr(), info.as_ptr(),
+            std::ptr::null(), 0, empty.as_ptr(), op.as_ptr(),
+        )
+    }
+
+    fn poll(h: usize, op: &str) -> Value {
+        let op = CString::new(op).unwrap();
+        let p = barechat_job_poll(h as *mut BareChatClient, op.as_ptr());
+        let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().to_string();
+        barechat_free_string(p);
+        serde_json::from_str(&s).unwrap_or(Value::Null)
+    }
+
+    async fn wait_until(secs: u64, mut cond: impl FnMut() -> bool) -> bool {
+        let end = std::time::Instant::now() + Duration::from_secs(secs);
+        while !cond() {
+            if std::time::Instant::now() >= end { return false; }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        true
+    }
+
+    /// Message events the server holds from this account (plain or encrypted
+    /// room: the wire type differs, the PUT is the same).
+    fn message_puts(hs: &Hs) -> usize {
+        hs.count(|m, p, _| m == "PUT" && (p.contains("/send/m.room.message/") || p.contains("/send/m.room.encrypted/")))
+    }
+    fn uploads(hs: &Hs) -> usize { hs.count(|m, p, _| m == "POST" && p.ends_with("/upload")) }
+
+    /// The scenario sequence: server up and synced, a first file is sent while
+    /// it is up, the server is stopped (refused), a text and a file are
+    /// queued, the server returns. Both must reach the room within 60 s
+    /// (the scenario's window) with no action but the sync loop's own.
+    async fn run(encrypted: bool) {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(encrypted, Ordering::SeqCst);
+        if encrypted { give_peer_a_device(&hs).await; }
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await, "the loop must sync twice while the server is up");
+        // control: online media send reaches the room
+        let big = vec![7u8; 200_000];
+        assert_eq!(start_media(h, "m_online", "online.pdf", &big), 0);
+        let ctl = wait_until(20, || message_puts(&hs) >= 1).await;
+        if !ctl { for (m, p, b) in hs.log.lock().unwrap().iter().filter(|(_, p, _)| !p.ends_with("/sync")) { eprintln!("[req] {m} {p} {}", b.chars().take(120).collect::<String>()); } eprintln!("[poll] {}", poll(h, "m_online")); }
+        assert!(ctl, "control: a file sent while the server is up must reach the room");
+
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        // refused, not a dead link
+        assert!(std::net::TcpStream::connect(("127.0.0.1", srv.port)).is_err(), "the server must refuse connections");
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &big), 0);
+        // let the queue try and fail against the refused port, and the sync loop fail a round or two
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
+
+        srv.restart().await;
+        let t0 = std::time::Instant::now();
+        let ok_text = wait_until(RESUME_BOUND_S, || message_puts(&hs) >= 2).await;
+        let ok_file = wait_until(if ok_text { RESUME_BOUND_S } else { 1 }, || message_puts(&hs) >= 3 && uploads(&hs) >= 2).await;
+        let took = t0.elapsed();
+        if !(ok_text && ok_file) {
+            for (m, p, _) in hs.log.lock().unwrap().iter() { eprintln!("[req] {m} {p}"); }
+            eprintln!("[poll] text={} file={}", poll(h, "t_off"), poll(h, "m_off"));
+        }
+        destroy(h).await;
+        srv.stop();
+        assert!(ok_text, "first queued item never reached the room within {RESUME_BOUND_S} s of the server returning (waited {took:?})");
+        assert!(ok_file, "second queued item never reached the room within {RESUME_BOUND_S} s of the server returning (waited {took:?})");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn text_and_file_queued_while_refused_reach_the_room_plain_room() {
+        run(false).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn text_and_file_queued_while_refused_reach_the_room_encrypted_room() {
+        run(true).await;
+    }
+
+    /// A room joined in the very round that also starts the queue resume (an
+    /// earlier outage left an unsent request in another encrypted room, and the
+    /// server stalls the device query) is handed to the app at once and is
+    /// never reported as a plain room: the resume's device refresh must not
+    /// hold the round's room list.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn joined_encrypted_room_is_listed_at_once_and_never_plain_while_the_resume_refresh_stalls() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.encrypted.store(true, Ordering::SeqCst);
+        give_peer_a_device(&hs).await;
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 1).await);
+        // a request is left unsent in the encrypted room: queued while the server is down
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_left", "left unsent"), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        // later: server back, the device query stalls, and the first successful
+        // sync also brings the freshly joined encrypted room
+        hs.synced.store(false, Ordering::SeqCst);
+        hs.second_room.store(true, Ordering::SeqCst);
+        hs.keys_query_hold_ms.store(30_000, Ordering::SeqCst);
+        srv.restart().await;
+        let h2 = h;
+        let t0 = std::time::Instant::now();
+        let mut seen: Option<Value> = None;
+        while t0.elapsed() < Duration::from_secs(20) && seen.is_none() {
+            let v = tokio::task::spawn_blocking(move || {
+                let p = barechat_sync_poll(h2 as *mut BareChatClient);
+                let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().to_string();
+                barechat_free_string(p);
+                serde_json::from_str::<Value>(&s).unwrap_or(Value::Null)
+            }).await.unwrap();
+            if let Some(rooms) = v["rooms"].as_array() {
+                if let Some(r) = rooms.iter().find(|r| r["id"] == ROOM2 || r["room_id"] == ROOM2) { seen = Some(r.clone()); }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let took = t0.elapsed();
+        destroy(h2).await;
+        srv.stop();
+        let room = seen.expect("the joined room never reached the room list within 20 s");
+        assert!(room["is_encrypted"] != json!(false), "a joined encrypted room was reported plain: {room}");
+        assert!(took < Duration::from_secs(3),
+            "the joined room reached the room list only after {took:?}: the queue resume's device refresh held the round");
+    }
+
+    /// A real peer device: its machine, and what the server answers for it.
+    async fn make_peer_device(device: &str) -> (matrix_sdk_crypto::OlmMachine, (String, Value, Option<(String, Value)>)) {
+        use matrix_sdk_crypto::{types::requests::AnyOutgoingRequest, DecryptionSettings, EncryptionSyncChanges, OlmMachine, TrustRequirement};
+        let bob = OlmMachine::new(ruma::user_id!("@peer:localhost"), device.into()).await;
+        let counts = std::collections::BTreeMap::new();
+        bob.receive_sync_changes(
+            EncryptionSyncChanges { to_device_events: vec![], changed_devices: &Default::default(),
+                one_time_keys_counts: &counts, unused_fallback_keys: None, next_batch_token: None },
+            &DecryptionSettings { sender_device_trust_requirement: TrustRequirement::Untrusted },
+        ).await.unwrap();
+        for req in bob.outgoing_requests().await.unwrap() {
+            if let AnyOutgoingRequest::KeysUpload(up) = req.request() {
+                let dk = up.device_keys.as_ref().expect("device keys");
+                let (id, k) = up.one_time_keys.iter().next().expect("one-time key");
+                let slot = (device.to_owned(), serde_json::from_str(dk.json().get()).unwrap(),
+                    Some((id.to_string(), serde_json::from_str(k.json().get()).unwrap())));
+                return (bob, slot);
+            }
+        }
+        panic!("no keys upload request");
+    }
+
+    /// Feeds the peer device every to-device message the server got for it,
+    /// then returns how many of the encrypted events the server holds it can
+    /// decrypt (event type, body-or-name).
+    async fn readable_events(bob: &matrix_sdk_crypto::OlmMachine, device: &str, hs: &Hs) -> usize {
+        use matrix_sdk_crypto::{DecryptionSettings, EncryptionSyncChanges, TrustRequirement};
+        let st = DecryptionSettings { sender_device_trust_requirement: TrustRequirement::Untrusted };
+        let mut events: Vec<ruma::serde::Raw<ruma::events::AnyToDeviceEvent>> = Vec::new();
+        let sends: Vec<(String, String, String)> = hs.log.lock().unwrap().iter().cloned().collect();
+        for (m, p, b) in sends.iter() {
+            if m != "PUT" || !p.contains("/sendToDevice/m.room.encrypted/") { continue; }
+            let v: Value = serde_json::from_str(b).unwrap_or(Value::Null);
+            if let Some(c) = v["messages"][PEER][device].as_object() {
+                let ev = json!({"type": "m.room.encrypted", "sender": ME, "content": c});
+                events.push(ruma::serde::Raw::new(&ev).unwrap().cast_unchecked());
+            }
+        }
+        let counts = std::collections::BTreeMap::new();
+        bob.receive_sync_changes(
+            EncryptionSyncChanges { to_device_events: events, changed_devices: &Default::default(),
+                one_time_keys_counts: &counts, unused_fallback_keys: None, next_batch_token: None }, &st,
+        ).await.unwrap();
+        let mut n = 0;
+        for (m, p, b) in sends.iter() {
+            if m != "PUT" || !p.contains("/send/m.room.encrypted/") { continue; }
+            let content: Value = serde_json::from_str(b).unwrap_or(Value::Null);
+            let txn = p.rsplit('/').next().unwrap();
+            let wire = json!({"type": "m.room.encrypted", "event_id": format!("$sent_{txn}:localhost"),
+                "sender": ME, "origin_server_ts": 1_700_000_000_000u64, "content": content});
+            let raw: ruma::serde::Raw<matrix_sdk_crypto::types::events::room::encrypted::EncryptedEvent> =
+                ruma::serde::Raw::new(&wire).unwrap().cast_unchecked();
+            if bob.decrypt_room_event(&raw, ruma::room_id!("!resume:localhost"), &st).await.is_ok() { n += 1; }
+        }
+        n
+    }
+
+    /// The scenario media_offline_send through the app's own entries (ffi send
+    /// text, ffi send file, the sync loop): A knows B's first device, the
+    /// server goes away, a text and a file are queued, B logs in a second
+    /// device meanwhile, the server returns. Both events the queue sends must
+    /// be readable by BOTH of B's devices.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn app_text_and_file_queued_offline_are_readable_by_a_device_b_added_meanwhile() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob1, slot1) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot1);
+        let (bob2, slot2) = make_peer_device("PEERNEW").await;
+        *hs.peer_dev2.lock().unwrap() = Some(slot2);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        let big = vec![7u8; 200_000];
+        // online: A learns B's first device and shares a session with it
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &big), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
+        hs.listed2.store(true, Ordering::SeqCst);
+        srv.restart().await;
+        let ok = wait_until(RESUME_BOUND_S, || message_puts(&hs) >= 3).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
+        eprintln!("[app path] sent_ok={ok} puts={} readable first device={r1} new device={r2}", message_puts(&hs));
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "the queued text and file never reached the room after the server returned");
+        // events: online text + queued text + file event; the online one predates the new device
+        assert_eq!(r1, 3, "B's first device must read all three events");
+        assert!(r2 >= 2, "B's second device must read the text and the file queued while offline (read {r2})");
+    }
+
+    /// RESTORE entry: the app is closed with a text and a file still queued
+    /// (sent while the server was down), B logs in a second device meanwhile,
+    /// the app starts again (barechat_init restoring the saved session). The
+    /// restore must not wake the persisted requests on the old session.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn restore_does_not_wake_persisted_requests_before_the_recipients_are_refreshed() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob1, slot1) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot1);
+        let (bob2, slot2) = make_peer_device("PEERNEW").await;
+        *hs.peer_dev2.lock().unwrap() = Some(slot2);
+        let srv = Server::start(hs.clone()).await;
+        let (h, store) = open_in_store(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &vec![7u8; 200_000]), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
+        destroy(h).await;
+        hs.listed2.store(true, Ordering::SeqCst);
+        srv.restart().await;
+        // the restarted app's syncs answer at once (the room is already in its store)
+        hs.hold_ms.store(0, Ordering::SeqCst);
+        // the device list answers a little late, as on a busy homeserver
+        hs.keys_query_hold_ms.store(1_000, Ordering::SeqCst);
+        let h2 = reopen(&srv, store).await;
+        let ok = wait_until(RESUME_BOUND_S, || message_puts(&hs) >= 3).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
+        eprintln!("[restore] sent_ok={ok} puts={} readable first device={r1} new device={r2}", message_puts(&hs));
+        destroy(h2).await;
+        srv.stop();
+        assert!(ok, "the persisted text and file never reached the room after the restart");
+        assert_eq!(r1, 3, "B's first device must read all three events");
+        assert!(r2 >= 2, "B's second device must read the text and the file queued before the restart (read {r2})");
+    }
+
+    /// APP RETRY entry: a text the server refused (403) wedges its request and
+    /// stops the room's queue; B logs in a second device meanwhile; the user
+    /// taps retry (barechat_retry_pending_send). The retry wakes the queue, so
+    /// it must first give the room a session that B's new device is in.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn app_retry_of_a_wedged_send_is_readable_by_a_device_b_added_meanwhile() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob1, slot1) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot1);
+        let (bob2, slot2) = make_peer_device("PEERNEW").await;
+        *hs.peer_dev2.lock().unwrap() = Some(slot2);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        hs.send_status.store(403, Ordering::SeqCst);
+        assert_eq!(start_text(h, "t_bad", "refused once"), 0);
+        let mut txn = String::new();
+        let got = wait_until(30, || {
+            let r = poll(h, "t_bad");
+            if let Some(id) = r["local_id"].as_str() { txn = id.to_owned(); true } else { false }
+        }).await;
+        assert!(got, "the refused send must come back with its transaction id");
+        hs.listed2.store(true, Ordering::SeqCst);
+        hs.send_status.store(0, Ordering::SeqCst);
+        let before = message_puts(&hs);
+        let (room_c, txn_c) = (CString::new(ROOM).unwrap(), CString::new(txn.clone()).unwrap());
+        let answer = tokio::task::spawn_blocking(move || {
+            let p = barechat_retry_pending_send(h as *mut BareChatClient, room_c.as_ptr(), txn_c.as_ptr());
+            let a = unsafe { CStr::from_ptr(p) }.to_string_lossy().to_string();
+            barechat_free_string(p);
+            a
+        }).await.unwrap();
+        let ok = wait_until(RESUME_BOUND_S, || message_puts(&hs) > before).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
+        eprintln!("[retry] answer={answer} sent_ok={ok} puts={} readable first device={r1} new device={r2}", message_puts(&hs));
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "the retried send never reached the room: {answer}");
+        assert!(r1 >= 2, "B's first device must read the online text and the retried one (read {r1})");
+        assert_eq!(r2, 1, "B's new device must read exactly the retried send (read {r2})");
+    }
+}

@@ -111,9 +111,11 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}auth_poll', f'{p}send_message_start',  # called only by sendMessage's override
         f'{p}send_reaction_start', f'{p}send_edit_start', f'{p}send_reply_start',  # likewise
         f'{p}send_media_start', f'{p}send_state_event_start', f'{p}redact_start',  # likewise
+        f'{p}agent_http_start', f'{p}agent_http_cancel',  # REQ-MISC-035: called only by the agentHttp override
         f'{p}get_room_start', f'{p}get_members_start', f'{p}get_state_event_start',  # called only by the room-read overrides
         f'{p}get_ignored_users_start',  # likewise
         f'{p}get_messages_start', f'{p}get_cached_messages',  # REQ-CHAT-075/076: called only by getMessages / getCachedMessages overrides
+        f'{p}error_kind',  # pure; called only by the template's _coreError
         f'{p}startup_progress',  # JSON map; wrapped in the overrides template
         f'{p}sync_state',  # JSON map; wrapped in the overrides template
         f'{p}ensure_history_backup',  # #1846: returns the core JSON map; wrapped in the overrides template
@@ -165,8 +167,10 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}get_thread_relations', f'{p}get_thread_receipts',  # hand-written overrides in the template (off the UI isolate)
         f'{p}enable_encryption',  # hand-written override in the template (off the UI isolate)
         f'{p}abort_pending_send',  # hand-written override in the template (off the UI isolate)
+        f'{p}retry_pending_send',  # hand-written override in the template (off the UI isolate)
         f'{p}cancel_send',  # hand-written override in the template (off the UI isolate)
         f'{p}get_space_hierarchy',
+        f'{p}chat_list_compute',  # handle-free: a hand-written static in the template (RustSdkBackend.chatListCompute)
         f'{p}knock',  # only knockRoom (an override on the template) uses it; the generated wrapper had no caller
     }
     # snake_case → camelCase for interface lookup
@@ -365,6 +369,9 @@ def _lookup_only(fn, cfg):
     if fn.get('job'):
         return True
     return fn['name'] in (f'{cfg.prefix}media_upload_limit',
+                          # Handle-free; the static chatListCompute resolves the
+                          # symbol itself.
+                          f'{cfg.prefix}chat_list_compute',
                           f'{cfg.prefix}get_receipts',
                           f'{cfg.prefix}get_room_image_pack',
                           f'{cfg.prefix}get_user_image_pack',
@@ -409,6 +416,7 @@ def _lookup_only(fn, cfg):
                           f'{cfg.prefix}enable_encryption',
                           # abortPendingSend: waits on the send queue lock, off the UI isolate.
                           f'{cfg.prefix}abort_pending_send',
+                          f'{cfg.prefix}retry_pending_send',
                           f'{cfg.prefix}cancel_send',
                           # Account calls that wait on the server (devices, key
                           # backup): called through _stringArgsIsolate /
@@ -751,7 +759,7 @@ def _auto_result(lines, fn, cfg):
     """A `ret: string` call whose core answer is a JSON object, returning one key.
 
     Spec: `result: <key>` -> `Future<String?>` returning `data[<key>]?.toString()`;
-    `result: map` -> the whole decoded map; `result: raw` -> the JSON text,
+    `result: map` -> the whole decoded map (`override: false` omits `@override`, for a method not on MatrixBackend); `result: raw` -> the JSON text,
     error-checked; `result: text` -> the plain string as is (`String?` with
     nullable_ptr, null on a null pointer). `result: status` -> an i32 status, see _auto_status;
     `result: list` -> a list of maps, empty on an error or non-list answer;
@@ -779,7 +787,8 @@ def _auto_result(lines, fn, cfg):
              'list': 'List<Map<String, dynamic>>'}.get(mode, 'String?')
     if mode == 'text':
         ret_t = 'String?' if nullable else 'String'
-    lines.append('  @override')
+    if fn.get('override', True):
+        lines.append('  @override')
     lines.append(f'  Future<{ret_t}> {fn.get("method") or _camel_param(name.removeprefix(p))}({sig}) async {{')
     lines.append('    _check();')
     strs = [_camel_param(q['name']) for q in ps if q['type'] == 'string']
@@ -899,6 +908,9 @@ def _auto_status(lines, fn, cfg):
     assert all(q['type'] in ('string', 'i32', 'bool', 'json') for q in ps), name
     text = fn['error'].replace("'", "\\'")
     err = f"_lastFfiError('{text}')" if fn.get('last_error') else f"'{text}'"
+    # A core error text becomes a CoreError carrying the core's own kind of it
+    # (barechat_error_kind); a fixed text of the generator stays an Exception.
+    throw = f'throw _coreError({err})' if fn.get('last_error') else f'throw Exception({err})'
     dart = {'string': 'String', 'i32': 'int', 'bool': 'bool'}
     # `optional: named` (string only, after the positionals): `{String? x}`;
     # with `default: 'd'` the core gets `x ?? 'd'`, without it a null x is a
@@ -938,7 +950,7 @@ def _auto_status(lines, fn, cfg):
     if marsh:
         lines.append('    try {')
     lines.append(f'{ind}final result = _{to_camel(name, p)}({_call_args(fn, args)});')
-    lines.append(f'{ind}if (result != 0) throw Exception({err});')
+    lines.append(f'{ind}if (result != 0) {throw};')
     if marsh:
         lines.append('    } finally {')
         for q in marsh:
@@ -983,7 +995,7 @@ def _auto_status_job(lines, fn, cfg, sig, marsh, nullable, arg, args, err):
     lines.append('    final _jobOp = _toUtf8(jobOp);')
     lines.append('    try {')
     lines.append(f'      final started = _{to_camel(name + "_start", p)}({_call_args(fn, args + ", _jobOp")});')
-    lines.append(f'      if (started != 0) throw Exception({err});')
+    lines.append(f"      if (started != 0) {'throw _coreError(' + err + ')' if fn.get('last_error') else 'throw Exception(' + err + ')'};")
     lines.append('    } finally {')
     for q in marsh:
         n = _camel_param(q['name'])
@@ -1037,7 +1049,7 @@ def _auto_i32(lines, fn, cfg):
                    for param in fn['params'] if param['name'] != 'handle' and param['type'] != 'pointer')
     lines.append('    try {')
     lines.append(f'      final result = _{to_camel(name, p)}({_call_args(fn, args)});')
-    lines.append(f"      if (result != 0) throw Exception(_lastFfiError('{to_pascal(name, p).replace(p.rstrip('_').capitalize(), '')}'));")
+    lines.append(f"      if (result != 0) throw _coreError(_lastFfiError('{to_pascal(name, p).replace(p.rstrip('_').capitalize(), '')}'));")
     lines.append('    } finally {')
     for v in free_vars:
         lines.append(f'      if (_{v} != nullptr) malloc.free(_{v});')

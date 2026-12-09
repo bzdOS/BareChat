@@ -11,6 +11,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 fails=""; total=0
 chk() { total=$((total+1)); [ "$2" = "$3" ] || { fails="$fails ${1// /_}"; printf 'FAIL %s: want [%s] got [%s]\n' "$1" "$3" "$2" >&2; }; }
+. "$here/l10n_re.sh"
 eval "$(sed -n '/^chats_syncing() {/,/^}/p;/^list_needle() /p' "$here/wl_scenario.sh")"
 type chats_syncing >/dev/null 2>&1 || { echo "TEST: FAIL chats_syncing is not defined in wl_scenario.sh"; exit 1; }
 chats_syncing "чаты (0)"; chk "chats0 tree is syncing" "$?" 0

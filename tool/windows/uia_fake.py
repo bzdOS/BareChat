@@ -142,18 +142,22 @@ class FakeAtspi:
         self.on_act = None     # fn(node) called after an act
 
     def add(self, name, role="text", rect=(0, 0, 100, 40), text="",
-            focused=False, desc=""):
+            focused=False, desc="", ident=""):
         node = {"name": name, "role": role, "rect": rect, "text": text,
-                "focused": focused, "desc": desc}
+                "focused": focused, "desc": desc, "id": ident}
         self.nodes.append(node)
         return node
 
     def drop(self, pred):
         self.nodes[:] = [n for n in self.nodes if not pred(n)]
 
-    def _match(self, needle, regex, role):
+    def _match(self, needle, regex, role, ident=None):
         out = []
         for n in self.nodes:
+            if ident is not None:      # --id: the accessible id decides, never the name
+                if n.get("id") == ident and (role is None or n["role"] == role):
+                    out.append(n)
+                continue
             hay = n["name"] + "\n" + n["desc"]
             if regex:
                 ok = self._re.search(needle, hay, self._re.I) is not None
@@ -171,11 +175,12 @@ class FakeAtspi:
         regex = "--regex" in args
         rects = "--rects" in args
         role = args[args.index("--role") + 1] if "--role" in args else None
+        ident = args[args.index("--id") + 1] if "--id" in args else None
         rest, skip = [], False
         for i, a in enumerate(args):
             if skip:
                 skip = False
-            elif a in ("--pid", "--role"):
+            elif a in ("--pid", "--role", "--id"):
                 skip = True
             elif not a.startswith("--"):
                 rest.append(a)
@@ -188,7 +193,7 @@ class FakeAtspi:
         if verb == "text":
             return done(0, "\n".join(n["name"] for n in self.nodes
                                      if n["name"]))
-        hits = self._match(needle, regex, role)
+        hits = self._match(needle, regex, role, ident)
         if verb == "has":
             return done(0 if hits else 1, "FOUND" if hits else "")
         if not hits:

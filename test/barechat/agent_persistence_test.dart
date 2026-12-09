@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'agent_fake_core.dart';
 
 const _secret = 'sk-secret-NEVER-PRINT-1234567890';
 
@@ -127,10 +128,11 @@ void main() {
   });
 
   group('provider and model chosen in the chat, per chat', () {
-    Future<void> pump(WidgetTester t, AgentStore store, http.Client c) async {
+    Future<void> pump(WidgetTester t, AgentStore store, http.Client c, {String? conversationId}) async {
       await t.pumpWidget(_app(AgentChatView(
-        client: AgentClient(c),
+        client: AgentClient(fakeCore(c)),
         store: store,
+        conversationId: conversationId,
         tools: ToolRegistry([]),
       )));
       await t.pumpAndSettle();
@@ -147,7 +149,11 @@ void main() {
         ..m['agent_api_key_openrouter_v1'] = 'sk-or-bbbbbbbb2222';
       final store = AgentStore(secure: sec);
       final http_ = _models(models);
-      await pump(t, store, http_);
+      // A conversation that exists already (a chat is reopened by its id).
+      final chat = AgentStore.newId();
+      final session = AgentStore.newId();
+      await store.saveConversation(chat, session, [const AgentMessage('user', 'hi'), const AgentMessage('assistant', 'hello')]);
+      await pump(t, store, http_, conversationId: chat);
       expect(find.text('Anthropic · claude-sonnet-5-5'), findsOneWidget);
 
       await t.tap(find.byKey(AgentChatKeys.agentModelChip));
@@ -164,8 +170,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('OpenRouter · or-model-b'), findsOneWidget);
 
-      final sid = await store.loadSessionId();
-      final saved = await store.loadChatSelection(sid);
+      final saved = await store.loadChatSelection(session);
       expect(saved.provider, AgentProvider.openrouter);
       expect(saved.model, 'or-model-b');
       // The global default (settings) was not touched by the chat.
@@ -173,18 +178,15 @@ void main() {
 
       // Restart on the same SharedPreferences: new widget, new client.
       await t.pumpWidget(_app(const SizedBox()));
-      await pump(t, AgentStore(secure: sec), http_);
+      await pump(t, AgentStore(secure: sec), http_, conversationId: chat);
       expect(find.text('OpenRouter · or-model-b'), findsOneWidget);
 
-      // A conversation with another session id has its own (default) choice.
-      final p = await SharedPreferences.getInstance();
-      await p.setString('agent_session_v1', 'other-session');
+      // A new chat has its own (default) choice...
       await t.pumpWidget(_app(const SizedBox()));
       await pump(t, AgentStore(secure: sec), http_);
       expect(find.text('Anthropic · claude-sonnet-5-5'), findsOneWidget);
-      expect((await store.loadChatSelection('other-session')).provider, isNull);
       // ...and the first conversation keeps its choice.
-      expect((await store.loadChatSelection(sid)).model, 'or-model-b');
+      expect((await store.loadChatSelection(session)).model, 'or-model-b');
     });
 
     testWidgets('a global choice saved before per-chat selection is the default of a chat without one', (t) async {

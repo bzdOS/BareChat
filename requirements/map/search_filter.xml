@@ -21,6 +21,13 @@
     <verify>Open the chat list, select the Invites filter with one pending invite, accept it. Verify the All filter is selected and the joined room is listed, and that the All choice is kept after a restart.</verify>
     <issues>BareChat</issues>
   <user_summary>After the last invite is handled the chat list returns to all chats instead of an empty Invites view.</user_summary></chat_list_leaves_invites_filter_when_no_invites_req>
+  <chat_list_collapses_inactive_rooms_req ID="REQ-FIND-018" ISSUES="0" OPEN="0">
+    <actor>user whose account holds many long-dead joined rooms</actor>
+    <action>opens the chat list</action>
+    <goal>live chats are not buried: joined rooms with no activity for more than 30 days (and no unread, favourite or invite state) sit in one collapsed Inactive (N) section at the bottom instead of the main list</goal>
+    <verify>Open the chat list with some rooms whose last event is older than 30 days. They are absent from the main list, the bottom shows Inactive (N); tapping it lists them and the choice is kept after a restart. Searching by name still finds an inactive room. A new event in an inactive room moves it back to the main list on the next update. Rooms with unread or highlight counts, favourites, invites and rooms of unknown activity time are never put in the section. The rule is generic Matrix data only (lib/barechat/domain/room_activity.dart).</verify>
+    <issues>BareChat</issues>
+  <user_summary>Rooms with no activity for 30 days are collapsed into an Inactive section at the bottom of the chat list.</user_summary></chat_list_collapses_inactive_rooms_req>
   <search_chats_by_name_keywords_req ID="REQ-FIND-002" ISSUES="1" OPEN="0">
     <actor>user viewing the chat list</actor>
     <action>searches for chats by name or keywords</action>

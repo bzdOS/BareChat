@@ -33,21 +33,24 @@ def _skip_ahead_clock(monkeypatch):
     """time.sleep returns at once and moves time.time/time.monotonic forward
     by the slept seconds, so the scenario's waits and polls run their full
     logic (deadlines still expire, intervals still count) without the wall
-    clock. The real clock keeps running underneath, so a real child process
-    still dies on real time: tests marked real_time keep the untouched clock."""
+    clock. The real clock keeps running underneath. Stopping the recorded
+    processes waits on the real clock: a signalled child dies in real time, and
+    under host load (09.12, load 81) the skipped-ahead grace ran out before the
+    kernel had reaped a killed sleeper, so the run said "cleanup host <pids>"."""
     skipped = [0.0]
-    real_time, real_mono = time.time, time.monotonic
+    real_time, real_mono, real_sleep = time.time, time.monotonic, time.sleep
     monkeypatch.setattr(time, "sleep",
                         lambda s: skipped.__setitem__(0, skipped[0] + s))
     monkeypatch.setattr(time, "time", lambda: real_time() + skipped[0])
     monkeypatch.setattr(time, "monotonic", lambda: real_mono() + skipped[0])
     # poll() and stop_recorded() bound the real time.time/time.sleep as
-    # default arguments when stand_scenario was imported: rebind those
-    # defaults to the skip-ahead functions, the code itself is not touched
+    # default arguments when stand_scenario was imported: poll's are rebound
+    # to the skip-ahead functions; stop_recorded keeps a real sleep, so its
+    # grace is real seconds while the processes it signals die
     monkeypatch.setattr(S.poll, "__defaults__",
                         (5, time.time, time.sleep))
     monkeypatch.setattr(S.stop_recorded, "__defaults__",
-                        (3.0, time.sleep))
+                        (3.0, real_sleep))
 
 
 @pytest.fixture(autouse=True)
@@ -375,7 +378,7 @@ def test_table_has_a_row_with_a_frame_for_every_step(tmp_path, monkeypatch):
     assert rows[0] == ["step", "result", "frame", "ms", "reason"]
     assert [r[0] for r in rows[1:]] == list(S.STEPS) + [S.PASSWORD_STEP]
     for name, result, frame, ms, reason in rows[1:]:
-        assert result == "OK" and ms == "" and reason == "-"
+        assert result == "OK" and ms.isdigit() and reason == "-"   # every row has its wall ms
         assert name == S.PASSWORD_STEP or os.path.isfile(frame)
 
 
@@ -4233,6 +4236,20 @@ def test_room_settings_without_enable_scrolls_and_logs_both_sizes(monkeypatch):
     reads = [[other] * 86, [other] * 5]
     sc.uia_nodes = lambda step: (log.append(("read", step)), reads.pop(0))[1]
     sc.room_settings_reveal_enable()
-    assert ("scroll", 640, 400, 25) in log
+    # over the page column (the node boxes here are 0-9 wide), not the fixed x 640
+    scrolls = [e for e in log if e[0] == "scroll"]
+    assert len(scrolls) == 1 and scrolls[0][1] == 4 and scrolls[0][3] == 25
     says = [e[1] for e in log if e[0] == "say"]
     assert any("86 nodes" in m for m in says) and any("5 nodes" in m for m in says)
+
+
+def test_run_ends_its_guest_worker_and_logs_the_step_totals(tmp_path, monkeypatch):
+    import guest_worker
+    stopped = []
+    monkeypatch.setattr(guest_worker, "stop_worker", lambda run=None: stopped.append(run))
+    guest = FakeGuest()
+    sc = _scenario(tmp_path, guest, monkeypatch)
+    line, rc = _run(sc, [("login", lambda: None)])
+    assert stopped == [sc.worker_run] and sc.worker_run
+    assert os.environ.get("BC_GUEST_WORKER_RUN") is None   # the run's variable does not outlive it
+    assert any(ln.startswith("steps total wall_ms=") for ln in open(sc.log).read().splitlines())

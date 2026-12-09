@@ -89,6 +89,12 @@ pub(crate) fn room_to_json(room: &Room) -> serde_json::Value {
         "canonical_alias": canonical_alias,
         "is_direct_chat": is_dm,
         "is_space": is_space,
+        // The room's own state, so no producer of this JSON can omit it:
+        // `barechat_get_rooms` (joined rooms only) once wrote none, and the
+        // Dart side read a missing field as `unknown` for every room a sync
+        // batch did not list. The sync buckets still overwrite it with the
+        // bucket a room appeared in (join/invite/leave).
+        "membership": room_state_str(room.state()),
         "is_favourite": room.is_favourite(),
         "is_low_priority": room.is_low_priority(),
         // Overwritten with the real value in `room_to_json_async` below —
@@ -733,6 +739,96 @@ pub(crate) fn reconciled_member_counts(
     )
 }
 
+// START_ROW_EVIDENCE
+/// purpose: The room-list row fields that the SDK's single accessor can leave
+///   empty although the sync already carried other evidence, derived from ALL
+///   the evidence in one documented order of preference. Pure rules; the
+///   async [`fill_row_evidence`] gathers the inputs and applies them.
+///   - latest_event_time / latest_event: the decrypted latest event
+///     (`Room::latest_event`, which ignores undecryptable events) -> the newest
+///     event of ANY kind in the room's event cache (an `m.room.encrypted` event
+///     without keys included). The room recency stamp is sliding-sync only
+///     and is not a server timestamp, so it is not used. A room with nothing
+///     at all keeps 0/null: no time is made up.
+///   - member_count: the larger of the summary's joined count
+///     (`Room::joined_members_count`) and the joined members loaded in the
+///     local state store, the store being read only when the summary counts
+///     at most one member (a summary that lags the own join says 1 while the
+///     store already holds both members; a big room is never read) -> the
+///     room heroes plus the own user (a lower bound, only when nothing else
+///     counted anyone). The same max rule as [`reconciled_member_counts`],
+///     which [`joined_room_json_async`] applies after membership changes.
+///   - invited_member_count: the summary's invited count -> the invited
+///     members loaded locally.
+///   - unread_count / has_new_messages: the client-computed notification count
+///     -> the server's `unread_notifications.notification_count` when the
+///     client count is 0 (it cannot count what it cannot decrypt).
+// END_ROW_EVIDENCE
+pub(crate) fn row_member_counts(
+    sdk_joined: u64, sdk_invited: u64,
+    local_joined: u64, local_invited: u64,
+    heroes: u64, own_joined: bool,
+) -> (u64, u64) {
+    let joined = if sdk_joined != 0 || local_joined != 0 {
+        sdk_joined.max(local_joined)
+    } else {
+        heroes + if heroes > 0 && own_joined { 1 } else { 0 }
+    };
+    let invited = if sdk_invited != 0 { sdk_invited } else { local_invited };
+    (joined, invited)
+}
+
+/// The preview event and its timestamp from the room's cached events (any
+/// kind, undecryptable included), or `None` when the cache is empty.
+pub(crate) fn row_latest_from_cached(events: &[serde_json::Value]) -> Option<(u64, serde_json::Value)> {
+    let ev = preview_event_from_delta(events)?;
+    let ts = ev.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
+    if ts == 0 { return None; }
+    Some((ts, preview_event_value(&ev)))
+}
+
+/// Fills the evidence-derived fields of `json` (built by [`room_to_json`]);
+/// see the row-evidence block above for the order. Local reads only, no network.
+pub(crate) async fn fill_row_evidence(room: &Room, json: &mut serde_json::Value) {
+    // Time and preview: only when the decrypted latest event gave neither.
+    if json["latest_event_time"].as_u64().unwrap_or(0) == 0 || json["latest_event"].is_null() {
+        if let Ok((cache, _handles)) = room.event_cache().await {
+            if let Ok(events) = cache.events().await {
+                let jsons: Vec<serde_json::Value> = events.iter().filter_map(timeline_event_to_json).collect();
+                if let Some((ts, ev)) = row_latest_from_cached(&jsons) {
+                    if json["latest_event_time"].as_u64().unwrap_or(0) == 0 {
+                        json["latest_event_time"] = serde_json::json!(ts);
+                    }
+                    if json["latest_event"].is_null() {
+                        json["latest_event"] = ev;
+                    }
+                }
+            }
+        }
+    }
+    let sdk_joined = json["member_count"].as_u64().unwrap_or(0);
+    let sdk_invited = json["invited_member_count"].as_u64().unwrap_or(0);
+    if sdk_joined <= 1 || sdk_invited == 0 {
+        let local_joined = if sdk_joined <= 1 {
+            room.members_no_sync(RoomMemberships::JOIN).await.map(|m| m.len() as u64).unwrap_or(0)
+        } else { 0 };
+        let local_invited = if sdk_invited == 0 {
+            room.members_no_sync(RoomMemberships::INVITE).await.map(|m| m.len() as u64).unwrap_or(0)
+        } else { 0 };
+        let own_joined = matches!(room.state(), matrix_sdk::RoomState::Joined);
+        let (j, i) = row_member_counts(sdk_joined, sdk_invited, local_joined, local_invited, room.heroes().len() as u64, own_joined);
+        json["member_count"] = serde_json::json!(j);
+        json["invited_member_count"] = serde_json::json!(i);
+    }
+    if json["unread_count"].as_u64().unwrap_or(0) == 0 {
+        let server = room.unread_notification_counts().notification_count;
+        if server > 0 {
+            json["unread_count"] = serde_json::json!(server);
+            json["has_new_messages"] = serde_json::json!(true);
+        }
+    }
+}
+
 /// `room_to_json_async` for a room of this tick's `rooms.join`, with the
 /// member counts corrected after a membership change.
 ///
@@ -752,8 +848,10 @@ pub(crate) async fn joined_room_json_async(
     before: Option<(u64, u64)>,
 ) -> serde_json::Value {
     let mut json = room_to_json_async(state, client, room).await;
-    let sdk_joined = json["member_count"].as_u64().unwrap_or(0);
-    let sdk_invited = json["invited_member_count"].as_u64().unwrap_or(0);
+    // The SDK's own counts, not the row's: the row may already carry counts
+    // filled from local evidence by `fill_row_evidence`.
+    let sdk_joined = room.joined_members_count();
+    let sdk_invited = room.invited_members_count();
     // The SDK exposes no "this sync had a summary" flag on the delta, but its
     // counts change only through a summary, so a count that differs from the
     // one before the sync means a summary was sent: it wins.
@@ -774,6 +872,24 @@ pub(crate) async fn joined_room_json_async(
     json["member_count"] = serde_json::json!(j);
     json["invited_member_count"] = serde_json::json!(i);
     json
+}
+
+/// Whether a tick's room row needs the server's full member list: the row's
+/// count is at most 1, the delta carries a membership change and the room is
+/// Joined. A join sync of a lazy-loading server lists only the joiner and has
+/// no summary, so every local source says 1 although the room has more joined
+/// members. The tick never fetches (it must not wait on the network); the sync
+/// loop spawns [`crate::sync_loop::spawn_member_recount`] for such rooms.
+/// Solo rooms without a membership change, and every tick without one, never
+/// qualify, so they cost no request.
+pub(crate) fn member_fetch_wanted(
+    room: &Room,
+    update: &matrix_sdk::sync::JoinedRoomUpdate,
+    row: &serde_json::Value,
+) -> bool {
+    row["member_count"].as_u64().unwrap_or(0) <= 1
+        && !member_changes_in_delta(update).is_empty()
+        && matches!(room.state(), matrix_sdk::RoomState::Joined)
 }
 
 /// The SDK's `(joined, invited)` counts of every joined room, in memory (no

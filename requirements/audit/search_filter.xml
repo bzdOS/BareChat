@@ -242,7 +242,7 @@
       archived conversations" specifically: a new `BCChatFilter.archived` filter chip
       (chat_list.dart:74, "Archived" in the filter-chip row, chat_list.dart:1160,1165,1176) shows
       ONLY archived rooms; every other filter (all/unread/invites/spaces/direct/groups/mentions/
-      muted/fav) hides them via `filterByArchived` (lib/barechat/domain/room_store.dart:165-166,
+      muted/fav) hides them via the core filter chat_list.rs Filter::Archived (formerly Dart filterByArchived,
       applied at chat_list.dart:114-121) — unless actively searching, so an archived room stays
       reachable by search (same carve-out `spaceChildRoomIds`'s "all"-only exclusion above already
       uses). This is a real, working show/hide toggle for archived chats, satisfying the ID's own
@@ -264,9 +264,10 @@
 
       `flutter analyze lib/ --no-fatal-infos`: only the same 8 pre-existing baseline issues (no new
       ones from this pass's changes). `flutter test`: 1275/1275 passing — including
-      test/barechat/search_filter_test.dart's new "filterByArchived (REQ-FIND-009)" group (hide/show
-      predicate correctness: only-archived, only-non-archived, no-archived-rooms-at-all, and
-      empty-input cases) and test/barechat/models_test.dart's "BCRoom.isArchived
+      native/barechat_core/src/tests_chat_list_feed.rs's archived_filter_shows_exactly_the_effectively_archived_rooms,
+      other_filters_exclude_effectively_archived_rooms, auto_archive_off_archives_only_the_tagged_room,
+      unknown_activity_time_is_never_auto_archived and a_new_event_brings_an_auto_archived_room_back
+      (the rule now lives in the core, chat_list.rs Filter::Archived) and test/barechat/models_test.dart's "BCRoom.isArchived
       (REQ-ROOM-030/REQ-FIND-009)" round-trip group (fromJson, default, mutability,
       RoomStore.merge). `cargo check`/`cargo build` (native/barechat_core): clean.</evidence>
     <gap></gap>

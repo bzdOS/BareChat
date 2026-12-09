@@ -252,13 +252,8 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
   Future<void> _addRoom() async {
     final l10n = L10n.of(context);
     final childIds = _children.map((c) => c.roomId).toSet();
-    final candidates = _backend.rooms
-        .where(
-          (r) =>
-              r.id != widget.spaceId &&
-              !childIds.contains(r.id) &&
-              r.membership == BCMembership.join,
-        )
+    final candidates = _backend.roomsToPostInCoreOrder
+        .where((r) => r.id != widget.spaceId && !childIds.contains(r.id))
         .toList();
     if (candidates.isEmpty) {
       ScaffoldMessenger.of(

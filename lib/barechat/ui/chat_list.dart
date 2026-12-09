@@ -3,26 +3,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/ui/add_account.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/domain/bounded_parallel.dart';
+import 'package:barechat/barechat/domain/chat_list_core_input.dart';
+import 'package:barechat/barechat/domain/chat_list_state.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_disambiguation.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
-import 'package:barechat/barechat/domain/room_store.dart'
-    show
-        aggregatedHasUnread,
-        aggregatedNotificationCount,
-        filterByArchived,
-        isEffectivelyArchived,
-        spaceChildRoomIds;
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/agent/reminders_runtime.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
@@ -72,35 +70,22 @@ class BCChatList extends StatefulWidget {
   BCChatListController createState() => BCChatListController();
 }
 
-/// purpose: The in-app SnackBar text for [room]'s newly-arrived message, or
-/// null if nothing should show (REQ-PUSH-002). This is the only in-app
-/// substitute for a system notification while the app is foregrounded (see
-/// SyncUseCase._isAppActive, which suppresses the OS notification for every
-/// room in that case) — so it must actually name the sender, not just the
-/// room, and must fire for a room's very first new message this session,
-/// not only for a room that already had unread messages before.
+/// purpose: The in-app SnackBar text for [room]'s newly-arrived message
+/// (REQ-PUSH-002). Whether a banner shows at all (grown count, muted, burst
+/// cooling) is the core's decision (chat_list_banner.rs); this only words it.
+/// It is the only in-app substitute for a system notification while the app
+/// is foregrounded (see SyncUseCase._isAppActive), so it must name the sender,
+/// not just the room.
 ///
-/// [previousCount] is the room's notification count the last time this was
-/// checked, or null if this room has never been checked before (either the
-/// very first pass since the list mounted, or a room just newly seen). Using
-/// `previousCount != null` (rather than the old `previousCount > 0`) is what
-/// tells "never checked before" apart from "checked before and had zero
-/// unread" — a room seeded at 0 and then getting its first message this
-/// session must still notify.
-///
-/// A free top-level function (not a method) and `@visibleForTesting` so this
-/// decision logic is unit-testable without mounting the full [BCChatList]
-/// widget, which needs a live logged-in Matrix session with no fake seam
-/// (see chat_list_layout_lifecycle_test.dart's own doc comment on the same
-/// constraint).
+/// A free top-level function and `@visibleForTesting` so the wording is
+/// unit-testable without mounting the full [BCChatList] widget, which needs a
+/// live logged-in Matrix session with no fake seam (see
+/// chat_list_layout_lifecycle_test.dart's own doc comment on the constraint).
 @visibleForTesting
-String? inAppNotificationTextFor(
-  BCRoom room,
-  int? previousCount, {
+String inAppNotificationText(
+  BCRoom room, {
   required String newMessageLabel,
 }) {
-  final now = room.notificationCount;
-  if (previousCount == null || now <= previousCount || now <= 0) return null;
   final ev = room.latestEvent;
   final sender = ev?.senderName?.isNotEmpty == true
       ? ev!.senderName!
@@ -168,27 +153,58 @@ abstract class BCChatListState extends State<BCChatList>
   /// would keep the indicator alive permanently (see the header).
   bool _syncing = false;
   final _searchCtrl = TextEditingController();
-  String _searchQuery = '';
-  BCChatFilter _filter = BCChatFilter.all;
+  /// Inactive-rooms section is expanded; persisted under
+  /// [_inactiveExpandedPref] like the favourites section's collapsed flag.
+  bool _inactiveExpanded = false;
+  // The five choices below feed the core's chat list config; assigning one
+  // marks the core state stale (see [_coreState]).
+  String _searchQueryValue = '';
+  String get _searchQuery => _searchQueryValue;
+  set _searchQuery(String v) {
+    _searchQueryValue = v;
+    _coreStale = true;
+  }
+
+  BCChatFilter _filterValue = BCChatFilter.all;
+  BCChatFilter get _filter => _filterValue;
+  set _filter(BCChatFilter v) {
+    _filterValue = v;
+    _coreStale = true;
+  }
+
   // REQ-FIND-017: invite count seen by the previous evaluation of
   // _dropInvitesFilterWhenNoInvites (null before the first one), and whether
   // the one-time cold-start check of the restored filter has run yet.
   int? _lastInviteCount;
   bool _invitesRestoreChecked = false;
-  bool _hideEmpty = false;
+  bool _hideEmptyValue = false;
+  bool get _hideEmpty => _hideEmptyValue;
+  set _hideEmpty(bool v) {
+    _hideEmptyValue = v;
+    _coreStale = true;
+  }
+
   bool _syncFailed = false;
   final AppState _app = AppState();
 
   /// REQ-ROOM-028: selected folder to narrow the list to (null = all folders).
-  String? _folderFilter;
+  String? _folderFilterValue;
+  String? get _folderFilter => _folderFilterValue;
+  set _folderFilter(String? v) {
+    _folderFilterValue = v;
+    _coreStale = true;
+  }
 
   /// REQ-ROOM-003: manual drag-to-reorder mode (persisted order always
   /// applies once set; this only toggles whether it overrides the
   /// recency/unread/favourite sort below).
-  bool _manualOrder = false;
+  bool _manualOrderValue = false;
+  bool get _manualOrder => _manualOrderValue;
+  set _manualOrder(bool v) {
+    _manualOrderValue = v;
+    _coreStale = true;
+  }
 
-  final Map<String, int> _lastNotificationCount = {};
-  Timer? _notifDebounce;
   // Backend notifications are coalesced: a server posting bursts of messages
   // makes the backend notify hundreds of times a minute, and each one used to
   // rebuild the whole list and re-arm the new-activity SnackBar.
@@ -196,14 +212,10 @@ abstract class BCChatListState extends State<BCChatList>
   static const Duration dataMaxWait = Duration(seconds: 1);
   Timer? _dataDebounce;
   Timer? _dataMaxWait;
-  // Last time a room (not muted) gained unread messages; the banner is not
-  // re-armed until this is older than 4 s.
-  DateTime? _lastNotifSignal;
   bool _dataDirty = false;
   // Signature of what the rows show at the last applied update; an update
   // that leaves it unchanged does not call setState.
   int? _lastRoomsSig;
-  DateTime? _lastNotifShown;
 
   /// REQ-MISC-003 (FC #784, "Allow disabling user status segment in chat
   /// list"): direct-chat roomId -> the OTHER member's last-known presence
@@ -214,137 +226,107 @@ abstract class BCChatListState extends State<BCChatList>
   final Map<String, String> _dmPresence = {};
   DateTime? _lastDmPresenceLoad;
 
-  List<BCRoom> get _filteredRooms {
-    var list = rooms;
-    if (_app.boolOf(SettingKeys.autoAcceptInvites)) {
-      // REQ-ROOM-032 (#2892): while auto-accept is on, an invite is about
-      // to be silently joined by SyncUseCase's sync-driven auto-accept
-      // (sync_usecase.dart's `_autoAcceptInvites`) well before a human
-      // could act on an Accept/Decline row here, so the chat list simply
-      // never renders it as a pending invite in the first place.
-      list = list.where((r) => r.membership != BCMembership.invite).toList();
+  // The chat list is the Rust core's (ChatListModel): which rooms show, their
+  // order, sections, unread and mention flags and the badge counts. This
+  // screen hands it the user's choices ([_coreConfig]) and draws the answer.
+  ChatListState _core = ChatListState.empty;
+  Map<String, ChatListRowView> _rowById = const {};
+  List<BCRoom> _shown = const [];
+  bool _coreStale = true;
+  String? _coreKey;
+
+  Map<String, dynamic> _coreConfig() => chatListConfigJson(
+    filter: _filter.name,
+    query: _searchQuery,
+    folder: _folderFilter,
+    hideEmptySpaces: _hideEmpty,
+    manualOrder: _manualOrder,
+    customOrder: _app.customOrder,
+    manuallyUnread: _app.unreadRooms,
+    folders: _app.roomFolders,
+    autoAcceptInvites: _app.boolOf(SettingKeys.autoAcceptInvites),
+    hideRead: _app.boolOf(SettingKeys.hideRead),
+    hideLowPriority: _app.boolOf(SettingKeys.hideLowPrio),
+    autoArchiveDays: _app
+        .doubleOf(SettingKeys.autoArchiveInactiveDays)
+        .round(),
+  );
+
+  /// The signed-in account's own core, when this list shows it (no injected
+  /// room list) and it has a session; null otherwise.
+  RustSdkBackend? get _accountCore {
+    if (widget.rooms != null) return null;
+    try {
+      final Object b = _backend.backend;
+      return b is RustSdkBackend && b.isAvailable && _backend.userId != null
+          ? b
+          : null;
+    } catch (_) {
+      return null;
     }
-    // REQ-ROOM-030/REQ-FIND-009: an archived room is hidden from every
-    // filter except the dedicated "archived" one — that's the whole point
-    // of archiving it, mirroring how a space's child room is hidden from
-    // "all" below once it has its own entry point. Skipped while actively
-    // searching (same carve-out the space-child exclusion uses) so a
-    // search can still reach an archived room directly.
-    if (_searchQuery.isEmpty) {
-      list = filterByArchived(
-        list,
-        showArchived: _filter == BCChatFilter.archived,
-        inactiveDays: _app
-            .doubleOf(SettingKeys.autoArchiveInactiveDays)
-            .round(),
+  }
+
+  int _roomsSignature();
+
+  /// What the core's answer depends on that [_coreConfig] does not carry:
+  /// the rooms (as [_roomsSignature] sees them, plus the fields the core reads
+  /// that the signature leaves out) and the signed-in user.
+  String _coreInputKey(String cfg) =>
+      '$cfg|${_backend.userId}|${_roomsSignature()}|'
+      '${Object.hashAll([for (final r in rooms) Object.hash(r.isSpace, r.isLowPriority, r.joinedAtTime, r.topic)])}';
+
+  /// Asks the core for the list under the current choices and takes the answer.
+  void _recomputeCore() {
+    _coreStale = false;
+    final list = rooms;
+    final cfg = jsonEncode(_coreConfig());
+    _coreKey = _coreInputKey(cfg);
+    Map<String, dynamic>? answer;
+    final live = _accountCore;
+    if (live != null) {
+      try {
+        answer = live.chatListStateNow(cfg);
+      } catch (e) {
+        debugPrint('BCChatList: core chat list unavailable, computing from the room list: $e');
+      }
+    }
+    try {
+      answer ??= RustSdkBackend.chatListCompute(
+        jsonEncode([for (final r in list) chatListRowJson(r)]),
+        _backend.userId ?? '',
+        cfg,
       );
+    } catch (e) {
+      debugPrint('BCChatList: chat list computation failed: $e');
     }
-    if (_filter == BCChatFilter.invites) {
-      list = list.where((r) => r.membership == BCMembership.invite).toList();
-    } else if (_filter == BCChatFilter.unread) {
-      list = list
-          .where(
-            (r) =>
-                r.hasNewMessages ||
-                r.notificationCount > 0 ||
-                _app.unreadRooms.contains(r.id),
-          )
-          .toList();
-    } else if (_filter == BCChatFilter.spaces) {
-      list = list.where((r) => r.isSpace).toList();
-    } else if (_filter == BCChatFilter.direct) {
-      list = list.where((r) => r.isDirectChat && !r.isSpace).toList();
-    } else if (_filter == BCChatFilter.groups) {
-      list = list.where((r) => !r.isDirectChat && !r.isSpace).toList();
-    } else if (_filter == BCChatFilter.mentions) {
-      list = list.where(_isMention).toList();
-    } else if (_filter == BCChatFilter.muted) {
-      list = list.where((r) => r.isMuted).toList();
-    } else if (_filter == BCChatFilter.fav) {
-      list = list.where((r) => r.isFavourite).toList();
+    _core = answer == null ? ChatListState.empty : ChatListState.fromJson(answer);
+    final byId = {for (final r in list) r.id: r};
+    _rowById = {for (final v in _core.all) v.id: v};
+    _shown = [
+      for (final v in _core.all)
+        if (byId[v.id] != null) byId[v.id]!,
+    ];
+  }
+
+  /// Marks the core state stale when the rooms, the user's choices or the
+  /// settings it was computed from changed since. Called at the top of build.
+  void _refreshCoreIfInputsChanged() {
+    if (_coreStale) return;
+    if (_coreKey != _coreInputKey(jsonEncode(_coreConfig()))) {
+      _coreStale = true;
     }
-    if (_folderFilter != null) {
-      list = list.where((r) => _app.folderOf(r.id) == _folderFilter).toList();
-    }
-    if (_searchQuery.isNotEmpty) {
-      final q = _searchQuery.toLowerCase();
-      list = list
-          .where(
-            (r) =>
-                (r.name?.toLowerCase().contains(q) ?? false) ||
-                (r.topic?.toLowerCase().contains(q) ?? false) ||
-                r.id.toLowerCase().contains(q),
-          )
-          .toList();
-    }
-    // "Hide empty" toggle: collapse spaces with no activity. Uses the same
-    // aggregated-unread notion as everywhere else (REQ-ROOM-007) — a space
-    // whose own count is 0 but whose children have unread messages is not
-    // "empty" and must not be hidden here.
-    if (_hideEmpty) {
-      list = list.where((r) => !(r.isSpace && !_isUnread(r))).toList();
-    }
-    // #576: hide read rooms / low-priority rooms from the all list.
-    if (_filter == BCChatFilter.all && !_searchQuery.isNotEmpty) {
-      if (_app.boolOf(SettingKeys.hideRead)) {
-        list = list
-            .where(
-              (r) =>
-                  r.hasNewMessages ||
-                  r.notificationCount > 0 ||
-                  _app.unreadRooms.contains(r.id),
-            )
-            .toList();
-      }
-      if (_app.boolOf(SettingKeys.hideLowPrio)) {
-        list = list.where((r) => !r.isLowPriority).toList();
-      }
-      // REQ-FIND-009 (#2788): a room that's a child of some space already
-      // has its own entry point (open the space, see BCSpaceBrowser) — the
-      // flat "All" list shouldn't also list it a second time alongside the
-      // space itself. Skipped while searching so a search can still find
-      // it directly.
-      final spaceChildren = spaceChildRoomIds(rooms);
-      if (spaceChildren.isNotEmpty) {
-        list = list.where((r) => !spaceChildren.contains(r.id)).toList();
-      }
-    }
-    // REQ-ROOM-003: manual order mode sorts purely by the user's saved drag
-    // order (rooms never manually placed fall in after, in their previous
-    // relative order) — skips the recency/unread/favourite sort below.
-    if (_manualOrder) {
-      final order = _app.customOrder;
-      final indexed = list.indexed.toList();
-      indexed.sort((x, y) {
-        final ai = order.indexOf(x.$2.id);
-        final bi = order.indexOf(y.$2.id);
-        if (ai == -1 && bi == -1) return x.$1.compareTo(y.$1);
-        if (ai == -1) return 1;
-        if (bi == -1) return -1;
-        return ai.compareTo(bi);
-      });
-      return indexed.map((e) => e.$2).toList();
-    }
-    // Sort: favourites first (all view only), then unread first, then by
-    // latest event time (#1826). Index tiebreak keeps the sort stable.
-    final indexed = list.indexed.toList();
-    indexed.sort((x, y) {
-      final a = x.$2;
-      final b = y.$2;
-      if (_filter == BCChatFilter.all && _searchQuery.isEmpty) {
-        final aFav = a.isFavourite ? 1 : 0;
-        final bFav = b.isFavourite ? 1 : 0;
-        if (aFav != bFav) return bFav - aFav;
-      }
-      final aUnread = _isUnread(a) ? 1 : 0;
-      final bUnread = _isUnread(b) ? 1 : 0;
-      if (aUnread != bUnread) return bUnread - aUnread;
-      final byTime = b.sortTime.compareTo(a.sortTime);
-      if (byTime != 0) return byTime;
-      return x.$1.compareTo(y.$1);
-    });
-    list = indexed.map((e) => e.$2).toList();
-    return list;
+  }
+
+  ChatListState get _coreState {
+    if (_coreStale) _recomputeCore();
+    return _core;
+  }
+
+  /// The rooms the list shows, in display order: invites, favourites, active,
+  /// inactive.
+  List<BCRoom> get _filteredRooms {
+    _coreState;
+    return _shown;
   }
 
   /// See [BCChatList.rooms]'s doc comment for what this DI seam is for.
@@ -367,49 +349,28 @@ abstract class BCChatListState extends State<BCChatList>
   List<BCRoom> get rooms => widget.rooms ?? _backend.rooms;
 
   // REQ-ROOM-007: a space is "unread" if it or any of its (recursive)
-  // children has unread activity, so it sorts/badges the same way a room
-  // with a fresh message would.
+  // children has unread activity; the core decides, per shown row.
   bool _isUnread(BCRoom room) {
-    if (room.hasNewMessages ||
-        room.notificationCount > 0 ||
-        _app.unreadRooms.contains(room.id)) {
-      return true;
-    }
-    if (room.isSpace) {
-      return aggregatedHasUnread(room, rooms, manuallyUnread: _app.unreadRooms);
-    }
-    return false;
+    _coreState;
+    return _rowById[room.id]?.unread ?? false;
   }
 
-  int _notificationCountFor(BCRoom room) => room.isSpace
-      ? aggregatedNotificationCount(room, rooms)
-      : room.notificationCount;
+  int _notificationCountFor(BCRoom room) {
+    _coreState;
+    return _rowById[room.id]?.notificationCount ?? room.notificationCount;
+  }
 
   bool _isMention(BCRoom room) {
-    final myId = _backend.userId;
-    return myId != null &&
-        room.latestEvent?.senderId != myId &&
-        room.latestEvent?.body?.contains('@$myId') == true;
+    _coreState;
+    return _rowById[room.id]?.mention ?? false;
   }
 
-  int get _unreadCount => rooms.where(_isUnread).length;
+  int get _unreadCount => _coreState.counts.unreadRooms;
 
-  // REQ-ROOM-032 (#2892): 0 while auto-accept is on — those rooms are about
-  // to be silently joined (see [_filteredRooms]'s matching guard), so there
-  // is nothing pending that actually needs the user's attention.
-  int get _inviteCount => _app.boolOf(SettingKeys.autoAcceptInvites)
-      ? 0
-      : rooms.where((r) => r.membership == BCMembership.invite).length;
+  // REQ-ROOM-032 (#2892): 0 while auto-accept is on (the core's count).
+  int get _inviteCount => _coreState.counts.invites;
 
-  int get _totalUnread {
-    var total = 0;
-    final manual = _app.unreadRooms.toSet();
-    for (final room in rooms) {
-      total += room.notificationCount;
-      manual.remove(room.id);
-    }
-    return total + manual.length;
-  }
+  int get _totalUnread => _coreState.counts.totalNotifications;
 
   String _filterDisplayName(L10n l10n, BCChatFilter f) {
     switch (f) {
@@ -501,8 +462,12 @@ mixin RoomActions on BCChatListState {
       SnackBar(
         content: Text(
           _app.unreadRooms.contains(room.id)
-              ? '${room.trustedName ?? 'Room'} marked as unread'
-              : '${room.trustedName ?? 'Room'} marked as read',
+              ? L10n.of(context).chatListRoomMarkedUnread(
+                  room.trustedName ?? L10n.of(context).roomDirectoryFallbackName,
+                )
+              : L10n.of(context).chatListRoomMarkedRead(
+                  room.trustedName ?? L10n.of(context).roomDirectoryFallbackName,
+                ),
         ),
         duration: const Duration(seconds: 1),
       ),
@@ -567,9 +532,15 @@ mixin RoomActions on BCChatListState {
               leading: room.isMuted
                   ? const Icon(Icons.notifications)
                   : const Icon(Icons.notifications_off),
-              title: Text(room.isMuted ? 'Unmute room' : 'Mute room'),
+              title: Text(
+                room.isMuted
+                    ? L10n.of(context).chatListUnmuteRoom
+                    : L10n.of(context).chatListMuteRoom,
+              ),
               subtitle: Text(
-                'Stop notifications for ${room.trustedName ?? 'this room'}',
+                L10n.of(context).chatListStopNotificationsFor(
+                  room.trustedName ?? L10n.of(context).chatListThisRoomFallback,
+                ),
               ),
               onTap: () {
                 Navigator.pop(ctx);
@@ -600,8 +571,8 @@ mixin RoomActions on BCChatListState {
               ),
               title: Text(
                 _app.unreadRooms.contains(room.id)
-                    ? 'Mark as read'
-                    : 'Mark as unread',
+                    ? L10n.of(context).markAsRead
+                    : L10n.of(context).chatListMarkAsUnread,
               ),
               onTap: () {
                 Navigator.pop(ctx);
@@ -611,7 +582,7 @@ mixin RoomActions on BCChatListState {
             ListTile(
               leading: const Icon(Icons.folder_outlined),
               title: Text(L10n.of(context).chatListMoveToFolderTitle),
-              subtitle: Text(_app.folderOf(room.id) ?? 'Not in a folder'),
+              subtitle: Text(_app.folderOf(room.id) ?? L10n.of(context).chatListNotInFolder),
               onTap: () {
                 Navigator.pop(ctx);
                 _moveToFolder(room);
@@ -627,8 +598,8 @@ mixin RoomActions on BCChatListState {
               ),
               title: Text(
                 room.isLowPriority
-                    ? 'Remove from low priority'
-                    : 'Mark as low priority',
+                    ? L10n.of(context).chatListRemoveFromLowPriority
+                    : L10n.of(context).chatListMarkAsLowPriority,
               ),
               subtitle: Text(L10n.of(context).chatListLowPrioritySubtitle),
               onTap: () {
@@ -646,11 +617,15 @@ mixin RoomActions on BCChatListState {
                     ? Icons.unarchive_outlined
                     : Icons.archive_outlined,
               ),
-              title: Text(room.isArchived ? 'Unarchive' : 'Archive'),
+              title: Text(
+                room.isArchived
+                    ? L10n.of(context).chatListUnarchive
+                    : L10n.of(context).archive,
+              ),
               subtitle: Text(
                 room.isArchived
-                    ? 'Show this room in the normal chat list again'
-                    : 'Hide this room from the chat list (still reachable via search or the "Archived" filter)',
+                    ? L10n.of(context).chatListUnarchiveSubtitle
+                    : L10n.of(context).chatListArchiveSubtitle,
               ),
               onTap: () {
                 Navigator.pop(ctx);
@@ -672,8 +647,8 @@ mixin RoomActions on BCChatListState {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => BCInputDialog(
-        title: 'Move to folder',
-        label: 'Folder name (empty to remove)',
+        title: L10n.of(ctx).chatListMoveToFolderTitle,
+        label: L10n.of(ctx).chatListFolderNameLabel,
         hint: current,
       ),
     );
@@ -684,8 +659,8 @@ mixin RoomActions on BCChatListState {
       SnackBar(
         content: Text(
           name.trim().isEmpty
-              ? '${room.trustedName ?? 'Room'} removed from its folder'
-              : '${room.trustedName ?? 'Room'} moved to "$name"',
+              ? L10n.of(context).chatListRoomRemovedFromFolder(room.trustedName ?? 'Room')
+              : L10n.of(context).chatListRoomMovedToFolder(room.trustedName ?? 'Room', name),
         ),
         duration: const Duration(seconds: 2),
       ),
@@ -700,9 +675,9 @@ mixin RoomJoining on BCChatListState {
   Future<void> _joinRoom() async {
     final alias = await showDialog<String>(
       context: context,
-      builder: (ctx) => const BCInputDialog(
-        title: 'Join Room',
-        label: 'Room ID or alias',
+      builder: (ctx) => BCInputDialog(
+        title: L10n.of(ctx).chatListJoinRoomMenuItem,
+        label: L10n.of(ctx).chatListRoomIdOrAliasLabel,
         hint: '#room:server.org or !id:server.org',
       ),
     );
@@ -826,7 +801,7 @@ mixin RoomJoining on BCChatListState {
       await _refresh();
       if (spaceId != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Space "${result.name}" created')),
+          SnackBar(content: Text(L10n.of(context).chatListSpaceCreated(result.name))),
         );
         setState(() => _filter = BCChatFilter.spaces);
         unawaited(_app.setRoomListFilter(BCChatFilter.spaces.name));
@@ -840,26 +815,26 @@ mixin RoomJoining on BCChatListState {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(room.trustedName ?? 'Room Invite'),
+        title: Text(room.trustedName ?? L10n.of(context).chatListRoomInviteTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (room.topic != null && room.topic!.isNotEmpty)
               Text(
-                'Topic: ${room.topic}',
+                L10n.of(context).chatListInviteTopic(room.topic!),
                 style: const TextStyle(fontSize: 13),
               ),
             const SizedBox(height: 8),
-            Text('Room ID: ${room.id}', style: const TextStyle(fontSize: 12)),
+            Text(L10n.of(context).roomSettingsRoomIdLabel(room.id), style: const TextStyle(fontSize: 12)),
             if (room.memberCount > 0)
               Text(
-                'Members: ${room.memberCount}',
+                L10n.of(context).chatListInviteMembers(room.memberCount),
                 style: const TextStyle(fontSize: 12),
               ),
             if (room.latestEvent?.senderId != null)
               Text(
-                'Invited by ${inviterLabel(room, _app.nicknames)}',
+                L10n.of(context).chatListInvitedBy(inviterLabel(room, _app.nicknames)),
                 style: const TextStyle(fontSize: 12),
               ),
             const SizedBox(height: 16),
@@ -878,7 +853,7 @@ mixin RoomJoining on BCChatListState {
                   onPressed: () {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Preview: ${room.displayName}')),
+                      SnackBar(content: Text(L10n.of(context).chatListPreviewRoom(room.displayName))),
                     );
                   },
                   child: Text(L10n.of(context).previewLabel),
@@ -994,6 +969,7 @@ class BCChatListController extends BCChatListState
         BCChatFilter.all;
     _dropSpacesFilterWhenNoSpaces();
     _dropInvitesFilterWhenNoInvites(coldStart: true);
+    unawaited(_loadInactiveExpanded());
     _searchCtrl.addListener(() {
       _searchDebounce?.cancel();
       _searchDebounce = Timer(const Duration(milliseconds: 250), () {
@@ -1047,7 +1023,8 @@ class BCChatListController extends BCChatListState
     // Wire push: UnifiedPush init + notification tap → open room (single instance)
     _app.push.onNotificationTap = onChatTapById;
     _app.push.onPushUnavailable = _showPushUnavailableDialog;
-    _app.push.init();
+    // Reminders the agent set go back on the clock once the plugin is ready.
+    _app.push.init().whenComplete(AgentReminders.instance.restore);
     // Same reasoning as `_initialLoading` above: a test-injected room list
     // has no live session to sync, so this must never fire a real
     // `_backend.startSync()` FFI call regardless of whether the injected
@@ -1117,6 +1094,28 @@ class BCChatListController extends BCChatListState
   }
   // END_CHAT_LIST_DROP_INVITES_FILTER
 
+  Future<void> _loadInactiveExpanded() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final v = p.getBool(_inactiveExpandedPref) ?? false;
+      if (mounted && v != _inactiveExpanded) {
+        setState(() => _inactiveExpanded = v);
+      }
+    } catch (e) {
+      debugPrint('BCChatList: _loadInactiveExpanded failed: $e');
+    }
+  }
+
+  Future<void> _setInactiveExpanded(bool v) async {
+    setState(() => _inactiveExpanded = v);
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(_inactiveExpandedPref, v);
+    } catch (e) {
+      debugPrint('BCChatList: persisting inactive section failed: $e');
+    }
+  }
+
   void _onAppState() {
     // REQ-ROOM-010: a "Spaces" button elsewhere (e.g. BCChatView's app bar)
     // can request this already-mounted room list jump straight to the
@@ -1131,6 +1130,7 @@ class BCChatListController extends BCChatListState
         unawaited(_app.setRoomListFilter(f.name));
       }
     }
+    _coreStale = true;
     if (mounted) setState(() {});
   }
 
@@ -1235,6 +1235,7 @@ class BCChatListController extends BCChatListState
     // The injected room list (DI seam) changed: the same invite transition
     // rule as for a backend data update applies (REQ-FIND-017).
     if (widget.rooms != oldWidget.rooms) {
+      _coreStale = true;
       _dropInvitesFilterWhenNoInvites(coldStart: false);
     }
   }
@@ -1245,7 +1246,6 @@ class BCChatListController extends BCChatListState
     _syncOkSub?.cancel();
     _syncErrSub?.cancel();
     _app.removeListener(_onAppState);
-    _notifDebounce?.cancel();
     _dataDebounce?.cancel();
     _dataMaxWait?.cancel();
     _searchDebounce?.cancel();
@@ -1333,6 +1333,7 @@ class BCChatListController extends BCChatListState
   ]);
 
   void _applyData() {
+    _coreStale = true;
     // Rooms may have just arrived (first sync, a join): the restore in
     // initState ran against whatever was loaded then, so the vacuous-filter
     // check has to re-run here too — see _dropSpacesFilterWhenNoSpaces.
@@ -1353,56 +1354,57 @@ class BCChatListController extends BCChatListState
     // callback itself.
     unawaited(_maybeLoadDirectPresence());
     // In-app notification: room gained unread messages while on the list.
-    // REQ-PUSH-002: see inAppNotificationTextFor's doc comment for why this
+    // REQ-PUSH-002: see inAppNotificationText's doc comment for why this
     // is the only in-app substitute for the "app open" case, and why it
     // must show the sender's name.
-    final now = DateTime.now();
-    final signalBefore = _lastNotifSignal;
-    for (final room in rooms) {
-      if (room.membership != BCMembership.join) continue;
-      final prev = _lastNotificationCount[room.id];
-      final text = inAppNotificationTextFor(
-        room,
-        prev,
-        newMessageLabel: L10n.of(context).chatViewNewMessageTooltip,
+    unawaited(_showBannerIfCoreSays());
+  }
+
+  /// REQ-PUSH-002: asks the core whether this update of the list gets the
+  /// in-app banner (it keeps the previous counts and the 4 s burst rule, and
+  /// returns at most one room per update, so no timer is needed here) and, if
+  /// it names a room, shows the SnackBar for it.
+  Future<void> _showBannerIfCoreSays() async {
+    final core = _accountCore;
+    if (core == null) return;
+    final Map<String, dynamic> answer;
+    try {
+      answer = await core.chatListBanner(
+        jsonEncode([
+          for (final r in rooms)
+            {
+              'id': r.id,
+              'membership': r.membership.name,
+              'is_muted': r.isMuted,
+              'notification_count': r.notificationCount,
+            },
+        ]),
       );
-      // A muted room, or an update that does not raise its unread count
-      // (text == null), never shows the banner. Every other would-be
-      // notification extends the burst; the banner shows only when the
-      // list was quiet for 4 s before it.
-      var cooling = true;
-      if (text != null && !room.isMuted) {
-        final signal = signalBefore;
-        cooling =
-            signal != null && now.difference(signal) < const Duration(seconds: 4);
-        _lastNotifSignal = now;
-      }
-      if (text != null &&
-          !room.isMuted &&
-          !cooling &&
-          _notifDebounce?.isActive != true) {
-        _notifDebounce = Timer(const Duration(milliseconds: 400), () {
-          if (mounted) {
-            _lastNotifShown = DateTime.now();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                duration: const Duration(seconds: 4),
-                action: SnackBarAction(
-                  label: 'Open',
-                  onPressed: () => onChatTap(room),
-                ),
-              ),
-            );
-          }
-        });
-      }
-      _lastNotificationCount[room.id] = room.notificationCount;
+    } catch (e) {
+      debugPrint('BCChatList: core banner decision unavailable: $e');
+      return;
     }
+    final roomId = answer['room_id'];
+    if (!mounted || roomId is! String) return;
+    final room = rooms.where((r) => r.id == roomId).firstOrNull;
+    if (room == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          inAppNotificationText(
+            room,
+            newMessageLabel: L10n.of(context).chatViewNewMessageTooltip,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        duration: const Duration(seconds: 4),
+        action: SnackBarAction(
+          label: L10n.of(context).open,
+          onPressed: () => onChatTap(room),
+        ),
+      ),
+    );
   }
 
   /// REQ-MISC-003 (FC #784): refreshes [_dmPresence] for the user's direct
@@ -1603,10 +1605,18 @@ class BCChatListController extends BCChatListState
       // field below. `labelText` (the floating label) and the prefix icon's
       // tooltip are untouched, so the merged node's label is the semantic name
       // first, then the visible label; pins, behavior and layout unchanged.
-      child: MergeSemantics(
-        child: Semantics(
+      // The schema id `chatlist.search-field` sits on this same Semantics, so
+      // scenarios find the field by it and it lands on the field's own node (the
+      // Android EditText). It is NOT wrapped in MergeSemantics any more: an
+      // identifier node merged up into a MergeSemantics parent trips the
+      // framework's merge assertion (semantics.dart:4932) as soon as the clear
+      // button appears on typing. The label route is unchanged: the same
+      // `Semantics(label:)` carries the name onto the field's own node.
+      child: Semantics(
+          identifier: ChatlistIds.searchField,
           label: l10n.chatListSearchChatsSemantics,
           child: TextField(
+            key: ChatlistKeys.searchField,
             controller: _searchCtrl,
             focusNode: _searchFocusNode,
             decoration: InputDecoration(
@@ -1658,7 +1668,6 @@ class BCChatListController extends BCChatListState
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -1676,11 +1685,14 @@ class BCChatListController extends BCChatListState
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 12,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: withSemanticsId(
+          ChatlistIds.searchSummary,
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
@@ -1839,7 +1851,7 @@ class BCChatListController extends BCChatListState
                   am
                       .switchTo(i, backend: _backend)
                       .catchError((e) {
-                        showError(e, label: 'Could not switch account');
+                        showError(e, label: mounted ? L10n.of(context).chatListSwitchAccountFailed : 'Could not switch account');
                       })
                       .whenComplete(() {
                         if (mounted) _refresh();
@@ -1876,15 +1888,7 @@ class BCChatListController extends BCChatListState
     final direct = rooms.where((r) => r.isDirectChat && !r.isSpace).length;
     final groups = rooms.where((r) => !r.isDirectChat && !r.isSpace).length;
     final fav = rooms.where((r) => r.isFavourite).length;
-    final inactiveDays = _app
-        .doubleOf(SettingKeys.autoArchiveInactiveDays)
-        .round();
-    final now = DateTime.now();
-    final archived = rooms
-        .where(
-          (r) => isEffectivelyArchived(r, inactiveDays: inactiveDays, now: now),
-        )
-        .length;
+    final archived = _coreState.counts.archived;
     final unread = _unreadCount;
     // BCChatFilter.all deliberately has no entry here: its chip label
     // already reads "All (N total)", and a 'Show all chats' tooltip only
@@ -1999,7 +2003,7 @@ class BCChatListController extends BCChatListState
     // and has 48dp+ items. A dot on the button shows a hidden filter or
     // folder is active.
     const primary = {BCChatFilter.all, BCChatFilter.unread};
-    final folders = _app.folderNames.toList()..sort();
+    final folders = _coreState.folders;
     final hiddenActive =
         !primary.contains(_filter) || _folderFilter != null;
     final anyActive = _filter != BCChatFilter.all ||
@@ -2152,19 +2156,22 @@ class BCChatListController extends BCChatListState
     // Over every known room, not the filtered ones, so a tag does not come
     // and go as the search text or the filter changes.
     final disambiguators = roomDisambiguators(rooms);
-    final groupFavourites =
-        _filter == BCChatFilter.all && _searchQuery.isEmpty && !_manualOrder;
-    var favouritesHeaderShown = false;
     var previousWasRead = true;
-    for (final room in _filteredRooms) {
-      final isFavouriteRun = groupFavourites && room.isFavourite;
+    final core = _coreState;
+    final byId = {for (final r in rooms) r.id: r};
+    final favIds = {for (final v in core.favourites) v.id};
+    var favouritesHeaderShown = false;
+    final sections = [...core.invites, ...core.favourites, ...core.active];
+    for (final v in sections) {
+      final room = byId[v.id];
+      if (room == null) continue;
+      final isFavouriteRun = favIds.contains(v.id);
       if (isFavouriteRun && !favouritesHeaderShown) {
         favouritesHeaderShown = true;
-        final favCount = _filteredRooms.where((r) => r.isFavourite).length;
         items.add(
           withSemanticsId(ChatlistIds.favouritesSectionHeader, _FavouritesSectionHeader(
             key: ChatlistKeys.favouritesSectionHeader,
-            count: favCount,
+            count: core.favourites.length,
             collapsed: _app.favouritesSectionCollapsed,
             onToggle: () => _app.setFavouritesSectionCollapsed(
               !_app.favouritesSectionCollapsed,
@@ -2175,48 +2182,71 @@ class BCChatListController extends BCChatListState
       final unread = _isUnread(room);
       if (isFavouriteRun && _app.favouritesSectionCollapsed) {
         // Hidden while the section is collapsed, but still tracked for the
-        // "New activity" divider below so its behavior for the rest of the
-        // list doesn't change just because favourites are currently hidden.
+        // "New activity" divider below.
         previousWasRead = !unread;
         continue;
       }
       if (unread && previousWasRead) {
         items.add(const _NewActivityDivider());
       }
-      final isInvite = room.membership == BCMembership.invite;
+      items.add(_roomRow(room, disambiguators));
+      previousWasRead = !unread;
+    }
+    final inactive = [
+      for (final v in core.inactive)
+        if (byId[v.id] != null) byId[v.id]!,
+    ];
+    if (inactive.isNotEmpty) {
       items.add(
-        Tooltip(
-          key: ChatlistKeys.roomTooltip(room.id),
-          message: L10n.of(context).chatListOpenChatTooltip,
-          // The row's own node already carries a real label (the chat name);
-          // a tooltip node here would be a tappable (long-press) node named
-          // only by its tooltip. The tooltip stays for mouse hover.
-          excludeFromSemantics: true,
-          child: BCChatListItem(
-            key: ValueKey(room.id),
-            room: room,
-            onTap: () => onChatTap(room),
-            onLongPress: isInvite ? null : () => _showRoomMenu(room),
-            manuallyUnread: _app.unreadRooms.contains(room.id),
-            highlight: _searchQuery,
-            onAccept: isInvite ? () => _acceptInvite(room) : null,
-            onDecline: isInvite ? () => _declineInvite(room) : null,
-            onInviteInfo: isInvite ? () => _showInviteInfo(room) : null,
-            notificationCountOverride: room.isSpace
-                ? _notificationCountFor(room)
-                : null,
-            hasUnreadOverride: room.isSpace ? unread : null,
-            folder: _app.folderOf(room.id),
-            keyboardHighlighted: room.id == _highlightedSearchRoomId,
-            presence: _dmPresence[room.id],
-            disambiguator: disambiguators[room.id],
-            selected: room.id == openPaneRoomId,
+        withSemanticsId(
+          ChatlistIds.inactiveSectionHeader,
+          _InactiveSectionHeader(
+            key: ChatlistKeys.inactiveSectionHeader,
+            count: inactive.length,
+            expanded: _inactiveExpanded,
+            onToggle: () => _setInactiveExpanded(!_inactiveExpanded),
           ),
         ),
       );
-      previousWasRead = !unread;
+      if (_inactiveExpanded) {
+        for (final room in inactive) {
+          items.add(_roomRow(room, disambiguators));
+        }
+      }
     }
     return items;
+  }
+
+  Widget _roomRow(BCRoom room, Map<String, String> disambiguators) {
+    final isInvite = room.membership == BCMembership.invite;
+    final unread = _isUnread(room);
+    return Tooltip(
+      key: ChatlistKeys.roomTooltip(room.id),
+      message: L10n.of(context).chatListOpenChatTooltip,
+      // The row's own node already carries a real label (the chat name);
+      // a tooltip node here would be a tappable (long-press) node named
+      // only by its tooltip. The tooltip stays for mouse hover.
+      excludeFromSemantics: true,
+      child: BCChatListItem(
+        key: ValueKey(room.id),
+        room: room,
+        onTap: () => onChatTap(room),
+        onLongPress: isInvite ? null : () => _showRoomMenu(room),
+        manuallyUnread: _app.unreadRooms.contains(room.id),
+        highlight: _searchQuery,
+        onAccept: isInvite ? () => _acceptInvite(room) : null,
+        onDecline: isInvite ? () => _declineInvite(room) : null,
+        onInviteInfo: isInvite ? () => _showInviteInfo(room) : null,
+        notificationCountOverride:
+            room.isSpace ? _notificationCountFor(room) : null,
+        hasUnreadOverride: room.isSpace ? unread : null,
+        folder: _app.folderOf(room.id),
+        keyboardHighlighted: room.id == _highlightedSearchRoomId,
+        presence: _dmPresence[room.id],
+        disambiguator: disambiguators[room.id],
+        selected: room.id == openPaneRoomId,
+      ),
+    );
   }
 
   /// REQ-ROOM-018: the actual room-list content, as slivers for
@@ -2502,6 +2532,7 @@ class BCChatListController extends BCChatListState
 
   @override
   Widget build(BuildContext context) {
+    _refreshCoreIfInputsChanged();
     final router = GoRouter.maybeOf(context);
     final hosts =
         widget.shell == null &&
@@ -3065,8 +3096,8 @@ class BCChatListController extends BCChatListState
                                     // the same (expanded/collapsed) state it was left in.
                                     Tooltip(
                                       message: _app.spacesSectionCollapsed
-                                          ? 'Expand spaces'
-                                          : 'Collapse spaces',
+                                          ? L10n.of(context).chatListExpandSpacesTooltip
+                                          : L10n.of(context).chatListCollapseSpacesTooltip,
                                       child: IconButton(
                                         icon: Icon(
                                           _app.spacesSectionCollapsed
@@ -3282,6 +3313,59 @@ class _NewActivityDivider extends StatelessWidget {
   }
 }
 
+/// Prefs key for the expanded state of the "Inactive (N)" section.
+const _inactiveExpandedPref = 'inactive_section_expanded';
+
+class _InactiveSectionHeader extends StatelessWidget {
+  const _InactiveSectionHeader({
+    super.key,
+    required this.count,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final int count;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = L10n.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onToggle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 6),
+          child: Row(
+            children: [
+              Icon(Icons.history, size: 14, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.chatListInactiveSection(count),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+              Icon(
+                expanded ? Icons.expand_less : Icons.expand_more,
+                size: 20,
+                color: color,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// REQ-THEME-006: collapsible "Favourites" section header shown above the
 /// favourite rooms in the unfiltered/"all" room list — same collapse/expand
 /// affordance as the spaces filter's header (chat_list.dart's
@@ -3318,7 +3402,7 @@ class _FavouritesSectionHeader extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Favourites ($count)',
+                  L10n.of(context).chatListFavouritesHeader(count),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -3328,8 +3412,8 @@ class _FavouritesSectionHeader extends StatelessWidget {
               ),
               Tooltip(
                 message: collapsed
-                    ? 'Expand favourites'
-                    : 'Collapse favourites',
+                    ? L10n.of(context).chatListExpandFavouritesTooltip
+                    : L10n.of(context).chatListCollapseFavouritesTooltip,
                 child: Icon(
                   collapsed ? Icons.expand_more : Icons.expand_less,
                   size: 20,
@@ -3414,7 +3498,7 @@ class BCUserSearchDialogState extends State<BCUserSearchDialog> {
     } catch (e) {
       if (!mounted || query != _query) return;
       setState(() {
-        _error = 'Search failed';
+        _error = L10n.of(context).chatListSearchFailed;
         _loading = false;
       });
     }

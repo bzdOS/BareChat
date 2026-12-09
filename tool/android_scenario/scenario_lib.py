@@ -25,6 +25,10 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario", "generated"))
 from ids_g import SEMANTICS_IDS  # noqa: E402  (generated from the schema)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario"))
+import l10n_core  # noqa: E402  (the one arb reader of the three harnesses)
+import peer_core  # noqa: E402  (the one console plumbing of the second account)
+import run_core  # noqa: E402  (the run machinery of the three harnesses: step table, skip rule, steps.tsv, summary line)
 
 LOGIN_IDS = SEMANTICS_IDS["login"]
 
@@ -207,33 +211,11 @@ def has_text(nodes, needle):
     return find(nodes, needle) is not None
 
 
-# purpose: Parse one console-tool output into a dict; the tool prints one JSON
-#   object per call and a non-zero exit with {"ok":false,...} on failure.
-# output: dict with at least "ok" (False for anything unparseable).
-def parse_console(out):
-    for line in reversed(out.strip().splitlines()):
-        line = line.strip()
-        if line.startswith("{"):
-            try:
-                v = json.loads(line)
-                if isinstance(v, dict):
-                    v.setdefault("ok", False)
-                    return v
-            except ValueError:
-                pass
-    return {"ok": False, "error": "no JSON in output"}
-
-
-# purpose: Prove a decrypted message from `sender` containing `needle` is in a
-#   timeline. A still-encrypted event has type m.room.encrypted and an empty
-#   body, so it can never satisfy this (that is the point: UTD is a failure).
-# output: True/False.
-def message_received(events, sender, needle):
-    for ev in events:
-        if (ev.get("type") == "m.room.message" and ev.get("sender") == sender
-                and needle in (ev.get("body") or "")):
-            return True
-    return False
+# parse_console (one console-tool JSON line -> dict with "ok") and message_received (a decrypted message from
+# `sender` holding `needle` is in a timeline; a still-encrypted event never counts) live once, in
+# tool/scenario/peer_core.py, the shared console plumbing of every scenario's second account.
+parse_console = peer_core.parse_console
+message_received = peer_core.message_received
 
 
 # START_UTD_EVENTS
@@ -455,19 +437,24 @@ def provenance_verdict(expected_sha: str, installed_sha: str) -> tuple[bool, str
 # purpose: Rows are (step, ok, evidence_files, reason). Table text: a header
 #   comment line with mode and apk hash, then step x result x method x
 #   evidence x reason, tab separated.
-def steps_table(rows, mode, apk_sha, ms=None):
+#   ms: per-row wall ms; execs: per-row "execs input=2 uia=1 calls=40" text (StepMeter.line), "-" when none.
+#   Trailing columns (step result method evidence reason ms execs), each left out when its argument is None.
+def steps_table(rows, mode, apk_sha, ms=None, execs=None):
     method = evidence_method(mode)
-    out = ["# mode=%s apk_sha256=%s" % (mode, apk_sha),
-           "step\tresult\tmethod\tevidence\treason" + ("" if ms is None else "\tms")]
     ms = None if ms is None else list(ms)
+    execs = None if execs is None else list(execs)
+    if execs is not None and ms is None:
+        raise ValueError("the execs column needs the ms column before it")
+    table = []
     for i, (name, ok, files, reason) in enumerate(rows):
         res = "OK" if ok else "FAIL"
         if is_skip((name, ok, files, reason)):
             res, reason = "SKIP", reason[len(SKIP_MARK):]
-        out.append("\t".join([name, res, method, ",".join(files) or "-",
-                              (reason or "").replace("\t", " ").replace("\n", " ")]
-                             + ([] if ms is None else [str(ms[i]) if i < len(ms) and ms[i] is not None else ""])))
-    return "\n".join(out) + "\n"
+        table.append([name, res, method, ",".join(files) or "-", reason or ""]
+                     + ([] if ms is None else [str(ms[i]) if i < len(ms) and ms[i] is not None else ""])
+                     + ([] if execs is None else [execs[i] if i < len(execs) and execs[i] else "-"]))
+    return run_core.table_text("android", table, "# mode=%s apk_sha256=%s" % (mode, apk_sha),
+                               drop=(ms is None) + (execs is None))
 
 
 # purpose: Wait for something observable on the screen instead of sleeping a fixed time. The
@@ -494,17 +481,8 @@ def final_line(rows, mode, apk_sha):
     sk = sum(1 for r in rows if is_skip(r))
     k = sum(1 for r in rows if r[1]) - sk
     n = len(rows) - sk
-    tail = "mode=%s apk=%s" % (mode, apk_sha)
-    if sk:
-        tail += " skipped=%d" % sk
-    if sk and not n:
-        return "SCENARIO: FAIL step=none-ran steps=0/0 %s failed=none-ran" % tail
-    if n and k == n:
-        return "SCENARIO: OK steps=%d/%d %s" % (k, n, tail)
-    names = [r[0] for r in rows if not r[1]]
-    failed = ",".join(names)
-    return "SCENARIO: FAIL step=%s steps=%d/%d %s failed=%s" % (
-        names[0] if names else "none-ran", k, n, tail, failed or "none-ran")
+    return run_core.summary_line(bool(n and k == n), k, "", skipped=sk, ran=n, extra="mode=%s apk=%s" % (mode, apk_sha),
+                                 failed_names=[r[0] for r in rows if not r[1]])
 
 
 # purpose: Run steps declared as data. A plan entry is a dict: name, fn, needs (list of
@@ -540,74 +518,58 @@ def _takes_name(fn):
 
 
 def run_plan(plan, run, skip, reset=None, recover=None):
-    status, root = {}, {}
-    broken = None
+    # The rules are tool/scenario/run_core.py's; an Android entry is a dict in a list, cleanup_for=X is
+    # "always, after X was attempted", and a reset failure is ignored.
+    table = {}
     for e in plan:
-        name, cleanup = e["name"], e.get("cleanup_for")
-        if e.get("recover") and broken:
-            status[name], root[name] = None, root.get(broken, broken)
-            skip(name, "chat not recoverable after %s" % broken)
-            continue
-        if cleanup:
-            if status.get(cleanup) is None:
-                status[name], root[name] = None, root.get(cleanup, cleanup)
-                skip(name, "needs %s failed" % root[name])
-                continue
-        else:
-            bad = [n for n in e.get("needs", ()) if status.get(n) is not True]
-            if bad:
-                status[name], root[name] = None, root.get(bad[0], bad[0])
-                skip(name, "needs %s failed" % root[name])
-                continue
-        ok = bool(run(name, e["fn"]))
-        status[name] = ok
-        if not ok:
-            root[name] = name
-            if e.get("recover") and recover:
-                try:
-                    if not recover(name):
-                        broken = name
-                except Exception:
-                    broken = name
-            if e.get("dirty") and reset:
-                try:
-                    reset(name) if _takes_name(reset) else reset()
-                except Exception:
-                    pass
-    return status
+        table[e["name"]] = run_core.entry(
+            () if e.get("cleanup_for") else e.get("needs", ()), bool(e.get("dirty")), recover=bool(e.get("recover")),
+            **({"always": True, "after_attempt": (e["cleanup_for"],)} if e.get("cleanup_for") else {}))
+    out = run_core.run_steps(
+        [(e["name"], e["fn"]) for e in plan], table, lambda name, fn: (bool(run(name, fn)), ""), skip,
+        reset=(lambda after, passed: reset(after) if _takes_name(reset) else reset()) if reset else None,
+        recover=recover, reset_failure="ignore", skip_text="needs {root} failed", ignore_unscheduled=False)
+    return out.tri()
+
+
+ARB_LOCALES = ["intl_ru.arb", "intl_en.arb"]
+
+
+# purpose: Strings of the given arb keys in every locale the scenario runs in.
+def arb_strings(keys, root=None):
+    return l10n_core.strings(keys, root, tuple(f[len("intl_"):-len(".arb")] for f in ARB_LOCALES))
 
 
 # Needle lists per UI concept; the device may run in any supported locale, so
 # each lists the strings of the locales the scenario has been seen under.
-N_CHAT_LIST = ["Чаты (", "Chats ("]
+N_CHAT_LIST = [x + " (" for x in arb_strings(["chats"])]
 APP_PKG = "im.barechat"
-N_BACK = ["Назад к комнатам", "Back to rooms"]
-N_SEND = ["Прислать", "Send"]
+N_BACK = arb_strings(["chatViewShortcutBackToRooms"])
+N_SEND = arb_strings(["send"])
 N_ALLOW = ["Разрешить", "Allow"]
-N_PUSH_UNAVAILABLE = ["Push-уведомления недоступны", "Push notifications unavailable",
-                      "Push notifications are unavailable"]
-N_OK = ["Ок", "OK"]
-N_EDIT = ["Редактировать", "Edit"]
-N_REPLY = ["Ответить", "Reply"]
-N_MORE = ["Больше", "More"]
-N_SETTINGS = ["Настройки", "Settings"]
-N_EDITING = ["Редактирование", "Editing"]
-N_REPLYING = ["Ответ на", "Replying to"]
-N_ENCRYPTED = ["Зашифровано", "Encrypted"]
-N_COPY_USER = ["Скопировать ID пользователя", "Copy user ID"]
-N_INVITES_CHIP = ["Приглашения", "Invites"]
+N_PUSH_UNAVAILABLE = arb_strings(["pushNotificationsNotAvailable"])
+N_OK = arb_strings(["ok"])
+N_EDIT = arb_strings(["edit"])
+N_REPLY = arb_strings(["reply"])
+N_MORE = arb_strings(["more"])
+N_SETTINGS = arb_strings(["settings"])
+N_EDITING = arb_strings(["chatViewEditingLabel"])
+N_REPLYING = arb_strings(["chatViewReplyingToLabel"])
+N_ENCRYPTED = arb_strings(["encrypted"])
+N_COPY_USER = arb_strings(["memberListCopyUserId"])
+N_INVITES_CHIP = arb_strings(["chatListInvitesTooltip"])
 # The 48dp popup button of the filter row (tooltip chatListMoreFiltersTooltip); newer builds keep
 # Invites, Direct and Groups only in its menu.
-N_MORE_FILTERS = ["Другие фильтры", "More filters"]
-N_CLEAR = ["Очистить", "Clear"]
-N_ACCEPT = ["Принять", "Accept"]
+N_MORE_FILTERS = arb_strings(["chatListMoreFiltersTooltip"])
+N_CLEAR = arb_strings(["clear"])
+N_ACCEPT = arb_strings(["accept"])
 # "All" filter chip (chatListFilterAll in intl_ru/intl_en); matched exactly, never as a substring.
-N_ALL_CHIP = ["Все", "All"]
+N_ALL_CHIP = arb_strings(["all"])
 # App button that scrolls the chat list to its top (chatListScrollToTopTooltip in intl_ru/intl_en).
-N_SCROLL_TO_TOP = ["Прокрутить наверх", "Scroll to top"]
+N_SCROLL_TO_TOP = arb_strings(["chatListScrollToTopTooltip"])
 N_FILTERED_HEADER = ["· Приглашения", "· Invites"]
 N_LIST_MENU = ["Фильтры", "Filters", "Ещё", "More options", "Больше", "More"]
-N_SEARCH = ["Поиск", "Search"]
+N_SEARCH = arb_strings(["search"])
 THUMBS_UP = "\U0001F44D"
 
 
@@ -808,6 +770,21 @@ def ensure_chat_list(dev, sleep=time.sleep, tries=5, allow_filter=False):
     return last
 
 
+# purpose: The one way the scenario hides the soft keyboard. Back is sent if and only if the IME is
+#   shown (the IME consumes Back while it is up, so the app never sees it). NEVER the escape key
+#   (keyevent 111): the app binds Escape in the chat-list search field to "clear the search", so an
+#   Escape "hide" erased the query the step had just typed (agent_search, runs 0dccbfcc, d6f6553a).
+# input: dev with keyboard_shown(), adb(*args); sleep/now: pause and monotonic clock.
+# output: "" when the keyboard is hidden or was not shown; else the reason it is still shown (no retry).
+# sideEffects: at most one KEYCODE_BACK through dev.adb; waits at most 1 s for the IME to go.
+def hide_keyboard(dev, sleep=time.sleep, now=time.monotonic):
+    if not dev.keyboard_shown():
+        return ""
+    dev.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    _s, hidden = poll_until(dev.keyboard_shown, lambda shown: not shown, now, sleep, 1.0, 0.1)
+    return "" if hidden else "the keyboard is still shown 1 s after the back key"
+
+
 # purpose: Pick the server, username and password fields of the login screen.
 #   Keyboard up is dismissed with the back key and the screen dumped again,
 #   because the keyboard can push the password field off screen. A field is
@@ -816,11 +793,9 @@ def ensure_chat_list(dev, sleep=time.sleep, tries=5, allow_filter=False):
 # input: dev with keyboard_shown(), adb(*args), nodes(); sleep: pause function.
 # output: (fields dict {server,user,password} or None, reason str naming the
 #   fields found: count and bounds, empty when fields were found).
-# sideEffects: may send the back key through dev.adb.
+# sideEffects: may send the back key through dev.adb (lib.hide_keyboard).
 def login_fields(dev, sleep=time.sleep):
-    if dev.keyboard_shown():
-        dev.adb("shell", "input", "keyevent", "4")
-        sleep(1)
+    hide_keyboard(dev, sleep)
     nodes = dev.nodes()
     by_id = {}
     for name, wid in (("server", "homeserver"), ("user", "username"), ("password", "password")):
@@ -867,9 +842,9 @@ def is_chat_list(nodes):
 #   carries the invitation badge (ПРИГЛАШЕНИЕ / INVITATION), or the invite preview
 #   screen (Preview button plus Decline button) is showing. The pending-invites filter
 #   chip "Приглашения (N)" does not count: it never contains the badge word.
-N_INVITE_BADGE = ["приглашение", "invitation"]
-N_PREVIEW = ["Предпросмотр", "Preview"]
-N_DECLINE = ["Отклонить", "Decline"]
+N_INVITE_BADGE = [x.lower() for x in arb_strings(["chatListInviteBadge"])]  # matched against lowercased text
+N_PREVIEW = arb_strings(["previewLabel"])
+N_DECLINE = arb_strings(["decline"])
 
 
 def invite_rows(nodes):
@@ -1265,7 +1240,7 @@ def push_unavailable_dialog(nodes):
 
 
 N_DENY = ["Запретить", "Не разрешать", "Don't allow", "Don’t allow"]
-N_NO_MESSAGES = ["Пока нет сообщений", "No messages yet"]
+N_NO_MESSAGES = arb_strings(["noMessagesYet"])
 N_REACT_CHIP = ["реакц", "react"]
 
 
@@ -1344,7 +1319,7 @@ def room_preview(nodes, room_name, last_text):
     return False, "row does not show the last message: %s" % shown.strip()[:80].replace("\n", " | ")
 
 
-N_OWN_SENDER = ["Вы", "You"]
+N_OWN_SENDER = arb_strings(["you"])
 N_META_LINE = ["Зашифровано", "Encrypted", "Отправлено", "Sent", "Доставлено", "Delivered",
                "Прочитано", "Read", "Параметры", "Options", "Нажмите", "Tap", "Редактировано", "Edited"]
 
@@ -1441,11 +1416,94 @@ def peer_calls_file(calls, secrets=(), cap=400):
     return scrub_user_names(text)
 
 
-# purpose: Values of the peer environment that are secrets (password/secret/token/key names).
+# purpose: Values of the peer environment that are secrets (names with password, secret, token or key).
 def peer_env_secrets(env):
     return [v for k, v in (env or {}).items()
             if isinstance(v, str) and len(v) >= 4
             and any(w in k.lower() for w in ("pass", "secret", "token", "key"))]
+
+
+# purpose: The measured cause of a failed peer/console call, for a step's failure reason: "rc=N: <cause>".
+#   cause = the JSON `error` of the last JSON stdout line, else of the last JSON in a `--- stdout` section of
+#   console notes inside stderr, else the helper's last ` FAIL` stdout line, else the last non-log stderr
+#   line, else the last stdout line. Secrets (peer env values from peer_env_secrets) become <secret>, sy[td]_ matrix
+#   tokens <T>; the cause is cut to 200 chars. Same contract as tool/windows/stand_media.py `_cause`
+#   (not imported: tool/windows is not on this package's path and may not be edited from here).
+# input: rc (int or None), stdout, stderr (str), secrets (iterable of str). output: str.
+def peer_cause(rc, stdout, stderr, secrets=()):
+    lines = [x.strip() for x in (stdout or "").splitlines() if x.strip()]
+    cause = _json_cause(lines) or _console_note_cause(stderr)
+    if not cause:
+        fails = [x for x in lines if " FAIL" in x]
+        cause = (fails[-1] if fails else "") or _stderr_cause(stderr) or (lines[-1] if lines else "")
+    cause = str(cause)
+    for sec in secrets:
+        if sec:
+            cause = cause.replace(sec, "<secret>")
+    cause = re.sub(r"sy[td]_[A-Za-z0-9_]+", "<T>", cause)[:200]
+    return ("rc=%s" % rc if rc is not None else "") + (": " if rc is not None and cause else "") + cause
+
+
+# purpose: The cause out of the last JSON object line of `lines` (stripped), "" if none.
+def _json_cause(lines):
+    for ln in reversed(lines):
+        if ln.startswith("{"):
+            try:
+                v = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(v, dict):
+                return v.get("error") or v.get("last_error") or _json_brief(v)
+    return ""
+
+
+# purpose: The console tool's own JSON verdict inside the stderr notes peer.py console() writes: the
+#   lines between a `--- stdout` marker and the next `--- stderr` marker; the last JSON found wins.
+def _console_note_cause(stderr):
+    cause = ""
+    inside = False
+    block = []
+    for raw in (_ANSI.sub("", x).strip() for x in (stderr or "").splitlines()):
+        if raw == "--- stdout":
+            inside, block = True, []
+        elif raw.startswith("--- stderr") or raw.startswith("--- (stderr"):
+            if inside:
+                cause = _json_cause(block) or cause
+            inside, block = False, []
+        elif inside and raw:
+            block.append(raw)
+    if inside:
+        cause = _json_cause(block) or cause
+    return cause
+
+
+# purpose: A compact description of a result JSON that has no error key: `queued local_id=<id>` for a
+#   queued send, else `k=v` pairs. output: str (may be empty for an empty dict).
+def _json_brief(v):
+    parts = ["%s=%s" % (k, v[k]) for k in v if k != "queued"]
+    if v.get("queued"):
+        parts.insert(0, "queued")
+    return " ".join(parts)
+
+
+_ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+_TRACING = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z?\s+(INFO|WARN|DEBUG|TRACE|ERROR)\b")
+
+
+# purpose: The cause out of a stderr text: ANSI stripped, tracing INFO/WARN/DEBUG/TRACE lines skipped.
+#   Prefers the last non-log line (a panic) or ERROR line, whichever comes last; if only skipped log lines
+#   remain, the last line. output: str.
+def _stderr_cause(stderr):
+    errs = [_ANSI.sub("", x).strip() for x in (stderr or "").splitlines()]
+    errs = [x for x in errs if x]
+    keep = []
+    for x in errs:
+        m = _TRACING.match(x)
+        if not m or m.group(1) == "ERROR":
+            keep.append(x)
+    if keep:
+        return keep[-1]
+    return errs[-1] if errs else ""
 
 
 # purpose: Condense `dumpsys package` lines of the notification permission.
@@ -1710,42 +1768,23 @@ def stamp_ok(stamp):
 # sideEffects: arb_strings reads the arb files.
 # END_DELETE_MESSAGE
 
-ARB_LOCALES = ["intl_ru.arb", "intl_en.arb"]
-
-
-# purpose: Strings of the given arb keys in every locale the scenario runs in.
-def arb_strings(keys, root=None):
-    root = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    out = []
-    for f in ARB_LOCALES:
-        with open(os.path.join(root, "lib", "l10n", f), encoding="utf-8") as fh:
-            arb = json.load(fh)
-        out += [arb[k] for k in keys]
-    return out
-
-
 # The own deleted message is shown with the "message removed" label and the short
 # tag (the sender-deleted label belongs to the receiver's view, not to this one).
 DELETED_OWN_KEYS = ["chatViewMessageRemovedLabel", "chatViewRedactedTag"]
-DELETE_ACTION_KEYS = ["chatViewDeleteMessageTooltip", "delete"]
-DELETE_CONFIRM_KEYS = ["delete"]
-# The message menu also offers a local "delete for me" whose label contains the delete word
-# ("Удалить у меня" / "Delete for me"); a substring needle hits it first in document order.
-HIDE_FOR_ME_KEYS = ["chatViewHideForMeAction", "chatViewHideForMeTitle"]
 
 
-# purpose: The visible button that deletes for everyone, never the local "delete for me" one.
-# input: nodes, delete needles, hide-for-me strings, optional class. output: node or None.
-def delete_button(nodes, needles, hide_for_me, cls="Button"):
-    low = [n.lower() for n in needles]
-    hide = [h.lower() for h in hide_for_me]
+# START_NODE_BY_ID
+# purpose: Pick a node by its Semantics identifier (Android resource-id), never by text.
+# input: parsed nodes, id such as "chat.chat-menu-delete". output: first visible node or None.
+# sideEffects: none.
+# END_NODE_BY_ID
+DELETE_MENU_ID = SEMANTICS_IDS["chat"]["chat-menu-delete"]
+DELETE_CONFIRM_ID = SEMANTICS_IDS["chat"]["chat-delete-confirm"]
+
+
+def node_by_id(nodes, sem_id):
     for node in nodes:
-        if not visible(node) or (cls and node["cls"] != cls):
-            continue
-        hay = (node["text"] + "\n" + node["desc"]).lower()
-        if any(h in hay for h in hide):
-            continue
-        if any(n in hay for n in low):
+        if visible(node) and node["rid"].split("/")[-1] == sem_id:
             return node
     return None
 

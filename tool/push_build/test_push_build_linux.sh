@@ -6,7 +6,8 @@
 # intent: Covers: off by default (no call, no line); one master sha gives the Android verdict in the
 #   journal and a Linux line (build, then push, run, pull of that sha, the scn id taken from the
 #   GATE line); a Linux run that fails, a failing build and a failing push each give a FAIL Linux
-#   line naming the step while the Android verdict stays OK; a failing Android pipeline does not
+#   line naming the step while the Android verdict stays OK; a guard refusal and a failing build
+#   quote their reason from the build log instead of the bare no-GATE-line stub; a failing Android pipeline does not
 #   stop the Linux line; the evidence is pulled even after a red run; the pulled copy's path
 #   (the pull's "pulled: <id> -> <dest>" line) rides in the line (evidence=) and the hub note
 #   (Evidence:), on a red run and a green one, and without a pulled line there is no field. A run
@@ -38,8 +39,8 @@ newm() {
 # Android pipeline stub: rc from $T/android_rc (default 0)
 printf '#!/bin/sh\necho "STAGE stub $1"\nexit "$(cat "%s/android_rc" 2>/dev/null || echo 0)"\n' "$T" > "$T/pipe.sh"
 printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
-# Linux build stub: fails when $T/build_fail exists
-printf '#!/bin/sh\n[ ! -f "%s/build_fail" ]\n' "$T" > "$T/lbuild.sh"
+# Linux build stub: fails when $T/build_fail exists (a log line like a real build writes)
+printf '#!/bin/sh\necho "lbuild: compile error at src/lib.rs:7"\n[ ! -f "%s/build_fail" ]\n' "$T" > "$T/lbuild.sh"
 # spare_node.sh stub: logs the verb and its argument; push fails when $T/push_fail exists; run prints a
 # GATE line and returns $T/run_rc (default 0); pull echoes $T/pull_out when it exists (the real
 # spare_node.sh pull ends with "pulled: <id> -> <dest>")
@@ -57,8 +58,9 @@ EOF
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_REQUIRED_PLATFORMS=android   # these checks look at the Linux step alone; the run status is in test_push_build_gate3.sh
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
-# guard stub: refuses with the rc in $T/guard_rc, else runs the build command it is given
-printf '[ -f "%s/guard_rc" ] && exit "$(cat "%s/guard_rc")"\nexec "$@"\n' "$T" "$T" > "$T/guard.sh"
+# guard stub: refuses with the rc in $T/guard_rc (a REFUSED line like the real guarded_build.sh
+# writes), else runs the build command it is given
+printf '[ -f "%s/guard_rc" ] && { echo "guarded_build: REFUSED: stub guard stopped the run" >&2; exit "$(cat "%s/guard_rc")"; }\nexec "$@"\n' "$T" "$T" > "$T/guard.sh"
 export PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_SPARE_CMD="bash $T/fed.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh"
 J="$S/journal.tsv"
 # the Android row of the run's verdict3 (the journal status now covers all platforms)
@@ -99,6 +101,7 @@ bash "$SCRIPT"
 chk "build red: Android verdict intact" "$(verdict "$M4")" OK
 chk "build red: linux FAIL step=build" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=build"
 chk "build red: spare node not called" "$(fedverbs)" ""
+chk "build red: reason quoted in the line" "$(grep -c 'lbuild: compile error at src/lib.rs:7' "$S/master/linux.line")" 1
 
 # push red
 reset; : > "$T/push_fail"; M5="$(newm)"
@@ -120,6 +123,8 @@ bash "$SCRIPT"
 chk "guard stub refusal: Android verdict intact" "$(verdict "$M7")" OK
 chk "guard stub refusal: linux FAIL step=guard" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=guard"
 chk "guard stub refusal: spare node not called" "$(fedverbs)" ""
+chk "guard stub refusal: reason quoted in the line" "$(grep -c 'guarded_build: REFUSED: stub guard stopped the run' "$S/master/linux.line")" 1
+chk "guard stub refusal: bare stub absent" "$(grep -c 'no GATE line' "$S/master/linux.line")" 0
 
 # the real guarded_build.sh: it needs a running parent (this test itself), no ffmpeg, a fake thermal zone
 # (the stub build tree is empty, so the wrapper is named by path; the real default is the tree's own copy)

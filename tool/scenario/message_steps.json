@@ -1,0 +1,223 @@
+{
+ "comment": "Single source of the MESSAGE-OPERATION steps (edit, reply, reactions, delete for both sides) of the three stand harnesses (Linux tool/linux/wl_scenario.sh, Windows tool/windows/stand_scenario.py, Android tool/android_scenario/scenario.py). Test: tool/scenario/test_message_steps_shared.py. A step has one canonical name; platform_names gives the name the step carries in each harness's table and log (kept as they were, other tests and tools read them); a platform without an entry has a declared exception. The Windows scenario runs the family in two blocks, windows_blocks says which step belongs to which.",
+ "steps": [
+  {
+   "name": "message_edit",
+   "platform_names": {
+    "linux": "edit",
+    "windows": "edit"
+   }
+  },
+  {
+   "name": "message_edit_next_event",
+   "platform_names": {
+    "linux": "next_after_edit"
+   }
+  },
+  {
+   "name": "message_reply",
+   "platform_names": {
+    "windows": "reply"
+   }
+  },
+  {
+   "name": "message_react",
+   "platform_names": {
+    "windows": "e2ee_reaction",
+    "android": "reaction_input_phone"
+   }
+  },
+  {
+   "name": "message_react_withdraw",
+   "platform_names": {
+    "windows": "e2ee_reaction_withdraw"
+   }
+  },
+  {
+   "name": "message_react_wire_encrypted",
+   "platform_names": {
+    "android": "reaction_wire_encrypted_only"
+   }
+  },
+  {
+   "name": "message_react_no_empty_own_bubble",
+   "platform_names": {
+    "android": "reaction_no_empty_own_bubble"
+   }
+  },
+  {
+   "name": "message_react_visible_both_sides",
+   "platform_names": {
+    "android": "reaction_visible_both_sides"
+   }
+  },
+  {
+   "name": "message_react_redact_app_alive",
+   "platform_names": {
+    "android": "reaction_redact_app_alive"
+   }
+  },
+  {
+   "name": "message_react_redacted_no_trace",
+   "platform_names": {
+    "android": "reaction_redacted_no_trace"
+   }
+  },
+  {
+   "name": "message_react_redacted_no_trace_after_restart",
+   "platform_names": {
+    "android": "reaction_redacted_no_trace_after_restart"
+   }
+  },
+  {
+   "name": "message_delete_both_sides",
+   "platform_names": {
+    "android": "delete_message_both_sides"
+   }
+  }
+ ],
+ "exceptions": [
+  {
+   "platform": "android",
+   "step": "message_edit",
+   "reason": "no step of this kind runs in the Android harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "windows",
+   "step": "message_edit_next_event",
+   "reason": "no step of this kind runs in the Windows harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "android",
+   "step": "message_edit_next_event",
+   "reason": "no step of this kind runs in the Android harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_reply",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "android",
+   "step": "message_reply",
+   "reason": "no step of this kind runs in the Android harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_react",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_react_withdraw",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "android",
+   "step": "message_react_withdraw",
+   "reason": "no step of this kind runs in the Android harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_react_wire_encrypted",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "windows",
+   "step": "message_react_wire_encrypted",
+   "reason": "no step of this kind runs in the Windows harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_react_no_empty_own_bubble",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "windows",
+   "step": "message_react_no_empty_own_bubble",
+   "reason": "no step of this kind runs in the Windows harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_react_visible_both_sides",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "windows",
+   "step": "message_react_visible_both_sides",
+   "reason": "no step of this kind runs in the Windows harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_react_redact_app_alive",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "windows",
+   "step": "message_react_redact_app_alive",
+   "reason": "no step of this kind runs in the Windows harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_react_redacted_no_trace",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "windows",
+   "step": "message_react_redacted_no_trace",
+   "reason": "no step of this kind runs in the Windows harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_react_redacted_no_trace_after_restart",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "windows",
+   "step": "message_react_redacted_no_trace_after_restart",
+   "reason": "no step of this kind runs in the Windows harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "linux",
+   "step": "message_delete_both_sides",
+   "reason": "no step of this kind runs in the Linux harness today (not implemented there yet, not a design decision)"
+  },
+  {
+   "platform": "windows",
+   "step": "message_delete_both_sides",
+   "reason": "no step of this kind runs in the Windows harness today (not implemented there yet, not a design decision)"
+  }
+ ],
+ "platform_order": {
+  "linux": [
+   "message_edit",
+   "message_edit_next_event"
+  ],
+  "windows": [
+   "message_edit",
+   "message_reply",
+   "message_react",
+   "message_react_withdraw"
+  ],
+  "android": [
+   "message_react",
+   "message_react_wire_encrypted",
+   "message_react_no_empty_own_bubble",
+   "message_react_visible_both_sides",
+   "message_react_redact_app_alive",
+   "message_react_redacted_no_trace",
+   "message_react_redacted_no_trace_after_restart",
+   "message_delete_both_sides"
+  ]
+ },
+ "windows_blocks": {
+  "messages": [
+   "message_edit",
+   "message_reply"
+  ],
+  "reaction": [
+   "message_react",
+   "message_react_withdraw"
+  ]
+ }
+}

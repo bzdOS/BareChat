@@ -11,7 +11,7 @@ ANNOTATED: 0 tests (pre-existing `covers:` annotations confirmed here)
 
 | # | clause | before | after | evidence |
 |---|--------|--------|-------|----------|
-| C1 | (see evidence) | TEST | TEST | test/barechat/search_filter_test.dart:211 test "a message in an archived room sorts it to the top of the archived view (REQ-ROOM-030)" — expect(archivedView.map((r) => r.id), ['!new', '!old']);; expect(filterByArchived(store.rooms, showArchived: true).map((r) => r.id), ['!b', '!a']); |
+| C1 | (see evidence) | TEST | TEST | native/barechat_core/src/tests_chat_list.rs test archived_view_puts_the_room_with_the_newer_message_first (order of the archived view); membership of the archived view: native/barechat_core/src/tests_chat_list_feed.rs test archived_filter_shows_exactly_the_effectively_archived_rooms |
 
 Full verify text (for reference): View room list; verify rooms are sorted by last message time (most recent first). Receive message in archived room; verify it appears at top of list.
 

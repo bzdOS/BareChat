@@ -118,6 +118,19 @@ enum AgentProvider {
   );
 }
 
+/// purpose: Tell whether a provider marks a model id as free, by name only.
+/// input: provider; id: String - model id from the provider's list.
+/// output: bool - true for OpenRouter ids ending ":free" and OpenCode Zen ids ending "-free" (case-insensitive); always false for the others. OpenCode Go is false on purpose: its list already drops "-free" ids (they are not part of the Go plan).
+/// sideEffects: none.
+bool isFreeModel(AgentProvider provider, String id) {
+  final l = id.toLowerCase();
+  return switch (provider) {
+    AgentProvider.openrouter => l.endsWith(':free'),
+    AgentProvider.opencode => l.endsWith('-free'),
+    _ => false,
+  };
+}
+
 /// Models offered for Anthropic, which has no key-less list call here.
 const anthropicModels = [
   'claude-opus-5-5',

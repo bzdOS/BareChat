@@ -51,6 +51,7 @@ import 'dart:async';
 
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart' show BCSyncResult;
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -295,9 +296,9 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('Coordinates copied'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text((maybeL10n(context)?.chatViewCoordinatesCopiedMessage ?? 'Coordinates copied')),
+          duration: const Duration(seconds: 2),
         ),
       );
   }
@@ -309,12 +310,16 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
       appBar: AppBar(
         title: Semantics(
           header: true,
-          child: Text(widget.live ? 'Live Location' : 'Location'),
+          child: Text(
+            widget.live
+                ? (maybeL10n(context)?.chatViewLabelLiveLocation ?? 'Live Location')
+                : (maybeL10n(context)?.location ?? 'Location'),
+          ),
         ),
         actions: [
           if (position != null)
             IconButton(
-              tooltip: 'Copy coordinates',
+              tooltip: (maybeL10n(context)?.chatViewCopyCoordinatesAction ?? 'Copy coordinates'),
               icon: const Icon(Icons.copy),
               onPressed: _copyCoordinates,
             ),
@@ -322,7 +327,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
           // framing) — many chat apps offer both an in-app view and a
           // hand-off to a full maps app/site.
           IconButton(
-            tooltip: 'Open in Maps',
+            tooltip: (maybeL10n(context)?.openInMaps ?? 'Open in Maps'),
             icon: const Icon(Icons.open_in_new),
             onPressed: _openExternally,
           ),
@@ -353,11 +358,11 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
-            Text('No coordinates', style: theme.textTheme.titleMedium),
+            Text((maybeL10n(context)?.locationNoCoordinates ?? 'No coordinates'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
               widget.geoUri.isEmpty
-                  ? 'This message has no location data.'
+                  ? (maybeL10n(context)?.locationNoData ?? 'This message has no location data.')
                   : widget.geoUri,
               style: theme.textTheme.bodySmall,
               textAlign: TextAlign.center,
@@ -366,7 +371,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
             FilledButton.icon(
               onPressed: _openExternally,
               icon: const Icon(Icons.open_in_new),
-              label: const Text('Open in Maps'),
+              label: Text((maybeL10n(context)?.openInMaps ?? 'Open in Maps')),
             ),
           ],
         ),
@@ -482,15 +487,15 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
             children: [
               const Icon(Icons.cloud_off, color: Colors.white, size: 18),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Map tiles failed to load — check your connection.',
+                  (maybeL10n(context)?.locationTilesFailed ?? 'Map tiles failed to load — check your connection.'),
                   style: TextStyle(color: Colors.white, fontSize: 12),
                 ),
               ),
               TextButton(
                 onPressed: _openExternally,
-                child: const Text('Open in Maps'),
+                child: Text((maybeL10n(context)?.openInMaps ?? 'Open in Maps')),
               ),
             ],
           ),
@@ -514,8 +519,8 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
                   color: Colors.redAccent,
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Text(
-                  'LIVE',
+                child: Text(
+                  (maybeL10n(context)?.locationLiveBadgeShort ?? 'LIVE'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 10,

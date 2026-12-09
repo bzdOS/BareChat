@@ -23,6 +23,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:image_picker/image_picker.dart';
 
 /// REQ-MOD-001: the list of blocked server names from a room's parsed
@@ -233,7 +234,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
     if (room.membership == BCMembership.leave ||
         room.membership == BCMembership.ban) {
       setState(() => _membership = room.membership);
-      context.go('/bc/rooms');
+      closeChat(context);
     }
   }
 
@@ -576,7 +577,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
   /// extra getMembers call per joined space just to build the picker).
   Future<void> _addToSpace() async {
     final l10n = L10n.of(context);
-    final spaces = spacesEligibleFor(_backend.rooms, widget.roomId);
+    final spaces = spacesEligibleFor(_backend.roomsInCoreOrder, widget.roomId);
     if (spaces.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -630,7 +631,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
     try {
       await _backend.leaveRoom(widget.roomId);
       if (!mounted) return;
-      context.go('/bc/rooms');
+      closeChat(context);
     } catch (e) {
       _selfInitiatedLeave = false;
       if (mounted) {
@@ -657,7 +658,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
       await _backend.leaveRoom(widget.roomId);
       await _backend.forgetRoom(widget.roomId);
       if (!mounted) return;
-      context.go('/bc/rooms');
+      closeChat(context);
     } catch (e) {
       _selfInitiatedLeave = false;
       if (mounted) {
@@ -782,7 +783,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(bulkRedactStatusText(p)),
+                  Text(bulkRedactStatusText(p, L10n.of(context))),
                   const SizedBox(height: 16),
                   LinearProgressIndicator(value: bulkRedactProgressFraction(p)),
                 ],
@@ -835,7 +836,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.roomSettingsClearRoomMessages),
-        content: Text(result.summary),
+        content: Text(result.summaryFor(l10n)),
         actions: [
           if (result.failures.isNotEmpty)
             TextButton(

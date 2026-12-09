@@ -24,7 +24,51 @@ pub(crate) fn outbox_open(db_path: &str) -> Result<rusqlite::Connection, String>
     if !has_type {
         conn.execute_batch("ALTER TABLE outbox ADD COLUMN event_type TEXT;").map_err(|e| e.to_string())?;
     }
+    // `failed_reason`: NULL for a row whose send is in flight (or was cut off
+    // by a restart: [flush_outbox] replays it), the wire word of why for a row
+    // whose send failed before the queue took it (listed as pending, never
+    // replayed on its own).
+    let has_failed: bool = conn
+        .prepare("SELECT 1 FROM pragma_table_info('outbox') WHERE name = 'failed_reason'")
+        .and_then(|mut st| st.exists([]))
+        .map_err(|e| e.to_string())?;
+    if !has_failed {
+        conn.execute_batch("ALTER TABLE outbox ADD COLUMN failed_reason TEXT;").map_err(|e| e.to_string())?;
+    }
     Ok(conn)
+}
+
+/// `wedge_reason` of an outbox row whose send failed before the send queue took it.
+pub(crate) const FAILED_BEFORE_QUEUE: &str = "failed_before_queue";
+
+/// Marks the outbox row `txn_id` as a send that failed before the queue took
+/// it. Errors when no such row exists (nothing is held then).
+pub(crate) fn outbox_mark_failed(db_path: &str, txn_id: &str, reason: &str) -> Result<(), String> {
+    let conn = outbox_open(db_path)?;
+    let n = conn
+        .execute("UPDATE outbox SET failed_reason = ?1 WHERE txn_id = ?2", rusqlite::params![reason, txn_id])
+        .map_err(|e| e.to_string())?;
+    if n == 0 { Err("no outbox row".to_string()) } else { Ok(()) }
+}
+
+/// True when the outbox row `txn_id` exists and is marked failed.
+pub(crate) fn outbox_row_is_failed(db_path: &str, txn_id: &str) -> bool {
+    let Ok(conn) = outbox_open(db_path) else { return false };
+    conn.query_row(
+        "SELECT failed_reason IS NOT NULL FROM outbox WHERE txn_id = ?1",
+        rusqlite::params![txn_id],
+        |r| r.get::<_, bool>(0),
+    )
+    .unwrap_or(false)
+}
+
+/// The transaction ids of the outbox rows marked failed.
+pub(crate) fn outbox_failed_txns(db_path: &str) -> Vec<String> {
+    let Ok(conn) = outbox_open(db_path) else { return Vec::new() };
+    let Ok(mut st) = conn.prepare("SELECT txn_id FROM outbox WHERE failed_reason IS NOT NULL") else { return Vec::new() };
+    st.query_map([], |r| r.get::<_, String>(0))
+        .map(|rows| rows.filter_map(|r| r.ok()).collect())
+        .unwrap_or_default()
 }
 
 /// Format tag of an encrypted outbox row. Distinct from
@@ -232,6 +276,8 @@ pub fn outbox_delete(db_path: &str, txn_id: &str) -> Result<(), String> {
     let conn = outbox_open(db_path)?;
     conn.execute("DELETE FROM outbox WHERE txn_id = ?1", rusqlite::params![txn_id])
         .map_err(|e| e.to_string())?;
+    // A held media send keeps its bytes next to the row: they go with it.
+    held_media_remove_files(db_path, txn_id);
     Ok(())
 }
 
@@ -253,7 +299,15 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
         Ok(r) => r,
         Err(_) => return,
     };
+    // A row marked failed is the user's to retry or discard: replaying it here
+    // would send the message the user was told had failed, and a later Retry
+    // would then send it a second time.
+    let failed = outbox_failed_txns(&db);
     for (room_id, txn_id, content, event_type) in rows {
+        if failed.contains(&txn_id) { continue; }
+        // A held media send is replayed only by its own Retry (its bytes live
+        // in a file, not in the row).
+        if event_type == HELD_MEDIA_EVENT_TYPE { continue; }
         if let Ok(rid) = RoomId::parse(&room_id) {
             if let Some(room) = client.get_room(&rid) {
                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
@@ -274,6 +328,10 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
                     if matches!(res, Ok(SendOutcome::Sent(_))) {
                         let _ = outbox_delete(&db, &txn_id);
                     }
+                    // Taken by the queue and wedged: the queue holds it now.
+                    if matches!(res, Ok(SendOutcome::Failed(_, _))) {
+                        let _ = outbox_delete(&db, &txn_id);
+                    }
                 }
             }
         }
@@ -290,10 +348,31 @@ pub(crate) enum AbortOutcome {
     /// `false`: the request had already gone out (or the echo vanished between
     /// the lookup and the abort), so it could not be taken back.
     AlreadySent,
+    /// The request was in flight when the abort came. matrix-sdk cannot take
+    /// it back; it saved a redaction to send once the server answers with an
+    /// event id (`SendHandle::abort` still says `true`). The core cannot
+    /// promise that redaction (the answer may never come while the server
+    /// stored the event), so the wire word is `already_sent`: the app then
+    /// awaits the confirmed twin and redacts it itself. The echo is hidden
+    /// from the pending list from now on (see [aborted_txns]).
+    InFlight,
     /// The queue holds no local echo with this transaction id: it was never
     /// queued in this room, was already confirmed and dropped from the queue,
     /// or was cancelled before.
     NotFound,
+}
+
+/// Transaction ids of `room_id`'s queued sends that were aborted while being
+/// sent: matrix-sdk keeps a redaction as a dependent request of the send and
+/// applies it once the server answers. Such an echo is still in the queue (and
+/// in its local echo list) until then, but the user has deleted it.
+pub(crate) async fn aborted_txns(client: &Client, room_id: &RoomId) -> Result<std::collections::HashSet<String>, String> {
+    use matrix_sdk_base::store::DependentQueuedRequestKind;
+    let deps = client.state_store().load_dependent_queued_requests(room_id).await.map_err(|e| e.to_string())?;
+    Ok(deps.into_iter()
+        .filter(|d| matches!(d.kind, DependentQueuedRequestKind::RedactEvent))
+        .map(|d| d.parent_transaction_id.to_string())
+        .collect())
 }
 
 /// Cancels an own message that is still in `room_id`'s matrix-sdk send queue,
@@ -328,7 +407,11 @@ pub(crate) async fn abort_pending_send(
             // message the user can cancel through this call.
             return Ok(AbortOutcome::NotFound);
         };
+        let was_aborted = aborted_txns(client, room_id).await?.contains(txn_id);
         return match send_handle.abort().await.map_err(|e| e.to_string())? {
+            // A redaction saved by this very abort (none was there before):
+            // the request was being sent, nothing was taken back.
+            true if !was_aborted && aborted_txns(client, room_id).await?.contains(txn_id) => Ok(AbortOutcome::InFlight),
             true => Ok(AbortOutcome::Aborted),
             false => Ok(AbortOutcome::AlreadySent),
         };
@@ -341,9 +424,96 @@ impl AbortOutcome {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             AbortOutcome::Aborted => "aborted",
-            AbortOutcome::AlreadySent => "already_sent",
+            AbortOutcome::AlreadySent | AbortOutcome::InFlight => "already_sent",
             AbortOutcome::NotFound => "not_found",
         }
+    }
+}
+
+/// Retries a wedged send of `room_id`'s send queue, looked up by its
+/// transaction id. Returns "retried", "not_wedged" (the echo is not wedged),
+/// "not_found" (no such echo) or "bytes_gone" (a media upload whose cached
+/// bytes left the media store: nothing to upload any more).
+///
+/// matrix-sdk disables the whole queue on every send error and its sending
+/// task sleeps while disabled, so the queue is re-enabled before
+/// `SendHandle::unwedge`. No outbox row has to be touched: a send that the
+/// queue accepted has had its row deleted already (see
+/// `send_event_with_outbox_cancellable`), and the queue itself removes the
+/// request once the server confirms it, so `flush_outbox` cannot resend it.
+pub(crate) async fn retry_pending_send(
+    state: &AccountState,
+    client: &Client,
+    room_id: &str,
+    txn_id: &str,
+) -> Result<&'static str, String> {
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| "room not found".to_string())?;
+    let (echoes, _updates) = room.send_queue().subscribe().await.map_err(|e| e.to_string())?;
+    let media = crate::timeline::media_send_states(client, &rid).await?;
+    for echo in echoes {
+        if echo.transaction_id.as_str() != txn_id {
+            continue;
+        }
+        let LocalEchoContent::Event { send_handle, send_error, .. } = echo.content else {
+            return Ok("not_found");
+        };
+        let ms = media.get(txn_id);
+        if send_error.is_none() && ms.is_none_or(|m| m.error.is_none()) {
+            return Ok("not_wedged");
+        }
+        if ms.is_some_and(|m| m.bytes_present == Some(false)) {
+            return Ok("bytes_gone");
+        }
+        crate::e2ee_guard::enable_send_queue(state, client, false).await;
+        send_handle.unwedge().await.map_err(|e| e.to_string())?;
+        return Ok("retried");
+    }
+    Ok("not_found")
+}
+
+/// A failed outbox row of `room_id` (see [FAILED_BEFORE_QUEUE]) by its transaction id:
+/// (content JSON, event type), or None when there is none.
+pub(crate) fn failed_outbox_row(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str) -> Option<(String, String)> {
+    if !outbox_failed_txns(db).iter().any(|t| t == txn_id) { return None; }
+    outbox_list_typed_with_key(db, key).ok()?
+        .into_iter()
+        .find(|(room, txn, _, _)| room == room_id && txn == txn_id)
+        .map(|(_, _, content, event_type)| (content, event_type))
+}
+
+/// Resends a send that failed before the queue took it, by its transaction id:
+/// the same guards and the same queue as the first attempt, with the SAME
+/// transaction id, so the server sees one event however many times the user
+/// retries. "retried" once the queue holds it (or it was confirmed),
+/// "blocked" (with the error text) when it fails before the queue again (the
+/// row stays failed), "not_found" when no failed row has this id.
+pub(crate) async fn retry_failed_outbox_send(
+    state: &AccountState,
+    db: &str,
+    key: Option<&[u8; 32]>,
+    client: &Client,
+    room_id: &str,
+    txn_id: &str,
+) -> Result<(&'static str, Option<String>), String> {
+    let Some((content, event_type)) = failed_outbox_row(db, key, room_id, txn_id) else { return Ok(("not_found", None)) };
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| "room not found".to_string())?;
+    if event_type == HELD_MEDIA_EVENT_TYPE {
+        return retry_held_media_send(state, db, key, &room, room_id, txn_id).await;
+    }
+    let val: serde_json::Value = serde_json::from_str(&content).map_err(|e| e.to_string())?;
+    let owned: ruma_common::OwnedTransactionId = txn_id.to_owned().into();
+    crate::e2ee_guard::enable_send_queue(state, client, false).await;
+    let res = send_event_cancellable(state, &room, &event_type, val, Some(owned), None).await;
+    // Same settling as the first attempt: a send that fails before the queue
+    // again keeps its failed row; anything else leaves the row gone.
+    match crate::timeline::settle_outbox_row(Some(db), txn_id, res) {
+        Ok(Some(SendOutcome::Failed(_, e))) if outbox_row_is_failed(db, txn_id) => Ok(("blocked", Some(e))),
+        // Sent, queued, wedged in the queue (which holds it now), or sent with
+        // the room key reaching nobody (the message exists): nothing is left
+        // to retry from the row.
+        _ => Ok(("retried", None)),
     }
 }
 
@@ -352,7 +522,9 @@ impl AbortOutcome {
 /// knows it): `flush_outbox` re-enqueues any row whose txn is not in the
 /// queue, so a stale row would send the deleted message after all. On
 /// `AlreadySent` the row stays: the request went out and the normal
-/// confirmation path owns it.
+/// confirmation path owns it. An in-flight send ([AbortOutcome::InFlight])
+/// loses its row too: the queue holds the request and redacts it, and a row
+/// left behind would be replayed as a second copy once the echo is gone.
 pub(crate) async fn abort_pending_send_and_forget(
     client: &Client,
     db_path: Option<&str>,
@@ -389,5 +561,226 @@ pub extern "C" fn barechat_abort_pending_send(
     match res {
         Ok(o) => to_c_string(&serde_json::json!({"outcome": o.as_str()}).to_string()),
         Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+/// Sends a wedged own message again, by transaction id (the `transaction_id`
+/// of a `barechat_get_pending_sends` entry whose `can_retry` is true). Returns
+/// `{"result": "retried" | "not_wedged" | "not_found" | "bytes_gone"}` or
+/// `{"error": ...}`. Waits on the send queue inside the call, so the Dart
+/// side runs it off the UI isolate.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_retry_pending_send(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    txn_id: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let room_str = ffi_core::cstr_arg!(bc, room_id);
+    let txn = ffi_core::cstr_arg!(bc, txn_id);
+    let Some(client) = bc.client.clone() else { return err_json("not logged in") };
+    let db = bc.db_path.clone();
+    let key = bc.store_key;
+    let account = bc.account.clone();
+    let res = bc.rt.block_on(async {
+        match retry_pending_send(&account, &client, room_str, txn).await? {
+            // Not in the queue: a send that failed before the queue took it is
+            // a failed outbox row.
+            "not_found" => match db.as_deref() {
+                Some(db) => retry_failed_outbox_send(&account, db, key.as_ref(), &client, room_str, txn).await,
+                None => Ok(("not_found", None)),
+            },
+            r => Ok((r, None)),
+        }
+    });
+    match res {
+        Ok((r, None)) => to_c_string(&serde_json::json!({"result": r}).to_string()),
+        // "blocked": the send fails before the queue again; the text says why.
+        Ok((r, Some(e))) => to_c_string(&serde_json::json!({"result": r, "reason": e}).to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+
+// ---------------------------------------------------------------------------
+// Media sends that failed before the send queue took them.
+//
+// The queue persists a media send's bytes itself, but only once it holds the
+// request. A failure before that (the e2ee guard, the queue subscription, a
+// video-note upload, a queue or store error, an unreadable argument) used to
+// leave the bytes in the caller's memory alone. The core keeps them instead:
+// an outbox row of event type [HELD_MEDIA_EVENT_TYPE], marked failed like a
+// text send's, whose body is the send's parameters, and the bytes (and the
+// thumbnail) in `<db_path>/held_media/<txn>.bin` / `.thumb`, encrypted under
+// the store key exactly when the outbox rows are.
+// ---------------------------------------------------------------------------
+
+/// Event type of an outbox row that holds a media send (never sent as an event).
+pub(crate) const HELD_MEDIA_EVENT_TYPE: &str = "org.barechat.held_media";
+
+/// Everything a media send needs to be made again.
+pub(crate) struct HeldMediaSource {
+    pub(crate) room_id: String,
+    pub(crate) fname: String,
+    pub(crate) mime: String,
+    pub(crate) caption: String,
+    pub(crate) reply_event_id: String,
+    pub(crate) info_json: String,
+    pub(crate) thumb_mime: String,
+    pub(crate) data: Vec<u8>,
+    pub(crate) thumb: Option<Vec<u8>>,
+}
+
+fn held_media_path(db_path: &str, txn_id: &str, ext: &str) -> Option<std::path::PathBuf> {
+    // The txn comes from the caller: never let it name a path outside the folder.
+    if txn_id.is_empty() || !txn_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') { return None; }
+    Some(std::path::Path::new(db_path).join("held_media").join(format!("{txn_id}.{ext}")))
+}
+
+/// Removes the byte files of the held media send `txn_id` (no-op when there are none).
+pub(crate) fn held_media_remove_files(db_path: &str, txn_id: &str) {
+    for ext in ["bin", "thumb"] {
+        if let Some(p) = held_media_path(db_path, txn_id, ext) { let _ = std::fs::remove_file(p); }
+    }
+}
+
+/// True when the byte file of the held media send `txn_id` exists.
+pub(crate) fn held_media_file_exists(db_path: &str, txn_id: &str) -> bool {
+    held_media_path(db_path, txn_id, "bin").is_some_and(|p| p.exists())
+}
+
+fn write_held_file(db: &str, txn_id: &str, room: &str, ext: &str, bytes: &[u8], key: Option<&[u8; 32]>) -> Result<(), String> {
+    let path = held_media_path(db, txn_id, ext).ok_or_else(|| "bad transaction id".to_string())?;
+    std::fs::create_dir_all(path.parent().expect("has a parent")).map_err(|e| e.to_string())?;
+    let aad_room = format!("{room}#{ext}");
+    match key {
+        Some(key) => {
+            let text = encrypt_outbox_content(&BASE64_STANDARD.encode(bytes), txn_id, &aad_room, key)?;
+            std::fs::write(path, text).map_err(|e| e.to_string())
+        }
+        None => std::fs::write(path, bytes).map_err(|e| e.to_string()),
+    }
+}
+
+fn read_held_file(db: &str, txn_id: &str, room: &str, ext: &str, key: Option<&[u8; 32]>) -> Option<Vec<u8>> {
+    let path = held_media_path(db, txn_id, ext)?;
+    let raw = std::fs::read(path).ok()?;
+    match key {
+        Some(key) => {
+            let text = String::from_utf8(raw).ok()?;
+            let plain = decrypt_outbox_content(&text, txn_id, &format!("{room}#{ext}"), key)?;
+            BASE64_STANDARD.decode(plain).ok()
+        }
+        None => Some(raw),
+    }
+}
+
+fn held_msgtype(mime: &str) -> &'static str {
+    match mime.split('/').next().unwrap_or("") {
+        "image" => "m.image",
+        "video" => "m.video",
+        "audio" => "m.audio",
+        _ => "m.file",
+    }
+}
+
+/// Keeps a media send that failed before the queue took it, under a fresh
+/// transaction id: the byte files first, then the outbox row marked failed
+/// (so a row never exists without its bytes). Returns the transaction id; on
+/// any error nothing is left behind.
+pub(crate) fn held_media_store(db: &str, key: Option<&[u8; 32]>, src: &HeldMediaSource) -> Result<String, String> {
+    let txn = ruma_common::TransactionId::new().to_string();
+    let result = (|| {
+        write_held_file(db, &txn, &src.room_id, "bin", &src.data, key)?;
+        if let Some(t) = &src.thumb { write_held_file(db, &txn, &src.room_id, "thumb", t, key)?; }
+        // The caller's cancel token belongs to the attempt that failed.
+        let mut info: serde_json::Value = serde_json::from_str(&src.info_json).unwrap_or_else(|_| serde_json::json!({}));
+        if let Some(o) = info.as_object_mut() { o.remove("send_token"); } else { info = serde_json::json!({}); }
+        let body = if src.caption.is_empty() { src.fname.clone() } else { src.caption.clone() };
+        let content = serde_json::json!({
+            "body": body,
+            "msgtype": held_msgtype(&src.mime),
+            "mime": src.mime,
+            "filename": src.fname,
+            "caption": src.caption,
+            "reply_event_id": src.reply_event_id,
+            "info": info,
+            "thumb_mime": src.thumb_mime,
+            "has_thumb": src.thumb.is_some(),
+        });
+        outbox_insert_typed(db, &src.room_id, &content.to_string(), Some(&txn), key, HELD_MEDIA_EVENT_TYPE)?;
+        outbox_mark_failed(db, &txn, FAILED_BEFORE_QUEUE)
+    })();
+    match result {
+        Ok(()) => Ok(txn),
+        Err(e) => {
+            let _ = outbox_delete(db, &txn);
+            Err(e)
+        }
+    }
+}
+
+/// Reads a held media send back: the parameters from its failed row, the bytes from its files.
+pub(crate) fn held_media_load(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str) -> Option<HeldMediaSource> {
+    let (content, event_type) = failed_outbox_row(db, key, room_id, txn_id)?;
+    if event_type != HELD_MEDIA_EVENT_TYPE { return None; }
+    let v: serde_json::Value = serde_json::from_str(&content).ok()?;
+    let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let data = read_held_file(db, txn_id, room_id, "bin", key)?;
+    let thumb = if v.get("has_thumb").and_then(|b| b.as_bool()).unwrap_or(false) {
+        Some(read_held_file(db, txn_id, room_id, "thumb", key)?)
+    } else { None };
+    Some(HeldMediaSource {
+        room_id: room_id.to_string(),
+        fname: s("filename"),
+        mime: s("mime"),
+        caption: s("caption"),
+        reply_event_id: s("reply_event_id"),
+        info_json: v.get("info").map(|i| i.to_string()).unwrap_or_else(|| "{}".to_string()),
+        thumb_mime: s("thumb_mime"),
+        data,
+        thumb,
+    })
+}
+
+/// [retry_failed_outbox_send] for a held media send: the same media send path
+/// as the first attempt (same guards, the SDK's upload queue), made from the
+/// stored bytes under the SAME transaction id. "retried" once the queue holds
+/// it (or it was confirmed); "blocked" (with the error text) when it fails
+/// before the queue again, the row and the bytes staying; "bytes_gone" when
+/// the stored bytes can no longer be read (the row is dropped then: there is
+/// nothing left to send).
+async fn retry_held_media_send(
+    state: &AccountState,
+    db: &str,
+    key: Option<&[u8; 32]>,
+    room: &Room,
+    room_id: &str,
+    txn_id: &str,
+) -> Result<(&'static str, Option<String>), String> {
+    let Some(src) = held_media_load(db, key, room_id, txn_id) else {
+        let _ = outbox_delete(db, txn_id);
+        return Ok(("bytes_gone", None));
+    };
+    let args = match crate::media_send::prepare_media_send(
+        src.fname, src.mime, src.caption, src.reply_event_id, src.info_json, src.thumb_mime, src.data, src.thumb,
+    ) {
+        Ok(a) => a,
+        // Unusable parameters stay unusable: the row stays for Discard.
+        Err(e) => return Ok(("blocked", Some(e))),
+    };
+    let hold = crate::media_send::MediaHold::existing(db, key, txn_id);
+    crate::e2ee_guard::enable_send_queue(state, &room.client(), false).await;
+    let out = crate::media_send::run_media_send_held(
+        state, room.clone(), args, crate::media_send::MEDIA_SEND_WAIT, Duration::ZERO, Some(&hold),
+    ).await;
+    match out {
+        // Back before the queue: the row is still there, failed.
+        Ok(crate::media_send::MediaSendOutcome::Failed(_, e)) if outbox_row_is_failed(db, txn_id) => Ok(("blocked", Some(e))),
+        // The send ended after the queue took it (the room key reached nobody):
+        // the event exists, nothing is left to retry.
+        Err(_) => Ok(("retried", None)),
+        // Queued, sent, wedged in the queue (which holds it now) or cancelled.
+        Ok(_) => Ok(("retried", None)),
     }
 }

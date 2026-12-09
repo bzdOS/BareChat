@@ -387,6 +387,35 @@ out="$(phase 2>&1)"; rc=$?
 chk "schema: a tree without the xsd checker is a skip, not red" "$(printf '%s\n' "$out" | grep -c '^STAGE schema-xsd SKIP')" 1
 chk "schema: skip does not fail the phase for that reason" "$rc" 91
 
+# ---- lint guards in the same gate: lint-selectors and lint-ui-logic ----
+mkdir -p "$PT/tool"
+rm -f "$PT/scripts/check_schema_gen.py" "$PT/scripts/check_schema_xsd.py"
+lintstub() { # path name
+  cat > "$1" <<EOF2
+import os, sys
+rc = int(os.environ.get("$2_RC", "0"))
+print("$2 first line"); print("$2 last line rc=%d" % rc); sys.exit(rc)
+EOF2
+}
+lintstub "$PT/tool/check_selectors.py" SEL
+lintstub "$PT/scripts/check_ui_logic.py" UIL
+out="$(phase 2>&1)"; rc=$?
+chk "lints: selectors OK line" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-selectors OK: SEL last line rc=0$')" 1
+chk "lints: ui-logic OK line" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic OK: UIL last line rc=0$')" 1
+chk "lints: both OK does not fail the gate" "$rc" 91
+out="$(phase SEL_RC=1 2>&1)"; rc=$?
+chk "lints: selectors rc 1 is red" "$rc" 89
+chk "lints: selectors FAIL line names the lint and its last line" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-selectors FAIL: SEL last line rc=1$')" 1
+out="$(phase UIL_RC=2 2>&1)"; rc=$?
+chk "lints: ui-logic rc 2 is red" "$rc" 89
+chk "lints: ui-logic rc 2 is FAIL not SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic FAIL: UIL last line rc=2$')" 1
+chk "lints: ui-logic rc 2 is not a skip" "$(printf '%s\n' "$out" | grep -c 'lint-ui-logic SKIP')" 0
+rm -f "$PT/tool/check_selectors.py" "$PT/scripts/check_ui_logic.py"
+out="$(phase 2>&1)"; rc=$?
+chk "lints: absent selectors is SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-selectors SKIP')" 1
+chk "lints: absent ui-logic is SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic SKIP')" 1
+chk "lints: skips do not fail the gate" "$rc" 91
+
 # ---- publish step: the master tip's Android build into PB_PUBLISH_ROOT ----
 C3="$T/c3.git"; W3="$T/w3"; S3D="$T/c3state"; PUB="$T/pub"; L3="$S3D/tick.log"; J3="$S3D/journal.tsv"
 git -c init.defaultBranch=master init -q --bare "$C3"; git init -q "$W3"

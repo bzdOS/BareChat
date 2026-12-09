@@ -24,6 +24,14 @@
 #   set so it does not come back, and any such WWAHost in the user session is
 #   stopped; one that is still there afterwards is `ENVIRONMENT: Windows setup
 #   screen ...`. A probe only counts it.
+#   A Windows Update "restart required" toast once sat over the app's Create
+#   button; the scenario's click landed in the toast and opened the Windows
+#   Settings window over the app. The update notification policy (Display
+#   options for update notifications: all off, restart warnings included; no
+#   auto-restart notifications) is set so the toast does not come back, and a
+#   Settings window (SystemSettings) in the user session is closed: nothing in
+#   a scenario opens it. One that is still there is `ENVIRONMENT: Windows
+#   Settings window ...`. A probe only counts it.
 #   Autologon is only reported (yes/no), never changed and never printed.
 # input:
 #   --probe: read only, change nothing, print every value
@@ -33,8 +41,9 @@
 #   `FAIL guest_keep_awake: <what failed>`; with --probe the values go before it
 # sideEffects:
 #   - powercfg /change on the active scheme, HKLM Policies keys (including
-#     OOBE DisablePrivacyExperience), stops the setup-screen WWAHost process in
-#     the user session, the screensaver values of the session-1 user's hive (under HKU)
+#     OOBE DisablePrivacyExperience and the WindowsUpdate notification values),
+#     stops the setup-screen WWAHost and the SystemSettings process in the user
+#     session, the screensaver values of the session-1 user's hive (under HKU)
 # usedBy: [stand_scenario]
 # END_GUEST_KEEP_AWAKE_MODULE
 """Keep the guest session from locking.
@@ -57,6 +66,9 @@ OOBE_MSG = ("ENVIRONMENT: Windows setup screen (CloudExperienceHost, wwahost "
             "-ServerName:App.wwa) covers the guest session and could not be "
             "closed")
 
+SETTINGS_MSG = ("ENVIRONMENT: Windows Settings window (SystemSettings) covers "
+                "the guest session and could not be closed")
+
 # name -> wanted value (as the script prints it); the read-back is compared to
 # these, so a setter that silently did nothing is found.
 WANT = {
@@ -69,6 +81,9 @@ WANT = {
     "DisableLockWorkstation": "1",
     "NoLockScreen": "1",
     "DisablePrivacyExperience": "1",
+    "SetUpdateNotificationLevel": "1",
+    "UpdateNotificationLevel": "2",
+    "SetAutoRestartNotificationDisable": "1",
 }
 
 SCRIPT = r"""
@@ -109,6 +124,7 @@ $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization'
 $sys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
 $sys2 = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
 $oobe = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'
+$wu = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 $desk = if ($sid) { 'Registry::HKEY_USERS\' + $sid + '\Control Panel\Desktop' } else { '' }
 if ($set) {
   powercfg /change monitor-timeout-ac 0 | Out-Null
@@ -118,6 +134,9 @@ if ($set) {
   Set-Reg $sys 'DisableLockWorkstation' 1 'DWord'
   Set-Reg $pol 'NoLockScreen' 1 'DWord'
   Set-Reg $oobe 'DisablePrivacyExperience' 1 'DWord'
+  Set-Reg $wu 'SetUpdateNotificationLevel' 1 'DWord'
+  Set-Reg $wu 'UpdateNotificationLevel' 2 'DWord'
+  Set-Reg $wu 'SetAutoRestartNotificationDisable' 1 'DWord'
   if ($desk) {
     Set-Reg $desk 'ScreenSaveActive' '0' 'String'
     Set-Reg $desk 'ScreenSaverIsSecure' '0' 'String'
@@ -130,6 +149,9 @@ Out-Kv 'InactivityTimeoutSecs' (Get-Reg $sys 'InactivityTimeoutSecs')
 Out-Kv 'DisableLockWorkstation' (Get-Reg $sys 'DisableLockWorkstation')
 Out-Kv 'NoLockScreen' (Get-Reg $pol 'NoLockScreen')
 Out-Kv 'DisablePrivacyExperience' (Get-Reg $oobe 'DisablePrivacyExperience')
+Out-Kv 'SetUpdateNotificationLevel' (Get-Reg $wu 'SetUpdateNotificationLevel')
+Out-Kv 'UpdateNotificationLevel' (Get-Reg $wu 'UpdateNotificationLevel')
+Out-Kv 'SetAutoRestartNotificationDisable' (Get-Reg $wu 'SetAutoRestartNotificationDisable')
 if ($desk) {
   Out-Kv 'ScreenSaveActive' (Get-Reg $desk 'ScreenSaveActive')
   Out-Kv 'ScreenSaverIsSecure' (Get-Reg $desk 'ScreenSaverIsSecure')
@@ -161,6 +183,21 @@ if ($set -and $oobeN -gt 0) {
   Out-Kv 'oobe_s1_after' @(Get-Oobe).Count
 } else {
   Out-Kv 'oobe_s1_after' $oobeN
+}
+# the Windows Settings window in the user session
+function Get-Settings {
+  @(Get-Process SystemSettings -ErrorAction SilentlyContinue | Where-Object $inUs)
+}
+$setN = @(Get-Settings).Count
+Out-Kv 'settings_s1' $setN
+if ($set -and $setN -gt 0) {
+  foreach ($p in @(Get-Settings)) {
+    try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { }
+  }
+  Start-Sleep -Seconds 2
+  Out-Kv 'settings_s1_after' @(Get-Settings).Count
+} else {
+  Out-Kv 'settings_s1_after' $setN
 }
 Write-Output 'END'
 """
@@ -201,6 +238,12 @@ def oobe_open(kv):
     return v.isdigit() and int(v) > 0
 
 
+# CONTRACT: output kv -> True when the Settings window is still there after closing
+def settings_open(kv):
+    v = kv.get("settings_s1_after", "0")
+    return v.isdigit() and int(v) > 0
+
+
 # CONTRACT: (rc, text, set_values) -> (ok, verdict text)
 def judge(text, set_values=True):
     if not re.search(r"^END\s*$", text or "", re.M):
@@ -214,11 +257,14 @@ def judge(text, set_values=True):
             return False, "not kept: " + "; ".join(bad + errs)
     if oobe_open(kv):
         return False, OOBE_MSG
+    if settings_open(kv):
+        return False, SETTINGS_MSG
     locked = is_locked(kv)
     if locked:
         return False, LOCKED_MSG
     state = (f"autologon={kv.get('autologon', '?')} "
-             f"locked=0 oobe_closed={kv.get('oobe_s1', '0')}")
+             f"locked=0 oobe_closed={kv.get('oobe_s1', '0')} "
+             f"settings_closed={kv.get('settings_s1', '0')}")
     if not set_values:
         return True, "probe only; " + state
     return True, "KEEPAWAKE ok " + state

@@ -64,38 +64,59 @@ rpm_flavors:
     builddeps: zypper --non-interactive install --no-recommends rpm-build && zypper clean -a
 
 # Runtime dependencies. One row per system library the bundle is measured to
-# NEED; the package name per family. `rpm` is the Fedora name and the default
+# NEED; the package name per family. `deb` is the Debian 12 / Ubuntu 22.04
+# name (one name, or several separated by spaces); Debian 13 / Ubuntu 24.04
+# renamed many of these to ...t64 but the t64 packages Provide the old names,
+# so the old name installs everywhere. The deb Depends are generated from this
+# column (build-deb.sh no longer asks dpkg-shlibdeps of the build host, which
+# wrote t64 names a Debian 12 cannot install). `rpm` is the Fedora name and the default
 # for RHEL-likes; `el` overrides it for RHEL/Alma/Rocky where it differs;
 # `suse` is the openSUSE name; `arch` the Arch Linux name. A null value means
 # the library comes with another row's package on that family.
 requires:
-  - {lib: libgtk-3 libgdk-3,           rpm: gtk3,                           suse: libgtk-3-0,               arch: gtk3}
-  - {lib: libatk-1.0,                  rpm: atk,                            suse: libatk-1_0-0,             arch: atk}
-  - {lib: libcairo libcairo-gobject,   rpm: cairo-gobject,                  suse: libcairo-gobject2,        arch: cairo}
-  - {lib: libcairo,                    rpm: cairo,                          suse: libcairo2,                arch: cairo}
-  - {lib: libgdk_pixbuf-2.0,           rpm: gdk-pixbuf2,                    suse: libgdk_pixbuf-2_0-0,      arch: gdk-pixbuf2}
-  - {lib: libgio libglib libgobject,   rpm: glib2,                          suse: libgio-2_0-0,             arch: glib2}
-  - {lib: libpango libpangocairo,      rpm: pango,                          suse: libpango-1_0-0,           arch: pango}
-  - {lib: libharfbuzz,                 rpm: harfbuzz,                       suse: libharfbuzz0,             arch: harfbuzz}
-  - {lib: libfontconfig,               rpm: fontconfig,                     suse: libfontconfig1,           arch: fontconfig}
-  - {lib: libepoxy,                    rpm: libepoxy,                       suse: libepoxy0,                arch: libepoxy}
-  - {lib: libgbm,                      rpm: mesa-libgbm,                    suse: libgbm1,                  arch: mesa}
-  - {lib: libdrm,                      rpm: libdrm,                         suse: libdrm2,                  arch: libdrm}
-  - {lib: libX11,                      rpm: libX11,                         suse: libX11-6,                 arch: libx11}
-  - {lib: libXcomposite,               rpm: libXcomposite,                  suse: libXcomposite1,           arch: libxcomposite}
-  - {lib: libXdamage,                  rpm: libXdamage,                     suse: libXdamage1,              arch: libxdamage}
-  - {lib: libXext,                     rpm: libXext,                        suse: libXext6,                 arch: libxext}
-  - {lib: libXfixes,                   rpm: libXfixes,                      suse: libXfixes3,               arch: libxfixes}
-  - {lib: libXrandr,                   rpm: libXrandr,                      suse: libXrandr2,               arch: libxrandr}
-  - {lib: libz,                        rpm: zlib,                           suse: libz1,         arch: zlib}
-  - {lib: libsecret-1,                 rpm: libsecret,                      suse: libsecret-1-0,            arch: libsecret}
-  - {lib: libsqlite3,                  rpm: sqlite-libs,                    suse: libsqlite3-0,             arch: sqlite}
-  - {lib: libgstreamer-1.0 libgstbase, rpm: gstreamer1,                     suse: libgstreamer-1_0-0,       arch: gstreamer}
-  - {lib: libgstapp-1.0,               rpm: gstreamer1-plugins-base,        suse: libgstapp-1_0-0,          arch: gst-plugins-base-libs}
-  - {lib: libpulse libpulse-simple,    rpm: pulseaudio-libs,                suse: libpulse0,                arch: libpulse}
+  - {lib: libgtk-3 libgdk-3, deb: libgtk-3-0, rpm: gtk3, suse: libgtk-3-0, arch: gtk3}
+  - {lib: libatk-1.0, deb: libatk1.0-0, rpm: atk, suse: libatk-1_0-0, arch: atk}
+  - {lib: libcairo libcairo-gobject, deb: libcairo-gobject2, rpm: cairo-gobject, suse: libcairo-gobject2, arch: cairo}
+  - {lib: libcairo, deb: libcairo2, rpm: cairo, suse: libcairo2, arch: cairo}
+  - {lib: libgdk_pixbuf-2.0, deb: libgdk-pixbuf-2.0-0, rpm: gdk-pixbuf2, suse: libgdk_pixbuf-2_0-0, arch: gdk-pixbuf2}
+  - {lib: libgio libglib libgobject, deb: libglib2.0-0, rpm: glib2, suse: libgio-2_0-0, arch: glib2}
+  - {lib: libpango libpangocairo, deb: libpango-1.0-0 libpangocairo-1.0-0, rpm: pango, suse: libpango-1_0-0, arch: pango}
+  - {lib: libharfbuzz, deb: libharfbuzz0b, rpm: harfbuzz, suse: libharfbuzz0, arch: harfbuzz}
+  - {lib: libfontconfig, deb: libfontconfig1, rpm: fontconfig, suse: libfontconfig1, arch: fontconfig}
+  - {lib: libepoxy, deb: libepoxy0, rpm: libepoxy, suse: libepoxy0, arch: libepoxy}
+  - {lib: libgbm, deb: libgbm1, rpm: mesa-libgbm, suse: libgbm1, arch: mesa}
+  - {lib: libdrm, deb: libdrm2, rpm: libdrm, suse: libdrm2, arch: libdrm}
+  - {lib: libX11, deb: libx11-6, rpm: libX11, suse: libX11-6, arch: libx11}
+  - {lib: libXcomposite, deb: libxcomposite1, rpm: libXcomposite, suse: libXcomposite1, arch: libxcomposite}
+  - {lib: libXdamage, deb: libxdamage1, rpm: libXdamage, suse: libXdamage1, arch: libxdamage}
+  - {lib: libXext, deb: libxext6, rpm: libXext, suse: libXext6, arch: libxext}
+  - {lib: libXfixes, deb: libxfixes3, rpm: libXfixes, suse: libXfixes3, arch: libxfixes}
+  - {lib: libXrandr, deb: libxrandr2, rpm: libXrandr, suse: libXrandr2, arch: libxrandr}
+  - {lib: libz, deb: zlib1g, rpm: zlib, suse: libz1, arch: zlib}
+  - {lib: libsecret-1, deb: libsecret-1-0, rpm: libsecret, suse: libsecret-1-0, arch: libsecret}
+  - {lib: libsqlite3, deb: libsqlite3-0, rpm: sqlite-libs, suse: libsqlite3-0, arch: sqlite}
+  - {lib: libgstreamer-1.0 libgstbase, deb: libgstreamer1.0-0, rpm: gstreamer1, suse: libgstreamer-1_0-0, arch: gstreamer}
+  - {lib: libgstapp-1.0, deb: libgstreamer-plugins-base1.0-0, rpm: gstreamer1-plugins-base, suse: libgstapp-1_0-0, arch: gst-plugins-base-libs}
+  - {lib: libpulse libpulse-simple, deb: libpulse0, rpm: pulseaudio-libs, suse: libpulse0, arch: libpulse}
   # Pulls ayatana-ido3, ayatana-indicator3 and dbusmenu-glib in as its own
   # dependencies on every family. RHEL/Alma 9 ships it only in EPEL.
-  - {lib: libayatana-appindicator3,    rpm: libayatana-appindicator-gtk3,   suse: libayatana-appindicator3-1, arch: libayatana-appindicator}
-  - {lib: libc libm libdl,                rpm: glibc,                          suse: glibc,                    arch: glibc}
-  - {lib: libstdc++,                   rpm: libstdc++,                      suse: libstdc++6,               arch: gcc-libs}
-  - {lib: libgcc_s,                    rpm: libgcc,                         suse: libgcc_s1,                arch: gcc-libs}
+  - {lib: libayatana-appindicator3, deb: libayatana-appindicator3-1, rpm: libayatana-appindicator-gtk3, suse: libayatana-appindicator3-1, arch: libayatana-appindicator}
+  - {lib: libc libm libdl, deb: libc6, rpm: glibc, suse: glibc, arch: glibc}
+  - {lib: libstdc++, deb: libstdc++6, rpm: libstdc++, suse: libstdc++6, arch: gcc-libs}
+  - {lib: libgcc_s, deb: libgcc-s1, rpm: libgcc, suse: libgcc_s1, arch: gcc-libs}
+
+# Sonames the bundle loads at RUN TIME with dlopen(): they are in no ELF NEEDED
+# entry, so no package manager sees them, and the Flutter engine aborts at
+# start-up when libEGL.so.1 is absent. One row per soname (`soname` is an
+# fnmatch pattern); `need`:
+#   required: deb Depends, rpm Requires, Arch depends
+#   optional: deb Recommends, rpm Recommends, Arch optdepends
+#   ignore:   known string in the bundle that is never needed (no package)
+# `why` is one line. Package names per family as in `requires` (deb: one name).
+# scripts/check_bundle_dlopen.py fails the build when a soname string in the
+# bundle's ELF files is neither NEEDED, bundled nor listed here.
+dlopen:
+  - {soname: libEGL.so.1, need: required, why: "the Flutter engine (libflutter_linux_gtk.so) dlopens EGL for rendering", deb: libegl1, rpm: libglvnd-egl, suse: libEGL1, arch: libglvnd}
+  - {soname: libasound.so.2, need: optional, why: "ALSA audio output, opened at run time by the audio plugins", deb: libasound2, rpm: alsa-lib, suse: libasound2, arch: alsa-lib}
+  - {soname: libpipewire-0.3.so.0, need: optional, why: "PipeWire audio/screen capture backend, opened at run time", deb: libpipewire-0.3-0, rpm: pipewire-libs, suse: libpipewire-0_3-0, arch: libpipewire}
+  - {soname: "libonnxruntime_providers_*.so", need: ignore, why: "optional ONNX Runtime GPU providers (cann, cuda, dnnl, migraphx, openvino, qnn, rocm, tensorrt, vitisai ...), never needed on desktop"}

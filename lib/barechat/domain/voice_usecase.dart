@@ -13,7 +13,6 @@
 ///
 /// Depends on: record package for recording.
 // END_VOICE_USECASE
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/features/temp_cleanup.dart';
@@ -21,8 +20,21 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
 
+/// A finished recording: the bytes and the container they are in.
+class RecordedVoice {
+  final String path;
+  final List<int> bytes;
+  final String mimeType;
+  final String filename;
+  const RecordedVoice({
+    required this.path,
+    required this.bytes,
+    required this.mimeType,
+    required this.filename,
+  });
+}
+
 class VoiceUseCase {
-  final MatrixBackend _backend;
   final _recorder = AudioRecorder();
   String? _currentPath;
 
@@ -51,14 +63,6 @@ class VoiceUseCase {
   @visibleForTesting
   bool useOpusEncoder;
 
-  /// REQ-CHAT-024 (matches open issue #630 — voice messages effectively
-  /// lost when offline): the just-recorded file's path, kept around when
-  /// [stopAndUpload] fails, instead of the previous behavior of deleting
-  /// the recording unconditionally regardless of outcome. Null whenever
-  /// there is no failed upload waiting to be retried/discarded.
-  String? _lastFailedPath;
-  String? get lastFailedPath => _lastFailedPath;
-
   /// REQ-CHAT-008: the byte size of the most recently *successfully*
   /// uploaded recording, so [sendVoice] can attach a real `info.size` —
   /// previously the outgoing `m.audio` content never carried a size at all
@@ -80,7 +84,8 @@ class VoiceUseCase {
   /// local-echo case where nothing has been uploaded yet.
   String _lastUploadedMimeType = 'audio/m4a';
 
-  VoiceUseCase(this._backend, {bool? useOpusEncoder})
+  // ignore: avoid_unused_constructor_parameters
+  VoiceUseCase(MatrixBackend backend, {bool? useOpusEncoder})
     : useOpusEncoder = useOpusEncoder ?? (!kIsWeb && Platform.isAndroid);
 
   /// purpose: Start recording a voice message.
@@ -147,165 +152,61 @@ class VoiceUseCase {
     return path;
   }
 
-  /// purpose: Stop recording and upload the audio file.
+  /// purpose: Stop recording and hand the recording over for sending.
   ///
-  /// Uploads via [MatrixBackend.uploadMediaForRoom] (not the plain
-  /// [MatrixBackend.uploadMedia]) so a voice message into an encrypted room
-  /// gets the same AES-CTR-256 encrypted-attachment treatment as
-  /// image/video/file sends (ChatController.sendMedia) — voice notes are
-  /// timeline media (m.audio) just like those, and were sharing the exact
-  /// same plaintext-attachment gap before this fix.
-  ///
-  /// REQ-CHAT-024 (#630): on failure (offline, server error, or a thrown
-  /// exception — [MatrixBackend.uploadMediaForRoom] isn't guaranteed to
-  /// fail by returning null rather than throwing, and this used to have no
-  /// try/catch at all), the recorded file is now kept on disk (see
-  /// [lastFailedPath]) instead of being deleted unconditionally regardless
-  /// of outcome — a caller can retry it via [retryUpload] once back
-  /// online, or give up via [discardFailedRecording]. Before this, a
-  /// failed upload meant the recording was gone with no way to recover it
-  /// and no error surfaced to the caller at all.
-  /// output: `{"url":...}` or `{"file":...}` (see [MatrixBackend.uploadMediaForRoom]), or null.
-  Future<Map<String, dynamic>?> stopAndUpload(String roomId) async {
+  /// The recording goes to the core as an ordinary attachment send
+  /// ([MatrixBackend.sendMedia] with `isVoice`): the core stores the bytes,
+  /// uploads them (encrypted in an encrypted room) and sends the event
+  /// through its send queue. A failed voice message is therefore held by the
+  /// core under its transaction id like any other failed send; this class
+  /// keeps no failed-recording state and offers no retry of its own.
+  /// output: the recorded bytes with their container's mimetype and filename
+  /// (`audio/ogg` for a real Android Opus/Ogg recording, `audio/m4a`
+  /// otherwise, read back from the path's extension so it always matches the
+  /// real bytes), or null when nothing was recording or the file is gone.
+  /// The temp file stays until [releaseRecording]: a send the core did not
+  /// take must not lose the user's recording.
+  Future<RecordedVoice?> stopRecording() async {
     if (_currentPath == null) return null;
     await _recorder.stop();
     final path = _currentPath!;
     _currentPath = null;
-    return uploadPathForTesting(roomId, path);
+    return readRecording(path);
   }
 
-  /// REQ-CHAT-024 (#630): re-attempt uploading [lastFailedPath] (e.g. once
-  /// network connectivity returns) — the file was deliberately kept on
-  /// disk by [stopAndUpload] rather than deleted when the original upload
-  /// failed. No-op (returns null) when there is nothing to retry.
-  Future<Map<String, dynamic>?> retryUpload(String roomId) async {
-    final path = _lastFailedPath;
-    if (path == null) return null;
-    return uploadPathForTesting(roomId, path);
-  }
-
-  /// REQ-CHAT-024: give up on the currently-failed recording and delete
-  /// it — the explicit counterpart to [retryUpload], so a failed voice
-  /// message doesn't linger on disk forever if the user chooses not to
-  /// retry it.
-  Future<void> discardFailedRecording() async {
-    final path = _lastFailedPath;
-    _lastFailedPath = null;
-    if (path == null) return;
-    try {
-      final file = File(path);
-      if (await file.exists()) await file.delete();
-    } catch (_) {
-      // Best-effort disk cleanup: [_lastFailedPath] is already cleared
-      // above, so the user-visible "discard" already took effect either
-      // way — a failure here just leaves an orphaned temp recording file
-      // on disk.
-    }
-  }
-
-  /// REQ-CHAT-024 (closing this ID's remaining voice gap): the
-  /// explicit-[path] counterpart to [retryUpload] — `ChatController`
-  /// (`sendVoiceMessage`/`retryVoiceSend`) stamps [lastFailedPath] onto its
-  /// own specific optimistic bubble the moment a send fails, rather than
-  /// trusting this single mutable slot to still refer to that bubble's
-  /// file by the time the user actually taps Retry: a second voice
-  /// recording that also fails before the first is retried/discarded would
-  /// otherwise silently overwrite [lastFailedPath] out from under the
-  /// first bubble's Retry action (the same class of clobbering
-  /// REQ-CHAT-025 fixed for rapid-fire text sends). Identical underlying
-  /// logic to [retryUpload] — just parameterized by [path] instead of
-  /// always reading [lastFailedPath].
-  Future<Map<String, dynamic>?> retryUploadAt(String roomId, String path) {
-    return uploadPathForTesting(roomId, path);
-  }
-
-  /// REQ-CHAT-024: the explicit-[path] counterpart to
-  /// [discardFailedRecording] — see [retryUploadAt]'s doc comment for why
-  /// `ChatController` needs this instead of trusting [lastFailedPath] to
-  /// still refer to one specific bubble's file. Clears [lastFailedPath]
-  /// too, but only if it still happens to equal [path] (it may already
-  /// have moved on to a different, more recent failure).
-  Future<void> discardRecordingAt(String path) async {
-    try {
-      final file = File(path);
-      if (await file.exists()) await file.delete();
-    } catch (_) {
-      // Best-effort disk cleanup, same reasoning as
-      // [discardFailedRecording] — [_lastFailedPath] is cleared below
-      // regardless, so the discard already took effect from the user's
-      // point of view.
-    }
-    if (_lastFailedPath == path) _lastFailedPath = null;
-  }
-
-  /// The actual upload-and-track-failure logic behind [stopAndUpload]/
-  /// [retryUpload]/[retryUploadAt] — all three just resolve which path to
-  /// use and delegate here. Public (not `_uploadPath`) and
-  /// `@visibleForTesting` so tests can exercise the real success/failure/
-  /// retry/discard behavior against a plain temp file and a fake
-  /// [MatrixBackend], without going through [startRecording]'s dependency
-  /// on a real platform audio recorder (unavailable/flaky in a headless
-  /// test sandbox).
-  ///
-  /// REQ-CHAT-024 (closing this ID's remaining voice gap): clearing
-  /// [_lastFailedPath] on success/missing-file is guarded on it still
-  /// actually referring to THIS [path] — not unconditional as it used to
-  /// be — so that resolving (or finding already-gone) one bubble's own
-  /// [retryUploadAt] never wipes out a completely unrelated, still-pending
-  /// failure's reference sitting in this single shared slot (e.g. a
-  /// second voice recording that failed more recently). Setting it TO
-  /// [path] on failure stays unconditional: that failure is always the
-  /// most recent one, and every caller of this method
-  /// ([stopAndUpload]/[retryUpload]/[retryUploadAt], via
-  /// `ChatController._markVoiceFailed`) reads it back immediately
-  /// afterward, before anything else could run.
+  /// Reads the recording at [path] as a [RecordedVoice]; null when the file
+  /// is missing or unreadable. Also the seam tests use instead of a real
+  /// recorder.
   @visibleForTesting
-  Future<Map<String, dynamic>?> uploadPathForTesting(
-    String roomId,
-    String path,
-  ) async {
+  Future<RecordedVoice?> readRecording(String path) async {
     final file = File(path);
-    if (!await file.exists()) {
-      if (_lastFailedPath == path) _lastFailedPath = null;
-      return null;
-    }
-    // REQ-CHAT-008: the real container is whichever encoder
-    // [startRecording] actually succeeded with, named onto the path's own
-    // extension (`.ogg` for a genuine Android Opus/Ogg recording, `.m4a`
-    // otherwise) — read back from the extension rather than a single fixed
-    // literal, so the Content-Type/filename/`info.mimetype` a receiving
-    // client sees always matches the real uploaded bytes.
-    final isOgg = path.toLowerCase().endsWith('.ogg');
-    final mimeType = isOgg ? 'audio/ogg' : 'audio/m4a';
-    final filename = isOgg ? 'voice.ogg' : 'voice.m4a';
     try {
+      if (!await file.exists()) return null;
+      final isOgg = path.toLowerCase().endsWith('.ogg');
       final bytes = await file.readAsBytes();
-      final media = await _backend.uploadMediaForRoom(
-        roomId,
-        bytes,
-        mimeType,
-        filename: filename,
-      );
-      if (media == null) {
-        _lastFailedPath = path;
-        return null;
-      }
-      if (_lastFailedPath == path) _lastFailedPath = null;
+      final mimeType = isOgg ? 'audio/ogg' : 'audio/m4a';
       _lastUploadedSize = bytes.length;
       _lastUploadedMimeType = mimeType;
-      // Best-effort cleanup of the now-uploaded temp recording — the upload
-      // itself already succeeded (media != null, above), so a failure here
-      // just leaves a stray temp file behind; it never affects whether the
-      // voice message actually sends.
-      try {
-        await file.delete();
-      } catch (_) {}
-      await TempCleanup.pruneVoiceTemp(Directory.systemTemp);
-      return media;
+      return RecordedVoice(
+        path: path,
+        bytes: bytes,
+        mimeType: mimeType,
+        filename: isOgg ? 'voice.ogg' : 'voice.m4a',
+      );
     } catch (_) {
-      _lastFailedPath = path;
       return null;
     }
+  }
+
+  /// Deletes the temp recording once the core has taken the send (sent,
+  /// queued, or failed-and-held: in every case the core holds the bytes) and
+  /// prunes old voice temp files. Best-effort.
+  Future<void> releaseRecording(RecordedVoice rec) async {
+    try {
+      final file = File(rec.path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
+    await TempCleanup.pruneVoiceTemp(Directory.systemTemp);
   }
 
   /// purpose: Check if recording is supported on this platform.
@@ -322,43 +223,6 @@ class VoiceUseCase {
           Platform.isMacOS ||
           Platform.isLinux ||
           Platform.isWindows);
-
-  /// purpose: Send a voice message to a room.
-  /// [media] is [stopAndUpload]'s result: `{"url":...}` or `{"file":...}`.
-  ///
-  /// REQ-CHAT-008 (issues #3244/#603/#612 — other Matrix clients, notably
-  /// Element, only draw a dedicated voice-message bubble instead of a
-  /// generic audio-file row when they recognize the event as one): this
-  /// used to send `info` only when a caller happened to pass [durationMs]
-  /// at all (chat_view.dart's own caller never did), and even then it never
-  /// included `mimetype`/`size` — so a receiving client had no reliable way
-  /// to know this was audio at all short of guessing from the mxc URL.
-  /// `info.mimetype` now always matches the real upload's Content-Type
-  /// ([_lastUploadedMimeType] — `audio/ogg` on Android when the Opus/Ogg
-  /// attempt in [startRecording] succeeded, `audio/m4a` otherwise; see
-  /// [useOpusEncoder]'s doc comment for the remaining iOS/macOS platform
-  /// constraint that keeps those on AAC/m4a), and `info.size` is filled in
-  /// from [_lastUploadedSize] whenever this content came from a real
-  /// [stopAndUpload]/[retryUpload] call. The new
-  /// `org.matrix.msc3245.voice` marker (an intentionally-empty
-  /// object per the MSC) is the actual signal spec-aware clients look for
-  /// to render the voice-message UI at all.
-  /// No `org.matrix.msc1767.audio` waveform is attached: computing one
-  /// needs real PCM-level analysis of the recording, which this app has no
-  /// library for — honestly left out rather than fabricated as a flat/fake
-  /// waveform.
-  Future<String?> sendVoice(
-    String roomId,
-    Map<String, dynamic> media, {
-    int? durationMs,
-    String? sendToken,
-  }) async {
-    final content = buildVoiceContent(media, durationMs: durationMs);
-    // REQ-MEDIA-075: [sendToken] lets cancelSend abort the send before the
-    // event exists on the server.
-    return _backend.sendMessage(roomId, jsonEncode(content),
-        sendToken: sendToken);
-  }
 
   /// REQ-CHAT-024 (closing this ID's remaining voice gap): the exact
   /// `m.audio` content shape [sendVoice] sends, pulled out into its own

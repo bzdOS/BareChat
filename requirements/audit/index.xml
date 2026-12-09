@@ -11,14 +11,14 @@
   Regenerate with scripts/promote_audit.py, passing the write flag.
 -->
 <barechat_audit_index>
-  <annotation>483 requirements audited against the codebase: 397 implemented, 58 missing, 15 unclear, 13 closed.
+  <annotation>487 requirements audited against the codebase: 401 implemented, 58 missing, 15 unclear, 13 closed.
     Re-audited 2026-08-09 against Wave 1 (SAS device verification, app lock PIN/biometric,
     backup restore, unified/multi-select media picker, clipboard paste, space hierarchy
     management, notification settings overhaul) — see HANDOFF.md.</annotation>
   <auth_login_ref FILE="requirements/audit/auth_login.xml" REQUIREMENTS="33" IMPLEMENTED="29" PARTIAL="0" MISSING="0" UNCLEAR="3" CLOSED="1"/>
   <build_ci_ref FILE="requirements/audit/build_ci.xml" REQUIREMENTS="4" IMPLEMENTED="2" PARTIAL="0" MISSING="1" UNCLEAR="1" CLOSED="0"/>
   <calls_voip_ref FILE="requirements/audit/calls_voip.xml" REQUIREMENTS="5" IMPLEMENTED="3" PARTIAL="0" MISSING="1" UNCLEAR="0" CLOSED="1"/>
-  <chat_timeline_ref FILE="requirements/audit/chat_timeline.xml" REQUIREMENTS="74" IMPLEMENTED="66" PARTIAL="0" MISSING="7" UNCLEAR="0" CLOSED="1"/>
+  <chat_timeline_ref FILE="requirements/audit/chat_timeline.xml" REQUIREMENTS="78" IMPLEMENTED="70" PARTIAL="0" MISSING="7" UNCLEAR="0" CLOSED="1"/>
   <e2ee_crypto_ref FILE="requirements/audit/e2ee_crypto.xml" REQUIREMENTS="28" IMPLEMENTED="23" PARTIAL="0" MISSING="1" UNCLEAR="3" CLOSED="1"/>
   <emoji_stickers_ref FILE="requirements/audit/emoji_stickers.xml" REQUIREMENTS="26" IMPLEMENTED="22" PARTIAL="0" MISSING="4" UNCLEAR="0" CLOSED="0"/>
   <localization_ref FILE="requirements/audit/localization.xml" REQUIREMENTS="6" IMPLEMENTED="6" PARTIAL="0" MISSING="0" UNCLEAR="0" CLOSED="0"/>

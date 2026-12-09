@@ -18,6 +18,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/semantics_update_spy.dart';
+import 'agent_fake_core.dart';
 
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
@@ -55,7 +56,7 @@ const _full = 'line one\nline two of the tool result';
 
 Future<void> _open(WidgetTester t, {required bool hub}) async {
   final store = AgentStore(secure: _MemSecure());
-  await store.saveHistory([
+  await store.saveConversation(AgentStore.newId(), AgentStore.newId(), [
     AgentMessage('user', 'check it'),
     AgentMessage('tool', _full, toolName: 'git_diff'),
     AgentMessage('assistant', 'Found a race'),
@@ -72,8 +73,9 @@ Future<void> _open(WidgetTester t, {required bool hub}) async {
     localizationsDelegates: L10n.localizationsDelegates,
     supportedLocales: L10n.supportedLocales,
     home: AgentChatView(
-      client: AgentClient(MockClient((_) async => http.Response('{}', 200))),
+      client: AgentClient(fakeCore(MockClient((_) async => http.Response('{}', 200)))),
       store: store,
+      conversationId: (await store.loadConversations()).firstOrNull?.id,
       extraTools: () async => tools,
       hubViewEnabled: true,
     ),

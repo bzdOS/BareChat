@@ -63,6 +63,7 @@ class AccountManager extends ChangeNotifier {
   static void resetForTest() {
     _instance._accounts = [];
     _instance._activeIndex = 0;
+    _instance.pendingReauth = null;
   }
 
   static const _keyAccounts = kAccountRecordsPrefKey;
@@ -70,6 +71,35 @@ class AccountManager extends ChangeNotifier {
 
   List<Account> _accounts = [];
   int _activeIndex = 0;
+
+  /// A soft session end (the core kept the account, the token is dead): the
+  /// sign-in screen is shown for this account with its user id and homeserver
+  /// prefilled. BCLogin reads it in initState and calls [takePendingReauth],
+  /// which clears it so it applies once.
+  ({String userId, String homeserver})? pendingReauth;
+
+  /// Sets [pendingReauth] for [userId] (the signed-out account; the active one
+  /// when null) from its record. Returns false when there is no such account.
+  bool beginReauth([String? userId]) {
+    Account? acc = userId == null
+        ? null
+        : _accounts.where((a) => a.userId == userId).firstOrNull;
+    if (acc == null && userId == null) {
+      acc = _activeIndex >= 0 && _activeIndex < _accounts.length
+          ? _accounts[_activeIndex]
+          : null;
+    }
+    if (acc == null) return false;
+    pendingReauth = (userId: acc.userId, homeserver: acc.homeserver);
+    return true;
+  }
+
+  /// Returns [pendingReauth] and clears it.
+  ({String userId, String homeserver})? takePendingReauth() {
+    final r = pendingReauth;
+    pendingReauth = null;
+    return r;
+  }
 
   List<Account> get accounts => List.unmodifiable(_accounts);
   int get activeIndex => _activeIndex;
@@ -254,42 +284,46 @@ class AccountManager extends ChangeNotifier {
       final existingIndex = _accounts.indexWhere((a) => a.userId == userId);
       final existing = _accounts[existingIndex];
       _activeIndex = existingIndex;
-      // The same user signed in again at a DIFFERENT homeserver address: the
-      // record must follow the login, or the app keeps contacting the old
-      // (possibly dead) address on every start and for the background
-      // session. The store path stays the account's own.
-      if (homeserver.isNotEmpty && homeserver != existing.homeserver) {
+      // Re-login of an ALREADY-registered account (a soft-logged-out account
+      // signing in again, or any known user id). The login that just ran wrote
+      // its NEW session into [db], the store the singleton is open on
+      // ([beginAddAccount] made it fresh). The record must ADOPT that store:
+      // keeping the account on its old one meant the old, dead session.json
+      // won again at the next start and the sign-in silently did nothing. The
+      // old store's E2EE keys belong to a device that no longer exists (the
+      // core makes a new device_id on every login), so nothing is lost by
+      // dropping it. The same user signed in at a DIFFERENT homeserver
+      // address also moves the record to that address.
+      final oldDb = existing.dbPath;
+      final adopt = db != oldDb;
+      if (adopt || (homeserver.isNotEmpty && homeserver != existing.homeserver)) {
         _accounts[existingIndex] = Account(
           userId: existing.userId,
-          homeserver: homeserver,
-          dbPath: existing.dbPath,
+          homeserver: homeserver.isNotEmpty ? homeserver : existing.homeserver,
+          dbPath: db,
         );
       }
       await _persist();
-      // Re-login of an ALREADY-registered account. [beginAddAccount] pointed
-      // the singleton at a brand-new `barechat_new_<micros>.db`; this branch
-      // keeps the account on its own recorded store, which is exactly what
-      // [beginAddAccount] existed to protect. That leaves the fresh store as
-      // a directory no account record will ever point at, and nothing else
-      // ever removed it — measured on the Windows guest: 3 launches -> 3 new
-      // directories. Drop it here, and put the open backend back on the store
-      // the account owns (leaving the singleton opened on a directory we just
-      // deleted would be worse than the litter).
-      //
-      // Callers run this post-login (see login.dart's _completeAuthSuccess,
-      // itself bounded by _runBestEffort), and the same site's startSync
-      // already began syncing the fresh store — so this is cleanup, not a
-      // fresh login: re-point, re-subscribe, re-register, and never let any
-      // of it turn a successful sign-in into a reported failure.
+      if (adopt) {
+        // A background session of this account may hold the old store open.
+        await _stopBackgroundSession(userId);
+        // Never delete a store another record (or the open backend) uses.
+        if (!_accounts.any((a) => a.dbPath == oldDb)) {
+          _discardStoreDir(oldDb, keep: db);
+        }
+        // The account this login displaced (a different user) keeps syncing
+        // in the background, as for a brand-new additional account.
+        if (handoffUserId != null && handoffUserId != userId) {
+          unawaited(startBackgroundSessionAfterFirstSync(handoffUserId));
+        }
+      }
+      // Post-login (see login.dart's _completeAuthSuccess, bounded by
+      // _runBestEffort): never let cleanup turn a successful sign-in into a
+      // reported failure.
       try {
-        _discardStoreDir(db, keep: existing.dbPath);
-        await BareChatBackend().init(dbPath: existing.dbPath);
         unawaited(AppState().calls.init());
         unawaited(AppState().push.registerAccountInstance(userId));
-      } catch (_) {
-        // The store dir is already gone (or was never there): the account
-        // record is correct and the user is signed in, which is what matters.
-      }
+      } catch (_) {}
       notifyListeners();
       return;
     }

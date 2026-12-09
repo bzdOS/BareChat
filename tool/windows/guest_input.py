@@ -46,6 +46,7 @@
 """
 import argparse
 import base64
+import itertools
 import os
 import re
 import signal
@@ -55,9 +56,27 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guest_agent as G  # noqa: E402
+import guest_worker as W  # noqa: E402   the run's long-lived guest worker (guest_ps when it is off)
 
 NAME = "guest_input"
 TASK = "bc-guest-input"   # per run: TASK-<host pid>, see task_name()
+
+# One number per session-1 call of this process (see scratch_base()).
+_CALL_SEQ = itertools.count(1)
+
+
+def scratch_base():
+    """Guest scratch path (without extension) for ONE session-1 call.
+
+    Unique per call, not just per host process: the scenario imports this
+    module and makes many calls from one pid, and a name reused across calls
+    made a write fail with a sharing violation whenever anything in the guest
+    still held the previous call's file (autobuild 08.12, 'guest-file-open:
+    failed to open file ...input<pid>.ps1'). Starts with TEMP_PREFIX 'input'
+    so guest_retention still owns it.
+    """
+    return G.guest_tmp() + f"\\input{os.getpid()}-{next(_CALL_SEQ)}"
+
 
 MODS = {"ctrl": 0x11, "control": 0x11, "alt": 0x12, "shift": 0x10,
         "win": 0x5B}
@@ -211,7 +230,21 @@ BODY_CLOSE = r"""  $name = @NAME@
     Start-Sleep -Milliseconds 500
   }
   $sent = $ps.Count - $left
-  Rep ('left=' + $left)"""
+  Rep ('left=' + $left)
+  if ($left -ne 0) {
+    # where the runner's exit stalled: the last "exit: " stage of its launch
+    # log (shared read, bounded, never throws)
+    $stage = 'none'
+    try {
+      $fs = [IO.File]::Open((Join-Path $env:TEMP 'barechat-launch.log'), 'Open', 'Read', 'ReadWrite,Delete')
+      $sr = New-Object IO.StreamReader($fs)
+      $t = $sr.ReadToEnd()
+      $sr.Close()
+      $hit = @(($t -split "`r?`n") | Where-Object { $_ -like '*exit: *' } | Select-Object -Last 1)
+      if ($hit.Count -gt 0) { $stage = ([string]$hit[0]).Trim(); if ($stage.Length -gt 120) { $stage = $stage.Substring(0, 120) } }
+    } catch { }
+    Rep ('exitstage=' + $stage)
+  }"""
 
 # Foreign windows: visible top-level windows in THIS session that belong to
 # no shell/system process and not to the app. Names only: a title may hold
@@ -514,7 +547,8 @@ def judge(kind, kv, length):
             return False, "no running process with that name"
         if kv.get("left") != "0":
             return False, (f"{kv.get('left')} process(es) still running "
-                           "after close")
+                           "after close; last exit stage: "
+                           f"{kv.get('exitstage') or 'none'}")
         return True, verdict(kind, kv, length)
     if sent is None or sent != exp:
         return False, f"SendInput accepted {sent} of {exp} events"
@@ -562,41 +596,211 @@ def _diagnose():
 # output: report text; GuestError "cleanup <path>" when a file is still there
 # sideEffects: [guest task, guest files; deletes the task and both paths]
 # tags: [io]
-def session_report(start_ps, out, script, blob=None, secret=True):
-    report = ""
+def _ms(t0):
+    return int((time.monotonic() - t0) * 1000)
+
+
+# Report wait: seconds the guest report may take, and the host-side limit of
+# the one request that waits for it and cleans up (the worker's own limit is
+# 10 s under it): 90 s of waiting plus the cleanup, never less than before.
+REPORT_WAIT = 90
+WAIT_REQUEST_TIMEOUT = 120
+# Host-side poll sleeps (worker off): the first looks come early, a click is
+# done within a few hundred ms, then it settles at 1 s as before.
+POLL_STEPS = (0.15, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75)
+
+
+def _poll_sleep(n):
+    return POLL_STEPS[n] if n < len(POLL_STEPS) else 1.0
+
+
+def _start_call(start_ps):
     try:
-        if blob is not None:
-            # inside the guard: a write that fails half way leaves a file
-            G.guest_write(script, blob)
+        return W.ps(start_ps, 120)
+    except G.GuestError as exc:
+        if "did not finish" not in str(exc):
+            raise
+        raise G.GuestError(f"{exc}; the START call hung before any "
+                           f"input was sent; guest processes: "
+                           f"{_diagnose()}")
+
+
+def _check_start(rc, text):
+    if rc == 7:
+        raise G.GuestError(G.NO_SESSION1_USER)
+    if rc != 0:
+        raise G.GuestError(f"could not start the session-1 task "
+                           f"({rc}): {text.strip()[-300:]}")
+
+
+def session_report(start_ps, out, script, blob=None, secret=True, fast=None):
+    """Run the START, wait for the report, clean up; returns the report text.
+
+    With the run's guest worker on (the scenario's setting) the whole job is
+    two worker requests instead of ~10 guest calls: START with the script file
+    written inside it, then ONE request that polls report.txt in the guest
+    (50 ms) and, when it has END or after the same 90 s, returns the report and
+    runs the one-call cleanup. Without the worker (or fast=False) it is the
+    step-by-step host loop.
+    """
+    if fast is None:
+        fast = W.enabled()
+    return (_session_report_fast if fast else _session_report_steps)(
+        start_ps, out, script, blob, secret)
+
+
+# CONTRACT: bytes -> PowerShell that writes them to the guest path and stops
+#   with `exit 6` (a failed write) before anything else runs; the request's
+#   sha256 (guest_worker) is the integrity check the read-back used to be
+def _write_prefix(script, blob):
+    q = G.ps_quote(script)
+    b64 = base64.b64encode(blob).decode()
+    return (f"try {{ [IO.File]::WriteAllBytes({q}, "
+            f"[Convert]::FromBase64String('{b64}')) }}\n"
+            f"catch {{ Write-Output ('WRITEFAIL ' + $_.Exception.Message); "
+            f"exit 6 }}\n"
+            f"if ((Get-Item -LiteralPath {q}).Length -ne {len(blob)}) "
+            f"{{ Write-Output 'WRITEFAIL size'; exit 6 }}\n")
+
+
+# CONTRACT: out -> PowerShell run in the guest: waits (50 ms looks, REPORT_WAIT
+#   s) until report.txt ends with END, prints BCPOLLS, the report as BCREP64
+#   lines, BCREPEND, then the one-call cleanup of _scrub_fast_ps
+def _wait_scrub_ps(out, script):
+    rf = G.ps_quote(out + "\\report.txt")
+    return (
+        f"$rf = {rf}\n"
+        "$sw = [Diagnostics.Stopwatch]::StartNew()\n"
+        "$polls = 0\n$bytes = $null\n"
+        f"while ($sw.Elapsed.TotalSeconds -lt {REPORT_WAIT}) {{\n"
+        "  $polls++\n"
+        "  try {\n"
+        "    $fs = [IO.File]::Open($rf, 'Open', 'Read', 'ReadWrite,Delete')\n"
+        "    try { $ms = New-Object IO.MemoryStream; $fs.CopyTo($ms); "
+        "$bytes = $ms.ToArray() } finally { $fs.Close() }\n"
+        "    if ([Text.Encoding]::UTF8.GetString($bytes) -match 'END\\s*$') "
+        "{ break }\n"
+        "  } catch { }\n"
+        "  Start-Sleep -Milliseconds 50\n"
+        "}\n"
+        "Write-Output ('BCPOLLS ' + $polls)\n"
+        "if ($bytes -ne $null) { $b64 = [Convert]::ToBase64String($bytes); "
+        "for ($i = 0; $i -lt $b64.Length; $i += 2000) { "
+        "Write-Output ('BCREP64 ' + $b64.Substring($i, "
+        "[Math]::Min(2000, $b64.Length - $i))) } }\n"
+        "Write-Output 'BCREPEND'\n"
+        + _scrub_fast_ps(out, script))
+
+
+# CONTRACT: answer of _wait_scrub_ps -> (report text, polls, finished, the
+#   cleanup lines); finished is False when BCREPEND never came
+def _split_wait_reply(text):
+    chunks, polls, finished, rest = [], 0, False, []
+    for ln in text.splitlines():
+        ln = ln.rstrip("\r")
+        if ln.startswith("BCREP64 "):
+            chunks.append(ln[8:].strip())
+        elif ln.startswith("BCPOLLS "):
+            polls = int(ln[8:].strip() or 0) if ln[8:].strip().isdigit() else 0
+        elif ln == "BCREPEND":
+            finished = True
+        else:
+            rest.append(ln)
+    try:
+        report = base64.b64decode("".join(chunks), validate=True).decode(
+            "utf-8-sig", "replace")
+    except ValueError:
+        report, finished = "", False
+    return report, polls, finished, "\n".join(rest)
+
+
+def _session_report_fast(start_ps, out, script, blob, secret):
+    report, polls, scrub_text = "", 0, None
+    ph = {"write": 0, "start": "-", "wait": "-", "scrub": "-"}
+    try:
+        t0 = time.monotonic()
         try:
-            rc, text = G.guest_ps(start_ps, timeout=120)
-        except G.GuestError as exc:
-            if "did not finish" not in str(exc):
-                raise
-            raise G.GuestError(f"{exc}; the START call hung before any "
-                               f"input was sent; guest processes: "
-                               f"{_diagnose()}")
-        if rc == 7:
-            raise G.GuestError(G.NO_SESSION1_USER)
-        if rc != 0:
-            raise G.GuestError(f"could not start the session-1 task "
-                               f"({rc}): {text.strip()[-300:]}")
-        limit = time.time() + 90
-        first = True
-        while time.time() < limit:
-            time.sleep(0.5 if first else 1)
-            first = False
-            try:
-                report = G.guest_read(out + "\\report.txt").decode(
-                    "utf-8-sig", "replace")
-            except G.GuestError:
-                continue
-            if report.rstrip().endswith("END"):
-                break
+            first = start_ps if blob is None else (
+                _write_prefix(script, blob) + start_ps)
+            rc, text = _start_call(first)
+        finally:
+            ph["start"] = _ms(t0)   # the script write is inside it
+        if rc == 6:
+            raise G.GuestError(f"write {script}: {text.strip()[-300:]}")
+        _check_start(rc, text)
+        t0 = time.monotonic()
+        try:
+            rc, text = W.ps(_wait_scrub_ps(out, script), WAIT_REQUEST_TIMEOUT)
+        finally:
+            ph["wait"] = _ms(t0)    # report wait and cleanup, one request
+        report, polls, finished, scrub_text = _split_wait_reply(text)
+        if not finished:
+            scrub_text = None
+            raise G.GuestError(f"report wait request did not complete "
+                               f"(rc {rc}): {text.strip()[-200:]}")
     finally:
-        left = scrub_guest(out, script, secret=secret)
-        if left:
-            raise G.GuestError("cleanup " + left)
+        try:
+            t0 = time.monotonic()
+            try:
+                left = scrub_guest(out, script, secret=secret,
+                                   fast_text=scrub_text)
+            finally:
+                ph["scrub"] = _ms(t0)
+            if left:
+                raise G.GuestError("cleanup " + left)
+        finally:
+            print(f"phases: write={ph['write']} start={ph['start']} "
+                  f"wait={ph['wait']} polls={polls} scrub={ph['scrub']}",
+                  file=sys.stderr, flush=True)
+    return report
+
+
+def _session_report_steps(start_ps, out, script, blob, secret):
+    report = ""
+    ph = {"write": "-", "start": "-", "wait": "-", "scrub": "-"}
+    polls = 0
+    try:
+        t0 = time.monotonic()
+        try:
+            if blob is not None:
+                # inside the guard: a write that fails half way leaves a file
+                G.guest_write(script, blob)
+        finally:
+            ph["write"] = _ms(t0) if blob is not None else 0
+        t0 = time.monotonic()
+        try:
+            rc, text = _start_call(start_ps)
+        finally:
+            ph["start"] = _ms(t0)
+        _check_start(rc, text)
+        t0 = time.monotonic()
+        try:
+            limit = time.time() + REPORT_WAIT
+            while time.time() < limit:
+                time.sleep(_poll_sleep(polls))
+                polls += 1
+                try:
+                    report = G.guest_read(out + "\\report.txt").decode(
+                        "utf-8-sig", "replace")
+                except G.GuestError:
+                    continue
+                if report.rstrip().endswith("END"):
+                    break
+        finally:
+            ph["wait"] = _ms(t0)
+    finally:
+        try:
+            t0 = time.monotonic()
+            try:
+                left = scrub_guest(out, script, secret=secret)
+            finally:
+                ph["scrub"] = _ms(t0)
+            if left:
+                raise G.GuestError("cleanup " + left)
+        finally:
+            print(f"phases: write={ph['write']} start={ph['start']} "
+                  f"wait={ph['wait']} polls={polls} scrub={ph['scrub']}",
+                  file=sys.stderr, flush=True)
     return report
 # END_SESSION_REPORT
 
@@ -663,13 +867,22 @@ def _left_check_ps(out_, script_):
             "'CHECKED'\n")
 
 
-def _scrub_once(out, script):
-    rc, text = G.guest_ps(
-        f"$null = schtasks /End /TN {task_name()} 2>&1\n"
-        f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n"
-        f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
-        f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n"
-        + _left_check_ps(out, script), timeout=90)
+def _scrub_fast_ps(out, script):
+    """The one-call cleanup: end and delete the task, delete both paths once,
+    report which are LEFT, then CHECKED."""
+    return (f"$null = schtasks /End /TN {task_name()} 2>&1\n"
+            f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n"
+            f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
+            f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n"
+            + _left_check_ps(out, script))
+
+
+def _scrub_once(out, script, fast_text=None):
+    # fast_text: the answer of _scrub_fast_ps when the caller already ran it
+    # (inside the wait request of the single-request session path)
+    if fast_text is None:
+        rc, fast_text = W.ps(_scrub_fast_ps(out, script), 90)
+    text = fast_text
     if "CHECKED" not in text:
         raise G.GuestError("task end not confirmed")
     if not any(ln.startswith("LEFT ") for ln in text.splitlines()):
@@ -717,9 +930,9 @@ def _scrub_once(out, script):
 #   script when the check itself failed twice); never the file content
 # sideEffects: [guest helper processes, guest task and files removed]
 # tags: [io]
-def scrub_guest(out, script, again=False, secret=True):
+def scrub_guest(out, script, again=False, secret=True, fast_text=None):
     try:
-        left, holders = _scrub_once(out, script)
+        left, holders = _scrub_once(out, script, fast_text)
     except (G.GuestError, subprocess.TimeoutExpired):
         return script if again else scrub_guest(out, script, again=True,
                                                 secret=secret)
@@ -778,13 +991,14 @@ def check_text_report(report):
 # sideEffects: [guest task and scratch files, all removed afterwards]
 # tags: [io]
 def run_session1_text(script):
-    out = G.guest_tmp() + f"\\input{os.getpid()}"
+    out = scratch_base()
     path = out + ".ps1"
-    G.guest_mkdirs(G.guest_tmp())
-    text = build_script("text", text=script).replace("@OUT@", G.ps_quote(out))
-    report = session_report(start_ps(out, path), out, path,
-                            blob=b"\xef\xbb\xbf" + text.encode("utf-8"),
-                            secret=False)
+    with G.exec_kind("uia"):   # the step meter splits guest calls into input and UIA reads
+        G.guest_mkdirs(G.guest_tmp())
+        text = build_script("text", text=script).replace("@OUT@", G.ps_quote(out))
+        report = session_report(start_ps(out, path), out, path,
+                                blob=b"\xef\xbb\xbf" + text.encode("utf-8"),
+                                secret=False)
     check_text_report(report)
     return 0, report
 # END_RUN_SESSION1_TEXT
@@ -792,6 +1006,7 @@ def run_session1_text(script):
 
 def main():
     args = parse_args(sys.argv[1:])
+    G._exec_kind[0] = "input"   # this process is the input tool: its guest calls count as input
     # a terminate signal must unwind through the guest cleanup too
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 
@@ -825,7 +1040,7 @@ def main():
                 raise G.GuestError(f"{args.path} does not exist in the guest")
             grant = ("$null = icacls " + G.ps_quote(args.path) +
                      " /grant '*S-1-5-32-545:M'")
-        out = G.guest_tmp() + f"\\input{os.getpid()}"
+        out = scratch_base()
         script = out + ".ps1"
         G.guest_mkdirs(G.guest_tmp())
         text = build_script(args.cmd, **kw).replace("@OUT@", G.ps_quote(out))

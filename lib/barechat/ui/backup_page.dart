@@ -383,7 +383,7 @@ class _BCBackupPageState extends State<BCBackupPage>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _restoreResult = l10n.backupRestoreFailedMessage(friendlyError(e));
+          _restoreResult = l10n.backupRestoreFailedMessage(friendlyError(e, l10n));
           _restoreSucceeded = false;
         });
       }

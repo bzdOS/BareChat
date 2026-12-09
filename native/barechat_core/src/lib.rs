@@ -147,6 +147,7 @@ mod log_mask;
 mod store;
 mod login;
 mod error_kinds;
+mod list_order;
 mod account;
 mod crypto_devices;
 mod sync_loop;
@@ -154,6 +155,9 @@ mod sync_state;
 mod room_list;
 mod timeline;
 mod media_send;
+mod agent_http;
+#[cfg(test)]
+mod tests_agent_http;
 mod timeline_actions;
 mod room_create;
 mod media;
@@ -179,17 +183,73 @@ mod tests_e2ee_send;
 #[cfg(test)]
 mod tests_zero_recipient;
 #[cfg(test)]
+mod tests_send_guard_member;
+#[cfg(test)]
 mod tests_media_guard;
 #[cfg(test)]
 mod tests_send_repro;
 #[cfg(test)]
 mod tests_abort_send;
+#[cfg(test)]
+mod tests_retry_send;
 mod autogen_ffi;
 #[cfg(test)]
 mod tests_sync_truncation;
 mod unread;
+mod chat_list;
+#[cfg(test)]
+mod tests_chat_list;
+#[cfg(test)]
+mod tests_chat_list_membership;
+#[cfg(test)]
+mod tests_chat_list_folders;
+#[cfg(test)]
+mod tests_chat_list_spaces;
+mod timeline_view;
+#[cfg(test)]
+mod tests_timeline_view;
+#[cfg(test)]
+mod tests_timeline_tag;
+#[cfg(test)]
+mod tests_chat_list_feed;
+mod chat_list_hydrate;
+mod chat_list_banner;
+#[cfg(test)]
+mod tests_chat_list_banner;
+#[cfg(test)]
+mod tests_chat_list_hydrate;
+mod session_model;
+#[cfg(test)]
+mod tests_session_model;
+#[cfg(test)]
+mod tests_session_wiring;
+#[cfg(test)]
+mod tests_destroy_clone_drop;
+#[cfg(test)]
+mod tests_destroy_ffi_boundary;
+#[cfg(test)]
+mod tests_login_device_id;
+#[cfg(test)]
+mod tests_messages_path_escape;
+#[cfg(test)]
+mod tests_null_string_args;
+#[cfg(test)]
+mod tests_outbox_sync_write;
+#[cfg(test)]
+mod tests_unread_fixture;
 mod console_view;
 pub mod console_media;
+pub mod device_prune;
+pub mod room_prune;
+#[cfg(test)]
+mod tests_device_prune;
+#[cfg(test)]
+mod tests_room_prune;
+/// Hidden `bc_console repro-send*` / `racefix ...` subcommand bodies (the crate builds one executable).
+#[doc(hidden)]
+pub mod console_repro;
+#[doc(hidden)]
+pub mod console_racefix;
 mod outbox;
 #[cfg(test)]
 mod tests_lifecycle;
@@ -205,11 +265,24 @@ mod tests_sync_single_loop;
 #[cfg(test)]
 mod tests_member_counts;
 #[cfg(test)]
+mod tests_room_row_evidence;
+#[cfg(test)]
+mod tests_member_count_after_join;
+#[cfg(test)]
 mod tests_room_open_requests;
 #[cfg(test)]
 mod tests_console_rooms;
 #[cfg(test)]
 mod tests_console_media;
+#[cfg(test)]
+mod tests_console_media_queued;
+#[cfg(test)]
+mod tests_console_media_queue_position;
+mod tests_media_idle_wait;
+#[cfg(test)]
+mod tests_offline_pending_echo;
+#[cfg(test)]
+mod tests_join_encryption_state;
 #[cfg(test)]
 mod tests_cancel_send;
 #[cfg(test)]
@@ -222,6 +295,8 @@ mod tests_room_probe_late_join;
 mod tests_room_key_claim_timeout;
 #[cfg(test)]
 mod tests_multi_account_two_servers;
+#[cfg(test)]
+mod tests_offline_queue_key_share;
 
 pub use e2ee_guard::*;
 pub use client_types::*;
@@ -237,8 +312,10 @@ pub use crypto_devices::*;
 pub use sync_loop::*;
 pub use sync_state::*;
 pub use room_list::*;
+pub use chat_list_banner::*;
 pub use timeline::*;
 pub use media_send::*;
+pub use agent_http::*;
 pub use timeline_actions::*;
 pub use room_create::*;
 pub use media::*;
@@ -258,3 +335,5 @@ pub use unread::*;
 pub use console_view::*;
 pub use outbox::*;
 pub(crate) use typing::*;
+#[cfg(test)]
+mod tests_send_queue_resume;

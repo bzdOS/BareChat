@@ -1,0 +1,6 @@
+{
+ "comment": "The one definition of 'room details' for every stand harness (Android, Windows; Linux has no step that opens them, checked 09.12). A harness opens the details by tapping the chat header and must then SEE the details page, by identifier, never by visible text: a tap that lands elsewhere used to be reported as a missing switch on a page that was never shown (autobuild run on 0dccbfcc, step media_autosave_gallery: the dump showed the chat, the swipes scrolled the chat). opener_ids: semantics ids of the header control that opens the details (lib/barechat/ui/chat_view.dart:6795 ChatIds.chatHeaderRoomName, inside the InkWell that pushes roomLocation(.., suffix: '/settings') at :6777). details_ids: ids that exist only on the details page (lib/barechat/ui/room_settings.dart:931 RoomSettingsIds.back in the pinned app bar, :1638 autoSaveMedia, :1303 memberSearch); any one present means the page is shown. chat_ids: ids of the open chat, used only to name the screen in the failure reason. Code: tool/scenario/room_details_core.py. Tests: tool/scenario/test_room_details_core.py.",
+ "opener_ids": ["chat.chat-header-room-name"],
+ "details_ids": ["room-settings.back", "room-settings.auto-save-media", "room-settings.member-search"],
+ "chat_ids": ["chat.chat-header-room-name", "chat.chat-composer-field", "chat.message-list"]
+}

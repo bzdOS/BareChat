@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use super::*;
+use crate::session_model::SessionEvent;
 
 /// Build a Client for `hs` — REQ-AUTH-018/REQ-AUTH-011.
 ///
@@ -218,7 +219,8 @@ pub async fn make_client_for(
     // no persistence and no retry of its own. See barechat_send_message's
     // own doc comment for the other half of this fix (routing sends through
     // the now-enabled queue instead of around it).
-    client.send_queue().set_enabled(true).await;
+    // The one enable (gated); a client just built has no room with unsent requests to wake.
+    crate::e2ee_guard::enable_send_queue(&state, &client, false).await;
     register_probe_invalidation_handler(&client, state.clone());
     register_media_redaction_handler(&client, db_path.filter(|p| !p.is_empty()), store_key.copied(), state);
     // REQ-E2EE-007: turn on matrix-sdk's EventCache once per client, so
@@ -794,6 +796,7 @@ pub(crate) fn session_change_ends_session(change: &SessionChange) -> bool {
 
 /// Does this API error kind mean the server ended the session for good
 /// (M_UNKNOWN_TOKEN with soft_logout false or absent)?
+#[cfg(test)]
 pub(crate) fn error_kind_ends_session(kind: Option<&matrix_sdk::ruma::api::error::ErrorKind>) -> bool {
     match kind {
         Some(matrix_sdk::ruma::api::error::ErrorKind::UnknownToken(data)) => {
@@ -805,8 +808,6 @@ pub(crate) fn error_kind_ends_session(kind: Option<&matrix_sdk::ruma::api::error
 
 pub(crate) fn spawn_session_listener(bc: &mut BareChatClient) {
     if let Some(task) = bc.session_listener_task.take() { task.abort(); }
-    bc.session_ended.store(false, Ordering::SeqCst);
-    let session_ended = bc.session_ended.clone();
     // REQ-AUTH-034: this listener marks THIS handle's progress only.
     let account = bc.account.clone();
     let Some(client) = bc.client.clone() else { return };
@@ -822,16 +823,20 @@ pub(crate) fn spawn_session_listener(bc: &mut BareChatClient) {
                         save_session(&db_path, &homeserver, &session, store_key.as_ref());
                     }
                 }
-                // Hard logout: flag it for Dart (barechat_session_ended),
-                // which routes to sign-in through the explicit logout flow.
-                // A soft logout is deliberately left alone.
+                // The token was refused: the session model ends the session
+                // (Dart reads it through barechat_session_ended and routes
+                // to sign-in). A hard logout drops the account; a soft one
+                // keeps it for re-authentication. Only a login or a
+                // successful restore leaves that state.
                 Ok(change @ SessionChange::UnknownToken(_)) => {
                     if let Some(line) = restore_token_refused_line(&change) {
                         tracing::warn!("{line}");
                     }
-                    if session_change_ends_session(&change) {
-                        session_ended.store(true, Ordering::SeqCst);
-                        startup_progress_update(&account, |p| p.sync_session_ended());
+                    if let SessionChange::UnknownToken(data) = &change {
+                        session_event(&account, SessionEvent::SdkUnknownToken { soft_logout: data.soft_logout });
+                        if session_is_hard_ended(&account) {
+                            startup_progress_update(&account, |p| p.sync_session_ended());
+                        }
                     }
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,

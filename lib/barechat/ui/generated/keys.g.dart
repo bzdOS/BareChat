@@ -42,6 +42,7 @@ abstract final class UserSettingsIds {
   static const serverUnavailable = 'user-settings.server-unavailable';
   static const customFieldsTimedOut = 'user-settings.custom-fields-timed-out';
   static const dangerZone = 'user-settings.danger-zone';
+  static const appSettings = 'user-settings.app-settings';
 }
 
 abstract final class UserSettingsKeys {
@@ -52,6 +53,7 @@ abstract final class UserSettingsKeys {
   static const customFieldsTimedOut =
       ValueKey<String>('user_settings_custom_fields_timed_out');
   static const dangerZone = ValueKey<String>('user_settings_danger_zone');
+  static const appSettings = ValueKey<String>('app_settings_button');
 }
 
 abstract final class ChatlistIds {
@@ -62,6 +64,7 @@ abstract final class ChatlistIds {
       'chatlist.chat-list-item-disambiguator';
   static const moreFilters = 'chatlist.more-filters';
   static const favouritesSectionHeader = 'chatlist.favourites-section-header';
+  static const inactiveSectionHeader = 'chatlist.inactive-section-header';
   static const popupRoomOptions = 'chatlist.popup-room-options';
   static const menuJoinRoom = 'chatlist.menu-join-room';
   static const menuNewDm = 'chatlist.menu-new-dm';
@@ -72,6 +75,8 @@ abstract final class ChatlistIds {
   static const roomPreview = 'chatlist.room-preview';
   static const roomRow = 'chatlist.room-row';
   static const menuLogout = 'chatlist.menu-logout';
+  static const searchField = 'chatlist.search-field';
+  static const searchSummary = 'chatlist.search-summary';
 }
 
 abstract final class ChatlistKeys {
@@ -84,6 +89,8 @@ abstract final class ChatlistKeys {
   static const moreFilters = ValueKey<String>('chat_list_more_filters');
   static const favouritesSectionHeader =
       ValueKey<String>('favourites_section_header');
+  static const inactiveSectionHeader =
+      ValueKey<String>('inactive_section_header');
   static const popupRoomOptions =
       ValueKey<String>('chatlist_popup_room_options');
   static const menuJoinRoom = ValueKey<String>('chatlist_menu_join_room');
@@ -93,6 +100,8 @@ abstract final class ChatlistKeys {
   static const menuHideEmpty = ValueKey<String>('chatlist_menu_hide_empty');
   static const menuManualOrder = ValueKey<String>('chatlist_menu_manual_order');
   static const menuLogout = ValueKey<String>('chatlist_menu_logout');
+  static const searchField = ValueKey<String>('chat_list_search_field');
+  static const searchSummary = ValueKey<String>('chat_list_search_summary');
 }
 
 abstract final class AppSettingsIds {
@@ -172,6 +181,7 @@ abstract final class ChatIds {
   static const messageBubble = 'chat.message-bubble';
   static const quickReaction = 'chat.quick-reaction';
   static const reactionChip = 'chat.reaction-chip';
+  static const messageRetry = 'chat.message-retry';
   static const urlPreviewStack = 'chat.url-preview-stack';
   static const xEditVersion = 'chat.x-edit-version';
   static const bcTimestampText = 'chat.bc-timestamp-text';
@@ -195,6 +205,7 @@ abstract final class ChatIds {
   static const timelineBox = 'chat.timeline-box';
   static const xEditHistoryDialog = 'chat.x-edit-history-dialog';
   static const xEditHistoryOpen = 'chat.x-edit-history-open';
+  static const chatMenuEdit = 'chat.chat-menu-edit';
   static const chatMenuDelete = 'chat.chat-menu-delete';
   static const chatDeleteConfirm = 'chat.chat-delete-confirm';
   static const xTickDeleted = 'chat.x-tick-deleted';
@@ -238,6 +249,7 @@ abstract final class ChatKeys {
   static const timelineBox = ValueKey<String>('timelineBox');
   static const xEditHistoryDialog = ValueKey<String>('x_edit_history_dialog');
   static const xEditHistoryOpen = ValueKey<String>('x_edit_history_open');
+  static const chatMenuEdit = ValueKey<String>('chat_menu_edit');
   static const chatMenuDelete = ValueKey<String>('chat_menu_delete');
   static const chatDeleteConfirm = ValueKey<String>('chat_delete_confirm');
   static const xTickDeleted = ValueKey<String>('x_tick_deleted');
@@ -348,6 +360,7 @@ abstract final class AgentChatIds {
   static const agentInput = 'agent-chat.agent-input';
   static const agentSend = 'agent-chat.agent-send';
   static const agentClear = 'agent-chat.agent-clear';
+  static const agentNewChat = 'agent-chat.agent-new-chat';
   static const agentMcp = 'agent-chat.agent-mcp';
   static const agentConfirmText = 'agent-chat.agent-confirm-text';
   static const agentModelChip = 'agent-chat.agent-model-chip';
@@ -359,6 +372,17 @@ abstract final class AgentChatIds {
   static const agentHubTask = 'agent-chat.agent-hub-task';
   static const agentHubOverview = 'agent-chat.agent-hub-overview';
   static const agentTyping = 'agent-chat.agent-typing';
+  static const agentModelPicker = 'agent-chat.agent-model-picker';
+  static const agentEffortOptionAuto = 'agent-chat.agent-effort-option-auto';
+  static const agentEffortOptionLow = 'agent-chat.agent-effort-option-low';
+  static const agentEffortOptionMedium =
+      'agent-chat.agent-effort-option-medium';
+  static const agentEffortOptionHigh = 'agent-chat.agent-effort-option-high';
+  static const agentEffortOptionXhigh = 'agent-chat.agent-effort-option-xhigh';
+  static const agentEffortOptionMax = 'agent-chat.agent-effort-option-max';
+  static const agentEmptyChat = 'agent-chat.agent-empty-chat';
+  static const agentReply = 'agent-chat.agent-reply';
+  static const agentError = 'agent-chat.agent-error';
 }
 
 abstract final class AgentChatKeys {
@@ -369,6 +393,7 @@ abstract final class AgentChatKeys {
   static const agentInput = ValueKey<String>('agent_input');
   static const agentSend = ValueKey<String>('agent_send');
   static const agentClear = ValueKey<String>('agent_clear');
+  static const agentNewChat = ValueKey<String>('agent_new_chat');
   static const agentMcp = ValueKey<String>('agent_mcp');
   static const agentConfirmText = ValueKey<String>('agent_confirm_text');
   static const agentModelChip = ValueKey<String>('agent_model_chip');
@@ -382,6 +407,22 @@ abstract final class AgentChatKeys {
   static const agentHubTask = ValueKey<String>('agent_hub_task');
   static const agentHubOverview = ValueKey<String>('agent_hub_overview');
   static const agentTyping = ValueKey<String>('agent_typing');
+  static const agentModelPicker = ValueKey<String>('agent_model_picker');
+  static const agentEffortOptionAuto =
+      ValueKey<String>('agent_effort_option_auto');
+  static const agentEffortOptionLow =
+      ValueKey<String>('agent_effort_option_low');
+  static const agentEffortOptionMedium =
+      ValueKey<String>('agent_effort_option_medium');
+  static const agentEffortOptionHigh =
+      ValueKey<String>('agent_effort_option_high');
+  static const agentEffortOptionXhigh =
+      ValueKey<String>('agent_effort_option_xhigh');
+  static const agentEffortOptionMax =
+      ValueKey<String>('agent_effort_option_max');
+  static const agentEmptyChat = ValueKey<String>('agent_empty_chat');
+  static const agentReply = ValueKey<String>('agent_reply');
+  static const agentError = ValueKey<String>('agent_error');
 }
 
 abstract final class AgentMcpIds {
@@ -416,11 +457,32 @@ abstract final class AgentMcpKeys {
 abstract final class AgentListEntryIds {
   static const agentListEntry = 'agent-list-entry.agent-list-entry';
   static const agentListEntrySetup = 'agent-list-entry.agent-list-entry-setup';
+  static const agentListChat = 'agent-list-entry.agent-list-chat';
+  static const agentListNewChat = 'agent-list-entry.agent-list-new-chat';
+  static const agentListDeleteConfirm =
+      'agent-list-entry.agent-list-delete-confirm';
+  static const agentListRename = 'agent-list-entry.agent-list-rename';
+  static const agentListDelete = 'agent-list-entry.agent-list-delete';
+  static const agentListRenameField =
+      'agent-list-entry.agent-list-rename-field';
+  static const agentListRenameConfirm =
+      'agent-list-entry.agent-list-rename-confirm';
 }
 
 abstract final class AgentListEntryKeys {
   static const agentListEntry = ValueKey<String>('agent_list_entry');
   static const agentListEntrySetup = ValueKey<String>('agent_list_entry_setup');
+  static ValueKey<String> agentListChat(String chatId) =>
+      ValueKey<String>('agent_list_chat_$chatId');
+  static const agentListNewChat = ValueKey<String>('agent_list_new_chat');
+  static const agentListDeleteConfirm =
+      ValueKey<String>('agent_list_delete_confirm');
+  static const agentListRename = ValueKey<String>('agent_list_rename');
+  static const agentListDelete = ValueKey<String>('agent_list_delete');
+  static const agentListRenameField =
+      ValueKey<String>('agent_list_rename_field');
+  static const agentListRenameConfirm =
+      ValueKey<String>('agent_list_rename_confirm');
 }
 
 abstract final class AgentSettingsIds {
@@ -435,6 +497,9 @@ abstract final class AgentSettingsIds {
   static const agentModelField = 'agent-settings.agent-model-field';
   static const agentModelLoad = 'agent-settings.agent-model-load';
   static const agentEffortSelect = 'agent-settings.agent-effort-select';
+  static const agentAccessRoom = 'agent-settings.agent-access-room';
+  static const agentAccessRevoke = 'agent-settings.agent-access-revoke';
+  static const agentAccessEmpty = 'agent-settings.agent-access-empty';
 }
 
 abstract final class AgentSettingsKeys {
@@ -455,6 +520,11 @@ abstract final class AgentSettingsKeys {
   static const agentModelField = ValueKey<String>('agent_model_field');
   static const agentModelLoad = ValueKey<String>('agent_model_load');
   static const agentEffortSelect = ValueKey<String>('agent_effort_select');
+  static ValueKey<String> agentAccessRoom(String roomId) =>
+      ValueKey<String>('agent_access_room_$roomId');
+  static ValueKey<String> agentAccessRevoke(String roomId) =>
+      ValueKey<String>('agent_access_revoke_$roomId');
+  static const agentAccessEmpty = ValueKey<String>('agent_access_empty');
 }
 
 abstract final class StoryComposerIds {

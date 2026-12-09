@@ -13,6 +13,9 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatKeys;
 
+import 'agent_reminders_fakes.dart';
+import 'agent_fake_core.dart';
+
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
   final m = <String, String>{};
@@ -43,7 +46,7 @@ class _Env {
   final sent = <(String, String)>[];
   final bodies = <Map>[];
   late final tools = ToolRegistry([
-    CreateReminderTool(ReminderStore()),
+    CreateReminderTool(ReminderStore(), ReminderScheduler(FakeReminderBackend())),
     ListRoomsTool(
       () => [
         const RoomEntry('!r:x', 'Family'),
@@ -59,10 +62,10 @@ class _Env {
   AgentClient client(List<http.Response> script) {
     var i = 0;
     return AgentClient(
-      MockClient((r) async {
+      fakeCore(MockClient((r) async {
         bodies.add(jsonDecode(r.body) as Map);
         return script[i < script.length ? i++ : script.length - 1];
-      }),
+      })),
     );
   }
 }
@@ -80,7 +83,7 @@ void main() {
         .client([
           _toolUse('t1', 'create_reminder', {
             'title': 'milk',
-            'time': '2026-12-02T09:00:00Z',
+            'time': '2099-12-02T09:00:00Z',
           }),
           _text('done'),
         ])
@@ -94,13 +97,13 @@ void main() {
     expect(e.bodies[0]['tools'], isNotEmpty);
   });
 
-  test('list_rooms returns id, name, is_direct without confirm', () async {
+  test('list_rooms returns id, name, is_direct and the unread count without confirm; no message of a room that is not open', () async {
     final e = _Env();
     final out = jsonDecode(
       await e.tools.byName('list_rooms')!.run({'query': 'fam'}),
     ) as List;
     expect(out, [
-      {'id': '!r:x', 'name': 'Family', 'is_direct': false},
+      {'id': '!r:x', 'name': 'Family', 'is_direct': false, 'unread': 0, 'readable': false},
     ]);
     expect(e.tools.byName('list_rooms')!.outward, isFalse);
     final bob = jsonDecode(
@@ -115,6 +118,31 @@ void main() {
     final last = (e.bodies[1]['messages'] as List).last as Map;
     expect(jsonEncode(last), isNot(contains('declined')));
     expect(jsonEncode(last), contains('Family'));
+  });
+
+  test('list_rooms says so when there are no rooms, not just []', () async {
+    final out = await ListRoomsTool(() => const []).run({});
+    expect(out, contains('No joined rooms'));
+    expect(() => jsonDecode(out), throwsFormatException, reason: 'prose, not an empty list the model reads as "no chats"');
+  });
+
+  test('list_rooms with a filter that matches nothing is still the empty list', () async {
+    final out = await ListRoomsTool(() => const [RoomEntry('!r:x', 'Family')]).run({'query': 'zzz'});
+    expect(jsonDecode(out), isEmpty);
+  });
+
+  test('list_rooms fails loudly when the chat list cannot be read', () async {
+    final tool = ListRoomsTool(() => throw StateError('backend not ready'));
+    await expectLater(tool.run({}), throwsA(isA<ToolError>()));
+    // through the loop the model hears an error, not an empty list
+    final e = _Env();
+    final loop = await e
+        .client([_toolUse('t', 'list_rooms', {}), _text('ok')])
+        .run('k', _hist, tools: ToolRegistry([tool]));
+    expect(loop, 'ok');
+    final last = (e.bodies[1]['messages'] as List).last as Map;
+    expect(jsonEncode(last), contains('not available'));
+    expect(jsonEncode(last), contains('is_error'));
   });
 
   test('list_rooms is capped at 50', () async {

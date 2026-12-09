@@ -225,158 +225,25 @@ void main() {
     });
   });
 
-  // REQ-FIND-009 (#576/#2787's "archive" half) / REQ-ROOM-030: `filterByArchived`
-  // is the pure predicate chat_list.dart's `_filteredRooms` getter uses so
-  // every filter except the dedicated "Archived" chip hides archived rooms
-  // (the whole point of archiving one), while the "Archived" chip shows only
-  // them. It never reorders — chat_list.dart's own recency comparator runs
-  // on whatever this returns, which is what makes the second group below
-  // ("a message in an archived room...") actually happen.
-  // covers: REQ-FIND-009
-  group('filterByArchived (REQ-FIND-009)', () {
-    test('showArchived: false keeps only non-archived rooms', () {
-      final rooms = [
-        BCRoom.fromJson({'id': '!a', 'is_archived': true}),
-        BCRoom.fromJson({'id': '!b', 'is_archived': false}),
-        BCRoom.fromJson({'id': '!c'}), // absent -> defaults to false
-      ];
-      expect(filterByArchived(rooms, showArchived: false).map((r) => r.id), [
-        '!b',
-        '!c',
+  // REQ-ROOM-030's specific clause: "Receive message in archived room;
+  // verify it appears at top of list." The ordering and the archived view's
+  // membership are a core rule (chat_list.rs, tests_chat_list.rs
+  // archived_view_puts_the_room_with_the_newer_message_first). On the Dart
+  // side we only prove that RoomStore keeps contents and fields on merge.
+  // covers: REQ-ROOM-030
+  group('archived rooms in the store (REQ-ROOM-030)', () {
+    test('RoomStore keeps archived rooms and their fields after a merge', () {
+      final store = RoomStore();
+      store.merge([
+        BCRoom.fromJson({'id': '!a', 'is_archived': true, 'latest_event_time': 100}),
+        BCRoom.fromJson({'id': '!b', 'is_archived': true, 'latest_event_time': 200}),
       ]);
-    });
-
-    test('showArchived: true keeps only archived rooms', () {
-      final rooms = [
-        BCRoom.fromJson({'id': '!a', 'is_archived': true}),
-        BCRoom.fromJson({'id': '!b', 'is_archived': false}),
-      ];
-      expect(filterByArchived(rooms, showArchived: true).map((r) => r.id), [
-        '!a',
+      store.merge([
+        BCRoom.fromJson({'id': '!a', 'is_archived': true, 'latest_event_time': 300}),
       ]);
-    });
-
-    test(
-      'no archived rooms at all: showArchived:true is simply empty, not an error',
-      () {
-        final rooms = [
-          BCRoom.fromJson({'id': '!a'}),
-          BCRoom.fromJson({'id': '!b'}),
-        ];
-        expect(filterByArchived(rooms, showArchived: true), isEmpty);
-      },
-    );
-
-    test('empty room list in, empty list out for either flag', () {
-      expect(filterByArchived(const [], showArchived: true), isEmpty);
-      expect(filterByArchived(const [], showArchived: false), isEmpty);
+      expect(store.rooms.map((r) => r.id).toSet(), {'!a', '!b'});
+      expect(store.byId('!a')!.latestEventTime, 300);
+      expect(store.byId('!a')!.isArchived, isTrue);
     });
   });
-
-  // REQ-ROOM-030's specific clause: "Receive message in archived room;
-  // verify it appears at top of list." Once "archived" is a real per-room
-  // flag (this wave's fix), that "list" is the Archived-filtered view —
-  // there is deliberately no separate auto-unarchive-on-new-message rule
-  // (matching how `m.lowpriority` rooms already don't un-lowprioritize
-  // themselves on new activity either): a new message just bumps
-  // latest_event_time through the normal sync/merge path, and the shared
-  // most-recent-first comparator (already covered for the non-archived case
-  // by RoomStore.rooms' own sort, see room_store.dart) does the rest.
-  // covers: REQ-ROOM-030
-  group(
-    'a message in an archived room sorts it to the top of the archived view (REQ-ROOM-030)',
-    () {
-      test(
-        'RoomStore.rooms + filterByArchived already orders archived rooms by recency',
-        () {
-          final store = RoomStore();
-          store.merge([
-            BCRoom.fromJson({
-              'id': '!old',
-              'is_archived': true,
-              'latest_event_time': 100,
-            }),
-            BCRoom.fromJson({
-              'id': '!new',
-              'is_archived': true,
-              'latest_event_time': 200,
-            }),
-            BCRoom.fromJson({
-              'id': '!not-archived',
-              'is_archived': false,
-              'latest_event_time': 999,
-            }),
-          ]);
-          final archivedView = filterByArchived(
-            store.rooms,
-            showArchived: true,
-          );
-          expect(archivedView.map((r) => r.id), ['!new', '!old']);
-        },
-      );
-
-      test(
-        'a fresh incremental sync batch (a "received message") re-sorts an archived room to the top',
-        () {
-          final store = RoomStore();
-          store.merge([
-            BCRoom.fromJson({
-              'id': '!a',
-              'is_archived': true,
-              'latest_event_time': 100,
-            }),
-            BCRoom.fromJson({
-              'id': '!b',
-              'is_archived': true,
-              'latest_event_time': 200,
-            }),
-          ]);
-          expect(
-            filterByArchived(store.rooms, showArchived: true).map((r) => r.id),
-            ['!b', '!a'],
-          );
-
-          // '!a' (currently last) receives a new message — a real incremental
-          // sync batch only carries the room(s) that actually changed, exactly
-          // like RoomStore.merge's own doc comment describes.
-          store.merge([
-            BCRoom.fromJson({
-              'id': '!a',
-              'is_archived': true,
-              'latest_event_time': 300,
-            }),
-          ]);
-
-          expect(
-            filterByArchived(store.rooms, showArchived: true).map((r) => r.id),
-            ['!a', '!b'],
-            reason:
-                'the room that just got a new message must now sort first within the archived view',
-          );
-        },
-      );
-
-      test(
-        'the room stays archived after the new message (no auto-unarchive)',
-        () {
-          final store = RoomStore();
-          store.merge([
-            BCRoom.fromJson({
-              'id': '!a',
-              'is_archived': true,
-              'latest_event_time': 100,
-            }),
-          ]);
-          store.merge([
-            BCRoom.fromJson({
-              'id': '!a',
-              'is_archived': true,
-              'latest_event_time': 200,
-            }),
-          ]);
-          expect(store.byId('!a')!.isArchived, isTrue);
-        },
-      );
-    },
-  );
 }

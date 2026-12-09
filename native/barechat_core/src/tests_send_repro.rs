@@ -15,7 +15,7 @@ use super::*;
 // actually gone) — see this crate's own git history for that before/after
 // run.
 //
-// REQ-CHAT-065 uses a real, separate OS process (src/bin/repro_send.rs)
+// REQ-CHAT-065 uses a real, separate OS process (`bc_console repro-send`, src/console_repro.rs)
 // killed with SIGKILL, not an in-process future drop: killing a future
 // leaves this process's own tokio runtime and in-memory state alive, which
 // cannot honestly stand in for the user's phone dying mid-send.
@@ -57,22 +57,7 @@ mod chat_064_065_repro {
         }
     }
 
-    /// Path to the `repro_send` helper binary. Prefers Cargo's own
-    /// `CARGO_BIN_EXE_repro_send` (set at runtime for a binary target in
-    /// this same package) and falls back to the conventional
-    /// `target/<profile>/repro_send` next to this test binary, since
-    /// `env!("CARGO_BIN_EXE_repro_send")` is only guaranteed at compile time
-    /// for integration tests, not for unit tests embedded in `lib.rs`.
-    fn repro_send_bin() -> std::path::PathBuf {
-        if let Ok(p) = std::env::var("CARGO_BIN_EXE_repro_send") {
-            return std::path::PathBuf::from(p);
-        }
-        let mut exe = std::env::current_exe().expect("current_exe");
-        exe.pop(); // .../target/debug/deps
-        if exe.ends_with("deps") { exe.pop(); } // .../target/debug
-        exe.push("repro_send");
-        exe
-    }
+    use crate::console_repro::bc_console_bin;
 
     fn unique_suffix() -> u128 {
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
@@ -169,14 +154,15 @@ mod chat_064_065_repro {
         save_session(&store, &stall.url(), &saved_for_stall.session, None);
 
         let body = format!("chat065-probe-{}", suffix);
-        let bin = repro_send_bin();
+        let bin = bc_console_bin();
         let mut child = std::process::Command::new(bin)
+            .arg("repro-send")
             .arg(&store)
             .arg(room_id.to_string())
             .arg(&body)
             .stdout(std::process::Stdio::piped())
             .spawn()
-            .expect("spawn repro_send child");
+            .expect("spawn bc_console repro-send child");
 
         {
             use std::io::BufRead;
@@ -559,26 +545,10 @@ mod chat_064_065_repro {
         );
     }
 
-    /// Bytes `repro_send_media.rs` sends — duplicated here (not shared via a
-    /// library const) because that binary is its own crate target; kept
-    /// byte-for-byte identical so this test's final `assert_eq!` genuinely
-    /// proves "the server has exactly what the killed child queued", not
-    /// merely "the server has *something*".
-    const MEDIA_TEST_PAYLOAD: &[u8] =
-        b"\x89PNG\r\n\x1a\n-not-a-real-png-but-real-bytes-for-repro_send_media-";
-
-    /// Path to the `repro_send_media` helper binary — the media-attachment
-    /// counterpart of `repro_send_bin()` (see its own doc comment).
-    fn repro_send_media_bin() -> std::path::PathBuf {
-        if let Ok(p) = std::env::var("CARGO_BIN_EXE_repro_send_media") {
-            return std::path::PathBuf::from(p);
-        }
-        let mut exe = std::env::current_exe().expect("current_exe");
-        exe.pop();
-        if exe.ends_with("deps") { exe.pop(); }
-        exe.push("repro_send_media");
-        exe
-    }
+    /// Bytes `bc_console repro-send-media` sends: the one shared const, so
+    /// this test's final `assert_eq!` proves "the server has exactly what the
+    /// killed child queued", not merely "something".
+    const MEDIA_TEST_PAYLOAD: &[u8] = crate::console_repro::MEDIA_PAYLOAD;
 
     /// REQ-CHAT-064/065's own recorded gap ("media/voice sends still go
     /// through their own upload+send path"), now closed: the exact same
@@ -609,14 +579,15 @@ mod chat_064_065_repro {
         save_session(&store, &stall.url(), &saved_for_stall.session, None);
 
         let marker = format!("chatmedia-probe-{}", suffix);
-        let bin = repro_send_media_bin();
+        let bin = bc_console_bin();
         let mut child = std::process::Command::new(bin)
+            .arg("repro-send-media")
             .arg(&store)
             .arg(room_id.to_string())
             .arg(&marker)
             .stdout(std::process::Stdio::piped())
             .spawn()
-            .expect("spawn repro_send_media child");
+            .expect("spawn bc_console repro-send-media child");
 
         {
             use std::io::BufRead;

@@ -52,12 +52,14 @@ readelf -d "$B/barechat" | grep -q 'NEEDED.*libfake.so' || { fail "fake bundle: 
 # expected requirement names for the rpm container (almalinux: %rhel is set)
 python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_el.txt" <<'PY'
 import sys, yaml
-for row in yaml.safe_load(open(sys.argv[1]))['requires']:
+s = yaml.safe_load(open(sys.argv[1]))
+for row in s['requires'] + [r for r in s['dlopen'] if r['need'] == 'required']:
     print(row.get('el', row['rpm']))
 PY
 python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_suse.txt" <<'PY'
 import sys, yaml
-for row in yaml.safe_load(open(sys.argv[1]))['requires']:
+s = yaml.safe_load(open(sys.argv[1]))
+for row in s['requires'] + [r for r in s['dlopen'] if r['need'] == 'required']:
     print(row['suse'])
 PY
 # names only the other family requires (a flavor's rpm must not carry them)
@@ -66,8 +68,15 @@ grep -vxFf "$WORK/expected_el.txt" "$WORK/expected_suse.txt" > "$WORK/only_suse.
 [ -s "$WORK/only_el.txt" ] && [ -s "$WORK/only_suse.txt" ] || fail "schema: el and suse name sets do not differ"
 python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_arch.txt" <<'PY'
 import sys, yaml
-for row in yaml.safe_load(open(sys.argv[1]))['requires']:
+s = yaml.safe_load(open(sys.argv[1]))
+for row in s['requires'] + [r for r in s['dlopen'] if r['need'] == 'required']:
     print(row['arch'])
+PY
+python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_deb.txt" <<'PY'
+import sys, yaml
+s = yaml.safe_load(open(sys.argv[1]))
+for row in s['requires'] + [r for r in s['dlopen'] if r['need'] == 'required']:
+    print('\n'.join(row['deb'].split()))
 PY
 
 has_line() { grep -qxF -- "$1" "$2"; }
@@ -100,6 +109,11 @@ PY
 SCHEMA_MAINTAINER="${SCHEMA_MAINTAINER//_/ }"
 [ "$(dpkg-deb -f "$DEB" Homepage)" = "$SCHEMA_HOMEPAGE" ] || fail "deb: Homepage is '$(dpkg-deb -f "$DEB" Homepage)', schema says '$SCHEMA_HOMEPAGE'"
 [ "$(dpkg-deb -f "$DEB" Maintainer)" = "$SCHEMA_MAINTAINER" ] || fail "deb: Maintainer is '$(dpkg-deb -f "$DEB" Maintainer)', schema says '$SCHEMA_MAINTAINER'"
+# Depends are the schema's deb column (+ required dlopen rows), old names, no t64.
+dpkg-deb -f "$DEB" Depends | tr ',' '\n' | sed 's/^ *//' | sort -u > "$WORK/deb_depends.txt"
+[ "$(sort -u "$WORK/expected_deb.txt")" = "$(cat "$WORK/deb_depends.txt")" ] || fail "deb: Depends differ from the schema deb column"
+! grep -q t64 "$WORK/deb_depends.txt" || fail "deb: Depends carry a t64 name"
+has_line libegl1 "$WORK/deb_depends.txt" || fail "deb: Depends lack libegl1"
 has_line "$SCHEMA_DESKTOP" "$WORK/deb_files.txt" || fail "deb: file list lacks the schema desktop path $SCHEMA_DESKTOP"
 
 # --- rpm ---------------------------------------------------------------------

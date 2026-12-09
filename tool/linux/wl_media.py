@@ -34,12 +34,13 @@ import sys
 import time
 import zipfile
 
+# The media helpers shared with the Android and Windows harnesses live once in tool/scenario/media_core.py; this
+# module re-exports them under their old names.
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario"))
+import media_core as core  # noqa: E402
+
 PLATFORM = "linux"
-# One source for the media steps of all three stand harnesses: tool/scenario/media_steps.json (names, order, fixture
-# names / mimes / sizes, large-file rule, per-platform exceptions with their reasons).
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario", "media_steps.json"),
-          encoding="utf-8") as _f:
-    SHARED = json.load(_f)
+SHARED = core.SHARED  # tool/scenario/media_steps.json
 _STEPS = {s["name"]: s for s in SHARED["steps"]}
 STEP_ORDER = tuple(SHARED["platform_order"][PLATFORM])
 
@@ -80,77 +81,25 @@ MAKE = SHARED["exif_make"]
 
 
 def minimal_pdf(path):
-    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"]
-    out = b"%PDF-1.4\n"
-    offs = []
-    for i, o in enumerate(objs, 1):
-        offs.append(len(out))
-        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
-    xref = len(out)
-    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
-    for o in offs:
-        out += b"%010d 00000 n \n" % o
-    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
     with open(path, "wb") as f:
-        f.write(out)
+        f.write(core.minimal_pdf())
 
 
 def add_exif(path, make=MAKE, orientation=6):
     """Insert an APP1 Exif segment (Make + Orientation) right after SOI of a JPEG."""
-    mk = make.encode() + b"\0"
-    # little-endian TIFF: header, IFD0 with 2 entries (Make 0x010F ASCII, Orientation 0x0112 SHORT)
-    ifd_off = 8
-    data_off = ifd_off + 2 + 2 * 12 + 4
-    ifd = (b"\x02\x00"
-           + b"\x0f\x01\x02\x00" + len(mk).to_bytes(4, "little") + data_off.to_bytes(4, "little")
-           + b"\x12\x01\x03\x00\x01\x00\x00\x00" + orientation.to_bytes(2, "little") + b"\x00\x00"
-           + b"\x00\x00\x00\x00")
-    tiff = b"II*\x00" + ifd_off.to_bytes(4, "little") + ifd + mk
-    body = b"Exif\0\0" + tiff
-    seg = b"\xff\xe1" + (len(body) + 2).to_bytes(2, "big") + body
     with open(path, "rb") as f:
         raw = f.read()
-    if raw[:2] != b"\xff\xd8":
-        raise ValueError("not a JPEG")
     with open(path, "wb") as f:
-        f.write(raw[:2] + seg + raw[2:])
+        f.write(core.with_exif(raw, make, orientation))
 
 
-def exif_make(raw):
-    """Make string of the first Exif APP1 of JPEG bytes, or None (own parser, for the receiver's check)."""
-    i = raw.find(b"Exif\0\0")
-    if i < 0:
-        return None
-    t = raw[i + 6:]
-    if t[:2] != b"II":
-        return None
-    off = int.from_bytes(t[4:8], "little")
-    n = int.from_bytes(t[off:off + 2], "little")
-    for k in range(n):
-        e = t[off + 2 + 12 * k: off + 14 + 12 * k]
-        if int.from_bytes(e[0:2], "little") == 0x010F:
-            cnt = int.from_bytes(e[4:8], "little")
-            vo = int.from_bytes(e[8:12], "little")
-            return t[vo:vo + cnt].rstrip(b"\0").decode("latin-1")
-    return None
-
-
-def _run(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    if r.returncode != 0:
-        raise RuntimeError("%s failed rc=%s" % (cmd[0], r.returncode))
+exif_make = core.jpeg_make
+sha256_of = core.sha256_file
+_run = core.run_tool
 
 
 def _jpeg(path, color):
-    _run(["convert", "-size", "640x480", "xc:" + color, path])
-
-
-def sha256_of(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        h.update(f.read())
-    return h.hexdigest()
+    core.make_jpeg(path, "xc:" + color)
 
 
 def fixtures(kind, d, run):
@@ -166,8 +115,7 @@ def fixtures(kind, d, run):
         return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=False)]
     if kind == "archive":
         n = _name(kind, run)
-        with zipfile.ZipFile(p(n), "w") as z:
-            z.writestr("a.txt", "barechat media step " + run)
+        core.write_archive(p(n), "barechat media step " + run)
         return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=False)]
     if kind in ("image", "image_exif"):
         n = _name(kind, run)
@@ -184,17 +132,15 @@ def fixtures(kind, d, run):
         return out
     if kind in ("video", "video_note"):
         n = _name(kind, run)
-        _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x320:rate=10",
-              "-t", "2", "-pix_fmt", "yuv420p", p(n)])
+        core.make_video(p(n))
         return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=True)]
     if kind == "voice":
         n = _name(kind, run)
-        _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
-              "-c:a", "libopus", p(n)])
+        core.make_voice(p(n))
         return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=True)]
     if kind == "sticker":
         n = _name(kind, run)
-        _run(["convert", "-size", "512x512", "xc:orange", p(n)])
+        core.make_sticker(p(n), "orange")
         return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=True)]
     raise ValueError("unknown media kind: " + kind)
 
@@ -204,22 +150,13 @@ def console(binpath, args, pw, d, timeout=180):
     dbdir = os.path.join(d, "peer-store")
     os.makedirs(dbdir, mode=0o700, exist_ok=True)
     os.chmod(dbdir, 0o700)
-    key = base64.b64encode(hashlib.sha256(("wl-media-store-" + os.path.basename(d.rstrip("/"))).encode()).digest()).decode()
-    env = dict(os.environ, BARECHAT_DB_PATH=dbdir, BARECHAT_STORE_KEY=key,
+    env = dict(core.clean_env(os.environ), BARECHAT_DB_PATH=dbdir,
+               BARECHAT_STORE_KEY=core.store_key("wl-media-store-" + os.path.basename(d.rstrip("/"))),
                BARECHAT_HS=os.environ.get("WL_HS_URL", ""))
-    for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "all_proxy"):
-        env.pop(k, None)
-    r = subprocess.run([binpath] + args, env=env, input=(pw + "\n") if pw is not None else None,
-                       capture_output=True, text=True, timeout=timeout)
-    return r.returncode, r.stdout, r.stderr
+    return core.run_console(binpath, args, pw, env, timeout)
 
 
-def has_send_file(binpath):
-    try:
-        r = subprocess.run([binpath], capture_output=True, text=True, timeout=30)
-    except OSError:
-        return False
-    return "send-file" in (r.stderr or "") + (r.stdout or "")
+has_send_file = core.has_send_file
 
 
 # A received video note is a round player with no file name drawn or announced (the Android check
@@ -513,72 +450,15 @@ def _send_file_route(kind, app_part, user, pw, room, d, run, binpath, ui, sleep,
     return True, " && ".join(done)
 
 
-def mime_of(path):
-    """MIME type of a file's bytes (`file --mime-type`), '' when it cannot be told."""
-    r = subprocess.run(["file", "--mime-type", "-b", path], capture_output=True, timeout=30)
-    return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else ""
-
-
-def image_size(path):
-    """(width, height) of an image file by ImageMagick, (0, 0) when it does not decode."""
-    r = subprocess.run(["identify", "-format", "%w %h", path + "[0]"], capture_output=True, timeout=30)
-    try:
-        w, h = r.stdout.decode().split()[:2]
-        return int(w), int(h)
-    except (ValueError, OSError):
-        return 0, 0
-
-
-def app_event_matches(kind, j):
-    """Does a fetch-media answer `j` describe the app's message of `kind` (voice / sticker)?"""
-    if not j.get("ok") or j.get("msgtype") != APP_MSGTYPE[kind]:
-        return False
-    return j.get("voice") is True if kind == "voice" else True
+mime_of = core.mime_of
+image_size = core.image_size
+app_event_matches = core.app_event_matches
+check_app_media = core.check_app_media
 
 
 def poll_app_media(timeline, fetch, kind, wait_s, app_part, now=time.monotonic, sleep=time.sleep):
-    """Peer side: the newest event OF THE APP that fetch-media reads as `kind`. timeline() -> events,
-    fetch(event_id) -> fetch-media answer. Events that are media of another kind are remembered and not
-    fetched twice; a failed fetch (not decrypted yet) is retried. The answer, or {"ok": False, "error":
-    "not_found"} (with last_error when a fetch failed)."""
-    deadline, seen, last = now() + wait_s, set(), {}
-    while True:
-        for e in reversed(timeline() or []):
-            eid = e.get("event_id", "")
-            if not eid.startswith("$") or eid in seen or e.get("redacted") or app_part not in str(e.get("sender", "")):
-                continue
-            j = fetch(eid) or {}
-            if app_event_matches(kind, j):
-                return j
-            last = j
-            if j.get("ok") or j.get("error") == "not_media":
-                seen.add(eid)
-        if now() > deadline:
-            out = {"ok": False, "error": "not_found"}
-            if last.get("error"):
-                out["last_error"] = last["error"]
-            return out
-        sleep(2)
-
-
-def check_app_media(kind, j, got_path, fx=None):
-    """'' when the peer's answer and the downloaded file are right for `kind`, else the reason."""
-    if j.get("msgtype") != APP_MSGTYPE[kind]:
-        return "peer event is %s, expected %s" % (j.get("msgtype"), APP_MSGTYPE[kind])
-    if kind == "voice" and j.get("voice") is not True:
-        return "m.audio event has no voice flag"
-    if not isinstance(j.get("size"), int) or j["size"] <= 0:
-        return "downloaded content is empty (size %r)" % j.get("size")
-    mime = mime_of(got_path)
-    if not any(mime == m or (m.endswith("/") and mime.startswith(m)) for m in APP_MIME_OK[kind]):
-        return "mime of the downloaded %s is %r, expected one of %s" % (kind, mime, "/".join(APP_MIME_OK[kind]))
-    if kind == "sticker":
-        w, h = image_size(got_path)
-        if w <= 0 or h <= 0:
-            return "downloaded sticker does not decode as an image"
-        if fx is not None and j.get("sha256") != fx["sha"]:
-            return "sticker sha256 mismatch: picked %s, peer fetched %s" % (fx["sha"], j.get("sha256"))
-    return ""
+    """core.poll_app_media over the events whose sender contains `app_part` (the app's), polled every 2 s."""
+    return core.poll_app_media(timeline, fetch, kind, wait_s, now=now, sleep=sleep, app_part=app_part, poll_s=2)
 
 
 def _peer_app_media(kind, app_part, user, pw, room, d, binpath, sleep, clock, wait_s, fx=None):
@@ -837,11 +717,7 @@ def large_wait_s():
 
 def large_size(limit=None):
     """Bytes of the large fixture: LARGE_SIZE, clamped to the server's upload limit when it states one."""
-    try:
-        lim = int(limit) if limit not in (None, "") else 0
-    except (TypeError, ValueError):
-        lim = 0
-    return min(LARGE_SIZE, lim) if lim > 0 else LARGE_SIZE
+    return core.clamp_large_size(LARGE_SIZE, limit)
 
 
 def large_fixture(d, run, size):
@@ -850,15 +726,8 @@ def large_fixture(d, run, size):
     os.makedirs(d, exist_ok=True)
     n = _name("file_large", run)
     path = os.path.join(d, n)
-    h, left, i = hashlib.sha256(), size, 0
-    with open(path, "wb") as f:
-        while left > 0:
-            b = hashlib.shake_256((SHARED["large"]["seed_prefix"][PLATFORM] + "%d" % i).encode()).digest(min(LARGE_CHUNK, left))
-            f.write(b)
-            h.update(b)
-            left -= len(b)
-            i += 1
-    return dict(path=path, name=n, sha=h.hexdigest(), size=size)
+    sha = core.write_large(path, size, LARGE_CHUNK, SHARED["large"]["seed_prefix"][PLATFORM])
+    return dict(path=path, name=n, sha=sha, size=size)
 
 
 def large_send(app_part, user, pw, room, d, run, binpath=None, ui=None, limit=None, sleep=time.sleep,

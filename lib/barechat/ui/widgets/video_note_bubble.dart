@@ -9,6 +9,7 @@ import 'package:barechat/barechat/features/video_thumbnailer.dart'
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show ChatIds, ChatKeys;
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -214,7 +215,9 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble> {
           ChatIds.videoNoteBubble,
           Semantics(
             button: true,
-            label: playing ? 'Pause video message' : 'Play video message',
+            label: playing
+                ? (maybeL10n(context)?.videoNotePause ?? 'Pause video message')
+                : (maybeL10n(context)?.videoNotePlay ?? 'Play video message'),
             child: GestureDetector(
               key: ChatKeys.videoNoteBubble,
               behavior: HitTestBehavior.opaque,

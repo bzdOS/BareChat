@@ -1125,12 +1125,12 @@
       pass's instructions): an archived room does NOT auto-unarchive on new activity — matching how
       `m.lowpriority` rooms already don't un-lowprioritize themselves on new messages either (see
       REQ-ROOM-029) — it simply keeps sorting by the same shared most-recent-first comparator
-      within the archived view. Since `filterByArchived` (room_store.dart:165-166) is a pure filter
-      that does not reorder, and `RoomStore.rooms` already sorts everything by `latestEventTime`
-      descending before that filter runs, a message landing in an archived room mechanically
-      re-sorts it to the top of the archived-only list — proven directly (not just asserted) by
-      test/barechat/search_filter_test.dart's "a message in an archived room sorts it to the top of
-      the archived view (REQ-ROOM-030)" group: merges an initial batch, asserts archived-view
+      within the archived view. The archived filter (core, chat_list.rs Filter::Archived) selects rooms
+      and does not reorder them, and the list is sorted by latest event time descending, so a
+      message landing in an archived room re-sorts it to the top of the archived-only list — proven
+      by native/barechat_core/src/tests_chat_list.rs archived_view_puts_the_room_with_the_newer_message_first
+      (membership of the view: tests_chat_list_feed.rs archived_filter_shows_exactly_the_effectively_archived_rooms),
+      and earlier by a Dart group that: merges an initial batch, asserts archived-view
       order, merges an incremental batch bumping one room's `latest_event_time` (a real
       `RoomStore.merge` incremental-batch shape, matching its own doc comment), and asserts that
       room now sorts first — plus a regression check that the room stays archived afterward (no

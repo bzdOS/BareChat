@@ -20,6 +20,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import peer  # noqa: E402
+import peer_core  # noqa: E402
 import scenario_lib as lib  # noqa: E402
 
 PEER = lib.full_name("peer")
@@ -139,7 +140,7 @@ class Reply(unittest.TestCase):
         self.assertIn("event_id=$e1", out)
 
     def test_queued_unconfirmed_fails(self):
-        with mock.patch.object(peer, "REPLY_FLUSH_SECS", 0):
+        with mock.patch.object(peer_core, "FLUSH_SECS", 0):
             self._queued_unconfirmed_fails()
 
     def _queued_unconfirmed_fails(self):

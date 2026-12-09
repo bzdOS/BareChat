@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show UrlPreviewKeys;
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 
 /// purpose: Cached OpenGraph metadata for a URL.
 class OGData {
@@ -151,7 +152,7 @@ class _BCUrlPreviewState extends State<BCUrlPreview> {
     Clipboard.setData(ClipboardData(text: widget.data.url));
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('URL copied')));
+    ).showSnackBar(SnackBar(content: Text((maybeL10n(context)?.imagePreviewUrlCopied ?? 'URL copied'))));
   }
 
   @override
@@ -226,7 +227,7 @@ class _BCUrlPreviewState extends State<BCUrlPreview> {
             right: 0,
             child: IconButton(
               icon: const Icon(Icons.copy, size: 14),
-              tooltip: 'Copy URL',
+              tooltip: (maybeL10n(context)?.imagePreviewCopyUrl ?? 'Copy URL'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               onPressed: _copyUrl,

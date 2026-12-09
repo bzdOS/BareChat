@@ -13,6 +13,7 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -88,7 +89,7 @@ class BCPendingAttachmentBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Pasted image',
+                  (maybeL10n(context)?.composerPastedImage ?? 'Pasted image'),
                   style: TextStyle(
                     fontSize: 11,
                     color: theme.colorScheme.primary,
@@ -106,7 +107,7 @@ class BCPendingAttachmentBar extends StatelessWidget {
           ),
           if (onEdit != null)
             Tooltip(
-              message: 'Edit image (crop, rotate, filter)',
+              message: Localizations.of<L10n>(context, L10n)?.composerEditImageTooltip ?? 'Edit image (crop, rotate, filter)',
               child: IconButton(
                 icon: const Icon(Icons.tune, size: 20),
                 onPressed: onEdit,
@@ -120,7 +121,7 @@ class BCPendingAttachmentBar extends StatelessWidget {
             ),
           const SizedBox(width: 4),
           Tooltip(
-            message: 'Remove attachment',
+            message: Localizations.of<L10n>(context, L10n)?.composerRemoveAttachmentTooltip ?? 'Remove attachment',
             child: IconButton(
               icon: const Icon(Icons.close, size: 18),
               onPressed: onCancel,
@@ -238,7 +239,7 @@ class BCPendingFilesBar extends StatelessWidget {
                   ),
                 ),
                 Tooltip(
-                  message: 'Remove attachment',
+                  message: Localizations.of<L10n>(context, L10n)?.composerRemoveAttachmentTooltip ?? 'Remove attachment',
                   child: IconButton(
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () => onRemove(i),
@@ -271,6 +272,11 @@ class BCReplyBar extends StatelessWidget {
   final VoidCallback onCancel;
   final String label;
 
+  /// True when the bar shows the message being edited rather than one being
+  /// replied to: it takes the "Editing" look and the "Cancel editing" tooltip.
+  /// Decided by this flag, not by the label text, which is localised.
+  final bool editing;
+
   /// Resolves an `mxc://` URI to a fetchable URL, needed to show a real
   /// thumbnail for the story case below (REQ-CHAT-016/FC #276). Optional —
   /// callers that only ever quote text messages don't need it, so it
@@ -282,6 +288,7 @@ class BCReplyBar extends StatelessWidget {
     required this.event,
     required this.onCancel,
     required this.label,
+    this.editing = false,
     this.resolveMxc,
   });
 
@@ -307,7 +314,9 @@ class BCReplyBar extends StatelessWidget {
     final storyFile = isStory && event.content?['file'] is Map
         ? Map<String, dynamic>.from(event.content!['file'] as Map)
         : null;
-    final storyCaption = body.isNotEmpty ? body : 'Story';
+    // The bar is told it edits; the label text is localised and cannot say.
+    final isEditing = editing || label == 'Editing';
+    final storyCaption = body.isNotEmpty ? body : (maybeL10n(context)?.composerStoryFallbackCaption ?? 'Story');
     return Container(
       color: theme.colorScheme.surfaceContainerHighest,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -337,7 +346,7 @@ class BCReplyBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                label == 'Editing'
+                isEditing
                     ? Text(
                         label,
                         style: TextStyle(
@@ -353,10 +362,12 @@ class BCReplyBar extends StatelessWidget {
                         container: true,
                         child: Tooltip(
                           message: isStory
-                              ? 'Replying to a story'
-                              : 'Replying to a message',
+                              ? (maybeL10n(context)?.composerReplyingToStoryTooltip ?? 'Replying to a story')
+                              : (maybeL10n(context)?.composerReplyingToMessageTooltip ?? 'Replying to a message'),
                           child: Text(
-                            isStory ? '$label story' : label,
+                            isStory
+                                ? (maybeL10n(context)?.composerReplyingToStoryLabel ?? '$label story')
+                                : label,
                             style: TextStyle(
                               fontSize: 11,
                               color: theme.colorScheme.primary,
@@ -377,7 +388,9 @@ class BCReplyBar extends StatelessWidget {
           Semantics(
             container: true,
             child: Tooltip(
-              message: label == 'Editing' ? 'Cancel editing' : 'Cancel reply',
+              message: isEditing
+                  ? (maybeL10n(context)?.composerCancelEditingTooltip ?? 'Cancel editing')
+                  : (maybeL10n(context)?.composerCancelReplyTooltip ?? 'Cancel reply'),
               child: IconButton(
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: onCancel,
@@ -416,7 +429,13 @@ const kSelfDestructPresets = <Duration>[
 /// Human-readable label for a self-destruct duration, e.g. '10 seconds',
 /// '1 minute', '1 hour', '1 day'. Shared by the timer picker menu and
 /// [BCSelfDestructBar].
-String selfDestructDurationLabel(Duration d) {
+String selfDestructDurationLabel(Duration d, [L10n? l10n]) {
+  if (l10n != null) {
+    if (d.inSeconds < 60) return l10n.selfDestructSeconds(d.inSeconds);
+    if (d.inMinutes < 60) return l10n.selfDestructMinutes(d.inMinutes);
+    if (d.inHours < 24) return l10n.selfDestructHours(d.inHours);
+    return l10n.selfDestructDays(d.inDays);
+  }
   if (d.inSeconds < 60) {
     return '${d.inSeconds} second${d.inSeconds == 1 ? '' : 's'}';
   }
@@ -445,6 +464,7 @@ class BCSelfDestructBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = Localizations.of<L10n>(context, L10n);
     return Container(
       color: theme.colorScheme.errorContainer.withValues(alpha: 0.4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -454,12 +474,13 @@ class BCSelfDestructBar extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Tooltip(
-              message:
+              message: l10n?.selfDestructNoGuaranteeNote ??
                   'No server-side guarantee: messages disappear locally for '
-                  'BareChat clients, and are also redacted if this device is '
-                  'still online when the timer fires.',
+                      'BareChat clients, and are also redacted if this device is '
+                      'still online when the timer fires.',
               child: Text(
-                'Self-destruct: disappears ${selfDestructDurationLabel(duration)} after sending',
+                l10n?.selfDestructBarText(selfDestructDurationLabel(duration, l10n)) ??
+                    'Self-destruct: disappears ${selfDestructDurationLabel(duration)} after sending',
                 style: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.onErrorContainer,
@@ -468,7 +489,7 @@ class BCSelfDestructBar extends StatelessWidget {
             ),
           ),
           Tooltip(
-            message: 'Turn off self-destruct',
+            message: l10n?.selfDestructTurnOffTooltip ?? 'Turn off self-destruct',
             child: IconButton(
               icon: const Icon(Icons.close, size: 18),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -737,14 +758,19 @@ class _BCInputBarState extends State<BCInputBar> {
           children: [
             ListTile(
               leading: const Icon(Icons.timer_off_outlined),
-              title: const Text('Off'),
+              title: Text(Localizations.of<L10n>(ctx, L10n)?.stateOff ?? 'Off'),
               selected: widget.selfDestructTimer == null,
               onTap: () => Navigator.pop(ctx, _selfDestructOff),
             ),
             for (final d in kSelfDestructPresets)
               ListTile(
                 leading: const Icon(Icons.timer_outlined),
-                title: Text('Disappears after ${selfDestructDurationLabel(d)}'),
+                title: Text(
+                  Localizations.of<L10n>(ctx, L10n)?.selfDestructDisappearsAfter(
+                        selfDestructDurationLabel(d, Localizations.of<L10n>(ctx, L10n)),
+                      ) ??
+                      'Disappears after ${selfDestructDurationLabel(d)}',
+                ),
                 selected: widget.selfDestructTimer == d,
                 onTap: () => Navigator.pop(ctx, d),
               ),
@@ -1307,8 +1333,11 @@ class _BCInputBarState extends State<BCInputBar> {
                     Flexible(
                       child: Text(
                         widget.selfDestructTimer == null
-                            ? 'Self-destruct (off)'
-                            : 'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}',
+                            ? (l10n?.selfDestructMenuOff ?? 'Self-destruct (off)')
+                            : (l10n?.selfDestructMenuOn(
+                                    selfDestructDurationLabel(widget.selfDestructTimer!, l10n),
+                                  ) ??
+                                  'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}'),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

@@ -12,7 +12,9 @@
 # stamp's sha part. An unstamped bundle is refused unless STAND_ALLOW_UNSTAMPED=1.
 # Prints one line: pid=<client> display=<display> build-id=<id> drs=<dbus-run-session pid>
 # dbus=<dbus-daemon pid> keyring=<keyring pid of this session, 0 if it joined another>
-# xvfb=<Xvfb pid>. The caller stops every one of those pids; nothing is stopped by name.
+# xvfb=<Xvfb pid> a11y_ms=<n> registry_ms=<n> gvfs_ms=<n> (time to activate the a11y bus,
+# the AT-SPI registry and gvfs of the fresh session before the client starts; a service that
+# does not answer within 20 s aborts the start: exit 1). The caller stops every one of those pids; nothing is stopped by name.
 set -euo pipefail
 [ $# -eq 3 ] || { echo "usage: $0 <bundle> <home> <display>" >&2; exit 2; }
 bundle="$(cd "$1" && pwd)"; home="$2"; disp="$3"
@@ -39,7 +41,8 @@ if [ -n "${STAND_EXPECT_SHA256:-}" ]; then
   case "$have" in "$STAND_EXPECT_SHA256"*) ;; *) echo "stand_session: barechat sha256 ${have:0:12} does not start with $STAND_EXPECT_SHA256" >&2; exit 1;; esac
 fi
 mkdir -p "$home"; chmod 700 "$home"
-pidf="$home/.stand.pid"; rm -f "$pidf" "$home/.stand.keyring"
+command -v gdbus >/dev/null || { echo "stand_session: gdbus is missing (stand dependency: glib2 / libglib2.0-bin)" >&2; exit 1; }
+pidf="$home/.stand.pid"; svcf="$home/.stand.services"; rm -f "$pidf" "$home/.stand.keyring" "$svcf"
 logf="$home/stand.log"
 Xvfb "$disp" -screen 0 1280x800x24 >"$home/xvfb.log" 2>&1 &
 xpid=$!
@@ -61,12 +64,47 @@ setsid dbus-run-session -- bash -c '
   for p in $(pgrep -x gnome-keyring-d); do
     tr "\0" "\n" <"/proc/$p/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" && echo "$p"
   done >"$3"
+  # A real desktop session already runs the a11y bus, the AT-SPI registry and gvfs; a fresh
+  # bus starts them on demand inside the client GTK start, 25 s (D-Bus reply timeout) per
+  # synchronous activation on a loaded host. Activate them here, bounded and timed.
+  now_ms() { echo $(( $(date +%s%N) / 1000000 )); }
+  fail=""; a11y_ms=0; registry_ms=0; gvfs_ms=0
+  t=$(now_ms)
+  out=$(gdbus call --session --timeout 20 --dest org.a11y.Bus --object-path /org/a11y/bus --method org.a11y.Bus.GetAddress 2>/dev/null) && rc=0 || rc=1
+  a11y_ms=$(( $(now_ms) - t ))
+  addr=$(printf %s "$out" | tr -d "\n" | sed "s/^(\o047//; s/\o047,)\$//")
+  if [ "$rc" != 0 ] || [ -z "$addr" ]; then
+    echo "a11y_ms=FAIL:$a11y_ms" >"$4"; exit 1
+  fi
+  t=$(now_ms)
+  gdbus call --address "$addr" --timeout 20 --dest org.a11y.atspi.Registry --object-path /org/a11y/atspi/registry --method org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1 && rc=0 || rc=1
+  registry_ms=$(( $(now_ms) - t ))
+  if [ "$rc" != 0 ]; then
+    echo "a11y_ms=$a11y_ms registry_ms=FAIL:$registry_ms" >"$4"; exit 1
+  fi
+  t=$(now_ms)
+  gdbus call --session --timeout 20 --dest org.gtk.vfs.Daemon --object-path /org/gtk/vfs/Daemon --method org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1 && rc=0 || rc=1
+  gvfs_ms=$(( $(now_ms) - t ))
+  if [ "$rc" != 0 ]; then
+    echo "a11y_ms=$a11y_ms registry_ms=$registry_ms gvfs_ms=FAIL:$gvfs_ms" >"$4"; exit 1
+  fi
+  echo "a11y_ms=$a11y_ms registry_ms=$registry_ms gvfs_ms=$gvfs_ms" >"$4"
   echo $$ > "$1"
   exec "$2/barechat"
-' _ "$pidf" "$bundle" "$home/.stand.keyring" >"$logf" 2>&1 &
+' _ "$pidf" "$bundle" "$home/.stand.keyring" "$svcf" >"$logf" 2>&1 &
 drs=$!
-for _ in $(seq 1 20); do [ -s "$pidf" ] && break; sleep 0.5; done
+# the service phase is bounded by its own gdbus timeouts (3 x 20 s); the client's start
+# window (20 x 0.5 s) counts from the moment the services answered
+# (keyring unlock included: at most 70 s, then the start window below reports it)
+svc_end=$((SECONDS + 70))
+while [ ! -s "$svcf" ] && [ "$SECONDS" -lt "$svc_end" ] && kill -0 "$drs" 2>/dev/null; do sleep 0.2; done
+for _ in $(seq 1 20); do [ -s "$pidf" ] && break; kill -0 "$drs" 2>/dev/null || break; sleep 0.5; done
+bad="$(grep -oE '[a-z0-9]+_ms=FAIL:[0-9]+' "$svcf" 2>/dev/null | head -1 || true)"
+if [ -n "$bad" ]; then
+  case "${bad%%_ms=*}" in a11y) svc="a11y bus (org.a11y.Bus)";; registry) svc="AT-SPI registry (org.a11y.atspi.Registry)";; *) svc="gvfs (org.gtk.vfs.Daemon)";; esac
+  echo "stand_session: $svc did not answer after ${bad##*:} ms" >&2; exit 1
+fi
 [ -s "$pidf" ] || { echo "stand_session: client did not start; see $logf" >&2; exit 1; }
 ok=1
 dbusd="$(pgrep -P "$drs" -x dbus-daemon | head -1)"
-printf 'pid=%s display=%s build-id=%s drs=%s dbus=%s keyring=%s xvfb=%s\n' "$(cat "$pidf")" "$disp" "$bid" "$drs" "${dbusd:-0}" "$(head -1 "$home/.stand.keyring" 2>/dev/null | grep -E '^[0-9]+$' || echo 0)" "$xpid"
+printf 'pid=%s display=%s build-id=%s drs=%s dbus=%s keyring=%s xvfb=%s %s\n' "$(cat "$pidf")" "$disp" "$bid" "$drs" "${dbusd:-0}" "$(head -1 "$home/.stand.keyring" 2>/dev/null | grep -E '^[0-9]+$' || echo 0)" "$xpid" "$(head -1 "$svcf" 2>/dev/null || true)"

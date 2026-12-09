@@ -14,6 +14,8 @@
 #   push_build.sh next to this file; a falsification passes a mutated copy). One summary line.
 # END_PUSH_BUILD_WINDOWS_TEST
 set -u
+# the test starts a newer tip while an older run waits for a lane; supersede is covered by test_push_build_supersede.sh
+export PB_SUPERSEDE=0
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="${1:-$HERE/push_build.sh}"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -41,7 +43,7 @@ printf 'echo retention >> "%s/winlog"\n[ ! -f "%s/prune_fail" ]\n' "$T" "$T" > "
 printf 'echo build >> "%s/winlog"\nif [ -f "%s/build_fail" ]; then echo "FAIL guest_release: build.ps1 exited 1"; exit 1; fi\necho "OK guest_release: sha=abc zip=z sha256=00"\n' "$T" "$T" > "$T/winbuild.sh"
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in; content is never read by the stubs
 export STAND_ACCOUNTS_FILE="$T/stand.acc"
-printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn_hs"\nprintf "%%s" "$STAND_ACCOUNTS_FILE" > "%s/scn_acc"\nprintf "%%s" "$STAND_WIN_EXE_DIR" > "%s/scn_exe"\nm="$(cat "%s/scn_mode" 2>/dev/null || echo ok)"\ncase "$m" in ok) echo "OK sign-in"; echo "SCENARIO: OK steps=7/7"; exit 0;; fail) echo "SCENARIO: FAIL step=restart app did not return"; exit 1;; rcfail) echo "SCENARIO: OK steps=7/7"; exit 3;; none) echo "crashed"; exit 1;; esac\n' "$T" "$T" "$T" "$T" "$T" > "$T/winscn.sh"
+printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn_hs"\nprintf "%%s" "$STAND_ACCOUNTS_FILE" > "%s/scn_acc"\nprintf "%%s" "$STAND_WIN_EXE_DIR" > "%s/scn_exe"\nprintf "%%s" "$STAND_LINUX_BUNDLE" > "%s/scn_bundle"\nm="$(cat "%s/scn_mode" 2>/dev/null || echo ok)"\ncase "$m" in ok) echo "OK sign-in"; echo "SCENARIO: OK steps=7/7"; exit 0;; fail) echo "SCENARIO: FAIL step=restart app did not return"; exit 1;; rcfail) echo "SCENARIO: OK steps=7/7"; exit 3;; none) echo "crashed"; exit 1;; esac\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" > "$T/winscn.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_REQUIRED_PLATFORMS=android   # these checks look at the Windows step alone; the run status is in test_push_build_gate3.sh
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
@@ -51,7 +53,7 @@ J="$S/journal.tsv"
 verdict() { sed -n 1p "$S/master/verdict3" | cut -d' ' -f2; }
 winlog() { tr '\n' ' ' < "$T/winlog" 2>/dev/null; }
 wline() { cut -d' ' -f1,2,3,4 "$S/master/windows.line"; }
-reset() { rm -f "$T/winlog" "$T/hub" "$T/ping_fail" "$T/prune_fail" "$T/build_fail" "$T/android_rc" "$T/scn_mode"; }
+reset() { rm -f "$T/winlog" "$T/hub" "$T/ping_fail" "$T/prune_fail" "$T/build_fail" "$T/android_rc" "$T/scn_mode" "$T/scn_bundle"; }
 
 newm >/dev/null; bash "$SCRIPT"   # baseline
 
@@ -74,6 +76,7 @@ chk "on: no linux line" "$(ls "$S"/master/linux.line 2>/dev/null | wc -l)" 0
 chk "on: hub note" "$(grep -c 'push_build windows .*: OK' "$T/hub")" 1
 chk "on: scenario got the configured stand accounts file, not a per-build one" "$(cat "$T/scn_acc")" "$T/stand.acc"
 chk "on: scenario runs the app from the E: build dir by default" "$(cat "$T/scn_exe")" 'E:\bc-gb\build\windows\x64\runner\Release'
+chk "on: linux off: scenario reads the slot-tree bundle path" "$(cat "$T/scn_bundle")" "$T/wt/build/linux/x64/release/bundle"
 
 # no stand accounts file: early red line with the reason, the scenario is never run
 reset; rm -f "$T/scn_acc"; newm >/dev/null; STAND_ACCOUNTS_FILE= bash "$SCRIPT"
@@ -225,6 +228,48 @@ chk "parallel: hub verdict note has both" "$(grep 'push_build verdict' "$T/hub" 
 rreset; echo fail > "$T/scn_mode"; newc lib/e.dart >/dev/null; bash "$SCRIPT"
 chk "parallel: windows red, linux green: rows" "$(v3 | sed -n 2p | cut -d' ' -f1,2):$(v3 | sed -n 3p | cut -d' ' -f1,2)" "LINUX OK:WINDOWS FAIL"
 rm -f "$T/scn_mode"
+
+# ---- side B runs this run's own Linux bundle copy, not a slot-tree path ----
+# PB_LINUX_BUNDLE unset: the Linux lane publishes run-<sha>/linux-bundle and the
+# Windows stage waits (bounded) for it, then runs side B from that copy.
+rreset; export PB_WIN_BUNDLE_POLL=1 PB_WIN_BUNDLE_WAIT=30
+unset PB_LINUX_BUNDLE
+printf 'echo lbuild >> "%s/llog"\nsleep 2\nmkdir -p "%s/wt/build/linux/x64/release/bundle"\n' "$T" "$T" > "$T/lbuild2.sh"
+SB="$(newc lib/sideb.dart)"; bash "$SCRIPT"
+chk "side-B: lane published the run's own copy" "$([ -d "$S/run-${SB:0:12}/linux-bundle" ] && echo yes || echo no)" yes
+chk "side-B: scenario ran side B from that copy" "$(cat "$T/scn_bundle")" "$S/run-${SB:0:12}/linux-bundle"
+chk "side-B: both desktop rows OK" "$(v3 | sed -n 2p | cut -d' ' -f1,2):$(v3 | sed -n 3p | cut -d' ' -f1,2)" "LINUX OK:WINDOWS OK"
+
+# Linux build red: its line ends the wait at once, no copy is published, the
+# scenario keeps the slot-tree path and still runs (b_join names what it finds).
+rreset; : > "$T/lbuild_fail"
+printf 'echo lbuild >> "%s/llog"\n[ -f "%s/lbuild_fail" ] && exit 3\nmkdir -p "%s/wt/build/linux/x64/release/bundle"\n' "$T" "$T" "$T" > "$T/lbuild2.sh"
+SB2="$(newc lib/sideb2.dart)"; bash "$SCRIPT"
+chk "side-B red linux: no copy published" "$([ -d "$S/run-${SB2:0:12}/linux-bundle" ] && echo yes || echo no)" no
+chk "side-B red linux: scenario keeps the slot-tree path" "$(cat "$T/scn_bundle")" "$T/wt/build/linux/x64/release/bundle"
+chk "side-B red linux: windows scenario still ran" "$(nb "$T/winlog" scenario)" 1
+
+# Hardlink copy fails partway (fs.protected_hardlinks, files of another user): cp -al
+# leaves linux-bundle with an empty lib/ and exits 1. The fallback must still give
+# linux-bundle/barechat, never linux-bundle/bundle/barechat. A cp stub first in PATH
+# simulates it; CPMODE=partial fails only -al, CPMODE=all fails every copy of the bundle.
+mkdir -p "$T/stubbin"; REALCP="$(command -v cp)"
+printf '#!/bin/sh\ncase "$1" in\n  -al) d=""; for a; do d="$a"; done; mkdir -p "$d/lib"; exit 1;;\nesac\nif [ "${CPMODE:-}" = all ]; then for a; do case "$a" in */release/bundle*) exit 1;; esac; done; fi\nexec "%s" "$@"\n' "$REALCP" > "$T/stubbin/cp"
+chmod +x "$T/stubbin/cp"
+printf 'echo lbuild >> "%s/llog"\nB="%s/wt/build/linux/x64/release/bundle"\nmkdir -p "$B/lib" "$B/data"\nprintf "#!/bin/sh\\n" > "$B/barechat"; chmod +x "$B/barechat"\necho x > "$B/lib/libx.so"; echo y > "$B/data/d.bin"\n' "$T" "$T" > "$T/lbuild2.sh"
+rreset; export PB_WIN_BUNDLE_POLL=1 PB_WIN_BUNDLE_WAIT=30
+SB3="$(newc lib/sideb3.dart)"; CPMODE=partial PATH="$T/stubbin:$PATH" bash "$SCRIPT"
+LB3="$S/run-${SB3:0:12}/linux-bundle"
+chk "side-B partial hardlink copy: barechat is directly in linux-bundle and executable" "$([ -x "$LB3/barechat" ] && echo yes || echo no)" yes
+chk "side-B partial hardlink copy: no nested bundle/ directory" "$([ -e "$LB3/bundle" ] && echo yes || echo no)" no
+chk "side-B partial hardlink copy: lib contents were copied" "$(cat "$LB3/lib/libx.so" 2>/dev/null)" x
+chk "side-B partial hardlink copy: scenario got that copy" "$(cat "$T/scn_bundle")" "$LB3"
+rreset
+SB4="$(newc lib/sideb4.dart)"; CPMODE=all PATH="$T/stubbin:$PATH" bash "$SCRIPT"
+chk "side-B both copies fail: no half-made linux-bundle is left" "$([ -e "$S/run-${SB4:0:12}/linux-bundle" ] && echo yes || echo no)" no
+chk "side-B both copies fail: scenario falls back to the slot-tree path" "$(cat "$T/scn_bundle")" "$T/wt/build/linux/x64/release/bundle"
+chk "side-B both copies fail: windows scenario still ran" "$(nb "$T/winlog" scenario)" 1
+unset PB_WIN_BUNDLE_POLL PB_WIN_BUNDLE_WAIT
 
 # the script never touches the guest's power
 chk "no reboot/reset/destroy/shutdown of the guest in code" "$(grep -v '^ *#' "$SCRIPT" | grep -cE 'virsh.*(reset|destroy|shutdown|reboot)|[^t]reboot ')" 0

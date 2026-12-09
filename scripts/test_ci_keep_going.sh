@@ -11,6 +11,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 R="$T/repo"
 mkdir -p "$R/native/barechat_core" "$R/scripts" "$R/tools" "$T/bin"
 cp "$SRC/scripts/ci.sh" "$R/scripts/ci.sh"
+printf '#!/bin/sh\nexit 0\n' > "$R/scripts/check_core_lints.sh"; chmod +x "$R/scripts/check_core_lints.sh"
 printf '#!/bin/sh\nexit 0\n' > "$R/tools/sema-check.sh"
 cat > "$T/bin/python3" <<'S'
 #!/bin/sh

@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/backend/room_core_order.dart';
 import '../mocks/mock_matrix_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -132,7 +133,7 @@ void main() {
       store.merge([
         BCRoom.fromJson({'id': '!new:x', 'joined_at': 9000}),
       ]);
-      expect(store.rooms.first.id, '!new:x');
+      expect(orderRoomsByCore(store.rooms).first.id, '!new:x');
     });
 
     test('sortTime prefers the last event, falls back to join time', () {
@@ -146,7 +147,7 @@ void main() {
       store.merge([_old('!a:x', 1000), BCRoom('!r:x', joinedAtTime: 8000)]);
       // a later tick carrying no join time must not erase the known one
       store.merge([BCRoom('!r:x')]);
-      expect(store.rooms.first.id, '!r:x');
+      expect(orderRoomsByCore(store.rooms).first.id, '!r:x');
     });
 
     test('an older room is not pushed up by a stale join time', () {
@@ -155,7 +156,7 @@ void main() {
         BCRoom('!j:x', joinedAtTime: 100, latestEventTime: 500),
         _old('!a:x', 400),
       ]);
-      expect(store.rooms.first.id, '!j:x');
+      expect(orderRoomsByCore(store.rooms).first.id, '!j:x');
     });
   });
 
@@ -265,14 +266,14 @@ void main() {
         store.hydratePreview('!new:x', BCEvent('\$e', originServerTs: 9000)),
         isTrue,
       );
-      expect(store.rooms.first.id, '!new:x');
+      expect(orderRoomsByCore(store.rooms).first.id, '!new:x');
       // First sync tick: room reported again, still no cached last event.
       store.merge([
         BCRoom('!a:x', latestEventTime: 1000),
         BCRoom('!b:x', latestEventTime: 2000),
         BCRoom('!new:x'),
       ]);
-      expect(store.rooms.first.id, '!new:x');
+      expect(orderRoomsByCore(store.rooms).first.id, '!new:x');
       expect(store.byId('!new:x')!.latestEvent, isNotNull);
     });
   });

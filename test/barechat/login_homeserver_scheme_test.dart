@@ -98,19 +98,6 @@ void main() {
     });
   });
 
-  group('homeserverCandidates (pure function)', () {
-    test('scheme-less host:port yields https then http', () {
-      expect(homeserverCandidates('127.0.0.1:8449'),
-          ['https://127.0.0.1:8449', 'http://127.0.0.1:8449']);
-    });
-    test('explicit scheme yields single candidate', () {
-      expect(homeserverCandidates('http://127.0.0.1:8449'), ['http://127.0.0.1:8449']);
-      expect(homeserverCandidates('https://matrix.org'), ['https://matrix.org']);
-    });
-    test('bare domain yields single candidate', () {
-      expect(homeserverCandidates('matrix.org'), ['matrix.org']);
-    });
-  });
   group('BCLoginController._verifyHomeserver (widget-level)', () {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});

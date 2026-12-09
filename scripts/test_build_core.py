@@ -70,6 +70,8 @@ class BuildCore(unittest.TestCase):
         self.write("native/vendor/v/src/lib.rs", "vendor\n")
         self.write("scripts/check_ffi_symbols.py",
                    "import os,sys\nsys.exit(int(os.environ.get('STUB_SYMCHECK_RC','0')))\n")
+        self.write("scripts/check_core_lints.sh", "#!/bin/sh\nexit ${STUB_LINT_RC:-0}\n")
+        (self.repo / "scripts/check_core_lints.sh").chmod(0o755)
         self.write(".gitignore", ".barechat-build-tree\n")
         (self.repo / ".barechat-build-tree").write_text("")
         git(self.repo, "init", "-q")
@@ -169,6 +171,13 @@ class BuildCore(unittest.TestCase):
     def test_symbol_check_failure_publishes_nothing(self):
         r = self.build(env={"STUB_SYMCHECK_RC": "1"})
         self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.ids(), [])
+        self.assertFalse((self.tdir() / "latest").exists())
+
+    def test_lint_guard_failure_publishes_nothing(self):
+        r = self.build(env={"STUB_LINT_RC": "1"})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("check_core_lints.sh", r.stderr)
         self.assertEqual(self.ids(), [])
         self.assertFalse((self.tdir() / "latest").exists())
 

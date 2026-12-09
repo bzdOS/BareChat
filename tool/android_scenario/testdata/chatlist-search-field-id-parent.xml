@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<!-- Hand-built from the shape of preview-row-clipped-real.xml (same EditText, bounds, hint): the chat list as the app
+     shows it once chatlist.search-field exists. Flutter gives an identifier a Semantics node of its own, so the id is
+     the resource-id of the View around the field; the EditText inside keeps an empty resource-id. -->
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="im.barechat" content-desc="" bounds="[0,0][400,800]">
+    <node index="0" text="" resource-id="" class="android.view.View" package="im.barechat" content-desc="Chats (3)" bounds="[0,40][400,88]" />
+    <node index="1" text="" resource-id="im.barechat:id/chatlist.search-field" class="android.view.View" package="im.barechat" content-desc="Поиск чатов" bounds="[12,89][388,136]">
+      <node NAF="true" index="0" text="" resource-id="" class="android.widget.EditText" package="im.barechat" content-desc="" clickable="true" enabled="true" focusable="true" focused="false" bounds="[12,89][388,136]" hint="Поиск чатов&#10;Поиск комнат…" />
+    </node>
+    <node index="2" text="" resource-id="im.barechat:id/agent-list-entry.agent-list-entry" class="android.widget.Button" package="im.barechat" content-desc="AI agent" bounds="[0,200][400,290]" />
+  </node>
+</hierarchy>

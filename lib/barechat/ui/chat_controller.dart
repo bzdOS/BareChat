@@ -14,15 +14,24 @@
 // END_CHAT_CONTROLLER
 import 'dart:async';
 import 'dart:convert';
+import 'dart:collection' show ListBase;
+import 'dart:math' show Random;
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
-import 'package:barechat/barechat/app/failed_send_store.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart' show RustSdkBackend;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart'
-    show MessageCancelledException, MessageQueuedException, roomMessagesCached;
+    show
+        CoreError,
+        MessageCancelledException,
+        MessageFailedException,
+        MessageQueuedException,
+        roomMessagesCached;
+import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -200,9 +209,13 @@ class ChatController extends ChangeNotifier {
       _rememberReactions(room.newEvents);
       _forgetConfirmedDeleted(room.newEvents);
       final absorbed = <BCEvent>[];
+      final liveIncoming = _withoutRevokedReactions(
+        _withoutCancelledReactions(room.newEvents),
+      );
+      if (_wholesaleLoads > 0) _liveDuringLoad.addAll(liveIncoming);
       events = mergeIncomingEvents(
         events,
-        _withoutRevokedReactions(_withoutCancelledReactions(room.newEvents)),
+        liveIncoming,
         reactionIds: _reactionIds,
         myUserId: _backend.userId,
         absorbedEchoes: absorbed,
@@ -275,7 +288,7 @@ class ChatController extends ChangeNotifier {
   Timer? _selfDestructTicker;
 
   // ── timeline ─────────────────────────────────────────────────────
-  List<BCEvent> _events = [];
+  List<BCEvent> _events = _RevList([]);
 
   // START_CHAT_CONTROLLER_REVOKED_REACTIONS
   // purpose: Keep a reaction this user just took back from returning with a
@@ -423,7 +436,7 @@ class ChatController extends ChangeNotifier {
   void _hideHidden() {
     final hidden = HiddenMessages.idsOf(roomId);
     if (hidden.isEmpty || !_events.any((e) => hidden.contains(e.id))) return;
-    _events = _events.where((e) => !hidden.contains(e.id)).toList();
+    _events = _RevList(_events.where((e) => !hidden.contains(e.id)).toList());
   }
 
   List<BCEvent> get events => _events;
@@ -432,9 +445,10 @@ class ChatController extends ChangeNotifier {
     _rememberReactions(value);
     _eraseMediaOfErased(_events, value);
     final hidden = HiddenMessages.idsOf(roomId);
-    _events = hidden.isEmpty || !value.any((e) => hidden.contains(e.id))
+    final kept = hidden.isEmpty || !value.any((e) => hidden.contains(e.id))
         ? value
         : value.where((e) => !hidden.contains(e.id)).toList();
+    _events = kept is _RevList ? kept : _RevList(kept);
   }
 
   /// "Delete for me": hides [event] on this device only. Nothing is sent to
@@ -876,44 +890,98 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Memo of [filteredEvents]: the core decides what is drawn, the answer is
+  // kept until the events list is mutated ([_RevList.rev]), the settings or the
+  // query change. Reading it costs a handful of comparisons, whatever the size
+  // of the list.
+  List<BCEvent> _filteredMemo = const [];
+  int? _filteredMemoKey;
+
+  int _filteredKey(bool hideState, bool hideAccount) {
+    final evs = _events;
+    return Object.hash(
+      identityHashCode(evs),
+      evs is _RevList ? evs.rev : -1,
+      // Cheap guard for a list changed through an alias of the list that was
+      // assigned (which no revision sees).
+      evs.length,
+      evs.isEmpty ? 0 : identityHashCode(evs.first),
+      evs.isEmpty ? 0 : identityHashCode(evs.last),
+      Object.hash(
+        hideState,
+        hideAccount,
+        searchQuery,
+        Object.hashAllUnordered(ignoredUserIds),
+        _backend.userId,
+        _reactionIds.length,
+      ),
+    );
+  }
+
+  /// The events the timeline draws, in the order of [events]. The core's
+  /// timeline view decides which (reactions, thread replies, redactions,
+  /// ignored senders, hidden state, search); this only builds its input and
+  /// maps the answer back. Recomputed only when the events, the settings or
+  /// the query changed; the same list object is returned until then. When the
+  /// native library cannot be loaded the answer is empty, as the chat list's.
   List<BCEvent> get filteredEvents {
-    // Reactions are rendered on their target, never as a bubble of their own.
-    var result = events.where((e) => !_isReactionEvent(e));
-    // Thread replies live in the thread view (groupedThreadReplies reads
-    // [events], not this getter); the main timeline shows only the root with
-    // its summary. Search keeps them so they stay findable.
-    if (searchQuery.isEmpty) {
-      result = result.where((e) => e.threadRelationRootId == null);
-    }
-    // REQ-MOD-002: hide messages from anyone on the ignore list. Unlike the
-    // two toggles below, this one has no setting to disable — ignoring
-    // someone is already an explicit, deliberate per-user action, unlike a
-    // blanket "hide state events" preference.
-    if (ignoredUserIds.isNotEmpty) {
-      result = result.where(
-        (e) => e.senderId == null || !ignoredUserIds.contains(e.senderId),
+    final hideState = AppState().boolOf(SettingKeys.hideStateEvents);
+    final hideAccount = AppState().boolOf(SettingKeys.hideAccountEvents);
+    final key = _filteredKey(hideState, hideAccount);
+    if (_filteredMemoKey == key) return _filteredMemo;
+    final evs = events;
+    List<BCEvent> result;
+    try {
+      final ids = RustSdkBackend.timelineVisibleIds(
+        jsonEncode([for (final e in evs) _timelineEventJson(e)]),
+        jsonEncode({
+          'hide_state_events': hideState,
+          'hide_account_events': hideAccount,
+          'ignored_users': ignoredUserIds.toList(),
+          'search_query': searchQuery,
+          'known_reaction_ids': [
+            for (final e in evs)
+              if (e.redacted && _reactionIds.contains(e.id)) e.id,
+          ],
+        }),
+        _backend.userId ?? '',
       );
+      // The ids come back in the order of [evs]: walk both lists once.
+      result = [];
+      var at = 0;
+      for (final id in ids) {
+        while (at < evs.length && evs[at].id != id) {
+          at++;
+        }
+        if (at == evs.length) break;
+        result.add(evs[at++]);
+      }
+    } catch (e) {
+      debugPrint('ChatController: core timeline view unavailable: $e');
+      result = const [];
     }
-    // REQ-THEME-011 (FC #615): "Hide unimportant state events" — filter room
-    // state noise (member joins/leaves, name/topic/avatar/power-level
-    // changes, ...) out of the rendered timeline. Search already excludes
-    // these unconditionally (FC #1999, see filterSearchResults), so this
-    // only changes the plain (non-search) view.
-    if (AppState().boolOf(SettingKeys.hideStateEvents)) {
-      result = result.where((e) => !isUnimportantStateEvent(e));
-    }
-    // REQ-CHAT-057 (FC #765): a narrower, independent toggle — every event
-    // isAccountEvent matches (m.room.member/third_party_invite) is already
-    // covered by isUnimportantStateEvent above, so this only has an
-    // additional effect when hideStateEvents is off and the user wants to
-    // hide *just* join/leave/invite noise without the broader filter.
-    if (AppState().boolOf(SettingKeys.hideAccountEvents)) {
-      result = result.where((e) => !isAccountEvent(e));
-    }
-    if (searchQuery.isNotEmpty) {
-      result = filterSearchResults(result.toList(), searchQuery);
-    }
-    return result.toList();
+    _filteredMemo = result;
+    _filteredMemoKey = key;
+    return result;
+  }
+
+  /// The keys of one event the core's timeline view reads. Only the parts of
+  /// `content` it uses are sent.
+  static Map<String, dynamic> _timelineEventJson(BCEvent e) {
+    final c = e.content;
+    return {
+      'id': e.id,
+      'sender_id': e.senderId,
+      'body': e.body,
+      'message_type': e.messageType,
+      'event_type': e.eventType,
+      'redacted': e.redacted,
+      if (c != null)
+        'content': {
+          for (final k in const ['m.relates_to', 'redacts', 'reason'])
+            if (c.containsKey(k)) k: c[k],
+        },
+    };
   }
 
   /// REQ-CHAT-058: currently-loaded events grouped by their real Matrix
@@ -1063,6 +1131,18 @@ class ChatController extends ChangeNotifier {
 
   List<BCEvent> get myMessages =>
       events.where((e) => isOutgoing(e) && !_isReactionEvent(e)).toList();
+
+  /// REQ-CHAT-030: the message Up Arrow on an empty composer edits — the
+  /// NEWEST own real message (redactions and redacted events are not
+  /// messages), and only when the server accepted it. A newest message still
+  /// sending (or failed) yields null: Up never falls back to an older one.
+  BCEvent? upArrowEditTarget() {
+    final newest = myMessages
+        .where((e) => !e.isRedaction && !e.redacted)
+        .firstOrNull;
+    if (newest == null || newest.status != BCEventStatus.sent) return null;
+    return newest;
+  }
 
   /// REQ-E2EE-020: the single place [isEncrypted] is ever written, from
   /// either an explicit [loadRoomInfo] read or a live sync tick's already-
@@ -1366,8 +1446,15 @@ class ChatController extends ChangeNotifier {
     // resolves later must not touch events.
     var networkDone = false;
     var cachedShown = false;
+    var wholesale = false;
+    var liveMark = 0;
     try {
       final isInitialLoad = nextToken == null;
+      if (isInitialLoad) {
+        wholesale = true;
+        _wholesaleLoads++;
+        liveMark = _liveDuringLoad.length;
+      }
       if (!isInitialLoad) {
         // A silent store must not hold an older page; the late load still
         // adds its ids to the set when it finishes.
@@ -1396,12 +1483,11 @@ class ChatController extends ChangeNotifier {
             if (_disposed || networkDone) return;
             if (cached == null || cached.events.isEmpty) return;
             events = applyEdits(
-              _keepDeleted(cached.events),
+              _withLiveSince(_keepDeleted(cached.events), liveMark),
               myUserId: _backend.userId,
             );
             loading = false;
             cachedShown = true;
-            await _restoreFailedSends();
             if (_disposed || networkDone) return;
             notifyListeners();
           }, onError: (Object _) {}),
@@ -1413,7 +1499,7 @@ class ChatController extends ChangeNotifier {
       if (_disposed) return;
       if (isInitialLoad) {
         events = applyEdits(
-          _keepDeleted(result.events),
+          _withLiveSince(_keepDeleted(result.events), liveMark),
           myUserId: _backend.userId,
         );
       } else {
@@ -1441,7 +1527,6 @@ class ChatController extends ChangeNotifier {
       // Not run on a `loadMore()` older-history page: pending sends are
       // always "now", never part of older history.
       if (isInitialLoad) {
-        await _restoreFailedSends();
         if (_disposed) return;
         unawaited(_reconcilePendingSends());
       }
@@ -1461,8 +1546,34 @@ class ChatController extends ChangeNotifier {
       if (cachedShown) showingCachedMessages = true;
       loadError = describeLoadError(e);
       notifyListeners();
+    } finally {
+      if (wholesale && --_wholesaleLoads == 0) _liveDuringLoad.clear();
     }
   }
+
+  // START_LIVE_DURING_LOAD
+  // purpose: Keep what the live sync delivered while a first page was on its
+  //   way, and replay it onto that page when it lands.
+  // intent: The first page replaces the whole list. A message that reached the
+  //   room by sync after the page was asked for is not in it, and a redaction
+  //   applied meanwhile is lost with the list it was applied to, so a message
+  //   erased in that window vanished instead of turning into a stub. The
+  //   replay is the sync merge itself, so every order (page without the
+  //   message, page with the original, page with the redacted copy) ends with
+  //   the same list. The log lives only while a first-page load is in flight.
+  int _wholesaleLoads = 0;
+  final List<BCEvent> _liveDuringLoad = <BCEvent>[];
+
+  List<BCEvent> _withLiveSince(List<BCEvent> page, int mark) {
+    if (_liveDuringLoad.length <= mark) return page;
+    return mergeIncomingEvents(
+      page,
+      _liveDuringLoad.sublist(mark),
+      reactionIds: _reactionIds,
+      myUserId: _backend.userId,
+    );
+  }
+  // END_LIVE_DURING_LOAD
   // END_load_messages_cache_first
 
   // START_KEEP_DELETED
@@ -1640,7 +1751,7 @@ class ChatController extends ChangeNotifier {
 
   /// Own sends the user cancelled while their send call was still running
   /// (their bubble is already gone): the call's outcome decides what is left
-  /// to undo, see [sendMedia] and [_uploadAndSendVoice].
+  /// to undo, see [sendMedia] and [_sendVoice].
   final Set<String> _cancelledSends = {};
 
   /// Voice bubbles whose upload has finished and whose message send is
@@ -1659,7 +1770,7 @@ class ChatController extends ChangeNotifier {
   /// as send token (REQ-MEDIA-075), so once its upload has finished the core
   /// aborts the send before any event is created, exactly like an attachment:
   /// the room never sees it. While the voice is still uploading nothing has
-  /// been sent yet: the cancel is noted and [_uploadAndSendVoice] sends nothing.
+  /// been sent yet: the cancel is noted and [_sendVoice] sends nothing.
   Future<bool> cancelUpload(BCEvent event) async {
     final txn = _queuedTxnOf(event);
     final inFlight = _inFlightSends.containsKey(event.id);
@@ -1733,14 +1844,15 @@ class ChatController extends ChangeNotifier {
   static Duration abortRaceWait = const Duration(seconds: 90);
 
   /// The confirmed copy of the queued send [txn] behind [echo] in [events],
-  /// or null while none has arrived.
+  /// or null while none has arrived. A copy that is already redacted counts:
+  /// the core redacts a send deleted while in flight once the server answers,
+  /// and that redaction may land before this delete looks.
   BCEvent? _confirmedTwinOf(BCEvent echo, String txn) {
     return events
         .where(
           (e) =>
               e.id.startsWith(r'$') &&
               e.status != BCEventStatus.queued &&
-              !e.redacted &&
               !e.isReaction &&
               e.senderId == _backend.userId &&
               (e.transactionId == txn || _isQueuedEchoOf(echo, e)),
@@ -1804,6 +1916,9 @@ class ChatController extends ChangeNotifier {
       _queuedTxns.remove(event.id);
       events = events.where((e) => e.id != event.id).toList();
       notifyListeners();
+      // Already redacted on the server: the delete is done, a second
+      // redaction would add nothing.
+      if (twin.redacted) return true;
       return deleteMessage(twin, reason: reason);
     }
     if (outcome != 'aborted') return false;
@@ -2163,11 +2278,17 @@ class ChatController extends ChangeNotifier {
           ? BCEventStatus.queued
           : BCEventStatus.error;
       _rememberQueued(outgoing, e);
+      // A send the core gave up on but still HOLDS (it lists it as a wedged
+      // pending send under this txn): the bubble takes the core's id, and
+      // the core's own can_retry decides Retry (see _adoptFailed).
+      final bubbleId = e is MessageFailedException && e.localId.isNotEmpty
+          ? 'queued-${e.localId}'
+          : outgoing.id;
       final replaced = replaceOutgoing(
         events,
         outgoing,
         () => BCEvent(
-          outgoing.id,
+          bubbleId,
           senderId: _backend.userId,
           body: text,
           messageType: 'm.text',
@@ -2179,11 +2300,11 @@ class ChatController extends ChangeNotifier {
       // the list wholesale while a send is in flight); a failed send must
       // still be shown, so put it back instead of dropping it.
       var shown = replaced;
-      if (!replaced && !events.any((x) => x.id == outgoing.id)) {
+      if (!replaced && !events.any((x) => x.id == bubbleId)) {
         events.insert(
           0,
           BCEvent(
-            outgoing.id,
+            bubbleId,
             senderId: _backend.userId,
             body: text,
             messageType: 'm.text',
@@ -2193,21 +2314,7 @@ class ChatController extends ChangeNotifier {
         );
         shown = true;
       }
-      // A given-up send has no durable counterpart in the SDK queue, so keep
-      // the text on disk: it must survive reopening the room and restarting
-      // the app until the user retries or discards it.
-      if (status == BCEventStatus.error) {
-        await FailedSendStore.add(
-          _backend.userId,
-          roomId,
-          FailedSend(
-            id: outgoing.id,
-            body: text,
-            messageType: 'm.text',
-            createdAtMs: outgoing.originServerTs,
-          ),
-        );
-      }
+      if (e is MessageFailedException) unawaited(_reconcilePendingSends());
       if (shown) notifyListeners();
       debugPrint('Send failed: $e');
       _inFlightSends.remove(outgoing.id);
@@ -2215,35 +2322,23 @@ class ChatController extends ChangeNotifier {
     }
   }
 
-  /// Puts back the text sends that were given up on in an earlier session of
-  /// this room (see [FailedSendStore]) as `error` bubbles, so reopening the
-  /// room does not make an unsent message vanish. Skips ids already shown.
-  Future<void> _restoreFailedSends() async {
-    final saved = await FailedSendStore.load(_backend.userId, roomId);
-    if (saved.isEmpty) return;
-    saved.sort((a, b) => a.createdAtMs.compareTo(b.createdAtMs));
-    for (final f in saved) {
-      if (events.any((e) => e.id == f.id)) continue;
-      events.insert(
-        0,
-        BCEvent(
-          f.id,
-          senderId: _backend.userId,
-          body: f.body,
-          messageType: f.messageType,
-          originServerTs: f.createdAtMs,
-          status: BCEventStatus.error,
-        ),
-      );
-    }
-  }
-
-  /// Gives up on a failed text send: removes the bubble and its saved copy.
-  /// Not [deleteMessage]: a failed bubble's id was never a server event.
+  /// Discard on a failed own send: the core is the only holder of a failed
+  /// outgoing message, so the core drops it ([MatrixBackend.abortPendingSend]
+  /// by the bubble's txn; this also removes a failed-before-queue entry) and
+  /// the bubble goes. A bubble with no txn (a send the core could not hold,
+  /// nothing was queued) is only a local bubble. Not [deleteMessage]: a
+  /// failed bubble's id was never a server event.
   Future<void> discardFailedSend(BCEvent event) async {
+    final txn = _queuedTxnOf(event);
     events.remove(event);
+    _queuedTxns.remove(event.id);
     notifyListeners();
-    await FailedSendStore.remove(_backend.userId, roomId, event.id);
+    if (txn == null) return;
+    try {
+      await _backend.abortPendingSend(roomId, txn);
+    } catch (e) {
+      debugPrint('Discard of failed send $txn failed: $e');
+    }
   }
 
   /// REQ-CHAT-045: build the `m.mentions` field (the structured,
@@ -2576,14 +2671,18 @@ class ChatController extends ChangeNotifier {
           ? BCEventStatus.queued
           : BCEventStatus.error;
       _rememberQueued(outgoing, e);
-      // A refused upload (413 M_TOO_LARGE) leaves its request in the SDK send
-      // queue; the failed bubble is that request's one bubble.
-      if (e is! MessageQueuedException) _failedSendBodies.add(body);
+      // A refused upload (413 M_TOO_LARGE) leaves its request wedged in the
+      // core's send queue and the core reports its txn
+      // (MessageFailedException): the failed bubble is that request's one
+      // bubble, under the core's id, and the core's can_retry decides Retry.
+      final bubbleId = e is MessageFailedException && e.localId.isNotEmpty
+          ? 'queued-${e.localId}'
+          : outgoing.id;
       final replaced = replaceOutgoing(
         events,
         outgoing,
         () => BCEvent(
-          outgoing.id,
+          bubbleId,
           senderId: _backend.userId,
           body: body,
           messageType: msgtype,
@@ -2591,6 +2690,7 @@ class ChatController extends ChangeNotifier {
           status: status,
         ),
       );
+      if (e is MessageFailedException) unawaited(_reconcilePendingSends());
       if (replaced) notifyListeners();
       debugPrint('Send media failed: $e');
       return null;
@@ -2628,98 +2728,58 @@ class ChatController extends ChangeNotifier {
     );
     events.insert(0, outgoing);
     notifyListeners();
-    await _uploadAndSendVoice(
-      voice,
-      outgoing,
-      () => voice.stopAndUpload(roomId),
-      durationMs,
-    );
+    await _sendVoice(voice, outgoing, durationMs);
   }
 
-  /// REQ-CHAT-024: re-attempts a SPECIFIC failed voice bubble's upload —
-  /// [event]'s own preserved recording, found via [voiceFailedPath] —
-  /// rather than [VoiceUseCase.retryUpload] (which trusts VoiceUseCase's
-  /// single [VoiceUseCase.lastFailedPath] slot). That distinction matters
-  /// because two voice sends can fail before either is retried/discarded
-  /// (the same class of race REQ-CHAT-025 fixed for rapid-fire text
-  /// sends): a second failure would silently overwrite `lastFailedPath`,
-  /// orphaning the first bubble's file with no way back to it if retry
-  /// looked it up from VoiceUseCase's shared slot instead of from the
-  /// bubble itself. A no-op if [event] carries no failed path at all — it
-  /// may already have been retried/discarded, or it may be the rarer
-  /// post-upload send-only failure (see [_markVoiceFailed]'s doc comment)
-  /// for which there is genuinely nothing left on disk to retry.
-  Future<void> retryVoiceSend(VoiceUseCase voice, BCEvent event) async {
-    final path = voiceFailedPath(event);
-    if (path == null) return;
-    final durationMs = voiceDurationMs(event);
-    final resending = BCEvent(
-      event.id,
-      senderId: _backend.userId,
-      body: 'Voice message',
-      messageType: 'm.audio',
-      originServerTs: DateTime.now().millisecondsSinceEpoch,
-      status: BCEventStatus.sending,
-    );
-    if (!replaceOutgoing(events, event, () => resending)) return;
-    notifyListeners();
-    await _uploadAndSendVoice(
-      voice,
-      resending,
-      () => voice.retryUploadAt(roomId, path),
-      durationMs,
-    );
-  }
-
-  /// REQ-CHAT-024: gives up on a failed voice bubble — deletes the
-  /// preserved recording via [VoiceUseCase.discardRecordingAt] (a no-op if
-  /// [event] has no [voiceFailedPath] at all, e.g. the post-upload
-  /// send-only failure case, which never leaves a file behind) and removes
-  /// the local-only bubble from the timeline. Deliberately does NOT go
-  /// through [deleteMessage]: [event]'s temp id was never a real server
-  /// event to begin with, so redacting it would only fail.
-  Future<void> discardVoiceSend(VoiceUseCase voice, BCEvent event) async {
-    final path = voiceFailedPath(event);
-    if (path != null) await voice.discardRecordingAt(path);
-    events.remove(event);
-    notifyListeners();
-  }
-
-  /// Shared upload-then-send-then-resolve sequence behind
-  /// [sendVoiceMessage] and [retryVoiceSend] — mirrors [sendMedia]'s exact
-  /// shape, just delegating the actual upload/send calls to [voice]
-  /// instead of calling [_backend] directly, since [VoiceUseCase] is what
-  /// owns the on-disk failed-recording state this needs to read at the
-  /// moment of failure (see [_markVoiceFailed]).
-  Future<void> _uploadAndSendVoice(
+  /// Sends the finished recording as an ordinary attachment through the core
+  /// ([MatrixBackend.sendMedia] with `isVoice`): the core stores the bytes,
+  /// uploads and sends them through its send queue, so a failed voice
+  /// message is held by the core under its txn exactly like a failed
+  /// attachment, and its Retry/Discard are the core's too
+  /// ([retryPending]/[discardFailedSend]). The Dart side keeps no copy of the
+  /// recording to resend. The bubble id is the send token (REQ-MEDIA-075), so
+  /// cancelUpload can abort the send at any point before the event exists.
+  Future<void> _sendVoice(
     VoiceUseCase voice,
     BCEvent outgoing,
-    Future<Map<String, dynamic>?> Function() upload,
     int? durationMs,
   ) async {
     final sendDone = _inFlightSends[outgoing.id] = Completer<String?>();
     String? sentId;
+    RecordedVoice? rec;
     try {
-      final media = await upload();
-      if (media == null) {
-        _markVoiceFailed(voice, outgoing, durationMs);
+      rec = await voice.stopRecording();
+      if (rec == null) {
+        // Nothing recorded (no recording running, or its file is gone):
+        // there is nothing to send and nothing the core could hold.
+        _markVoiceUnsent(outgoing);
         return;
       }
-      if (_cancelledSends.remove(outgoing.id)) return; // cancelled while uploading
-      final content = voice.buildVoiceContent(media, durationMs: durationMs);
-      _voiceSending.add(outgoing.id);
-      final eventId = await voice.sendVoice(
-        roomId,
-        media,
+      if (_cancelledSends.remove(outgoing.id)) {
+        await voice.releaseRecording(rec);
+        return;
+      }
+      final content = voice.buildVoiceContent(
+        const <String, dynamic>{},
         durationMs: durationMs,
+      );
+      _voiceSending.add(outgoing.id);
+      final result = await _backend.sendMedia(
+        roomId,
+        rec.bytes,
+        rec.mimeType,
+        rec.filename,
+        replyEventId: replyTo?.id,
+        durationMs: durationMs,
+        isVoice: true,
         sendToken: outgoing.id,
       );
+      final eventId = result?['event_id']?.toString();
       if (eventId == null) {
-        if (!_cancelledSends.contains(outgoing.id)) {
-          _markVoiceFailed(voice, outgoing, durationMs);
-        }
+        if (!_cancelledSends.contains(outgoing.id)) _markVoiceUnsent(outgoing);
         return;
       }
+      await voice.releaseRecording(rec);
       if (_cancelledSends.remove(outgoing.id)) {
         unawaited(_redactCancelled(eventId));
         sentId = eventId;
@@ -2733,7 +2793,7 @@ class ChatController extends ChangeNotifier {
           senderId: _backend.userId,
           body: 'Voice message',
           messageType: 'm.audio',
-          content: content,
+          content: (result?['content'] as Map<String, dynamic>?) ?? content,
           originServerTs: DateTime.now().millisecondsSinceEpoch,
         ),
       );
@@ -2744,10 +2804,36 @@ class ChatController extends ChangeNotifier {
         // Cancelled: the core aborted the send (nothing reached the room) or
         // it ended queued, in which case that request is taken out now.
         if (e is MessageQueuedException) unawaited(_cancelQueuedLate(e.localId));
+        if (rec != null) await voice.releaseRecording(rec);
         return;
       }
       _rememberQueued(outgoing, e);
-      _markVoiceFailed(voice, outgoing, durationMs);
+      // Queued or failed-and-held: the core owns the bytes now, the temp
+      // recording is no longer needed. A failure the core could not hold
+      // keeps the file (nothing else has the recording).
+      if (rec != null && (e is MessageQueuedException || e is MessageFailedException)) {
+        await voice.releaseRecording(rec);
+      }
+      final status = e is MessageQueuedException
+          ? BCEventStatus.queued
+          : BCEventStatus.error;
+      final bubbleId = e is MessageFailedException && e.localId.isNotEmpty
+          ? 'queued-${e.localId}'
+          : outgoing.id;
+      final replaced = replaceOutgoing(
+        events,
+        outgoing,
+        () => BCEvent(
+          bubbleId,
+          senderId: _backend.userId,
+          body: 'Voice message',
+          messageType: 'm.audio',
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+          status: status,
+        ),
+      );
+      if (replaced) notifyListeners();
+      if (e is MessageFailedException) unawaited(_reconcilePendingSends());
       debugPrint('Send voice failed: $e');
     } finally {
       _voiceSending.remove(outgoing.id);
@@ -2756,26 +2842,10 @@ class ChatController extends ChangeNotifier {
     }
   }
 
-  /// REQ-CHAT-024: resolves [outgoing] to an `error`-status bubble,
-  /// stamping [VoiceUseCase.lastFailedPath] — read right here, at the
-  /// exact moment of failure, before any other `await` gives a subsequent
-  /// recording a chance to overwrite it — onto THIS bubble's own content
-  /// (see [voiceFailedPath]), alongside [durationMs] (see
-  /// [voiceDurationMs]) so a later retry doesn't need chat_view.dart's own
-  /// (similarly single-slot) `_lastRecordingDurationMs` field at all. A
-  /// null [VoiceUseCase.lastFailedPath] here means the upload itself
-  /// already succeeded and only the final send failed (mirrors
-  /// [sendMedia]'s identical "eventId == null"/exception shape, where the
-  /// replacement bubble also carries no content) — there is genuinely no
-  /// file left on disk for that case, only the option to discard the
-  /// bubble itself.
-  void _markVoiceFailed(VoiceUseCase voice, BCEvent outgoing, int? durationMs) {
-    final path = voice.lastFailedPath;
-    final failureInfo = {
-      _voiceFailedPathKey: ?path,
-      _voiceDurationMsKey: ?durationMs,
-    };
-    final content = failureInfo.isEmpty ? null : failureInfo;
+  /// A voice send that never reached the core (nothing recorded, or the core
+  /// did not take it): an `error` bubble with no txn, so no Retry — the core
+  /// holds nothing to resend. Discard removes the bubble.
+  void _markVoiceUnsent(BCEvent outgoing) {
     final replaced = replaceOutgoing(
       events,
       outgoing,
@@ -2784,7 +2854,6 @@ class ChatController extends ChangeNotifier {
         senderId: _backend.userId,
         body: 'Voice message',
         messageType: 'm.audio',
-        content: content,
         originServerTs: DateTime.now().millisecondsSinceEpoch,
         status: BCEventStatus.error,
       ),
@@ -2792,44 +2861,27 @@ class ChatController extends ChangeNotifier {
     if (replaced) notifyListeners();
   }
 
-  final Set<String> _retryInFlight = {};
-
-  Future<void> retrySend(BCEvent event) async {
-    final id = event.id;
-    if (!_retryInFlight.add(id)) return;
-    event.status = BCEventStatus.sending;
-    notifyListeners();
-    final sendDone = _inFlightSends[id] = Completer<String?>();
-    String? sentId;
+  /// Sends the wedged own message [event] again through the core's send
+  /// queue (same transaction id, so it can neither duplicate nor reorder).
+  /// Only offered for events whose [BCEvent.canRetry] the core set. On
+  /// `retried` the bubble goes back to queued; any other answer, or a core
+  /// error, leaves it failed and reports false.
+  Future<bool> retryPending(String txnId) async {
+    final id = 'queued-$txnId';
+    final String result;
     try {
-      final json = jsonEncode({
-        'body': event.body ?? '',
-        'msgtype': event.messageType ?? 'm.text',
-        if (event.content != null) ...event.content!,
-        ...replyContent(),
-      });
-      final newId = await _backend.sendMessage(roomId, json);
-      if (newId == null) throw StateError('send returned no event id');
-      sentId = newId;
-      event.id = newId;
-      event.status = BCEventStatus.sent;
-      await FailedSendStore.remove(_backend.userId, roomId, id);
-      notifyListeners();
-    } on MessageQueuedException catch (q) {
-      _rememberQueued(event, q);
-      // Durably queued by the SDK: it is retried (and re-discovered by
-      // _reconcilePendingSends) from there, so the local copy is redundant.
-      event.status = BCEventStatus.queued;
-      await FailedSendStore.remove(_backend.userId, roomId, id);
-      notifyListeners();
+      result = await _backend.retryPendingSend(roomId, txnId);
     } catch (e) {
-      event.status = BCEventStatus.error;
-      notifyListeners();
-    } finally {
-      _inFlightSends.remove(id);
-      if (!sendDone.isCompleted) sendDone.complete(sentId);
-      _retryInFlight.remove(id);
+      debugPrint('Retry of pending send $txnId failed: $e');
+      return false;
     }
+    if (_disposed || result != 'retried') return false;
+    final i = events.indexWhere((e) => e.id == id);
+    if (i >= 0) {
+      events[i].status = BCEventStatus.queued;
+      notifyListeners();
+    }
+    return true;
   }
 
   /// REQ-E2EE-010: local half of the self-destruct convention (see
@@ -2898,11 +2950,6 @@ class ChatController extends ChangeNotifier {
   final Set<String> _absorbedTxns = <String>{};
   final List<String> _absorbedBodies = <String>[];
 
-  /// Bodies of own attachment sends that failed for good in this controller
-  /// (not queued): each still shows as its failed bubble, so the one queue
-  /// entry the core left behind for it must not add a second bubble.
-  final List<String> _failedSendBodies = <String>[];
-
   void _noteAbsorbedEchoes(List<BCEvent> echoes) {
     for (final e in echoes) {
       if (e.id.startsWith('queued-')) {
@@ -2926,7 +2973,6 @@ class ChatController extends ChangeNotifier {
     );
     if (pending.isEmpty) {
       _absorbedBodies.clear();
-      _failedSendBodies.clear();
     }
     final pendingIds = pending
         .map((p) => 'queued-${p['transaction_id']}')
@@ -2952,17 +2998,34 @@ class ChatController extends ChangeNotifier {
     ];
     for (final p in pending) {
       final id = 'queued-${p['transaction_id']}';
-      if (events.any((e) => e.id == id)) continue;
+      final known = events.indexWhere((e) => e.id == id);
+      if (known >= 0) {
+        // The bubble is already there; the core's word on it can still change
+        // (a retried send wedges again, a queued one wedges): follow it.
+        final old = events[known];
+        final wedgedNow = p['wedged'] == true;
+        final nowStatus = wedgedNow ? BCEventStatus.error : BCEventStatus.queued;
+        final nowRetry = wedgedNow && p['can_retry'] == true;
+        if (old.status != nowStatus || old.canRetry != nowRetry) {
+          events[known] = BCEvent(
+            old.id,
+            senderId: old.senderId,
+            body: old.body,
+            messageType: old.messageType,
+            originServerTs: old.originServerTs,
+            status: nowStatus,
+            canRetry: nowRetry,
+          );
+          inserted = true;
+        }
+        continue;
+      }
       if (_absorbedTxns.contains(p['transaction_id']?.toString())) continue;
       if (_absorbedBodies.remove(p['body']?.toString() ?? '')) {
         _absorbedTxns.add(p['transaction_id']?.toString() ?? '');
         continue;
       }
       if (inFlightBodies.remove(p['body']?.toString() ?? '')) continue;
-      if (_failedSendBodies.remove(p['body']?.toString() ?? '')) {
-        _absorbedTxns.add(p['transaction_id']?.toString() ?? '');
-        continue;
-      }
       final wedged = p['wedged'] == true;
       events.insert(
         0,
@@ -2979,6 +3042,7 @@ class ChatController extends ChangeNotifier {
           // "given up", so it renders (and offers retry) like any other
           // BCEventStatus.error bubble.
           status: wedged ? BCEventStatus.error : BCEventStatus.queued,
+          canRetry: wedged && p['can_retry'] == true,
         ),
       );
       inserted = true;
@@ -3993,10 +4057,22 @@ List<BCEvent> applyEdits(
         ];
       }
       final known = {for (final h in history) h['id']};
-      final fresh = [
+      final unseen = [
         for (final v in versions[e.id] ?? const <Map<String, dynamic>>[])
           if (!known.contains(v['id'])) v,
-      ]..sort((a, b) => (a['ts'] as int).compareTo(b['ts'] as int));
+      ];
+      // Oldest edit first: the core's order (barechat_order_events); the
+      // entry id is the position, so two edits with one id both stay.
+      final fresh = unseen.isEmpty
+          ? unseen
+          : [
+              for (final i
+                  in RustSdkBackend.orderEvents([
+                    for (var i = 0; i < unseen.length; i++)
+                      {'id': '$i', 'ts': unseen[i]['ts']},
+                  ])['']!)
+                unseen[int.parse(i)],
+            ];
       history = [...history, ...fresh];
     }
     out.add(
@@ -4111,83 +4187,6 @@ bool replaceOutgoing(
 
 }
 
-/// Message types [ChatController.sendMedia] sends — i.e. ones whose
-/// `content` MUST carry a real `url`/`file` attachment reference for
-/// [ChatController.retrySend]'s generic resend to produce a valid event at
-/// all. See [canRetrySend].
-const Set<String> _kMediaMessageTypes = {
-  'm.image',
-  'm.video',
-  'm.audio',
-  'm.file',
-  'm.sticker',
-};
-
-/// REQ-CHAT-024: whether an `error`-status [event] can be safely resent via
-/// [ChatController.retrySend]'s generic "rebuild JSON from body/messageType/
-/// content and send it again" path.
-///
-/// A plain text-like message ([BCEvent.messageType] not one of
-/// [_kMediaMessageTypes] — `content` is always null there, per
-/// [ChatController.sendText]'s own failure branch) is always safe:
-/// [ChatController.retrySend] only needs `body`/`messageType` for that,
-/// both already known.
-///
-/// A media message (image/video/audio/file/sticker) is only safe once its
-/// `content` already carries a real `url`/`file` reference, meaning the
-/// upload itself already succeeded and only the final `sendMessage` call
-/// failed. If the upload step is what failed instead (the common "offline"
-/// case — see [ChatController.sendMedia]'s own doc comment), `content` is
-/// null (or has no `url`/`file`) and retrySend has no original bytes left
-/// to re-upload — blindly allowing "Retry" there would resend a `msgtype`
-/// event with no attachment at all, which every client (including this
-/// one) renders as broken. This is exactly why `content == null` can't be
-/// used alone to mean "safe": for text it means "nothing to attach", but
-/// for a media message it means "the attachment never made it".
-bool canRetrySend(BCEvent event) {
-  if (!_kMediaMessageTypes.contains(event.messageType)) return true;
-  final content = event.content;
-  if (content == null) return false;
-  return content['url'] != null || content['file'] != null;
-}
-
-/// REQ-CHAT-024 (closing this ID's remaining voice gap): content key
-/// [ChatController.sendVoiceMessage]/[ChatController._markVoiceFailed]
-/// stamp a failed voice bubble's own preserved recording path under. See
-/// [voiceFailedPath] for why this lives on the bubble itself rather than
-/// only in [VoiceUseCase.lastFailedPath].
-const String _voiceFailedPathKey = 'io.barechat.voiceFailedPath';
-
-/// REQ-CHAT-024: content key a failed voice bubble's original recording
-/// duration is stamped under, alongside [_voiceFailedPathKey]. Read back
-/// by [ChatController.retryVoiceSend] instead of chat_view.dart's own
-/// single `_lastRecordingDurationMs` field, which would have the exact
-/// same "a second failure overwrites the first's state" problem
-/// [_voiceFailedPathKey] fixes for the file path.
-const String _voiceDurationMsKey = 'io.barechat.voiceDurationMs';
-
-/// REQ-CHAT-024: the on-disk recording path an errored voice [event]'s
-/// bubble carries, or null for a non-voice event, one that hasn't failed,
-/// or one whose failure left no file behind (the post-upload send-only
-/// failure case — see [ChatController._markVoiceFailed]'s own doc
-/// comment). Stamped by [ChatController.sendVoiceMessage]/[ChatController.
-/// retryVoiceSend] at the moment of failure rather than left to a later
-/// reader of [VoiceUseCase.lastFailedPath], which is a single mutable slot
-/// a second failed voice send could have since overwritten — see
-/// [VoiceUseCase.retryUploadAt]'s doc comment for the full race this
-/// avoids (the voice counterpart of REQ-CHAT-025's rapid-fire-send fix).
-String? voiceFailedPath(BCEvent event) =>
-    event.content?[_voiceFailedPathKey]?.toString();
-
-/// REQ-CHAT-024: the original recording duration (in ms) stashed on a
-/// failed voice [event]'s bubble by [ChatController._markVoiceFailed], or
-/// null if there is none (not a voice bubble, hasn't failed, or the
-/// original send had no duration to begin with).
-int? voiceDurationMs(BCEvent event) {
-  final value = event.content?[_voiceDurationMsKey];
-  return value is int ? value : null;
-}
-
 /// REQ-CHAT-057: `m.room.member`/`m.room.third_party_invite` state events
 /// (joins, leaves, invites, kicks, bans, and profile — displayname/avatar —
 /// updates, which the Matrix spec represents as another membership event
@@ -4243,15 +4242,20 @@ Map<String, dynamic> buildPollStartContent(
 /// thread. Pure logic behind [ChatController.groupedThreadReplies], pulled
 /// out so it's testable without a live backend.
 Map<String, List<BCEvent>> groupThreadReplies(List<BCEvent> events) {
-  final map = <String, List<BCEvent>>{};
+  final byId = <String, BCEvent>{};
+  final entries = <Map<String, Object?>>[];
   for (final ev in events) {
     final rootId = ev.threadRelationRootId;
-    if (rootId != null) map.putIfAbsent(rootId, () => []).add(ev);
+    if (rootId == null) continue;
+    byId.putIfAbsent(ev.id, () => ev);
+    entries.add({'id': ev.id, 'ts': ev.originServerTs, 'group': rootId});
   }
-  for (final list in map.values) {
-    list.sort((a, b) => a.originServerTs.compareTo(b.originServerTs));
-  }
-  return map;
+  if (entries.isEmpty) return {};
+  // The order inside a thread is the core's (barechat_order_events).
+  return {
+    for (final g in RustSdkBackend.orderEvents(entries).entries)
+      g.key: [for (final id in g.value) byId[id]!],
+  };
 }
 
 /// Parsed result of a `m.room.tombstone` read (REQ-ROOM-014). Pure parsing
@@ -4416,20 +4420,12 @@ bool isBulkRedactCandidate(BCEvent e) {
   return !looksLikeRoomConfigState;
 }
 
-/// REQ-MOD-003: true if [e]'s message indicates the homeserver rate-limited
-/// the request (`M_LIMIT_EXCEEDED`) rather than a genuine, permanent
-/// rejection (e.g. `M_FORBIDDEN` for insufficient power, which should fail
-/// that one event and move on, not retry). Same string-matching technique
-/// `friendlyError` (ui/utils.dart) already uses elsewhere in this app —
-/// matrix-sdk's error `Display` for a rate-limited response reads like
-/// `"[429 / M_LIMIT_EXCEEDED] ..."` (ruma_common's
-/// `api::error::Error::fmt`), so this also matches on the bracketed "429"
-/// status prefix for robustness if the errcode text itself ever got
-/// stripped before reaching Dart. Pure.
-bool isBulkRedactRateLimited(Object error) {
-  final s = error.toString();
-  return s.contains('M_LIMIT_EXCEEDED') || s.contains('[429');
-}
+/// REQ-MOD-003: true if [error] is a failure the core classified as a rate limit
+/// (`CoreErrorKind.limitExceeded`: M_LIMIT_EXCEEDED, or a 429 status) rather
+/// than a permanent rejection (a forbidden or unclassified failure fails that
+/// one event and moves on). The core decides; this only reads its kind. Pure.
+bool isBulkRedactRateLimited(Object error) =>
+    error is CoreError && error.kind == CoreErrorKind.limitExceeded;
 
 /// REQ-MOD-003: exponential backoff before retrying the [attempt]th
 /// (0-based) rate-limited redact call — 1s, 2s, 4s, 8s, 16s, capped at 30s.
@@ -4503,16 +4499,24 @@ class BulkRedactResult {
 
   /// A short, honest one-line summary matching the requirement's own
   /// example: "Redacted 340 of 352 messages; 12 could not be redacted."
-  String get summary {
+  String get summary => summaryFor(null);
+
+  /// [summary] in the interface language; English when [l10n] is null.
+  String summaryFor(L10n? l10n) {
     if (attempted == 0) {
       return cancelled
-          ? 'Cancelled — no messages had been redacted yet.'
-          : 'No messages found to redact.';
+          ? (l10n?.bulkRedactCancelledNone ?? 'Cancelled — no messages had been redacted yet.')
+          : (l10n?.bulkRedactNone ?? 'No messages found to redact.');
     }
     final base =
+        l10n?.bulkRedactBase(succeeded, attempted) ??
         'Redacted $succeeded of $attempted message${attempted == 1 ? '' : 's'}';
-    final tail = failedCount > 0 ? '; $failedCount could not be redacted' : '';
-    final cancelledNote = cancelled ? ' (cancelled before finishing)' : '';
+    final tail = failedCount > 0
+        ? (l10n?.bulkRedactFailedTail(failedCount) ?? '; $failedCount could not be redacted')
+        : '';
+    final cancelledNote = cancelled
+        ? (l10n?.bulkRedactCancelledNote ?? ' (cancelled before finishing)')
+        : '';
     return '$base$tail$cancelledNote.';
   }
 }
@@ -4520,12 +4524,18 @@ class BulkRedactResult {
 /// REQ-MOD-003: human-readable status line for a bulk-redact progress
 /// dialog — distinct scanning vs redacting phase text, per the requirement's
 /// "show real progress ... not just a spinner". Pure.
-String bulkRedactStatusText(BulkRedactProgress? p) {
-  if (p == null) return 'Starting…';
+String bulkRedactStatusText(BulkRedactProgress? p, [L10n? l10n]) {
+  if (p == null) return l10n?.bulkRedactStarting ?? 'Starting…';
   switch (p.phase) {
     case BulkRedactPhase.scanning:
-      return 'Scanning room history… (${p.scanned} events checked)';
+      return l10n?.bulkRedactScanning(p.scanned) ??
+          'Scanning room history… (${p.scanned} events checked)';
     case BulkRedactPhase.redacting:
+      if (l10n != null) {
+        return p.failed > 0
+            ? l10n.bulkRedactRedactingWithFailed(p.processed, p.total, p.succeeded, p.failed)
+            : l10n.bulkRedactRedacting(p.processed, p.total, p.succeeded);
+      }
       final failedNote = p.failed > 0 ? ', ${p.failed} failed' : '';
       return 'Redacting message ${p.processed} of ${p.total}… '
           '(${p.succeeded} done$failedNote)';
@@ -4785,4 +4795,132 @@ BCDeliveryState deliveryStateOf(
     }
   }
   return BCDeliveryState.sent;
+}
+
+/// The controller's event list: a plain list that counts its own mutations, so
+/// [ChatController.filteredEvents] can tell "unchanged" from "changed" without
+/// looking at the elements. Every mutator bumps [rev]; reads are the wrapped
+/// list's own.
+class _RevList extends ListBase<BCEvent> {
+  _RevList(this._inner);
+
+  final List<BCEvent> _inner;
+
+  /// Counts mutations of this list (and [touch]es).
+  int rev = 0;
+
+  /// Marks the list changed after an element was edited in place.
+  void touch() => rev++;
+
+  @override
+  int get length => _inner.length;
+  @override
+  set length(int value) {
+    rev++;
+    _inner.length = value;
+  }
+
+  @override
+  BCEvent operator [](int index) => _inner[index];
+  @override
+  void operator []=(int index, BCEvent value) {
+    rev++;
+    _inner[index] = value;
+  }
+
+  @override
+  void add(BCEvent value) {
+    rev++;
+    _inner.add(value);
+  }
+
+  @override
+  void addAll(Iterable<BCEvent> iterable) {
+    rev++;
+    _inner.addAll(iterable);
+  }
+
+  @override
+  void insert(int index, BCEvent element) {
+    rev++;
+    _inner.insert(index, element);
+  }
+
+  @override
+  void insertAll(int index, Iterable<BCEvent> iterable) {
+    rev++;
+    _inner.insertAll(index, iterable);
+  }
+
+  @override
+  bool remove(Object? element) {
+    rev++;
+    return _inner.remove(element);
+  }
+
+  @override
+  BCEvent removeAt(int index) {
+    rev++;
+    return _inner.removeAt(index);
+  }
+
+  @override
+  BCEvent removeLast() {
+    rev++;
+    return _inner.removeLast();
+  }
+
+  @override
+  void removeRange(int start, int end) {
+    rev++;
+    _inner.removeRange(start, end);
+  }
+
+  @override
+  void removeWhere(bool Function(BCEvent) test) {
+    rev++;
+    _inner.removeWhere(test);
+  }
+
+  @override
+  void retainWhere(bool Function(BCEvent) test) {
+    rev++;
+    _inner.retainWhere(test);
+  }
+
+  @override
+  void clear() {
+    rev++;
+    _inner.clear();
+  }
+
+  @override
+  void setRange(int start, int end, Iterable<BCEvent> iterable, [int skipCount = 0]) {
+    rev++;
+    _inner.setRange(start, end, iterable, skipCount);
+  }
+
+  @override
+  void replaceRange(int start, int end, Iterable<BCEvent> newContents) {
+    rev++;
+    _inner.replaceRange(start, end, newContents);
+  }
+
+  @override
+  void fillRange(int start, int end, [BCEvent? fill]) {
+    rev++;
+    _inner.fillRange(start, end, fill);
+  }
+
+  /// The timeline order comes from the core; this list is never reordered in
+  /// Dart.
+  @override
+  void sort([int Function(BCEvent, BCEvent)? compare]) =>
+      throw UnsupportedError('timeline order comes from the core');
+
+  @override
+  void shuffle([Random? random]) {
+    rev++;
+    _inner.shuffle(random);
+  }
 }

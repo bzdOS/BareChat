@@ -504,7 +504,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              l10n.userSettingsCouldNotSwitchAccount(friendlyError(e)),
+              l10n.userSettingsCouldNotSwitchAccount(friendlyError(e, l10n)),
             ),
           ),
         );
@@ -714,7 +714,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e)))),
+          SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e, l10n)))),
         );
       }
       return;
@@ -925,7 +925,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e)))),
+          SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e, l10n)))),
         );
       }
       return false;
@@ -965,7 +965,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                l10n.userSettingsAppLockDisabledButPinError(friendlyError(e)),
+                l10n.userSettingsAppLockDisabledButPinError(friendlyError(e, l10n)),
               ),
             ),
           );
@@ -1882,10 +1882,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     // above, just missed for this second settings screen.
                     ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
-                      child: OutlinedButton.icon(
-                        onPressed: () => context.push('/bc/settings/app'),
-                        icon: const Icon(Icons.tune),
-                        label: Text(l10n.appSettingsTitle),
+                      child: withSemanticsId(
+                        UserSettingsIds.appSettings,
+                        OutlinedButton.icon(
+                          key: UserSettingsKeys.appSettings,
+                          onPressed: () => context.push('/bc/settings/app'),
+                          icon: const Icon(Icons.tune),
+                          label: Text(l10n.appSettingsTitle),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),

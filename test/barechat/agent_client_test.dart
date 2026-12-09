@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'agent_fake_core.dart';
 
 const _key = 'sk-test-fake';
 
@@ -13,7 +14,7 @@ void main() {
   test('request shape and response parsing', () async {
     late http.Request seen;
     final c = AgentClient(
-      MockClient((r) async {
+      fakeCore(MockClient((r) async {
         seen = r;
         return http.Response(
           jsonEncode({
@@ -24,7 +25,7 @@ void main() {
           }),
           200,
         );
-      }),
+      })),
     );
     final out = await c.send(_key, const [
       AgentMessage('user', 'a'),
@@ -50,7 +51,7 @@ void main() {
 
   Future<AgentException> fail(http.Client h) async {
     try {
-      await AgentClient(h).send(_key, const [AgentMessage('user', 'x')]);
+      await AgentClient(fakeCore(h)).send(_key, const [AgentMessage('user', 'x')]);
     } on AgentException catch (e) {
       return e;
     }

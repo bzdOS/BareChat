@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use super::*;
+use crate::outbox::HeldMediaSource;
 
 /// REQ-CHAT-064/065's own recorded gap ("media/voice sends still go through
 /// their own upload+send path, unchanged by this fix"): routes media/voice
@@ -81,6 +82,18 @@ pub extern "C" fn barechat_send_media(
     let thumb_vec: Option<Vec<u8>> = if thumb_len > 0 && !thumb_data.is_null() {
         Some(unsafe { std::slice::from_raw_parts(thumb_data, thumb_len as usize) }.to_vec())
     } else { None };
+    // The core's own copy of what it needs to keep if the send fails before the queue.
+    let hold = MediaHold::first(bc.db_path.as_deref(), bc.store_key.as_ref(), HeldMediaSource {
+        room_id: room.room_id().to_string(),
+        fname: fname.clone(),
+        mime: mime_str.clone(),
+        caption: caption_str.clone(),
+        reply_event_id: reply_id_str.clone(),
+        info_json: info_str.clone(),
+        thumb_mime: thumb_mime_str.clone(),
+        data: data_vec.clone(),
+        thumb: thumb_vec.clone(),
+    });
     let args = match prepare_media_send(
         fname,
         mime_str,
@@ -92,9 +105,13 @@ pub extern "C" fn barechat_send_media(
         thumb_vec,
     ) {
         Ok(a) => a,
-        Err(e) => return err_json(&e),
+        // M8: unusable arguments are kept like any other failure before the queue.
+        Err(e) => return match hold_media_failure(hold.as_ref(), e) {
+            Ok(o) => to_c_string(&media_outcome_json(o)),
+            Err(e) => err_json(&e),
+        },
     };
-    match bc.rt.block_on(run_media_send(bc.account.clone(), room, args, MEDIA_SEND_WAIT, Duration::ZERO)) {
+    match bc.rt.block_on(run_media_send_held(&bc.account, room, args, MEDIA_SEND_WAIT, Duration::ZERO, hold.as_ref())) {
         Ok(o) => to_c_string(&media_outcome_json(o)),
         Err(e) => { set_err(bc, &e); err_json(&e) }
     }
@@ -136,23 +153,38 @@ pub extern "C" fn barechat_send_media_start(
     let room = match room_or_text(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return start_failed_job(bc, &op_name, e),
     };
+    let fname = ffi_core::cstr_arg!(bc, filename).to_owned();
+    let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
+    let caption_str = ffi_core::cstr_arg!(bc, caption).to_owned();
+    let reply_id_str = ffi_core::cstr_arg!(bc, reply_event_id).to_owned();
+    let info_str = ffi_core::cstr_arg!(bc, info_json).to_owned();
+    let thumb_mime_str = ffi_core::cstr_arg!(bc, thumb_mime).to_owned();
+    let hold = MediaHold::first(bc.db_path.as_deref(), bc.store_key.as_ref(), HeldMediaSource {
+        room_id: room.room_id().to_string(),
+        fname: fname.clone(),
+        mime: mime_str.clone(),
+        caption: caption_str.clone(),
+        reply_event_id: reply_id_str.clone(),
+        info_json: info_str.clone(),
+        thumb_mime: thumb_mime_str.clone(),
+        data: data_vec.clone(),
+        thumb: thumb_vec.clone(),
+    });
     let args = match prepare_media_send(
-        ffi_core::cstr_arg!(bc, filename).to_owned(),
-        ffi_core::cstr_arg!(bc, mime_type).to_owned(),
-        ffi_core::cstr_arg!(bc, caption).to_owned(),
-        ffi_core::cstr_arg!(bc, reply_event_id).to_owned(),
-        ffi_core::cstr_arg!(bc, info_json).to_owned(),
-        ffi_core::cstr_arg!(bc, thumb_mime).to_owned(),
-        data_vec,
-        thumb_vec,
+        fname, mime_str, caption_str, reply_id_str, info_str, thumb_mime_str, data_vec, thumb_vec,
     ) {
         Ok(a) => a,
-        Err(e) => return start_failed_job(bc, &op_name, e),
+        // M8: unusable arguments are kept like any other failure before the queue.
+        Err(e) => {
+            return spawn_async_job(bc, &op_name, async move {
+                hold_media_failure(hold.as_ref(), e).map(media_outcome_json)
+            });
+        }
     };
     let (wait, pause) = media_send_limits(&op_name);
     let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
-        run_media_send(account, room, args, wait, pause).await.map(media_outcome_json)
+        run_media_send_held(&account, room, args, wait, pause, hold.as_ref()).await.map(media_outcome_json)
     })
 }
 
@@ -288,7 +320,9 @@ pub(crate) fn prepare_media_send(
     Ok(MediaSendArgs { fname, mime, data: data_vec, config, note, send_token })
 }
 
-/// Bound of the wait for a media send to be confirmed.
+/// Idle bound of the wait for a media send to be confirmed: how long the send
+/// may stand without any progress before it is answered as queued. Not a limit
+/// on the whole send.
 pub(crate) const MEDIA_SEND_WAIT: Duration = Duration::from_secs(20);
 /// Test-only per-op override: (wait ms, setup pause ms), keyed by op name so
 /// concurrent tests do not see each other's values.
@@ -302,13 +336,21 @@ pub(crate) fn media_send_limits(_op: &str) -> (Duration, Duration) {
     (MEDIA_SEND_WAIT, Duration::ZERO)
 }
 
-/// The media wait bound, fixed at job start. Time is passed in, so the rule
-/// "count from the start, not from after setup" is testable without a clock.
+/// The media wait bound: an IDLE bound, not a total one. It starts at job
+/// start (the setup counts as idle time: nothing moves yet), and every sign of
+/// progress of the send ([MediaWaitBudget::touch]) restarts it. A send is given
+/// up as queued only after `idle` passed with no progress, so a large upload
+/// that keeps moving is never cut off by its size alone. Time is passed in, so
+/// the rules are testable without a clock.
 #[derive(Clone, Copy)]
-pub(crate) struct MediaWaitBudget { deadline: tokio::time::Instant }
+pub(crate) struct MediaWaitBudget { idle: Duration, deadline: tokio::time::Instant }
 impl MediaWaitBudget {
-    pub(crate) fn start(now: tokio::time::Instant, wait: Duration) -> Self { Self { deadline: now + wait } }
+    pub(crate) fn start(now: tokio::time::Instant, idle: Duration) -> Self { Self { idle, deadline: now + idle } }
     pub(crate) fn remaining(&self, now: tokio::time::Instant) -> Duration { self.deadline.saturating_duration_since(now) }
+    /// Progress was seen at `now`: the idle period starts over.
+    pub(crate) fn touch(&mut self, now: tokio::time::Instant) { self.deadline = now + self.idle; }
+    /// How long the send has been without progress at `now` (capped at the bound).
+    pub(crate) fn idle_for(&self, now: tokio::time::Instant) -> Duration { self.idle - self.remaining(now) }
 }
 
 /// Starts the wait bound, then runs the setup pause; the bound is fixed before
@@ -322,6 +364,71 @@ pub(crate) async fn media_wait_begin(wait: Duration, setup_pause: Duration) -> M
 /// The durable send-queue upload plus bounded (20 s) wait, as an async fn so
 /// the blocking call can `block_on` it and the `_start` twin can spawn it.
 pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration) -> Result<MediaSendOutcome, String> {
+    run_media_send_held(&state, room, args, wait, setup_pause, None).await
+}
+
+/// What the core keeps of a media send, and where. `first`: the first attempt,
+/// which keeps nothing unless it fails before the queue takes the request;
+/// `existing`: the retry of a send already held (same row, same transaction id).
+pub(crate) struct MediaHold {
+    db: String,
+    key: Option<[u8; 32]>,
+    /// Set for a first attempt: what to store if it fails before the queue.
+    source: Option<HeldMediaSource>,
+    /// Set for a retry: the transaction id of the held row, also the id the queue gets.
+    txn: Option<ruma_common::OwnedTransactionId>,
+}
+
+impl MediaHold {
+    /// None when the account has no store directory (nothing can be kept then).
+    pub(crate) fn first(db: Option<&str>, key: Option<&[u8; 32]>, source: HeldMediaSource) -> Option<Self> {
+        Some(Self { db: db?.to_owned(), key: key.copied(), source: Some(source), txn: None })
+    }
+    pub(crate) fn existing(db: &str, key: Option<&[u8; 32]>, txn: &str) -> Self {
+        Self { db: db.to_owned(), key: key.copied(), source: None, txn: Some(txn.to_owned().into()) }
+    }
+}
+
+/// A media send that failed before the send queue took it: held by the core
+/// under a transaction id (listed pending, retried or discarded by that id),
+/// answered as [MediaSendOutcome::Failed]. For a retry the row already exists
+/// and just stays. Without a hold, or when keeping it fails, the original
+/// error is returned as before.
+pub(crate) fn hold_media_failure(hold: Option<&MediaHold>, e: String) -> Result<MediaSendOutcome, String> {
+    let Some(h) = hold else { return Err(e) };
+    if let Some(txn) = &h.txn { return Ok(MediaSendOutcome::Failed(txn.to_string(), e)); }
+    let Some(src) = &h.source else { return Err(e) };
+    match crate::outbox::held_media_store(&h.db, h.key.as_ref(), src) {
+        Ok(txn) => Ok(MediaSendOutcome::Failed(txn, e)),
+        Err(_) => Err(e),
+    }
+}
+
+/// [run_media_send] with the hold: a failure before the queue takes the
+/// request becomes a held send ([hold_media_failure]); anything from the moment
+/// the queue holds the request on is not held (the queue or the server has
+/// the event). For a retry the row and its bytes are dropped as soon as the
+/// queue holds the request or the send ended.
+pub(crate) async fn run_media_send_held(state: &AccountState, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration, hold: Option<&MediaHold>) -> Result<MediaSendOutcome, String> {
+    let mut queued = false;
+    let res = run_media_send_inner(state, room, args, wait, setup_pause, hold.and_then(|h| h.txn.clone()), &mut queued).await;
+    match res {
+        Err(e) if !queued => hold_media_failure(hold, e),
+        other => {
+            if let Some(h) = hold.filter(|h| h.txn.is_some()) {
+                if let Some(t) = &h.txn { let _ = crate::outbox::outbox_delete(&h.db, t.as_str()); }
+            }
+            other
+        }
+    }
+}
+
+/// The send itself. `retry_txn`: the transaction id the queue must use (a
+/// retry of a held send). `queued` is set once the queue holds the request.
+// The media send's one enqueue (video note raw content; every other media kind goes
+// through the SDK's send_attachment, which takes the same one txn id): see clippy.toml.
+#[allow(clippy::disallowed_methods)]
+async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration, retry_txn: Option<ruma_common::OwnedTransactionId>, queued: &mut bool) -> Result<MediaSendOutcome, String> {
     let MediaSendArgs { fname, mime, data: data_vec, config, note, send_token } = args;
     let room_id = room.room_id().to_string();
     let _inflight = send_token.as_ref().map(|t| InflightGuard::register(t, &room_id));
@@ -335,8 +442,21 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
         // fresh's own doc comment for the regression this fixed).
         // REQ-E2EE-021/024/025: the same guards as the text send, before
         // anything is uploaded or queued; counts inside the 20 s budget.
-        let pre_send = pre_send_guard(&state, &room).await?;
+        //
+        // The guard may wait on the network (device refresh: up to 5 s + 15 s with
+        // the server unreachable) before the queue holds anything, and the pending
+        // list is the queue's echoes. A first attempt therefore takes its queue
+        // transaction id up front and is listed as pending for that id from here
+        // until the queue holds the request under the same id.
+        let preparing = if retry_txn.is_none() {
+            Some(PreparingMedia::register(&room_id, &fname, ruma_common::TransactionId::new()))
+        } else { None };
+        let first_txn = preparing.as_ref().map(|p| p.txn.clone());
+        let retry_txn = retry_txn.or(first_txn);
+        let pre_send = pre_send_guard(state, &room).await?;
         if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
+        // Upload progress is what keeps the idle bound of the wait alive.
+        room.client().send_queue().enable_upload_progress(true);
         let queue = room.send_queue();
         let (_, mut updates) = queue.subscribe().await.map_err(|e| e.to_string())?;
         let mut note_content: Option<serde_json::Value> = None;
@@ -367,25 +487,33 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
             // Cancelled during the uploads: nothing was queued, so nothing is sent.
             if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
             note_content = Some(content);
-            queue.send_raw(raw, "m.room.message".to_string()).await.map_err(|e| e.to_string())?
+            queue.send_raw_with_txn(raw, "m.room.message".to_string(), retry_txn.clone()).await.map_err(|e| e.to_string())?
         } else {
             if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
+            let config = match &retry_txn { Some(t) => config.txn_id(t.clone()), None => config };
             queue
                 .send_attachment(fname, mime, data_vec, config)
                 .await
                 .map_err(|e| e.to_string())?
         };
+        *queued = true;
+        drop(preparing);
 
         // `SendHandle` doesn't expose its own transaction id publicly (same
         // as barechat_send_message's send_raw); `updates` was subscribed
         // BEFORE calling send_attachment above, so its NewLocalEvent can't
         // be missed.
-        let txn_id = loop {
-            match updates.recv().await {
-                Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
-                Ok(_) => continue,
-                Err(_) => return Err("failed to observe the queued send".to_string()),
-            }
+        // A retry names the transaction itself, so it never has to guess which
+        // concurrent send's echo is its own.
+        let txn_id = match retry_txn {
+            Some(t) => t,
+            None => loop {
+                match updates.recv().await {
+                    Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
+                    Ok(_) => continue,
+                    Err(_) => return Err("failed to observe the queued send".to_string()),
+                }
+            },
         };
 
         // Now the queue transaction is known: a cancel that arrived before this
@@ -415,48 +543,93 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
         // matrix-sdk 0.18.0 crate's src/send_queue/upload.rs) and announces
         // it via `ReplacedLocalEvent` BEFORE the final `SentEvent` — captured
         // here so it can be handed back alongside the event id.
-        let mut latest_content: Option<serde_json::Value> = note_content;
-        loop {
-            let remaining = budget.remaining(tokio::time::Instant::now());
-            if remaining.is_zero() {
-                return Ok(MediaSendOutcome::Queued(txn_id.to_string()));
+        match wait_media_outcome(&mut updates, &txn_id, budget, note_content).await {
+            MediaWaitEnd::Sent(event_id, content) => {
+                // REQ-E2EE-025/026: confirmed sent is not enough; the room
+                // key must also have reached someone.
+                post_send_check(&room, &pre_send).await?;
+                Ok(MediaSendOutcome::Sent(event_id, content))
             }
-            match tokio::time::timeout(remaining, updates.recv()).await {
-                Ok(Ok(RoomSendQueueUpdate::ReplacedLocalEvent { transaction_id, new_content }))
-                    if transaction_id == txn_id =>
-                {
-                    let (raw, _event_type) = new_content.raw();
-                    if let Ok(v) = raw.deserialize_as::<serde_json::Value>() {
-                        latest_content = Some(v);
-                    }
-                    continue;
-                }
-                Ok(Ok(RoomSendQueueUpdate::CancelledLocalEvent { transaction_id }))
-                    if transaction_id == txn_id =>
-                {
-                    return Ok(MediaSendOutcome::Cancelled);
-                }
-                Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id }))
-                    if transaction_id == txn_id =>
-                {
-                    // REQ-E2EE-025/026: confirmed sent is not enough; the room
-                    // key must also have reached someone.
-                    post_send_check(&room, &pre_send).await?;
-                    return Ok(MediaSendOutcome::Sent(event_id.to_string(), latest_content));
-                }
-                Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable }))
-                    if transaction_id == txn_id =>
-                {
-                    if is_recoverable {
-                        return Ok(MediaSendOutcome::Queued(txn_id.to_string()));
-                    }
-                    return Err(error.to_string());
-                }
-                Ok(Ok(_)) => continue,
-                Ok(Err(_)) => return Ok(MediaSendOutcome::Queued(txn_id.to_string())),
-                Err(_) => return Ok(MediaSendOutcome::Queued(txn_id.to_string())),
-            }
+            MediaWaitEnd::Cancelled => Ok(MediaSendOutcome::Cancelled),
+            MediaWaitEnd::Failed(e) => Ok(MediaSendOutcome::Failed(txn_id.to_string(), e)),
+            MediaWaitEnd::Queued(idle) => Ok(MediaSendOutcome::Queued(txn_id.to_string(), idle)),
         }
+}
+
+/// How the wait for one media send ended.
+pub(crate) enum MediaWaitEnd {
+    Sent(String, Option<serde_json::Value>),
+    Cancelled,
+    /// Wedged for good (error text).
+    Failed(String),
+    /// Not confirmed: no progress for this long (the idle bound, or less when
+    /// the queue itself said the send is parked on a recoverable error).
+    Queued(Duration),
+}
+
+/// The one wait for the outcome of a queued media send, used by the app and the
+/// console alike: until the send is confirmed, cancelled or wedged, as long as
+/// it makes progress. The idle bound restarts on every sign of progress of THIS
+/// send (upload bytes moved, upload finished, local echo replaced, a retry
+/// begun), so only a send that stands still for the whole bound is answered
+/// as queued. Other sends' updates are not progress.
+pub(crate) async fn wait_media_outcome(
+    updates: &mut tokio::sync::broadcast::Receiver<RoomSendQueueUpdate>,
+    txn_id: &ruma_common::OwnedTransactionId,
+    mut budget: MediaWaitBudget,
+    mut latest_content: Option<serde_json::Value>,
+) -> MediaWaitEnd {
+    use tokio::sync::broadcast::error::RecvError;
+    let mut last_progress: Option<(usize, usize)> = None;
+    loop {
+        let now = tokio::time::Instant::now();
+        let remaining = budget.remaining(now);
+        if remaining.is_zero() { return MediaWaitEnd::Queued(budget.idle_for(now)); }
+        match tokio::time::timeout(remaining, updates.recv()).await {
+            Ok(Ok(RoomSendQueueUpdate::ReplacedLocalEvent { transaction_id, new_content }))
+                if &transaction_id == txn_id =>
+            {
+                let (raw, _event_type) = new_content.raw();
+                if let Ok(v) = raw.deserialize_as::<serde_json::Value>() {
+                    latest_content = Some(v);
+                }
+                budget.touch(tokio::time::Instant::now());
+            }
+            Ok(Ok(RoomSendQueueUpdate::MediaUpload { related_to, file, progress, .. }))
+                if &related_to == txn_id =>
+            {
+                let p = (progress.current, progress.total);
+                if file.is_some() || last_progress != Some(p) {
+                    last_progress = Some(p);
+                    budget.touch(tokio::time::Instant::now());
+                }
+            }
+            Ok(Ok(RoomSendQueueUpdate::RetryEvent { transaction_id })) if &transaction_id == txn_id => {
+                budget.touch(tokio::time::Instant::now());
+            }
+            Ok(Ok(RoomSendQueueUpdate::CancelledLocalEvent { transaction_id })) if &transaction_id == txn_id => {
+                return MediaWaitEnd::Cancelled;
+            }
+            Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id })) if &transaction_id == txn_id => {
+                return MediaWaitEnd::Sent(event_id.to_string(), latest_content);
+            }
+            Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable }))
+                if &transaction_id == txn_id =>
+            {
+                if is_recoverable {
+                    // The queue parked the send itself: nothing more will move.
+                    return MediaWaitEnd::Queued(budget.idle_for(tokio::time::Instant::now()));
+                }
+                // Wedged, but still in the queue under this transaction.
+                return MediaWaitEnd::Failed(error.to_string());
+            }
+            Ok(Ok(_)) => {}
+            // Missed updates: the send may have moved; the idle bound still ends the wait.
+            Ok(Err(RecvError::Lagged(_))) => budget.touch(tokio::time::Instant::now()),
+            Ok(Err(RecvError::Closed)) => return MediaWaitEnd::Queued(budget.idle_for(tokio::time::Instant::now())),
+            Err(_) => return MediaWaitEnd::Queued(budget.idle_for(tokio::time::Instant::now())),
+        }
+    }
 }
 
 pub(crate) fn media_outcome_json(o: MediaSendOutcome) -> String {
@@ -468,8 +641,9 @@ pub(crate) fn media_outcome_json(o: MediaSendOutcome) -> String {
             }
             obj.to_string()
         }
+        MediaSendOutcome::Failed(txn_id, e) => serde_json::json!({"failed": true, "local_id": txn_id, "reason": e}).to_string(),
         MediaSendOutcome::Cancelled => serde_json::json!({"cancelled": true}).to_string(),
-        MediaSendOutcome::Queued(txn_id) => serde_json::json!({
+        MediaSendOutcome::Queued(txn_id, _) => serde_json::json!({
             "queued": true,
             "local_id": txn_id,
         }).to_string(),
@@ -489,7 +663,11 @@ pub(crate) enum MediaSendOutcome {
     Sent(String, Option<serde_json::Value>),
     /// Durably persisted to matrix-sdk's send-queue store, but not (yet)
     /// confirmed sent — same meaning as `SendOutcome::Queued`.
-    Queued(String),
+    Queued(String, Duration),
+    /// The send failed for good but its request stays in the send queue as a
+    /// wedged one (transaction id, error text): listed by
+    /// `barechat_get_pending_sends`, resent by `barechat_retry_pending_send`.
+    Failed(String, String),
     /// The caller cancelled the send (`barechat_cancel_send`) before it went
     /// out: the queue request is gone and nothing reached the room.
     Cancelled,
@@ -505,6 +683,32 @@ pub(crate) enum MediaSendOutcome {
 static INFLIGHT_SENDS: std::sync::Mutex<Vec<InflightSend>> = std::sync::Mutex::new(Vec::new());
 
 struct InflightSend { token: String, room_id: String, txn: Option<String>, cancelled: bool }
+
+/// A first media send that has not reached the queue yet (the send guard is
+/// still running). Listed by `pending_sends_json` under the transaction id the
+/// queue is given later, so the bubble exists from the moment the user sends.
+static PREPARING_MEDIA: std::sync::Mutex<Vec<(String, String, String, u64)>> = std::sync::Mutex::new(Vec::new());
+
+pub(crate) struct PreparingMedia { pub(crate) txn: ruma_common::OwnedTransactionId }
+
+impl PreparingMedia {
+    fn register(room_id: &str, fname: &str, txn: ruma_common::OwnedTransactionId) -> Self {
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        PREPARING_MEDIA.lock().unwrap().push((room_id.to_owned(), txn.to_string(), fname.to_owned(), ms));
+        Self { txn }
+    }
+}
+
+impl Drop for PreparingMedia {
+    fn drop(&mut self) {
+        PREPARING_MEDIA.lock().unwrap().retain(|e| e.1 != self.txn.as_str());
+    }
+}
+
+/// (transaction id, file name, created ms) of `room_id`'s media sends still before the queue.
+pub(crate) fn preparing_media(room_id: &str) -> Vec<(String, String, u64)> {
+    PREPARING_MEDIA.lock().unwrap().iter().filter(|e| e.0 == room_id).map(|e| (e.1.clone(), e.2.clone(), e.3)).collect()
+}
 
 /// Registration of one running send; removes it when the send ends, however it ends.
 pub(crate) struct InflightGuard(String);
@@ -578,7 +782,7 @@ pub(crate) async fn cancel_send(
     use crate::outbox::AbortOutcome;
     Ok(match crate::outbox::abort_pending_send_and_forget(client, db_path, room_id, &txn).await? {
         AbortOutcome::Aborted => CancelOutcome { cancelled: true, reason: "aborted" },
-        AbortOutcome::AlreadySent => CancelOutcome { cancelled: false, reason: "already_sent" },
+        AbortOutcome::AlreadySent | AbortOutcome::InFlight => CancelOutcome { cancelled: false, reason: "already_sent" },
         AbortOutcome::NotFound => CancelOutcome { cancelled: false, reason: "not_found" },
     })
 }

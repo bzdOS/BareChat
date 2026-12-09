@@ -5,9 +5,10 @@
 // purpose: One attachment whose upload the server refuses (413 M_TOO_LARGE)
 //   is one bubble, the failed one with retry, not that bubble plus a second
 //   "waiting to send" copy.
-// intent: The core leaves the refused request in the SDK send queue; the next
-//   reconcile listed it and added a `queued-<txn>` bubble next to the failed
-//   `temp-` bubble of the same file.
+// intent: The core leaves the refused request in the SDK send queue and
+//   reports the failure with its txn; the bubble becomes `queued-<txn>` so the
+//   next reconcile finds the same bubble instead of adding a second one (the
+//   old body-matching guess in Dart is gone).
 // END_FAILED_MEDIA_SEND_SINGLE_BUBBLE_TEST
 import 'dart:async';
 import 'dart:typed_data';
@@ -56,7 +57,9 @@ class _Backend implements MatrixBackend {
     String? sendToken,
   }) async {
     await gate!.future;
-    throw Exception('413 M_TOO_LARGE');
+    // The core holds the refused request in its queue and says so: the
+    // failure carries the queue's transaction id.
+    throw const MessageFailedException('txn-big', '413 M_TOO_LARGE');
   }
   @override
   Future<BCSyncResult?> syncPoll() async {
@@ -149,7 +152,8 @@ void main() {
     final mine = ctrl.events.where((e) => e.body == 'big.bin').toList();
     expect(mine, hasLength(1), reason: 'one file, one bubble');
     expect(mine.single.status, BCEventStatus.error);
-    expect(mine.single.id, startsWith('temp-'));
+    expect(mine.single.id, 'queued-txn-big',
+        reason: 'the failed bubble is the core\'s queue entry, by its txn');
     ctrl.dispose();
   });
 

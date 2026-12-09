@@ -53,6 +53,10 @@
 #     `FAIL guest_retention: <path> left`; exit 0/1; or, when every leftover is
 #     a sharing violation locked for at most MAX_LOCK_TICKS consecutive runs,
 #     `SKIPPED guest_retention: <path> locked (<reason>) tick=<n>; ...`, exit 2
+#   apply, a delete refused as "used by another process": once per run
+#     G.reclaim_stale_handles() (agent handles leaked by a dead host process),
+#     `RECLAIM guest_retention: closed N stale agent handles`, and one retry
+#     of those paths; what is still locked ends as before
 # sideEffects:
 #   - with --apply: removes the listed directories and files in the guest,
 #     including old hash directories under E:\bc-gb\.dart_tool\flutter_build
@@ -566,6 +570,55 @@ def is_sharing_violation(why):
     return any(m in w for m in SHARING_MARKERS)
 
 
+_INPUT_OWNER = re.compile(r"^input(\d+)(?:-\d+)?(?:\.ps1)?$")
+
+
+def input_owner_pid(path):
+    """Host pid N of a direct child input<N>[-<seq>][.ps1] of a guest tmp
+    root (the scratch of a guest_input.py run), else None."""
+    p = _norm(path)
+    for root in (TEMP_ROOT, TEMP_ROOT_E):
+        r = _norm(root) + "\\"
+        if p.startswith(r) and "\\" not in p[len(r):]:
+            m = _INPUT_OWNER.match(p[len(r):])
+            if m:
+                return int(m.group(1))
+    return None
+
+
+def owner_gone(pid):
+    """True only when the host process is certainly not running."""
+    if pid is None or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except (PermissionError, OverflowError, OSError):
+        return False
+    return False
+
+
+def _list_guest_procs():
+    import guest_input   # reuse: process list and exact-path holder match
+    return guest_input._list_procs()
+
+
+def stop_dead_owner_holders(path, pid):
+    """Stop the guest powershell processes whose command line names exactly
+    `path` (guest_input.own_holders). -> [(holder pid, name)]."""
+    import guest_input
+    holders = guest_input.own_holders(_list_guest_procs(), [path])
+    if holders:
+        ids = ",".join(str(h) for h, _ in holders)
+        run_ps(f"Stop-Process -Id {ids} -Force -ErrorAction "
+               "SilentlyContinue\n'CHECKED'\n", timeout=90)
+        for h, name in holders:
+            print(f"STOPPED {NAME}: {path} holder={name}:{h} "
+                  f"owner={pid} gone")
+    return holders
+
+
 def load_ticks(path):
     if not path:
         return {}
@@ -674,6 +727,51 @@ def main(argv=None):
                     parts = l.rstrip("\r\n").split("|", 2)
                     left[parts[1]] = parts[2] if len(parts) > 2 else ""
         lefts = [(p, left.get(p, "")) for p, _ in todo if p not in gone]
+        stale = [p for p, why in lefts if is_sharing_violation(why)]
+        if stale:   # one reclaim, one retry, then the failure stands
+            try:
+                closed = G.reclaim_stale_handles()
+            except G.GuestError:
+                closed = []
+            if closed:
+                print(f"RECLAIM {NAME}: closed {len(closed)} stale agent "
+                      f"handles")
+                for p in stale:
+                    check_deletable(p, keep)
+                paths = ", ".join(G.ps_quote(p) for p in stale)
+                rc, text = run_ps(DELETE_SCRIPT.replace("@PATHS@", paths),
+                                  timeout=1800)
+                for l in text.splitlines():
+                    if l.startswith("GONE|"):
+                        gone.add(l[5:].strip())
+                    elif l.startswith("LEFT|"):
+                        parts = l.rstrip("\r\n").split("|", 2)
+                        left[parts[1]] = parts[2] if len(parts) > 2 else ""
+                lefts = [(p, left.get(p, "")) for p, _ in todo
+                         if p not in gone]
+        again = []
+        for p, why in lefts:
+            n = input_owner_pid(p)
+            if is_sharing_violation(why) and owner_gone(n):
+                try:
+                    stopped = stop_dead_owner_holders(p, n)
+                except G.GuestError:
+                    stopped = []
+                if stopped:
+                    again.append(p)
+        if again:
+            for p in again:
+                check_deletable(p, keep)
+            paths = ", ".join(G.ps_quote(p) for p in again)
+            rc, text = run_ps(DELETE_SCRIPT.replace("@PATHS@", paths),
+                              timeout=1800)
+            for l in text.splitlines():
+                if l.startswith("GONE|"):
+                    gone.add(l[5:].strip())
+                elif l.startswith("LEFT|"):
+                    parts = l.rstrip("\r\n").split("|", 2)
+                    left[parts[1]] = parts[2] if len(parts) > 2 else ""
+            lefts = [(p, left.get(p, "")) for p, _ in todo if p not in gone]
         hard, skipped, ticks = classify_left(lefts, load_ticks(args.state))
         save_ticks(args.state, ticks)
         t_rem, t_freed, t_locked, t_skip = (

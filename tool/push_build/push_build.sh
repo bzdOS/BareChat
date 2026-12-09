@@ -234,6 +234,31 @@ already_done() {
     END {if (sd >= mx) f = 1; exit f?0:1}' mx="${PB_STAND_RERUN_MAX:-3}" "$JOURNAL"
 }
 
+# SUPERSEDE: a run of an old master commit gives up before a long step (device lock, linux node, guest) when
+# master has moved on, so the dispatcher starts the newest commit. superseded <sha>: rc 0 and the tip on stdout
+# when the canon master tip differs from sha, descends from it, and fewer than PB_SUPERSEDE_MAX (3) runs in a row
+# were given up ($STATE/superseded-streak, reset when a run reaches its verdict). PB_SUPERSEDE=0 turns it off.
+superseded() { # sha
+  [ "${PB_SUPERSEDE:-1}" != 0 ] || return 1
+  local sha="$1" tip n max="${PB_SUPERSEDE_MAX:-3}"
+  tip="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || return 1
+  [ -n "$tip" ] && [ -n "$sha" ] && [ "$tip" != "$sha" ] || return 1
+  git -C "$CANON" merge-base --is-ancestor "$sha" "$tip" 2>/dev/null || return 1
+  n="$(cat "$STATE/superseded-streak" 2>/dev/null)"; case "$n" in ''|*[!0-9]*) n=0 ;; esac
+  case "$max" in ''|*[!0-9]*) max=3 ;; esac
+  [ "$n" -lt "$max" ] || return 1
+  printf '%s' "$tip"
+}
+# supersede_stage <platform> [logfile]: at a check point of a stage. rc 0 = give up: the stage line goes to the
+# log (stdout when none), $RUN_DIR/superseded gets the tip, and the caller returns 76.
+supersede_stage() {
+  local tip
+  tip="$(superseded "$RUN_SHA")" || return 1
+  if [ -n "${2:-}" ]; then echo "STAGE $1 SUPERSEDED by ${tip:0:12}" >> "$2"; else echo "STAGE $1 SUPERSEDED by ${tip:0:12}"; fi
+  printf '%s\n' "$tip" > "$RUN_DIR/superseded"
+  return 0
+}
+
 # Number of FAIL rows of (sha $1, branch $2) for the current platform set whose note says the stand was down.
 stand_down_rows() {
   [ -f "$JOURNAL" ] || { echo 0; return 0; }
@@ -890,23 +915,28 @@ step_delays() { # dir
 }
 
 # START_SCHEMA_CHECKS
-# purpose: Run the schema checkers of the tree under test, one summary line each;
-#   generated-constant drift or invalid markup XML fails the build.
+# purpose: Run the schema checkers and the two lint guards of the tree under test, one
+#   summary line each; generated-constant drift, invalid markup XML, a selectors lint
+#   finding or a logic-in-UI lint finding fails the build.
 # intent: A hand edit or a stale generated file stops a build before the heavy
-#   steps instead of surfacing later.
+#   steps instead of surfacing later; the selectors lint (lint-selectors) and the
+#   logic-in-UI lint (lint-ui-logic) stand in this early gate.
 # context: Runs inside phase_build after prepare_tree, in the build tree. A tree
 #   without a checker (a branch older than the schema commits) is skipped, not
-#   failed; a checker's own last line is the summary.
+#   failed; a checker's own last line is the summary. Any non-zero rc is FAIL (rc 89,
+#   the verdict step is the first FAIL stage name, e.g. lint-selectors), including
+#   check_ui_logic.py rc 2 (the lint could not run), which is never a skip.
 # END_SCHEMA_CHECKS
 schema_checks() {
-  local sc script line rc
-  for sc in gen xsd; do
-    script="scripts/check_schema_$sc.py"
-    if [ ! -f "$script" ]; then echo "STAGE schema-$sc SKIP: $script is not in this tree"; continue; fi
+  local entry stage script line rc
+  for entry in schema-gen:scripts/check_schema_gen.py schema-xsd:scripts/check_schema_xsd.py \
+               lint-selectors:tool/check_selectors.py lint-ui-logic:scripts/check_ui_logic.py; do
+    stage="${entry%%:*}"; script="${entry#*:}"
+    if [ ! -f "$script" ]; then echo "STAGE $stage SKIP: $script is not in this tree"; continue; fi
     line="$(python3 "$script" 2>&1)"; rc=$?
     line="$(printf '%s\n' "$line" | tail -1)"
-    if [ "$rc" = 0 ]; then echo "STAGE schema-$sc OK: ${line:--}"
-    else echo "STAGE schema-$sc FAIL: ${line:--}"; return 89; fi
+    if [ "$rc" = 0 ]; then echo "STAGE $stage OK: ${line:--}"
+    else echo "STAGE $stage FAIL: ${line:--}"; return 89; fi
   done
   return 0
 }
@@ -1032,9 +1062,11 @@ phase_build() {
 phase_scenario() {
   local dir="$1" rc
   SCN_DEVICE_LOCK="$DEVICE_LOCK"
+  supersede_stage android && return 76
   if [ -n "$DEVICE_LOCK" ]; then
     if lane_acquire android-device "$DEVICE_LOCK" "$LOCK_WAIT" "push_build scenario ${dir##*/}"; then
       echo "STAGE scenario waited ${LANE_WAITED}s for android-device"; say "LANE android-device: waited ${LANE_WAITED}s ${dir##*/}"
+      if supersede_stage android; then lane_release android-device; return 76; fi
       SCN_DEVICE_LOCK="$dir/scenario-device.lock"
     else
       echo "STAGE scenario FAIL: device busy: lock $DEVICE_LOCK still held after ${LOCK_WAIT}s"; return 75
@@ -1053,12 +1085,15 @@ phase_scenario_body() {
   if [ -z "${PB_STAND_ACCOUNTS_FILE:-}" ] && [ -z "${STAND_ACCOUNTS_FILE:-}" ]; then
     : > "$acc"; chmod 600 "$acc"
   fi
+  # the Android peer runs the console built from this run's own native/ tree (cached by tree key);
+  # a failed build leaves PB_CONSOLE_BIN, as for Linux and the headless gate
+  console_for_sha "$dir"
   case "$HOMESERVER" in http://127.0.0.1:*|http://localhost:*)
     port="${HOMESERVER##*:}"; port="${port%%/*}"
     adb -s "$DEVICE" reverse "tcp:$port" "tcp:$port" >/dev/null 2>&1 || true;;
   esac
   ( cd "$WT" && ANDROID_SERIAL="$DEVICE" STAND_HOMESERVER="$HOMESERVER" STAND_ACCOUNTS_FILE="$acc" \
-      BC_CONSOLE_BIN="$CONSOLE_BIN" SCENARIO_OUT_DIR="$dir/scn" SCENARIO_MODE=release \
+      BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-$CONSOLE_BIN}" SCENARIO_OUT_DIR="$dir/scn" SCENARIO_MODE=release \
       SCENARIO_DEVICE_LOCK="$SCN_DEVICE_LOCK" SCENARIO_LOCK_WAIT="$LOCK_WAIT" \
       APK_PATH="$dir/app-x86_64-release.apk" \
       APK_SHA256="$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)" \
@@ -1335,6 +1370,25 @@ linux_step() { # sha branch dir task
     grc=$?
     [ "$grc" != 0 ] || { printf '%s\n' "$sha" > "$STATE/built.linux"; printf '%s\n' "$SLOT_NUM" > "$STATE/built.linux.slot"; }
   fi
+  # The Windows scenario's side B joins as this same sha's Linux bundle. It reads
+  # this run's own hardlink copy, published here the moment the bundle exists: the
+  # slot tree's build/ appears only after this lane's build (an overlay slot
+  # inherits no build/ at all), and the next run of the slot overwrites the tree
+  # mid-scenario. Hardlinks duplicate nothing; PB_LINUX_BUNDLE callers pass their
+  # own path to the Windows step directly and need no copy.
+  if [ "$grc" = 0 ] && [ -z "${PB_LINUX_BUNDLE:-}" ]; then
+    rm -rf "$dir/linux-bundle"
+    # A failed hardlink copy (fs.protected_hardlinks on files of another user)
+    # leaves a half-made destination; the fallback starts from nothing and copies
+    # the directory's CONTENTS, so the layout is linux-bundle/barechat either way.
+    if ! cp -al "$WT/build/linux/x64/release/bundle" "$dir/linux-bundle" 2>/dev/null; then
+      rm -rf "$dir/linux-bundle"
+      if ! { mkdir -p "$dir/linux-bundle" && cp -a "$WT/build/linux/x64/release/bundle/." "$dir/linux-bundle/"; }; then
+        rm -rf "$dir/linux-bundle"
+        say "linux: side-B bundle copy failed; the Windows scenario falls back to the slot tree"
+      fi
+    fi
+  fi
 # ── ПИН ПРОВАЛИВШЕГОСЯ ПРОГОНА (24.11) ───────────────────────────────
 # Вердикт ссылался на table=/var/tmp/wl-runs/scn-…/steps.tsv, а ротация
 # (SPARE_KEEP_RUNS=5) уже снесла каталог: причину FAIL негде прочитать.
@@ -1360,8 +1414,10 @@ pb_pin_run() {  # $1 = имя прогона scn-…
   # the console of this sha is built before the lane, so a rebuild never holds the spare node
   [ "$grc" != 0 ] || console_for_sha "$ld"
   if [ "$grc" = 0 ]; then
+    supersede_stage linux "$ld/lane.log" && return 76
     lane_acquire linux-node "$STATE/linux-node.lock" "" && say "LANE linux-node: waited ${LANE_WAITED}s ${sha:0:12}"
     echo "STAGE linux waited ${LANE_WAITED}s for linux-node" > "$ld/lane.log"
+    if supersede_stage linux "$ld/lane.log"; then lane_release linux-node; return 76; fi
   fi
   if [ "$grc" = 2 ] || [ "$grc" = 4 ]; then step=guard
   elif [ "$grc" != 0 ]; then step=build
@@ -1413,6 +1469,16 @@ pb_pin_run() {  # $1 = имя прогона scn-…
     fi
   fi
   # END_STAND_PROBE_LINUX
+  # A guard refusal or a failed build exits before the scenario, so no GATE line
+  # exists and the bare stub hid why the step never ran; the reason sits in the
+  # build log. Quote it the way the Windows step already quotes its log.
+  if [ -z "$gate" ]; then
+    case "$step" in
+      guard) gate="$(grep -E 'guarded_build: (REFUSED|RED)' "$ld/build.log" 2>/dev/null | tail -1)" ;;
+      build) gate="$(tail -1 "$ld/build.log" 2>/dev/null)" ;;
+    esac
+    [ -z "$gate" ] || gate="$(printf '%s' "$gate" | tr -d '\n\t' | cutc 160)"
+  fi
   printf 'LINUX %s step=%s %s%s%s%s\n' "$v" "${step:--}" "${gate:-no GATE line}" "${probe:+ $probe}" "${evidence:+ evidence=$evidence}" "$reused" > "$dir/linux.line"
   # FAIL or STAND-SLOW with a known run: pin it so rotation does not eat the evidence
   case "$v" in FAIL|STAND-SLOW) pb_pin_run "$scn" || : ;; esac
@@ -1455,11 +1521,31 @@ win_ping() {
 }
 windows_step() { # sha branch dir task
   local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok last="" v=OK rc=0 reused=""
+  local bsrc bw=0
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
+  # side B joins as this sha's Linux bundle: this run's own copy when the Linux
+  # lane has published it ($dir/linux-bundle), else the slot-tree path as before.
+  # The bounded wait sits before the windows-guest lane is taken, so a Linux
+  # build still running delays only this stage, never the guest. No bundle after
+  # the cap: the scenario runs as it always did and b_join names what it finds.
+  bsrc="$dir/linux-bundle"
+  if [ ! -d "$bsrc" ] && [ -z "${PB_LINUX_BUNDLE:-}" ] && [ "${PB_LINUX:-0}" = 1 ]; then
+    while [ ! -d "$bsrc" ] && [ ! -f "$dir/linux.line" ] \
+          && [ "$bw" -lt "${PB_WIN_BUNDLE_WAIT:-2400}" ]; do
+      sleep "${PB_WIN_BUNDLE_POLL:-15}"; bw=$((bw + ${PB_WIN_BUNDLE_POLL:-15}))
+    done
+    [ -d "$bsrc" ] || say "windows: no side-B bundle after ${bw}s; scenario keeps the slot-tree path"
+  fi
+  [ -d "$bsrc" ] || bsrc="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}"
   mkdir -p "$wd"
+  # the peer console of this sha, as the Android and Linux lanes get it (cached by native/ tree key; the
+  # scenario below hands it to stand_scenario.py as BC_CONSOLE_BIN). Built before the lane so a rebuild never holds the guest.
+  console_for_sha "$wd"
   # the single guest: one Windows stage at a time over all runs. Waiting is not part of any timeout below.
+  supersede_stage windows "$wd/lane.log" && return 76
   lane_acquire windows-guest "$STATE/windows-guest.lock" ""
   echo "STAGE windows waited ${LANE_WAITED}s for windows-guest" > "$wd/lane.log"; say "LANE windows-guest: waited ${LANE_WAITED}s ${sha:0:12}"
+  if supersede_stage windows "$wd/lane.log"; then lane_release windows-guest; return 76; fi
   # the guest build of an earlier run may have replaced the one this run planned to reuse: decide again now
   REUSE_windows="$(reuse_sha windows "$sha" "$dir")"
   if [ -z "${STAND_ACCOUNTS_FILE:-}" ]; then
@@ -1493,7 +1579,7 @@ windows_step() { # sha branch dir task
   if [ -z "$step" ]; then
     # the scenario on the release just built, as Android's phase_scenario does: one SCENARIO line decides
     ( cd "$WT" && STAND_HOMESERVER="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" STAND_ACCOUNTS_FILE="$STAND_ACCOUNTS_FILE" STAND_OUT="$wd/scn" \
-        STAND_LINUX_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-E:\bc-gb\build\windows\x64\runner\Release}" \
+        STAND_LINUX_BUNDLE="$bsrc" BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-$CONSOLE_BIN}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-E:\bc-gb\build\windows\x64\runner\Release}" \
         timeout 2400 ${PB_WIN_SCENARIO_CMD:-python3 tool/windows/stand_scenario.py} ) > "$wd/scenario.log" 2>&1; rc=$?
     sline="$(grep -E '^SCENARIO:' "$wd/scenario.log" | tail -1)"
     case "$sline" in
@@ -1662,7 +1748,8 @@ process() { # sha branch
   # once, the two desktop stages as soon as it has the cores in the store ($run/cores.done), or
   # when it ends without them. Each stage keeps its own log and verdict line; the run waits for
   # all three and one failing stage never stops the others.
-  local ppid lpid wpid rp
+  local ppid lpid wpid rp p
+  RUN_SHA="$sha"; RUN_DIR="$run"
   for rp in android linux windows; do   # tool/-only change since a platform's last build: reuse it
     printf -v "REUSE_$rp" '%s' "$(reuse_sha "$rp" "$sha" "$dir")"
   done
@@ -1671,9 +1758,30 @@ process() { # sha branch
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
   trap 'kill "$ppid" $lpid $wpid $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
-  while [ ! -e "$run/cores.done" ] && kill -0 "$ppid" 2>/dev/null; do sleep "${PB_POLL:-1}" 9>&-; done
-  linux_step "$sha" "$br" "$run" "$task" "$dir" & lpid=$!
-  windows_step "$sha" "$br" "$run" "$task" "$dir" & wpid=$!
+  while [ ! -e "$run/cores.done" ] && [ ! -e "$run/superseded" ] && kill -0 "$ppid" 2>/dev/null; do sleep "${PB_POLL:-1}" 9>&-; done
+  if [ ! -e "$run/superseded" ]; then
+    linux_step "$sha" "$br" "$run" "$task" "$dir" & lpid=$!
+    windows_step "$sha" "$br" "$run" "$task" "$dir" & wpid=$!
+    # wait for the stages, but notice a superseded mark of any of them at once and stop the others
+    while [ ! -e "$run/superseded" ]; do
+      p=""; for rp in "$ppid" $lpid $wpid; do kill -0 "$rp" 2>/dev/null && p=1; done
+      [ -n "$p" ] || break
+      sleep "${PB_SUPERSEDE_POLL:-0.2}" 9>&-   # short: this loop sits on the run's normal end path and must not add whole seconds
+    done
+  fi
+  if [ -e "$run/superseded" ]; then
+    local stip; stip="$(head -1 "$run/superseded" 2>/dev/null)"
+    for p in "$ppid" $lpid $wpid; do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
+    wait "$ppid" 2>/dev/null; [ -z "$lpid" ] || wait "$lpid" 2>/dev/null; [ -z "$wpid" ] || wait "$wpid" 2>/dev/null
+    rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}
+    trap - TERM INT HUP
+    stand_watch_stop
+    say "SUPERSEDED $br ${sha:0:12} -> ${stip:0:12}: master moved before a long step, the run starts again from the tip"
+    echo $(( $(cat "$STATE/superseded-streak" 2>/dev/null || echo 0) + 1 )) > "$STATE/superseded-streak"
+    record "$sha" "$br" SUPERSEDED "$((SECONDS - t0))" "$task" "superseded by ${stip:0:12}"
+    rm -rf "$run"
+    return 0
+  fi
   wait "$ppid"; rc=$?
   wait "$lpid"; wait "$wpid"
   rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}   # the stages are done with the cores
@@ -1702,6 +1810,7 @@ process() { # sha branch
   # an Android-only failure keeps the plain step name in the journal (as before); others are platform:step
   local jst="$fst"; [ "$fst" != "android:${st:--}" ] || jst="$st"
   record "$sha" "$br" "$fv" "$((SECONDS - t0))" "$task" "$jnote" "${jst:--}" "$dl"
+  echo 0 > "$STATE/superseded-streak"
   pb_keep_failed_run "$fv" "$sha" "$dir" "$(bdir_of "$br")"
   say "$fv $br ${sha:0:12} rc=$rc"
   printf 'NOTE: #%s push_build %s %s: %s (rc=%s, %ss).%s Log: %s (stages: %s)\n' "$task" "$br" "${sha:0:12}" "$fv" "$rc" "$((SECONDS - t0))" "$fnote" "$logd/run.log" "$(grep -E '^STAGE' "$dir/run.log" | tr '\n' ';' | cutc 400)" | hub_say

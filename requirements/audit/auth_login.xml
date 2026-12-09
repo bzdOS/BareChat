@@ -589,9 +589,13 @@
       (tokio::time::timeout) so a hung server can't freeze the step indefinitely.
       lib/barechat/ui/login.dart:272-290 (_verifyHomeserver) calls it from `_submit`
       (line 602-656: `if (!await _verifyHomeserver(hs)) return;` before ever touching
-      credentials) with `Future.wait` against a 400ms floor delay so the step stays visible even
-      against an instant local server — directly satisfying the map's "not instantaneous to the
-      point of appearing skipped, nor slow enough to appear frozen". The UI
+      credentials). The core call now takes the raw field text and owns the decisions: it builds
+      the https-then-http candidates for a scheme-less host:port (account_flows.rs
+      resolve_homeserver_input), bounds each try at 30s and returns the last candidate's typed
+      error; the form awaits it once and has no floor delay (the former 400ms Future.wait padding
+      is removed: visibility is the spinner while pending plus the Verified line, not a timer).
+      Rust tests homeserver_input_tests cover the https-to-http fallback on a mock homeserver, the
+      last error kind, the bound and the full-URL case. The UI
       (login.dart:964-996) shows a "Verifying server…" spinner while pending and, on success, a
       "Verified: &lt;resolved homeserver&gt;" line so the user can see discovery actually ran and
       against what it resolved. Live e2e coverage: tool/e2e_server_check.dart's "Homeserver

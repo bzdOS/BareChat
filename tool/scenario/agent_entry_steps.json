@@ -1,0 +1,5 @@
+{
+ "comment": "Single source of the ids the three stand harnesses tap to open the agent's chat from the chat list (Linux tool/linux/wl_scenario.sh agent_open_chat, Windows tool/windows/stand_agent.py open_chat/agent_row, Android tool/android_scenario/agent_steps.py open_chat/agent_entry). The same strings as AgentListEntryIds in lib/barechat/ui/generated/keys.g.dart. The row is NEVER found by its title: the 'add an API key' row has the same title (agentName) and opens the key page, and in the gap after a cold start it was what a label tap hit (autobuild red agent_two_chats, 09.12). conversation: the row of an existing conversation; new_chat: the single entry row shown while there is no conversation yet. A harness taps conversation first, else new_chat. Test: tool/scenario/test_agent_entry_steps_shared.py.",
+ "conversation": "agent-list-entry.agent-list-chat",
+ "new_chat": "agent-list-entry.agent-list-entry"
+}

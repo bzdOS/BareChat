@@ -147,7 +147,10 @@ pub(crate) async fn join_with_via(state: &AccountState, client: &Client, target:
         .filter_map(|v| ruma::ServerName::parse(v.as_str()).ok())
         .collect();
     client.join_room_by_id_or_alias(&alias, &servers).await
-        .inspect(|room| note_room_entered(state, room.room_id().as_str()))
+        .inspect(|room| {
+            note_room_entered(state, room.room_id().as_str());
+            state.chat_list_mark_joined(room.room_id().as_str());
+        })
         .map_err(|e| e.to_string())
 }
 

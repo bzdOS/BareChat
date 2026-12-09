@@ -17,9 +17,11 @@ import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
+import 'package:barechat/barechat/backend/room_core_order.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
+import 'package:barechat/barechat/domain/sync_core_state.dart';
 import 'package:barechat/barechat/domain/auth_usecase.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -184,14 +186,14 @@ class BareChatBackend extends ChangeNotifier {
 
   /// REQ-AUTH-013 (hard logout, no requirement of its own): the server ended the session for good. Stable across
   /// [init] (which replaces [_sync]): each new SyncUseCase is forwarded here.
-  Stream<void> get onSessionEnded => _sessionEndedController.stream;
-  final _sessionEndedController = StreamController<void>.broadcast();
-  StreamSubscription<void>? _sessionEndedSub;
+  Stream<BCSessionEnd> get onSessionEnded => _sessionEndedController.stream;
+  final _sessionEndedController = StreamController<BCSessionEnd>.broadcast();
+  StreamSubscription<BCSessionEnd>? _sessionEndedSub;
   void _forwardSessionEnded() {
     _sessionEndedSub?.cancel();
-    _sessionEndedSub = _sync.onSessionEnded.listen((_) {
+    _sessionEndedSub = _sync.onSessionEnded.listen((end) {
       restoreLog(restoreTokenRefusedLine);
-      _sessionEndedController.add(null);
+      _sessionEndedController.add(end);
     });
   }
 
@@ -202,6 +204,32 @@ class BareChatBackend extends ChangeNotifier {
   Stream<BCCallSignal> get onCallSignal => _sync.onCallSignal;
 
   List<BCRoom> get rooms => _sync.rooms;
+
+  /// [rooms] in the order the core's chat list gives (see
+  /// [orderRoomsByCore]): what a picker listing rooms shows.
+  List<BCRoom> get roomsInCoreOrder => _inCoreOrder(rooms);
+
+  /// The joined rooms of [rooms] in core order (see
+  /// [joinedRoomsInCoreOrder]): what a picker that posts into a room shows.
+  List<BCRoom> get roomsToPostInCoreOrder => joinedRoomsInCoreOrder(
+    rooms,
+    ownUser: userId ?? '',
+    live: _liveCore,
+  );
+
+  /// The spaces of [list] nobody lists as a child, in the core's order.
+  List<BCRoom> topLevelSpacesOf(List<BCRoom> list) =>
+      topLevelSpacesByCore(list, ownUser: userId ?? '', live: _liveCore);
+
+  RustSdkBackend? get _liveCore {
+    final Object? b = _backend;
+    return b is RustSdkBackend && b.isAvailable && isLoggedIn && userId != null
+        ? b
+        : null;
+  }
+
+  List<BCRoom> _inCoreOrder(List<BCRoom> list) =>
+      orderRoomsByCore(list, ownUser: userId ?? '', live: _liveCore);
 
   /// The merged room store, exposed so tests can seed it like a sync tick.
   @visibleForTesting
@@ -398,6 +426,7 @@ class BareChatBackend extends ChangeNotifier {
       _backend!,
       resolveMxc: resolveMxc,
       onNotificationResponse: notificationResponseHandler,
+      orderRooms: _inCoreOrder,
     );
     _hasSynced = true;
     diagTrace('B4 SyncUseCase built');
@@ -1041,6 +1070,8 @@ class BareChatBackend extends ChangeNotifier {
   }
   Future<String> abortPendingSend(String roomId, String txnId) =>
       _backend!.abortPendingSend(roomId, txnId);
+  Future<String> retryPendingSend(String roomId, String txnId) =>
+      _backend!.retryPendingSend(roomId, txnId);
   Future<void> discardRoomKey(String roomId) =>
       _backend!.discardRoomKey(roomId);
 

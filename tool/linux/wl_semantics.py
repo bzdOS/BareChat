@@ -10,6 +10,9 @@ semantics tree through ATK) instead of recognising text on a screenshot.
                                                   never pruned: depth, role, states, x,y,w,h (screen
                                                   rectangle only with --rects, else -1), name,
                                                   description (tab separated). For the evidence of a miss.
+  wl_semantics.py ancestry [--pid N] [--regex] NEEDLE   every node of the full tree (showing or not) whose
+                                                  name/description matches, each with its ancestor chain, root first
+                                                  (tree lines indented by depth); rc 0 when any, 1 none
   wl_semantics.py text  [--pid N]                 the names and descriptions, one per line
   wl_semantics.py has   [--pid N] [--regex] [--role R] NEEDLE...   rc 0 when every needle is in some node's
                                                   name or description (case-insensitive substring,
@@ -85,6 +88,29 @@ def _hit(node, needle, regex):
     return needle.lower() in text.lower()
 
 
+def _id_ok(node, ident):
+    """Whether node's accessible id is ident: the whole id, or the last "/"-separated segment of it."""
+    nid = node.get("id") or ""
+    return nid == ident or nid.rsplit("/", 1)[-1] == ident
+
+
+def _sel(node, needle, regex, ident):
+    """The node matches by accessible id when ident is given, else by needle in name/description."""
+    return _id_ok(node, ident) if ident is not None else _hit(node, needle, regex)
+
+
+def _acc_id(acc):
+    """The accessible id (Flutter Semantics identifier) of acc, "" when the object has no
+    get_accessible_id (AT-SPI before 2.34), it raises or answers None."""
+    fn = getattr(acc, "get_accessible_id", None)
+    if fn is None:
+        return ""
+    try:
+        return str(fn() or "")
+    except Exception:
+        return ""
+
+
 def match_all(nodes, needles, regex=False):
     """(ok, hits): ok when every needle is found in some node; hits are the nodes that matched
     any needle (each once, in tree order)."""
@@ -141,47 +167,57 @@ def _role_ok(node, role):
     return not role or _role_norm(node.get("role")) == _role_norm(role)
 
 
-def select_actionable(nodes, needle, regex=False, role=None, action=None):
+def select_actionable(nodes, needle, regex=False, role=None, action=None, ident=None):
     """(node, index) of the first matching node that has an action (see pick_action), or None.
     A matching node without actions (a label, a merged child) is skipped, not an answer: the
     button that holds the same text may follow it."""
     for n in nodes:
-        if _role_ok(n, role) and _hit(n, needle, regex):
+        if _role_ok(n, role) and _sel(n, needle, regex, ident):
             i = pick_action(n.get("actions"), action)
             if i is not None:
                 return n, i
     return None
 
 
-def miss_reason(nodes, needle, regex=False, role=None, action=None):
+def miss_reason(nodes, needle, regex=False, role=None, action=None, ident=None):
     """One line for a miss of act: why no node was acted on. It lists what the needle matches when the
     role and the actions are ignored (role and action names of each, at most 3), so a wrong role or a node
     without a Tap shows at once; none listed means the name/description never matched in this tree."""
-    seen = [n for n in nodes if _hit(n, needle, regex)]
-    if not seen:
+    if ident is not None:
+        seen = [n for n in nodes if _id_ok(n, ident)]
+        if not seen:
+            return "MISS no node of %d has accessible id %r" % (len(nodes), ident)
+        needle = "id=" + ident
+    else:
+        seen = [n for n in nodes if _hit(n, needle, regex)]
+    if not seen and ident is None:
         return "MISS no node of %d matches /%s/ in name or description" % (len(nodes), needle)
     parts = ["role=%r actions=%s" % (n.get("role"), n.get("actions")) for n in seen[:3]]
     return "MISS %d node(s) match /%s/ but none with role %r and %s: %s" % (
         len(seen), needle, role or "any", "the action %r" % action if action else "an action", "; ".join(parts))
 
 
-def select_node(nodes, needle, regex=False, role=None):
+def select_node(nodes, needle, regex=False, role=None, ident=None):
     """The first node that matches needle (and role), or None."""
     for n in nodes:
-        if _role_ok(n, role) and _hit(n, needle, regex):
+        if _role_ok(n, role) and _sel(n, needle, regex, ident):
             return n
     return None
 
 
-def select_field(nodes, needle, regex=False, role=None):
+def select_field(nodes, needle, regex=False, role=None, ident=None):
     """The first matching node that has a Text interface (its "text" is not None), or None."""
     for n in nodes:
-        if _role_ok(n, role) and _hit(n, needle, regex) and n.get("text") is not None:
+        if _role_ok(n, role) and _sel(n, needle, regex, ident) and n.get("text") is not None:
             return n
     return None
 
 
 def node_line(node):
+    # the accessible id is part of the JSON when there is one ("id": "chatlist.search-field"); an empty one
+    # is left out so a dump without ids stays as it was
+    if not node.get("id"):
+        node = {k: v for k, v in node.items() if k != "id"}
     return json.dumps(node, ensure_ascii=False, sort_keys=True)
 
 
@@ -417,7 +453,8 @@ def _full_node(atspi, acc, out, depth, st):
             states.append(getattr(stt, "value_nick", None) or str(stt))
     except Exception:
         pass
-    node = {"depth": depth, "role": "", "name": "", "description": "", "x": x, "y": y, "w": w, "h": h, "states": states}
+    node = {"depth": depth, "role": "", "name": "", "description": "", "x": x, "y": y, "w": w, "h": h, "states": states,
+            "id": _acc_id(acc)}
     for key, fn in (("role", "get_role_name"), ("name", "get_name"), ("description", "get_description")):
         try:
             node[key] = getattr(acc, fn)() or ""
@@ -431,8 +468,11 @@ def tree_line(n):
     names become a space and a literal backslash-n, so a node is always one line)."""
     def flat(v):
         return str(v).replace("\t", " ").replace("\n", "\\n")
-    return "\t".join([str(n["depth"]), flat(n["role"]), ",".join(n["states"]) or "-",
-                      "%d,%d,%d,%d" % (n["x"], n["y"], n["w"], n["h"]), flat(n["name"]), flat(n["description"])])
+    cols = [str(n["depth"]), flat(n["role"]), ",".join(n["states"]) or "-",
+            "%d,%d,%d,%d" % (n["x"], n["y"], n["w"], n["h"]), flat(n["name"]), flat(n["description"])]
+    if n.get("id"):
+        cols.append("id=" + flat(n["id"]))
+    return "\t".join(cols)
 
 
 def _walk(atspi, acc, out, depth, st):
@@ -463,8 +503,14 @@ def _walk(atspi, acc, out, depth, st):
         # (every node is D-Bus round trips; a chat list of hundreds of offscreen bubbles made the read grow)
         st["pruned"] += 1
         return
+    pushed = False
     if st.get("full"):
         _full_node(atspi, acc, out, depth, st)
+        # the ancestor chain of every node (root first), for `ancestry`: a node is its own list's last link
+        stack = st.setdefault("stack", [])
+        out[-1]["parents"] = list(stack)
+        stack.append(out[-1])
+        pushed = True
     elif showing:
         x = y = w = h = -1
         try:
@@ -476,7 +522,8 @@ def _walk(atspi, acc, out, depth, st):
             st["rects"] = False
         try:
             node = {"role": acc.get_role_name(), "name": acc.get_name() or "",
-                    "description": acc.get_description() or "", "x": x, "y": y, "w": w, "h": h}
+                    "description": acc.get_description() or "", "x": x, "y": y, "w": w, "h": h,
+                    "id": _acc_id(acc)}
             try:
                 node["focused"] = bool(acc.get_state_set().contains(atspi.StateType.FOCUSED))
             except Exception:
@@ -489,19 +536,28 @@ def _walk(atspi, acc, out, depth, st):
     try:
         n = acc.get_child_count()
     except Exception:
-        return  # the node went away while the app rebuilt its tree: skip its subtree
-    for i in range(n):
+        n = None  # the node went away while the app rebuilt its tree: skip its subtree
+    for i in range(n or 0):
         try:
             child = acc.get_child_at_index(i)
         except Exception:
             continue
         if child is not None:
             _walk(atspi, child, out, depth + 1, st)
+    if pushed:
+        st["stack"].pop()
+
+
+def ids_line(nodes):
+    """How many nodes carry an accessible id: "ids: with_id=N of M". Printed on stderr by tree and dump only,
+    because the scenario reads act/field/has/text with stderr merged into the answer (a composer's text would
+    take the line in)."""
+    return "ids: with_id=%d of %d" % (sum(1 for n in nodes if n.get("id")), len(nodes))
 
 
 def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, setter=None):
     args = list(argv)
-    if not args or args[0] not in ("dump", "tree", "text", "has", "find", "act", "field", "focused", "selectall", "settext"):
+    if not args or args[0] not in ("dump", "tree", "text", "has", "find", "act", "field", "focused", "selectall", "settext", "ancestry"):
         print("usage: wl_semantics.py dump|tree|has|find|act|field|focused|selectall|settext [--pid N] [--regex] [--role R] [--action A] ...", file=sys.stderr)
         return 64
     performer = performer or do_live_action
@@ -509,7 +565,7 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, se
     setter = setter or do_live_settext
     new_text = None
     cmd, rest = args[0], args[1:]
-    pid, regex, rects, words, role, app_name, action = None, False, False, [], None, None, None
+    pid, regex, rects, words, role, app_name, action, ident = None, False, False, [], None, None, None, None
     i = 0
     while i < len(rest):
         if rest[i] == "--pid" and i + 1 < len(rest):
@@ -524,6 +580,9 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, se
         elif rest[i] == "--action" and i + 1 < len(rest):
             action = rest[i + 1]
             i += 2
+        elif rest[i] == "--id" and i + 1 < len(rest):
+            ident = rest[i + 1]
+            i += 2
         elif rest[i] == "--text" and i + 1 < len(rest):
             new_text = rest[i + 1]
             i += 2
@@ -536,17 +595,18 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, se
         else:
             words.append(rest[i])
             i += 1
-    if cmd in ("act", "field", "focused", "selectall", "settext") and not words:
+    if cmd in ("act", "field", "focused", "selectall", "settext", "ancestry") and not words and ident is None:
         print("usage: wl_semantics.py %s [--role R] needle" % cmd, file=sys.stderr)
         return 64
     if cmd == "settext" and new_text is None:
         print("usage: wl_semantics.py settext [--role R] needle --text TEXT", file=sys.stderr)
         return 64
+    nd = words[0] if words else ""
     kw = {"app_name": app_name} if app_name else {}
     try:
         if cmd in ("act", "field", "selectall", "settext"):
-            nodes = reader(pid, rects=rects, match=lambda n: _role_ok(n, role) and _hit(n, words[0], regex), **kw)
-        elif cmd == "tree":
+            nodes = reader(pid, rects=rects, match=lambda n: _role_ok(n, role) and _sel(n, nd, regex, ident), **kw)
+        elif cmd in ("tree", "ancestry"):
             # no screen rectangles unless --rects: get_extents on a Flutter semantics node blocks the app's GTK main
             # thread inside atk-bridge (atspi_plug_component_get_extents waits on a D-Bus reply), so an evidence dump
             # froze the app and the next step read "tree did not answer" (live run 06.12, gdb stack in the stall dump)
@@ -557,9 +617,9 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, se
         print("UNAVAILABLE %s" % e, file=out)
         return 2
     if cmd == "act":
-        sel = select_actionable(nodes, words[0], regex, role, action)
+        sel = select_actionable(nodes, nd, regex, role, action, ident)
         if sel is None:
-            print(miss_reason(nodes, words[0], regex, role, action), file=sys.stderr)
+            print(miss_reason(nodes, nd, regex, role, action, ident), file=sys.stderr)
             return 1
         node, idx = sel
         try:
@@ -572,9 +632,9 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, se
         print("ACTED %s" % node["actions"][idx], file=out)
         return 0
     if cmd == "selectall":
-        cands = [n for n in nodes if _role_ok(n, role) and _hit(n, words[0], regex) and n.get("selectable")]
+        cands = [n for n in nodes if _role_ok(n, role) and _sel(n, nd, regex, ident) and n.get("selectable")]
         if not cands:
-            print(miss_reason(nodes, words[0], regex, role) + " (no node with a Table interface)", file=sys.stderr)
+            print(miss_reason(nodes, nd, regex, role, None, ident) + " (no node with a Table interface)", file=sys.stderr)
             return 1
         try:
             n_sel = selector(cands[0])
@@ -587,9 +647,9 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, se
         print("SELECTED %d" % n_sel, file=out)
         return 0
     if cmd == "settext":
-        cands = [n for n in nodes if _role_ok(n, role) and _hit(n, words[0], regex) and n.get("editable")]
+        cands = [n for n in nodes if _role_ok(n, role) and _sel(n, nd, regex, ident) and n.get("editable")]
         if not cands:
-            print(miss_reason(nodes, words[0], regex, role) + " (no node with an EditableText interface)", file=sys.stderr)
+            print(miss_reason(nodes, nd, regex, role, None, ident) + " (no node with an EditableText interface)", file=sys.stderr)
             return 1
         try:
             got = setter(cands[0], new_text)
@@ -605,26 +665,38 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, se
         print("SET %s" % got, file=out)
         return 0
     if cmd == "focused":
-        node = select_node(nodes, words[0], regex, role)
+        node = select_node(nodes, nd, regex, role, ident)
         if node is None:
-            print(miss_reason(nodes, words[0], regex, role), file=sys.stderr)
+            print(miss_reason(nodes, nd, regex, role, None, ident), file=sys.stderr)
             return 4
         print("FOCUSED" if node.get("focused") else "NOT FOCUSED", file=out)
         return 0 if node.get("focused") else 1
     if cmd == "field":
-        node = select_field(nodes, words[0], regex, role)
+        node = select_field(nodes, nd, regex, role, ident)
         if node is None:
             return 1
         print(node["text"], file=out)
         return 0
     if cmd == "dump":
+        print(ids_line(nodes), file=sys.stderr)
         for n in nodes:
             print(node_line(n), file=out)
         return 0
     if cmd == "tree":
+        print(ids_line(nodes), file=sys.stderr)
         for n in nodes:
             print(tree_line(n), file=out)
         return 0
+    if cmd == "ancestry":
+        # every node of the FULL tree (showing or not) whose name/description matches, each with its chain of
+        # ancestors, root first, one tab-separated tree_line per link indented by depth: what a stuck
+        # "menu still open" needs as evidence (is it a ghost under no menu, or a real second sheet)
+        hits = [n for n in nodes if _hit(n, nd, regex)]
+        for k, n in enumerate(hits, 1):
+            print("MATCH %d of %d" % (k, len(hits)), file=out)
+            for link in n.get("parents", []) + [n]:
+                print("  " * link["depth"] + tree_line(link), file=out)
+        return 0 if hits else 1
     if cmd == "text":
         for n in nodes:
             for part in (n.get("name"), n.get("description")):

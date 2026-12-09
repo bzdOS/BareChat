@@ -78,23 +78,49 @@ from urllib.parse import quote, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "scenario"))
+import run_core  # noqa: E402   the run machinery the three harnesses share
+import peer_core  # noqa: E402   the one set of peer (second client) Matrix HTTP verbs
+import room_details_core  # noqa: E402   the one path that opens the room details (room_details.json)
+import expect_core  # noqa: E402   texts, waits, verdicts of the net/edit/preview steps (message_texts.json)
 import stand_agent  # noqa: E402
 import stand_media  # noqa: E402
+import guest_agent as _guest_agent  # noqa: E402   its counters of this process's guest calls
+
+
+def guest_agent_snapshot():
+    return _guest_agent.exec_snapshot()
+
+
+# CONTRACT: snapshot -> ({kind: guest-exec calls}, agent calls) this process made since
+def guest_agent_since(snap):
+    return _guest_agent.exec_since(snap)
 
 REQUIRED_ENV = ("STAND_HOMESERVER", "STAND_ACCOUNTS_FILE", "STAND_WIN_EXE_DIR",
                 "STAND_LINUX_BUNDLE", "STAND_OUT", "BC_GUEST_DOMAIN",
                 "BC_GUEST_RUN_AS")
 
+# The message-operation steps (edit, reply, reactions) come from the one list the three stand harnesses share:
+# tool/scenario/message_steps.json; windows_blocks says which of them sit in which block.
+with open(os.path.join(HERE, "..", "scenario", "message_steps.json"), encoding="utf-8") as _mf:
+    _MSG = json.load(_mf)
+_MSG_NAME = {s["name"]: s["platform_names"]["windows"] for s in _MSG["steps"] if "windows" in s["platform_names"]}
+
+
+def _msg_block(block):
+    return tuple(_MSG_NAME[n] for n in _MSG["platform_order"]["windows"] if n in _MSG["windows_blocks"][block])
+
+
 # Order of the scenario; the runner and the tests share this one list.
 BLOCKS = (
     ("signin", ("keep_awake", "reset_app", "stand_reach", "login")),
     ("messages", ("chat_list", "chat_open", "encrypt", "b_join", "recv_ba",
-                  "send_ab", "edit", "reply", "settings")),
+                  "send_ab") + _msg_block("messages") + ("settings",)),
     ("restart", ("unread_before_restart", "restart",
                  "e2ee_preview_after_restart", "restart_history")),
     ("reconnect", ("net_cut", "b_send_offline", "net_restore",
                    "recv_after_restore", "send_after_restore")),
-    ("reaction", ("e2ee_reaction", "e2ee_reaction_withdraw")),
+    ("reaction", _msg_block("reaction")),
 )
 STEPS = tuple(s for _, names in BLOCKS for s in names)
 # What each step needs, the runner (run_steps) reads only this table.
@@ -118,8 +144,7 @@ STEPS = tuple(s for _, names in BLOCKS for s in names)
 # reset_app, b_join: side B only, net_cut, b_send_offline: B sends, A is only
 # photographed, net_restore) and e2ee_reaction, whose screen the withdraw
 # step is meant to see as the failure left it.
-def _e(needs=(), dirty=True, **more):
-    return {"needs": tuple(needs), "dirty": dirty, **more}
+_e = run_core.entry   # the entry format of the step table is the shared one (tool/scenario/run_core.py)
 
 
 PLAN = {
@@ -268,7 +293,21 @@ HEADER_BOX = (60, 20, 700, 100)      # A: room name in the chat header
 # --pid takes the session bus from /proc/<pid>/environ: the app's own
 # dbus-run-session bus that stand_session.sh made, with the AT-SPI bridge on
 # (b_start_env: GTK_MODULES=gail:atk-bridge, NO_AT_BRIDGE unset).
-B_SEARCH_NEEDLE = r"(поиск комнат|search rooms)"
+# the chat list's search field is found by its accessible id, from the file the three harnesses share
+with open(os.path.join(HERE, "..", "scenario", "search_steps.json"), encoding="utf-8") as _sf:
+    _SEARCH = json.load(_sf)
+B_SEARCH_ID = _SEARCH["field_id"]
+# Side B is the LINUX app: its search field is found the way field_locator.linux says (by accessible name, ATK carries
+# no Semantics id), through the one reader the harnesses share, never by B_SEARCH_ID unless the file says "id".
+import search_locator  # noqa: E402
+
+
+def search_flows():
+    """The shared search flows this harness runs: [{name, needle_source, expected, step}], in the file's order."""
+    return [{"name": f["name"], "needle_source": f["needle_source"], "expected": f["expected"],
+             "step": f["platform_names"]["windows"]} for f in _SEARCH["flows"] if "windows" in f["platform_names"]]
+
+
 B_COMPOSER_NEEDLE = r"^(сообщение|message|добавьте подпись|add a caption)"
 B_ACCEPT_NEEDLE = r"^(принять|accept)\b"
 B_GTK_MODULES = "gail:atk-bridge"
@@ -298,10 +337,10 @@ LOGIN_ERROR_WORDS = ("неверн", "ошибк", "не удалось", "от�
 # chatViewMessageRemovedLabel (en "Message removed", ru "Сообщение удалено"),
 # read from the accessible names (deleted_words), plus the older wording.
 DELETED_WORDS_OLD = ("сообщение удалено", "message deleted")
-REACT_PEER_TEXT = "offline from B"   # B's last message before e2ee_reaction
+REACT_PEER_TEXT = expect_core.text("net_peer_text", "windows")   # B's last message before e2ee_reaction
 UNREAD_PROBE = "unread probe"        # text side B sends; + the run id
 RESTART_POLL = 0.5                   # seconds between frames, restart block only
-STALE_PREVIEWS = ("no messages yet", "пока нет сообщений")
+STALE_PREVIEWS = tuple(expect_core.texts_list("stale_previews", "windows"))
 PASSWORD_STEP = "guest_password_absent"   # last row of the table, after cleanup
 
 
@@ -485,22 +524,6 @@ class RunResult(tuple):
     other_failed = 0
 
 
-def _unmet(name, entry, status, scheduled):
-    """The root named by "needs <root>", or "" when the step may run. A need
-    that is not in the schedule at all is no failure."""
-    for n in entry.get("needs", ()):
-        st = status.get(n)
-        if st == "ok" or n not in scheduled:
-            continue
-        return st[1] if isinstance(st, tuple) else n
-    for n in entry.get("after_attempt", ()):
-        st = status.get(n)
-        if st in ("ok", "fail") or n not in scheduled:
-            continue
-        return st[1] if isinstance(st, tuple) else n
-    return ""
-
-
 def run_steps(steps, plan=None, reset=None, on_skip=None):
     """Run the steps in order under the PLAN table (default PLAN): a step
     whose needs did not pass is not called, on_skip(name, "needs <root>")
@@ -508,84 +531,31 @@ def run_steps(steps, plan=None, reset=None, on_skip=None):
     back to the known state (the reset is no step row); when the reset fails
     every later step, except the "always" ones, is skipped with "reset failed
     after <step>: <reason>". The result names the FIRST failed step."""
-    plan = PLAN if plan is None else plan
-    skip = on_skip or (lambda name, reason: None)
-    scheduled = {n for n, _ in steps}
-    status = {}        # name -> "ok" | "fail" | ("skip", root)
-    done = 0
-    fails = []
-    dead = ""          # why the reset failed, once it did
-    last_bad = ""      # last step that failed or was skipped since a reset
-    unsettled = False  # such a step exists: the screen is not known
-
-    def passed():
-        return {n for n, st in status.items() if st == "ok"}
-
-    def do_reset(after):
-        nonlocal dead, unsettled
-        if reset is None or "login" not in passed():
-            return
-        try:
-            reset(passed())
-        except Exception as exc:
-            dead = f"reset failed after {after}: " + " ".join(
-                (str(exc) or type(exc).__name__).split())[:120]
-            return
-        unsettled = False
-
-    for name, fn in steps:
-        entry = plan.get(name, {})
-        always = entry.get("always", False)
-        if always:
-            root = _unmet(name, {"after_attempt": entry.get("after_attempt", ())},
-                          status, scheduled)
-            reason = f"needs {root}" if root else ""
-        else:
-            root = _unmet(name, entry, status, scheduled)
-            reason = dead or (f"needs {root}" if root else "")
-        if not reason and entry.get("room") and unsettled and not dead:
-            do_reset(last_bad)
-            reason = dead
-        if reason:
-            status[name] = ("skip", root or name)
-            skip(name, reason)
-            if not always:
-                last_bad, unsettled = name, True
-            continue
+    # The rules (skip on a failed need, reset between independent steps, the dead-reset rule) are
+    # tool/scenario/run_core.py's; this only says how a Windows step is called.
+    def call(name, fn):
         try:
             fn()
-            status[name] = "ok"
-            done += 1
-            continue
+            return True, ""
         except StepFail as exc:
-            why = str(exc)
+            return False, str(exc)
         except Exception as exc:   # any other error is a failed step, not a crash
-            why = f"{type(exc).__name__}: {exc}"
-        status[name] = "fail"
-        fails.append((name, why))
-        last_bad, unsettled = name, True
-        if entry.get("dirty", False) and not dead:
-            do_reset(name)
-    if fails:
-        res = RunResult((False, done, fails[0][0], fails[0][1]))
-        res.other_failed = len(fails) - 1
+            return False, f"{type(exc).__name__}: {exc}"
+
+    out = run_core.run_steps(
+        steps, PLAN if plan is None else plan, call, on_skip or (lambda name, reason: None),
+        reset=(lambda after, passed: reset(passed)) if reset else None, reset_needs=("login",))
+    if out.fails:
+        res = RunResult((False, out.done, out.fails[0][0], out.fails[0][1]))
+        res.other_failed = len(out.fails) - 1
         return res
-    return RunResult((True, done, "", ""))
+    return RunResult((True, out.done, "", ""))
 
 
 # CONTRACT: run_steps result, number of skipped steps, number of further failed
 # steps -> the one summary line
 def summary_line(ok, done, failed, reason, skipped=0, other_failed=0):
-    tail = f" skipped={skipped}" if skipped else ""
-    if other_failed and not ok:
-        # not "failed=": push_build.sh reads that token as the step name
-        tail += f" other_failed={other_failed}"
-    if ok:
-        return f"SCENARIO: OK steps={done}" + tail
-    line = f"SCENARIO: FAIL step={failed}"
-    if reason:
-        line += " " + " ".join(reason.split())[:160]
-    return line + tail
+    return run_core.summary_line(ok, done, failed, reason, skipped, other_failed)
 
 
 def b_start_env(env):
@@ -727,7 +697,8 @@ def _node_box(res):
 
 
 def _centre(box):
-    return round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2)
+    import uia_reader
+    return uia_reader.node_point({"box": box})
 
 
 GROUP_FIELD_LABELS = {"name": "Room name", "invite": "Invite users"}
@@ -1022,6 +993,7 @@ def startup_error_cause(nodes):
 
 class Scenario:
     """The impure side: the guest, the Linux client, the frames."""
+    worker_run = ""   # the run's guest worker name (set in __init__); "" leaves the worker off
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -1068,6 +1040,9 @@ class Scenario:
         self.rows = []           # (step, result, frame path)
         self.ms = {}             # step -> milliseconds it measured, not yet recorded
         self.row_ms = {}         # step -> its ms column of steps.tsv
+        self.meter = run_core.StepMeter()   # wall ms and guest calls of the running step (shared run machinery)
+        self.exec_t0 = guest_agent_snapshot()   # this process's own guest calls at the start of the step
+        self.worker_run = f"{self.run}-{os.getpid()}"   # names the run's guest worker (guest_worker.py)
         self.row_reason = {}     # step -> its reason column of steps.tsv
         self.t_relaunch = None   # time.monotonic() right after start_app()
         self.listed_ms = None    # relaunch -> room listed, restart's own
@@ -1075,6 +1050,7 @@ class Scenario:
         self.env["STAND_USER_PREFIX"] = USER_PREFIX
         # one tag per run: every process we spawn and the leftover checker carry it
         self.env["LEFTOVER_RUN_TAG"] = f"stand-{self.run}-{os.getpid()}-{int(self.t0)}"
+        self.env["BC_GUEST_WORKER_RUN"] = self.worker_run   # the input tool's calls use the run's guest worker
         for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY",
                   "ALL_PROXY"):
             self.env.pop(k, None)
@@ -1200,11 +1176,22 @@ class Scenario:
 
     def tool(self, script, *args, stdin=None):
         cmd = [sys.executable, os.path.join(HERE, script), *map(str, args)]
+        t0 = time.monotonic()
         res = subprocess.run(cmd, capture_output=True, text=True, env=self.env,
                              input=stdin, timeout=300, errors="replace")
         lines = res.stdout.strip().splitlines()
         line = (lines or [""])[-1]
-        self.say(f"{script} {args[0] if args else ''} -> {line}")
+        ms = int((time.monotonic() - t0) * 1000)   # the call's round trip to the guest
+        self.say(f"{script} {args[0] if args else ''} -> {line} ms={ms}")
+        for ln in res.stderr.splitlines()[::-1]:   # the tool's own guest-call counters (guest_agent.exec_line)
+            if ln.startswith("execs: "):
+                kv = dict(p.split("=", 1) for p in ln[7:].split() if "=" in p)
+                calls = int(kv.pop("calls", 0) or 0)
+                self.meter.add({k: int(v) for k, v in kv.items() if v.isdigit()}, calls)
+                break
+        phases = [ln for ln in res.stderr.splitlines() if ln.startswith("phases: ")]
+        if phases:   # where the call's time went on the guest side
+            self.say(f"  {script}: {phases[-1]}")
         if res.returncode != 0 or not line.startswith("OK"):
             for extra in lines[:-1]:   # the whole diagnosis stays in the log
                 self.say(f"  {script}: {extra}")
@@ -1275,14 +1262,27 @@ class Scenario:
                        "DISPLAY": self.disp}, input=stdin, text=True,
                        check=True, timeout=60)
 
-    def b_sem(self, verb, needle=None, role=None, rects=False, regex=True):
+    def b_sem(self, verb, needle=None, role=None, rects=False, regex=True, ident=None):
         """One wl_semantics.py call on side B -> (rc, stdout, stderr).
         B's tree is reached over B's own session bus: `--pid` takes
         DBUS_SESSION_BUS_ADDRESS from /proc/<B's app pid>/environ (the
         dbus-run-session stand_session.sh made, AT-SPI bridge on, see
         b_start_env), and DISPLAY is B's display. rc 124: no answer in time."""
+        return self.b_run(self.b_cmd(verb, needle, role, rects, regex, ident))
+
+    def b_search_sem(self, verb):
+        """One wl_semantics.py call on side B for the chat list's search field, located by field_locator.linux
+        (b_search_locator: by name with the shared l10n needle, by id only when the file says so) -> (rc, out, err)."""
+        by, val = self.b_search_locator()
+        ident, needle = (val, None) if by == "id" else (None, val)
+        return self.b_run(self.b_cmd(verb, needle, None, False, True, ident))
+
+    def b_cmd(self, verb, needle, role, rects, regex, ident):
+        """The wl_semantics.py command line of one side-B lookup."""
         cmd = [sys.executable, WL_SEMANTICS, verb]
-        if regex and needle is not None:
+        if ident is not None:
+            cmd += ["--id", ident]
+        elif regex and needle is not None:
             cmd.append("--regex")
         cmd += ["--pid", str(self.pid_b)]
         if rects:
@@ -1291,6 +1291,10 @@ class Scenario:
             cmd += ["--role", role]
         if needle is not None:
             cmd.append(needle)
+        return cmd
+
+    def b_run(self, cmd):
+        """Run a wl_semantics.py command line on B's display -> (rc, stdout, stderr); rc 124: no answer in time."""
         try:
             r = subprocess.run(cmd, env={**self.env, "DISPLAY": self.disp},
                                capture_output=True, text=True,
@@ -1311,13 +1315,44 @@ class Scenario:
         return (f"{what}: AT-SPI missed{shown}: {why} (rc {rc}, output "
                 f"{out[:200]!r}, stderr {err.strip()[:200]!r})")
 
-    def b_sem_must(self, what, verb, needle=None, role=None, rects=False):
+    def b_sem_must(self, what, verb, needle=None, role=None, rects=False, ident=None):
         """b_sem that must answer rc 0 -> stdout, else a StepFail with the
         wl_semantics reason and rc."""
-        rc, out, err = self.b_sem(verb, needle, role=role, rects=rects)
+        rc, out, err = self.b_sem(verb, needle, role=role, rects=rects, ident=ident)
         if rc != 0:
-            raise StepFail(self.b_miss(what, needle, rc, out, err))
+            raise StepFail(self.b_miss(what, needle if ident is None else "id " + ident, rc, out, err))
         return out
+
+    def b_search_locator(self):
+        """(by, value) of side B's search field from field_locator.linux of search_steps.json."""
+        return search_locator.locate("linux", _SEARCH)
+
+    def b_has_search(self, what):
+        """Is the chat list's search field in B's tree, found by the Linux locator."""
+        rc, out, err = self.b_search_sem("has")
+        if rc in (0, 1):
+            return rc == 0
+        raise StepFail(self.b_miss(what, "the search field", rc, out, err))
+
+    def b_act_search(self, what):
+        """Act on B's search field, found by the Linux locator (a name needle: no role, as wl_gates.sh)."""
+        rc, out, err = self.b_search_sem("act")
+        if rc != 0:
+            raise StepFail(self.b_miss(what, "the search field", rc, out, err))
+        self.say(f"{what}: {out or 'acted'} (AT-SPI)")
+
+    def b_has_id(self, what, ident):
+        """Is a node with this accessible id in B's tree (wl_semantics `field --id`: rc 0 found, 1 none): True / False;
+        a tree that cannot be read fails the step."""
+        rc, out, err = self.b_sem(verb="field", ident=ident)
+        if rc in (0, 1):
+            return rc == 0
+        raise StepFail(self.b_miss(what, "id " + ident, rc, out, err))
+
+    def b_act_id(self, what, ident, role=None):
+        """Run the action of the node with this accessible id (Tap, else Focus); a miss fails the step."""
+        out = self.b_sem_must(what=what, verb="act", role=role, ident=ident)
+        self.say(f"{what}: {out or 'acted'} (AT-SPI)")
 
     def b_has(self, what, needle):
         """Is a node matching needle in B's tree: True / False (the tree was
@@ -1603,30 +1638,90 @@ class Scenario:
             raise StepFail(miss)
         return box
 
+    def uia_point_in_window(self, step, locate):
+        """-> (x, y) centre of the box locate(nodes) -> (box, why) names, from
+        a fresh UIA read, guaranteed inside the app window. Flutter keeps
+        cache-extent nodes below the fold in the tree and MSAA does not flag
+        them offscreen, so a centre below the window (the taskbar) is
+        scrolled into view through wheel_reveal (at most
+        stand_agent.REVEAL_SCROLLS wheel scrolls, each followed by a read),
+        then re-read and re-picked. A point still outside fails the step
+        (counts and coordinates only); a point outside is never returned."""
+        import uia_reader
+
+        def pick(nodes):
+            box, why = locate(nodes)
+            if box is None:
+                miss = f"{step}: UIA missed: {why} [{uia_reader.LAST_STATS}]"
+                self.say("UIA miss in full: " + " ".join(miss.split()))
+                detail = getattr(uia_reader, "LAST_MISS_DETAIL", "")
+                if detail:
+                    self.say(f"UIA miss hits: {detail}")
+                    uia_reader.LAST_MISS_DETAIL = ""
+                raise StepFail(miss)
+            pt = _centre(box)
+            return pt, uia_reader.outside_bounds(
+                pt, uia_reader.window_bounds(nodes)), len(nodes)
+
+        def in_window(ns):
+            # the ONE predicate of the scroll loop and of the final pick: the
+            # node locate() names over the FULL read has its centre inside
+            # the window (invisible or other matching nodes do not count)
+            box = locate(ns)[0]
+            return box is not None and uia_reader.outside_bounds(
+                _centre(box), uia_reader.window_bounds(ns)) is None
+
+        pt, out, count = pick(self.uia_nodes(step))
+        if out is not None:
+            self.say(f"{step}: node centre {pt} is outside the {out[0]} "
+                     f"{tuple(out[1])}, scrolling it into view")
+            # wheel over the column of the node (a list pane is not under a
+            # fixed centre point), at the window's mid height
+            wb = out[1]
+            at = (pt[0], (wb[1] + wb[3]) // 2)
+            self.wheel_reveal(step, in_window, stand_agent.REVEAL_SCROLLS,
+                              stand_agent.REVEAL_NOTCHES, at=at, raw=True)
+            done = self.reveal_scrolls_done
+            pt, out, count = pick(self.uia_nodes(step))
+        if out is not None:
+            raise StepFail(
+                f"{step}: the node centre {pt} stays outside the {out[0]} "
+                f"{tuple(out[1])} after {done} scrolls "
+                f"[{count} nodes]")
+        return pt
+
+    def click_in_window(self, step, locate, right=False):
+        """The one click of a point taken from a UIA node box: the point is
+        inside the app window (see uia_point_in_window) or nothing is
+        clicked. -> the point."""
+        pt = self.uia_point_in_window(step, locate)
+        self.say(f"{step}: click at {pt} (UIA)")
+        if right:
+            self.click(pt, right=True)
+        else:
+            self.click(pt)
+        return pt
+
     def click_uia(self, step, pick):
         """Click the centre of the node pick(nodes) -> (node, why) names, from
-        a fresh UIA read; a miss fails the step with the reason and counts."""
-        box = self.uia_locate(step, lambda nodes: _node_box(pick(nodes)))
-        pt = _centre(box)
-        self.say(f"{step}: click at {pt} (UIA)")
-        self.click(pt)
+        a fresh UIA read and inside the app window; a miss fails the step
+        with the reason and counts."""
+        self.click_in_window(step, lambda nodes: _node_box(pick(nodes)))
 
     def click_back(self, step="back", must=True):
         """Click the visible Back control (settings pages by id, the chat view
         by its 'Back to rooms' label) -> True; with must=False no control in
         the tree is False, else a miss fails the step."""
         import uia_reader
-        nodes = self.uia_nodes(step)
-        node, why = uia_reader.back_button(nodes)
+        node, why = uia_reader.back_button(self.uia_nodes(step))
         if node is None:
             if must:
                 raise StepFail(f"{step}: UIA missed: {why} "
                                f"[{uia_reader.LAST_STATS}]")
             self.say(f"{step}: no back control in the tree")
             return False
-        pt = _centre(node["box"])
-        self.say(f"{step}: click at {pt} (UIA)")
-        self.click(pt)
+        self.click_in_window(
+            step, lambda nodes: _node_box(uia_reader.back_button(nodes)))
         return True
 
     def a_start_state(self, limit):
@@ -1679,8 +1774,7 @@ class Scenario:
         FOCUS_TRIES times, then fail naming the field."""
         import uia_reader
         for attempt in range(FOCUS_TRIES):
-            node = self.uia_pick(label, locate)
-            self.click(uia_reader.centre(node["box"]))
+            self.click_in_window(label, lambda nodes: _node_box(locate(nodes)))
             time.sleep(FIELD_FOCUS_SETTLE)
             if self.uia_pick(label, locate)["focus"]:
                 return
@@ -1932,9 +2026,7 @@ class Scenario:
         self.frame_a("03a-group-dialog")
         self.room_attempted = True
         import uia_reader
-        create = uia_reader.centre(self.uia_locate(
-            "group create", uia_reader.group_create))
-        self.click(create)
+        self.click_in_window("group create", uia_reader.group_create)
         time.sleep(2)
         self.frame_a("03b-after-create")
         if self.group_dialog_open():   # no retry: it would hide the defect
@@ -1972,20 +2064,17 @@ class Scenario:
 
     def a_has_room(self):
         """Does a room named like the scenario room exist among A's joined."""
-        tok = self.api("POST", "/login", body={
-            "type": "m.login.password", "password": self.secret(self.ua),
-            "identifier": {"type": "m.id.user", "user": self.user(self.ua)}}
-        )["access_token"]
+        tok = peer_core.mx_login(self.api, self.user(self.ua),
+                                 self.secret(self.ua))["access_token"]
         try:
-            for rid in self.api("GET", "/joined_rooms", tok)["joined_rooms"]:
-                st = self.api("GET", f"/rooms/{quote(rid, safe='')}/state", tok)
-                if any(e.get("type") == "m.room.name"
-                       and e["content"].get("name") == self.room for e in st):
+            for rid in peer_core.mx_joined_rooms(self.api, tok):
+                if peer_core.state_has_name(
+                        peer_core.mx_room_state(self.api, tok, rid), self.room):
                     return True
             return False
         finally:
             try:
-                self.api("POST", "/logout", tok, {})
+                peer_core.mx_logout(self.api, tok)
             except Exception as exc:
                 self.say(f"A api logout: {exc}")
 
@@ -1995,12 +2084,10 @@ class Scenario:
         this run: a room of an earlier run that has the same name is never
         taken."""
         since = int((self.t0 - 60) * 1000)
-        for rid in self.api("GET", "/joined_rooms", tok)["joined_rooms"]:
-            st = self.api("GET", f"/rooms/{quote(rid, safe='')}/state", tok)
-            named = any(e.get("type") == "m.room.name"
-                        and e["content"].get("name") == self.room for e in st)
-            fresh = any(e.get("type") == "m.room.create"
-                        and e.get("origin_server_ts", 0) >= since for e in st)
+        for rid in peer_core.mx_joined_rooms(self.api, tok):
+            st = peer_core.mx_room_state(self.api, tok, rid)
+            named = peer_core.state_has_name(st, self.room)
+            fresh = peer_core.state_created_since(st, since)
             if named and fresh:
                 return rid
         return None
@@ -2014,18 +2101,15 @@ class Scenario:
         for label, suffix in (("A", self.ua), ("B", self.ub)):
             tok = None
             try:
-                tok = self.api("POST", "/login", body={
-                    "type": "m.login.password", "password": self.secret(suffix),
-                    "identifier": {"type": "m.id.user",
-                                   "user": self.user(suffix)}})["access_token"]
+                tok = peer_core.mx_login(self.api, self.user(suffix),
+                                         self.secret(suffix))["access_token"]
                 if self.room_id is None:
                     self.room_id = self.own_room_id(tok)
                 if self.room_id is None:
                     failed.append(f"{label}: this run's room id is unknown")
                     continue
-                rid = quote(self.room_id, safe="")
-                self.api("POST", f"/rooms/{rid}/leave", tok, {})
-                self.api("POST", f"/rooms/{rid}/forget", tok, {})
+                peer_core.mx_leave(self.api, tok, self.room_id)
+                peer_core.mx_forget(self.api, tok, self.room_id)
                 done.append(label)
             except Exception as exc:
                 failed.append(f"{label}: {type(exc).__name__} "
@@ -2033,7 +2117,7 @@ class Scenario:
             finally:
                 if tok:
                     try:
-                        self.api("POST", "/logout", tok, {})
+                        peer_core.mx_logout(self.api, tok)
                     except Exception:
                         pass
         if failed:
@@ -2107,10 +2191,10 @@ class Scenario:
             "menu button", lambda nodes: uia_reader.menu_button(
                 nodes, "room" if kind == "room_settings" else "list"))
         time.sleep(1)
-        centre = uia_reader.centre(self.menu_item_box(kind))
         self.menu_click_note = ""
-        self.say(f"menu item {kind}: click at {centre} (UIA)")
-        self.click(centre)
+        centre = self.click_in_window(
+            f"menu item {kind}",
+            lambda nodes: uia_reader.menu_item(nodes, kind))
         for attempt in range(2):
             time.sleep(MENU_CLOSE_WAIT)
             if not self.menu_item_near(kind, centre):
@@ -2129,9 +2213,8 @@ class Scenario:
         centre of its rectangle; a row that is not in the tree fails the step."""
         import uia_reader
         self.frame_a("04a-list")
-        row = self.uia_pick("room row", lambda nodes: uia_reader.room_row(
-            nodes, self.room))
-        self.click(uia_reader.centre(row["box"]))
+        self.click_in_window("room row", lambda nodes: _node_box(
+            uia_reader.room_row(nodes, self.room)))
 
     def room_listed(self):
         """Is the scenario room's row in A's chat list (UIA)."""
@@ -2186,9 +2269,9 @@ class Scenario:
         import uia_reader
         # The chat header opens the room settings (as on Android); the popup
         # menu item has no name under MSAA.
-        self.click_uia("room settings header",
-                       uia_reader.room_settings_header)
-        time.sleep(2.5)
+        why = self.open_room_details()
+        if why:
+            raise StepFail("encrypt: " + why)
         self.room_settings_reveal_enable()
         seen = ""
         for attempt in range(1, ENCRYPT_ENABLE_TRIES + 1):
@@ -2239,17 +2322,17 @@ class Scenario:
         if res.returncode != 0 or not m:
             raise StepFail("side B did not start: " + res.stderr.strip()[-100:])
         self.pid_b = int(m.group(1))
+        self.say("side B session: " + res.stdout.strip())
         self.owned[self.pid_b] = proc_start(self.pid_b)
         self.find_xvfb()
         self.b_sign_in()
         # The first sync of side B's list is not instant (run 20261128T153525Z:
         # ~60 s at 60 rooms / 17 invites): wait until the list's search field
         # is in B's tree, bounded, before searching for the room.
-        self.await_b("06-b-sync", lambda: self.b_has(
-            "B chat list", B_SEARCH_NEEDLE),
+        self.await_b("06-b-sync", lambda: self.b_has_search("B chat list"),
             "side B list did not finish its first sync", "B list synced",
             timeout=B_SYNC_WAIT)
-        self.b_act("B room search", B_SEARCH_NEEDLE, role="text")
+        self.b_act_search("B room search")
         time.sleep(FIELD_FOCUS_SETTLE)
         self.type_b(self.room)
         time.sleep(2.5)
@@ -2454,13 +2537,20 @@ class Scenario:
         before = self.room_event_ids()
         self.type_composer("to edit", click=False)
         self.gi("key", "Enter")
-        time.sleep(3)
+        # Up edits A's newest SENT message: wait until "to edit" is on the
+        # server, not a fixed pause (it raced the send). Not arrived is no
+        # verdict here: Up then finds nothing to edit and the expect below
+        # fails with what the box holds
+        if not self.await_new_a_event(before, "A's message to edit",
+                                      fail=False):
+            self.say("edit: 'to edit' not on the server yet, Up anyway")
         self.gi("key", "Up")
         time.sleep(1)
         # the edit box opens holding the old text: the whole box is proven
-        self.type_composer(" v1", click=False, expect="to edit v1")
+        sfx = expect_core.text("edit_suffix", "windows")
+        self.type_composer(sfx, click=False, expect="to edit" + sfx)
         self.gi("key", "Enter")
-        self.await_text_a("09-edit-a", "to edit v1",
+        self.await_text_a("09-edit-a", "to edit" + sfx,
                           "the edited text is not shown", "edit")
         self.await_new_a_event(before, "A's edit")
         self.frame_b("09b-edit-b")   # evidence only
@@ -2522,9 +2612,8 @@ class Scenario:
         """-> (x, y) centre of the on-screen UIA node holding the peer's text;
         a miss fails the step (`<step>: UIA missed: ...`), no frame search."""
         import uia_reader
-        box = self.uia_locate(step, lambda nodes: uia_reader.box_by_text(
-            nodes, text))
-        return round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2)
+        return self.uia_point_in_window(
+            step, lambda nodes: uia_reader.box_by_text(nodes, text))
 
     def reply(self):
         known = self.room_event_ids()
@@ -2551,6 +2640,35 @@ class Scenario:
         if not reply_event_arrived(mine):
             raise StepFail("the reply did not arrive in the scenario room")
 
+    def room_details_ids(self, step="room details"):
+        """The semantics ids on A's screen now: the AutomationIds of the tree, and (under MSAA, which
+        carries none) the ids of room_details.json that uia_reader finds by their accessible name."""
+        import uia_reader
+        nodes = self.uia_nodes(step)
+        spec = room_details_core.SPEC
+        ids = {n["id"] for n in nodes if n["id"]}
+        for i in spec["opener_ids"] + spec["details_ids"] + spec["chat_ids"]:
+            if uia_reader.node_by_id(nodes, i)[0] is not None:
+                ids.add(i)
+        return sorted(ids)
+
+    def open_room_details(self):
+        """Open the room details from the chat header through tool/scenario/room_details_core (the one path
+        of every harness): one tap, then the page must be on screen by its ids; '' or the reason."""
+        import uia_reader
+
+        def tap(_opener_id):
+            self.click_uia("room settings header", uia_reader.room_settings_header)
+
+        def settle(pred):    # was a fixed 2.5 s: the page is up once its id is listed; same bound
+            waited, ids = 0.0, self.room_details_ids()
+            while not pred(ids) and waited < 2.5:
+                time.sleep(0.5)
+                waited += 0.5
+                ids = self.room_details_ids()
+            return ids
+        return room_details_core.open_details(tap, self.room_details_ids, settle)
+
     def room_settings_reveal_enable(self):
         """Scroll the room settings only when the Enable button is not in the
         tree yet, and log the tree size before and after: in the 06.12 run
@@ -2560,17 +2678,49 @@ class Scenario:
         semantics spy test, so the read before the scroll tells whether the
         wheel scroll is what empties the bridge."""
         import uia_reader
-        pre = self.uia_nodes("room settings")
-        if uia_reader.enable_encryption_button(pre)[0] is not None:
-            self.say(f"room settings: enable button in the tree "
-                     f"({len(pre)} nodes), no scroll")
-            return
-        self.say(f"room settings: no enable button in {len(pre)} nodes, "
-                 "scrolling")
-        self.gi("scroll", 640, 400, 25)
-        time.sleep(1)
-        post = self.uia_nodes("room settings after scroll")
-        self.say(f"room settings after scroll: {len(post)} nodes")
+        self.wheel_reveal("room settings",
+                          lambda n: uia_reader.enable_encryption_button(n)[0] is not None, 1, 25,
+                          at=stand_agent.column_point)
+
+    def wheel_reveal(self, step, present, scrolls, notches, at=(640, 400),
+                     raw=False):
+        """The one wheel scroll of the Windows tool: read the UIA tree and
+        return True at once, with no scroll, when present(nodes) holds (a
+        semantics test, by AutomationId or a uia_reader helper); else wheel
+        down notches, wait 1 s and re-read, up to scrolls times. Logs node
+        counts only (never names). Returns whether the element is present; a
+        node whose box lies outside the app window (Flutter keeps cache-extent
+        nodes below the fold in the tree) does not count."""
+        import uia_reader
+
+        def inside(ns):
+            if raw:    # present() judges the window itself, over the full read
+                return ns
+            # a node below the window is in the tree but not on screen
+            bounds = uia_reader.window_bounds(ns)
+            return [n for n in ns if not (
+                uia_reader.visible(n)
+                and uia_reader.outside_bounds(uia_reader.centre(n["box"]),
+                                              bounds))]
+
+        point = at   # a point, or a function of the read -> the point (the page's column)
+        self.reveal_scrolls_done = 0   # the scrolls really made (read by callers)
+        nodes = self.uia_nodes(step)
+        if present(inside(nodes)):
+            self.say(f"{step}: element in the tree ({len(nodes)} nodes), no scroll")
+            return True
+        self.say(f"{step}: element not in {len(nodes)} nodes, scrolling")
+        for i in range(1, scrolls + 1):
+            x, y = point(nodes) if callable(point) else point
+            self.gi("scroll", x, y, notches)
+            self.reveal_scrolls_done = i
+            time.sleep(1)
+            before = len(nodes)
+            nodes = self.uia_nodes(f"{step} after scroll")
+            self.say(f"{step} after scroll {i}/{scrolls}: {before} -> {len(nodes)} nodes")
+            if present(inside(nodes)):
+                return True
+        return False
 
     def settings(self):
         self.click_back("back to the list")
@@ -2587,10 +2737,26 @@ class Scenario:
         room's row on A's list must carry an unread badge."""
         import uia_reader
         self.frame_a("11t-list")
-        nodes = self.uia_nodes("room row")
-        if uia_reader.room_row(nodes, self.room)[0] is None:   # not on the list
-            self.click_back("back to the list")
+        # NO chat may be open when B sends: a listed row does not mean a
+        # closed chat (two panes), so the ids of tool/scenario/unread_steps.json
+        # decide, and the chat is closed while one of them is in the tree
+        with open(os.path.join(HERE, "..", "scenario", "unread_steps.json"),
+                  encoding="utf-8") as fh:
+            shared = json.load(fh)
+
+        def chat_open(nodes):
+            return any(uia_reader.nodes_with_id(nodes, i)
+                       for i in shared["chat_open_ids"])
+        for _ in range(shared["max_back"]):
+            nodes = self.uia_nodes("room row")
+            if (not chat_open(nodes)
+                    and uia_reader.room_row(nodes, self.room)[0] is not None):
+                break
+            self.click_back("close the open chat")
             time.sleep(2)
+        if chat_open(self.uia_nodes("room row")):
+            raise StepFail("unread_before_restart: the chat is still open "
+                           f"after {shared['max_back']} back clicks")
         before = self.room_event_ids()
         self.b_event = None
         self.send_b(f"{UNREAD_PROBE} {self.run}", prefix="11")
@@ -2598,8 +2764,7 @@ class Scenario:
         self.await_b_event(before, "B's unread probe")
 
         def badge(_path):
-            nodes = self.uia_nodes("unread badge")
-            row, _why = uia_reader.room_row(nodes, self.room)
+            nodes, row = self.room_row_in_view("unread badge", must=False)
             if row is None:
                 return False
             return uia_reader.row_unread(nodes, row["box"])[0] is not None
@@ -2616,8 +2781,7 @@ class Scenario:
         def room_listed(path):
             import uia_reader
             nodes = self.uia_nodes("room row after the restart")
-            if any(n["id"] == uia_reader.login_ids()["server"]
-                   for n in nodes):
+            if uia_reader.login_form_open(nodes):
                 raise StepFail("the sign-in form after the restart")
             return uia_reader.room_row(nodes, self.room)[0] is not None
         self.await_frame(lambda: self.frame_a("12-restart"), room_listed,
@@ -2641,8 +2805,7 @@ class Scenario:
         def listed(path):
             import uia_reader
             nodes = self.uia_nodes("list after the reset")
-            if any(n["id"] == uia_reader.login_ids()["server"]
-                   for n in nodes):
+            if uia_reader.login_form_open(nodes):
                 raise StepFail("the sign-in form after the relaunch")
             if "chat_list" not in passed:
                 return True
@@ -2685,16 +2848,8 @@ class Scenario:
 
     def api(self, method, path, token=None, body=None):
         """One call of the client API as a plain HTTP request -> parsed JSON."""
-        url = self.cfg["STAND_HOMESERVER"].rstrip("/") + "/_matrix/client/v3" + path
-        req = urllib.request.Request(
-            url, method=method,
-            data=None if body is None else json.dumps(body).encode(),
-            headers={"Content-Type": "application/json"})
-        if token:
-            req.add_header("Authorization", "Bearer " + token)
-        op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with op.open(req, timeout=self.api_timeout) as resp:
-            return json.loads(resp.read() or b"{}")
+        return peer_core.client_json(self.cfg["STAND_HOMESERVER"], method, path, token, body,
+                                     self.api_timeout)
 
     def room_event_ids(self):
         """Ids of the scenario room's events now, taken before A acts."""
@@ -2725,9 +2880,7 @@ class Scenario:
 
     def _b_login(self):
         """Side B's API session: one password login per run, token kept."""
-        ans = self.api("POST", "/login", body={
-            "type": "m.login.password", "password": self.secret(self.ub),
-            "identifier": {"type": "m.id.user", "user": self.user(self.ub)}})
+        ans = peer_core.mx_login(self.api, self.user(self.ub), self.secret(self.ub))
         self.b_tok = ans["access_token"]
         self.b_uid = ans.get("user_id", "")
         return self.b_tok
@@ -2761,8 +2914,7 @@ class Scenario:
     def _b_room_named(self, rid):
         """Is the room's name event the scenario room's name (one event)."""
         try:
-            ev = self._b_call(
-                "GET", f"/rooms/{quote(rid, safe='')}/state/m.room.name/")
+            ev = self._b_call("GET", peer_core.path("name_event", rid))
         except urllib.error.HTTPError as exc:
             if exc.code == 404:   # a room without a name
                 return False
@@ -2771,14 +2923,13 @@ class Scenario:
             return ev["name"] == self.room
         # an answer without a name (an older server, an emptied name): the
         # full state of this one room decides
-        st = self._b_call("GET", f"/rooms/{quote(rid, safe='')}/state")
-        return any(e.get("type") == "m.room.name"
-                   and e["content"].get("name") == self.room for e in st)
+        st = self._b_call("GET", peer_core.path("state", rid))
+        return peer_core.state_has_name(st, self.room)
 
     def _b_room_id(self):
         """The scenario room's id as B sees it, looked up once and kept while
         it is still among B's joined rooms and the room name is unchanged."""
-        joined = self._b_call("GET", "/joined_rooms")["joined_rooms"]
+        joined = self._b_call("GET", peer_core.path("joined_rooms"))["joined_rooms"]
         if self.b_rid and self.b_rid_name == self.room and self.b_rid in joined:
             return self.b_rid
         self.b_rid = None
@@ -2790,28 +2941,74 @@ class Scenario:
 
     def b_messages(self):
         """The raw /messages of the scenario room as side B reads it."""
-        rid = quote(self._b_room_id(), safe="")
-        return self._b_call("GET", f"/rooms/{rid}/messages?dir=b&limit=30")["chunk"]
+        return self._b_call(
+            "GET", peer_core.path("messages", self._b_room_id(), 30))["chunk"]
 
     def b_api_logout(self):
         """End of the run: the one logout of B's kept session, best effort."""
         tok, self.b_tok, self.b_rid = self.b_tok, None, None
         if tok:
             try:
-                self.api("POST", "/logout", tok, {})
+                peer_core.mx_logout(self.api, tok)
             except Exception as exc:
                 self.say(f"B api logout: {exc}")
+
+    def room_row_in_view(self, step, must=True):
+        """-> (nodes, row) of ONE read in which the scenario room's row lies
+        fully inside the app window. EVERY read of something inside a row (its
+        preview, unread badge, ...) goes through here: a row half clipped at
+        the bottom of a long list is found by room_row, but its inner nodes
+        are cut off (autobuild red 5481e014: preview 0 hits). A row that is
+        only partly inside is wheeled up over the list column (the same
+        predicate in the loop and in the final check) up to
+        stand_agent.REVEAL_SCROLLS times; one still not inside fails the step
+        with the true scroll count. must=False: a row not in the tree is
+        (nodes, None)."""
+        import uia_reader
+
+        def find(ns):      # the one room-name pick of this helper
+            return uia_reader.room_row(ns, self.room)
+
+        def row_inside(ns):
+            row = find(ns)[0]
+            if row is None:
+                return False
+            win = uia_reader.window_bounds(ns)[0][1]
+            b = row["box"]
+            return win[0] <= b[0] and win[1] <= b[1] and b[2] <= win[2] and b[3] <= win[3]
+
+        nodes = self.uia_nodes(step)
+        row, why = find(nodes)
+        if row is None:
+            if must:
+                raise StepFail(f"{step}: UIA missed: {why} "
+                               f"[{uia_reader.LAST_STATS}]")
+            return nodes, None
+        done = 0
+        if not row_inside(nodes):
+            self.say(f"{step}: room row box {tuple(row['box'])} is not fully inside "
+                     f"the window, scrolling it into view")
+            self.wheel_reveal(step, row_inside, stand_agent.REVEAL_SCROLLS,
+                              stand_agent.REVEAL_NOTCHES,
+                              at=stand_agent.column_point, raw=True)
+            done = self.reveal_scrolls_done
+            nodes = self.uia_nodes(step)
+            row = find(nodes)[0]
+            if row is None or not row_inside(nodes):
+                raise StepFail(f"{step}: the room row stays partly outside the "
+                               f"window after {done} scrolls [{len(nodes)} nodes]")
+        return nodes, row
 
     def e2ee_preview_after_restart(self):
         import uia_reader
         self.frame_a("12a-preview")
-        row = self.uia_pick("room row after the restart",
-                            lambda nodes: uia_reader.room_row(nodes, self.room))
+        nodes, row = self.room_row_in_view("room row after the restart")
         # Russian stale previews ("Пока нет сообщений") are matched in both
         # locales; the preview line is the row's own UIA node
-        text = self.uia_pick("room preview after the restart",
-                             lambda nodes: uia_reader.row_preview(
-                                 nodes, row["box"]))
+        text, why = uia_reader.row_preview(nodes, row["box"])
+        if text is None:
+            raise StepFail(f"room preview after the restart: UIA missed: {why} "
+                           f"[{uia_reader.LAST_STATS}]")
         self.say(f"preview: {text[:120]}")
         if preview_is_empty(text):
             raise StepFail("the encrypted room preview says there are no "
@@ -2819,6 +3016,29 @@ class Scenario:
         if not any(contains(text, w) for w in
                    ("reply from a", "after", UNREAD_PROBE)):
             raise StepFail("the room preview does not show the last message")
+
+    def _react_probe(self, y):
+        """Evidence only, never raises and never changes the flow: what lies
+        over the emoji button of the open hover bar (a snackbar?) just before
+        the click."""
+        try:
+            self.frame_a("16b-row-open")
+            import uia_reader
+            nodes = self.uia_nodes("react probe")
+            row = uia_reader.hover_emojis(nodes, y)
+            if not row:
+                self.say("react probe: no emoji button in a fresh read")
+                return
+            node = row[1] if len(row) > 1 else row[-1]
+            over = uia_reader.overlapping(nodes, node["box"])
+            self.say(f"react probe: emoji box={node['box']} "
+                     f"name={node['name']}; over it: "
+                     + "; ".join(f"{n}|{t}|{b}" for n, t, b in over))
+        except Exception as exc:  # noqa: BLE001 - measurement only
+            try:
+                self.say(f"react probe: failed: {exc!r}")
+            except Exception:  # noqa: BLE001
+                pass
 
     def e2ee_reaction(self):
         # the room is open since the reconnect block; B's bubble is the first
@@ -2837,6 +3057,7 @@ class Scenario:
         emoji = self.hover_toolbar_item(
             lambda nodes: uia_reader.hover_emoji(nodes, peer[1]),
             "no row of emoji after the right click")
+        self._react_probe(peer[1])
         self.click(emoji)
         time.sleep(3)
         sender = f"@{self.user(self.ua)}:{self.server_domain()}"
@@ -2991,9 +3212,8 @@ class Scenario:
         since = self.guest_clock()
         import uia_reader
         self.frame_a("17a-before-withdraw")
-        chip = self.uia_locate("reaction chip to take back",
-                               uia_reader.reaction_chip)
-        self.click(uia_reader.centre(chip))
+        self.click_in_window("reaction chip to take back",
+                             uia_reader.reaction_chip)
         time.sleep(3)
         alive, responding = self.app_state()
         if not alive:
@@ -3103,26 +3323,28 @@ class Scenario:
 
     def b_send_offline(self):
         self.send_b(REACT_PEER_TEXT)
-        time.sleep(self.cfg["sync_wait"])
+        time.sleep(expect_core.wait("net_offline_settle", "windows",
+                                    self.cfg["sync_wait"]))
         self.frame_a("13-a-offline")   # evidence only
         if contains(self.a_text("A during the cut", need_tree=True),
-                    "offline from b"):
-            raise StepFail("A got B's message during the cut: the block "
-                           "does not work")
+                    REACT_PEER_TEXT.lower()):
+            raise StepFail(expect_core.verdict("net_peer_leaked_while_cut",
+                                               "windows"))
 
     def net_restore(self):
         self.fw_unblock()
 
     def recv_after_restore(self):
         # no restart of the app: it has to reconnect by itself
-        if not self.wait_text("14-a-reconnected", "offline from b",
-                              self.cfg["sync_wait"] * 4):
-            raise StepFail("A did not show B's message after the network "
-                           "came back")
+        if not self.wait_text("14-a-reconnected", REACT_PEER_TEXT.lower(),
+                              expect_core.wait("net_reconnect", "windows",
+                                               self.cfg["sync_wait"])):
+            raise StepFail(expect_core.verdict(
+                "net_peer_missing_after_restore", "windows"))
 
     def send_after_restore(self):
         before = self.room_event_ids()
-        self.type_composer("after restore from A")
+        self.type_composer(expect_core.text("net_phone_text", "windows"))
         self.gi("key", "Enter")
         self.await_new_a_event(before, "A's message sent after the network "
                                "came back", tries=20)
@@ -3228,6 +3450,8 @@ class Scenario:
 
         def run():
             self.last_frame = None
+            self.meter.begin()   # the step's wall time and guest calls: its ms column and log line (record)
+            self.exec_t0 = guest_agent_snapshot()
             try:
                 fn()
                 if self.last_frame is None:
@@ -3257,20 +3481,25 @@ class Scenario:
         # one cell: whitespace (tabs, newlines) collapsed, 300 chars, logins masked
         self.row_reason[name] = (mask_app_log(
             " ".join(str(reason).split())[:300]) or "-")
-        # taken now: the re-check of the withdraw step restarts the app again
-        self.row_ms[name] = self.ms.pop(name, "")
-        self.say(line)
+        # this process's own guest calls (UIA reads, self.ps); the tools' calls came in through tool()
+        ex, calls = guest_agent_since(self.exec_t0)
+        self.meter.add(ex, calls)
+        self.exec_t0 = guest_agent_snapshot()
+        wall = self.meter.end()
+        # taken now: the re-check of the withdraw step restarts the app again. A time the step measured
+        # itself (restart) stays; every other row, skips included, gets the step's wall ms.
+        self.row_ms[name] = self.ms.pop(name, "") or wall
+        # the log line carries the step's wall time and guest calls, so a slow run is split by step;
+        # stdout keeps the bare line
+        extra = self.meter.line()
+        self.say(line + f" wall_ms={wall}" + (" " + extra if extra else ""))
         print(line, flush=True)
 
     def write_table(self):
-        path = os.path.join(self.out, "steps.tsv")
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write("step\tresult\tframe\tms\treason\n")
-            for row in self.rows:
-                fh.write("\t".join(row + (
-                    str(self.row_ms.get(row[0], "")),
-                    self.row_reason.get(row[0], "-"))) + "\n")
-        return path
+        return run_core.write_table(
+            os.path.join(self.out, "steps.tsv"), "windows",
+            [tuple(row) + (str(self.row_ms.get(row[0], "")), self.row_reason.get(row[0], "-"))
+             for row in self.rows])
 
     def steps(self):
         out = []
@@ -3326,6 +3555,19 @@ class Scenario:
         return [ln[5:].split() for ln in text.splitlines()
                 if ln.startswith("LEFT ")]
 
+    def prune_devices(self):
+        """Delete the accounts' stale devices (shared tool/scenario/stand_prep.py); notes go to the log only."""
+        try:
+            sys.path.insert(0, os.path.join(REPO, "tool", "scenario"))
+            import stand_prep
+            env = dict(self.env)
+            env.setdefault("STAND_HOMESERVER", self.cfg.get("STAND_HOMESERVER", ""))
+            for line in stand_prep.prune_accounts([self.user(self.ua), self.user(self.ub)],
+                                                  ["a", "b"], environ=env):
+                self.say(line)
+        except Exception as exc:  # noqa: BLE001
+            self.say("peer prune: helper failed: %s" % type(exc).__name__)
+
     def execute(self):
         """Run all steps, always clean up and write the table -> (line, rc)."""
         self.guest_t0 = self.guest_now()
@@ -3340,7 +3582,10 @@ class Scenario:
                for n in (signal.SIGINT, signal.SIGTERM)}
         pw_reason, pw_warn = "", ""
         killed = ""
+        if self.worker_run:   # the in-process UIA reads use the run's guest worker too
+            os.environ["BC_GUEST_WORKER_RUN"] = self.worker_run
         try:
+            self.prune_devices()   # stale devices of both accounts, before any setup; never changes the verdict
             res = run_steps(self.steps(), reset=self.reset_to_known,
                             on_skip=self.skip_row)
             ok, done, failed, reason = res
@@ -3357,6 +3602,16 @@ class Scenario:
                 pw_reason, pw_warn = self.check_password_absent()
             finally:
                 self.fetch_app_log()
+                if hasattr(self, "meter"):   # (a test may build a Scenario without __init__)
+                    self.say("steps " + self.meter.total_line())   # the run's wall ms and guest calls, summed over the steps
+                try:   # the run's guest worker ends with the run (it also ends itself when idle)
+                    import guest_worker
+                    if self.worker_run:
+                        guest_worker.stop_worker(self.worker_run)
+                except Exception as exc:   # noqa: BLE001  never changes the verdict; the idle time-out ends it
+                    self.say(f"guest worker stop: {type(exc).__name__}: {exc}")
+                finally:
+                    os.environ.pop("BC_GUEST_WORKER_RUN", None)
                 table = self.write_table()
                 for n, h in old.items():
                     signal.signal(n, h)

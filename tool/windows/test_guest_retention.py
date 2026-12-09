@@ -924,3 +924,100 @@ def test_delete_guard_lets_roam_dirs_and_temp_entries_through():
     assert skips["D:\\"]
     assert skips["C:\\Users"]
     assert skips["C:\\ProfileDisk\\Users\\u1\\AppData\\Local"]
+
+
+# ---- locked input<N>.ps1 whose host owner is gone: stop its holder ----
+
+def _dead_pid():
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    return p.pid
+
+
+def _owner_run(monkeypatch, capsys, tmp_path, pid, delete_again_gone=True,
+               extra_procs=()):
+    import re
+    tmp = "E:\\bc-guest\\tmp"
+    path = f"{tmp}\\input{pid}.ps1"
+    other = f"{tmp}\\input{pid + 1}.ps1"
+    why = "hresult=0x80070020"
+    log = {"stops": [], "deletes": []}
+    procs = [(111, "powershell.exe",
+              f"powershell -File {path} -x"),
+             (222, "powershell.exe", f"powershell -File {other}"),
+             (333, "cmd.exe", f"cmd /c {path}")] + list(extra_procs)
+
+    def ps(script, timeout=0):
+        if "Stop-Process" in script:
+            log["stops"].append(script)
+            return 0, "CHECKED\n"
+        if "@PATHS@" not in script and "Remove-Item" not in script:
+            return 0, f"ITEM|{path}|5\nEND|\n"
+        paths = re.findall(r"'([^']*)'", script.split("@(", 1)[1].split(
+            ")", 1)[0])
+        log["deletes"].append(paths)
+        if len(log["deletes"]) == 1 or not delete_again_gone:
+            return 0, "".join(f"LEFT|{p}|{why}\n" for p in paths)
+        return 0, "".join(f"GONE|{p}\n" for p in paths)
+
+    monkeypatch.setattr(R, "run_ps", ps)
+    monkeypatch.setattr(R, "_list_guest_procs", lambda: procs)
+    with pytest.raises(SystemExit) as e:
+        R.main(["--apply", "--state", str(tmp_path / "s.json")])
+    return log, e.value.code, capsys.readouterr().out, path
+
+
+def test_dead_owner_holder_stopped_and_deleted_again(monkeypatch, capsys,
+                                                     tmp_path):
+    pid = _dead_pid()
+    log, code, out, path = _owner_run(monkeypatch, capsys, tmp_path, pid)
+    assert code == 0 and "OK guest_retention:" in out
+    assert f"STOPPED guest_retention: {path} holder=powershell.exe:111 " \
+           f"owner={pid} gone" in out
+    assert out.count("STOPPED") == 1
+    assert len(log["stops"]) == 1 and "111" in log["stops"][0]
+    assert "222" not in log["stops"][0] and "333" not in log["stops"][0]
+    assert len(log["deletes"]) == 2 and log["deletes"][1] == [path]
+
+
+def test_dead_owner_still_left_keeps_tick_logic(monkeypatch, capsys,
+                                                tmp_path):
+    pid = _dead_pid()
+    log, code, out, path = _owner_run(monkeypatch, capsys, tmp_path, pid,
+                                      delete_again_gone=False)
+    assert code == 2 and "tick=1" in out and "STOPPED" in out
+
+
+def test_live_owner_is_never_touched(monkeypatch, capsys, tmp_path):
+    log, code, out, path = _owner_run(monkeypatch, capsys, tmp_path,
+                                      os.getpid())
+    assert code == 2 and "tick=1" in out
+    assert log["stops"] == [] and len(log["deletes"]) == 1
+    assert "STOPPED" not in out
+
+
+def test_holder_naming_other_input_file_is_not_stopped(monkeypatch, capsys,
+                                                       tmp_path):
+    pid = _dead_pid()
+    def only_other(*a, **k):
+        return [(222, "powershell.exe",
+                 f"powershell -File E:\\bc-guest\\tmp\\input{pid + 1}.ps1"),
+                (444, "powershell.exe",
+                 f"powershell -File E:\\bc-guest\\tmp\\input{pid}.ps1x")]
+    monkeypatch.setattr(R, "_list_guest_procs", only_other)
+    tmp = "E:\\bc-guest\\tmp"
+    path = f"{tmp}\\input{pid}.ps1"
+    stops = []
+
+    def ps(script, timeout=0):
+        if "Stop-Process" in script:
+            stops.append(script)
+            return 0, "CHECKED\n"
+        if "Remove-Item" not in script:
+            return 0, f"ITEM|{path}|5\nEND|\n"
+        return 0, f"LEFT|{path}|hresult=0x80070020\n"
+    monkeypatch.setattr(R, "run_ps", ps)
+    with pytest.raises(SystemExit) as e:
+        R.main(["--apply", "--state", str(tmp_path / "s.json")])
+    out = capsys.readouterr().out
+    assert e.value.code == 2 and stops == [] and "STOPPED" not in out

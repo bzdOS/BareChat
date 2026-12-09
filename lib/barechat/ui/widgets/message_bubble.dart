@@ -13,10 +13,12 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:barechat/barechat/features/dev_media_seek.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/ui/widgets/bubble_shape.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/image_download.dart';
+import 'package:barechat/barechat/features/long_press_timeout.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
@@ -31,7 +33,9 @@ import 'package:barechat/barechat/ui/widgets/emoji_picker.dart';
 import 'package:barechat/barechat/ui/widgets/poll_view.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -423,9 +427,7 @@ class BCMessageBubble extends StatelessWidget {
     final previewUrl = previewUrls.firstOrNull;
     final ogData = ogDataList.firstOrNull;
     final hasSpoilers = displayBody.contains('||');
-    final radius = AppState().doubleOf(SettingKeys.bubbleRadius) == 0
-        ? 12.0
-        : AppState().doubleOf(SettingKeys.bubbleRadius);
+    final radius = bubbleRadius();
     final color = outgoing
         ? theme.colorScheme.onSurfaceVariant
         : _senderColor(event.senderId, BCPalette.of(context));
@@ -645,7 +647,7 @@ class BCMessageBubble extends StatelessWidget {
                       bottom: -1,
                       right: -1,
                       child: Tooltip(
-                        message: presenceLabel(senderPresence),
+                        message: presenceLabel(senderPresence, maybeL10n(context)),
                         child: Container(
                           width: 8,
                           height: 8,
@@ -815,6 +817,18 @@ class BCMessageBubble extends StatelessWidget {
               // gesture — honors the system-configured long-press delay
               // (Android) and gates haptic feedback on the app's own toggle
               // (iPhone), instead of a hardcoded duration/always-vibrate.
+              // One measured deviation: the SelectionArea wrapping the
+              // message body joins the gesture arena deeper, so at an
+              // equal wait its long-press-to-select recognizer wins and
+              // the menu never opens (the failing delete runs hold no
+              // menu nodes once the press lands on the body text). The
+              // wait is capped just under Flutter's own kLongPressTimeout
+              // — the arena win this depth can actually take; the system
+              // delay is still honored whenever it is the shorter one.
+              longPressDuration:
+                  SystemLongPress.duration < kLongPressTimeout
+                  ? SystemLongPress.duration
+                  : kLongPressTimeout - const Duration(milliseconds: 1),
               //
               // REQ-THEME-037: this whole-bubble gesture region is its own,
               // separate SemanticsNode (BCLongPress's own Semantics wrapper,
@@ -903,7 +917,7 @@ class BCMessageBubble extends StatelessWidget {
                               )
                             : null,
                         constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * 0.75,
+                          maxWidth: bubbleMaxWidth(context),
                         ),
                         padding: EdgeInsets.only(
                           left: isImage
@@ -943,13 +957,9 @@ class BCMessageBubble extends StatelessWidget {
                                   alpha: 0.18,
                                 )
                               : BCPalette.of(context).sur,
-                          borderRadius: BorderRadius.circular(radius).copyWith(
-                            bottomRight: outgoing
-                                ? const Radius.circular(2)
-                                : null,
-                            bottomLeft: !outgoing
-                                ? const Radius.circular(2)
-                                : null,
+                          borderRadius: bubbleCorners(
+                            outgoing: outgoing,
+                            radius: radius,
                           ),
                           border: isNew
                               ? Border(
@@ -974,14 +984,7 @@ class BCMessageBubble extends StatelessWidget {
                                   color: BCPalette.of(context).bd,
                                   width: 1,
                                 ),
-                          boxShadow: const [
-                            BoxShadow(
-                              // Fixed on purpose: a neutral black drop shadow.
-                              color: Color(0x0F000000),
-                              blurRadius: 4,
-                              offset: Offset(0, 1),
-                            ),
-                          ],
+                          boxShadow: bubbleShadow,
                         ),
                         child: _TimeHitSurface(child: SelectionArea(
                           // The app's own message panel handles right-click and
@@ -1880,7 +1883,7 @@ class BCMessageBubble extends StatelessWidget {
                                           bottom: 4,
                                         ),
                                         child: Text(
-                                          'Poll by ${shortSenderId(event.senderId ?? '')}',
+                                          (maybeL10n(context)?.messagePollBy(shortSenderId(event.senderId ?? '')) ?? 'Poll by ${shortSenderId(event.senderId ?? '')}'),
                                           style: TextStyle(
                                             fontSize: 11,
                                             color: outgoing
@@ -1955,7 +1958,7 @@ class BCMessageBubble extends StatelessWidget {
                                                   start: 6,
                                                 ),
                                             child: Text(
-                                              '$searchMatches matches',
+                                              (maybeL10n(context)?.messageSearchMatches(searchMatches) ?? '$searchMatches matches'),
                                               style: TextStyle(
                                                 fontSize: 10,
                                                 color: outgoing
@@ -2682,6 +2685,7 @@ class BCMessageBubble extends StatelessWidget {
                                                   onRetry != null
                                               ? Semantics(
                                                   button: true,
+                                                  identifier: ChatIds.messageRetry,
                                                   label:
                                                       l10n?.chatViewNotSentTapToRetry ??
                                                       'Not sent — tap to retry',
@@ -2971,8 +2975,8 @@ class BCMessageBubble extends StatelessWidget {
         ? result
         : Tooltip(
             message: searchMatches > 1
-                ? 'Matched search: $searchHighlight ($searchMatches matches)'
-                : 'Matched search: $searchHighlight',
+                ? (maybeL10n(context)?.messageSearchMatchedWithCountTooltip(searchHighlight!, searchMatches) ?? 'Matched search: $searchHighlight ($searchMatches matches)')
+                : (maybeL10n(context)?.messageSearchMatchedTooltip(searchHighlight!) ?? 'Matched search: $searchHighlight'),
             triggerMode: TooltipTriggerMode.longPress,
             child: result,
           );
@@ -5116,8 +5120,8 @@ class BCMessageBubble extends StatelessWidget {
                 ),
                 Tooltip(
                   message: onReply != null
-                      ? 'Reply to this message'
-                      : 'Reply to this message — not available in this room',
+                      ? (l10n?.messageReplyTooltip ?? 'Reply to this message')
+                      : (l10n?.messageReplyUnavailableTooltip ?? 'Reply to this message — not available in this room'),
                   child: ListTile(
                     leading: const Icon(Icons.reply),
                     title: Text(l10n?.reply ?? 'Reply'),
@@ -5182,7 +5186,7 @@ class BCMessageBubble extends StatelessWidget {
                       final String copyText;
                       if (quoted != null) {
                         final quotedBody = quoted.redacted
-                            ? 'Message removed'
+                            ? (l10n?.chatViewMessageRemovedLabel ?? 'Message removed')
                             : quoted.formattedBody != null &&
                                   quoted.formattedBody!.isNotEmpty
                             ? stripHtml(quoted.formattedBody!)
@@ -5407,8 +5411,8 @@ class BCMessageBubble extends StatelessWidget {
                       event.messageType == 'm.text' ||
                           event.messageType == 'm.emote' ||
                           event.messageType == null
-                      ? 'Copies the message as a markdown blockquote'
-                      : 'Copies the media as a markdown link',
+                      ? (l10n?.messageCopyQuoteMarkdownTooltip ?? 'Copies the message as a markdown blockquote')
+                      : (l10n?.messageCopyMediaMarkdownTooltip ?? 'Copies the media as a markdown link'),
                   child: ListTile(
                     leading: const Icon(Icons.code),
                     title: Text(
@@ -5603,8 +5607,8 @@ class BCMessageBubble extends StatelessWidget {
                           SnackBar(
                             content: Text(
                               alreadySaved
-                                  ? 'Already in your saved stickers'
-                                  : 'Sticker saved',
+                                  ? (l10n?.messageStickerAlreadySaved ?? 'Already in your saved stickers')
+                                  : (l10n?.messageStickerSaved ?? 'Sticker saved'),
                             ),
                             duration: const Duration(seconds: 2),
                           ),
@@ -5868,8 +5872,8 @@ class BCMessageBubble extends StatelessWidget {
                       event.messageType == 'm.text' ||
                           event.messageType == 'm.emote' ||
                           event.messageType == null
-                      ? 'Copies the message as a quote'
-                      : 'Copies the media as a quoted link',
+                      ? (l10n?.messageCopyQuoteTooltip ?? 'Copies the message as a quote')
+                      : (l10n?.messageCopyMediaQuoteTooltip ?? 'Copies the media as a quoted link'),
                   child: ListTile(
                     leading: const Icon(Icons.format_quote),
                     title: Text(
@@ -6010,8 +6014,8 @@ class BCMessageBubble extends StatelessWidget {
                   ),
                 Tooltip(
                   message: onTranslate != null
-                      ? 'Translate the message into your preferred language'
-                      : 'Translate — not available for this message',
+                      ? (l10n?.messageTranslateTooltip ?? 'Translate the message into your preferred language')
+                      : (l10n?.messageTranslateUnavailableTooltip ?? 'Translate — not available for this message'),
                   child: ListTile(
                     leading: const Icon(Icons.translate),
                     title: Text(l10n?.chatViewTranslateAction ?? 'Translate'),
@@ -6023,8 +6027,8 @@ class BCMessageBubble extends StatelessWidget {
                 ),
                 Tooltip(
                   message: onReplyPrivate != null
-                      ? 'Reply to this message privately — opens a direct message with the sender'
-                      : 'Reply privately — not available in this room',
+                      ? (l10n?.messageReplyPrivatelyTooltip ?? 'Reply to this message privately — opens a direct message with the sender')
+                      : (l10n?.messageReplyPrivatelyUnavailableTooltip ?? 'Reply privately — not available in this room'),
                   child: ListTile(
                     leading: const Icon(Icons.lock_outline),
                     title: Text(
@@ -6210,19 +6214,23 @@ class BCMessageBubble extends StatelessWidget {
                     // action silently replaced the image/video/file with a
                     // plain-text message before this fix.
                     message: kMediaEditMsgTypes.contains(event.messageType)
-                        ? 'Edit this message\'s caption — keeps the attachment'
-                        : 'Edit this message — opens the input with the current text',
-                    child: ListTile(
-                      leading: const Icon(Icons.edit),
-                      title: Text(
-                        kMediaEditMsgTypes.contains(event.messageType)
-                            ? l10n?.chatViewEditCaptionAction ?? 'Edit caption'
-                            : l10n?.edit ?? 'Edit',
+                        ? (l10n?.messageEditCaptionTooltip ?? 'Edit this message\'s caption — keeps the attachment')
+                        : (l10n?.messageEditTextTooltip ?? 'Edit this message — opens the input with the current text'),
+                    child: withSemanticsId(
+                      ChatIds.chatMenuEdit,
+                      ListTile(
+                        key: ChatKeys.chatMenuEdit,
+                        leading: const Icon(Icons.edit),
+                        title: Text(
+                          kMediaEditMsgTypes.contains(event.messageType)
+                              ? l10n?.chatViewEditCaptionAction ?? 'Edit caption'
+                              : l10n?.edit ?? 'Edit',
+                        ),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          onEdit?.call();
+                        },
                       ),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        onEdit?.call();
-                      },
                     ),
                   ),
                 if (onHideForMe != null)
@@ -6553,7 +6561,11 @@ class BCMessageBubble extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(alreadyReacted ? 'Reaction removed' : 'Reaction added'),
+          content: Text(
+            alreadyReacted
+                ? (maybeL10n(context)?.messageReactionRemoved ?? 'Reaction removed')
+                : (maybeL10n(context)?.messageReactionAdded ?? 'Reaction added'),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -6667,13 +6679,13 @@ class BCMessageBubble extends StatelessWidget {
     // `content.url`/`content.file` shape) so the quote shows real content.
     final isStoryOriginal = original.messageType == 'im.barechat.story';
     final body = original.redacted
-        ? 'Message removed'
+        ? (l10n?.chatViewMessageRemovedLabel ?? 'Message removed')
         : isMediaOriginal
         ? _quoteMediaFilename(original)
         : isStoryOriginal
         ? (original.body != null && original.body!.isNotEmpty
               ? original.body!
-              : 'Story')
+              : (l10n?.composerStoryFallbackCaption ?? 'Story'))
         : original.formattedBody != null && original.formattedBody!.isNotEmpty
         ? stripHtml(original.formattedBody!)
         : (original.body ?? '');
@@ -6730,14 +6742,20 @@ class BCMessageBubble extends StatelessWidget {
       _ => null,
     };
     final quoteDurationLabel = quoteDuration != null
-        ? '${original.messageType == 'm.audio' ? 'Voice' : 'Video'} · ${quoteDuration}s'
+        ? (l10n?.messageQuoteMediaDuration(
+                original.messageType == 'm.audio'
+                    ? l10n.messageQuoteVoiceLabel
+                    : l10n.chatViewTypeVideo,
+                quoteDuration,
+              ) ??
+              '${original.messageType == 'm.audio' ? 'Voice' : 'Video'} · ${quoteDuration}s')
         : null;
     // Plain media-type label ('File'/'Video'/'Voice') for quoted media that
     // carries no duration — the duration label above already names the type.
     final quoteMediaLabel = switch (original.messageType) {
-      'm.file' => 'File',
-      'm.video' => 'Video',
-      'm.audio' => 'Voice',
+      'm.file' => l10n?.chatViewTypeFile ?? 'File',
+      'm.video' => l10n?.chatViewTypeVideo ?? 'Video',
+      'm.audio' => l10n?.messageQuoteVoiceLabel ?? 'Voice',
       _ => null,
     };
     return [
@@ -7424,7 +7442,7 @@ class _SpoilerRevealState extends State<_SpoilerReveal> {
     // through underneath it.
     return Semantics(
       button: true,
-      label: _revealed ? widget.text : 'Hidden spoiler — tap to reveal',
+      label: _revealed ? widget.text : (maybeL10n(context)?.messageSpoilerHidden ?? 'Hidden spoiler — tap to reveal'),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -7636,8 +7654,8 @@ class _CodeBlock extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Tooltip(
               message: language != null && language!.isNotEmpty
-                  ? 'Copy the $language code block'
-                  : 'Copy the code block',
+                  ? (maybeL10n(context)?.messageCopyCodeBlockLanguageTooltip(language!) ?? 'Copy the $language code block')
+                  : (maybeL10n(context)?.messageCopyCodeBlockTooltip ?? 'Copy the code block'),
               child: TextButton.icon(
                 onPressed: () => _copy(context),
                 icon: const Icon(Icons.copy, size: 14),
@@ -7734,10 +7752,10 @@ class _ExpandableTextState extends State<_ExpandableText>
             if (isTruncated || _expanded)
               Tooltip(
                 message: _expanded
-                    ? 'Tap to collapse message'
+                    ? (maybeL10n(context)?.messageCollapseTooltip ?? 'Tap to collapse message')
                     : hiddenLines > 0
-                    ? 'Tap to expand full message — $hiddenLines more ${hiddenLines == 1 ? 'line' : 'lines'} hidden'
-                    : 'Tap to expand full message',
+                    ? (maybeL10n(context)?.messageExpandHiddenLinesTooltip(hiddenLines) ?? 'Tap to expand full message — $hiddenLines more ${hiddenLines == 1 ? 'line' : 'lines'} hidden')
+                    : (maybeL10n(context)?.messageExpandTooltip ?? 'Tap to expand full message'),
                 child: TextButton(
                   onPressed: () => setState(() {
                     _expanded = !_expanded;
@@ -7998,7 +8016,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
 
   /// Plain (network) source for an unencrypted voice message, or a decrypted
   /// local-file source for an encrypted one (matching the recording's own
-  /// encrypted-upload treatment — see VoiceUseCase.stopAndUpload). Returns
+  /// encrypted-upload treatment — see ChatController.sendVoiceMessage). Returns
   /// null if the encrypted attachment couldn't be decrypted.
   Future<Source?> _source() async {
     final file = widget.file;
@@ -8196,8 +8214,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     }
     return withTooltipBoundary(Tooltip(
       message: widget.durationSeconds != null
-          ? 'Voice message (${widget.durationSeconds}s)'
-          : 'Voice message',
+          ? (maybeL10n(context)?.messageVoiceDurationTooltip(widget.durationSeconds!) ?? 'Voice message (${widget.durationSeconds}s)')
+          : (maybeL10n(context)?.voiceMessage ?? 'Voice message'),
       // A Wrap, not a Row: the controls are many fixed-size buttons, so at a
       // narrow bubble width they wrap onto a second line instead of overflowing.
       child: Wrap(
@@ -8205,8 +8223,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
         children: [
           withTooltipBoundary(Tooltip(
             message: widget.durationSeconds != null
-                ? 'Play/pause voice message (${widget.durationSeconds} s)'
-                : 'Play/pause voice message',
+                ? (maybeL10n(context)?.messageVoicePlayPauseDurationTooltip(widget.durationSeconds!) ?? 'Play/pause voice message (${widget.durationSeconds} s)')
+                : (maybeL10n(context)?.messageVoicePlayPauseTooltip ?? 'Play/pause voice message'),
             child: IconButton(
               visualDensity: VisualDensity.compact,
               // No player yet means nothing is loading (it is created on the
@@ -8254,7 +8272,9 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
             ),
           )),
           withTooltipBoundary(Tooltip(
-            message: _muted ? 'Unmute' : 'Mute',
+            message: _muted
+                ? (maybeL10n(context)?.messageAudioUnmute ?? 'Unmute')
+                : (maybeL10n(context)?.messageAudioMute ?? 'Mute'),
             child: IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(
@@ -8266,7 +8286,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
             ),
           )),
           withTooltipBoundary(Tooltip(
-            message: 'Volume: ${(_volume * 100).round()}%',
+            message: (maybeL10n(context)?.audioVolumeTooltip((_volume * 100).round()) ?? 'Volume: ${(_volume * 100).round()}%'),
             child: SizedBox(
               width: 60,
               height: 28,
@@ -8335,8 +8355,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
           )),
           withTooltipBoundary(Tooltip(
             message: widget.sizeText.isEmpty
-                ? 'Download audio'
-                : 'Download audio (${widget.sizeText})',
+                ? (maybeL10n(context)?.messageDownloadAudioTooltip ?? 'Download audio')
+                : (maybeL10n(context)?.messageDownloadAudioSizeTooltip(widget.sizeText) ?? 'Download audio (${widget.sizeText})'),
             child: IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(
@@ -8578,7 +8598,7 @@ class _BeaconInfoContent extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              '$senderName stopped sharing their live location',
+              (maybeL10n(context)?.messageLiveLocationStopped(senderName) ?? '$senderName stopped sharing their live location'),
               style: TextStyle(
                 fontSize: 13,
                 color: color,
@@ -8597,7 +8617,7 @@ class _BeaconInfoContent extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              '$senderName\'s live location share has ended',
+              (maybeL10n(context)?.messageLiveLocationEnded(senderName) ?? '$senderName\'s live location share has ended'),
               style: TextStyle(
                 fontSize: 13,
                 color: color,
@@ -8622,7 +8642,7 @@ class _BeaconInfoContent extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            '$senderName is sharing their live location · until $until',
+            (maybeL10n(context)?.messageLiveLocationSharing(senderName, until) ?? '$senderName is sharing their live location · until $until'),
             style: TextStyle(fontSize: 13, color: color),
           ),
         ),
@@ -8672,8 +8692,8 @@ class _LocationContent extends StatelessWidget {
     final label = match != null
         ? '${match.group(1)}, ${match.group(2)}'
         : geoUri.isEmpty
-        ? 'No coordinates'
-        : 'Location';
+        ? (maybeL10n(context)?.locationNoCoordinates ?? 'No coordinates')
+        : (maybeL10n(context)?.location ?? 'Location');
     final copyLabel = label.isNotEmpty ? label : geoUri;
     return Tooltip(
       message: l10n?.chatViewViewMapTooltip ?? 'View map',
@@ -9193,8 +9213,8 @@ class _ImageContentState extends State<_ImageContent> {
             child: BCHoverTip(
               semanticsTooltip: true,
               message: widget.onDoubleTapZoom != null
-                  ? 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'
-                  : 'Tap to view full image\nLong-press to save image',
+                  ? (maybeL10n(context)?.messageImageTapToViewZoom ?? 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image')
+                  : (maybeL10n(context)?.messageImageTapToView ?? 'Tap to view full image\nLong-press to save image'),
               // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
               // touch only, invisible to keyboard focus traversal despite being
               // the only way to open the fullscreen viewer. Material + InkWell
@@ -9244,8 +9264,8 @@ class _ImageContentState extends State<_ImageContent> {
                               widget.mimeType == 'image/heif';
                           return Tooltip(
                             message: isHeic
-                                ? "This device can't display HEIC photos"
-                                : 'Failed to load image — tap to retry',
+                                ? (maybeL10n(context)?.messageHeicUnsupportedTooltip ?? "This device can't display HEIC photos")
+                                : (maybeL10n(context)?.messageImageLoadFailedTooltip ?? 'Failed to load image — tap to retry'),
                             child: InkWell(
                               onTap: isHeic
                                   ? null
@@ -9281,8 +9301,8 @@ class _ImageContentState extends State<_ImageContent> {
                                     const SizedBox(height: 4),
                                     Text(
                                       isHeic
-                                          ? 'HEIC photo not supported'
-                                          : 'Image failed to load',
+                                          ? (maybeL10n(context)?.messageHeicUnsupportedTitle ?? 'HEIC photo not supported')
+                                          : (maybeL10n(context)?.messageImageLoadFailedTitle ?? 'Image failed to load'),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: muted,
@@ -9291,8 +9311,8 @@ class _ImageContentState extends State<_ImageContent> {
                                     const SizedBox(height: 2),
                                     Text(
                                       isHeic
-                                          ? "This device can't decode HEIC images"
-                                          : 'Tap to retry',
+                                          ? (maybeL10n(context)?.messageHeicUnsupportedDetail ?? "This device can't decode HEIC images")
+                                          : (maybeL10n(context)?.messageTapToRetry ?? 'Tap to retry'),
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontStyle: FontStyle.italic,

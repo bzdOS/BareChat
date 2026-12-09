@@ -21,6 +21,10 @@ mod room_probe_late_join_tests {
     const LATE: &str = "!lateroom:localhost";
     const MARK: &str = "!markroom:localhost";
     const PLAIN: &str = "!plainroom:localhost";
+    static INV_JOINED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    // INV_JOINED is one process-wide switch of the mock server; the tests that
+    // depend on it hold this lock so parallel tests do not flip it under each other.
+    static INV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     type Log = Arc<std::sync::Mutex<Vec<String>>>;
 
     fn ev(ty: &str, key: &str, sender: &str, content: serde_json::Value, n: u32) -> serde_json::Value {
@@ -77,10 +81,21 @@ mod room_probe_late_join_tests {
                         let mut v = syncs[i].clone();
                         v["next_batch"] = serde_json::json!(format!("s{i}"));
                         v.to_string()
+                    } else if method == "GET" && path.contains("/state/") && path.contains("invroom") {
+                        // The server refuses state reads to a user who is only
+                        // invited, and answers once the user has joined.
+                        if INV_JOINED.load(std::sync::atomic::Ordering::SeqCst) {
+                            "{\"algorithm\":\"m.megolm.v1.aes-sha2\"}".to_string()
+                        } else {
+                            status = "403 Forbidden";
+                            "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"not in room\"}".to_string()
+                        }
                     } else if method == "GET" && path.contains("/state/") {
                         // The server knows nothing: a fallback GET gets 404.
                         status = "404 Not Found";
                         "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"not found\"}".to_string()
+                    } else if method == "POST" && path.contains("/join") {
+                        "{\"room_id\":\"!invroom:localhost\"}".to_string()
                     } else if path.contains("/versions") {
                         "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string()
                     } else { "{}".to_string() };
@@ -235,6 +250,118 @@ mod room_probe_late_join_tests {
         assert_eq!((marker, enc), (true, Some(true)), "marker and encryption of a limited-timeline join");
         // Either path is right; the count documents which one runs.
         eprintln!("limited-timeline join: state GETs = {gets}");
+    }
+
+    const INV: &str = "!invroom:localhost";
+
+    fn invite_sync() -> serde_json::Value {
+        let stripped = |ty: &str, key: &str, content: serde_json::Value| serde_json::json!(
+            {"type": ty, "state_key": key, "sender": "@bob:localhost", "content": content});
+        serde_json::json!({"rooms": {"invite": {INV: {"invite_state": {"events": [
+            stripped("m.room.create", "", serde_json::json!({"creator": "@bob:localhost", "room_version": "10"})),
+            stripped("m.room.member", "@alice:localhost", serde_json::json!({"membership": "invite"})),
+        ]}}}}})
+    }
+
+    fn join_sync_encrypted() -> serde_json::Value {
+        sync_with(serde_json::json!({INV: room_json(false, true)}))
+    }
+
+    async fn wait_probe(acct: &Arc<AccountState>, room: &Room) {
+        for _ in 0..100 {
+            if room_probe_cached(acct, room).is_some() { return; }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    /// B1: a probe that finished while the room was only INVITED (server said
+    /// "no encryption event": 404) must not survive the join whose sync
+    /// delivers m.room.encryption.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn probe_cached_at_invite_time_does_not_hide_encryption_after_join() {
+        let _inv = INV_LOCK.lock().await;
+        let syncs = vec![invite_sync(), join_sync_encrypted()];
+        let (at_invite_cached, after_join) = with_client(syncs, |c, _log, acct| Box::pin(async move {
+            register_probe_invalidation_handler(&c, acct.clone());
+            sync(&c).await;
+            let room = c.get_room(&RoomId::parse(INV).unwrap()).expect("invited room");
+            let first = room_encrypted_nonblocking(&acct, &c, &room);
+            wait_probe(&acct, &room).await;
+            let cached = room_probe_cached(&acct, &room).map(|p| p.encrypted);
+            sync(&c).await;
+            let room = c.get_room(&RoomId::parse(INV).unwrap()).expect("joined room");
+            let after = room_encrypted_nonblocking(&acct, &c, &room);
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let after2 = room_encrypted_nonblocking(&acct, &c, &room);
+            ((first, cached), (after, after2, encryption_state_flag(room.encryption_state())))
+        })).await;
+        eprintln!("B1 invite-time: {at_invite_cached:?} after join: {after_join:?}");
+        assert_eq!(after_join.0.or(after_join.1), Some(true), "joined encrypted room reports is_encrypted=true");
+    }
+
+    /// B3: the app accepts the invite (join request answered, room now joined
+    /// locally) and renders the room BEFORE the sync that carries its state;
+    /// that sync then delivers m.room.encryption.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn render_between_join_call_and_join_sync_does_not_hide_encryption() {
+        let _inv = INV_LOCK.lock().await;
+        INV_JOINED.store(true, std::sync::atomic::Ordering::SeqCst);
+        let syncs = vec![invite_sync(), join_sync_encrypted()];
+        let (pre, rows) = with_client(syncs, |c, _log, acct| Box::pin(async move {
+            register_probe_invalidation_handler(&c, acct.clone());
+            sync(&c).await;
+            let id = RoomId::parse(INV).unwrap();
+            c.join_room_by_id(&id).await.expect("join");
+            let room = c.get_room(&id).expect("room");
+            let st = (room.state(), room.is_state_fully_synced(), encryption_state_flag(room.encryption_state()));
+            let first = room_encrypted_nonblocking(&acct, &c, &room);
+            wait_probe(&acct, &room).await;
+            let cached = room_probe_cached(&acct, &room).map(|p| p.encrypted);
+            sync(&c).await;
+            let room = c.get_room(&id).expect("room");
+            let mut rows = Vec::new();
+            for _ in 0..10 {
+                rows.push(room_encrypted_nonblocking(&acct, &c, &room));
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            ((format!("{st:?}"), first, cached), rows)
+        })).await;
+        eprintln!("B3 before join sync: {pre:?}; rows after: {rows:?}");
+        assert!(rows.contains(&Some(true)), "{rows:?}");
+    }
+
+    /// B4: the invite is listed (a probe runs while only invited; the server
+    /// refuses the state read, so the answer is unknown), the app accepts it
+    /// (room joined locally, its state not synced yet) and the room is
+    /// rendered again before the sync that carries its state. The server now
+    /// answers: the room must report is_encrypted=true, not keep the
+    /// invite-time unknown answer.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn invite_time_probe_is_not_reused_for_the_joined_room() {
+        let _inv = INV_LOCK.lock().await;
+        INV_JOINED.store(false, std::sync::atomic::Ordering::SeqCst);
+        let syncs = vec![invite_sync(), join_sync_encrypted()];
+        let (at_invite, rows) = with_client(syncs, |c, _log, acct| Box::pin(async move {
+            register_probe_invalidation_handler(&c, acct.clone());
+            sync(&c).await;
+            let id = RoomId::parse(INV).unwrap();
+            let room = c.get_room(&id).expect("invited room");
+            let _ = room_encrypted_nonblocking(&acct, &c, &room);
+            wait_probe(&acct, &room).await;
+            let at_invite = room_probe_cached(&acct, &room).map(|p| p.encrypted);
+            INV_JOINED.store(true, std::sync::atomic::Ordering::SeqCst);
+            c.join_room_by_id(&id).await.expect("join");
+            let room = c.get_room(&id).expect("room");
+            let mut rows = Vec::new();
+            for _ in 0..20 {
+                rows.push(room_encrypted_nonblocking(&acct, &c, &room));
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            (at_invite, rows)
+        })).await;
+        eprintln!("B4 at invite: {at_invite:?}; rows after local join: {rows:?}");
+        assert_eq!(at_invite, Some(None), "the invite-time probe was refused");
+        assert!(rows.contains(&Some(true)), "joined encrypted room kept the invite-time answer: {rows:?}");
     }
 }
 // END_ROOM_PROBE_LATE_JOIN_TESTS

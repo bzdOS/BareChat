@@ -1528,7 +1528,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 message: d.deviceId,
                                 child: Text(
                                   renamed
-                                      ? '${name ?? d.deviceId} (renamed)'
+                                      ? L10n.of(context).devicesRenamedLabel(name ?? d.deviceId)
                                       : (name ?? d.deviceId),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -2044,7 +2044,7 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
         // REQ-CHAT-050: a specific, human-readable status — "Verification
         // cancelled" for a plain cancel, "Verification failed: <reason>"
         // for an actual mismatch/failure — not a blank screen or stack trace.
-        final text = verificationCancelMessage(_status['reason']?.toString());
+        final text = verificationCancelMessage(_status['reason']?.toString(), l10n);
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [

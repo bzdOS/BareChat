@@ -633,14 +633,14 @@ Color? presenceColor(String? presence, BCPalette palette) {
   }
 }
 
-String presenceLabel(String? presence) {
+String presenceLabel(String? presence, [L10n? l10n]) {
   switch (presence) {
     case 'online':
-      return 'Online';
+      return l10n?.presenceOnline ?? 'Online';
     case 'unavailable':
-      return 'Away';
+      return l10n?.presenceAway ?? 'Away';
     case 'offline':
-      return 'Offline';
+      return l10n?.presenceOffline ?? 'Offline';
     default:
       return '';
   }
@@ -1057,8 +1057,9 @@ Widget hideValueFromSemantics({
 /// real Android).
 String friendlyError(Object e, [L10n? l10n]) {
   final s = e.toString();
-  // The core's own classification first (ffi_spec.yaml error_kinds, `errcode_kind`
-  // in lib.rs); an unclassified or non-core error takes the text matching below.
+  // The core classifies a Matrix failure (ffi_spec.yaml error_kinds, `errcode_kind`
+  // in error_kinds.rs); this only turns that kind into text and never reads an
+  // errcode or the server's wording. An unclassified error falls through.
   if (e is CoreError) {
     switch (e.kind) {
       case CoreErrorKind.wrongPassword:
@@ -1068,20 +1069,20 @@ String friendlyError(Object e, [L10n? l10n]) {
         return l10n?.loginErrorPermissionDenied ??
             'You don\'t have permission to do that';
       case CoreErrorKind.sessionExpired:
-        return 'Session expired — please sign in again';
+        return l10n?.loginErrorSessionExpired ?? 'Session expired — please sign in again';
       case CoreErrorKind.unrecognized:
-        return 'This server doesn\'t support that yet';
+        return l10n?.errorUnsupportedByServer ?? 'This server doesn\'t support that yet';
       case CoreErrorKind.notFound:
-        return 'Not found';
+        return l10n?.errorNotFound ?? 'Not found';
       case CoreErrorKind.limitExceeded:
-        return 'Rate limited — slow down';
+        return l10n?.errorRateLimited ?? 'Rate limited — slow down';
       case CoreErrorKind.userInUse:
-        return 'This username is taken';
+        return l10n?.errorUsernameTaken ?? 'This username is taken';
       case CoreErrorKind.timeout:
-        return 'Request timed out';
+        return l10n?.errorRequestTimedOut ?? 'Request timed out';
       case CoreErrorKind.serverError:
         final code = serverErrorStatus(s);
-        if (code != null) return 'The server answers $code';
+        if (code != null) return l10n?.loginErrorServerStatus(code) ?? 'The server answers $code';
         break;
       case CoreErrorKind.unreachable:
       case CoreErrorKind.discoveredHomeserverFailed:
@@ -1089,55 +1090,12 @@ String friendlyError(Object e, [L10n? l10n]) {
         break;
     }
   }
-  if (s.contains('M_FORBIDDEN')) {
-    // M_FORBIDDEN is the homeserver's generic "you may not do that"
-    // answer and is by far the most common error in a login flow —
-    // because the vast majority of M_FORBIDDEN there are wrong
-    // passwords. The old code returned a generic "You don't have
-    // permission to do that" for every M_FORBIDDEN, which made it
-    // indistinguishable from a real permission failure mid-flow (e.g.
-    // trying to join a room you have no invite for). The check below
-    // preserves that generic message for any M_FORBIDDEN that does
-    // NOT come from a login-shaped call — currently the only way to
-    // tell them apart is the message body, since matrix-rust-sdk
-    // surfaces the same errcode for both, and the practical shape of
-    // a wrong-password body is `403 Forbidden: ...Wrong password...`
-    // / `...Invalid password...` / `...M_FORBIDDEN...login...` while
-    // a real permission failure names the resource. Specific
-    // substrings picked from what the project's own homeserver
-    // returns today; any new shape would need its own line here.
-    final lower = s.toLowerCase();
-    // Only a message that actually says the password was wrong earns the
-    // "wrong password" advice; a generic M_FORBIDDEN (including the
-    // homeserver's "Invalid username or password", which is the same for
-    // an unknown user) must not claim the password was the problem.
-    final isWrongPassword = lower.contains('wrong password');
-    return isWrongPassword
-        ? (l10n?.loginErrorWrongPassword ?? 'Wrong password — please try again')
-        : (l10n?.loginErrorPermissionDenied ??
-              'You don\'t have permission to do that');
+  if (s.contains('SocketException') || s.contains('HandshakeException')) {
+    return l10n?.errorNetwork ?? 'Network error — check your connection';
   }
-  if (s.contains('M_UNKNOWN_TOKEN')) {
-    // Login on an already-valid session can land here if the homeserver
-    // has revoked the previous token. Distinct from M_FORBIDDEN because
-    // the right next step is different (sign in again, not "type your
-    // password more carefully").
-    return 'Session expired — please sign in again';
+  if (s.contains('timeout')) {
+    return l10n?.errorRequestTimedOut ?? 'Request timed out';
   }
-  if (s.contains('M_UNRECOGNIZED')) {
-    // M_UNRECOGNIZED at the `getOwnDisplayName` call site used to leak
-    // as a raw `Exception: getOwnDisplayName failed...` and crashed
-    // the Settings screen on real Android. A bare "Unsupported" is the
-    // honest answer for whatever end-user is looking at the screen
-    // when the homeserver rejects the call shape.
-    return 'This server doesn\'t support that yet';
-  }
-  if (s.contains('M_NOT_FOUND')) return 'Not found';
-  if (s.contains('M_LIMIT_EXCEEDED')) return 'Rate limited — slow down';
-  if (s.contains('M_USER_IN_USE')) return 'This username is taken';
-  if (s.contains('SocketException') || s.contains('HandshakeException'))
-    return 'Network error — check your connection';
-  if (s.contains('timeout')) return 'Request timed out';
   return s;
 }
 
@@ -1304,13 +1262,13 @@ bool isServerRelatedLoginError(String error, CoreErrorKind? kind) {
 /// status BareChat shows — "Verification cancelled" for a plain cancel,
 /// "Verification failed: `<reason>`" for an actual mismatch/failure — never a
 /// blank screen or a raw exception/stack trace.
-String verificationCancelMessage(String? reason) {
+String verificationCancelMessage(String? reason, [L10n? l10n]) {
   final r = (reason == null || reason.isEmpty)
       ? 'the verification was cancelled'
       : reason;
   return r.toLowerCase().contains('cancelled')
-      ? 'Verification cancelled'
-      : 'Verification failed: $r';
+      ? (l10n?.verificationCancelledStatus ?? 'Verification cancelled')
+      : (l10n?.verificationFailedReason(r) ?? 'Verification failed: $r');
 }
 
 /// Pick an image from gallery and upload via backend. Returns mxc:// URI or null.
@@ -1628,7 +1586,7 @@ Future<void> showRevealableSecretDialog(
                   context,
                 ).showSnackBar(SnackBar(content: Text(copiedMessage)));
               },
-              child: const Text('Copy'),
+              child: Text(L10n.of(context).copy),
             ),
           ],
         ),

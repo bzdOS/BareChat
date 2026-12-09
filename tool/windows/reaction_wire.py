@@ -44,7 +44,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(REPO, "tool", "android_scenario"))
+sys.path.insert(0, os.path.join(REPO, "tool", "scenario"))
 USER_PREFIX = "bc_win_"
 GUEST_DIR = "E:\\bc-p1171"
 
@@ -176,19 +176,19 @@ def main():
     pw_a, pw_b = secret(env, ua), secret(env, ub)
     scratch = tempfile.mkdtemp(prefix="winr")
     os.environ["SCENARIO_DIR"] = scratch
-    import peer as P  # noqa: E402
+    import peer_core as P  # noqa: E402
     import guest_agent as G  # noqa: E402
     b = USER_PREFIX + ub
-    me = P.console(b, pw_b, ["login"], b)
+    me = P.login(b, pw_b, b)
     uid = ((me.get("session") or {}).get("user_id")) or ""
     if not me.get("ok") or ":" not in uid:
         fail("peer login: %s" % str(me.get("error"))[:80])
     domain = uid.split(":", 1)[1]
-    r = P.console(b, pw_b, ["create-room", "winr %d" % int(time.time()), "--encrypt"], b)
+    r = P.create_room(b, pw_b, b, "winr %d" % int(time.time()))
     if not r.get("ok"):
         fail("peer create-room: %s" % str(r.get("error"))[:80])
     room = r["room_id"]
-    inv = P.console(b, pw_b, ["invite", room, "@%s:%s" % (USER_PREFIX + ua, domain)], b)
+    inv = P.invite(b, pw_b, b, room, "@%s:%s" % (USER_PREFIX + ua, domain))
     if not inv.get("ok"):
         fail("peer invite: %s" % str(inv.get("error"))[:80])
     print("STAGE peer room created encrypted, app account invited")

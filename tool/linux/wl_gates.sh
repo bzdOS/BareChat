@@ -137,8 +137,8 @@ r_room_of() {
 # taken on every call as evidence only; a tree that cannot be read fails the step ($2) with the reason.
 login_state() {
   shot "$1" "$2"; tree_read "$2"
-  if has_all "$tree_txt" 'вход в barechat|имя пользователя'; then login_st=form
-  elif has_all "$tree_txt" "$(list_needle)|сообщение"; then login_st=ready
+  if has_all "$tree_txt" "$(login_form_re)"; then login_st=form
+  elif has_all "$tree_txt" "$(list_needle)|$(l10n_re chatInputMessageHint)"; then login_st=ready
   elif chats_syncing "$tree_txt"; then login_st=syncing
   else login_st=other; fi
 }
@@ -214,7 +214,12 @@ type_send() {
 #   and the desktop hover bar (HoverReactionBar, chat_view.dart:9487-9490) both use Semantics(button: true, label:
 #   l10n.chatViewReactWithLabel(e)): "React with 👍" / «Реагировать: 👍» (intl_en.arb:1327, intl_ru.arb:956). An ERE,
 #   anchored at the start of the name, no `$`, no role.
-react_needle() { printf '%s' '^(react with|реагировать:)'; }
+react_needle() { l10n_re --start chatViewReactWithLabel; }
+# purpose: The label that only the long-press message MENU carries: its "React" item (l10n chatViewReactAction,
+#   message_bubble.dart: the bottom-sheet menu and the desktop popup menu; nothing else in lib/ uses the key). The
+#   desktop hover bar (HoverReactionBar, chat_view.dart) carries only "React with <emoji>" (react_needle), so a
+#   hover bar alone never matches this. Anchored at the start and at the end of the line: "React with 👍" must not match.
+menu_needle() { l10n_re --start --end eol chatViewReactAction; }
 # purpose: React to a message through its own semantics actions, no pointer: the bubble's LongPress action opens the
 #   message menu (message_bubble.dart ~810-835, Semantics(onLongPress: _showMenu) when onMessageTap is null), the menu
 #   carries the quick-reaction row, and the first emoji is pressed by its label (react_needle).
@@ -230,7 +235,7 @@ hover_react() {
     [ "$arc" = 0 ] || return 1
     sleep 1.5
     shot "$2" react
-    sem_has "$(react_needle)"; src=$?
+    sem_has "$(react_needle) && $(menu_needle)"; src=$?   # the hover bar alone is not the menu
     [ "$src" = 2 ] && fail g2_react "reaction menu: $sem_why"
     [ "$src" = 0 ] && { bar=1; break; }
     close_bar
@@ -243,19 +248,31 @@ hover_react() {
   shot "$2-after" react
   close_bar
 }
-# purpose: If the reaction menu is still open in the tree press Escape (three tries), so that no menu covers the next
-#   bubble. A tree that cannot be read fails the step close_bar with the reason.
+# purpose: If the long-press message menu is still open in the tree (menu_needle) press Escape, at most two times, so
+#   that no menu covers the next bubble. The hover bar (react_needle only, pointer resting on a bubble) is NOT a menu:
+#   Escape in a chat goes back to the room list (REQ-CHAT-048), so it is never pressed for it.
+#   input: none (reads the app's accessibility tree).
+#   output: rc 0 when no menu is open (nothing pressed) or the menu closed; a menu still open after two Escapes fails the
+#   step close_bar ("message menu still open after Escape"; the matching nodes with role, states and ancestor chain go to
+#   $out/close_bar-sem.txt, named in the reason); a tree that cannot be read fails it with the reason.
 close_bar() {
   local i src
   for i in 1 2 3; do
     shot pp-check close_bar
-    sem_has "$(react_needle)"; src=$?
+    sem_has "$(menu_needle)"; src=$?
     [ "$src" = 2 ] && fail close_bar "$sem_why"
     [ "$src" = 0 ] || return 0
-    say "reaction menu still open (try $i), Escape"
+    [ "$i" = 3 ] && break
+    say "message menu still open (try $i), Escape"
     wl_input key Escape; sleep 1
   done
-  say "reaction menu could not be closed"
+  # the evidence a human needs and the frames cannot give: the matching node(s) with role, AT-SPI states and the full
+  # ancestor chain (is it a ghost under no menu, or a second real sheet). Only on this failure.
+  local ev="${out:-.}/close_bar-sem.txt" pid
+  pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} ancestry --regex ${pid:+--pid "$pid"} "$(menu_needle)" >"$ev" 2>&1 \
+    || printf '(ancestry read ended rc=%s)\n' "$?" >>"$ev"
+  fail close_bar "message menu still open after Escape (matching nodes with ancestors: $ev)"
 }
 
 # ================= side B: second app instance =================
@@ -265,7 +282,7 @@ pids="$pids $(cat "$runB/sway.pid")"
 # the receiver setting is tried on A in a second pass (g3_delete_erase_receiver).
 with_b app_start "$homeB" "$out/app-b.log"; appsB="$app_pids"; app_pids="$appsA"
 with_b wl_wait_first_frame "$out/app-b.log" 90 2>>"$log" || fail b_start "first frame of side B's app"
-with_b wait_text b-01-start b_start 'вход в barechat|имя пользователя' 30 || fail b_start "login form on side B"
+with_b wait_text b-01-start b_start "$(login_form_re)" 30 || fail b_start "login form on side B"
 with_b ui_login "$ub" b-02-login || fail b_login "side B's app signed in"
 with_b wait_text b-03-list b_list "$(g_room_re "$room")" 40 || fail b_list "room $room listed on side B"
 for i in 1 2 3; do
@@ -360,7 +377,7 @@ if wait_text 14b-del-before-a g3_delete_keep "$chat_re && $md" 60; then
     gate_row g3_delete_erase "BLOCKED: the redaction was not accepted by the server ($rd)" "$dba" ;; esac
   if [ "${rd%% *}" = redacted ]; then
     # B's own deletion erases its copy whatever the setting; the wait below is for the stub, which must NOT come, which gets the same redaction
-    with_b wait_text b-08-del-b g3_delete_erase 'сообщение удалено|message removed|message deleted' 30 || true
+    with_b wait_text b-08-del-b g3_delete_erase "$(l10n_re chatViewMessageRemovedLabel)" 30 || true
     sleep 6
     shot 15-del-a g3_delete_keep
     with_b shot b-08-del-b g3_delete_erase
@@ -396,7 +413,7 @@ wl_open_room_by_search() {
   local pre="$1" stp="$2" try j
   for try in 1 2 3; do
     wait_text "$pre" "$stp" "$(list_needle)" 60 || continue
-    media_sem_act "search field" "$(search_needle)" || continue   # the miss reason is logged and in sem_why
+    search_field_act || continue   # the miss reason is logged and in sem_why
     sleep 1
     wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
     shot "$pre-s$try" "$stp"
@@ -469,7 +486,7 @@ g1_restart() {
   app_start "$homeA" "$out/app-$2.log"; appsA="$app_pids"
   wl_wait_first_frame "$out/app-$2.log" 90 2>>"$log" || fail restart_a "first frame of the restarted app ($3)"
   wait_text "$2-list-first" restart_a "$(list_needle)" 60 || fail restart_a "chat list shown after restart ($3)"
-  printf '%s' "$text" | grep -Eq 'вход в barechat|имя пользователя' && fail restart_a "sign-in form shown after restart ($3)"
+  printf '%s' "$text" | grep -Eq "$(login_form_re)" && fail restart_a "sign-in form shown after restart ($3)"
   lt1="$text"
   sleep 5; shot "$2-list-settled" restart_a; tree_read restart_a; lt2="$tree_txt"
   g_room_listed "$lt2" "$room" || { gate_row "$1" "BLOCKED: room $room not in the list after restart ($3)" "$last_frame"; return; }
@@ -493,7 +510,7 @@ r_reopen_room() {
     with_b wl_input key shift+h
     sleep 2
     with_b wait_text "r-reopen-$try" r_reopen "$(list_needle)" 30 || continue
-    with_b media_sem_act "search field" "$(search_needle)" || continue   # the miss reason is logged and in sem_why
+    with_b search_field_act || continue   # the miss reason is logged and in sem_why
     sleep 1
     with_b wl_input key ctrl+a; printf '%s' "$room" | with_b wl_input type; sleep 2
     for j in 1 2 3; do

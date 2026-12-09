@@ -732,7 +732,7 @@ void main() {
   // record pointed at, and nothing removed them. Measured on the Windows guest:
   // 3 launches -> 3 new directories, the account's recorded dbPath unchanged.
   test(
-    're-login of an already-registered account leaves no orphan store behind',
+    're-login of an already-registered account ends on the store holding the new session, with no orphan',
     () async {
       final docs = await Directory.systemTemp.createTemp(
         'barechat_relogin_docs_',
@@ -762,55 +762,63 @@ void main() {
         reason: 'the very first login records the store it actually used',
       );
 
-      // Now the relaunch case, twice: beginAddAccount() is what every login
-      // path calls when accounts is non-empty, and it deliberately points the
-      // singleton at a never-before-used store.
+      // Re-login, twice: beginAddAccount() is what every login path calls when
+      // accounts is non-empty, and it points the singleton at a never-before
+      // used store, where the login writes the NEW session. The account must
+      // end up on that store, and the old one must be gone.
+      var previous = recorded;
       for (final attempt in [1, 2]) {
+        // The store the account owns now holds a (dead) session.
+        final prevDir = Directory(previous);
+        await prevDir.create(recursive: true);
+        await File(
+          '${prevDir.path}${Platform.pathSeparator}session.json',
+        ).writeAsString('{"token":"dead-$attempt"}');
+
         await AccountManager().beginAddAccount();
-        final orphan = BareChatBackend().dbPath!;
+        final fresh = BareChatBackend().dbPath!;
         expect(
-          orphan,
-          isNot(recorded),
+          fresh,
+          isNot(previous),
           reason: 'beginAddAccount must hand out a fresh store',
         );
-
-        // Rollback: make the orphan look exactly like what it is on disk -- a
-        // directory holding a session file, which is how matrix-rust-sdk's
-        // sqlite_store actually appears.
-        final orphanDir = Directory(orphan);
-        await orphanDir.create(recursive: true);
+        final freshDir = Directory(fresh);
+        await freshDir.create(recursive: true);
         await File(
-          '${orphanDir.path}${Platform.pathSeparator}session.json',
-        ).writeAsString('{"fresh_device_id":"relogin-$attempt"}');
+          '${freshDir.path}${Platform.pathSeparator}session.json',
+        ).writeAsString('{"token":"new-$attempt"}');
 
         await AccountManager().addAccount(
           userId: '@relogin:localhost',
           homeserver: 'https://localhost',
         );
 
+        final mine = AccountManager().accounts
+            .where((a) => a.userId == '@relogin:localhost')
+            .toList();
+        expect(mine, hasLength(1), reason: 'no duplicate entry (re-login $attempt)');
         expect(
-          await orphanDir.exists(),
+          mine.single.dbPath,
+          fresh,
+          reason: 'the account must own the store holding the NEW session',
+        );
+        expect(
+          File('${mine.single.dbPath}${Platform.pathSeparator}session.json')
+              .readAsStringSync(),
+          contains('new-$attempt'),
+        );
+        expect(
+          await prevDir.exists(),
           isFalse,
-          reason:
-              'a store no account record points at must not be left on disk '
-              '(relaunch $attempt) — each relaunch used to create one',
+          reason: 'the old store must not be left on disk (re-login $attempt)',
         );
-        expect(
-          AccountManager().accounts
-              .firstWhere((a) => a.userId == '@relogin:localhost')
-              .dbPath,
-          recorded,
-          reason: 'a re-login must not move the account onto the fresh store',
-        );
-        // ...and the live backend must be put back on the store the account
-        // owns, not left opened on the directory we just deleted.
         expect(
           BareChatBackend().dbPath,
-          recorded,
-          reason:
-              'after dropping the orphan, the open handle belongs on the '
-              'account\'s own store again (relaunch $attempt)',
+          fresh,
+          reason: 'the open backend belongs on the account\'s store',
         );
+        expect(AccountManager().accounts, hasLength(1));
+        previous = fresh;
       }
     },
     timeout: const Timeout(Duration(seconds: 90)),

@@ -20,6 +20,11 @@ Optional behaviour, all off unless asked for (the contract above is unchanged wi
   --hang           chat/completions with the right key is accepted and logged (`status=0`, the request arrived) but never
                    answered: the connection stays open until the stub stops. /v1/models and bad-key requests behave as usual.
 One log line per request: `<method> <path> model=<model|-> status=<code>`. The key is never logged.
+  --exit-with-parent  the stub ends within about a second after the process that started it has died (also by SIGKILL),
+                   so a killed test run cannot leave it behind. Off by default: a stub started from a launcher shell that
+                   exits must keep running.
+SIGTERM ends the stub at once in every state (idle keep-alive connections, a --hang handler, a SIGTERM that was
+inherited as ignored): the handler is installed explicitly and leaves the process without waiting for any thread.
 Binds 127.0.0.1 only. --port 0 picks a free port; the line `PORT <n>` is printed on stdout once it listens.
 """
 import argparse
@@ -27,8 +32,10 @@ import hashlib
 import hmac
 import json
 import os
+import signal
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODELS = ["stub-free-a", "stub-free-b"]
@@ -134,6 +141,7 @@ def main(argv=None):
     ap.add_argument("--deny-file")
     ap.add_argument("--detail-log")
     ap.add_argument("--hang", action="store_true")
+    ap.add_argument("--exit-with-parent", action="store_true")
     a = ap.parse_args(argv)
     with open(a.key_file, encoding="utf-8") as f:
         key = f.read().strip()
@@ -141,6 +149,18 @@ def main(argv=None):
         print("empty key file", file=sys.stderr)
         return 2
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(key, a.log, a.gone_model, a.deny_file, a.detail_log, a.hang))
+    srv.daemon_threads = True
+    # SIGTERM: leave at once. Nothing is buffered (every log line is its own open/append/close), so there is nothing
+    # to flush, and waiting for a handler thread (a --hang one never returns) is what must not happen.
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+    if a.exit_with_parent:
+        parent = os.getppid()
+
+        def watch():
+            while os.getppid() == parent:
+                time.sleep(0.5)
+            os._exit(0)
+        threading.Thread(target=watch, daemon=True).start()
     print("PORT %d" % srv.server_address[1], flush=True)
     try:
         srv.serve_forever()

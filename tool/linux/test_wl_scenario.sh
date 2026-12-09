@@ -19,6 +19,7 @@
 # END_TEST_WL_SCENARIO
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; dir="${STAND_TEST_WL_DIR:-$here}"
+. "$here/l10n_re.sh"; export -f l10n_re login_form_re   # needles built from the arb files; the stubs and fixtures below run in child shells
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 SECRET=pw-Sekret-9f3k
 RUN=123456; ROOM="scn-$RUN"
@@ -27,8 +28,10 @@ sha8() { printf "%s" "$1" | sha256sum | cut -c1-8; }
 H_SW="$(sha8 "agent-switch-$RUN")"; H_KO="$(sha8 "agent-key-ok-$RUN")"; H_NO="$(sha8 "agent-net-ok-$RUN")"; H_TW="$(sha8 "agent-two-$RUN")"; H_EF="$(sha8 "agent-effort-$RUN")"
 # the scenario under test lives in a copy so that it finds its own repo layout
 mkdir -p "$tmp/repo/tool" "$tmp/repo/scripts"; cp -r "$dir" "$tmp/repo/tool/linux"
-mkdir -p "$tmp/repo/tool/scenario"; cp "$dir/../scenario/media_steps.json" "$tmp/repo/tool/scenario/media_steps.json"
-cp "$dir/../scenario/agent_stub.py" "$dir/../scenario/agent_free_models.json" "$tmp/repo/tool/scenario/"   # the agent steps start the real stub   # wl_media.py reads the shared media list from there
+# the whole shared tool/scenario, as production ships it (spare_node.sh archives all of it); only tests and caches stay out.
+# WL_TEST_SCN_SKIP names one file to leave out (falsification: a module the scripts import must make the cases fail)
+mkdir -p "$tmp/repo/tool/scenario"
+for f in "$dir"/../scenario/*; do b="${f##*/}"; case "$b" in test_*|__pycache__) continue;; esac; [ "$b" = "${WL_TEST_SCN_SKIP:-}" ] && continue; cp -r "$f" "$tmp/repo/tool/scenario/"; done
 if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then sed -i '/WL_HS_DIR\/stop.sh/d' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
 # deliberately broken copies for the semantics-act cases: sem_act never acts / sem_field never reads
 if [ "${WL_TEST_MUTATE:-0}" = noact ]; then sed -i 's/^sem_act() {$/sem_act() { return 1/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
@@ -277,8 +280,8 @@ good_fixtures() {
   # '1 комната соответствует' line and in the row title; the Accept button is under the row
   f 03-invite-a "чаты поиск комнат приглашения @ROOM@ 1 комната соответствует @ROOM@ принять отклонить"
   f 04-list-a "чаты поиск комнат @ROOM@ 1 комната соответствует @ROOM@ принять"
-  f 05-chat-a "@ROOM@ не защищена сквозным шифрованием сообщение..."
-  f 06-chat-room-state "@ROOM@ не защищена сквозным шифрованием сообщение..."
+  f 05-chat-a "@ROOM@ эта комната не защищена сквозным шифрованием"$'\n'"сообщение..."
+  f 06-chat-room-state "@ROOM@ эта комната не защищена сквозным шифрованием"$'\n'"сообщение..."
   f typed-a_to_b "сообщение hello-from-a-@RUN@"
   f 07-b-to-a "hello-from-b-@RUN@ сообщение"
   f 08-a-to-b "hello-from-a-@RUN@ сообщение"
@@ -290,7 +293,7 @@ good_fixtures() {
   f 09-restart-a "чаты поиск комнат @ROOM@"
   f 10-restart-chat "hello-from-a-@RUN@ hello-from-b-@RUN@ сообщение"
   f 11-net-down "нет сети поиск комнат"
-  f 12-net-up "@ROOM@ hello-from-b-@RUN@ hello-from-a-@RUN@ сообщение..."
+  f 12-net-up "@ROOM@ hello-from-b-@RUN@ hello-from-a-@RUN@"$'\n'"сообщение..."
   f typed-send_after "сообщение after-outage-a-@RUN@"
   f 13-send-after "after-outage-a-@RUN@ сообщение"
   f 14-recv-after "after-outage-b-@RUN@ сообщение"
@@ -300,18 +303,41 @@ media_env=(WL_MEDIA=0)
 # agent chat steps are on unless WL_AGENT=0: the older runs switch them off; agent_env switches them on (and sets the free-model hook)
 agent_env=(WL_AGENT=0)
 run_scn() { # run_scn <outdir> [scenario-path]: the scenario with all stubs on PATH; prints its last line
+  [ "$skip" = 1 ] && return 0   # section not selected in this shard
   env -u WL_MEDIA -u WL_AGENT -u WL_AGENT_KEYS_FILE -u WL_AGENT_FREE_SPEC "${media_env[@]}" "${agent_env[@]}" PATH="$tmp/bin:$PATH" WL_BUNDLE="$tmp/bundle" WL_HS_DIR="$tmp/hs" WL_HS_URL=http://stub.invalid:1 WL_SERVER_NAME=stub.invalid \
     WL_ACCOUNTS="$tmp/acc" WL_OUT="$1" STAND_WL_PARENT=parent STAND_WL_CONF="$tmp/conf" \
     WL_RUN_ID=$RUN WL_USER_A=fixa WL_USER_B=fixb WL_PEER_CMD="$tmp/peer" WL_ACCOUNTS_CMD="$tmp/accounts" WL_LEFTOVER_CHECK="$tmp/leftover.py" \
     WL_SEMANTICS_CMD="$tmp/bin/sem" WL_WAIT_PCT=4 WL_NET_WAIT=3 STAND_WL_SWAY_WAIT=5 STAND_WL_SETTLE=0 bash "${2:-$scn}" 2>>"$tmp/stderr" | tail -1
 }
 n=0; bad=""
-t() { local name="$1"; shift; n=$((n + 1)); "$@" >/dev/null 2>&1 || bad="$bad $name"; }
-fin() { if [ -z "$bad" ]; then echo "TEST: OK $n/$n"; exit 0; fi; echo "TEST: FAIL $(echo $bad | wc -w) of $n:$bad"; exit 1; }
+# Sharding (tool/linux/test_wl_scenario_par.sh): WL_TEST_SECTIONS="1-5,9" runs only those sections (counted by position
+# of the `sec` call before each `# ---- ` marker, 1..N); unset = every section, the serial run. In a section that is not
+# selected every setup line still runs (the functions and files the later sections use), but `t` only counts the case and
+# run_scn / the stub runners return at once. A shard prints SHARD lines instead of the TEST line.
+secn=0; skip=0; ran=0; sec_times=""
+sec() {
+  secn=$((secn + 1))
+  [ -n "${sec_t0:-}" ] && sec_times="$sec_times $((secn - 1)):$((SECONDS - sec_t0))"; sec_t0=$SECONDS
+  [ -z "${WL_TEST_SECTIONS:-}" ] && { skip=0; return 0; }
+  local spec a b; skip=1
+  for spec in ${WL_TEST_SECTIONS//,/ }; do
+    a="${spec%-*}"; b="${spec#*-}"
+    if { [ "$secn" -ge "$a" ] && [ "$secn" -le "$b" ]; } 2>/dev/null; then skip=0; fi
+  done
+  return 0
+}
+t() { local name="$1"; shift; n=$((n + 1)); [ "$skip" = 1 ] && return 0; ran=$((ran + 1)); "$@" >/dev/null 2>&1 || bad="$bad $name"; }
+fin() {
+  if [ -n "${WL_TEST_SECTIONS:-}" ]; then
+    sec_times="$sec_times $secn:$((SECONDS - sec_t0))"
+    echo "SHARD: sections=$WL_TEST_SECTIONS marks=$secn ran=$ran total=$n bad=$(echo $bad | tr ' ' ',') secs=$(echo $sec_times)"
+    [ -z "$bad" ] && exit 0; exit 1
+  fi
+  if [ -z "$bad" ]; then echo "TEST: OK $n/$n"; exit 0; fi; echo "TEST: FAIL $(echo $bad | wc -w) of $n:$bad"; exit 1; }
 alive() { local p; for p in $(cat "$1" 2>/dev/null); do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
 none_alive() { [ -s "$1" ] && ! alive "$1"; }
 
-# ---- 1: a good run ----
+sec; # ---- 1: a good run ----
 good_fixtures
 last1="$(run_scn "$tmp/out1")"
 table1="$(ls -d "$tmp"/out1/scn-*/steps.tsv 2>/dev/null | head -1)"
@@ -344,7 +370,7 @@ t no_secret_in_table bash -c '! grep -rq "$0" "$1"' "$SECRET" "$tmp/out1"
 click_xs="$(grep -o 'cursor set [0-9]* ' "$ev" | cut -d' ' -f3 | tr '\n' ' ')"
 # every app element is acted on through the semantics reader (act), never by a pointer move
 t no_pointer_move_in_a_run test -z "$click_xs"
-t join_accepts_through_semantics bash -c 'grep -q "^sem act --regex --pid [0-9]* ^(принять|accept)\\\\b$" "$0"' "$ev"
+t join_accepts_through_semantics bash -c 'grep -q "^sem act --regex --pid [0-9]* ^(accept|принять)\\\\b$" "$0"' "$ev"
 t open_acts_on_the_room_row bash -c 'grep -q "^sem act --regex --pid [0-9]* scn-'"$RUN"'$" "$0"' "$ev"
 t typed_a_message grep -q "hello-from-a-$RUN" "$tmp/stdin"
 # tokens: none left in the run dir, each logged-in session logged out, no token text in the run dir
@@ -357,7 +383,7 @@ tok_clean() { # tok_clean <outdir> <ev>: no .tok* file, no token text, a logout 
 }
 t tokens_cleaned_after_pass tok_clean "$tmp/out1" "$ev"
 t logout_for_both_tokens test "$(grep -c '^peer logout ' "$ev")" = 2
-# ---- 2: dies in the middle (the restarted app never shows the list) ----
+sec; # ---- 2: dies in the middle (the restarted app never shows the list) ----
 : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 f 09-restart-a "вход в barechat имя пользователя"
 last2="$(run_scn "$tmp/out2")"
@@ -368,20 +394,20 @@ t trap_swept_app none_alive "$tmp/app.pids"
 t no_stop_before_failure bash -c '! grep -q "^stop.sh" "$0"' "$ev"
 t tokens_cleaned_after_fail tok_clean "$tmp/out2" "$ev"
 t logout_for_both_tokens_on_fail test "$(grep -c '^peer logout ' "$ev")" = 2
-# ---- 2b: the room is missing from the first frame after the restart and shows in a later one ----
+sec; # ---- 2b: the room is missing from the first frame after the restart and shows in a later one ----
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late; : >"$ev"
 f 09-restart-a "чаты поиск комнат"; f 09-restart-a.late "чаты поиск комнат @ROOM@"
 last2b="$(run_scn "$tmp/out2b")"; tbl2b="$(ls -d "$tmp"/out2b/scn-*/steps.tsv | head -1)"
 t late_room_passes test "${last2b%% *}" = "SCENARIO:" -a "$(printf '%s' "$last2b" | grep -c 'FAIL')" = 0
 t late_room_delay_in_note bash -c 'grep -Eq "^restart_a	OK.*(room shown after [0-9][0-9]*s|room shown on the first frame), found through search" "$0"' "$tbl2b"
-# ---- 2c: the room never shows: fail only after the wait, naming the step ----
+sec; # ---- 2c: the room never shows: fail only after the wait, naming the step ----
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late; : >"$ev"
 f 09-restart-a "чаты поиск комнат"
 last2c="$(run_scn "$tmp/out2c")"
 t absent_room_fails test "${last2c%% table=*}" = "SCENARIO: FAIL step=restart_a"
 t absent_room_reason bash -c 'grep -q "^restart_a	FAIL.*not shown within [1-9][0-9]*s" "$0"' "$(ls -d "$tmp"/out2c/scn-*/steps.tsv | head -1)"
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late
-# ---- 2d: the room is below unread rooms and shows only after typing into the search field ----
+sec; # ---- 2d: the room is below unread rooms and shows only after typing into the search field ----
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp"/fix/*.search; : >"$ev"; base2d="$(grep -o -F "$ROOM" "$tmp/stdin" 2>/dev/null | wc -l)"; echo $((base2d + 2)) >"$tmp/search_min"
 f 09-restart-a "чаты поиск комнат scn-0001 scn-0002"; f 09-restart-a.search "чаты поиск комнат @ROOM@"
 last2d="$(run_scn "$tmp/out2d")"; tbl2d="$(ls -d "$tmp"/out2d/scn-*/steps.tsv | head -1)"
@@ -390,13 +416,13 @@ t search_only_room_note bash -c 'grep -q "^restart_a	OK.*found through search" "
 t search_types_room_after_restart test "$(grep -o -F "$ROOM" "$tmp/stdin" | wc -l)" -ge $((base2d + 2))
 rm -f "$tmp"/fix/*.search; echo 999999 >"$tmp/search_min"
 good_fixtures
-# ---- 3: dies while the server is down: it must be started again ----
+sec; # ---- 3: dies while the server is down: it must be started again ----
 good_fixtures; f 11-net-down "ничего не показано"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last3="$(run_scn "$tmp/out3")"
 t fail3_line test "${last3%% table=*}" = "SCENARIO: FAIL step=net_down"
 t server_restored_by_trap test -e "$tmp/hs/up"
 t start_called_after_stop bash -c 'grep -n "^stop.sh\|^start.sh" "$0" | cut -d: -f2 | tr "\n" " " | grep -q "^stop.sh start.sh $"' "$ev"
-# ---- 4: a frame that does not show the state is not a pass ----
+sec; # ---- 4: a frame that does not show the state is not a pass ----
 good_fixtures; f 12-net-up "нет сети поиск комнат"; : >"$ev"
 last4="$(run_scn "$tmp/out4")"
 t fail4_net_up test "${last4%% table=*}" = "SCENARIO: FAIL step=net_up"
@@ -404,16 +430,16 @@ t fail4_net_up test "${last4%% table=*}" = "SCENARIO: FAIL step=net_up"
 good_fixtures; f 12-net-up "ничего не показано"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last4b="$(run_scn "$tmp/out4b")"
 t fail4b_net_up_blank test "${last4b%% table=*}" = "SCENARIO: FAIL step=net_up"
-# ---- 4c: room_state / net_down / net_up read the accessibility tree: hit goes on, miss fails with the reason in the
+sec; # ---- 4c: room_state / net_down / net_up read the accessibility tree: hit goes on, miss fails with the reason in the
 # steps table, an unavailable tree fails with "accessibility tree unavailable"; no frame helper is ever called ----
 tbl_of() { ls -dt "$tmp/$1"/scn-*/steps.tsv 2>/dev/null | head -1; }
 down_nth() { printf '%s\n' "$1" >"$tmp/sem_down_nth"; : >"$tmp/sem_down_hits"; }
 clean_run() { good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/sem_mode" "$tmp/act_mode" "$tmp/sem_down_nth" "$tmp/sem_down_hits" "$tmp/acc_has_miss" "$tmp/acc_has_hits" "$tmp/act_miss_accept" "$tmp/agent_model_cur" "$tmp/agent_model_force" "$tmp/agent_effort" "$tmp/agent_effort_off" "$tmp/last_typed"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; }
 # the good run above already asked for the banner, the offline text and the back-online text
-t room_state_asked_the_tree_for_the_banner grep -q '^sem has --regex --pid [0-9]* не защищена сквозным шифрованием|is not end-to-end encrypted$' "$tmp/sem.calls"
+t room_state_asked_the_tree_for_the_banner grep -q '^sem has --regex --pid [0-9]* (this room is not end-to-end encrypted|эта комната не защищена сквозным шифрованием)$' "$tmp/sem.calls"
 t tree_hit_good_run_passes_room_state_net_down_net_up bash -c 'grep -q "^room_state	OK" "$0" && grep -q "^net_down	OK.*app shows: нет сети" "$0" && grep -q "^net_up	OK" "$0"' "$table1"
 # room_state: the plain room's notice is not in the tree
-clean_run; f 06-chat-room-state "@ROOM@ сообщение..."
+clean_run; f 06-chat-room-state "@ROOM@"$'\n'"сообщение..."
 last4c="$(run_scn "$tmp/out4c")"
 t room_state_tree_miss_fails_step test "${last4c%% table=*}" = "SCENARIO: FAIL step=room_state"
 t room_state_tree_miss_reason_in_steps bash -c 'grep -q "^room_state	FAIL.*the accessibility tree has no «room is not end-to-end encrypted» notice" "$0"' "$(tbl_of out4c)"
@@ -470,7 +496,7 @@ t no_frame_helper_called_tree_group test ! -s "$tmp/frames_called"
 clean_run
 [ "${WL_TEST_STOP_AFTER:-}" = tree ] && fin
 
-# ---- 5: with a token secret file the server is restarted with it, secret only inside the shell ----
+sec; # ---- 5: with a token secret file the server is restarted with it, secret only inside the shell ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 printf 'TokSecretValue77' >"$tmp/tokfile"
 last5="$(WL_HS_TOKEN_SECRET_FILE="$tmp/tokfile" WL_HS_USER=nobodyx run_scn "$tmp/out5")"
@@ -479,19 +505,19 @@ t secret_restart_first bash -c 'grep -n "^stop.sh\|^start.sh" "$0" | cut -d: -f2
 t secret_exported_to_start test "$(grep -c "^start-env secret-set" "$ev")" = 2
 t secret_value_not_in_argv bash -c '! grep -q "$0" "$1"' TokSecretValue77 "$ev"
 t secret_row_in_table grep -q "^server_secret	OK" "$(ls -d "$tmp"/out5/scn-*/steps.tsv | head -1)"
-# ---- 6: the server is down before the run: the scenario starts it itself and passes ----
+sec; # ---- 6: the server is down before the run: the scenario starts it itself and passes ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/hs/up"
 last6="$(run_scn "$tmp/out6")"
 t selfstart_run_ok test "${last6%% table=*}" = "SCENARIO: OK steps=15"
 t selfstart_first_event bash -c 'grep "^stop.sh\|^start.sh" "$0" | head -1 | grep -qx "start.sh"' "$ev"
 t selfstart_server_left_up test -e "$tmp/hs/up"
-# ---- 6b: start.sh gave up (nonzero rc) while the server was still starting: not a failed run ----
+sec; # ---- 6b: start.sh gave up (nonzero rc) while the server was still starting: not a failed run ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/hs/up" "$tmp/hs/start_noanswer"; echo 2 >"$tmp/hs/start_delay"; echo 1 >"$tmp/hs/start_rc"
 last6b="$(run_scn "$tmp/out6b")"; tbl6b="$(ls -d "$tmp"/out6b/scn-*/steps.tsv 2>/dev/null | head -1)"
 t slowstart_run_ok test "${last6b%% table=*}" = "SCENARIO: OK steps=15"
 t slowstart_no_server_fail bash -c '! grep -q "^server	FAIL" "$0"' "${tbl6b:-none}"
 rm -f "$tmp/hs/start_delay" "$tmp/hs/start_rc"
-# ---- 6c: start.sh rc nonzero and the server never answers: the failure names rc and state ----
+sec; # ---- 6c: start.sh rc nonzero and the server never answers: the failure names rc and state ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/hs/up" "$tmp/hs/start_delay"; echo 1 >"$tmp/hs/start_rc"; : >"$tmp/hs/start_noanswer"
 last6c="$(run_scn "$tmp/out6c")"; tbl6c="$(ls -d "$tmp"/out6c/scn-*/steps.tsv 2>/dev/null | head -1)"
 t neverup_fails_server test "${last6c%% table=*}" = "SCENARIO: FAIL step=server"
@@ -499,7 +525,7 @@ t neverup_reason_has_rc bash -c 'grep -q "^server	FAIL.*start.sh rc=1" "$0"' "${
 t neverup_reason_has_state bash -c 'grep -q "^server	FAIL.*answers=no" "$0"' "${tbl6c:-none}"
 rm -f "$tmp/hs/start_rc" "$tmp/hs/start_noanswer"
 
-# ---- 7: a leftover invite from an earlier run is not this run's invite ----
+sec; # ---- 7: a leftover invite from an earlier run is not this run's invite ----
 good_fixtures; f 03-invite-a "чаты поиск комнат приглашения требуют вашего внимания lite-654321 принять"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last7="$(run_scn "$tmp/out7")"
 t foreign_invite_fails_invite_a test "${last7%% table=*}" = "SCENARIO: FAIL step=invite_a"
@@ -508,7 +534,7 @@ good_fixtures; f 03-invite-a "чаты поиск комнат приглаше�
 last7b="$(run_scn "$tmp/out7b")"
 t own_invite_among_foreign_passes test "${last7b%% table=*}" = "SCENARIO: OK steps=15"
 
-# ---- 8: a room name whose Latin prefix is spelled in Cyrillic letters: the run's digits decide ----
+sec; # ---- 8: a room name whose Latin prefix is spelled in Cyrillic letters: the run's digits decide ----
 cyr_row() { printf 'чаты поиск комнат приглашения требуют вашего внимания $сп-%s принять' "$1"; }
 good_fixtures; f 03-invite-a "$(cyr_row $RUN)"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last8="$(run_scn "$tmp/out8")"
@@ -519,17 +545,17 @@ t cyrillic_prefix_foreign_digits_fail test "${last8b%% table=*}" = "SCENARIO: FA
 good_fixtures; f 03-invite-a "$(cyr_row 1${RUN}7)"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last8c="$(run_scn "$tmp/out8c")"
 t digits_inside_longer_number_fail test "${last8c%% table=*}" = "SCENARIO: FAIL step=invite_a"
-# ---- 9: A's leftover scn-/lite- invites are declined before B creates the room ----
+sec; # ---- 9: A's leftover scn-/lite- invites are declined before B creates the room ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last9="$(run_scn "$tmp/out9")"
 t decline_called_with_own_room bash -c 'grep -q "^peer decline-old .*/a scn-'"$RUN"'$" "$0"' "$ev"
 t decline_before_create bash -c 'grep -n "^peer decline-old\|^peer create" "$0" | cut -d: -f2 | cut -d" " -f2 | tr "\n" " " | grep -q "^decline-old create $"' "$ev"
 t decline_count_in_note bash -c 'grep -q "^invite_a	OK.*leftover invites of A: declined 5" "$0"' "$(ls -d "$tmp"/out9/scn-*/steps.tsv | head -1)"
 
-# ---- 10: the run's room is found through the app's search field, not the first viewport ----
+sec; # ---- 10: the run's room is found through the app's search field, not the first viewport ----
 t search_types_run_room bash -c 'grep -q "scn-'"$RUN"'" "$0"' "$tmp/stdin"
-t search_acts_on_field_before_invite_wait bash -c 'grep -q "^sem act --regex --pid [0-9]* (поиск комнат|search rooms)$" "$0"' "$ev"
-# ---- 11: decline-old against a stub homeserver: the reported count is real and a survivor is a failure ----
+t search_acts_on_field_before_invite_wait bash -c 'grep -Eiq "^sem act --regex --pid [0-9]* \(search rooms\|поиск комнат\)$" "$0" && ! grep -q "^sem act --id " "$0"' "$ev"   # Linux ATK has no ids: by name
+sec; # ---- 11: decline-old against a stub homeserver: the reported count is real and a survivor is a failure ----
 cat >"$tmp/hs11.py" <<'S'
 import http.server, json, sys
 mode = sys.argv[2]
@@ -564,7 +590,7 @@ t decline_ok_reports_none_remaining bash -c 'echo "$0" | grep -q "remaining 0"' 
 t decline_survivor_fails bash -c '[ "$0" != 0 ]' "$rc11_stuck"
 t decline_survivor_named bash -c 'echo "$0" | grep -q "still pending"' "$r11_stuck"
 
-# ---- 12: the composer hint is not in the tree text; the unique message text is the proof ----
+sec; # ---- 12: the composer hint is not in the tree text; the unique message text is the proof ----
 good_fixtures
 f 07-b-to-a "hello-from-b-@RUN@ 1 сообщ."
 f 10-restart-chat "hello-from-a-@RUN@ hello-from-b-@RUN@ 2 сообщ."
@@ -577,7 +603,7 @@ good_fixtures; f 07-b-to-a "сообщение"; : >"$ev"; rm -f "$tmp/sway.pids
 last12b="$(run_scn "$tmp/out12b")"
 t no_message_fails_b_to_a test "${last12b%% table=*}" = "SCENARIO: FAIL step=b_to_a"
 
-# ---- 13: a retry of the sign-in types the password only while the login form is proven on screen ----
+sec; # ---- 13: a retry of the sign-in types the password only while the login form is proven on screen ----
 good_fixtures; f 02-login-a "чаты сообщение"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
 last13="$(run_scn "$tmp/out13")"
 t retry_gone_form_fails_login_a test "${last13%% table=*}" = "SCENARIO: FAIL step=login_a"
@@ -589,14 +615,14 @@ t retry_form_shown_retypes test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" =
 t retry_form_shown_old_message bash -c 'grep -q "^login_a	FAIL.*chat list shown after sign-in" "$0"' "$(ls -d "$tmp"/out13b/scn-*/steps.tsv | head -1)"
 good_fixtures; rm -f "$tmp/stdin"
 
-# ---- 14: the chat opens later than the wait after the tap: the next list frame already shows it ----
-good_fixtures; f 04-list-a "@ROOM@ не защищена сквозным шифрованием сообщение..."; f 05-chat-a "чаты поиск комнат @ROOM@ 1 комната соответствует @ROOM@"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+sec; # ---- 14: the chat opens later than the wait after the tap: the next list frame already shows it ----
+good_fixtures; f 04-list-a "@ROOM@ эта комната не защищена сквозным шифрованием"$'\n'"сообщение..."; f 05-chat-a "чаты поиск комнат @ROOM@ 1 комната соответствует @ROOM@"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last14="$(run_scn "$tmp/out14")"
 t late_chat_not_failed_at_open_a test "$(printf '%s' "$last14" | grep -c 'step=open_a')" = 0
 t late_chat_row_ok bash -c '! grep -q "^open_a	FAIL" "$0"' "$(ls -d "$tmp"/out14/scn-*/steps.tsv | head -1)"
 good_fixtures
 
-# ---- 15: each side leaves and forgets the run's own room, on a pass, on a failure, and a cleanup error never changes the verdict ----
+sec; # ---- 15: each side leaves and forgets the run's own room, on a pass, on a failure, and a cleanup error never changes the verdict ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/leave_fail" "$tmp/create_fail"
 last15="$(run_scn "$tmp/out15")"; dir15="$(ls -d "$tmp"/out15/scn-* | head -1)"
 t leave_pass_verdict test "${last15%% table=*}" = "SCENARIO: OK steps=15"
@@ -621,7 +647,7 @@ last15d="$(run_scn "$tmp/out15d")"; rm -f "$tmp/create_fail"
 t no_room_recorded_no_leave bash -c '[ "$(grep -c "^peer leave " "$0")" = 0 ]' "$ev"
 t no_room_recorded_verdict test "${last15d%% table=*}" = "SCENARIO: FAIL step=b_room"
 
-# ---- 16: --list-stale is read only: only GETs plus the sign-in and sign-out, names masked, no password in the output ----
+sec; # ---- 16: --list-stale is read only: only GETs plus the sign-in and sign-out, names masked, no password in the output ----
 cat >"$tmp/hs16.py" <<'S'
 import http.server, json, sys
 log = sys.argv[2]
@@ -655,7 +681,7 @@ t list_stale_no_mutation bash -c '! grep -qE "^(PUT|DELETE|POST .*/(leave|forget
 t list_stale_only_gets_and_session bash -c 'grep -q "^GET " "$0" && ! grep "^POST " "$0" | grep -qvE "/(login|logout)$"' "$tmp/hs16.log"
 t list_stale_no_secret_or_login bash -c '! echo "$0" | grep -qE "Sekret16|SECRETTOKEN|bc_lin_"' "$out16"
 
-# ---- 17: the list appears only after the first attempt's wait: the retry check sees the list, not the form ----
+sec; # ---- 17: the list appears only after the first attempt's wait: the retry check sees the list, not the form ----
 good_fixtures; rm -f "$tmp"/fix/02-login-a-retry*; f 02-login-a "чаты сообщение"; f 02-login-a-retry2 "чаты поиск комнат"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
 last17="$(run_scn "$tmp/out17")"
 t retry_sees_list_not_failed_at_login_a test "$(printf '%s' "$last17" | grep -c 'step=login_a')" = 0
@@ -672,7 +698,7 @@ t retry_form_then_list_types_twice test "$(grep -o -F "$SECRET" "$tmp/stdin" | w
 t retry_form_then_list_ok test "$(printf '%s' "$last17c" | grep -c 'step=login_a')" = 0
 good_fixtures; rm -f "$tmp"/fix/02-login-a-retry* "$tmp/stdin"
 
-# ---- 18: sign-in done, the first sync still paints only «Чаты (N)» and a spinner: wait, bounded, then name the state ----
+sec; # ---- 18: sign-in done, the first sync still paints only «Чаты (N)» and a spinner: wait, bounded, then name the state ----
 good_fixtures; rm -f "$tmp"/fix/02-login-a-retry* "$tmp"/fix/*.seen "$tmp"/fix/*.late; f 02-login-a "чаты сообщение"; f 02-login-a-retry2 "чаты (0)"; f 02-login-a-sync "чаты (0)"; f 02-login-a-sync.late "чаты поиск комнат"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
 last18="$(run_scn "$tmp/out18")"
 t syncing_waits_then_list_not_failed test "$(printf '%s' "$last18" | grep -c 'step=login_a')" = 0
@@ -685,7 +711,7 @@ t syncing_forever_names_state bash -c 'grep -q "^login_a	FAIL.*still first-sync 
 t syncing_forever_password_once test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 1
 good_fixtures; rm -f "$tmp"/fix/02-login-a-retry* "$tmp"/fix/02-login-a-sync* "$tmp"/fix/*.seen "$tmp/stdin"
 
-# ---- 19: the edit step: green, red when the edit replaces the next message, red when the edited text is not shown ----
+sec; # ---- 19: the edit step: green, red when the edit replaces the next message, red when the edited text is not shown ----
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/ids_same" "$tmp/next_replaces"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last19="$(run_scn "$tmp/out19")"; tbl19="$(ls -d "$tmp"/out19/scn-*/steps.tsv | head -1)"
 t edit_green test "${last19%% table=*}" = "SCENARIO: OK steps=15"
@@ -715,7 +741,7 @@ last19e="$(run_scn "$tmp/out19e")"
 t edit_no_new_event_red test "${last19e%% table=*}" = "SCENARIO: FAIL step=edit"
 rm -f "$tmp/ids_same"
 
-# ---- WL_MEDIA polarity: unset = media steps entered, 0 = skipped (every run above), anything else stops early ----
+sec; # ---- WL_MEDIA polarity: unset = media steps entered, 0 = skipped (every run above), anything else stops early ----
 good_fixtures
 media_env=(); : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last20="$(run_scn "$tmp/out20")"
@@ -727,7 +753,7 @@ t media_yes_refused test "${last20b%% table=*}" = "SCENARIO: FAIL step=media_swi
 t media_yes_reason_names_switch bash -c 'grep -q "^media_switch	FAIL.*WL_MEDIA" "$0"' "$(ls -d "$tmp"/out20b/scn-*/steps.tsv | head -1)"
 media_env=(WL_MEDIA=0)
 
-# ---- media steps as functions (the gates lane calls them too): extracted and run with stubs ----
+sec; # ---- media steps as functions (the gates lane calls them too): extracted and run with stubs ----
 # purpose: run media_recv_steps / media_send_steps from the scenario under test with every collaborator
 #   stubbed. $1 function, $2 media_on. Prints the recorded `step` names, one per line, then wl_media calls as `CALL verb kind`.
 run_media_fn() {
@@ -774,7 +800,7 @@ t media_send_ok_no_evidence test "$(run_media_fn media_send_steps 1 | grep -c '^
 # "stall_dump: command not found" and left no dump). The wl_media.py stub is a child bash that calls stall_dump.
 run_media_child_dump() {
   local d; d="$(mktemp -d "$tmp/mc.XXXXXX")" || return 1
-  sed -n "/^media_send_steps() {/,/^}/p" "$dir/wl_scenario.sh" >"$d/fn.sh"
+  sed -n "/^media_send_steps() {/,/^}/p;/^export_fn_closure() {/,/^}/p" "$dir/wl_scenario.sh" >"$d/fn.sh"   # media_send_steps exports its helpers through export_fn_closure
   printf '#!/bin/bash\nstall_dump "child-$2" >/dev/null 2>&1 || echo "NODUMP $2" >>"%s/rec"\nprintf "OK file-$2"\n' "$d" >"$d/wl_media.py"
   (
     here="$d"; out="$d/o"; log="$d/log"; run=R1; ua=ua; ub=ub; rid='!r:x'; media_on=1; STAND_WL_RUN="$d/run"
@@ -798,7 +824,7 @@ t media_child_dump_file_written bash -c 'printf "%s\n" "$0" | grep -qx "stall-ch
 t media_child_dumps_capped_at_three_across_children test "$(printf '%s\n' "$mc_out" | grep -c '^stall-')" = 3
 rm -f "$tmp/bin/gdb"
 
-# ---- media_offline_steps (offline send, cancelled upload): extracted and run with stubs ----
+sec; # ---- media_offline_steps (offline send, cancelled upload): extracted and run with stubs ----
 # purpose: run media_offline_steps from the scenario under test. $1 media_on, $2 the wl_media.py verb that answers FAIL
 #   (or none), $3 "nowait" = the text never shows as waiting to send. Prints the recorded calls in order.
 run_off_fn() {
@@ -837,7 +863,7 @@ t offline_steps_cancel_control_not_found_fails_cancel bash -c 'o="$(cat)"; echo 
 t offline_steps_cancelled_file_arrives_fails_cancel bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_cancel_upload$" && ! echo "$o" | grep -q "^STEP media_cancel_upload"' <<<"$(run_off_fn 1 cancel-verify ok)"
 t offline_steps_cancel_restores_the_server_before_verify bash -c 'o="$(cat)"; r=$(echo "$o" | grep -n "^RESTORE media_cancel_upload" | cut -d: -f1); v=$(echo "$o" | grep -n "^CALL cancel-verify" | cut -d: -f1); [ -n "$r" ] && [ "$r" -lt "$v" ]' <<<"$(run_off_fn 1 none ok)"
 
-# ---- media_send_large_steps (step media_send_file_large, one large file from the app): extracted and run with stubs ----
+sec; # ---- media_send_large_steps (step media_send_file_large, one large file from the app): extracted and run with stubs ----
 # purpose: run media_send_large_steps from the scenario under test. $1 media_on, $2 what `peer uploadlimit` prints
 #   (empty and rc 1 for "fail"), $3 "failmedia" = wl_media.py large-send answers FAIL, "nobubble" = the file name never
 #   shows. Prints the recorded calls in order; the large-send call records its env WL_UPLOAD_LIMIT / WL_LARGE_WAIT_S.
@@ -904,14 +930,14 @@ t uploadlimit_prints_the_number test "$rl_num" = 52428800
 t uploadlimit_absent_prints_none_rc0 test "$rl_absent|$rcl_absent" = "none|0"
 t uploadlimit_http_error_is_rc1_and_named test "$rl_bad|$rcl_bad" = "unknown http=401|1"
 
-# ---- 20: wait_text reads the accessibility tree; a miss or an unavailable reader fails the step ----
+sec; # ---- 20: wait_text reads the accessibility tree; a miss or an unavailable reader fails the step ----
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/ids_same" "$tmp/next_replaces"; : >"$tmp/sem.calls"
 # the start frame shows nothing the needle knows; the tree has the text
 f 01-start-a "unreadable-frame-no-needle"; echo hit >"$tmp/sem_mode"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last20="$(run_scn "$tmp/out20")"; log20="$(ls -dt "$tmp"/out20/scn-*/scenario.log | head -1)"; tbl20="$(ls -dt "$tmp"/out20/scn-*/steps.tsv | head -1)"
 t sem_hit_start_a_passes_without_ocr_match bash -c 'grep -q "^start_a	OK" "$0"' "$tbl20"
-t sem_hit_logged_as_semantics bash -c 'grep -q "^wait_text start_a: semantics$" "$0"' "$log20"
-t sem_hit_reader_was_asked_with_pid_and_regex bash -c 'grep -q "^sem has --regex --pid [0-9]* вход в barechat|имя пользователя$" "$0"' "$tmp/sem.calls"
+t sem_hit_logged_as_semantics bash -c 'grep -Eq "^wait_text start_a: semantics( matched: .+)?$" "$0"' "$log20"
+t sem_hit_reader_was_asked_with_pid_and_regex bash -c 'grep -q "^sem has --regex --pid [0-9]* (barechat login|вход в barechat|username|имя пользователя)$" "$0"' "$tmp/sem.calls"
 # the reader finds nothing: the step fails, and neither the OCR nor a pointer click is called
 echo miss >"$tmp/sem_mode"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/ocr.calls"
 last20b="$(run_scn "$tmp/out20b")"
@@ -931,7 +957,7 @@ t sem_unavailable_reason_in_steps bash -c 'grep -q "accessibility tree unavailab
 t sem_unavailable_no_ocr_fallback bash -c '! grep -q "^wait_text start_a: ocr$" "$0"' "$log20c"
 good_fixtures; rm -f "$tmp/sem_mode"
 
-# ---- wait_text on a miss writes the FULL last-poll text (masked) to <frame>-names.txt, before the tree is re-read ----
+sec; # ---- wait_text on a miss writes the FULL last-poll text (masked) to <frame>-names.txt, before the tree is re-read ----
 # purpose: run wait_text from the scenario under test with shot/sem_has/sem_text/sem_tree_save stubbed.
 # input: $1 mode (hit|miss), $2 names text, $3 optional tree text the saved tree gets (for the defunct line). Prints the out dir.
 wt_run() {
@@ -974,7 +1000,7 @@ t chat_opened_tree_miss_fails_a_step bash -c 'case "$0" in "SCENARIO: FAIL step=
 t chat_opened_tree_miss_no_pointer_click bash -c '! grep -q "^swaymsg .*cursor press" "$0"' "$ev"
 good_fixtures
 
-# ---- 21: clicks go through the app's accessibility tree first (sem_act), frame coordinates only as the fallback ----
+sec; # ---- 21: clicks go through the app's accessibility tree first (sem_act), frame coordinates only as the fallback ----
 # the whole scenario with act = ok: nothing is clicked by position (no pointer press at all), the log names the path
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/ids_same" "$tmp/next_replaces"; : >"$tmp/sem.calls"
 rm -f "$tmp/act_mode"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
@@ -983,9 +1009,9 @@ t act_ok_run_passes test "${last21%% table=*}" = "SCENARIO: OK steps=15"
 t act_ok_click_at_not_called bash -c '! grep -q "^swaymsg .*cursor press" "$0"' "$ev"
 t act_ok_composer_logged_semantics bash -c 'grep -q "^composer: semantics$" "$0" && ! grep -q "^composer: frame$" "$0"' "$log21"
 t act_ok_search_accept_row_logged_semantics bash -c 'grep -q "^search field: semantics$" "$0" && grep -q "^accept: semantics$" "$0" && grep -q "^room row: semantics$" "$0"' "$log21"
-t act_ok_composer_asked_with_pid_role_and_label bash -c 'grep -q "^sem act --regex --pid [0-9]* --role text ^(сообщение|message|добавьте подпись|add a caption)$" "$0"' "$tmp/sem.calls"
-t act_ok_accept_asked_without_role bash -c 'grep -q "^sem act --regex --pid [0-9]* ^(принять|accept)\\\\b$" "$0"' "$tmp/sem.calls"
-t act_ok_search_asked_without_role_unanchored bash -c 'grep -q "^sem act --regex --pid [0-9]* (поиск комнат|search rooms)$" "$0"' "$tmp/sem.calls"
+t act_ok_composer_asked_with_pid_role_and_label bash -c 'grep -q "^sem act --regex --pid [0-9]* --role text ^(message|сообщение|add a caption|добавьте подпись)$" "$0"' "$tmp/sem.calls"
+t act_ok_accept_asked_without_role bash -c 'grep -q "^sem act --regex --pid [0-9]* ^(accept|принять)\\\\b$" "$0"' "$tmp/sem.calls"
+t act_ok_search_asked_by_name_not_id bash -c 'grep -Eiq "^sem act --regex --pid [0-9]* \(search rooms\|поиск комнат\)$" "$0" && ! grep -q "^sem act --id " "$0"' "$tmp/sem.calls"
 # act answers rc 1 (no such node / no action): the FIRST act step (the room search field) fails the run with the
 # reason line, and nothing is clicked by position (no pointer move at all)
 echo fail >"$tmp/act_mode"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
@@ -1043,13 +1069,13 @@ cr_read() { # cr_read <sem_field output; - = no composer node (rc 1); down = no 
 t composer_read_takes_semantics_text_lowercased test "$(cr_read 'Hello-From-A-1')" = "hello-from-a-1"
 t composer_read_semantics_multiline_is_one_line test "$(cr_read 'Line One\nLine  Two')" = "line one line two"
 
-t composer_read_tree_miss_fails_with_needle test "$(cr_read -)" = "FAIL frame.png: accessibility tree has no composer text field matching ^(сообщение|message|добавьте подпись|add a caption)"
+t composer_read_tree_miss_fails_with_needle test "$(cr_read -)" = "FAIL frame.png: accessibility tree has no composer text field matching ^(message|сообщение|add a caption|добавьте подпись)"
 t composer_read_tree_down_fails_with_phrase test "$(cr_read down)" = "FAIL frame.png: accessibility tree unavailable (rc 2): cannot reach the AT-SPI bus (stub)"
 t composer_read_no_frame_helper_called test ! -s "$tmp/frames_called"
 # the whole run, every group above: no frame reader was called by any scenario run
 t no_frame_helper_called_in_any_run test ! -s "$tmp/frames_called"
 
-# ---- media_ui submit / send: verified by the tree (the staged file decides; the chooser's registry node may linger
+sec; # ---- media_ui submit / send: verified by the tree (the staged file decides; the chooser's registry node may linger
 #   after its dialog is closed and does not fail a staged send; staged attachment gone after send) ----
 # purpose: run the scenario's own media_ui (copy under test) over a stub reader. MUI_UP: the chooser is in the registry
 #   (0 yes, 1 no); MUI_STG: the staged-file / Remove attachment node (0 present, 1 absent, 2 tree unavailable);
@@ -1170,7 +1196,7 @@ t mui_no_frame_helper_called test ! -s "$tmp/frames_called"
 
 good_fixtures; rm -f "$tmp/act_mode" "$tmp/field_text"
 
-# ---- last: a run that dies without its verdict names the death (signal) and still ends with one
+sec; # ---- last: a run that dies without its verdict names the death (signal) and still ends with one
 # verdict line, so the driver never reports a bare SCENARIO=none for a mid-step death. Runs last:
 # the two runs add peer events and pid files, and no counter reads them after this block.
 good_fixtures
@@ -1187,7 +1213,7 @@ t exit9_honest_line bash -c 'case "$0" in "SCENARIO: FAIL step="*"table="*"rc=9"
 t sigterm_room_left bash -c 'grep -q "^room_cleanup" "$0"' "$(dirname "${tableT:-x}")/cleanup.tsv"
 t sigterm_processes_gone none_alive "$tmp/sway.pids"
 
-# ---- media_stage_wait over REAL AT-SPI dumps (fixtures next to this test) ----
+sec; # ---- media_stage_wait over REAL AT-SPI dumps (fixtures next to this test) ----
 # purpose: the "chooser is up" check must be a showing node of role `file chooser` in the chooser's app, not any showing node of any
 #   other application (run 06820d1f: swaync's notification panels kept the chooser "up" after the dialog had closed).
 #   closed fixture = real dump scn-20261205-230428 (portal app empty, swaync showing) + one hand-added barechat "Remove attachment" node;
@@ -1236,7 +1262,7 @@ t stage_wait_closed_dialog_with_swaync_showing_passes bash -c 'grep -q "^rc=0$" 
 d="$(msw_run "$here/test_wl_chooser_open.atspi.txt")"
 t stage_wait_open_dialog_is_still_open bash -c 'grep -q "the file dialog is still open after the path and Return; " "$0" && grep -q "^rc=1$" "$0"' "$d/stdout"
 
-# ---- join_a waits (bounded, real seconds) for the invite row's Accept node before the one-shot act ----
+sec; # ---- join_a waits (bounded, real seconds) for the invite row's Accept node before the one-shot act ----
 accrun() { # accrun <name> <acc_has_miss content> [flag file name in $tmp]: a full run; sets acc_last, acc_log, acc_tbl, acc_secs
   clean_run; printf '%s\n' "$2" >"$tmp/acc_has_miss"; [ -z "${3:-}" ] || : >"$tmp/$3"
   local t0=$SECONDS; acc_last="$(run_scn "$tmp/out_$1")"; acc_secs=$((SECONDS - t0))
@@ -1260,7 +1286,7 @@ t accept_tree_unreadable_no_act test "$(grep -c '^sem act .*принять' "$ev
 clean_run
 
 
-# ---- agent chat steps (7b): the fake app models the Custom provider against the REAL tool/scenario/agent_stub.py ----
+sec; # ---- agent chat steps (7b): the fake app models the Custom provider against the REAL tool/scenario/agent_stub.py ----
 # A multi-line frame: the tree stub greps `^` needles per line, so each node is a line.
 nl=$'\n'
 CUST="custom (openai-compatible)"
@@ -1327,7 +1353,7 @@ agent_fixtures() {
 
 agent_tbl() { ls -dt "$tmp"/$1/scn-*/steps.tsv 2>/dev/null | head -1; }
 agent_key() { cat "$(dirname "$(agent_tbl "$1")")/agent-key.txt" 2>/dev/null; }
-# ---- 16: the agent steps, a good run ----
+sec; # ---- 16: the agent steps, a good run ----
 clean_run; agent_fixtures; agent_env=(WL_AGENT=1); : >"$tmp/stdin"; : >"$tmp/sem.calls"
 lastA="$(run_scn "$tmp/out_ag")"; tblA="$(agent_tbl out_ag)"; keyA="$(agent_key out_ag)"
 [ -n "${WL_TEST_DEBUG:-}" ] && { echo "lastA=$lastA" >&2; cat "$tblA" >&2; tail -8 "$tmp/stderr" >&2; }
@@ -1359,27 +1385,28 @@ agent_fail() { # agent_fail <tag> <step> <reason ERE> <frame> <text>: one frame 
   clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af "$4" "$5"
   local l tb; l="$(run_scn "$tmp/out_$1")"; tb="$(agent_tbl out_$1)"
   t "new_$1_fails" test "${l%% table=*}" = "SCENARIO: FAIL step=$2"
-  t "new_$1_reason" grep -Eq "^$2	FAIL	[^	]*	.*$3" "$tb"
+  # the reason is column 4 only: a 5th ms column (or none, old rows) must not move a `$` anchor of the ERE
+  t "new_$1_reason" bash -c 'awk -F"\t" -v s="$0" '"'"'$1==s && $2=="FAIL"{print $4}'"'"' "$2" | grep -Eq "$1"' "$2" "$3" "$tb"
 }
-# agent_switch_mid_chat
+sec; # agent_switch_mid_chat   (each agent_fail group below is independent: clean_run + its own out dir, so they are shard units)
 agent_fail sw_old_gone agent_switch_mid_chat "earlier stub-free-b reply is gone" agent-switch-reply "$CUST · stub-free-a${nl}STUB-REPLY stub-free-a @H_SW@"
 agent_fail sw_old_model agent_switch_mid_chat "no reply .STUB-REPLY stub-free-a" agent-switch-reply "$CUST · stub-free-a${nl}STUB-REPLY stub-free-b @AGSHA@${nl}STUB-REPLY stub-free-b @H_SW@"
 agent_fail sw_chip agent_switch_mid_chat "chip does not show stub-free-a" agent-switch-chip "$CUST · stub-free-b"
-# agent_model_missing: no error text, the spinner instead, the error with the spinner
+sec; # agent_model_missing: no error text, the spinner instead, the error with the spinner
 agent_fail gone_silent agent_model_missing "no visible error about a model the provider answers 404 for \(HTTP 404\) within 30 s$" agent-gone-error "$CUST · stub-gone${nl}message the agent"
 agent_fail gone_spinner agent_model_missing "spinner is still shown: endless wait" agent-gone-error "$CUST · stub-gone${nl}the agent is working…"
 agent_fail gone_wrong_error agent_model_missing "no visible error about a model" agent-gone-error "$CUST · stub-gone${nl}network error. check your connection and try again."
 agent_fail gone_error_and_spinner agent_model_missing "spinner is still there: the composer stays busy" agent-gone-error "the service returned an error (http 404). try again later.${nl}the agent is working…"
 agent_fail gone_not_listed agent_model_missing "model picker did not list stub-gone" agent-gone-dialog "choose model${nl}stub-free-a${nl}stub-free-b"
-# agent_bad_key
+sec; # agent_bad_key
 agent_fail key_silent agent_bad_key "no visible error about the API key" agent-badkey-error "$CUST · stub-free-a"
 agent_fail key_spinner agent_bad_key "spinner is still shown" agent-badkey-error "the agent is working…"
 agent_fail key_stuck agent_bad_key "no reply .STUB-REPLY stub-free-a [0-9a-f]{8}. after the stub accepts the key again" agent-badkey-ok "$CUST · stub-free-a"
-# agent_no_network
+sec; # agent_no_network
 agent_fail net_silent agent_no_network "no visible error about the network" agent-net-error "$CUST · stub-free-a"
 agent_fail net_spinner agent_no_network "spinner is still shown" agent-net-error "the agent is working…"
 agent_fail net_stuck agent_no_network "no reply .STUB-REPLY stub-free-a [0-9a-f]{8}. after the stub is back on the same port" agent-net-ok "$CUST · stub-free-a"
-# the stub cannot come back on the same port (a stub copy that refuses a fixed port, as if the port were taken)
+sec; # the stub cannot come back on the same port (a stub copy that refuses a fixed port, as if the port were taken)
 clean_run; agent_fixtures; agent_env=(WL_AGENT=1)
 mv "$tmp/repo/tool/scenario/agent_stub.py" "$tmp/repo/tool/scenario/agent_stub_real.py"
 cat >"$tmp/repo/tool/scenario/agent_stub.py" <<'W'
@@ -1395,42 +1422,42 @@ rm "$tmp/repo/tool/scenario/agent_stub.py"; mv "$tmp/repo/tool/scenario/agent_st
 t new_no_restart_fails test "${lastN%% table=*}" = "SCENARIO: FAIL step=agent_no_network"
 t new_no_restart_reason grep -Eq "^agent_no_network	FAIL	[^	]*	.*did not restart on port [0-9]+" "$(agent_tbl out_nr)"
 t new_no_restart_net_error_was_seen bash -c 'grep -q "^agent_bad_key	OK" "$0"' "$(agent_tbl out_nr)"
-# agent_two_chats
+sec; # agent_two_chats
 agent_fail two_not_empty agent_two_chats "not empty after Clear conversation" agent-two-empty "message the agent"
 agent_fail two_not_kept agent_two_chats "chip is not stub-free-b with its reply" agent-two-kept "$CUST · stub-free-a"
 agent_fail two_no_reply agent_two_chats "no reply .STUB-REPLY stub-free-b [0-9a-f]{8}. in the new conversation" agent-two-reply "$CUST · stub-free-b"
-# agent_effort_restart
+sec; # agent_effort_restart
 agent_fail eff_none agent_effort_restart "offers no Reasoning effort control" agent-effort-picker "choose model${nl}stub-free-b"
 agent_fail eff_lost agent_effort_restart "effort was not kept" agent-effort-kept "choose model${nl}reasoning effort${nl}default${nl}stub-free-b"
 clean_run; agent_fixtures; agent_env=(WL_AGENT=1); echo 1 >"$tmp/agent_effort_off"
 lastE="$(run_scn "$tmp/out_eoff")"; rm -f "$tmp/agent_effort_off"
 t new_eff_not_sent_fails test "${lastE%% table=*}" = "SCENARIO: FAIL step=agent_effort_restart"
 t new_eff_not_sent_reason grep -Eq "^agent_effort_restart	FAIL	[^	]*	.*did not carry reasoning_effort=high" "$(agent_tbl out_eoff)"
-# agent_search
+sec; # agent_search
 agent_fail srch_row_listed agent_search "agent row is still listed while searching" agent-search-typed "0 rooms match \"ai agent\"${nl}ai agent"
 agent_fail srch_not_applied agent_search "search summary for .ai agent. is not shown" agent-search-typed "search rooms"
 agent_fail srch_not_back agent_search "not back in the chat list after the search is cleared" agent-search-cleared "search rooms"
-# ---- 17: WL_AGENT=0 leaves no agent row and starts no stub ----
+sec; # ---- 17: WL_AGENT=0 leaves no agent row and starts no stub ----
 clean_run; agent_fixtures; agent_env=(WL_AGENT=0)
 lastA0="$(run_scn "$tmp/out_ag0")"; tblA0="$(agent_tbl out_ag0)"
 t agent_off_passes test "${lastA0%% table=*}" = "SCENARIO: OK steps=15"
 t agent_off_no_agent_rows bash -c '! grep -q "^agent_" "$0"' "$tblA0"
 t agent_off_no_stub_files bash -c 'test ! -e "$0/agent-stub.log" && test ! -e "$0/agent-key.txt"' "$(dirname "$tblA0")"
-# ---- 18: falsification (c): the masked key is not shown after the restart -> agent_restart FAIL ----
+sec; # ---- 18: falsification (c): the masked key is not shown after the restart -> agent_restart FAIL ----
 clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-restart-masked "replace key${nl}$CUST"
 lastA1="$(run_scn "$tmp/out_ag1")"; tblA1="$(agent_tbl out_ag1)"
 t agent_restart_no_mask_fails test "${lastA1%% table=*}" = "SCENARIO: FAIL step=agent_restart"
 t agent_restart_no_mask_reason bash -c 'grep -q "^agent_restart	FAIL.*masked key not shown after restart" "$0"' "$tblA1"
 t agent_restart_no_mask_setup_ok bash -c 'grep -q "^agent_setup	OK" "$0"' "$tblA1"
 # the list asking for a key again after the restart is also agent_restart
-clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-restart-entry "search rooms${nl}ai agent${nl}add an api key to chat"
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-restart-entry "search rooms${nl}ai agent${nl}add an api key to chat with the agent"
 lastA1b="$(run_scn "$tmp/out_ag1b")"
 t agent_restart_asks_key_again_fails test "${lastA1b%% table=*}" = "SCENARIO: FAIL step=agent_restart"
 # the base was lost
 clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-restart-base "base url${nl}$CUST"
 lastA1c="$(run_scn "$tmp/out_ag1c")"
 t agent_restart_base_lost_fails test "${lastA1c%% table=*}" = "SCENARIO: FAIL step=agent_restart"
-# ---- 19: the reply names another model -> agent_reply FAIL ----
+sec; # ---- 19: the reply names another model -> agent_reply FAIL ----
 clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-reply "$CUST · stub-free-b${nl}STUB-REPLY stub-free-a @AGSHA@"
 lastA2="$(run_scn "$tmp/out_ag2")"; tblA2="$(agent_tbl out_ag2)"
 t agent_wrong_model_reply_fails test "${lastA2%% table=*}" = "SCENARIO: FAIL step=agent_reply"
@@ -1446,10 +1473,10 @@ sed -i 's/\*" · "\*) python3/*" ·· "*) python3/' "$tmp/bin/sem"
 lastA3="$(run_scn "$tmp/out_ag3")"
 sed -i 's/\*" ·· "\*) python3/*" · "*) python3/' "$tmp/bin/sem"
 t agent_no_model_list_request_fails test "${lastA3%% table=*}" = "SCENARIO: FAIL step=agent_pick_model"
-# ---- 20: after a failure in the agent block nothing is left running (stub, app) ----
+sec; # ---- 20: after a failure in the agent block nothing is left running (stub, app) ----
 t agent_fail_stub_port_closed bash -c '! (exec 3<>"/dev/tcp/127.0.0.1/$0") 2>/dev/null' "$(sed -n 's/^PORT //p' "$(dirname "$tblA2")/agent-stub.out")"
 t agent_fail_app_gone none_alive "$tmp/app.pids"
-# ---- 21: the free-model leg: absent keys file = no rows; present = the row, the key only on stdin ----
+sec; # ---- 21: the free-model leg: absent keys file = no rows; present = the row, the key only on stdin ----
 cat >"$tmp/free_spec.json" <<J
 [{"provider":"stubfree","title":"OpenRouter","model":"free-m","env":"STUBFREE_KEY"}]
 J
@@ -1495,6 +1522,25 @@ good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; mkdir -p "$tmp/
 lastg="$(export WL_GATES=1; run_scn "$tmp/outg" "$tmp/repog/tool/linux/wl_scenario.sh")"
 t gates_handover_reached test "${lastg#SCENARIO: OK}" != "$lastg"
 t gates_handover_has_every_media_function test "$(tr '\n' ' ' <"$tmp/outg/gates_fns" 2>/dev/null)" = "send_a media_recv_steps media_send_steps media_send_large_steps media_offline_steps "
+clean_run
+
+sec; # ---- stale-device prune (shared stand_prep.py, stubbed): runs before the first setup step; its failure changes no verdict ----
+cat >"$tmp/prep" <<S
+#!/bin/sh
+echo "prune \$*" >>"$ev"
+if [ -e "$tmp/prune_fail" ]; then echo "peer prune account1: failed rc=1 boom"; exit 1; fi
+echo "peer prune account1: deleted 3 of 5 listed"
+S
+chmod +x "$tmp/prep"
+clean_run; rm -f "$tmp/prune_fail"; mkdir -p "$tmp/outp1"
+lastp1="$(export WL_PREP_CMD="$tmp/prep"; run_scn "$tmp/outp1")"
+t prune_run_ok test "${lastp1%% table=*}" = "SCENARIO: OK steps=15"
+t prune_before_setup test "$(grep -n -m1 '^prune ' "$ev" | cut -d: -f1)" = 1
+t prune_names_both_accounts grep -q '^prune prune bc_lin_fixa bc_lin_fixb$' "$ev"
+clean_run; : >"$tmp/prune_fail"; mkdir -p "$tmp/outp2"
+lastp2="$(export WL_PREP_CMD="$tmp/prep"; run_scn "$tmp/outp2")"
+t prune_fail_same_verdict test "${lastp2%% table=*}" = "SCENARIO: OK steps=15"
+rm -f "$tmp/prune_fail"
 clean_run
 
 fin

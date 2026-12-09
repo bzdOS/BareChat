@@ -416,6 +416,14 @@
     <issues>BareChat</issues>
     <user_summary>Choose the AI provider and model right in the chat; each chat remembers its own choice.</user_summary>
   </agent_chat_remembers_provider_and_model_req>
+  <agent_model_picker_offers_free_models_req ID="REQ-MISC-040" ISSUES="0" OPEN="0">
+    <actor>User of the in-app AI agent</actor>
+    <action>Opens the model picker in the agent chat header or in the agent settings</action>
+    <goal>Models the provider marks free by name (OpenRouter ids ending ":free", OpenCode Zen ids ending "-free") are listed under a "Free" heading at the top of the picker, taken from the provider's live model list, with the other models below; OpenCode Go has no free section because its list already drops "-free" ids (added with the Go provider, not part of the Go plan); no model list is hardcoded; typing the model name by hand stays available</goal>
+    <verify>Covered by test/barechat/agent_provider_test.dart (isFreeModel on a table of ids for every provider) and test/barechat/agent_model_picker_free_test.dart (fake model list with free and paid ids: the Free heading precedes only the free ones, picking one returns it; Go shows no Free heading).  The agent settings page passes its provider to the same picker, so it shows the Free section too.</verify>
+    <issues>BareChat</issues>
+    <user_summary>The model picker shows free models first, under a Free heading.</user_summary>
+  </agent_model_picker_offers_free_models_req>
   <agent_key_save_failure_is_visible_req ID="REQ-MISC-039" ISSUES="0" OPEN="0">
     <actor>User of the in-app AI agent</actor>
     <action>Saves or removes an API key or the provider and model choice on a device whose secure storage or preferences refuse the write or silently keep nothing</action>

@@ -8,7 +8,8 @@ pkgdesc='A secure, decentralized Matrix chat client'
 arch=(x86_64 aarch64)
 url='https://github.com/bzdOS/BareChat'
 license=('AGPL-3.0-or-later')
-depends=('gtk3' 'atk' 'cairo' 'gdk-pixbuf2' 'glib2' 'pango' 'harfbuzz' 'fontconfig' 'libepoxy' 'mesa' 'libdrm' 'libx11' 'libxcomposite' 'libxdamage' 'libxext' 'libxfixes' 'libxrandr' 'zlib' 'libsecret' 'sqlite' 'gstreamer' 'gst-plugins-base-libs' 'libpulse' 'libayatana-appindicator' 'glibc' 'gcc-libs')
+depends=('gtk3' 'atk' 'cairo' 'gdk-pixbuf2' 'glib2' 'pango' 'harfbuzz' 'fontconfig' 'libepoxy' 'mesa' 'libdrm' 'libx11' 'libxcomposite' 'libxdamage' 'libxext' 'libxfixes' 'libxrandr' 'zlib' 'libsecret' 'sqlite' 'gstreamer' 'gst-plugins-base-libs' 'libpulse' 'libayatana-appindicator' 'glibc' 'gcc-libs' 'libglvnd')
+optdepends=('alsa-lib: ALSA audio output, opened at run time by the audio plugins' 'libpipewire: PipeWire audio/screen capture backend, opened at run time')
 # A prebuilt bundle is packaged as it is.
 options=(!strip !debug)
 source=('barechat-bundle.tar.gz' 'im.barechat.BareChat.desktop' 'barechat.png')

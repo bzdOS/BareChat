@@ -1,0 +1,54 @@
+{
+ "comment": "Single source of the chat-list SEARCH step of the three stand harnesses (Linux tool/linux/wl_scenario.sh + wl_gates.sh, Windows tool/windows/stand_agent.py + stand_scenario.py, Android tool/android_scenario/agent_steps.py). field_id is the accessible id of the chat list's search field, the same string as ChatlistIds.searchField in lib/barechat/ui/generated/keys.g.dart; Windows and Android find the field by it and by nothing else (no hint text, no label). Linux does NOT: the Flutter Linux embedder (libflutter_linux_gtk.so) does not export Semantics identifiers to ATK, so no node of the Linux AT-SPI tree carries an accessible id and a lookup by id can never match there (autobuild 842f661c, step invite_a: 'no node of 51 has accessible id'). field_locator says per platform how the field is found: by 'id' (field_id) or by 'name', the AT-SPI accessible name, which is semantics; for 'name' the needle is built from the app's l10n string named by l10n_key (wl_scenario.sh search_needle), not typed here. Each flow names where the typed text comes from and what the harness must see; platform_names gives the step (or helper) that runs the flow in a harness, a platform without an entry does not run it. Test: tool/scenario/test_search_steps_shared.py.",
+ "field_id": "chatlist.search-field",
+ "field_locator": {
+  "linux": {"by": "name", "l10n_key": "chatListSearchRoomsHint"},
+  "windows": {"by": "id"},
+  "android": {"by": "id"}
+ },
+ "flows": [
+  {
+   "name": "open_room_by_search",
+   "needle_source": "the run's own room name, typed into the field after it is focused",
+   "expected": "the room row is listed in the filtered chat list",
+   "platform_names": {
+    "linux": "wl_open_room_by_search",
+    "windows": "b_join"
+   }
+  },
+  {
+   "name": "search_after_invite",
+   "needle_source": "the run's own room name",
+   "expected": "the invite row of the room is listed; invites of earlier runs are hidden by the filter",
+   "platform_names": {
+    "linux": "invite_a"
+   }
+  },
+  {
+   "name": "search_after_restart",
+   "needle_source": "the run's own room name",
+   "expected": "the already-read room is listed after the app restart, found through the search",
+   "platform_names": {
+    "linux": "restart_a"
+   }
+  },
+  {
+   "name": "search_agent_room",
+   "needle_source": "the agent entry's visible name read from its chat-list row",
+   "expected": "no agent row while searching (the search summary names the query); the row is back once the search is cleared",
+   "platform_names": {
+    "linux": "agent_search",
+    "windows": "agent_search",
+    "android": "agent_search"
+   }
+  },
+  {
+   "name": "reopen_room_by_search",
+   "needle_source": "the run's own room name",
+   "expected": "the room is found in the list again after the agent steps / a reopen",
+   "platform_names": {
+    "linux": "agent_return"
+   }
+  }
+ ]
+}

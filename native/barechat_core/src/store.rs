@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use super::*;
+use crate::session_model::{RestoreFailKind, SessionEvent};
 
 /// Report what kind of store already exists at `db_path`, so the caller can
 /// pick the right `barechat_init` arguments instead of guessing.
@@ -135,6 +136,7 @@ pub extern "C" fn barechat_init(
                 }
             };
             let verification = verification.clone();
+            if saved.is_some() { session_event(&account, SessionEvent::RestoreStarted); }
             rt.block_on(async {
                 let mut builder = attach_store(
                     Client::builder()
@@ -164,6 +166,7 @@ pub extern "C" fn barechat_init(
                     Ok(c) => c,
                     Err(e) => {
                         tracing::warn!("{}", restore_build_failure_line(&path, &e));
+                        session_event(&account, SessionEvent::RestoreFailed(RestoreFailKind::Other));
                         return None;
                     }
                 };
@@ -175,11 +178,17 @@ pub extern "C" fn barechat_init(
                 // doesn't force a re-login on every restart.
                 if let Some(saved) = saved {
                     match client.restore_session(saved.session).await {
-                        Ok(()) => tracing::info!("restore: ok path={}", session_file(&path).display()),
-                        Err(e) => tracing::warn!(
-                            "restore: client restore failed path={} error={e}",
-                            session_file(&path).display()
-                        ),
+                        Ok(()) => {
+                            tracing::info!("restore: ok path={}", session_file(&path).display());
+                            session_event(&account, SessionEvent::RestoreOk);
+                        }
+                        Err(e) => {
+                            tracing::warn!(
+                                "restore: client restore failed path={} error={e}",
+                                session_file(&path).display()
+                            );
+                            session_event(&account, SessionEvent::RestoreFailed(RestoreFailKind::Other));
+                        }
                     }
                 }
                 // Subscribe only AFTER the session is restored: subscribing
@@ -188,19 +197,12 @@ pub extern "C" fn barechat_init(
                 // for good if there is none, so a late room key would never
                 // re-decrypt an event that arrived undecrypted.
                 let _ = client.event_cache().subscribe();
-                // REQ-CHAT-064/065: see make_client's doc comment on this
-                // same call — this is the OTHER real-Client construction
-                // path (a restart with an already-saved session), so it
-                // needs its own copy of the same one-time enablement. This
-                // is the exact call that resumes any message that was
-                // durably queued (see barechat_send_message) but never
-                // finished sending before the process died or went offline
-                // — `SendQueue::set_enabled(true)` also reloads every room
-                // with unsent persisted requests and respawns their sending
-                // tasks (matrix-sdk-0.18.0 send_queue/mod.rs,
-                // `respawn_tasks_for_rooms_with_unsent_requests`), which is
-                // the actual fix for REQ-CHAT-065's "lost on relaunch" half.
-                client.send_queue().set_enabled(true).await;
+                // REQ-CHAT-064/065: the send queue is NOT enabled here. Enabling
+                // wakes every room holding persisted requests at once, on
+                // whatever session they were queued for; the sync loop's first
+                // round after start (`was_offline` is true then) runs the gated
+                // `e2ee_guard::enable_send_queue(.., after_outage = true)`, which
+                // re-asks the recipients' devices before the queue is woken.
                 register_media_redaction_handler(&client, Some(path.as_str()), store_key, account.clone());
                 register_probe_invalidation_handler(&client, account.clone());
                 // REQ-E2EE-001: catch incoming SAS verification requests from
@@ -232,7 +234,6 @@ pub extern "C" fn barechat_init(
         auth: Arc::new(Mutex::new(AuthState { client: None, error: None })),
         auth_task: None,
         session_listener_task: None,
-        session_ended: Arc::new(AtomicBool::new(false)),
         notification_settings: Default::default(),
         media_upload_limit: Default::default(),
         unread: Default::default(),

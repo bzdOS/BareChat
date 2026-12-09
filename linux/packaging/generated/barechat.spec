@@ -54,6 +54,9 @@ Requires:       libayatana-appindicator3-1
 Requires:       glibc
 Requires:       libstdc++6
 Requires:       libgcc_s1
+Requires:       libEGL1
+Recommends:     libasound2
+Recommends:     libpipewire-0_3-0
 %else
 %if 0%{?rhel}
 Requires:       gtk3
@@ -84,6 +87,9 @@ Requires:       libayatana-appindicator-gtk3
 Requires:       glibc
 Requires:       libstdc++
 Requires:       libgcc
+Requires:       libglvnd-egl
+Recommends:     alsa-lib
+Recommends:     pipewire-libs
 %else
 Requires:       gtk3
 Requires:       atk
@@ -113,6 +119,9 @@ Requires:       libayatana-appindicator-gtk3
 Requires:       glibc
 Requires:       libstdc++
 Requires:       libgcc
+Requires:       libglvnd-egl
+Recommends:     alsa-lib
+Recommends:     pipewire-libs
 %endif
 %endif
 

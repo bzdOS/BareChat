@@ -9,7 +9,7 @@
 # intent: push delivers SPARE_BUNDLE through the standard `build.sh deliver-only` (BASE.txt
 #   and MANIFEST.sha256 come from there, not from here), refuses when the commit in BASE.txt
 #   is not <sha>, copies the tree to $SPARE_STORE/<sha8>, ships the scenario sources of <sha>
-#   (git archive of tool/linux, tool/scenario, tool/showcase, scripts/stand_accounts.sh, scripts/leftover_check.py) to $SPARE_SRC_ROOT/wl-scn-src-<sha8>, checks MANIFEST on the node, installs
+#   (git archive of tool/linux, tool/scenario, tool/showcase, lib/l10n/intl_{en,ru}.arb, scripts/stand_accounts.sh, scripts/leftover_check.py) to $SPARE_SRC_ROOT/wl-scn-src-<sha8>, checks MANIFEST on the node, installs
 #   spare_node_run.sh next to the store, and leaves at most 3 builds on the node: the new one, the
 #   previous one and the last green (file GREEN, written by spare_node_run.sh). Each removal prints
 #   `removed: <name>, <sha>, <reason>`. pull copies $SPARE_RUNS/<scn-id> to $SPARE_PULL_DIR
@@ -93,8 +93,9 @@ cmd_push() {
     || { rsh "rm -rf '$STORE/$in'"; die "push: MANIFEST.sha256 does not match on the node; build not kept"; }
   rsh "set -e; mkdir -p '$RUNS'; exec 9>'$RUNS/.run.lock'; flock -w '$LOCK_WAIT' 9 || { echo 'a run holds the node lock' >&2; exit 4; }; rm -rf '$STORE/$s8'; mv '$STORE/$in' '$STORE/$s8'; touch '$STORE/$s8'" \
     || { rsh "rm -rf '$STORE/$in'"; die "push: placing the build failed (a run held the node lock for ${LOCK_WAIT}s, or the move failed)"; }
-  # tool/linux, the stand-shared tables and stubs it reads from ../scenario (media_steps.json, agent_stub.py), the design tokens its pixel checks read (schema/design_tokens.xml), plus the two scripts wl_scenario.sh calls from <repo>/scripts
-  git -C "$repo" archive "$full" tool/linux tool/scenario tool/showcase schema/design_tokens.xml scripts/stand_accounts.sh scripts/leftover_check.py | rsh "set -e; d='$SRC_ROOT/wl-scn-src-$s8'; rm -rf \"\$d\"; mkdir -p \"\$d\"; tar -C \"\$d\" -xf -" \
+  # tool/linux, the stand-shared tables and stubs it reads from ../scenario (media_steps.json, agent_stub.py), the design tokens its pixel checks read (schema/design_tokens.xml),
+  # the app's en/ru strings every UI needle is built from (lib/l10n, read by tool/linux/l10n_needle.py), plus the two scripts wl_scenario.sh calls from <repo>/scripts
+  git -C "$repo" archive "$full" tool/linux tool/scenario tool/showcase schema/design_tokens.xml lib/l10n/intl_en.arb lib/l10n/intl_ru.arb scripts/stand_accounts.sh scripts/leftover_check.py | rsh "set -e; d='$SRC_ROOT/wl-scn-src-$s8'; rm -rf \"\$d\"; mkdir -p \"\$d\"; tar -C \"\$d\" -xf -" \
     || die "push: copying the scenario sources failed"
   rsh "cat > '$STORE/.spare_node_run.sh.new' && mv '$STORE/.spare_node_run.sh.new' '$STORE/spare_node_run.sh'" \
     < "$here/spare_node_run.sh" || die "push: installing spare_node_run.sh failed"

@@ -62,11 +62,6 @@ pub struct BareChatClient {
     /// register/restore), aborted by barechat_destroy alongside
     /// sync_task/auth_task/jobs.
     pub session_listener_task: Option<tokio::task::JoinHandle<()>>,
-    /// REQ-AUTH-013 (hard logout, no requirement of its own): set by the session listener when the server ended the
-    /// session for good (M_UNKNOWN_TOKEN with soft_logout=false, after the
-    /// SDK's own refresh attempt failed or did not apply). Polled by Dart via
-    /// barechat_session_ended; cleared whenever a new Client is attached.
-    pub session_ended: Arc<AtomicBool>,
     /// Cached notification settings so set/get share local push-rule mutations.
     pub notification_settings: Mutex<Option<matrix_sdk::notification_settings::NotificationSettings>>,
     /// Cached homeserver upload limit (see `barechat_media_upload_limit`):
@@ -114,7 +109,6 @@ impl BareChatClient {
             auth: Arc::new(Mutex::new(AuthState { client: None, error: None })),
             auth_task: None,
             session_listener_task: None,
-            session_ended: Default::default(),
             notification_settings: Default::default(),
             media_upload_limit: Default::default(),
             unread: Default::default(),
@@ -151,6 +145,8 @@ pub struct AccountState {
     pub(crate) room_probes: Mutex<HashMap<String, RoomProbe>>,
     /// REQ-AUTH-034: room keys with a probe in flight for this account.
     pub(crate) room_probes_in_flight: Mutex<std::collections::HashSet<String>>,
+    /// REQ-AUTH-034: per-key count of invalidations; a probe that started before a bump drops its result.
+    pub(crate) room_probe_invalidations: Mutex<HashMap<String, u64>>,
     /// REQ-AUTH-034: ms since epoch at which this session entered a room, by room id.
     pub(crate) room_entered_at: Mutex<HashMap<String, u64>>,
     /// REQ-E2EE-029: last live /keys/query per member user id, this account only.
@@ -158,11 +154,47 @@ pub struct AccountState {
     /// The ignored list this process last wrote, with the local store's list at
     /// that moment, until the store changes (see `ignored_user_ids`).
     pub(crate) ignored_list_write: Mutex<Option<(Option<Vec<String>>, Vec<String>)>>,
+    /// The chat list this account shows: fed by every sync tick and by
+    /// `barechat_get_rooms`, read by `barechat_chat_list_state`.
+    pub(crate) chat_list: Mutex<crate::chat_list::ChatListModel>,
+    /// Previous unread counts and last signal time of the in-app banner
+    /// decision (chat_list_banner.rs).
+    pub(crate) chat_banner: Mutex<crate::chat_list_banner::BannerState>,
+    /// The background task that fills the chat list's previews, sender names
+    /// and mute set (see chat_list_hydrate.rs).
+    pub(crate) hydrate_gate: crate::chat_list_hydrate::HydrateGate,
+    /// Ids known to be reactions, by room id (capped per room), so a redaction
+    /// on a later page is still tagged `"vis": "reaction"` (timeline_view.rs).
+    pub(crate) room_reaction_ids: Mutex<HashMap<String, std::collections::HashSet<String>>>,
+    /// The one source of this account's session state (route, sync header,
+    /// end reason); fed through `session_event` (sync_state.rs).
+    pub(crate) session: Mutex<crate::session_model::SessionModel>,
 }
 
 impl AccountState {
     /// purpose: A fresh, empty state in an Arc.
     pub fn shared() -> Arc<AccountState> { Arc::new(AccountState::default()) }
+
+    /// purpose: Feeds one tick's (or one snapshot's) room rows into this
+    ///   account's chat list model and sets the own user. A poisoned lock is
+    ///   taken over: the list is derived data and must never stop a sync.
+    /// output: how many malformed rows were skipped.
+    pub(crate) fn feed_chat_list(&self, own_user: Option<&str>, rows: &[serde_json::Value], full: bool) -> usize {
+        let mut m = self.chat_list.lock().unwrap_or_else(|e| e.into_inner());
+        m.set_own_user(own_user.map(str::to_owned));
+        crate::chat_list::feed_rows(&mut m, rows, full)
+    }
+
+    /// A join (or accept of an invite) the core reported as ok: the room reads
+    /// as joined in the chat list at once. Returns whether a row changed.
+    pub(crate) fn chat_list_mark_joined(&self, room_id: &str) -> bool {
+        self.chat_list.lock().unwrap_or_else(|e| e.into_inner()).mark_joined(room_id)
+    }
+
+    /// The core confirmed enabling encryption in a room.
+    pub(crate) fn chat_list_mark_encrypted(&self, room_id: &str) -> bool {
+        self.chat_list.lock().unwrap_or_else(|e| e.into_inner()).mark_encrypted(room_id)
+    }
 }
 // END_ACCOUNT_STATE
 

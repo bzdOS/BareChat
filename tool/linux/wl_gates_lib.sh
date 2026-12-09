@@ -8,11 +8,42 @@
 # context: Sourced by wl_gates.sh and test_wl_gates.sh.
 # END_WL_GATES_LIB
 
+# shellcheck source=l10n_re.sh
+type l10n_re >/dev/null 2>&1 || . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/l10n_re.sh"   # l10n_re: UI labels come from the arb files
+
 # purpose: One colour of the design theme as #RRGGBB, read from schema/design_tokens.xml by token_hex.py.
 # input: $1 colour id, $2 light|dark (default light). output: the hex; unknown id: message on stderr, rc 1.
 # context: needs $here (the tool/linux directory; wl_scenario.sh and the tests set it). The spare node gets
 #   schema/design_tokens.xml in the same archive as tool/linux (spare_node.sh push).
 token_hex() { python3 "${here:?token_hex: here is not set}/token_hex.py" "$@"; }
+
+# ---------- step timing ----------
+
+# purpose: Wall clock in whole milliseconds. input: env WL_NOW_MS_CMD (a command printing ms; tests inject a controlled clock).
+wl_now_ms() {
+  if [ -n "${WL_NOW_MS_CMD:-}" ]; then $WL_NOW_MS_CMD; else echo $(( $(date +%s%N) / 1000000 )); fi
+}
+
+# purpose: Start the clock of the next step (the run's begin marker). input: $1 mark file. sideEffects: writes it.
+wl_step_begin() { wl_now_ms >"$1"; }
+
+# purpose: Append one steps.tsv row with the step's wall ms as the 5th column: ms = now - the mark left by the previous
+#   row (or wl_step_begin); the mark is a file so rows written from a subshell are timed too.
+# input: $1 table, $2 step, $3 OK|FAIL|SKIP, $4 frame, $5 reason, env WL_STEP_MARK (mark file; without it ms is 0).
+# output: none. sideEffects: appends `step<TAB>status<TAB>frame<TAB>reason<TAB>ms`, resets the mark.
+wl_timed_row() {
+  local now prev ms=0
+  now="$(wl_now_ms)"
+  if [ -n "${WL_STEP_MARK:-}" ]; then
+    prev="$(cat "$WL_STEP_MARK" 2>/dev/null)"
+    case "$prev" in ''|*[!0-9]*) ;; *) ms=$(( now - prev )); [ "$ms" -ge 0 ] || ms=0 ;; esac
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\n' "$2" "$3" "$4" "$(printf '%s' "${5:-}" | tr '\t\n' '  ')" "$ms" >>"$1"
+  [ -z "${WL_STEP_MARK:-}" ] || wl_now_ms >"$WL_STEP_MARK"
+}
+
+# purpose: The total wall line of a table, in the shared StepMeter format (run_core.py total). input: $1 table, $2 repo root.
+wl_total_line() { python3 "$2/tool/scenario/run_core.py" total "$1" 2>/dev/null || true; }
 
 # ---------- pure verdicts (offline-testable, no I/O) ----------
 
@@ -48,7 +79,7 @@ g_preview_verdict() {
     t="$(printf '%s\n' "$1" | grep -E -- "$(g_room_re "$3")")"
     [ -n "$t" ] || { echo "BLOCKED: no row of room $3 in the list text"; return; }
   fi
-  case "$t" in *"пока нет сообщений"*|*"no messages yet"*) echo "RED: row shows the no-messages placeholder instead of the last message"; return ;; esac
+  if printf '%s' "$t" | grep -Eiq "$(l10n_re noMessagesYet)"; then echo "RED: row shows the no-messages placeholder instead of the last message"; return; fi
   case "$t" in *"$2"*) echo "GREEN: row shows the last message $2" ;; *) echo "BLOCKED: neither the last message nor the placeholder found in the row text" ;; esac
 }
 
@@ -66,7 +97,7 @@ g_typed_class() {
   esac
   case "$1" in *"hello from b"*) echo ok; return ;; esac
   # no count line: the composer shows its placeholder when nothing at all was typed
-  case "$1" in *"сообщение..."*|*"message..."*) echo lost; return ;; esac
+  printf '%s' "$1" | grep -Eiq "$(l10n_re chatInputMessageHint)" && { echo lost; return; }
   [ -n "$(printf '%s' "$1" | tr -d ' ')" ] && echo truncated || echo unread
 }
 
@@ -172,12 +203,12 @@ g_room_line_class() {
 # purpose: How many times the "message deleted" stub is in the tree text: the Text node of the removed bubble, l10n
 #   chatViewMessageRemovedLabel "Сообщение удалено" / "Message removed" (message_bubble.dart:3307, intl_ru.arb:888,
 #   intl_en.arb:1196). input: $1 lower-case tree text (sem_text: one node per line). output: integer.
-g_deleted_marks() { printf '%s\n' "$1" | grep -Eic 'сообщение удалено|message removed|message deleted' || true; }
+g_deleted_marks() { printf '%s\n' "$1" | grep -Eic "$(l10n_re chatViewMessageRemovedLabel)" || true; }
 # purpose: How many deleted-by-sender crosses the tree holds: the Icon(semanticLabel: chatViewDeletedBySenderLabel) on
 #   an incoming bubble whose sender deleted it (message_bubble.dart:2612-2620, :9467), "Отправитель удалил это у
 #   себя" (intl_ru.arb:2868) / "The sender deleted this on their side" (intl_en.arb:4421). input: $1 lower-case tree
 #   text. output: integer. Verdicts look at growth, never at an exact number.
-g_deleted_cross_count() { printf '%s\n' "$1" | grep -Eic 'отправитель удалил это у себя|the sender deleted this on their side' || true; }
+g_deleted_cross_count() { printf '%s\n' "$1" | grep -Eic "$(l10n_re chatViewDeletedBySenderLabel)" || true; }
 # purpose: Verdict of deleting one message with Allow erase OFF (default): the text is kept and the incoming
 #   bubble gets the red deleted-by-sender cross. input: $1 A text before, $2 B text before, $3 A text after,
 #   $4 B text after (lower case tree text), $5 the message token, $6 deleted-by-sender crosses on A before, $7 after,

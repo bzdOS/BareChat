@@ -64,7 +64,7 @@ def test_stats_line_carries_msaa_count():
     logs = []
     U.read_tree(fu.ps1, logs.append)
     reads = [m for m in logs if m.startswith("UIA read:")]
-    assert reads and reads[0].endswith(" msaa=3 rc=0"), reads
+    assert reads and " msaa=3 rc=0 ms=" in reads[0], reads
     fu = FakeUia()
     fu.add("", "BareChat", (0, 0, 9, 9), type="ControlType.Pane")
     nodes = U.parse_tree(fu.render())

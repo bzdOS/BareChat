@@ -120,6 +120,35 @@ void main() {
     expect(c.events.any((e) => e.id == 'queued-txn1'), isFalse);
   });
 
+  test('already_sent, twin arrives already redacted by the core: true, no second redact',
+      () async {
+    // A send deleted while in flight: the core's own redaction reached the
+    // server first, the twin shows up redacted. Waiting for an unredacted
+    // twin used to run the full bound and report the delete as failed.
+    final (b, c) = await _open();
+    b.outcome = 'already_sent';
+    ChatController.abortRaceWait = const Duration(seconds: 2);
+    addTearDown(() => ChatController.abortRaceWait = const Duration(seconds: 90));
+    final deleting = c.deleteMessage(c.events.single);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    c.events = [
+      BCEvent(
+        r'$gone1',
+        senderId: _me,
+        body: '',
+        messageType: 'm.text',
+        originServerTs: 1700000000000,
+        transactionId: 'txn1',
+        redacted: true,
+      ),
+      ...c.events,
+    ];
+    c.notifyListeners();
+    expect(await deleting, isTrue);
+    expect(b.redacted, isEmpty);
+    expect(c.events.any((e) => e.id == 'queued-txn1'), isFalse);
+  });
+
   test('in-flight delete ending queued, late twin: redacted, no plain copy',
       () async {
     final b = _Backend()..gate = Completer<String?>();

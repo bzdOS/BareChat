@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'agent_fake_core.dart';
 
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
@@ -152,10 +153,10 @@ void main() {
     final reg = ToolRegistry(await _expose(t));
     final bodies = <Map<String, dynamic>>[];
     final client = AgentClient(
-      MockClient((r) async {
+      fakeCore(MockClient((r) async {
         bodies.add(jsonDecode(r.body) as Map<String, dynamic>);
         return bodies.length == 1 ? _toolUse('hub_task_list', {}) : _text('done');
-      }),
+      })),
     );
     await client.run('k', const [AgentMessage('user', 'x')], tools: reg);
     final last = (bodies.last['messages'] as List).last as Map;
@@ -169,9 +170,9 @@ void main() {
     final reg = ToolRegistry(await _expose(t));
     var n = 0;
     final client = AgentClient(
-      MockClient((r) async => ++n == 1
+      fakeCore(MockClient((r) async => ++n == 1
           ? _toolUse('hub_task_add', {'project': 'p', 'text': 'do it'})
-          : _text('ok')),
+          : _text('ok'))),
     );
     ToolConfirmation? shown;
     await client.run(
@@ -215,10 +216,10 @@ void main() {
       final store = AgentStore(secure: _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake');
       final bodies = <Map<String, dynamic>>[];
       final client = AgentClient(
-        MockClient((r) async {
+        fakeCore(MockClient((r) async {
           bodies.add(jsonDecode(r.body) as Map<String, dynamic>);
           return _text('fine');
-        }),
+        })),
       );
       await t.pumpWidget(app(AgentChatView(client: client, store: store, extraTools: extra)));
       await t.pumpAndSettle();
@@ -241,13 +242,22 @@ void main() {
     testWidgets('failing extra tools do not stop sending', (t) async {
       final bodies = await send(t, () async => throw StateError('boom'));
       final names = [for (final x in bodies.single['tools'] as List) (x as Map)['name']];
-      expect(names, ['create_reminder', 'list_rooms', 'send_message_to_contact']);
+      expect(names, [
+        'cancel_reminder',
+        'create_reminder',
+        'current_time',
+        'list_reminders',
+        'list_rooms',
+        'read_room',
+        'search_messages',
+        'send_message_to_contact',
+      ], reason: 'the built-in tools, by name');
     });
 
     testWidgets('hanging extra tools time out and sending still works', (t) async {
       final never = Completer<List<AgentTool>>();
       final store = AgentStore(secure: _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake');
-      final client = AgentClient(MockClient((r) async => _text('fine')));
+      final client = AgentClient(fakeCore(MockClient((r) async => _text('fine'))));
       await t.pumpWidget(app(AgentChatView(client: client, store: store, extraTools: () => never.future)));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');

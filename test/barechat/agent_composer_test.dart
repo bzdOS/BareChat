@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'agent_fake_core.dart';
 
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
@@ -55,7 +56,7 @@ Widget _app(Widget home) => MaterialApp(
 
 Future<void> _open(WidgetTester t, Future<http.Response> Function(http.Request) h) async {
   final store = AgentStore(secure: _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake');
-  await t.pumpWidget(_app(AgentChatView(client: AgentClient(MockClient(h)), store: store)));
+  await t.pumpWidget(_app(AgentChatView(client: AgentClient(fakeCore(MockClient(h))), store: store)));
   await t.pumpAndSettle();
 }
 

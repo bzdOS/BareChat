@@ -79,6 +79,27 @@ typedef _SyncDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetRoomsC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRoomsDart = Pointer<Utf8> Function(Pointer<Void>);
 
+typedef _ChatListBannerC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _ChatListBannerDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+
+typedef _ChatListStateC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _ChatListStateDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+
+typedef _ChatListComputeC = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _ChatListComputeDart = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _TimelineVisibleIdsC = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _TimelineVisibleIdsDart = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _TimelinePageMoreC = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _TimelinePageMoreDart = Pointer<Utf8> Function(Pointer<Utf8>);
+
+typedef _OrderEventsC = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _OrderEventsDart = Pointer<Utf8> Function(Pointer<Utf8>);
+
+typedef _TopSendersC = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _TopSendersDart = Pointer<Utf8> Function(Pointer<Utf8>);
+
 typedef _GetRoomStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _GetRoomStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
@@ -205,11 +226,20 @@ typedef _GetPendingSendsDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf
 typedef _AbortPendingSendC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _AbortPendingSendDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
+typedef _RetryPendingSendC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RetryPendingSendDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+
 typedef _CancelSendC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _CancelSendDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _SendMediaStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendMediaStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _AgentHttpStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _AgentHttpStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _AgentHttpCancelC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _AgentHttpCancelDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
 typedef _SearchUserDirectoryC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32, Pointer<Utf8>);
 typedef _SearchUserDirectoryDart = int Function(Pointer<Void>, Pointer<Utf8>, int, Pointer<Utf8>);
@@ -372,6 +402,9 @@ typedef _UnignoreUserDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
 typedef _ResolveMentionsC = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>);
 typedef _ResolveMentionsDart = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _ErrorKindC = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _ErrorKindDart = Pointer<Utf8> Function(Pointer<Utf8>);
 
 typedef _GetReadUpToC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetReadUpToDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
@@ -555,6 +588,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _IsLoggedInDart _isLoggedIn;
   late final _UserIdDart _userId;
   late final _SyncDart _sync;
+  late final _ChatListBannerDart _chatListBanner;
+  late final _ChatListStateDart _chatListState;
+  late final _TimelineVisibleIdsDart _timelineVisibleIds;
+  late final _TimelinePageMoreDart _timelinePageMore;
+  late final _OrderEventsDart _orderEvents;
+  late final _TopSendersDart _topSenders;
   late final _GetRoomStartDart _getRoomStart;
   late final _SendMessageStartDart _sendMessageStart;
   late final _SendMessageTokenStartDart _sendMessageTokenStart;
@@ -567,6 +606,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _BanUserStartDart _banUserStart;
   late final _GetMembersStartDart _getMembersStart;
   late final _SendMediaStartDart _sendMediaStart;
+  late final _AgentHttpStartDart _agentHttpStart;
+  late final _AgentHttpCancelDart _agentHttpCancel;
   late final _SearchUserDirectoryDart _searchUserDirectory;
   late final _GetMessagesStartDart _getMessagesStart;
   late final _GetCachedMessagesDart _getCachedMessages;
@@ -591,6 +632,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _SendBeaconUpdateDart _sendBeaconUpdate;
   late final _StopLocationBeaconDart _stopLocationBeacon;
   late final _ResolveMentionsDart _resolveMentions;
+  late final _ErrorKindDart _errorKind;
   late final _GetIgnoredUsersStartDart _getIgnoredUsersStart;
   late final _GetAccessTokenDart _getAccessToken;
   late final _ExportSessionDart _exportSession;
@@ -670,6 +712,15 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_GetRoomsC, _GetRoomsDart>('barechat_get_rooms');
+    _chatListBanner = PerfTrace.w2('chat_list_banner', _native<_ChatListBannerDart>('barechat_chat_list_banner', () => _lib!.lookupFunction<_ChatListBannerC, _ChatListBannerDart>('barechat_chat_list_banner')));
+    _chatListState = PerfTrace.w2('chat_list_state', _native<_ChatListStateDart>('barechat_chat_list_state', () => _lib!.lookupFunction<_ChatListStateC, _ChatListStateDart>('barechat_chat_list_state')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_ChatListComputeC, _ChatListComputeDart>('barechat_chat_list_compute');
+    _timelineVisibleIds = PerfTrace.w3('timeline_visible_ids', _native<_TimelineVisibleIdsDart>('barechat_timeline_visible_ids', () => _lib!.lookupFunction<_TimelineVisibleIdsC, _TimelineVisibleIdsDart>('barechat_timeline_visible_ids')));
+    _timelinePageMore = PerfTrace.w1('timeline_page_more', _native<_TimelinePageMoreDart>('barechat_timeline_page_more', () => _lib!.lookupFunction<_TimelinePageMoreC, _TimelinePageMoreDart>('barechat_timeline_page_more')));
+    _orderEvents = PerfTrace.w1('order_events', _native<_OrderEventsDart>('barechat_order_events', () => _lib!.lookupFunction<_OrderEventsC, _OrderEventsDart>('barechat_order_events')));
+    _topSenders = PerfTrace.w1('top_senders', _native<_TopSendersDart>('barechat_top_senders', () => _lib!.lookupFunction<_TopSendersC, _TopSendersDart>('barechat_top_senders')));
     _getRoomStart = PerfTrace.w3('get_room_start', _native<_GetRoomStartDart>('barechat_get_room_start', () => _lib!.lookupFunction<_GetRoomStartC, _GetRoomStartDart>('barechat_get_room_start')));
     _sendMessageStart = PerfTrace.w4('send_message_start', _native<_SendMessageStartDart>('barechat_send_message_start', () => _lib!.lookupFunction<_SendMessageStartC, _SendMessageStartDart>('barechat_send_message_start')));
     _sendMessageTokenStart = PerfTrace.w5('send_message_token_start', _native<_SendMessageTokenStartDart>('barechat_send_message_token_start', () => _lib!.lookupFunction<_SendMessageTokenStartC, _SendMessageTokenStartDart>('barechat_send_message_token_start')));
@@ -764,8 +815,13 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _lib!.lookupFunction<_AbortPendingSendC, _AbortPendingSendDart>('barechat_abort_pending_send');
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_RetryPendingSendC, _RetryPendingSendDart>('barechat_retry_pending_send');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_CancelSendC, _CancelSendDart>('barechat_cancel_send');
     _sendMediaStart = PerfTrace.w13('send_media_start', _native<_SendMediaStartDart>('barechat_send_media_start', () => _lib!.lookupFunction<_SendMediaStartC, _SendMediaStartDart>('barechat_send_media_start')));
+    _agentHttpStart = PerfTrace.w3('agent_http_start', _native<_AgentHttpStartDart>('barechat_agent_http_start', () => _lib!.lookupFunction<_AgentHttpStartC, _AgentHttpStartDart>('barechat_agent_http_start')));
+    _agentHttpCancel = PerfTrace.w2('agent_http_cancel', _native<_AgentHttpCancelDart>('barechat_agent_http_cancel', () => _lib!.lookupFunction<_AgentHttpCancelC, _AgentHttpCancelDart>('barechat_agent_http_cancel')));
     _searchUserDirectory = PerfTrace.w4('search_user_directory', _native<_SearchUserDirectoryDart>('barechat_search_user_directory', () => _lib!.lookupFunction<_SearchUserDirectoryC, _SearchUserDirectoryDart>('barechat_search_user_directory')));
     _getMessagesStart = PerfTrace.w5('get_messages_start', _native<_GetMessagesStartDart>('barechat_get_messages_start', () => _lib!.lookupFunction<_GetMessagesStartC, _GetMessagesStartDart>('barechat_get_messages_start')));
     _getCachedMessages = PerfTrace.w4('get_cached_messages', _native<_GetCachedMessagesDart>('barechat_get_cached_messages', () => _lib!.lookupFunction<_GetCachedMessagesC, _GetCachedMessagesDart>('barechat_get_cached_messages')));
@@ -880,6 +936,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_UnignoreUserC, _UnignoreUserDart>('barechat_unignore_user');
     _resolveMentions = PerfTrace.w2('resolve_mentions', _native<_ResolveMentionsDart>('barechat_resolve_mentions', () => _lib!.lookupFunction<_ResolveMentionsC, _ResolveMentionsDart>('barechat_resolve_mentions')));
+    _errorKind = PerfTrace.w1('error_kind', _native<_ErrorKindDart>('barechat_error_kind', () => _lib!.lookupFunction<_ErrorKindC, _ErrorKindDart>('barechat_error_kind')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_GetReadUpToC, _GetReadUpToDart>('barechat_get_read_up_to');
@@ -1189,6 +1246,25 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     }
   }
 
+  /// A failure that came as text (a blocking call's last-error text, or one read
+  /// on a background isolate) as a [CoreError] carrying the kind the core gives
+  /// it (barechat_error_kind). Dart never reads the Matrix errcode itself; a
+  /// core without the symbol, or a text the core does not classify, gives an
+  /// unclassified error.
+  CoreError _coreError(String text) {
+    CoreErrorKind? kind;
+    final t = _toUtf8(text);
+    try {
+      final ptr = _errorKind(t);
+      if (ptr != nullptr) kind = CoreErrorKind.fromWire(_fromUtf8(ptr));
+    } catch (_) {
+      // not classified
+    } finally {
+      malloc.free(t);
+    }
+    return CoreError(text, kind: kind);
+  }
+
   /// REQ-CHAT-045: see MatrixBackend.resolveMentions. Pure core call: no
   /// handle, so it works whatever the session state.
   @override
@@ -1222,7 +1298,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final h = _toUtf8(homeserver); final u = _toUtf8(user); final p = _toUtf8(password);
     try {
       final start = _login(_handle, h, u, p);
-      if (start != 0) throw Exception(_lastFfiError('Login'));
+      if (start != 0) throw _coreError(_lastFfiError('Login'));
     } finally { malloc.free(h); malloc.free(u); malloc.free(p); }
     await _awaitAuth('Login');
   }
@@ -1233,7 +1309,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final h = _toUtf8(homeserver); final u = _toUtf8(user); final p = _toUtf8(password);
     try {
       final start = _register(_handle, h, u, p);
-      if (start != 0) throw Exception(_lastFfiError('Register'));
+      if (start != 0) throw _coreError(_lastFfiError('Register'));
     } finally { malloc.free(h); malloc.free(u); malloc.free(p); }
     try {
       await _awaitAuth('Register');
@@ -1248,7 +1324,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final a = _toUtf8(jsonEncode(authData));
     try {
       final start = _registerWithAuth(_handle, h, u, p, a);
-      if (start != 0) throw Exception(_lastFfiError('Register'));
+      if (start != 0) throw _coreError(_lastFfiError('Register'));
     } finally { malloc.free(h); malloc.free(u); malloc.free(p); malloc.free(a); }
     try {
       await _awaitAuth('Register');
@@ -1379,6 +1455,158 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final s = ptr.toDartString();
     freeString(ptr);
     return s;
+  }
+  /// purpose: [chatListState], answered at once: the core's chat list for this
+  ///   account, read straight from its model (a memory read under a short lock,
+  ///   no network). The chat list screen draws from it and needs the answer
+  ///   in the same frame, which the Future of [chatListState] cannot give.
+  ///   Throws [CoreError] on `{"ok":false,...}` or a null handle.
+  Map<String, dynamic> chatListStateNow(String configJson) {
+    _check();
+    final cfg = _toUtf8(configJson);
+    try {
+      final ptr = _chatListState(_handle, cfg);
+      return decodeCoreJson(_fromUtf8(ptr), what: 'chat_list_state') as Map<String, dynamic>;
+    } finally {
+      malloc.free(cfg);
+    }
+  }
+  /// purpose: The chat list for a given row list, computed by the core with no
+  ///   account behind it: `rowsJson` is a JSON array of room rows (the
+  ///   `getRooms` shape), `ownUser` the signed-in user id ('' = none),
+  ///   `configJson` a ChatListConfig. Needs no backend instance and no handle,
+  ///   only the loaded library. Throws [CoreError] when the core answers
+  ///   `{"ok":false,"error":...}`, [UnsupportedError] without the library.
+  static Map<String, dynamic> chatListCompute(
+      String rowsJson, String ownUser, String configJson) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final compute = lib.lookupFunction<_ChatListComputeC, _ChatListComputeDart>(
+        'barechat_chat_list_compute');
+    final rows = rowsJson.toNativeUtf8(allocator: malloc);
+    final own = ownUser.toNativeUtf8(allocator: malloc);
+    final cfg = configJson.toNativeUtf8(allocator: malloc);
+    try {
+      final ptr = compute(rows, own, cfg);
+      if (ptr == nullptr) throw StateError('chat_list_compute returned null');
+      final json = ptr.toDartString();
+      freeString(ptr);
+      return decodeCoreJson(json, what: 'chat_list_compute') as Map<String, dynamic>;
+    } finally {
+      malloc.free(rows);
+      malloc.free(own);
+      malloc.free(cfg);
+    }
+  }
+  /// purpose: Which of the timeline events the user sees, decided by the core.
+  ///   `eventsJson` is a JSON array of events (id, sender_id, body,
+  ///   message_type, event_type, redacted, content), `configJson` a
+  ///   TimelineViewConfig, `ownUser` the signed-in user id. Returns the visible
+  ///   ids in input order. Needs no backend instance, only the loaded library.
+  ///   Throws [CoreError] on `{"error":...}`, [UnsupportedError] without the library.
+  static List<String> timelineVisibleIds(
+      String eventsJson, String configJson, String ownUser) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final fn = lib.lookupFunction<_TimelineVisibleIdsC, _TimelineVisibleIdsDart>(
+        'barechat_timeline_visible_ids');
+    final ev = eventsJson.toNativeUtf8(allocator: malloc);
+    final cfg = configJson.toNativeUtf8(allocator: malloc);
+    final own = ownUser.toNativeUtf8(allocator: malloc);
+    try {
+      final ptr = fn(ev, cfg, own);
+      if (ptr == nullptr) throw StateError('timeline_visible_ids returned null');
+      final json = ptr.toDartString();
+      freeString(ptr);
+      return (decodeCoreJson(json, what: 'timeline_visible_ids') as List)
+          .cast<String>();
+    } finally {
+      malloc.free(ev);
+      malloc.free(cfg);
+      malloc.free(own);
+    }
+  }
+  /// purpose: The core's auto-paging decision. `input` carries visible_before,
+  ///   visible_after, pages_without_visible, can_scroll, has_more; the answer is
+  ///   `{"page": bool, "stop": "no_more_history"|"can_scroll"|"no_visible"|null}`.
+  ///   Throws [CoreError] on `{"error":...}`, [UnsupportedError] without the library.
+  static Map<String, dynamic> timelinePageMore(Map<String, dynamic> input) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final fn = lib.lookupFunction<_TimelinePageMoreC, _TimelinePageMoreDart>(
+        'barechat_timeline_page_more');
+    final arg = jsonEncode(input).toNativeUtf8(allocator: malloc);
+    try {
+      final ptr = fn(arg);
+      if (ptr == nullptr) throw StateError('timeline_page_more returned null');
+      final json = ptr.toDartString();
+      freeString(ptr);
+      return decodeCoreJson(json, what: 'timeline_page_more') as Map<String, dynamic>;
+    } finally {
+      malloc.free(arg);
+    }
+  }
+  /// purpose: The order of event ids, decided by the core (barechat_order_events).
+  ///   `entries` are `{id, ts, group?}`; the answer maps each group ('' when an
+  ///   entry has none) to its ids, oldest first (ties: input position), a
+  ///   repeated id once at its first position. Needs no backend instance, only
+  ///   the loaded library. Throws [CoreError] on `{"error":...}`,
+  ///   [UnsupportedError] without the library.
+  static Map<String, List<String>> orderEvents(List<Map<String, Object?>> entries) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final fn = lib.lookupFunction<_OrderEventsC, _OrderEventsDart>(
+        'barechat_order_events');
+    final arg = jsonEncode(entries).toNativeUtf8(allocator: malloc);
+    try {
+      final ptr = fn(arg);
+      if (ptr == nullptr) throw StateError('order_events returned null');
+      final json = ptr.toDartString();
+      freeString(ptr);
+      final groups = (decodeCoreJson(json, what: 'order_events')
+          as Map<String, dynamic>)['groups'] as Map<String, dynamic>;
+      return {for (final e in groups.entries) e.key: (e.value as List).cast<String>()};
+    } finally {
+      malloc.free(arg);
+    }
+  }
+  /// purpose: The busiest senders, decided by the core (barechat_top_senders).
+  ///   `events` are `{sender, event_type, message_type}`; the core skips
+  ///   reactions, events without a message type, empty senders and [me].
+  ///   Returns `(sender, count)` pairs, most messages first, equal counts: the
+  ///   sender seen first in [events] first, at most [limit] of them. Throws
+  ///   [CoreError] on `{"error":...}`, [UnsupportedError] without the library.
+  static List<(String, int)> topSenders(
+      List<Map<String, Object?>> events, String me, {int? limit}) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final fn = lib.lookupFunction<_TopSendersC, _TopSendersDart>(
+        'barechat_top_senders');
+    final arg = jsonEncode({'me': me, 'limit': ?limit, 'events': events})
+        .toNativeUtf8(allocator: malloc);
+    try {
+      final ptr = fn(arg);
+      if (ptr == nullptr) throw StateError('top_senders returned null');
+      final json = ptr.toDartString();
+      freeString(ptr);
+      final top = (decodeCoreJson(json, what: 'top_senders')
+          as Map<String, dynamic>)['top'] as List;
+      return [
+        for (final p in top) ((p as List)[0] as String, p[1] as int),
+      ];
+    } finally {
+      malloc.free(arg);
+    }
   }
   /// How many background reads are inside the core right now, and whether a
   /// [dispose] arrived while they were.
@@ -1667,7 +1895,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
         'barechat_delete_device_with_password', address, [deviceId, password]));
-    if (r[0] != '0') throw Exception(_isolateError('Delete device', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Delete device', r[1]));
   }
 
   @override
@@ -1676,7 +1904,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
         'barechat_rename_device', address, [deviceId, displayName]));
-    if (r[0] != '0') throw Exception(_isolateError('Rename device', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Rename device', r[1]));
   }
   /// The server is asked for its SSO redirect inside the core: off the UI isolate.
   @override Future<String> getSsoUrl(String homeserver, String redirectUrl) async {
@@ -1691,7 +1919,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check(); final h = _toUtf8(homeserver); final t = _toUtf8(loginToken);
     try {
       final start = _loginWithToken(_handle, h, t);
-      if (start != 0) throw Exception(_lastFfiError('Login'));
+      if (start != 0) throw _coreError(_lastFfiError('Login'));
     } finally { malloc.free(h); malloc.free(t); }
     await _awaitAuth('Login');
   }
@@ -1699,7 +1927,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check(); final h = _toUtf8(homeserver); final u = _toUtf8(userId); final d = _toUtf8(deviceId); final t = _toUtf8(accessToken);
     try {
       final start = _loginWithAccessToken(_handle, h, u, d, t);
-      if (start != 0) throw Exception(_lastFfiError('Login'));
+      if (start != 0) throw _coreError(_lastFfiError('Login'));
     } finally { malloc.free(h); malloc.free(u); malloc.free(d); malloc.free(t); }
     await _awaitAuth('Login');
   }
@@ -1709,7 +1937,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('discover_homeserver'); final jo = _toUtf8(jobOp);
     try {
       final start = _discoverHomeserver(_handle, i, jo);
-      if (start != 0) throw Exception(_lastFfiError('Discover homeserver'));
+      if (start != 0) throw _coreError(_lastFfiError('Discover homeserver'));
     } finally { malloc.free(i); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'Discover homeserver');
     return data['homeserver']?.toString() ?? '';
@@ -1719,7 +1947,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('request_password_reset'); final jo = _toUtf8(jobOp);
     try {
       final start = _requestPasswordReset(_handle, h, e, jo);
-      if (start != 0) throw Exception(_lastFfiError('Request password reset'));
+      if (start != 0) throw _coreError(_lastFfiError('Request password reset'));
     } finally { malloc.free(h); malloc.free(e); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'Request password reset');
     return {'sid': data['sid']?.toString() ?? '', 'client_secret': data['client_secret']?.toString() ?? ''};
@@ -1729,7 +1957,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('resend_password_reset'); final jo = _toUtf8(jobOp);
     try {
       final start = _resendPasswordReset(_handle, h, e, c, sendAttempt, jo);
-      if (start != 0) throw Exception(_lastFfiError('Resend password reset'));
+      if (start != 0) throw _coreError(_lastFfiError('Resend password reset'));
     } finally { malloc.free(h); malloc.free(e); malloc.free(c); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'Resend password reset');
     return {'sid': data['sid']?.toString() ?? '', 'client_secret': data['client_secret']?.toString() ?? ''};
@@ -1739,7 +1967,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('reg_token_email'); final jo = _toUtf8(jobOp);
     try {
       final start = _requestRegistrationTokenEmail(_handle, h, e, sendAttempt, jo);
-      if (start != 0) throw Exception(_lastFfiError('Request registration code'));
+      if (start != 0) throw _coreError(_lastFfiError('Request registration code'));
     } finally { malloc.free(h); malloc.free(e); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'Request registration code');
     return {
@@ -1753,7 +1981,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('reg_token_msisdn'); final jo = _toUtf8(jobOp);
     try {
       final start = _requestRegistrationTokenMsisdn(_handle, h, c, p, sendAttempt, jo);
-      if (start != 0) throw Exception(_lastFfiError('Request registration code'));
+      if (start != 0) throw _coreError(_lastFfiError('Request registration code'));
     } finally { malloc.free(h); malloc.free(c); malloc.free(p); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'Request registration code');
     return {
@@ -1911,7 +2139,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final o = _toUtf8(op);
     try {
       final start = _sendStateEventStart(_handle, r, t, k, c, o);
-      if (start != 0) throw Exception(_lastFfiError('SendStateEvent'));
+      if (start != 0) throw _coreError(_lastFfiError('SendStateEvent'));
     } finally { malloc.free(r); malloc.free(t); malloc.free(k); malloc.free(c); malloc.free(o); }
     final data = await _pollSendJob(op, 'SendStateEvent');
     return data['event_id']?.toString();
@@ -2027,6 +2255,25 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     return outcome;
   }
 
+  /// Sends a wedged own message again, by transaction id (the pending entry's
+  /// `can_retry` is the core's go-ahead). Runs off the UI isolate: the core
+  /// waits on the send queue. Returns the core's result word: `retried`,
+  /// `not_wedged`, `not_found` or `bytes_gone`. A core error
+  /// (`{"error": ...}`) throws.
+  @override
+  Future<String> retryPendingSend(String roomId, String txnId) async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_retry_pending_send', address, [roomId, txnId]));
+    final data = decodeCoreJson(json);
+    final result = data is Map<String, dynamic> ? data['result'] : null;
+    if (result is! String) {
+      throw Exception('RetryPendingSend failed: unexpected answer');
+    }
+    return result;
+  }
+
   /// Cancels an own attachment send that is still uploading or queued (see
   /// [MatrixBackend.cancelSend]). The core takes the queue lock and edits the
   /// stored requests inside the call, so it runs off the UI isolate. A core
@@ -2045,6 +2292,53 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     return cancelled;
   }
 
+  /// REQ-MISC-035: ONE provider request of the agent chat, made by the core
+  /// ([request] is the JSON of `barechat_agent_http_start`: method, url,
+  /// headers, body, headers_timeout_ms, idle_timeout_ms,
+  /// no_subscription_on_403). Runs as a core job polled with the UI isolate
+  /// free in between; the answer is the core's `{ok, status, body, error_kind,
+  /// error_detail}`. When [abort] completes first the core drops the request
+  /// and the answer has `error_kind: "aborted"`. The key sits only in
+  /// request.headers, in memory.
+  Future<Map<String, dynamic>> agentHttp(Map<String, dynamic> request,
+      {Future<void>? abort}) async {
+    _check();
+    final op = _jobSlotId('agent_http');
+    final r = _toUtf8(jsonEncode(request));
+    final o = _toUtf8(op);
+    try {
+      final start = _agentHttpStart(_handle, r, o);
+      if (start != 0) throw _coreError(_lastFfiError('AgentHttp'));
+    } finally {
+      malloc.free(r);
+      malloc.free(o);
+    }
+    var done = false;
+    abort?.then((_) {
+      if (done) return;
+      final c = _toUtf8(op);
+      try {
+        _agentHttpCancel(_handle, c);
+      } finally {
+        malloc.free(c);
+      }
+    });
+    final po = _toUtf8(op);
+    try {
+      // The core bounds the call itself (headers wait, idle wait); no cap here.
+      while (true) {
+        final ptr = _jobPoll(_handle, po);
+        final data = decodeCoreJson(_fromUtf8(ptr), what: 'AgentHttp')
+            as Map<String, dynamic>;
+        if (data.isNotEmpty) return data;
+        await Future.delayed(const Duration(milliseconds: 50));
+      }
+    } finally {
+      done = true;
+      malloc.free(po);
+    }
+  }
+
   /// A threaded read receipt: the user has read the thread rooted at
   /// [threadRootId] up to [eventId]. The core sends it to the server inside
   /// the call, so it runs off the UI isolate. A failure throws.
@@ -2054,7 +2348,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check();
     final r = await _i32OffUi(
         'barechat_mark_thread_read', [roomId, threadRootId, eventId]);
-    if (r[0] != '0') throw Exception(_isolateError('MarkThreadRead', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('MarkThreadRead', r[1]));
   }
 
   /// Read receipts of [eventId] within one thread ([threadId] is `main` or a
@@ -2219,7 +2513,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final data = jsonDecode(await _pollJobText(op, 'GetIgnoredUsers')) as List;
     return data.map((u) => u.toString()).toList();
   }
-  @override Future<void> syncStart({String? since}) async { _check(); final s = since != null ? _toUtf8(since) : nullptr; try { final r = _syncStart(_handle, s); if (r != 0) throw Exception(_lastFfiError('Sync start')); } finally { if (s != nullptr) malloc.free(s); } }
+  @override Future<void> syncStart({String? since}) async { _check(); final s = since != null ? _toUtf8(since) : nullptr; try { final r = _syncStart(_handle, s); if (r != 0) throw _coreError(_lastFfiError('Sync start')); } finally { if (s != nullptr) malloc.free(s); } }
   @override Future<BCSyncResult?> syncPoll() async { _check(); final ptr = _syncPoll(_handle); final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; if (data.isEmpty) return null; final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? []; return BCSyncResult(data['next_batch'] as String, rooms: rooms); }
   // REQ-MEDIA-039/041: synchronous variant — see matrix_backend.dart's doc
   // comment on getAccessTokenSync for why. Reuses the exact same
@@ -2291,7 +2585,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
         'barechat_set_profile_field', address, [key, value]));
-    if (r[0] != '0') throw Exception(_isolateError('Set profile field', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Set profile field', r[1]));
   }
   @override
   Future<void> deleteProfileField(String key) async {
@@ -2299,7 +2593,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final r = await _guardedOffIsolate(() =>
         _i32ArgsIsolate('barechat_delete_profile_field', address, [key]));
-    if (r[0] != '0') throw Exception(_isolateError('Delete profile field', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Delete profile field', r[1]));
   }
   @override
   Future<Map<String, dynamic>> crossSigningStatus() async {
@@ -2320,7 +2614,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         'barechat_confirm_password_reset',
         address,
         [homeserver, sid, clientSecret, newPassword]));
-    if (r[0] != '0') throw Exception(_isolateError('Confirm password reset', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Confirm password reset', r[1]));
   }
   @override
   Future<void> submitVerificationToken(
@@ -2331,7 +2625,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         'barechat_submit_verification_token',
         address,
         [submitUrl, sid, clientSecret, token]));
-    if (r[0] != '0') throw Exception(_isolateError('Verify code', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Verify code', r[1]));
   }
   /// Local state-store write (no server), run off the UI isolate for the same
   /// reason as the calls above: the core holds the handle's runtime while it runs.
@@ -2341,7 +2635,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
         'barechat_mark_story_seen', address, [roomId, eventId]));
-    if (r[0] != '0') throw Exception(_isolateError('MarkStorySeen', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('MarkStorySeen', r[1]));
   }
   @override Future<List<Map<String, String>>> listCustomProfileFields() async {
     _check();
@@ -2376,7 +2670,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       // Sentinel set by Rust (native/barechat_core/src/lib.rs, UIA_REQUIRED)
       // when the homeserver requires a password for this call — REQ-AUTH-026.
       if (r[1].contains('UIA_REQUIRED')) throw const UiaRequiredException();
-      throw Exception(_isolateError('Bootstrap cross-signing', r[1]));
+      throw _coreError(_isolateError('Bootstrap cross-signing', r[1]));
     }
   }
   @override
@@ -2384,7 +2678,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check();
     final r = await _i32OffUi(
         'barechat_bootstrap_cross_signing_with_password', [password]);
-    if (r[0] != '0') throw Exception(_isolateError('Bootstrap cross-signing', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Bootstrap cross-signing', r[1]));
   }
   // REQ-ROOM-046: each recovery has its own core slot, so two recoveries are
   // serialized here (the second waits, then runs with its own key).
@@ -2396,7 +2690,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('recover_backup'); final jo = _toUtf8(jobOp);
     try {
       final start = _recoverBackup(_handle, k, jo);
-      if (start != 0) throw Exception(_lastFfiError('RecoverBackup'));
+      if (start != 0) throw _coreError(_lastFfiError('RecoverBackup'));
     } finally { malloc.free(k); malloc.free(jo); }
     await _awaitJob(jobOp, action: 'RecoverBackup');
   }
@@ -2434,27 +2728,27 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check(); final m = mode == 'mute' ? 2 : (mode == 'mentions' ? 1 : 0);
     // Writes a push rule on the server: off the UI isolate.
     final r = await _i32OffUi('barechat_set_room_notification_mode', [roomId, m]);
-    if (r[0] != '0') throw Exception(_isolateError('SetRoomNotificationMode', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('SetRoomNotificationMode', r[1]));
   }
   @override
   Future<void> unmuteRoom(String roomId, bool isEncrypted, bool isOneToOne) async {
     _check();
     final r = await _i32OffUi('barechat_unmute_room',
         [roomId, isEncrypted ? 1 : 0, isOneToOne ? 1 : 0]);
-    if (r[0] != '0') throw Exception(_isolateError('UnmuteRoom', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('UnmuteRoom', r[1]));
   }
   /// Room tags are account-data writes on the server: off the UI isolate.
   @override
   Future<void> setRoomFavourite(String roomId, bool isFavourite) async {
     _check();
     final r = await _i32OffUi('barechat_set_room_favourite', [roomId, isFavourite ? 1 : 0]);
-    if (r[0] != '0') throw Exception(_isolateError('SetRoomFavourite', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('SetRoomFavourite', r[1]));
   }
   @override
   Future<void> setRoomLowPriority(String roomId, bool isLowPriority) async {
     _check();
     final r = await _i32OffUi('barechat_set_room_low_priority', [roomId, isLowPriority ? 1 : 0]);
-    if (r[0] != '0') throw Exception(_isolateError('SetRoomLowPriority', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('SetRoomLowPriority', r[1]));
   }
   /// A power-level change is a state event sent to the server: off the UI
   /// isolate.
@@ -2483,7 +2777,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   Future<void> deactivateAccount(String password) async {
     _check();
     final r = await _i32OffUi('barechat_deactivate_account', [password]);
-    if (r[0] != '0') throw Exception(_isolateError('Delete account', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Delete account', r[1]));
   }
   // Device verification. The flow lives in the core, keyed by the handle, so
   // the calls reach it from a short-lived isolate exactly as from the UI one.
@@ -2503,14 +2797,14 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check();
     final r = await _verificationGate
         .run(() => _i32OffUi('barechat_verification_start', [userId, deviceId]));
-    if (r[0] != '0') throw Exception(_isolateError('Start verification', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Start verification', r[1]));
   }
   @override
   Future<void> verificationAccept(String userId, String flowId) async {
     _check();
     final r = await _verificationGate
         .run(() => _i32OffUi('barechat_verification_accept', [userId, flowId]));
-    if (r[0] != '0') throw Exception(_isolateError('Accept verification', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Accept verification', r[1]));
   }
   @override
   Future<Map<String, dynamic>> verificationStatus() async {
@@ -2527,21 +2821,21 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check();
     final r = await _verificationGate
         .run(() => _i32OffUi('barechat_verification_confirm', const []));
-    if (r[0] != '0') throw Exception(_isolateError('Confirm verification', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Confirm verification', r[1]));
   }
   @override
   Future<void> verificationMismatch() async {
     _check();
     final r = await _verificationGate
         .run(() => _i32OffUi('barechat_verification_mismatch', const []));
-    if (r[0] != '0') throw Exception(_isolateError('Verification', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Verification', r[1]));
   }
   @override
   Future<void> verificationCancel() async {
     _check();
     final r = await _verificationGate
         .run(() => _i32OffUi('barechat_verification_cancel', const []));
-    if (r[0] != '0') throw Exception(_isolateError('Cancel verification', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Cancel verification', r[1]));
   }
   @override Future<List<BCSearchResult>> searchMessages(String query) async {
     _check();
@@ -2590,7 +2884,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('ensure_story_room'); final jo = _toUtf8(jobOp);
     try {
       final start = _ensureStoryRoom(_handle, jo);
-      if (start != 0) throw Exception(_lastFfiError('EnsureStoryRoom'));
+      if (start != 0) throw _coreError(_lastFfiError('EnsureStoryRoom'));
     } finally { malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'EnsureStoryRoom');
     return data['room_id']?.toString();
@@ -2616,7 +2910,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('post_story'); final jo = _toUtf8(jobOp);
     try {
       final start = _postStory(_handle, r, ptr, data.length, mime, fname, smt, ov, overlayDx, overlayDy, jo);
-      if (start != 0) throw Exception(_lastFfiError('PostStory'));
+      if (start != 0) throw _coreError(_lastFfiError('PostStory'));
     } finally {
       malloc.free(r); malloc.free(ptr); malloc.free(mime);
       if (fname != nullptr) malloc.free(fname);
@@ -2632,7 +2926,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('invite_story_viewer'); final jo = _toUtf8(jobOp);
     try {
       final start = _inviteStoryViewer(_handle, u, jo);
-      if (start != 0) throw Exception(_lastFfiError('InviteStoryViewer'));
+      if (start != 0) throw _coreError(_lastFfiError('InviteStoryViewer'));
     } finally { malloc.free(u); malloc.free(jo); }
     await _awaitJob(jobOp, action: 'InviteStoryViewer');
   }
@@ -2643,7 +2937,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('remove_story_viewer'); final jo = _toUtf8(jobOp);
     try {
       final start = _removeStoryViewer(_handle, u, jo);
-      if (start != 0) throw Exception(_lastFfiError('RemoveStoryViewer'));
+      if (start != 0) throw _coreError(_lastFfiError('RemoveStoryViewer'));
     } finally { malloc.free(u); malloc.free(jo); }
     await _awaitJob(jobOp, action: 'RemoveStoryViewer');
   }
@@ -2653,7 +2947,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('list_story_viewers'); final jo = _toUtf8(jobOp);
     try {
       final start = _listStoryViewers(_handle, jo);
-      if (start != 0) throw Exception(_lastFfiError('ListStoryViewers'));
+      if (start != 0) throw _coreError(_lastFfiError('ListStoryViewers'));
     } finally { malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'ListStoryViewers');
     final list = (data['viewers'] as List?) ?? const [];
@@ -2665,7 +2959,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('story_feed'); final jo = _toUtf8(jobOp);
     try {
       final start = _storyFeed(_handle, jo);
-      if (start != 0) throw Exception(_lastFfiError('StoryFeed'));
+      if (start != 0) throw _coreError(_lastFfiError('StoryFeed'));
     } finally { malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'StoryFeed');
     final list = (data['authors'] as List?) ?? const [];
@@ -2678,7 +2972,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('get_story_items'); final jo = _toUtf8(jobOp);
     try {
       final start = _getStoryItems(_handle, r, jo);
-      if (start != 0) throw Exception(_lastFfiError('GetStoryItems'));
+      if (start != 0) throw _coreError(_lastFfiError('GetStoryItems'));
     } finally { malloc.free(r); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'GetStoryItems');
     final list = (data['items'] as List?) ?? const [];
@@ -2750,7 +3044,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check();
     try {
       final result = _isLoggedIn(_handle);
-      if (result != 0) throw Exception(_lastFfiError('IsLoggedIn'));
+      if (result != 0) throw _coreError(_lastFfiError('IsLoggedIn'));
     } finally {
     }
   }
@@ -2761,6 +3055,86 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     return _fromUtf8(ptr);
   }
 
+  Future<Map<String, dynamic>> chatListBanner(String rowsJson) async {
+    _check();
+    final _rowsJson = _toUtf8(rowsJson);
+    try {
+      final ptr = _chatListBanner(_handle, _rowsJson);
+      final json = _fromUtf8(ptr);
+      return decodeCoreJson(json) as Map<String, dynamic>;
+    } finally {
+      malloc.free(_rowsJson);
+    }
+  }
+
+  Future<Map<String, dynamic>> chatListState(String configJson) async {
+    _check();
+    final _configJson = _toUtf8(configJson);
+    try {
+      final ptr = _chatListState(_handle, _configJson);
+      final json = _fromUtf8(ptr);
+      return decodeCoreJson(json) as Map<String, dynamic>;
+    } finally {
+      malloc.free(_configJson);
+    }
+  }
+
+  Future<String?> timeline_visible_ids(String events_json, String config_json, String own_user) async {
+    _check();
+    final _events_json = events_json != null ? _toUtf8(events_json!) : nullptr;
+    final _config_json = config_json != null ? _toUtf8(config_json!) : nullptr;
+    final _own_user = own_user != null ? _toUtf8(own_user!) : nullptr;
+    try {
+      final ptr = _timelineVisibleIds(_events_json, _config_json, _own_user);
+      final json = _fromUtf8(ptr);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
+      return data.toString();
+    } finally {
+      if (_events_json != nullptr) malloc.free(_events_json);
+      if (_config_json != nullptr) malloc.free(_config_json);
+      if (_own_user != nullptr) malloc.free(_own_user);
+    }
+  }
+
+  Future<String?> timeline_page_more(String input_json) async {
+    _check();
+    final _input_json = input_json != null ? _toUtf8(input_json!) : nullptr;
+    try {
+      final ptr = _timelinePageMore(_input_json);
+      final json = _fromUtf8(ptr);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
+      return data.toString();
+    } finally {
+      if (_input_json != nullptr) malloc.free(_input_json);
+    }
+  }
+
+  Future<String?> order_events(String events_json) async {
+    _check();
+    final _events_json = events_json != null ? _toUtf8(events_json!) : nullptr;
+    try {
+      final ptr = _orderEvents(_events_json);
+      final json = _fromUtf8(ptr);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
+      return data.toString();
+    } finally {
+      if (_events_json != nullptr) malloc.free(_events_json);
+    }
+  }
+
+  Future<String?> top_senders(String input_json) async {
+    _check();
+    final _input_json = input_json != null ? _toUtf8(input_json!) : nullptr;
+    try {
+      final ptr = _topSenders(_input_json);
+      final json = _fromUtf8(ptr);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
+      return data.toString();
+    } finally {
+      if (_input_json != nullptr) malloc.free(_input_json);
+    }
+  }
+
   Future<void> send_message_token_start(String room_id, String json_content, String op, String send_token) async {
     _check();
     final _room_id = _toUtf8(room_id);
@@ -2769,7 +3143,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _send_token = _toUtf8(send_token);
     try {
       final result = _sendMessageTokenStart(_handle, _room_id, _json_content, _op, _send_token);
-      if (result != 0) throw Exception(_lastFfiError('SendMessageTokenStart'));
+      if (result != 0) throw _coreError(_lastFfiError('SendMessageTokenStart'));
     } finally {
       if (_room_id != nullptr) malloc.free(_room_id);
       if (_json_content != nullptr) malloc.free(_json_content);
@@ -2787,7 +3161,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _send_token = _toUtf8(send_token);
     try {
       final result = _sendEventStart(_handle, _room_id, _event_type, _json_content, _op, _send_token);
-      if (result != 0) throw Exception(_lastFfiError('SendEventStart'));
+      if (result != 0) throw _coreError(_lastFfiError('SendEventStart'));
     } finally {
       if (_room_id != nullptr) malloc.free(_room_id);
       if (_event_type != nullptr) malloc.free(_event_type);
@@ -2819,7 +3193,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   Future<void> refreshAccessToken() async {
     _check();
     final result = _refreshAccessToken(_handle);
-    if (result != 0) throw Exception(_lastFfiError('Refresh access token'));
+    if (result != 0) throw _coreError(_lastFfiError('Refresh access token'));
   }
 
   @override
@@ -2884,7 +3258,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _roomId = _toUtf8(roomId);
     try {
       final result = _clearMessageCache(_handle, _roomId);
-      if (result != 0) throw Exception(_lastFfiError('ClearMessageCache'));
+      if (result != 0) throw _coreError(_lastFfiError('ClearMessageCache'));
     } finally {
       malloc.free(_roomId);
     }
@@ -2997,7 +3371,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _roomId = _toUtf8(roomId);
     try {
       final result = _setIsDirect(_handle, _roomId, isDirect);
-      if (result != 0) throw Exception(_lastFfiError('SetIsDirect'));
+      if (result != 0) throw _coreError(_lastFfiError('SetIsDirect'));
     } finally {
       malloc.free(_roomId);
     }
@@ -3009,7 +3383,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _roomId = _toUtf8(roomId);
     try {
       final result = _discardRoomKey(_handle, _roomId);
-      if (result != 0) throw Exception(_lastFfiError('DiscardRoomKey'));
+      if (result != 0) throw _coreError(_lastFfiError('DiscardRoomKey'));
     } finally {
       malloc.free(_roomId);
     }
@@ -3023,7 +3397,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _jobOp = _toUtf8(jobOp);
     try {
       final started = _forgetStart(_handle, _roomId, _jobOp);
-      if (started != 0) throw Exception(_lastFfiError('Forget'));
+      if (started != 0) throw _coreError(_lastFfiError('Forget'));
     } finally {
       malloc.free(_roomId);
       malloc.free(_jobOp);
@@ -3039,7 +3413,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _jobOp = _toUtf8(jobOp);
     try {
       final started = _setUnreadFlagStart(_handle, _roomId, unread, _jobOp);
-      if (started != 0) throw Exception(_lastFfiError('SetUnreadFlag'));
+      if (started != 0) throw _coreError(_lastFfiError('SetUnreadFlag'));
     } finally {
       malloc.free(_roomId);
       malloc.free(_jobOp);
@@ -3053,7 +3427,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _roomId = _toUtf8(roomId);
     try {
       final result = _setRoomArchived(_handle, _roomId, isArchived ? 1 : 0);
-      if (result != 0) throw Exception(_lastFfiError('SetRoomArchived'));
+      if (result != 0) throw _coreError(_lastFfiError('SetRoomArchived'));
     } finally {
       malloc.free(_roomId);
     }
@@ -3119,7 +3493,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       final start = (sendToken == null || sendToken.isEmpty)
           ? _sendMessageStart(_handle, r, j, o)
           : _sendMessageTokenStart(_handle, r, j, o, tok);
-      if (start != 0) throw Exception(_lastFfiError('SendMessage'));
+      if (start != 0) throw _coreError(_lastFfiError('SendMessage'));
     } finally { malloc.free(r); malloc.free(j); malloc.free(o); malloc.free(tok); }
     return _awaitSendResult(op);
   }
@@ -3151,6 +3525,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
             throw MessageQueuedException(data['local_id']?.toString() ?? '');
           }
           if (data['cancelled'] == true) throw const MessageCancelledException();
+          if (data['failed'] == true) {
+            throw MessageFailedException(
+              data['local_id']?.toString() ?? '',
+              data['reason']?.toString() ?? '',
+            );
+          }
           return data['event_id']?.toString();
         }
         await Future.delayed(const Duration(milliseconds: 20));
@@ -3177,7 +3557,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final tok = _toUtf8(sendToken ?? '');
     try {
       final start = _sendEventStart(_handle, r, t, j, o, tok);
-      if (start != 0) throw Exception(_lastFfiError('SendEvent'));
+      if (start != 0) throw _coreError(_lastFfiError('SendEvent'));
     } finally { malloc.free(r); malloc.free(t); malloc.free(j); malloc.free(o); malloc.free(tok); }
     return _awaitSendResult(op);
   }
@@ -3504,7 +3884,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('search_users'); final jo = _toUtf8(jobOp);
     try {
       final start = _searchUserDirectory(_handle, q, limit, jo);
-      if (start != 0) throw Exception(_lastFfiError('SearchUserDirectory'));
+      if (start != 0) throw _coreError(_lastFfiError('SearchUserDirectory'));
     } finally { malloc.free(q); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'SearchUserDirectory');
     final results = (data['results'] as List?) ?? const [];
@@ -3544,7 +3924,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final o = _toUtf8(op);
     try {
       final start = _getMessagesStart(_handle, r, f ?? nullptr, limit, o);
-      if (start != 0) throw Exception(_lastFfiError('GetMessages'));
+      if (start != 0) throw _coreError(_lastFfiError('GetMessages'));
     } finally { malloc.free(r); if (f != nullptr) malloc.free(f); malloc.free(o); }
     final data = await _awaitJob(op, action: 'GetMessages');
     final events = (data['events'] as List?)?.map((e) => BCEvent.fromJson(e as Map<String, dynamic>)).toList() ?? [];
@@ -3568,7 +3948,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final o = _toUtf8(op);
     try {
       final start = _getCachedMessages(_handle, r, limit, o);
-      if (start != 0) throw Exception(_lastFfiError('GetCachedMessages'));
+      if (start != 0) throw _coreError(_lastFfiError('GetCachedMessages'));
     } finally { malloc.free(r); malloc.free(o); }
     final data = await _pollSendJob(op, 'GetCachedMessages');
     return parseCachedMessages(data);
@@ -3617,7 +3997,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       // apart from a permanent rejection (M_FORBIDDEN, insufficient power —
       // worth giving up on immediately) by inspecting the message text, the
       // same technique friendlyError() in ui/utils.dart already uses.
-      if (result != 0) throw Exception(_lastFfiError('Redact'));
+      if (result != 0) throw _coreError(_lastFfiError('Redact'));
     } finally { malloc.free(r); malloc.free(e); malloc.free(reas); malloc.free(o); }
     // A job error carries the same text the blocking call recorded for
     // _lastFfiError (the matrix-sdk error, "invalid event id", ...).
@@ -3642,7 +4022,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('create_room'); final jo = _toUtf8(jobOp);
     try {
       final start = _createRoom(_handle, n ?? nullptr, t ?? nullptr, isDm ? 1 : 0, invites ?? nullptr, encryptByDefault ? 1 : 0, jo);
-      if (start != 0) throw Exception(_lastFfiError('CreateRoom'));
+      if (start != 0) throw _coreError(_lastFfiError('CreateRoom'));
     } finally { if (n != nullptr) malloc.free(n); if (t != nullptr) malloc.free(t); if (invites != nullptr) malloc.free(invites); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'CreateRoom');
     return data['room_id']?.toString();
@@ -3657,7 +4037,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('create_space'); final jo = _toUtf8(jobOp);
     try {
       final start = _createSpace(_handle, n ?? nullptr, t ?? nullptr, invites ?? nullptr, jo);
-      if (start != 0) throw Exception(_lastFfiError('CreateSpace'));
+      if (start != 0) throw _coreError(_lastFfiError('CreateSpace'));
     } finally { if (n != nullptr) malloc.free(n); if (t != nullptr) malloc.free(t); if (invites != nullptr) malloc.free(invites); malloc.free(jo); }
     final data = await _awaitJob(jobOp, action: 'CreateSpace');
     return data['room_id']?.toString();
@@ -3672,7 +4052,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final r = await _guardedOffIsolate(() => _addSpaceChildIsolate(
         address, spaceId, childRoomId, suggested ? 1 : 0,
         order != null && order.isNotEmpty ? order : null));
-    if (r[0] != '0') throw Exception(_isolateError('AddSpaceChild', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('AddSpaceChild', r[1]));
   }
   /// Result `[code, error]` like [_i32ArgsIsolate]; the optional `order`
   /// goes over as a null pointer when absent.
@@ -3705,7 +4085,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
         'barechat_remove_space_child', address, [spaceId, childRoomId]));
-    if (r[0] != '0') throw Exception(_isolateError('RemoveSpaceChild', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('RemoveSpaceChild', r[1]));
   }
 
   @override
@@ -3728,7 +4108,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('upload'); final jo = _toUtf8(jobOp);
     try {
       final start = _uploadMedia(_handle, ptr, data.length, mime, fname ?? nullptr, jo);
-      if (start != 0) throw Exception(_lastFfiError('UploadMedia'));
+      if (start != 0) throw _coreError(_lastFfiError('UploadMedia'));
     } finally { malloc.free(ptr); malloc.free(mime); if (fname != nullptr) malloc.free(fname); malloc.free(jo); }
     final result = await _awaitJob(jobOp, action: 'UploadMedia');
     return result['content_uri']?.toString();
@@ -3747,7 +4127,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('upload'); final jo = _toUtf8(jobOp);
     try {
       final start = _uploadMediaForRoom(_handle, r, ptr, data.length, mime, fname ?? nullptr, jo);
-      if (start != 0) throw Exception(_lastFfiError('UploadMediaForRoom'));
+      if (start != 0) throw _coreError(_lastFfiError('UploadMediaForRoom'));
     } finally {
       malloc.free(r); malloc.free(ptr); malloc.free(mime);
       if (fname != nullptr) malloc.free(fname);
@@ -3814,7 +4194,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         _handle, r, ptr, data.length, mime, fname, cap, reply, infoJson,
         thumbPtr, hasThumb ? thumbnailBytes.length : 0, thumbMime, o,
       );
-      if (start != 0) throw Exception(_lastFfiError('SendMedia'));
+      if (start != 0) throw _coreError(_lastFfiError('SendMedia'));
     } finally {
       malloc.free(r); malloc.free(mime); malloc.free(fname); malloc.free(cap);
       malloc.free(reply); malloc.free(infoJson); malloc.free(ptr);
@@ -3823,6 +4203,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     }
     final result = await _pollSendJob(op, 'SendMedia');
     if (result['cancelled'] == true) throw const MessageCancelledException();
+    if (result['failed'] == true) {
+      throw MessageFailedException(
+        result['local_id']?.toString() ?? '',
+        result['reason']?.toString() ?? '',
+      );
+    }
     if (result['queued'] == true) {
       throw MessageQueuedException(result['local_id']?.toString() ?? '');
     }
@@ -3841,7 +4227,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('prepare_sticker'); final jo = _toUtf8(jobOp);
     try {
       final start = _prepareStickerMedia(_handle, r, u, jo);
-      if (start != 0) throw Exception(_lastFfiError('PrepareStickerMedia'));
+      if (start != 0) throw _coreError(_lastFfiError('PrepareStickerMedia'));
     } finally { malloc.free(r); malloc.free(u); malloc.free(jo); }
     return await _awaitJob(jobOp, action: 'PrepareStickerMedia');
   }
@@ -3853,7 +4239,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final f = _toUtf8(fileJson);
     try {
       final start = _decryptMedia(_handle, j, f);
-      if (start != 0) throw Exception(_lastFfiError('DecryptMedia'));
+      if (start != 0) throw _coreError(_lastFfiError('DecryptMedia'));
     } finally { malloc.free(j); malloc.free(f); }
     final result = await _awaitJob('decrypt_media:$jobId', action: 'DecryptMedia');
     return result['path']?.toString();
@@ -3917,7 +4303,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final o = _toUtf8(op);
     try {
       final start = _sendEditStart(_handle, r, e, t, mt, mj, ocj, o);
-      if (start != 0) throw Exception(_lastFfiError('SendEdit'));
+      if (start != 0) throw _coreError(_lastFfiError('SendEdit'));
     } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mt); malloc.free(mj); malloc.free(ocj); malloc.free(o); }
     final data = await _pollSendJob(op, 'SendEdit');
     return data['event_id']?.toString();
@@ -3934,7 +4320,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final o = _toUtf8(op);
     try {
       final start = _sendReplyStart(_handle, r, e, t, mj, o);
-      if (start != 0) throw Exception(_lastFfiError('SendReply'));
+      if (start != 0) throw _coreError(_lastFfiError('SendReply'));
     } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mj); malloc.free(o); }
     final data = await _pollSendJob(op, 'SendReply');
     return data['event_id']?.toString();
@@ -4072,7 +4458,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check();
     final r = await _i32OffUi(
         'barechat_deactivate_account_with_auth', [jsonEncode(authData)]);
-    if (r[0] != '0') throw Exception(_isolateError('Delete account', r[1]));
+    if (r[0] != '0') throw _coreError(_isolateError('Delete account', r[1]));
   }
 
 
@@ -4091,7 +4477,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final p = _toUtf8(dbPath);
     try {
       final rc = _wipeStore(p);
-      if (rc != 0 && rc != 1) throw Exception(_lastFfiError('Wipe store'));
+      if (rc != 0 && rc != 1) throw _coreError(_lastFfiError('Wipe store'));
     } finally {
       malloc.free(p);
     }

@@ -211,25 +211,28 @@ mod sync_state_tests {
     }
 
     #[test]
-    fn session_end_is_reported_and_a_new_loop_start_clears_it() {
+    fn session_end_is_reported_and_a_new_loop_start_does_not_clear_it() {
+        use crate::session_model::{SessionEvent, SessionModel};
+        let mut model = SessionModel::new();
+        model.apply(SessionEvent::LoginOk);
         let mut st = SyncStatus::default();
         st.loop_started();
-        st.round_failed(SyncErrorKind::Auth, true);
-        assert!(st.to_json(false).contains("\"session_ended\":true"));
-        let mut other = SyncStatus::default();
-        other.round_failed(SyncErrorKind::Server, false);
-        assert!(other.to_json(false).contains("\"session_ended\":false"));
-        assert!(other.to_json(true).contains("\"session_ended\":true"), "the per-handle flag is folded in");
+        st.round_failed(SyncErrorKind::Auth);
+        assert!(st.to_json(&model.view()).contains("\"session_ended\":false"), "an active session is not ended");
+        model.apply(SessionEvent::SdkUnknownToken { soft_logout: false });
+        assert!(st.to_json(&model.view()).contains("\"session_ended\":true"), "ended is read from the model");
+        // Was: a loop restart forgot the end. Now only a login leaves it.
         st.loop_started();
-        assert_eq!((st.phase_str(), st.session_ended, st.last_ok_ms), ("connecting", false, 0));
+        assert!(st.to_json(&model.view()).contains("\"session_ended\":true"));
+        assert_eq!((st.phase_str(), st.last_ok_ms), ("connecting", 0));
     }
 
     #[test]
     fn failures_accumulate_and_one_success_clears_them() {
         let mut st = SyncStatus::default();
         st.loop_started();
-        st.round_failed(SyncErrorKind::Network, false);
-        st.round_failed(SyncErrorKind::Server, false);
+        st.round_failed(SyncErrorKind::Network);
+        st.round_failed(SyncErrorKind::Server);
         assert_eq!((st.phase_str(), st.consecutive_failures, st.error_kind_str()), ("failing", 2, "server"));
         st.round_ok(42);
         assert_eq!((st.phase_str(), st.consecutive_failures, st.last_ok_ms), ("synced", 0, 42));

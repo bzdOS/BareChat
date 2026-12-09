@@ -1,4 +1,5 @@
 #include "flutter_window.h"
+#include "utils.h"
 
 #include <optional>
 
@@ -31,7 +32,9 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
+    LaunchLog("exit: engine release begin");
     flutter_controller_ = nullptr;
+    LaunchLog("exit: engine released");
   }
 
   Win32Window::OnDestroy();

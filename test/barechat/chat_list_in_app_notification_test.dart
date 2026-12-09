@@ -11,12 +11,14 @@
 // message during a session (starting from zero unread) never triggered it
 // at all.
 //
-// `inAppNotificationTextFor` (chat_list.dart) is the pure decision function
-// extracted from `BCChatListController._onData` so this can be tested
+// `inAppNotificationText` (chat_list.dart) is the pure wording function
+// extracted from `BCChatListController` so this can be tested
 // without mounting the full `BCChatList` widget, which needs a live
 // logged-in Matrix session with no fake seam (see
 // chat_list_layout_lifecycle_test.dart's own doc comment on the exact same
-// constraint).
+// constraint). WHETHER a banner shows (grown count, first sight of a room,
+// muted, 4 s burst cooling, invites) is the core's decision and is tested in
+// native/barechat_core/src/tests_chat_list_banner.rs.
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,73 +35,6 @@ void main() {
       );
 
   test(
-    'a room never checked before (previousCount null) never notifies, even with unread messages',
-    () {
-      final room = BCRoom(
-        '!r:localhost',
-        notificationCount: 3,
-        latestEvent: event(senderId: '@a:localhost', body: 'hi'),
-      );
-      expect(
-        inAppNotificationTextFor(room, null, newMessageLabel: 'New message'),
-        isNull,
-      );
-    },
-  );
-
-  // The actual regression: a room seeded at 0 unread (not "never seen")
-  // getting its very first message this session must still notify.
-  test(
-    'a room seeded at 0 unread that gets its first message this session DOES notify',
-    () {
-      final room = BCRoom(
-        '!r:localhost',
-        notificationCount: 1,
-        latestEvent: event(senderId: '@alice:localhost', body: 'hello'),
-      );
-      expect(
-        inAppNotificationTextFor(room, 0, newMessageLabel: 'New message'),
-        isNotNull,
-      );
-    },
-  );
-
-  test('an existing room whose count increases again notifies', () {
-    final room = BCRoom(
-      '!r:localhost',
-      notificationCount: 3,
-      latestEvent: event(senderId: '@alice:localhost', body: 'again'),
-    );
-    expect(
-      inAppNotificationTextFor(room, 2, newMessageLabel: 'New message'),
-      isNotNull,
-    );
-  });
-
-  test('a count that did not increase does not notify', () {
-    final room = BCRoom(
-      '!r:localhost',
-      notificationCount: 2,
-      latestEvent: event(senderId: '@alice:localhost', body: 'hi'),
-    );
-    expect(
-      inAppNotificationTextFor(room, 2, newMessageLabel: 'New message'),
-      isNull,
-    );
-  });
-
-  test(
-    'a room with zero unread does not notify even if "previously" tracked at a negative-shaped edge',
-    () {
-      final room = BCRoom('!r:localhost', notificationCount: 0);
-      expect(
-        inAppNotificationTextFor(room, 0, newMessageLabel: 'New message'),
-        isNull,
-      );
-    },
-  );
-
-  test(
     'shows the sender\'s display name (not the room name) for a group room',
     () {
       final room = BCRoom(
@@ -112,11 +47,7 @@ void main() {
           body: 'standup at 10',
         ),
       );
-      final text = inAppNotificationTextFor(
-        room,
-        0,
-        newMessageLabel: 'New message',
-      )!;
+      final text = inAppNotificationText(room, newMessageLabel: 'New message');
       expect(text, contains('Alice'));
       expect(text, contains('standup at 10'));
       expect(
@@ -134,11 +65,7 @@ void main() {
       notificationCount: 1,
       latestEvent: event(senderId: '@bob:example.org', body: 'shipped it'),
     );
-    final text = inAppNotificationTextFor(
-      room,
-      0,
-      newMessageLabel: 'New message',
-    )!;
+    final text = inAppNotificationText(room, newMessageLabel: 'New message');
     expect(text, contains('bob'));
     expect(
       text,
@@ -159,11 +86,7 @@ void main() {
         body: 'hey',
       ),
     );
-    final text = inAppNotificationTextFor(
-      room,
-      0,
-      newMessageLabel: 'New message',
-    )!;
+    final text = inAppNotificationText(room, newMessageLabel: 'New message');
     expect(text, 'Alice: hey');
   });
 
@@ -178,11 +101,7 @@ void main() {
         body: 'standup at 10',
       ),
     );
-    final text = inAppNotificationTextFor(
-      room,
-      0,
-      newMessageLabel: 'New message',
-    )!;
+    final text = inAppNotificationText(room, newMessageLabel: 'New message');
     expect(text, 'Project X · Alice: standup at 10');
   });
 
@@ -192,11 +111,7 @@ void main() {
       name: 'Mystery Room',
       notificationCount: 1,
     );
-    final text = inAppNotificationTextFor(
-      room,
-      0,
-      newMessageLabel: 'New message',
-    )!;
+    final text = inAppNotificationText(room, newMessageLabel: 'New message');
     expect(text, 'Mystery Room: New message');
   });
 
@@ -212,11 +127,7 @@ void main() {
           body: '',
         ),
       );
-      final text = inAppNotificationTextFor(
-        room,
-        0,
-        newMessageLabel: 'New message',
-      )!;
+      final text = inAppNotificationText(room, newMessageLabel: 'New message');
       expect(text, contains('New message'));
     },
   );

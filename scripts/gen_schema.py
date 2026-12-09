@@ -346,7 +346,8 @@ void main() {
 DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reaction", "restart",
                          "delete-own", "send-file", "send-image", "receive-file", "receive-image",
                          "receive-video", "receive-voice", "receive-sticker",
-                         "send-sticker-own-photo", "send-sticker-from-jpeg-photo"}
+                         "send-sticker-own-photo", "send-sticker-from-jpeg-photo",
+                         "edit-own", "agent-model-switch", "agent-conversation-kept"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {
@@ -438,6 +439,10 @@ def generate_headless(xml):
                     raise SystemExit("step %s: expect-backend-call needs a value" % st.get("id"))
                 if act == "expect-count" and (sid is None or st.get("value") is None):
                     raise SystemExit("step %s: expect-count needs a semantics-id and a value" % st.get("id"))
+            elif act == "restart-app" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+                # restart-app: the app's widget tree and in-memory state are dropped and the app starts
+                # again on what was stored (the fixture's restart)
+                pass
             elif act in ("tap-text", "arm-picker", "expect-media") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
                 # tap-text: tap the widget showing the text of l10n-key or value (a sheet tile or a text
                 # button without a semantics id); arm-picker: value "files:<name>[,<name>]" or

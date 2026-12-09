@@ -40,6 +40,10 @@ mod zero_recipient_retry {
         script: Mutex<VecDeque<Answer>>,
         peer_queries: Mutex<usize>,
         synced: Mutex<bool>,
+        /// Paths of every PUT .../send/... the server saw.
+        puts: Mutex<Vec<String>>,
+        /// Paths of every media upload the server saw.
+        uploads: Mutex<Vec<String>>,
     }
 
     fn respond(status: &str, body: &str) -> String {
@@ -113,6 +117,21 @@ mod zero_recipient_retry {
                 } else {
                     respond("200 OK", "{\"device_keys\":{},\"failures\":{}}")
                 }
+            } else if path.contains("/members") {
+                let m = |u: &str, n: u32| serde_json::json!({"type": "m.room.member", "state_key": u, "sender": u,
+                    "event_id": format!("$mem{n}:localhost"), "origin_server_ts": 1000 + n,
+                    "room_id": hs.room_id, "content": {"membership": "join"}});
+                respond("200 OK", &serde_json::json!({"chunk": [m(&hs.alice, 2), m(&hs.bob, 3)]}).to_string())
+            } else if path.contains("/keys/claim") || path.contains("/sendToDevice/") {
+                respond("200 OK", "{\"one_time_keys\":{},\"failures\":{}}")
+            } else if path.contains("/media/") && path.contains("/config") {
+                respond("200 OK", "{\"m.upload.size\":10485760}")
+            } else if path.contains("/media/") && path.contains("upload") {
+                hs.uploads.lock().unwrap().push(path.clone());
+                respond("200 OK", "{\"content_uri\":\"mxc://localhost/abc\"}")
+            } else if head.starts_with("PUT") && path.contains("/send/") {
+                hs.puts.lock().unwrap().push(path.clone());
+                respond("200 OK", "{\"event_id\":\"$sent1:localhost\"}")
             } else if path.contains("/sync") {
                 let mut s = hs.synced.lock().unwrap();
                 if *s {
@@ -181,6 +200,8 @@ mod zero_recipient_retry {
             script: Mutex::new(VecDeque::new()),
             peer_queries: Mutex::new(0),
             synced: Mutex::new(false),
+            puts: Mutex::new(Vec::new()),
+            uploads: Mutex::new(Vec::new()),
         });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -312,5 +333,129 @@ mod zero_recipient_retry {
         assert!(*f.hs.peer_queries.lock().unwrap() >= 2, "slow first query and a forced retry");
         let bob_devices = f.room.client().encryption().get_user_devices(&bob).await.unwrap().devices().count();
         assert_eq!(bob_devices, 1, "second member's device must be known before the send proceeds");
+    }
+
+    /// A send that fails before the queue (zero recipient devices) is held by
+    /// the core: listed pending with can_retry, never replayed by the outbox
+    /// flush, resent exactly once by retry (one PUT carrying that txn), and
+    /// gone from the list afterwards. A second failed one is discarded by abort.
+    #[tokio::test]
+    async fn failed_before_queue_is_held_retried_once_and_discardable() {
+        use crate::outbox::{abort_pending_send_and_forget, outbox_open, retry_failed_outbox_send};
+        use crate::timeline::{pending_sends_json_with_outbox, send_event_with_outbox_cancellable, SendOutcome};
+        let st = AccountState::shared();
+        let f = fixture("fbq").await;
+        let db = f.dir.to_string_lossy().to_string();
+        outbox_open(&db).expect("outbox");
+        let content = serde_json::json!({"msgtype": "m.text", "body": "hello once"});
+        // The device query answers empty: the guard says zero recipients.
+        let out = send_event_with_outbox_cancellable(&st, Some(&db), None, &f.room, "m.room.message", content.clone(), None)
+            .await.expect("a failure before the queue is an outcome, not a lost Err");
+        let txn = match out {
+            Some(SendOutcome::Failed(t, e)) => { assert!(!e.is_empty()); t }
+            other => panic!("expected Failed(txn, error), got {:?}", other.is_some()),
+        };
+        assert!(f.hs.puts.lock().unwrap().is_empty(), "nothing reached the server yet");
+        let list = |room: &Room| {
+            let (c, r, d) = (room.client(), room.clone(), db.clone());
+            async move {
+                let j = pending_sends_json_with_outbox(&c, &r, Some(&d), None).await;
+                serde_json::Value::Array(j.expect("pending list"))
+            }
+        };
+        // Discard: the existing abort removes a failed-before-queue send.
+        let out2 = send_event_with_outbox_cancellable(&st, Some(&db), None, &f.room, "m.room.message",
+            serde_json::json!({"msgtype": "m.text", "body": "to discard"}), None).await.expect("outcome");
+        let txn2 = match out2 { Some(SendOutcome::Failed(t, _)) => t, _ => panic!("second send must fail too") };
+        let rid = RoomId::parse(&f.hs.room_id).unwrap();
+        abort_pending_send_and_forget(&f.room.client(), Some(&db), &rid, &txn2).await.expect("abort");
+        let l = list(&f.room).await;
+        assert!(l.as_array().unwrap().iter().all(|e| e["transaction_id"] != txn2.as_str()), "discarded one is gone: {l}");
+        assert!(l.as_array().unwrap().iter().any(|e| e["transaction_id"] == txn.as_str()), "the other is kept: {l}");
+        let l = list(&f.room).await;
+        let e = l.as_array().unwrap().iter().find(|e| e["transaction_id"] == txn.as_str()).expect("failed send is listed");
+        assert_eq!(e["can_retry"], true, "{e}");
+        assert_eq!(e["wedged"], true, "{e}");
+        assert_eq!(e["wedge_reason"], "failed_before_queue", "{e}");
+        // Make the peer known, then retry: exactly one PUT, with the same txn.
+        *f.hs.script.lock().unwrap() = VecDeque::from([Answer::Peer, Answer::Peer, Answer::Peer]);
+        let (res, why) = retry_failed_outbox_send(&st, &db, None, &f.room.client(), &f.hs.room_id, &txn).await.expect("retry");
+        assert_eq!(res, "retried", "{why:?}");
+        // The queue sends in the background: wait for the PUT, then give a
+        // second one time to show up (it must not).
+        for _ in 0..100 {
+            if !f.hs.puts.lock().unwrap().is_empty() { break; }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        let puts = f.hs.puts.lock().unwrap().clone();
+        assert_eq!(puts.len(), 1, "exactly one PUT: {puts:?}");
+        assert!(puts[0].contains(&txn), "same txn on the wire: {} vs {txn}", puts[0]);
+        let l = list(&f.room).await;
+        assert!(l.as_array().unwrap().iter().all(|e| e["transaction_id"] != txn.as_str()), "gone once sent: {l}");
+    }
+    /// A media send that fails before the queue (zero recipient devices) is
+    /// held by the core with its bytes: listed as pending media, wedged,
+    /// can_retry; after the peer's device is known, Retry uploads once and
+    /// queues once under the SAME txn, and the row and the byte file are gone.
+    #[tokio::test]
+    async fn media_failed_before_queue_is_held_and_retried_once_with_same_txn() {
+        use crate::media_send::{run_media_send_held, MediaHold, MediaSendArgs, MediaSendOutcome};
+        use crate::outbox::{held_media_file_exists, outbox_failed_txns, outbox_open, retry_failed_outbox_send, HeldMediaSource};
+        use crate::timeline::pending_sends_json_with_outbox;
+        let st = AccountState::shared();
+        let (cap, _g) = capture_logs();
+        let f = fixture("mfbq").await;
+        let db = f.dir.to_string_lossy().to_string();
+        outbox_open(&db).expect("outbox");
+        let source = HeldMediaSource {
+            room_id: f.hs.room_id.clone(), fname: "a.txt".into(), mime: "text/plain".into(), caption: "cap".into(),
+            reply_event_id: String::new(), info_json: "{}".into(), thumb_mime: String::new(),
+            data: b"hello media".to_vec(), thumb: None,
+        };
+        let hold = MediaHold::first(Some(&db), None, source).expect("store dir");
+        let args = MediaSendArgs {
+            fname: "a.txt".into(), mime: "text/plain".parse().unwrap(), data: b"hello media".to_vec(),
+            config: matrix_sdk::attachment::AttachmentConfig::new(), note: None, send_token: None,
+        };
+        // The device query answers empty: the guard says zero recipients.
+        let out = run_media_send_held(&st, f.room.clone(), args, Duration::from_secs(20), Duration::ZERO, Some(&hold))
+            .await.expect("a failure before the queue is an outcome, not a lost Err");
+        let txn = match out {
+            MediaSendOutcome::Failed(t, e) => { assert!(e.contains("zero_recipient_devices"), "{e}"); t }
+            _ => panic!("expected Failed(txn, reason)"),
+        };
+        assert!(f.hs.puts.lock().unwrap().is_empty(), "nothing sent");
+        assert!(f.hs.uploads.lock().unwrap().is_empty(), "nothing uploaded");
+        assert!(held_media_file_exists(&db, &txn), "the core holds the bytes");
+        assert_eq!(outbox_failed_txns(&db), vec![txn.clone()]);
+        let list = pending_sends_json_with_outbox(&f.room.client(), &f.room, Some(&db), None).await.expect("list");
+        let e = list.iter().find(|e| e["transaction_id"] == txn.as_str()).expect("listed");
+        assert_eq!(e["kind"], "media", "{e}");
+        assert_eq!(e["msgtype"], "m.file", "{e}");
+        assert_eq!(e["body"], "cap", "{e}");
+        assert_eq!(e["wedged"], true, "{e}");
+        assert_eq!(e["can_retry"], true, "{e}");
+        assert_eq!(e["wedge_reason"], "failed_before_queue", "{e}");
+        // Peer known: retry succeeds once.
+        *f.hs.script.lock().unwrap() = VecDeque::from([Answer::Peer, Answer::Peer, Answer::Peer]);
+        let (res, why) = retry_failed_outbox_send(&st, &db, None, &f.room.client(), &f.hs.room_id, &txn).await.expect("retry");
+        assert_eq!(res, "retried", "{why:?}");
+        for _ in 0..100 {
+            if !f.hs.puts.lock().unwrap().is_empty() { break; }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        let puts = f.hs.puts.lock().unwrap().clone();
+        let dbg = pending_sends_json_with_outbox(&f.room.client(), &f.room, Some(&db), None).await;
+        assert_eq!(puts.len(), 1, "exactly one PUT: {puts:?} uploads={:?} pending={dbg:?} log={}", f.hs.uploads.lock().unwrap(), String::from_utf8_lossy(&cap.0.lock().unwrap()));
+        assert!(puts[0].contains(&txn), "same txn on the wire: {} vs {txn}", puts[0]);
+        assert_eq!(f.hs.uploads.lock().unwrap().len(), 1, "exactly one upload");
+        assert!(!held_media_file_exists(&db, &txn), "bytes file deleted after the queue took it");
+        assert!(outbox_failed_txns(&db).is_empty(), "row deleted");
+        // A second retry has nothing to send.
+        let (res, _) = retry_failed_outbox_send(&st, &db, None, &f.room.client(), &f.hs.room_id, &txn).await.expect("retry2");
+        assert_eq!(res, "not_found");
+        assert_eq!(f.hs.puts.lock().unwrap().len(), 1, "still one PUT");
     }
 }

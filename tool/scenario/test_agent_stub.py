@@ -12,16 +12,62 @@ import urllib.request
 
 import pytest
 
+# The stub listens on 127.0.0.1: requests go straight there, never through a proxy
+# taken from the environment (http_proxy made every request of these tests fail).
+LOOPBACK = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+@pytest.fixture(autouse=True)
+def _dead_proxy_in_env(monkeypatch):
+    """Guard: a dead proxy is configured for every test here, so a request that
+    goes through the environment's proxy instead of LOOPBACK fails at once."""
+    for k in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY"):
+        monkeypatch.setenv(k, "http://127.0.0.1:9")
+    for k in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(k, raising=False)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = "stub-secret-0123456789abcdef"
 
 
-def start(tmp_path, *extra, port="0"):
+STARTED = []  # every stub process any test here started; _reap_stubs checks them all after the test
+
+
+def stop(p):
+    """The one way a stub is stopped: SIGTERM, wait; on timeout SIGKILL and report that it outlived SIGTERM.
+    Returns True when it ended by itself within the wait."""
+    p.terminate()
+    try:
+        p.wait(5)
+        return True
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        return False
+
+
+@pytest.fixture(autouse=True)
+def _reap_stubs():
+    """Teardown of every test: each stub it started is stopped through stop(); one that outlived SIGTERM makes
+    the test red (it used to be leaked silently, once per failed run, for a day)."""
+    del STARTED[:]
+    yield
+    leaked = [p.pid for p in STARTED if p.poll() is None and not stop(p)]
+    for p in STARTED:
+        if p.stdout:
+            p.stdout.close()
+    del STARTED[:]
+    assert not leaked, "stub process(es) %s outlived SIGTERM and had to be killed" % leaked
+
+
+def start(tmp_path, *extra, port="0", **popen):
     kf = tmp_path / "key"
     kf.write_text(KEY)
     log = tmp_path / "log"
     p = subprocess.Popen([sys.executable, os.path.join(HERE, "agent_stub.py"), "--port", port,
-                          "--key-file", str(kf), "--log", str(log), *extra], stdout=subprocess.PIPE, text=True)
+                          "--key-file", str(kf), "--log", str(log), "--exit-with-parent", *extra],
+                         stdout=subprocess.PIPE, text=True, **popen)
+    STARTED.append(p)
     line = p.stdout.readline().strip()
     assert line.startswith("PORT "), line
     return p, line.split()[1], log
@@ -30,9 +76,7 @@ def start(tmp_path, *extra, port="0"):
 @pytest.fixture()
 def stub(tmp_path):
     p, port, log = start(tmp_path)
-    yield "http://127.0.0.1:%s" % port, log
-    p.terminate()
-    p.wait(5)
+    return "http://127.0.0.1:%s" % port, log
 
 
 @pytest.fixture()
@@ -40,9 +84,7 @@ def stub_x(tmp_path):
     """The stub with every optional behaviour on; yields base, log, deny file, detail log."""
     deny, detail = tmp_path / "deny", tmp_path / "detail"
     p, port, log = start(tmp_path, "--gone-model", "stub-gone", "--deny-file", str(deny), "--detail-log", str(detail))
-    yield "http://127.0.0.1:%s" % port, log, deny, detail
-    p.terminate()
-    p.wait(5)
+    return "http://127.0.0.1:%s" % port, log, deny, detail
 
 
 def call(url, key=None, body=None):
@@ -51,7 +93,7 @@ def call(url, key=None, body=None):
         h["Authorization"] = "Bearer " + key
     r = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers=h)
     try:
-        with urllib.request.urlopen(r, timeout=5) as resp:
+        with LOOPBACK.open(r, timeout=5) as resp:
             return resp.status, json.loads(resp.read())
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read())
@@ -148,38 +190,105 @@ def test_stopped_stub_refuses_and_restarts_on_the_same_port(tmp_path):
     p, port, log = start(tmp_path)
     base = "http://127.0.0.1:%s" % port
     assert chat(base, "stub-free-a")[0] == 200
-    p.terminate(); p.wait(5)
+    assert stop(p)
     with pytest.raises(urllib.error.URLError):
         chat(base, "stub-free-a")
     p2, port2, _ = start(tmp_path, port=port)
-    try:
-        assert port2 == port
-        st, j = chat(base, "stub-free-a", "after")
-        assert st == 200 and j["choices"][0]["message"]["content"].startswith("STUB-REPLY stub-free-a ")
-        assert log.read_text().count("status=200") == 2  # the log is appended to, not truncated
-    finally:
-        p2.terminate(); p2.wait(5)
+    assert port2 == port
+    st, j = chat(base, "stub-free-a", "after")
+    assert st == 200 and j["choices"][0]["message"]["content"].startswith("STUB-REPLY stub-free-a ")
+    assert log.read_text().count("status=200") == 2  # the log is appended to, not truncated
 
 
 def test_hang_accepts_chat_but_never_answers_and_leaves_the_rest_alone(tmp_path):
     p, port, log = start(tmp_path, "--hang")
     base = "http://127.0.0.1:%s" % port
+    # models list and the bad key are unchanged
+    assert call(base + "/v1/models", KEY)[0] == 200
+    assert call(base + "/v1/chat/completions", "wrong", {"model": "stub-free-a", "messages": []})[0] == 401
+    # the right key: the request arrives (logged) and no answer comes within the deadline
+    r = urllib.request.Request(base + "/v1/chat/completions", headers={
+        "Content-Type": "application/json", "Authorization": "Bearer " + KEY},
+        data=json.dumps({"model": "stub-free-a", "messages": [{"role": "user", "content": "x"}]}).encode())
+    with pytest.raises(Exception) as ei:
+        LOOPBACK.open(r, timeout=1.5)
+    assert "timed out" in str(ei.value)
+    assert "POST /v1/chat/completions model=stub-free-a status=0" in log.read_text()
+    assert stop(p)  # a hanging handler does not keep the stub alive after it is stopped
+
+
+def _idle_conn(port):
+    import socket
+    s = socket.create_connection(("127.0.0.1", int(port)), timeout=5)
+    s.sendall(b"GET /v1/models HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + KEY.encode() + b"\r\n\r\n")
+    s.recv(4096)  # answered; the keep-alive connection now stays open and idle
+    return s
+
+
+def _wait_exit(p, secs):
     try:
-        # models list and the bad key are unchanged
-        assert call(base + "/v1/models", KEY)[0] == 200
-        assert call(base + "/v1/chat/completions", "wrong", {"model": "stub-free-a", "messages": []})[0] == 401
-        # the right key: the request arrives (logged) and no answer comes within the deadline
-        r = urllib.request.Request(base + "/v1/chat/completions", headers={
-            "Content-Type": "application/json", "Authorization": "Bearer " + KEY},
-            data=json.dumps({"model": "stub-free-a", "messages": [{"role": "user", "content": "x"}]}).encode())
-        with pytest.raises(Exception) as ei:
-            urllib.request.urlopen(r, timeout=1.5)
-        assert "timed out" in str(ei.value)
-        assert "POST /v1/chat/completions model=stub-free-a status=0" in log.read_text()
-    finally:
+        p.wait(secs)
+        return True
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def test_sigterm_ends_the_stub_within_2s_with_an_idle_client_connection(tmp_path):
+    p, port, _ = start(tmp_path)
+    s = _idle_conn(port)
+    try:
         p.terminate()
-        p.wait(5)
-    assert p.returncode is not None  # a hanging handler does not keep the stub alive after it is stopped
+        assert _wait_exit(p, 2), "stub still alive 2 s after SIGTERM"
+    finally:
+        s.close()
+
+
+def test_sigterm_ends_the_stub_within_2s_with_a_hung_handler(tmp_path):
+    p, port, _ = start(tmp_path, "--hang")
+    s = _idle_conn(port)
+    body = json.dumps({"model": "stub-free-a", "messages": []}).encode()
+    s.sendall(b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+              b"Authorization: Bearer %s\r\n\r\n%s" % (len(body), KEY.encode(), body))
+    try:
+        p.terminate()
+        assert _wait_exit(p, 2), "stub still alive 2 s after SIGTERM"
+    finally:
+        s.close()
+
+
+def test_sigterm_ends_a_stub_that_inherited_sigterm_as_ignored(tmp_path):
+    """The leak seen on the host: a stub started from a context that ignores SIGTERM never reacted to it."""
+    import signal
+    p, _, _ = start(tmp_path, preexec_fn=lambda: signal.signal(signal.SIGTERM, signal.SIG_IGN))
+    p.terminate()
+    assert _wait_exit(p, 2), "stub ignored SIGTERM"
+
+
+def test_stub_exits_when_its_parent_is_killed(tmp_path):
+    """A test run killed with SIGKILL cannot run its teardown; the stub must not outlive it."""
+    import signal
+    import time
+    kf = tmp_path / "key"
+    kf.write_text(KEY)
+    code = ("import subprocess,sys;p=subprocess.Popen([sys.executable,%r,'--port','0','--key-file',%r,'--log',%r,"
+            "'--exit-with-parent'],stdout=subprocess.PIPE,text=True);print(p.pid,p.stdout.readline().strip(),flush=True);"
+            "import time;time.sleep(60)" % (os.path.join(HERE, "agent_stub.py"), str(kf), str(tmp_path / "log")))
+    mid = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    pid = int(mid.stdout.readline().split()[0])
+    try:
+        os.kill(mid.pid, signal.SIGKILL)
+        mid.wait(5)
+        end = time.time() + 3
+        while time.time() < end:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.1)
+        os.kill(pid, signal.SIGKILL)
+        pytest.fail("stub outlived its killed parent")
+    finally:
+        mid.stdout.close()
 
 
 def test_default_stub_still_answers_chat_without_hang(stub):

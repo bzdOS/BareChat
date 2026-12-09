@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use super::*;
+use crate::session_model::{LoginFailKind, SessionEvent};
 
 /// Apply the result of a background login/register. Returns `{"ok":true}` once
 /// a ready Client is attached to the handle, `{"error":"..."}` on failure, or
@@ -27,6 +28,8 @@ pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char
         // itself a JSON object embedded in this string, and the naive form
         // left its quotes unescaped, producing invalid JSON `_awaitAuth`
         // couldn't decode.
+        let fail = if auth_error_kind(&e).is_some() { LoginFailKind::Credentials } else { LoginFailKind::Other };
+        session_event(&bc.account, SessionEvent::LoginFailed(fail));
         let mut payload = serde_json::json!({"error": e});
         if let Some(kind) = auth_error_kind(&e) {
             payload["kind"] = serde_json::Value::from(kind);
@@ -44,6 +47,10 @@ pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char
         // previous account's merged unread counts.
         clear_unread(bc);
         bc.client = Some(client);
+        // A new login starts a new session: the model leaves any ended state
+        // and the sync record forgets the previous one.
+        session_event(&bc.account, SessionEvent::LoginOk);
+        sync_status_update(&bc.sync, |s| *s = SyncStatus::default());
         // REQ-AUTH-013: (re-)start the rotation-persistence listener for
         // whichever Client just became ready — login, register,
         // register_with_auth, login_with_token, and login_with_access_token
@@ -673,6 +680,7 @@ pub extern "C" fn barechat_list_custom_profile_fields(
 pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
     let bc = handle_mut!(handle, -1);
     if let Some(client) = bc.client.take() {
+        session_event(&bc.account, SessionEvent::UserLogout);
         clear_unread(bc);
         // Drop the Client inside block_on (not after it returns) so its
         // sqlite/crypto store connections are torn down with the tokio
@@ -695,7 +703,7 @@ pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
 /// 1 if the server ended the session for good (see `session_ended`).
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_session_ended(handle: *const BareChatClient) -> i32 {
-    handle_ref!(handle, -1).session_ended.load(Ordering::SeqCst) as i32
+    session_is_hard_ended(&handle_ref!(handle, -1).account) as i32
 }
 
 #[unsafe(no_mangle)]

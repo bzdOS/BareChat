@@ -67,7 +67,7 @@ def test_b_join_launches_stand_session_with_the_bridge_env_and_keeps_its_pid(
     sc.find_xvfb = lambda: None
     sc.b_sign_in = lambda: None
     sc.await_b = lambda *a, **k: None
-    sc.b_act = lambda *a, **k: None
+    sc.b_act = sc.b_act_id = lambda *a, **k: None
     sc.type_b = lambda *a, **k: None
     sc.b_accept_and_open = lambda: None
     sc.b_join()
@@ -109,15 +109,28 @@ def test_every_b_call_uses_bs_pid_for_its_bus_and_bs_display(monkeypatch, call):
 # -- a hit and a miss per lookup ----------------------------------------------
 def test_b_has_hit_and_miss(monkeypatch):
     sc, at = _sc(monkeypatch)
-    at.add("Search rooms", "text")
-    assert sc.b_has("list", S.B_SEARCH_NEEDLE) is True
+    at.add("Search rooms", "text", ident=S.B_SEARCH_ID)
+    assert sc.b_has_id("list", S.B_SEARCH_ID) is True
     assert sc.b_has("composer", S.B_COMPOSER_NEEDLE) is False
+
+
+def test_b_id_lookup_matches_the_id_never_the_name(monkeypatch):  # the id route only; the search field itself is found by the Linux locator, test_stand_b_search_locator.py
+    sc, at = _sc(monkeypatch)
+    at.add("Search rooms", "text")                    # the right name, no id: not the field
+    assert sc.b_has_id("list", S.B_SEARCH_ID) is False
+    with pytest.raises(S.StepFail, match=r"AT-SPI missed 'id chatlist.search-field'.*rc 1"):
+        sc.b_act_id("B room search", S.B_SEARCH_ID, role="text")
+    at.add("Chats", "text", ident=S.B_SEARCH_ID)      # another name, the id: the field
+    sc.b_act_id("B room search", S.B_SEARCH_ID, role="text")
+    assert at.acted == ["Chats"]
+    cmd = at.calls[-1][0]
+    assert cmd[cmd.index("--id") + 1] == "chatlist.search-field" and "--regex" not in cmd
 
 
 def test_b_has_on_an_unreadable_tree_fails_with_reason_and_rc(monkeypatch):
     sc, _ = _sc(monkeypatch, FakeAtspi(available=False))
     with pytest.raises(S.StepFail, match=r"no accessibility bus.*rc 2"):
-        sc.b_has("list", S.B_SEARCH_NEEDLE)
+        sc.b_has_id("list", S.B_SEARCH_ID)
 
 
 def test_b_act_hit_acts_and_miss_fails(monkeypatch):
@@ -134,7 +147,7 @@ def test_b_field_hit_returns_the_text_and_miss_fails(monkeypatch):
     at.add("Message", "text", text="hello")
     assert sc.b_field("composer", S.B_COMPOSER_NEEDLE, role="text") == "hello"
     with pytest.raises(S.StepFail, match=r"AT-SPI missed.*rc 1"):
-        sc.b_field("search", S.B_SEARCH_NEEDLE)
+        sc.b_field("search", r"^no-such-field$")
 
 
 def test_b_text_hit_is_lowercase_names_and_a_dead_bus_fails(monkeypatch):

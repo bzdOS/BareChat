@@ -194,8 +194,7 @@ void main() {
       // pumpAndSettle() (which would hang this suite forever against the
       // blocked platform channel above) and not a real-time sleep. 40
       // pumps of 250ms of simulated time is a full 10 simulated seconds,
-      // comfortably past `_verifyHomeserver`'s own 400ms floor delay and
-      // register()'s instant fake resolution.
+      // comfortably past register()'s instant fake resolution.
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 250));
       }

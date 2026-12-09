@@ -118,7 +118,7 @@ mod e2ee_zero_recipient_send {
         assert_eq!(check, RecipientDeviceCheck::ZeroRecipients, "one other ACTIVE member (bob, invited) with zero known devices must read as ZeroRecipients, not NoOtherMembers");
 
         // (a) NEGATIVE CONTROL / OLD-BEHAVIOR REPRODUCTION: the raw send
-        // primitive (Room::send_raw — what every racefix_*.rs example
+        // primitive (Room::send_raw — what every `bc_console racefix` harness
         // already uses to prove REQ-E2EE-016/018/019) has no zero-recipient
         // guard at all and must still "succeed" here — this is exactly the
         // silent failure this requirement describes, reproduced live.

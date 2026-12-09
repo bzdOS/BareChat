@@ -98,14 +98,16 @@ List<String> restartSortLines(String stage, List<BCRoom> rooms) {
   return out;
 }
 
-void _logRestartSort(String stage, List<BCRoom> rooms) {
-  for (final l in restartSortLines(stage, rooms)) {
-    debugPrint(l);
-  }
-}
 
 class SyncUseCase {
   bool _firstMergeLogged = false;
+
+  void _logRestartSort(String stage, List<BCRoom> rooms) {
+    final ordered = _orderRooms?.call(rooms) ?? rooms;
+    for (final l in restartSortLines(stage, ordered)) {
+      debugPrint(l);
+    }
+  }
 
   /// purpose: Initial-sync guard, set only by an explicit login (or
   /// post-wipe) start via [start]'s `fromLogin`. The first non-null sync
@@ -193,26 +195,28 @@ class SyncUseCase {
 
   /// REQ-AUTH-013 (hard logout, no requirement of its own): fires once when the server ended the session for good.
   /// Sync is already stopped when it fires.
-  final _sessionEndedController = StreamController<void>.broadcast();
-  Stream<void> get onSessionEnded => _sessionEndedController.stream;
+  final _sessionEndedController = StreamController<BCSessionEnd>.broadcast();
+  Stream<BCSessionEnd> get onSessionEnded => _sessionEndedController.stream;
   bool _sessionEndedEmitted = false;
 
   /// Returns true (after stopping sync and emitting [onSessionEnded] once)
   /// when the backend reports a hard logout.
   bool _checkSessionEnded() {
     final Object b = _backend;
-    // The core's sync state is authoritative; the per-handle flag stays as
-    // the fallback for a backend that only has that.
-    final ended =
-        (b is SyncStateSource && b.readSyncState().sessionEnded) ||
-        (b is SessionEndedSource && b.sessionEnded) ||
-        (b is StartupProgressSource &&
-            b.readStartupProgress().syncState == 'session_ended');
-    if (!ended) return false;
+    // The core's sync state is authoritative (it says hard or soft); the
+    // per-handle flag stays as the fallback for a backend that only has that.
+    var end = b is SyncStateSource ? b.readSyncState().sessionEnd : null;
+    if (end == null &&
+        ((b is SessionEndedSource && b.sessionEnded) ||
+            (b is StartupProgressSource &&
+                b.readStartupProgress().syncState == 'session_ended'))) {
+      end = const BCSessionEnd.hard();
+    }
+    if (end == null) return false;
     if (!_sessionEndedEmitted) {
       _sessionEndedEmitted = true;
       stop();
-      _sessionEndedController.add(null);
+      _sessionEndedController.add(end);
     }
     return true;
   }
@@ -246,12 +250,18 @@ class SyncUseCase {
   /// the narrower `MatrixBackend` interface. Null on platforms/tests that
   /// don't wire it; avatar-in-notification (#664) then just degrades to no
   /// large icon.
+  /// Puts rooms in the core's chat-list order for the restart diagnostics; null
+  /// leaves them as the store holds them.
+  final List<BCRoom> Function(List<BCRoom>)? _orderRooms;
+
   SyncUseCase(
     this._backend, {
     String Function(String mxc)? resolveMxc,
     void Function(NotificationResponse)? onNotificationResponse,
     String? accountKey,
+    List<BCRoom> Function(List<BCRoom>)? orderRooms,
   }) : _resolveMxc = resolveMxc,
+       _orderRooms = orderRooms,
        _onNotificationResponse = onNotificationResponse,
        _accountKey = accountKey {
     // Only a server sync response carries a non-empty nextBatch. Local
@@ -554,7 +564,7 @@ class SyncUseCase {
   Future<void> _seedRoomsFromLocalStore() async {
     try {
       final sw = Stopwatch()..start();
-      final cached = await _backend.getRooms();
+      final cached = seededAsJoined(await _backend.getRooms());
       PerfTrace.event(
         'seed_read',
         n: cached.length,
