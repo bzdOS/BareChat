@@ -20,6 +20,18 @@ mod join_encryption_state {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
+    /// Which interleaving a run exercises.
+    #[derive(Clone, Copy, Default)]
+    struct Mode {
+        /// the state read answers 403 until the join sync was served
+        refuse_until_join_sync: bool,
+        /// the invite's stripped state lacks `m.room.encryption`
+        no_invite_enc: bool,
+        /// the join sync carries the room's state events in the timeline
+        /// (empty `state` block), as a server does for an unlimited timeline
+        state_in_timeline: bool,
+    }
+
     const ROOM: &str = "!joinenc:localhost";
 
     fn ev(ty: &str, sk: Option<&str>, sender: &str, n: u32, c: Value) -> Value {
@@ -32,7 +44,7 @@ mod join_encryption_state {
     fn enc_content() -> Value { serde_json::json!({"algorithm": "m.megolm.v1.aes-sha2"}) }
 
     /// Sync number `n` (0 invite, 1 join, 2 message).
-    fn sync_body(n: u32) -> String {
+    fn sync_body(n: u32, m: Mode) -> String {
         let alice = "@alice:localhost";
         let bob = "@bob:localhost";
         let state = || vec![
@@ -43,13 +55,19 @@ mod join_encryption_state {
         ];
         match n {
             0 => {
-                let stripped: Vec<Value> = vec![
+                let mut stripped: Vec<Value> = vec![
                     serde_json::json!({"type": "m.room.create", "state_key": "", "sender": bob, "content": {"creator": bob, "room_version": "10"}}),
                     serde_json::json!({"type": "m.room.encryption", "state_key": "", "sender": bob, "content": enc_content()}),
                     serde_json::json!({"type": "m.room.member", "state_key": alice, "sender": bob, "content": {"membership": "invite"}}),
                 ];
+                if m.no_invite_enc { stripped.retain(|e| e["type"] != "m.room.encryption"); }
                 serde_json::json!({"next_batch": "s_je_0", "rooms": {"invite": {ROOM: {"invite_state": {"events": stripped}}}}}).to_string()
             }
+            1 if m.state_in_timeline => serde_json::json!({"next_batch": "s_je_1", "rooms": {"join": {ROOM: {
+                "state": {"events": []},
+                "timeline": {"limited": false, "events": state()},
+                "summary": {"m.joined_member_count": 2},
+            }}}}).to_string(),
             1 => serde_json::json!({"next_batch": "s_je_1", "rooms": {"join": {ROOM: {
                 "state": {"events": state()},
                 "timeline": {"limited": false, "events": []},
@@ -65,7 +83,7 @@ mod join_encryption_state {
 
     /// `refuse_while_invited`: the state read answers 403 until the join sync
     /// has been served (a server may refuse it for a non-member).
-    async fn serve(listener: TcpListener, syncs: Arc<AtomicU32>, refuse_until_join_sync: bool) {
+    async fn serve(listener: TcpListener, syncs: Arc<AtomicU32>, m: Mode) {
         loop {
             let Ok((mut socket, _)) = listener.accept().await else { return };
             let syncs = syncs.clone();
@@ -91,11 +109,11 @@ mod join_encryption_state {
                     let mut status = "200 OK";
                     let body = if path.starts_with("/_matrix/client/v3/sync") {
                         let n = syncs.fetch_add(1, Ordering::SeqCst);
-                        sync_body(n)
+                        sync_body(n, m)
                     } else if method == "POST" && path.contains("/join") {
                         serde_json::json!({"room_id": ROOM}).to_string()
                     } else if method == "GET" && path.contains("/state/m.room.encryption") {
-                        if refuse_until_join_sync && syncs.load(Ordering::SeqCst) < 2 {
+                        if m.refuse_until_join_sync && syncs.load(Ordering::SeqCst) < 2 {
                             status = "403 Forbidden";
                             "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"not in room\"}".to_string()
                         } else { enc_content().to_string() }
@@ -121,12 +139,12 @@ mod join_encryption_state {
         panic!("room probe never finished");
     }
 
-    async fn run(tag: &str, refuse_until_join_sync: bool) {
+    async fn run(tag: &str, m: Mode) {
         init_logging();
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let hs_url = format!("http://{}", listener.local_addr().unwrap());
         let syncs = Arc::new(AtomicU32::new(0));
-        let server = tokio::spawn(serve(listener, syncs.clone(), refuse_until_join_sync));
+        let server = tokio::spawn(serve(listener, syncs.clone(), m));
         let dir = std::env::temp_dir().join(format!("bc_joinenc_{tag}_{}",
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -155,7 +173,7 @@ mod join_encryption_state {
         let room = client.get_room(&id).expect("joined room");
         let opened = tokio::time::timeout(Duration::from_secs(20), state_event_json(&room, "m.room.encryption")).await.expect("open read");
         let opened: Value = serde_json::from_str(&opened).unwrap();
-        if !refuse_until_join_sync {
+        if !m.refuse_until_join_sync && !m.no_invite_enc {
             assert!(opened["algorithm"].is_string(), "{tag}: open-time encryption read before the join sync has no algorithm: {opened}");
         }
         // The room list is drawn before the join sync too.
@@ -189,8 +207,25 @@ mod join_encryption_state {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn chat_opened_before_join_sync_learns_encryption() { run("open", false).await; }
+    async fn chat_opened_before_join_sync_learns_encryption() { run("open", Mode::default()).await; }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn chat_opened_before_join_sync_learns_encryption_when_server_refuses_while_invited() { run("refuse", true).await; }
+    async fn chat_opened_before_join_sync_learns_encryption_when_server_refuses_while_invited() {
+        run("refuse", Mode { refuse_until_join_sync: true, ..Default::default() }).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn invite_without_stripped_encryption() {
+        run("noinv", Mode { no_invite_enc: true, ..Default::default() }).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn join_sync_state_in_timeline() {
+        run("tl", Mode { state_in_timeline: true, ..Default::default() }).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn invite_without_encryption_and_state_in_timeline() {
+        run("noinv_tl", Mode { no_invite_enc: true, state_in_timeline: true, ..Default::default() }).await;
+    }
 }
