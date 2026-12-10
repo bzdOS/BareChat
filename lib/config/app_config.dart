@@ -5,10 +5,13 @@
 
 import 'dart:ui';
 
-abstract class AppConfig {
-  static const Color primaryColor = Color(0xFF261386);
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 
-  static const Color chatColor = primaryColor;
+abstract class AppConfig {
+  // Not const: a BCPalette field read is not a Dart constant expression.
+  static final Color primaryColor = BCTokens.light.acc;
+
+  static final Color chatColor = primaryColor;
   static const double messageFontSize = 16.0;
   static const bool allowOtherHomeservers = true;
   static const bool enableRegistration = true;

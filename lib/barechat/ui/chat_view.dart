@@ -7743,8 +7743,8 @@ class BCChatViewController extends BCChatViewState
                                           begin: Alignment.topCenter,
                                           end: Alignment.bottomCenter,
                                           colors: [
-                                            Color(0x00FFFFFF),
-                                            Color(0xFFFFFFFF),
+                                            Colors.transparent,
+                                            Colors.white,
                                           ],
                                           stops: [0.0, 1.0],
                                         ).createShader(

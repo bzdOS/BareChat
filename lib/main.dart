@@ -552,24 +552,24 @@ void installGlobalErrorHandling() {
       textDirection: TextDirection.ltr,
       child: Container(
         alignment: Alignment.center,
-        color: const Color(0xFFFFF4F4),
+        color: BCTokens.light.redSoft,
         padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, color: Color(0xFFB00020), size: 32),
+            Icon(Icons.error_outline, color: BCTokens.light.red, size: 32),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Something went wrong displaying this.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFFB00020)),
+              style: TextStyle(color: BCTokens.light.red),
             ),
             if (kDebugMode) ...[
               const SizedBox(height: 4),
               Text(
                 details.exceptionAsString(),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFB00020), fontSize: 11),
+                style: TextStyle(color: BCTokens.light.red, fontSize: 11),
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
               ),
