@@ -60,8 +60,15 @@ void main() {
       File('schema/design_tokens.xml').readAsStringSync(),
     );
     Color parse(String v) {
-      if (v.startsWith('#'))
-        return Color(0xFF000000 | int.parse(v.substring(1), radix: 16));
+      if (v.startsWith('#')) {
+        final rgb = int.parse(v.substring(1), radix: 16);
+        return Color.fromARGB(
+          255,
+          (rgb >> 16) & 255,
+          (rgb >> 8) & 255,
+          rgb & 255,
+        );
+      }
       final m = RegExp(r'rgba\((\d+),(\d+),(\d+),([0-9.]+)\)').firstMatch(v)!;
       return Color.fromRGBO(
         int.parse(m[1]!),
@@ -137,7 +144,7 @@ void main() {
             seeded = FluffyThemes.buildTheme(
               context,
               Brightness.light,
-              const Color(0xFFFF00FF),
+              BCTokens.light.accentPink,
             );
             return const SizedBox();
           },
@@ -189,8 +196,8 @@ void main() {
     final mid = a.lerp(b, 0.5);
     expect(mid.acc, isNot(a.acc));
     expect(mid.acc, isNot(b.acc));
-    final changed = a.copyWith(acc: const Color(0xFF123456));
-    expect(changed.acc, const Color(0xFF123456));
+    final changed = a.copyWith(acc: b.acc);
+    expect(changed.acc, b.acc);
     expect(changed.bg, a.bg);
   });
 
