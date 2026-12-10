@@ -241,6 +241,7 @@ mod tests_unread_fixture;
 mod console_view;
 pub mod console_media;
 pub mod device_prune;
+pub mod hub_rooms;
 pub mod room_prune;
 #[cfg(test)]
 mod tests_device_prune;
