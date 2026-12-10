@@ -72,7 +72,7 @@ void main() {
     }
 
     final colors = doc.findAllElements('color').toList();
-    expect(colors.length, 25);
+    expect(colors.length, 39);
     // Read each field of the palette by name through its copyWith-free
     // string form: compare the whole palette built from the file.
     BCPalette fromFile(String attr) {
@@ -106,6 +106,20 @@ void main() {
         redSoft: c('redSoft'),
         slate: c('slate'),
         slateSoft: c('slateSoft'),
+        accentPurple: c('accentPurple'),
+        accentBlue: c('accentBlue'),
+        accentTeal: c('accentTeal'),
+        accentGreen: c('accentGreen'),
+        accentOrange: c('accentOrange'),
+        accentRed: c('accentRed'),
+        accentPink: c('accentPink'),
+        accentIndigo: c('accentIndigo'),
+        accentCyan: c('accentCyan'),
+        accentAmber: c('accentAmber'),
+        oledBg1: c('oledBg1'),
+        oledBg2: c('oledBg2'),
+        oledBg3: c('oledBg3'),
+        oledBg4: c('oledBg4'),
         scrim: c('scrim'),
       );
     }

@@ -10,6 +10,7 @@
 /// reaches both.
 // END_BUBBLE_SHAPE
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/widgets.dart';
 
@@ -35,6 +36,10 @@ double bubbleMaxWidth(BuildContext context) =>
     MediaQuery.sizeOf(context).width * 0.75;
 
 /// Fixed on purpose: a neutral black drop shadow.
-const List<BoxShadow> bubbleShadow = [
-  BoxShadow(color: Color(0x0F000000), blurRadius: 4, offset: Offset(0, 1)),
+final List<BoxShadow> bubbleShadow = [
+  BoxShadow(
+    color: BCTokens.dark.scrim.withValues(alpha: 15 / 255),
+    blurRadius: 4,
+    offset: const Offset(0, 1),
+  ),
 ];

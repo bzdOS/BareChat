@@ -36,6 +36,20 @@ abstract final class BCTokens {
     redSoft: Color(0xFFF9E5E2),
     slate: Color(0xFF6E7681),
     slateSoft: Color(0xFFECEDEA),
+    accentPurple: Color(0xFF5625BA),
+    accentBlue: Color(0xFF1E88E5),
+    accentTeal: Color(0xFF00897B),
+    accentGreen: Color(0xFF43A047),
+    accentOrange: Color(0xFFFB8C00),
+    accentRed: Color(0xFFE53935),
+    accentPink: Color(0xFFD81B60),
+    accentIndigo: Color(0xFF3949AB),
+    accentCyan: Color(0xFF00ACC1),
+    accentAmber: Color(0xFFFFB300),
+    oledBg1: Color(0xFF050505),
+    oledBg2: Color(0xFF0A0A0A),
+    oledBg3: Color(0xFF0F0F0F),
+    oledBg4: Color(0xFF141414),
     scrim: Color.fromRGBO(24, 28, 24, 0.5),
   );
 
@@ -65,6 +79,20 @@ abstract final class BCTokens {
     redSoft: Color(0xFF3D211D),
     slate: Color(0xFF97A1A8),
     slateSoft: Color(0xFF242B2E),
+    accentPurple: Color(0xFF5625BA),
+    accentBlue: Color(0xFF1E88E5),
+    accentTeal: Color(0xFF00897B),
+    accentGreen: Color(0xFF43A047),
+    accentOrange: Color(0xFFFB8C00),
+    accentRed: Color(0xFFE53935),
+    accentPink: Color(0xFFD81B60),
+    accentIndigo: Color(0xFF3949AB),
+    accentCyan: Color(0xFF00ACC1),
+    accentAmber: Color(0xFFFFB300),
+    oledBg1: Color(0xFF050505),
+    oledBg2: Color(0xFF0A0A0A),
+    oledBg3: Color(0xFF0F0F0F),
+    oledBg4: Color(0xFF141414),
     scrim: Color.fromRGBO(0, 0, 0, 0.66),
   );
 
@@ -120,6 +148,20 @@ class BCPalette extends ThemeExtension<BCPalette> {
     required this.redSoft,
     required this.slate,
     required this.slateSoft,
+    required this.accentPurple,
+    required this.accentBlue,
+    required this.accentTeal,
+    required this.accentGreen,
+    required this.accentOrange,
+    required this.accentRed,
+    required this.accentPink,
+    required this.accentIndigo,
+    required this.accentCyan,
+    required this.accentAmber,
+    required this.oledBg1,
+    required this.oledBg2,
+    required this.oledBg3,
+    required this.oledBg4,
     required this.scrim,
   });
 
@@ -195,6 +237,48 @@ class BCPalette extends ThemeExtension<BCPalette> {
   /// offline background
   final Color slateSoft;
 
+  /// custom accent preset purple
+  final Color accentPurple;
+
+  /// custom accent preset blue
+  final Color accentBlue;
+
+  /// custom accent preset teal
+  final Color accentTeal;
+
+  /// custom accent preset green
+  final Color accentGreen;
+
+  /// custom accent preset orange
+  final Color accentOrange;
+
+  /// custom accent preset red
+  final Color accentRed;
+
+  /// custom accent preset pink
+  final Color accentPink;
+
+  /// custom accent preset indigo
+  final Color accentIndigo;
+
+  /// custom accent preset cyan
+  final Color accentCyan;
+
+  /// custom accent preset amber
+  final Color accentAmber;
+
+  /// OLED near-black surface low
+  final Color oledBg1;
+
+  /// OLED near-black surface
+  final Color oledBg2;
+
+  /// OLED near-black surface high
+  final Color oledBg3;
+
+  /// OLED near-black surface highest
+  final Color oledBg4;
+
   /// dimming behind dialogs
   final Color scrim;
 
@@ -228,6 +312,20 @@ class BCPalette extends ThemeExtension<BCPalette> {
     Color? redSoft,
     Color? slate,
     Color? slateSoft,
+    Color? accentPurple,
+    Color? accentBlue,
+    Color? accentTeal,
+    Color? accentGreen,
+    Color? accentOrange,
+    Color? accentRed,
+    Color? accentPink,
+    Color? accentIndigo,
+    Color? accentCyan,
+    Color? accentAmber,
+    Color? oledBg1,
+    Color? oledBg2,
+    Color? oledBg3,
+    Color? oledBg4,
     Color? scrim,
   }) => BCPalette(
     bg: bg ?? this.bg,
@@ -254,6 +352,20 @@ class BCPalette extends ThemeExtension<BCPalette> {
     redSoft: redSoft ?? this.redSoft,
     slate: slate ?? this.slate,
     slateSoft: slateSoft ?? this.slateSoft,
+    accentPurple: accentPurple ?? this.accentPurple,
+    accentBlue: accentBlue ?? this.accentBlue,
+    accentTeal: accentTeal ?? this.accentTeal,
+    accentGreen: accentGreen ?? this.accentGreen,
+    accentOrange: accentOrange ?? this.accentOrange,
+    accentRed: accentRed ?? this.accentRed,
+    accentPink: accentPink ?? this.accentPink,
+    accentIndigo: accentIndigo ?? this.accentIndigo,
+    accentCyan: accentCyan ?? this.accentCyan,
+    accentAmber: accentAmber ?? this.accentAmber,
+    oledBg1: oledBg1 ?? this.oledBg1,
+    oledBg2: oledBg2 ?? this.oledBg2,
+    oledBg3: oledBg3 ?? this.oledBg3,
+    oledBg4: oledBg4 ?? this.oledBg4,
     scrim: scrim ?? this.scrim,
   );
 
@@ -285,6 +397,20 @@ class BCPalette extends ThemeExtension<BCPalette> {
           other.redSoft == redSoft &&
           other.slate == slate &&
           other.slateSoft == slateSoft &&
+          other.accentPurple == accentPurple &&
+          other.accentBlue == accentBlue &&
+          other.accentTeal == accentTeal &&
+          other.accentGreen == accentGreen &&
+          other.accentOrange == accentOrange &&
+          other.accentRed == accentRed &&
+          other.accentPink == accentPink &&
+          other.accentIndigo == accentIndigo &&
+          other.accentCyan == accentCyan &&
+          other.accentAmber == accentAmber &&
+          other.oledBg1 == oledBg1 &&
+          other.oledBg2 == oledBg2 &&
+          other.oledBg3 == oledBg3 &&
+          other.oledBg4 == oledBg4 &&
           other.scrim == scrim);
 
   @override
@@ -313,6 +439,20 @@ class BCPalette extends ThemeExtension<BCPalette> {
     redSoft,
     slate,
     slateSoft,
+    accentPurple,
+    accentBlue,
+    accentTeal,
+    accentGreen,
+    accentOrange,
+    accentRed,
+    accentPink,
+    accentIndigo,
+    accentCyan,
+    accentAmber,
+    oledBg1,
+    oledBg2,
+    oledBg3,
+    oledBg4,
     scrim,
   ]);
 
@@ -344,6 +484,20 @@ class BCPalette extends ThemeExtension<BCPalette> {
       redSoft: Color.lerp(redSoft, other.redSoft, t)!,
       slate: Color.lerp(slate, other.slate, t)!,
       slateSoft: Color.lerp(slateSoft, other.slateSoft, t)!,
+      accentPurple: Color.lerp(accentPurple, other.accentPurple, t)!,
+      accentBlue: Color.lerp(accentBlue, other.accentBlue, t)!,
+      accentTeal: Color.lerp(accentTeal, other.accentTeal, t)!,
+      accentGreen: Color.lerp(accentGreen, other.accentGreen, t)!,
+      accentOrange: Color.lerp(accentOrange, other.accentOrange, t)!,
+      accentRed: Color.lerp(accentRed, other.accentRed, t)!,
+      accentPink: Color.lerp(accentPink, other.accentPink, t)!,
+      accentIndigo: Color.lerp(accentIndigo, other.accentIndigo, t)!,
+      accentCyan: Color.lerp(accentCyan, other.accentCyan, t)!,
+      accentAmber: Color.lerp(accentAmber, other.accentAmber, t)!,
+      oledBg1: Color.lerp(oledBg1, other.oledBg1, t)!,
+      oledBg2: Color.lerp(oledBg2, other.oledBg2, t)!,
+      oledBg3: Color.lerp(oledBg3, other.oledBg3, t)!,
+      oledBg4: Color.lerp(oledBg4, other.oledBg4, t)!,
       scrim: Color.lerp(scrim, other.scrim, t)!,
     );
   }

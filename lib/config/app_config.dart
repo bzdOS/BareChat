@@ -8,7 +8,6 @@ import 'dart:ui';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 
 abstract class AppConfig {
-  // Not const: a BCPalette field read is not a Dart constant expression.
   static final Color primaryColor = BCTokens.light.acc;
 
   static final Color chatColor = primaryColor;

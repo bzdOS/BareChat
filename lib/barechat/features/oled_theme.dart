@@ -15,31 +15,29 @@ class OledSettings {
 class BareChatTheme {
   static ThemeData oledDark(ThemeData base) {
     final palette = base.extension<BCPalette>() ?? BCTokens.dark;
-    // Fixed on purpose: OLED mode is pure black plus a near-black ramp (0x05..0x14)
-    // so pixels switch off; the design system defines no OLED surfaces.
     return base.copyWith(
       scaffoldBackgroundColor: Colors.black,
       colorScheme: base.colorScheme.copyWith(
         surface: Colors.black,
-        surfaceContainerLow: const Color(0xFF050505),
-        surfaceContainer: const Color(0xFF0A0A0A),
-        surfaceContainerHigh: const Color(0xFF0F0F0F),
-        surfaceContainerHighest: const Color(0xFF141414),
+        surfaceContainerLow: BCTokens.dark.oledBg1,
+        surfaceContainer: BCTokens.dark.oledBg2,
+        surfaceContainerHigh: BCTokens.dark.oledBg3,
+        surfaceContainerHighest: BCTokens.dark.oledBg4,
       ),
       appBarTheme: base.appBarTheme.copyWith(
         backgroundColor: Colors.black,
         surfaceTintColor: Colors.black,
       ),
-      cardColor: const Color(0xFF050505),
+      cardColor: BCTokens.dark.oledBg1,
       navigationBarTheme: base.navigationBarTheme.copyWith(
         backgroundColor: Colors.black,
         indicatorColor: base.colorScheme.primary.withValues(alpha: 0.2),
       ),
       bottomSheetTheme: base.bottomSheetTheme.copyWith(
-        backgroundColor: const Color(0xFF0A0A0A),
+        backgroundColor: BCTokens.dark.oledBg2,
       ),
       dividerColor: palette.bd,
-      dialogTheme: DialogThemeData(backgroundColor: const Color(0xFF0A0A0A)),
+      dialogTheme: DialogThemeData(backgroundColor: BCTokens.dark.oledBg2),
     );
   }
 }

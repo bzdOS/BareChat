@@ -2834,10 +2834,12 @@ class BCMessageBubble extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: theme.colorScheme.surface,
                               shape: BoxShape.circle,
-                              boxShadow: const [
+                              boxShadow: [
                                 BoxShadow(
                                   // Fixed on purpose: a neutral black drop shadow.
-                                  color: Color(0x26000000),
+                                  color: BCTokens.dark.scrim.withValues(
+                                    alpha: 38 / 255,
+                                  ),
                                   blurRadius: 3,
                                 ),
                               ],
@@ -7556,10 +7558,12 @@ class _HoverSelectRegionState extends State<_HoverSelectRegion> {
                               color: theme.colorScheme.outline,
                               width: 1.5,
                             ),
-                            boxShadow: const [
+                            boxShadow: [
                               BoxShadow(
                                 // Fixed on purpose: a neutral black drop shadow.
-                                color: Color(0x26000000),
+                                color: BCTokens.dark.scrim.withValues(
+                                  alpha: 38 / 255,
+                                ),
                                 blurRadius: 3,
                               ),
                             ],

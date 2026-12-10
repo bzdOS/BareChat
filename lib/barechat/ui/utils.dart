@@ -296,7 +296,13 @@ List<InlineSpan> parseHtmlToStyled(
     if (v == null) return null;
     final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(v.trim());
     if (m == null) return null;
-    return Color(0xFF000000 | int.parse(m.group(1)!, radix: 16));
+    final rgb = int.parse(m.group(1)!, radix: 16);
+    return Color.fromARGB(
+      255,
+      (rgb >> 16) & 255,
+      (rgb >> 8) & 255,
+      rgb & 255,
+    );
   }
 
   // Font scale of the heading currently open (h1-h6); every level is larger

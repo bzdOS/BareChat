@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/theme_file_codec.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -32,23 +33,22 @@ class BCThemeSettings extends StatefulWidget {
 class _BCThemeSettingsState extends State<BCThemeSettings> {
   static const double _defaultFontSize = 14.5;
 
-  // Fixed on purpose: these are the swatches the user picks from, not UI chrome.
-  static const Color _defaultAccent = Color(0xFF5625BA);
-  static const List<(Color, String)> _accentPresets = [
-    (Color(0xFF5625BA), 'purple'),
-    (Color(0xFF1E88E5), 'blue'),
-    (Color(0xFF00897B), 'teal'),
-    (Color(0xFF43A047), 'green'),
-    (Color(0xFFFB8C00), 'orange'),
-    (Color(0xFFE53935), 'red'),
-    (Color(0xFFD81B60), 'pink'),
-    (Color(0xFF3949AB), 'indigo'),
-    (Color(0xFF00ACC1), 'cyan'),
-    (Color(0xFFFFB300), 'amber'),
+  static final Color _defaultAccent = BCTokens.light.accentPurple;
+  static final List<(Color, String)> _accentPresets = [
+    (BCTokens.light.accentPurple, 'purple'),
+    (BCTokens.light.accentBlue, 'blue'),
+    (BCTokens.light.accentTeal, 'teal'),
+    (BCTokens.light.accentGreen, 'green'),
+    (BCTokens.light.accentOrange, 'orange'),
+    (BCTokens.light.accentRed, 'red'),
+    (BCTokens.light.accentPink, 'pink'),
+    (BCTokens.light.accentIndigo, 'indigo'),
+    (BCTokens.light.accentCyan, 'cyan'),
+    (BCTokens.light.accentAmber, 'amber'),
   ];
 
   /// Maps [_accentPresets]' stable English keys to their localized display
-  /// names — the presets list itself stays a `const` (needed for the
+  /// names — the presets list itself stays a `final` (needed for the
   /// `for (final (color, name) in _accentPresets)` loop below), so the
   /// user-facing name can't live inside it directly.
   static String _accentPresetName(L10n l10n, String key) {
@@ -78,14 +78,14 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
     }
   }
 
-  static const List<int> _chatBackgroundPresets = [
-    0xFF121212,
-    0xFF1A1A2E,
-    0xFF1B1B1B,
-    0xFF263238,
-    0xFF2E3440,
-    0xFF202020,
-    0xFF171717,
+  static final List<int> _chatBackgroundPresets = [
+    BCTokens.dark.bg.toARGB32(),
+    BCTokens.dark.bg1.toARGB32(),
+    BCTokens.dark.sur.toARGB32(),
+    BCTokens.dark.sur2.toARGB32(),
+    BCTokens.dark.slateSoft.toARGB32(),
+    BCTokens.dark.bd.toARGB32(),
+    BCTokens.dark.bd2.toARGB32(),
   ];
 
   ThemeMode _mode = ThemeMode.system;

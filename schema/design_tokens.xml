@@ -35,6 +35,20 @@ lib/barechat/generated/design_tokens.g.dart.
     <color id="redSoft" role="error background" light="#F9E5E2" dark="#3D211D"/>
     <color id="slate" role="offline" light="#6E7681" dark="#97A1A8"/>
     <color id="slateSoft" role="offline background" light="#ECEDEA" dark="#242B2E"/>
+    <color id="accentPurple" role="custom accent preset purple" light="#5625BA" dark="#5625BA"/>
+    <color id="accentBlue" role="custom accent preset blue" light="#1E88E5" dark="#1E88E5"/>
+    <color id="accentTeal" role="custom accent preset teal" light="#00897B" dark="#00897B"/>
+    <color id="accentGreen" role="custom accent preset green" light="#43A047" dark="#43A047"/>
+    <color id="accentOrange" role="custom accent preset orange" light="#FB8C00" dark="#FB8C00"/>
+    <color id="accentRed" role="custom accent preset red" light="#E53935" dark="#E53935"/>
+    <color id="accentPink" role="custom accent preset pink" light="#D81B60" dark="#D81B60"/>
+    <color id="accentIndigo" role="custom accent preset indigo" light="#3949AB" dark="#3949AB"/>
+    <color id="accentCyan" role="custom accent preset cyan" light="#00ACC1" dark="#00ACC1"/>
+    <color id="accentAmber" role="custom accent preset amber" light="#FFB300" dark="#FFB300"/>
+    <color id="oledBg1" role="OLED near-black surface low" light="#050505" dark="#050505"/>
+    <color id="oledBg2" role="OLED near-black surface" light="#0A0A0A" dark="#0A0A0A"/>
+    <color id="oledBg3" role="OLED near-black surface high" light="#0F0F0F" dark="#0F0F0F"/>
+    <color id="oledBg4" role="OLED near-black surface highest" light="#141414" dark="#141414"/>
     <color id="scrim" role="dimming behind dialogs" light="rgba(24,28,24,.5)" dark="rgba(0,0,0,.66)"/>
   </colors>
   <fonts>
