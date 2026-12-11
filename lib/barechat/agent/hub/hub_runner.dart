@@ -59,6 +59,10 @@ class HubConfig {
   final String? gitBin;
   final String? bashBin;
   final String? syncScript;
+
+  /// The git remote mesh-sync tries first (a carrier such as the mrgd helper);
+  /// origin stays in the run. Null leaves the sync as it was: origin alone.
+  final String? syncVia;
   final String author;
   const HubConfig({
     required this.hubDir,
@@ -67,10 +71,11 @@ class HubConfig {
     this.gitBin,
     this.bashBin,
     this.syncScript,
+    this.syncVia,
     this.author = 'barechat',
   });
 
-  HubConfig copyWith({String? hubDir, String? node, String? hubBin, String? gitBin, String? bashBin, String? syncScript}) =>
+  HubConfig copyWith({String? hubDir, String? node, String? hubBin, String? gitBin, String? bashBin, String? syncScript, String? syncVia}) =>
       HubConfig(
         hubDir: hubDir ?? this.hubDir,
         node: node ?? this.node,
@@ -78,6 +83,7 @@ class HubConfig {
         gitBin: gitBin ?? this.gitBin,
         bashBin: bashBin ?? this.bashBin,
         syncScript: syncScript ?? this.syncScript,
+        syncVia: syncVia ?? this.syncVia,
         author: author,
       );
 
@@ -87,12 +93,15 @@ class HubConfig {
         if (gitBin == null) 'git',
       ];
 
-  /// The three state variables, always all passed explicitly.
+  /// The three state variables, always all passed explicitly. The carrier is
+  /// passed only when one is set: mesh-sync goes through it first and falls
+  /// back to origin, and direct git is never switched off (rule 30.11).
   Map<String, String> get env => {
         'HUBD_DIR': hubDir,
         'HUBD_TEAM_DIR': hubDir,
         'HUBD_NODE': node,
         'HUBD_AGENT': author,
+        'HUBD_SYNC_VIA': ?syncVia,
       };
 
   /// Looks for the tools in PATH and the usual install folders.
@@ -238,6 +247,16 @@ class HubRunner {
       if (g != null) return g;
     }
     return const HubResult.ok(null);
+  }
+
+  /// Points the carrier remote at [url] (idempotent: add, else set-url), so
+  /// mesh-sync's HUBD_SYNC_VIA can fetch through it. Origin, when there is
+  /// one, is left as it is: the carrier only goes first.
+  Future<HubResult<void>> setCarrierRemote(String name, String url) async {
+    if (config.gitBin == null) return HubResult.err(HubErrorKind.notFound, 'git');
+    final add = _guard<void>(await _git(['remote', 'add', name, url]));
+    if (add == null) return const HubResult.ok(null);
+    return _guard<void>(await _git(['remote', 'set-url', name, url])) ?? const HubResult.ok(null);
   }
 
   Future<HubResult<List<HubTask>>> openTasks() async => _json(

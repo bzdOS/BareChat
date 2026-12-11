@@ -109,6 +109,39 @@ void main() {
     final d = HubConfig.detect(hubDir: '/h', node: 'n', environment: {'PATH': '/x'}, exists: (p) => p == '/x/hub' || p == '/x/git');
     expect(d.missing, isEmpty);
   });
+
+  test('a carrier is passed to mesh-sync as HUBD_SYNC_VIA, and only when set', () async {
+    final plain = <Call>[];
+    await fake(plain, (_) => const ProcResult(0, '', '')).sync();
+    expect(plain.single.env.containsKey('HUBD_SYNC_VIA'), isFalse);
+
+    final calls = <Call>[];
+    final r = HubRunner(
+      const HubConfig(hubDir: '/h', node: 'n1', hubBin: '/b/hub', gitBin: '/b/git', bashBin: '/b/bash', syncScript: '/p/mesh-sync.sh', syncVia: 'mrgd'),
+      run: (exe, args, {required env, required cwd, required timeout}) async {
+        calls.add(Call(exe, args, env, cwd));
+        return const ProcResult(0, '', '');
+      },
+    );
+    final o = await r.sync();
+    expect(o.kind, HubSyncKind.ok);
+    expect(calls.single.args, ['/p/mesh-sync.sh']);
+    expect(calls.single.env['HUBD_SYNC_VIA'], 'mrgd');
+    expect(calls.single.env['HUBD_DIR'], '/h');
+  });
+
+  test('setCarrierRemote adds the remote, and sets its url when it exists', () async {
+    final calls = <Call>[];
+    final r = fake(calls, (_) => const ProcResult(0, '', ''));
+    expect((await r.setCarrierRemote('mrgd', 'mrgd://peer/hub')).isOk, isTrue);
+    expect(calls.single.args, ['-C', '/h', 'remote', 'add', 'mrgd', 'mrgd://peer/hub']);
+
+    final calls2 = <Call>[];
+    final r2 = fake(calls2, (c) => c.args.contains('add') ? const ProcResult(2, '', 'remote mrgd already exists') : const ProcResult(0, '', ''));
+    expect((await r2.setCarrierRemote('mrgd', 'mrgd://other/hub')).isOk, isTrue);
+    expect(calls2.map((c) => c.args.skip(2).join(' ')).toList(),
+        ['remote add mrgd mrgd://other/hub', 'remote set-url mrgd mrgd://other/hub']);
+  });
 }
 
 Future<Directory> _tmp() async => Directory.systemTemp.createTemp('hubt');
