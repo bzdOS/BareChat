@@ -16,11 +16,15 @@ Steps whose wired column is "no" are reported UNWIRED and fail the run unless
 --allow-unwired is given; there is no fallback to OCR.
 Usage: headless_runner.py [--driver model|console] [--allow-unwired] file.g.tsv...
 """
+import atexit
 import csv
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
 from ids_g import SEMANTICS_IDS as _IDS  # noqa: E402
@@ -30,6 +34,7 @@ MESSAGE_BUBBLE = _IDS["chat"]["message-bubble"]
 MESSAGE_LIST = _IDS["chat"]["message-list"]
 COMPOSER_FIELD = _IDS["chat"]["chat-composer-field"]
 SEND_BUTTON = _IDS["chat"]["chat-send-button"]
+ATTACH_FILE = _IDS["chat"].get("chat-composer-attach-file")
 QUICK_REACTION = _IDS["chat"]["quick-reaction"]
 REACTION_CHIP = _IDS["chat"]["reaction-chip"]
 REMOVED_LABEL_KEY = "chatViewMessageRemovedLabel"
@@ -203,21 +208,51 @@ def model_for(rows):
 # Verbs the console driver may run. `register` is deliberately absent: a run
 # never creates an account, and _call refuses any verb outside this set.
 CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "timeline", "sync",
-                           "react", "redact"))
+                           "react", "redact", "create-room", "invite", "join", "send-file"))
 # TODO(console-verbs): leave / forget / room-info exist in bc_console; map room_cleanup
 # and encryption checks here (add the verb to CONSOLE_VERBS and a branch in ConsoleDriver.do).
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OPEN_LIMIT = "20"
+SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
+
+
+# The pickable document fixture, byte for byte the same file the widget-side
+# fixtures hand the picker (test/barechat/support/media_scenario_fixtures.dart,
+# `reportBytes`): a PDF header, Cyrillic text, 4 x all byte values, EOF marker.
+# The expected size/sha256 in send-file.headless.g.tsv were computed from it.
+REPORT_BYTES = ("%PDF-1.4\n% Отчёт за 2026 год\n".encode()
+                + b"".join(bytes(range(256)) for _ in range(4))
+                + b"%%EOF\n")
+
+# login errors the wrong-password family maps to (see _login_error_key below):
+# the core classifies "invalid password"/"Invalid username or password" as
+# bad_credentials, "Wrong password" as wrong_password — the login screen shows
+# loginErrorWrongPassword or loginErrorBadCredentials for either, per lib/barechat/ui/utils.dart loginErrorText.
+WRONG_PASSWORD_KEYS = ("loginErrorWrongPassword", "loginErrorBadCredentials")
 
 
 class ConsoleDriver(Driver):
     """Runs the steps against the real core through the bc_console binary.
 
     Same step interface as ModelDriver (do/read/l10n). Mapping:
-      enter-text login.*            remembered only; the account is WL_USER_A
+      enter-text login.password     remembered; a sign-in uses it (login's "wrong") instead
+                                    of the stand account password; its failure is kept as the
+                                    login error the login.error step reads
       tap login.sign-in             `login`
+      seed (runner, before the tsv) A `create-room`s a plain room, invites B, B `join`s and
+                                    sends the stub message; the room-row tap opens it
       tap chatlist.room-row         `rooms`, then `open-room` on the first room
       enter-text chat composer      remembered; tap chat send button -> `send`
+      arm-picker files:<name>       the fixture bytes (media_scenario_fixtures.dart
+                                    reportBytes) written to a temp file; tap-text steps of
+                                    the picker sheet are UI-only, no-ops while armed
+      tap chat send button (armed)  `send-file` of the armed file through the app's media path
+      expect-text (no id) <name>    the staged/sent file's name
+      expect-backend-call sendMedia:<name>|<size>|<sha256>
+                                    the sent file must be in the `timeline` with name and size
+                                    (sha256 against what send-file reported)
+      expect-backend-call count:sendMedia:=<n>
+                                    exactly n send-file calls ran this run
       read chat.message-bubble/list `timeline` of the open room
       wait-sync                     `sync` (one sync round of the console client)
       expect-backend-call send:<t>  `timeline` of the open room must hold body <t>
@@ -263,6 +298,7 @@ class ConsoleDriver(Driver):
         self.bin = e.get("BC_CONSOLE_BIN") or sys.exit("console driver needs env BC_CONSOLE_BIN")
         self.hs = e["BARECHAT_HS"]
         self.suffix = e["WL_USER_A"]
+        self.b_suffix = e.get("WL_USER_B", "")
         self.accounts_cmd = e.get("WL_ACCOUNTS_CMD") or os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "stand_accounts.sh")
         self.accounts_file = e.get("WL_ACCOUNTS", "")
@@ -276,42 +312,62 @@ class ConsoleDriver(Driver):
         self.refs = {}  # stub ref ($sent1, $react1) -> real event id
         self.target = None  # event id picked by long-press
         self._sends = self._reacts = 0
-        self._last_key = None
-        self._user = None
-        self._pw = None
+        self._files = []  # (name, size, sha256) of every send-file this run did
+        self.armed = None  # (name, path) of the picked file waiting for send
+        self._login_pw = None  # the scenario's enter-text password, when it typed one
+        self._login_error = None  # the raw error of the last failed login
+        self._accounts = {}  # suffix -> (user, password)
+        self._tmpdir = None
+        atexit.register(self._cleanup)
         self._env = {k: v for k, v in e.items() if k.lower() not in (
             "http_proxy", "https_proxy", "all_proxy")}
         self._env["BARECHAT_HS"] = self.hs
         self._env["STAND_HOMESERVER"] = self.hs
         self._env["STAND_ACCOUNTS_FILE"] = self.accounts_file
 
-    def _scrub(self, text):
+    def _cleanup(self):
+        if self._tmpdir and os.path.isdir(self._tmpdir):
+            shutil.rmtree(self._tmpdir, ignore_errors=True)
+        self._tmpdir = None
+
+    def _scrub(self, text, pws=()):
         text = text or ""
-        return text.replace(self._pw, "***") if self._pw else text
+        for pw in pws:
+            if pw:
+                text = text.replace(pw, "***")
+        return text
 
-    def _account(self):
-        """Resolve user name and password once (the password is never printed)."""
-        if self._pw is not None:
-            return
-        got = []
-        for extra in ([], ["--password"]):
-            r = self.run([self.accounts_cmd, "get", self.suffix] + extra, env=self._env,
-                         capture_output=True, text=True, timeout=120)
-            if r.returncode != 0:
-                raise RuntimeError("accounts script failed (exit %s)" % r.returncode)
-            got.append(r.stdout.strip())
-        if not got[0] or not got[1]:
-            raise RuntimeError("accounts script returned an empty user or password")
-        self._user, self._pw = got
+    def _account(self, suffix=None):
+        """Resolve user name and password once per suffix (the password is never printed)."""
+        suffix = suffix or self.suffix
+        if suffix not in self._accounts:
+            got = []
+            for extra in ([], ["--password"]):
+                r = self.run([self.accounts_cmd, "get", suffix] + extra, env=self._env,
+                             capture_output=True, text=True, timeout=120)
+                if r.returncode != 0:
+                    raise RuntimeError("accounts script failed (exit %s)" % r.returncode)
+                got.append(r.stdout.strip())
+            if not got[0] or not got[1]:
+                raise RuntimeError("accounts script returned an empty user or password")
+            self._accounts[suffix] = got
+        return self._accounts[suffix]
 
-    def _call(self, verb, *args):
-        """One bc_console call; returns the parsed JSON dict or raises RuntimeError(reason)."""
+    def _call(self, verb, *args, user=None, pw=None):
+        """One bc_console call as one user; returns the parsed JSON dict or raises RuntimeError(reason)."""
         if verb not in CONSOLE_VERBS:
             raise RuntimeError("verb %r is not allowed (no register, no unmapped verb)" % verb)
-        self._account()
-        argv = [self.bin, verb, self._user, "-"] + list(args)  # "-" = password on stdin
+        if user is None:
+            user, acc_pw = self._account()
+        else:
+            user, acc_pw = self._account(user)
+        if pw is not None:
+            acc_pw = pw  # a wrong-password scenario types its own password
+        self._user = user
+        self._pw = acc_pw
+        argv = [self.bin, verb, user, "-"] + list(args)  # "-" = password on stdin
         self.log.append(argv)
-        r = self.run(argv, input=self._pw + "\n", env=self._env, capture_output=True,
+        r = self.run(argv, input=acc_pw + "\n", env=self._env, capture_output=True,
                      text=True, timeout=CONSOLE_TIMEOUT)
         v = None
         for line in reversed((r.stdout or "").strip().splitlines()):
@@ -323,12 +379,51 @@ class ConsoleDriver(Driver):
                     pass
         if r.returncode != 0:
             err = v.get("error") if isinstance(v, dict) else None
-            raise RuntimeError("%s exit %s%s" % (verb, r.returncode, ": " + self._scrub(str(err)) if err else ""))
+            raise RuntimeError("%s exit %s%s" % (verb, r.returncode, ": " + self._scrub(str(err), (acc_pw,)) if err else ""))
         if not isinstance(v, dict):
             raise RuntimeError("%s: no JSON in output" % verb)
         if v.get("ok") is False:
-            raise RuntimeError("%s: %s" % (verb, self._scrub(str(v.get("error", "ok=false")))))
+            raise RuntimeError("%s: %s" % (verb, self._scrub(str(v.get("error", "ok=false")), (acc_pw,))))
         return v
+
+    def seed(self, label):
+        """Seed one scene before a tsv runs: A creates a plain room, invites B,
+        B joins and sends the stub message. A plain (not encrypted) room on
+        purpose: every verb is a fresh process with no shared store, so the
+        E2EE key exchange of run_scenarios.sh S9 is not reproducible here.
+        The room is remembered, so the scenario's room-row tap opens it."""
+        self._account()
+        _, bpw = self._account(self.b_suffix)
+        v = self._call("create-room", "scenario " + label)
+        room = v.get("room_id")
+        if not room:
+            raise RuntimeError("create-room: no room_id in the answer")
+        b = self._call("login", user=self.b_suffix)
+        b_id = (b.get("session") or {}).get("user_id")
+        if not b_id:
+            raise RuntimeError("login B: no user_id in the session")
+        self._call("invite", room, b_id)
+        self._call("join", room, user=self.b_suffix)
+        self._call("send", room, SEED_BODY, user=self.b_suffix)
+        self.room_id = room
+        return room
+
+    @staticmethod
+    def _login_error_key(text):
+        """The l10n key the login screen shows for a core login error, by the
+        same rules as auth_error_kind (native/barechat_core/src/error_kinds.rs)
+        and loginErrorText (lib/barechat/ui/utils.dart). None = not classified."""
+        t = (text or "").lower()
+        if "m_forbidden" in t:
+            if any(w in t for w in ("wrong password", "invalid password",
+                                    "invalid username or password", "invalid credentials")):
+                # the core splits this family into wrong_password / bad_credentials,
+                # but both render as a wrong-password message on the login screen
+                return WRONG_PASSWORD_KEYS
+            return ("loginErrorUnknown",)
+        if "m_unknown_token" in t:
+            return ("loginErrorSessionExpired",)
+        return None
 
     def _events(self):
         v = self._call("timeline", self.room_id, "50")
@@ -403,7 +498,7 @@ class ConsoleDriver(Driver):
         except RuntimeError as ex:
             self.why = str(ex)
         except (OSError, subprocess.SubprocessError) as ex:
-            self.why = "%s: %s" % (type(ex).__name__, self._scrub(str(ex)))
+            self.why = "%s: %s" % (type(ex).__name__, self._scrub(str(ex), (getattr(self, "_pw", None),)))
         return False
 
     def _do(self, action, sid, row):
@@ -414,19 +509,59 @@ class ConsoleDriver(Driver):
             if sid == COMPOSER_FIELD:
                 self.composer = row.get("value") or ""
                 return True
-            if sid in (lg["homeserver"], lg["username"], lg["password"]):
+            if sid == lg["password"]:
+                # the stand and account come from the env, but a password the
+                # scenario types itself (login's "wrong") is what sign-in uses
+                self._login_pw = row.get("value") or None
+                return True
+            if sid in (lg["homeserver"], lg["username"]):
                 return True  # the stand and account come from the env, not from schema values
+        elif action == "arm-picker":
+            # the fake pickers of the widget side, done for real: write the
+            # fixture bytes (same as media_scenario_fixtures.dart reportBytes)
+            # into a temp file; tap send hands it to bc_console send-file
+            spec = row.get("value") or ""
+            kind, _, names = spec.partition(":")
+            if kind != "files" or not names:
+                raise RuntimeError("arm-picker: no document picker in %r" % spec)
+            name = names.split(",")[0]
+            if not self._tmpdir:
+                self._tmpdir = tempfile.mkdtemp(prefix="bc-driver-files-")
+            path = os.path.join(self._tmpdir, name)
+            with open(path, "wb") as fh:
+                fh.write(REPORT_BYTES)
+            self.armed = (name, path)
+            return True
+        elif action == "tap-text":
+            if self.armed:
+                return True  # the pick is armed: the picker sheet steps are UI-only
+            raise RuntimeError("tap-text without an armed pick has no console action")
         elif action == "tap":
             if sid == lg["sign-in"]:
+                if self._login_pw is not None:
+                    # the scenario typed its own (wrong) password: the console
+                    # login answers ok=false with the server's error; remember
+                    # it for the login.error step instead of failing the tap
+                    try:
+                        self._call("login", pw=self._login_pw)
+                    except RuntimeError as ex:
+                        self._login_error = ex.args[0] if ex.args else str(ex)
+                        self.why = ""
+                    return True
                 self._call("login")
                 return True
             if sid == _IDS["chatlist"]["room-row"]:
-                rooms = self._call("rooms").get("rooms")
-                if not isinstance(rooms, list) or not rooms or "room_id" not in rooms[0]:
-                    raise RuntimeError("rooms: no room to open")
-                self.room_id = rooms[0]["room_id"]
+                if self.room_id is None:  # no seeded scene: take the first room of the list
+                    rooms = self._call("rooms").get("rooms")
+                    if not isinstance(rooms, list) or not rooms or "room_id" not in rooms[0]:
+                        raise RuntimeError("rooms: no room to open")
+                    self.room_id = rooms[0]["room_id"]
                 self._call("open-room", OPEN_LIMIT, self.room_id)
                 return True
+            if sid == ATTACH_FILE:
+                if not self.armed:
+                    raise RuntimeError("attach: no file is armed (no arm-picker step ran)")
+                return True  # the pick is armed: the attach button is UI-only
             if sid == SEND_BUTTON:
                 if self.room_id is None:
                     raise RuntimeError("send: no room is open")
@@ -436,6 +571,15 @@ class ConsoleDriver(Driver):
                     if v.get("event_id"):
                         self.refs["$sent%d" % self._sends] = v["event_id"]
                     self.composer = ""
+                elif self.armed:
+                    # the armed pick goes out through the app's media path
+                    name, path = self.armed
+                    v = self._call("send-file", self.room_id, path)
+                    self._sends += 1
+                    self._files.append((name, v.get("size"), v.get("sha256")))
+                    if v.get("event_id"):
+                        self.refs["$sent%d" % self._sends] = v["event_id"]
+                    self.armed = None
                 return True
             if sid == QUICK_REACTION:
                 key = row.get("value")
@@ -493,6 +637,36 @@ class ConsoleDriver(Driver):
                 if arg in self._timeline():
                     return True
                 self.why = "message %r not in the room" % arg
+                return False
+            if kind == "sendMedia" and arg:
+                # the file sendMedia:<name>|<size>|<sha256>: the file this run
+                # sent via send-file must be in the timeline with its name and
+                # size (the timeline's own facts, add_media_fields in core)
+                if not self._files:
+                    self.skip = ("driver-only, skipped for console: backend call %r has no "
+                                 "console observation" % (row.get("value"),))
+                    return True
+                name, _, tail = arg.partition("|")
+                size_s, _, sha = tail.partition("|")
+                got = [f for f in self._files if f[0] == name]
+                if not got:
+                    self.why = "no send-file of %r ran in this scenario" % name
+                    return False
+                if sha and got[0][2] != sha:
+                    self.why = "sent %s has sha256 %s, the step expects %s" % (name, got[0][2], sha)
+                    return False
+                for e in self._events():
+                    if (e.get("name") == name and not e.get("redacted")
+                            and (not size_s or str(e.get("size")) == size_s)):
+                        return True
+                self.why = "file %r (size %s) not in the room timeline" % (name, size_s)
+                return False
+            if kind == "count" and arg.startswith("sendMedia:="):
+                # exactly one upload of this run, as the count step demands
+                want = int(arg.rpartition("=")[2])
+                if len(self._files) == want:
+                    return True
+                self.why = "this run sent %d file(s), the step expects %d" % (len(self._files), want)
                 return False
             if kind in ("redact", "react") and arg:
                 if self.room_id is None:
@@ -568,6 +742,27 @@ class ConsoleDriver(Driver):
             return False
         elif action == "expect-present":
             return self.read(sid) is not None
+        elif action == "expect-text" and sid == lg["error"]:
+            # the login.error text: what the last login reported, classified by
+            # the same rules the login screen classifies a core error with
+            if self._login_error is None:
+                self.why = "no login error was reported (login did not fail)"
+                return False
+            got = self._login_error_key(self._login_error)
+            want = row.get("l10n-key")
+            if got and want in got:
+                return True
+            self.why = "login error %r is not shown as %s (classified: %s)" % (
+                self._login_error, want, got)
+            return False
+        elif action == "expect-text" and sid is None and (self.armed or self._files):
+            val = row.get("value")
+            names = ([self.armed[0]] if self.armed else []) + [f[0] for f in self._files]
+            if val in names:
+                return True
+            self.why = "staged file name %r does not match what was picked/sent (%s)" % (
+                val, names)
+            return False
         elif action == "expect-text":
             el = self.read(sid) if sid is not None else None
             key = row.get("l10n-key")
@@ -596,7 +791,7 @@ class ConsoleDriver(Driver):
                 self.why = str(ex)
                 return None
             except (OSError, subprocess.SubprocessError) as ex:
-                self.why = "%s: %s" % (type(ex).__name__, self._scrub(str(ex)))
+                self.why = "%s: %s" % (type(ex).__name__, self._scrub(str(ex), (getattr(self, "_pw", None),)))
                 return None
             return {"text": newest["body"] if newest else "", "texts": texts}
         self.why = "console driver cannot read " + str(sid)
@@ -655,7 +850,17 @@ def main(argv):
     bad = skipped = 0
     for f in files:
         rows = load(f)
-        for step, res, why in run_scenario(make_driver(name, rows), rows):
+        drv = make_driver(name, rows)
+        if name == "console" and any(r["action"] == "tap" and r["semantics-id"] == _IDS["chatlist"]["room-row"]
+                                     for r in rows):
+            # the scenario opens a room row: seed a scene for it first
+            try:
+                drv.seed(os.path.basename(f))
+            except (RuntimeError, OSError, subprocess.SubprocessError) as ex:
+                print("%s\tseed\tfail\t%s" % (os.path.basename(f), drv._scrub(str(ex), (drv._pw,))))
+                bad += 1
+                continue
+        for step, res, why in run_scenario(drv, rows):
             print("%s\t%s\t%s\t%s" % (os.path.basename(f), step, "SKIP" if res == SKIP else res, why))
             skipped += res == SKIP
             if res == FAIL or (res == UNWIRED and not allow):
