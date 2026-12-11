@@ -1,0 +1,53 @@
+name: barechat_shell
+description: "Thin platform shell hosting the shared BareChat client."
+# The following line prevents the package from being accidentally published to
+# pub.dev using `flutter pub publish`. This is preferred for private packages.
+publish_to: 'none'
+
+# The following defines the version and build number for your application.
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+# Dependencies specify other packages that your package needs in order to work.
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # The shared client: all UI, backend and native core live in the root
+  # barechat package; this shell only provides the platform runner.
+  barechat:
+    path: ../
+
+# barechat's own dependency_overrides are not transitive to a path consumer.
+# Re-declare the same patched local forks with paths relative to shell/
+# (shell/pubspec.yaml -> ../third_party). See each fork's PATCH.md.
+dependency_overrides:
+  receive_sharing_intent:
+    path: ../third_party/receive_sharing_intent
+  flutter_onnxruntime:
+    path: ../third_party/flutter_onnxruntime
+  flutter_webrtc:
+    path: ../third_party/flutter_webrtc
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # The "flutter_lints" package below contains a set of recommended lints to
+  # encourage good coding practices.
+  flutter_lints: ^6.0.0
+
+# For information on the generic Dart part of this file, see the
+# following page: https://dart.dev/tools/pub/pubspec
+
+# The following section is specific to Flutter packages.
+flutter:
+
+  # The following line ensures that the Material Icons font is
+  # included with your application, so that you can use the icons in
+  # the material Icons class.
+  uses-material-design: true
