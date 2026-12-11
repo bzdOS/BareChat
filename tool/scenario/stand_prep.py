@@ -4,14 +4,19 @@
 # START_MODULE_STAND_PREP
 # MODULE: stand_prep.py
 # purpose: Shared preparation of the stand accounts for every scenario (Android, Windows, Linux): delete the
-#   devices and rooms earlier runs left on each account through `bc_console prune-devices` and `prune-rooms` (devices unseen for STAND_DEVICE_STALE_HOURS,
-#   default 24; rooms inactive for STAND_ROOM_STALE_HOURS, default 2: a run lasts 30-40 minutes, so the rooms of the current
-#   and the previous parallel run stay; the console's own device is signed out again). Dead devices have no one-time keys left and put an
-#   encrypted send into the key-claim back-off.
+#   devices and rooms earlier runs left on each account through `bc_console prune-devices` and `prune-rooms`. Every
+#   account is pruned down to the ONE device its own prune login created: the console never deletes the running
+#   session, so the device age passed is 0 by default and all other devices go, whatever their age. This is
+#   per-account by construction: account A only ever lists and deletes A's devices, never B's. Rooms inactive for
+#   STAND_ROOM_STALE_HOURS (default 2) are pruned too: a run lasts 30-40 minutes, so the rooms of the current and
+#   the previous parallel run stay; the console's own device is signed out again. Dead devices have no one-time
+#   keys left and put an encrypted send into the key-claim back-off.
 # input: CLI `stand_prep.py prune <user>...` (full user names). Env: STAND_ACCOUNTS_FILE (lines user=password, the
 #   password is read here and goes to the console on stdin only, never argv or output), STAND_HOMESERVER, the console
-#   binary from BC_CONSOLE_BIN, STAND_CONSOLE_BIN, PB_CONSOLE_BIN or WL_CONSOLE_BIN, optional STAND_DEVICE_STALE_HOURS,
-#   optional STAND_ROOM_STALE_HOURS (invalid, empty or non-positive values fall back to the defaults).
+#   binary from BC_CONSOLE_BIN, STAND_CONSOLE_BIN, PB_CONSOLE_BIN or WL_CONSOLE_BIN, optional
+#   STAND_DEVICE_STALE_HOURS (only an OVERRIDE: unset means 0, every device but the current login; a positive value
+#   keeps devices seen that recently), optional STAND_ROOM_STALE_HOURS (invalid, empty or non-positive values fall
+#   back to the defaults).
 # also: `stand_prep.py ensure-backup <user>...`: bc_console ensure-backup per account (so the app's first login finds a backup and
 #   shows no blocking recovery-key dialog); line `ensure-backup <label>: ok|failed rc=.. <reason>`; exit 1 if any failed.
 # output: per account `peer prune <label>: deleted N of M listed|<reason>` (devices), then
@@ -261,6 +266,26 @@ def _hours(environ, name, default):
     return v if v > 0 else default
 
 
+# purpose: The device age passed to prune-devices: 0 unless STAND_DEVICE_STALE_HOURS overrides it.
+#   The console never deletes the session running it, so 0 means every other device of THIS account,
+#   whatever its age; a positive override keeps devices seen that recently.
+# input: environ: mapping of environment variables.
+# output: int hours, >= 0.
+# sideEffects: none.
+def prune_device_hours(environ):
+    raw = str(environ.get("STAND_DEVICE_STALE_HOURS", "")).strip()
+    try:
+        v = int(raw)
+    except ValueError:
+        return 0
+    return v if v > 0 else 0
+
+
+# purpose: The device age of the ensure-backup cleanup, which runs after a backup login of the same
+#   account: a recent device of the second party must stay, so this keeps the old 24 h default.
+# input: environ: mapping of environment variables.
+# output: int hours, > 0.
+# sideEffects: none.
 def device_stale_hours(environ):
     return _hours(environ, "STAND_DEVICE_STALE_HOURS", 24)
 
@@ -293,7 +318,7 @@ def prune_accounts(users, labels=None, environ=None, run=subprocess.run):
             return ["peer prune: skipped, no executable console in %s" % "/".join(CONSOLE_VARS)]
         hs = environ.get("STAND_HOMESERVER", "").rstrip("/")
         path = environ.get("STAND_ACCOUNTS_FILE", "")
-        hours, room_hours = device_stale_hours(environ), room_stale_hours(environ)
+        hours, room_hours = prune_device_hours(environ), room_stale_hours(environ)
         lines = []
         for u, lab in zip(users, labels):
             lines += prune_one(u, lab, binpath, hs, path, hours, room_hours, run, [x for x in users if x != u])

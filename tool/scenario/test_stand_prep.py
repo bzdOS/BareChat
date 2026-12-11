@@ -70,18 +70,42 @@ class Prep(unittest.TestCase):
         stand_prep.prune_accounts(["u1"], ["a"], env, run)
         return seen["prune-devices"], seen["prune-rooms"]
 
-    def test_default_ages_devices_24_rooms_2(self):
+    def test_default_ages_devices_0_rooms_2(self):
+        # devices: 0 = every device but the current login (the console never deletes the running
+        # session); rooms keep their own age. STAND_DEVICE_STALE_HOURS is only an override.
         env = {k: v for k, v in self.env.items() if k != "STAND_DEVICE_STALE_HOURS"}
-        self.assertEqual(self._ages(env), ("24", "2"))
+        self.assertEqual(self._ages(env), ("0", "2"))
+
+    def test_device_age_override_is_kept(self):
+        self.assertEqual(self._ages(dict(self.env, STAND_DEVICE_STALE_HOURS="7")), ("7", "2"))
 
     def test_room_and_device_ages_are_independent(self):
         self.assertEqual(self._ages(dict(self.env, STAND_ROOM_STALE_HOURS="5")), ("12", "5"))
-        self.assertEqual(self._ages(dict(self.env, STAND_DEVICE_STALE_HOURS="7")), ("7", "2"))
+        self.assertEqual(self._ages(dict(self.env, STAND_DEVICE_STALE_HOURS="7", STAND_ROOM_STALE_HOURS="9")), ("7", "9"))
 
     def test_garbage_ages_fall_back_to_defaults(self):
         for bad in ("", "x", "0", "-3"):
             env = dict(self.env, STAND_DEVICE_STALE_HOURS=bad, STAND_ROOM_STALE_HOURS=bad)
-            self.assertEqual(self._ages(env), ("24", "2"), bad)
+            self.assertEqual(self._ages(env), ("0", "2"), bad)
+
+    def test_every_account_is_pruned_and_only_its_own_devices(self):
+        # The naryad's contract: prune runs on EVERY account of the pair, and account A's call never
+        # names B (B's devices are B's own prune). The console lists and deletes by the logged-in
+        # session, so one call per account with 0 hours is "all of this account's devices but the
+        # current login" - the assertion here is that both accounts are called, each as itself.
+        seen = []
+
+        def run(cmd, **kw):
+            seen.append(cmd)
+            return R(0, '{"ok":true,"deleted":2,"listed":3,"joined":0,"invited":0,"left":0,"failed":0}\n')
+
+        stand_prep.prune_accounts(["u1", "u2"], ["a", "b"],
+                                  {k: v for k, v in self.env.items() if k != "STAND_DEVICE_STALE_HOURS"}, run)
+        dev = [c for c in seen if c[1] == "prune-devices"]
+        self.assertEqual([c[2] for c in dev], ["u1", "u2"])  # both accounts, each its own call
+        for c in dev:
+            self.assertEqual(c[c.index("--older-than-hours") + 1], "0")
+            self.assertIn("--logout-self", c)
 
     def test_failing_devices_do_not_stop_the_rooms_prune(self):
         def run(cmd, **kw):
