@@ -16,6 +16,40 @@ import 'notification_l10n_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+
+
+class _TwoBatchSlowBackend extends _FakeBackend {
+  _TwoBatchSlowBackend({required this.first, required this.second, required this.delaySecond}) : super(const []);
+  final List<BCRoom> first;
+  final List<BCRoom> second;
+  final Duration delaySecond;
+  int _n = 0;
+  @override
+  Future<BCSyncResult?> syncPoll() async {
+    _n++;
+    if (_n == 1) return BCSyncResult('batch1', rooms: first);
+    if (_n == 2) {
+      await Future.delayed(delaySecond);
+      return BCSyncResult('batch2', rooms: second);
+    }
+    return null;
+  }
+}
+
+class _SlowFirstSyncBackend extends _FakeBackend {
+  _SlowFirstSyncBackend(this._rooms, {required this.delay}) : super(const []);
+  final List<BCRoom> _rooms;
+  final Duration delay;
+  bool _served = false;
+  @override
+  Future<BCSyncResult?> syncPoll() async {
+    if (_served) return null;
+    await Future.delayed(delay);
+    _served = true;
+    return BCSyncResult('batch1', rooms: _rooms);
+  }
+}
+
 class _FakeBackend implements MatrixBackend, EventNotifyActionsSource {
   /// The account's default push rules: every event notifies.
   @override
@@ -135,6 +169,99 @@ void main() {
       // the unit-test sandbox, so initialize() throws MissingPluginException
       // asynchronously — this must be caught, not left to crash the app.
       await expectLater(useCase.initNotifications(), completes);
+    },
+  );
+
+  // covers: REQ-MISC-024
+  test(
+    'a slow first sync (delayed poll, fromLogin) still materializes a joined room from the batch',
+    () async {
+      final room = BCRoom(
+        '!slow-first:localhost',
+        name: 'scn-slow-first',
+        membership: BCMembership.join,
+        latestEvent: BCEvent(
+          r'$e1',
+          senderId: '@a:localhost',
+          body: 'hi',
+          eventType: 'm.room.message',
+          originServerTs: 1000,
+        ),
+        latestEventTime: 1000,
+        joinedAtTime: 900,
+      );
+      final backend = _FakeBackend([
+        BCSyncResult('batch1', rooms: [room]),
+      ]);
+      // Simulate a slow first sync: poll result arrives only after a delay
+      // (factor = sync latency), then the room must be in store and emitted.
+      final slowBackend = _SlowFirstSyncBackend(
+        [room],
+        delay: const Duration(milliseconds: 250),
+      );
+      final useCase = SyncUseCase(slowBackend);
+      final got = <List<BCRoom>>[];
+      final sub = useCase.onSync.listen((r) => got.add(r.rooms));
+      useCase.start(fromLogin: true);
+      // Wait longer than poll interval (default 1s) + delay so first poll completes.
+      await Future.delayed(const Duration(milliseconds: 1600));
+      useCase.stop();
+      await sub.cancel();
+      expect(
+        useCase.store.byId('!slow-first:localhost'),
+        isNotNull,
+        reason: 'room announced by a slow first sync must be in the store',
+      );
+      expect(
+        useCase.store.byId('!slow-first:localhost')!.name,
+        'scn-slow-first',
+      );
+      expect(
+        got.any((rooms) => rooms.any((r) => r.id == '!slow-first:localhost')),
+        isTrue,
+        reason: 'room announced by a slow first sync must be emitted to listeners',
+      );
+    },
+  );
+
+  // covers: REQ-MISC-024
+  test(
+    'a room arriving in a delayed second batch during login backlog is still materialized',
+    () async {
+      final oldRoom = BCRoom('!old:localhost', name: 'old', membership: BCMembership.join);
+      final newRoom = BCRoom(
+        '!new-slow:localhost',
+        name: 'scn-new-slow',
+        membership: BCMembership.join,
+        latestEvent: BCEvent(
+          r'$e2',
+          senderId: '@a:localhost',
+          body: 'hi',
+          eventType: 'm.room.message',
+          originServerTs: 2000,
+        ),
+        latestEventTime: 2000,
+      );
+      final backend = _TwoBatchSlowBackend(
+        first: [oldRoom],
+        second: [newRoom],
+        delaySecond: const Duration(milliseconds: 300),
+      );
+      final useCase = SyncUseCase(backend);
+      final got = <List<BCRoom>>[];
+      final sub = useCase.onSync.listen((r) => got.add(r.rooms));
+      useCase.start(fromLogin: true);
+      // poll1 ~1s -> batch1; poll2 ~2s -> delayed 300ms -> batch2.
+      await Future.delayed(const Duration(milliseconds: 2800));
+      useCase.stop();
+      await sub.cancel();
+      expect(useCase.store.byId('!new-slow:localhost'), isNotNull,
+          reason: 'room from delayed second batch during login backlog must be in store');
+      expect(
+        got.any((rooms) => rooms.any((r) => r.id == '!new-slow:localhost')),
+        isTrue,
+        reason: 'room from delayed second batch must be emitted',
+      );
     },
   );
 

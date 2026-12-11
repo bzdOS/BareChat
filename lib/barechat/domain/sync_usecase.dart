@@ -985,6 +985,13 @@ class SyncUseCase {
           await _autoAcceptInvites(result.rooms);
           // Merge incremental updates into the full list.
           store.merge(result.rooms);
+          // A slow first sync may have landed rooms in matrix-sdk's local
+          // store only after the initial (empty) seed read already ran, so
+          // re-read it now to pick up anything the sync announced but did not
+          // publish (e.g. a room that had not materialised yet).
+          if (initialSync) {
+            unawaited(_seedRoomsFromLocalStore());
+          }
           if (!_firstMergeLogged) {
             _firstMergeLogged = true;
             _logRestartSort('merge1', store.rooms);
@@ -1000,6 +1007,7 @@ class SyncUseCase {
         // fresh, and after a failed poll, so the offline state clears.
         final nowMs = DateTime.now().millisecondsSinceEpoch;
         final quiet =
+            !initialSync &&
             result.rooms.isNotEmpty &&
             !store.lastMergeChanged &&
             !recovering &&
