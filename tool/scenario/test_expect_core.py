@@ -27,7 +27,7 @@ def test_pinned_waits():
     assert E.wait("net_offline_settle", "windows", 25) == 25
     assert E.wait("net_reconnect", "windows", 25) == 100
     assert E.wait("net_cut_offline", "windows") == E.wait("net_cut_offline", "windows", 25) == 50
-    assert E.wait("net_offline_settle", "android") == 12
+    assert E.wait("net_offline_settle", "android") == 6
     assert E.wait("net_reconnect", "android") == 90
     assert E.wait("net_phone_after_peer_wait", "android") == 120
     assert E.wait("net_phone_after_peer_wait", "linux") == 60

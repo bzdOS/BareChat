@@ -285,3 +285,50 @@ def test_core_step_names_exist_in_the_windows_and_android_tables():
         if "android" in pn:
             assert pn["android"] in android, step
         assert set(pn) <= {"linux", "windows", "android"}
+
+
+# -- pacing budget guard (autobuild band wall-ms sum) ------------------------------------------
+def test_table_total_ms_reads_named_ms_column_android_layout():
+    # Android/Windows layout: header with ms column, rows may carry extra columns (execs) after it.
+    t = "# mode=release apk_sha256=abc\nstep\tresult\tmethod\tevidence\treason\tms\texecs\n"
+    t += "a\tOK\tm\t-\t-\t100\t-\n"
+    t += "b\tFAIL\tm\t-\t-\t250\texecs input=1 calls=1\n"
+    t += "c\tSKIP\tm\t-\t-\t0\t-\n"
+    path = os.path.join(os.path.dirname(__file__), "_tmp_pacing.tsv")
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(t)
+        assert R.table_total_ms(path) == 350
+        assert R.table_total_line(path) == "total wall_ms=350"
+    finally:
+        try: os.remove(path)
+        except OSError: pass
+
+
+def test_pacing_budget_red_on_over_budget_and_green_under():
+    t = "step\tresult\tmethod\tevidence\treason\tms\nx\tOK\tm\t-\t-\t2361075\n"
+    path = os.path.join(os.path.dirname(__file__), "_tmp_pace2.tsv")
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(t)
+        ok, total, budget = R.pacing_budget(path, 2_100_000)
+        assert (ok, total, budget) == (False, 2361075, 2_100_000)
+        ok2, total2, budget2 = R.pacing_budget(path, 2_400_000)
+        assert ok2 is True and total2 == 2361075
+    finally:
+        try: os.remove(path)
+        except OSError: pass
+
+
+def test_pacing_budget_pinned_fixtures():
+    pin = os.environ.get("BC_PACING_PIN_DIR", "")
+    if not pin:
+        return  # pinned fixture check: set BC_PACING_PIN_DIR to a dir with the two steps.tsv files
+    a = os.path.join(pin, "steps-pinned-173941.tsv")
+    b = os.path.join(pin, "steps-pinned-165958.tsv")
+    if not (os.path.exists(a) and os.path.exists(b)):
+        return
+    ok_a, total_a, _ = R.pacing_budget(a, 2_100_000)
+    ok_b, total_b, _ = R.pacing_budget(b, 2_100_000)
+    assert ok_a is True and total_a == 1_120_025
+    assert ok_b is True and total_b == 695_546

@@ -9,7 +9,7 @@
   "stale_previews": {"windows": ["no messages yet", "пока нет сообщений"]}
  },
  "waits": {
-  "net_offline_settle": {"windows": {"sync_wait": 1}, "android": 12},
+  "net_offline_settle": {"windows": {"sync_wait": 1}, "android": 6},
   "net_cut_offline": {"windows": 50},
   "net_reconnect": {"windows": {"sync_wait": 4}, "android": 90},
   "net_phone_after_peer_wait": {"android": 120, "linux": 60},

@@ -322,19 +322,60 @@ def deps_rows(platform):
 #   (step, result, frame, reason, ms). Rows of 4 columns (old runs) or with a non-numeric 5th cell count 0 ms.
 # input: path of the steps.tsv. output: "total wall_ms=<sum>" (the shared format, no guest-call counts).
 def table_total_line(path):
+    return "total wall_ms=%d" % table_total_ms(path)
+
+
+# purpose: Sum the per-step wall time from a steps.tsv. Understands both layouts the harnesses write:
+#   a header with an `ms` column (Android/Windows: named column, rows may have extra columns after it),
+#   and the legacy Linux layout where wall ms is the 5th column (step, result, frame, reason, ms).
+#   Comment lines (`# ...`) and a header line are skipped; a missing or non-numeric ms counts as 0.
+# input: path of the steps.tsv. output: total milliseconds (int).
+def table_total_ms(path):
     meter = StepMeter()
     with open(path, encoding="utf-8", errors="replace") as f:
+        header = None
         for raw in f:
-            cols = raw.rstrip("\n").split("\t")
-            if len(cols) >= 5 and cols[4].strip().isdigit():
+            line = raw.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            cols = line.split("\t")
+            if header is None and cols and cols[0] == "step":
+                header = cols
+                continue
+            if header is not None and "ms" in header:
+                idx = header.index("ms")
+                cell = cols[idx].strip() if idx < len(cols) else ""
+                if cell.isdigit():
+                    meter.total_ms += int(cell)
+            elif len(cols) >= 5 and cols[4].strip().isdigit():
                 meter.total_ms += int(cols[4])
-    return meter.total_line()
+    return meter.total_ms
+
+
+# purpose: Pacing guard for the autobuild band: the sum of step wall_ms in a steps.tsv must stay under
+#   budget_ms (default 2_100_000 ms = 2100 s, 87% of the 2400 s band). A run that exceeds the budget
+#   leaves the tail of the band unexecuted (the driver is killed by signal at the band limit).
+# input: path of the steps.tsv; budget_ms. output: (ok, total_ms, budget_ms).
+def pacing_budget(path, budget_ms=2_100_000):
+    total = table_total_ms(path)
+    return (total < budget_ms, total, budget_ms)
+
+
+PACING_BUDGET_MS = 2_100_000  # 87% of the 2400 s autobuild band: room before the hard kill
 
 
 def main(argv):
     if len(argv) == 3 and argv[1] == "total":
         print(table_total_line(argv[2]))
         return 0
+    if len(argv) in (3, 4) and argv[1] == "pacing":
+        budget = int(argv[3]) if len(argv) == 4 else PACING_BUDGET_MS
+        ok, total, budget = pacing_budget(argv[2], budget)
+        if ok:
+            print("PACING: OK total_ms=%d budget_ms=%d headroom_ms=%d" % (total, budget, budget - total))
+            return 0
+        print("PACING: FAIL total_ms=%d budget_ms=%d over_ms=%d" % (total, budget, total - budget))
+        return 1
     if len(argv) == 3 and argv[1] == "deps":
         for row in deps_rows(argv[2]):
             print("\t".join(row))
@@ -342,7 +383,7 @@ def main(argv):
     if len(argv) == 3 and argv[1] == "columns":
         print("\t".join(COLUMNS[argv[2]]))
         return 0
-    print("usage: run_core.py deps <windows|android> | columns <platform> | total <steps.tsv>", file=sys.stderr)
+    print("usage: run_core.py deps <windows|android> | columns <platform> | total <steps.tsv> | pacing <steps.tsv> [budget_ms]", file=sys.stderr)
     return 2
 
 
