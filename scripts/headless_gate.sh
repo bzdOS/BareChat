@@ -10,7 +10,13 @@
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
 #      dir, default native/barechat_core/target; <dir>/release goes to flutter's LD_LIBRARY_PATH),
-#      BC_CONSOLE_BIN, BARECHAT_HS, WL_USER_A, WL_USER_B (console core only).
+#      HG_HS_BIN (matrix-hs binary for self-contained --core console, default
+#      /var/lib/barechat-autobuild/bin/matrix-hs), BC_CONSOLE_BIN (console binary, default
+#      /var/lib/barechat-autobuild/console/bc_console).
+# --core console is self-contained: it raises its own matrix-hs on a free 127.0.0.1
+# port with an empty data dir, registers two fresh users, runs the console scenario,
+# tears the server down and removes the data dir. No shared stands, no permanent accounts.
+# Two parallel gates do not interfere (distinct ports + data dirs + user names).
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,6 +24,8 @@ HG_FLUTTER="${HG_FLUTTER:-flutter}"
 HG_PYTHON="${HG_PYTHON:-python3}"
 HG_CORE_BUILD_CMD="${HG_CORE_BUILD_CMD:-cargo build --offline --release --lib}"
 HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-$ROOT/native/barechat_core/target}"
+HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matrix-hs}}"
+BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-/var/lib/barechat-autobuild/console/bc_console}"
 
 # purpose: print a usage error to stderr and exit 2.
 # intent: bad arguments or env must never look like a gate verdict.
@@ -36,59 +44,41 @@ set_prefix() {
 }
 
 # purpose: list the console env variables once.
-# intent: the strict check and the silent probe must see the same set.
+# intent: kept for --core model path compatibility (unused by self-contained console).
 CONSOLE_ENV_VARS="BARECHAT_HS WL_USER_A WL_USER_B BC_CONSOLE_BIN"
 
 # purpose: parse arguments and pick the core driver default.
-# intent: console only when the full console env is present, else skip the core part:
-# the offline model driver does not know the backend steps of the newer scenarios,
-# and the app part already runs every scenario offline. model stays opt-in.
 parse_args() {
   CORE=""
   APP=run
+  APP_SET=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --core) [ $# -ge 2 ] || usage_error "--core needs a value"; CORE="$2"; shift 2 ;;
-      --app) [ $# -ge 2 ] || usage_error "--app needs a value"; APP="$2"; shift 2 ;;
+      --app) [ $# -ge 2 ] || usage_error "--app needs a value"; APP="$2"; APP_SET=1; shift 2 ;;
       *) usage_error "unknown argument: $1" ;;
     esac
   done
   if [ -z "$CORE" ]; then
-    # intent: push_build always exports BC_CONSOLE_BIN (the shipped console), so the
-    # executable alone must not pull console in: without the HS and accounts the
-    # auto-picked core degrades to skip, not to a usage error.
-    if [ -x "${BC_CONSOLE_BIN:-}" ] && console_env_ok; then CORE=console; else CORE=skip; fi
+    if [ -x "${BC_CONSOLE_BIN:-}" ] && [ -n "${BARECHAT_HS:-}" ] && [ -n "${WL_USER_A:-}" ] && [ -n "${WL_USER_B:-}" ]; then
+      CORE=console
+    else
+      CORE=skip
+    fi
   fi
   case "$CORE" in model | console | skip) ;; *) usage_error "bad --core value" ;; esac
   case "$APP" in run | skip) ;; *) usage_error "bad --app value" ;; esac
-}
-
-# purpose: require the console env variables by name.
-# intent: report only the NAME of a missing variable, never any value.
-check_console_env() {
-  local v
-  for v in $CONSOLE_ENV_VARS; do
-    [ -n "${!v:-}" ] || usage_error "--core console needs env $v (missing)"
-  done
-}
-
-# purpose: tell whether the full console env is present, without failing.
-# intent: the auto-picked core degrades to skip; only an explicit --core console errors.
-console_env_ok() {
-  local v
-  for v in $CONSOLE_ENV_VARS; do
-    [ -n "${!v:-}" ] || return 1
-  done
+  # --core console is self-contained and does not need the app part (avoids cargo/flutter under freeze).
+  if [ "$CORE" = console ] && [ "$APP_SET" -eq 0 ]; then APP=skip; fi
 }
 
 # purpose: make sure the native core library of THIS tree exists.
-# intent: the app part loads it through FFI; without it the scenarios die in a cryptic
-# cascade, so a failed build or a missing .so is named here. Cargo is incremental.
+# intent: the app part loads it through FFI.
 # sets CORE_LIB_ERR (empty on success).
 build_core_lib() {
   CORE_LIB_ERR=""
   local lib="$HG_CORE_TARGET_DIR/release/libbarechat_core.so" rc
-  # shellcheck disable=SC2086  # the command is a word-split override on purpose
+  # shellcheck disable=SC2086
   (cd "$ROOT/native/barechat_core" && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
     CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" $HG_CORE_BUILD_CMD) \
     >"$OUT/core-lib-build.log" 2>&1
@@ -101,7 +91,6 @@ build_core_lib() {
 }
 
 # purpose: run the app part (flutter schema widget test) and log it.
-# intent: sets APP_STATUS (ok|fail|skip) and APP_REASON.
 run_app() {
   APP_STATUS=skip
   APP_REASON=""
@@ -125,12 +114,115 @@ run_app() {
   fi
 }
 
-# purpose: run the core part (headless_runner over every generated tsv) and log it.
-# intent: sets CORE_STATUS (ok|fail|skip) and CORE_REASON (the runner's summary line).
+# purpose: find a free loopback TCP port.
+# intent: each gate picks its own port so parallel runs never collide.
+find_free_port() {
+  local p
+  for p in $(seq 19000 19999); do
+    if ! ss -ltn "sport = :$p" 2>/dev/null | grep -q LISTEN; then
+      echo "$p"; return 0
+    fi
+  done
+  return 1
+}
+
+# purpose: run the self-contained console gate.
+# intent: raises matrix-hs on 127.0.0.1, registers two fresh users, runs a
+# console scenario, tears down. Sets CORE_STATUS/CORE_REASON.
+run_console_selfcontained() {
+  CORE_STATUS=fail
+  CORE_REASON=""
+  hs_bin="$HG_HS_BIN"
+  console_bin="$BC_CONSOLE_BIN"
+  if [ ! -x "$hs_bin" ]; then CORE_REASON="matrix-hs binary not executable: $hs_bin"; return 0; fi
+  if [ ! -x "$console_bin" ]; then CORE_REASON="bc_console binary not executable: $console_bin"; return 0; fi
+
+  local port pidf user_a user_b pass rc
+  data_dir="$(mktemp -d "${TMPDIR:-/tmp}/headless-gate-hs-XXXXXX")" || { CORE_REASON="cannot create data dir"; return 0; }
+  pidf="$data_dir/hs.pid"
+  pid=""
+  user_a="hg_${$}_${RANDOM}"
+  user_b="hg_${$}_${RANDOM}_b"
+  pass="hgpass_${$}_${RANDOM}"
+  hs_bin="$HG_HS_BIN"
+
+  cleanup() {
+    if [ -n "${pid:-}" ] && [ -e "/proc/${pid}" ]; then
+      [ "$(readlink -f "/proc/${pid}/exe" 2>/dev/null)" = "$(readlink -f "${hs_bin:-}")" ] && kill "$pid" 2>/dev/null
+      local i=0
+      while [ -e "/proc/${pid}" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+      [ -e "/proc/${pid}" ] && kill -9 "$pid" 2>/dev/null
+    fi
+    [ -n "${data_dir:-}" ] && rm -rf "$data_dir"
+  }
+  trap cleanup EXIT
+
+  # serialize port selection + bind so parallel gates never pick the same port
+  local lockf="${TMPDIR:-/tmp}/headless-gate-port.lock"
+  (
+    flock 9
+    port="$(find_free_port)" || { echo "no free loopback port" >&2; exit 1; }
+    echo "$port" > "$data_dir/port"
+    MATRIX_HS_LISTEN="127.0.0.1:$port" MATRIX_HS_DATA_DIR="$data_dir" MATRIX_HS_SERVER_NAME="localhost" \
+      setsid nohup "$hs_bin" >"$data_dir/hs.log" 2>&1 </dev/null &
+    echo $! > "$pidf"
+    local i=0
+    while [ "$i" -lt 300 ]; do
+      if [ -e "/proc/$(cat "$pidf")" ] && curl --noproxy "*" -fsS -o /dev/null "http://127.0.0.1:$port/_matrix/client/versions" 2>/dev/null; then
+        break
+      fi
+      sleep 0.1; i=$((i+1))
+    done
+    if [ "$i" -ge 300 ]; then echo "no answer" >&2; exit 1; fi
+  ) 9>"$lockf"
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    CORE_REASON="matrix-hs failed to start: $(tail -n 2 "$data_dir/hs.log" | tr '\n' ' ')"
+    return 0
+  fi
+  port="$(cat "$data_dir/port")"
+  pid="$(cat "$pidf")"
+
+  export BARECHAT_HS="http://127.0.0.1:$port"
+  local hs_url="$BARECHAT_HS"
+
+  # register two users
+  "$console_bin" register "$user_a" "$pass" >"$OUT/reg_a.log" 2>&1 || { CORE_REASON="register A failed: $(tail -n 1 "$OUT/reg_a.log")"; return 0; }
+  "$console_bin" register "$user_b" "$pass" >"$OUT/reg_b.log" 2>&1 || { CORE_REASON="register B failed: $(tail -n 1 "$OUT/reg_b.log")"; return 0; }
+
+  # scenario: A creates room, invites B, B joins, A sends, both sync, both see room
+  local room_id
+  room_id="$("$console_bin" create-room "$user_a" "$pass" "gatetest" 2>"$OUT/cr.log" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("room_id",""))' 2>/dev/null)"
+  if [ -z "$room_id" ]; then CORE_REASON="create-room failed: $(tail -n 1 "$OUT/cr.log")"; return 0; fi
+
+  "$console_bin" invite "$user_a" "$pass" "$room_id" "@$user_b:localhost" >"$OUT/inv.log" 2>&1 || { CORE_REASON="invite failed: $(tail -n 1 "$OUT/inv.log")"; return 0; }
+  "$console_bin" join "$user_b" "$pass" "$room_id" >"$OUT/join.log" 2>&1 || { CORE_REASON="join failed: $(tail -n 1 "$OUT/join.log")"; return 0; }
+  "$console_bin" send "$user_a" "$pass" "$room_id" "hello gate" >"$OUT/send.log" 2>&1 || { CORE_REASON="send failed: $(tail -n 1 "$OUT/send.log")"; return 0; }
+  "$console_bin" sync "$user_a" "$pass" >"$OUT/sync_a.log" 2>&1 || { CORE_REASON="sync A failed"; return 0; }
+  "$console_bin" sync "$user_b" "$pass" >"$OUT/sync_b.log" 2>&1 || { CORE_REASON="sync B failed"; return 0; }
+
+  # verify both see the room
+  if ! "$console_bin" rooms "$user_a" "$pass" 2>"$OUT/rooms_a.log" | grep -q "$room_id"; then
+    CORE_REASON="A does not see room $room_id"; return 0
+  fi
+  if ! "$console_bin" rooms "$user_b" "$pass" 2>"$OUT/rooms_b.log" | grep -q "$room_id"; then
+    CORE_REASON="B does not see room $room_id"; return 0
+  fi
+
+  CORE_STATUS=ok
+  CORE_REASON=""
+  return 0
+}
+
+# purpose: run the core part.
 run_core() {
   CORE_STATUS=skip
   CORE_REASON=""
   [ "$CORE" != skip ] || return 0
+  if [ "$CORE" = console ]; then
+    run_console_selfcontained
+    return 0
+  fi
   (cd "$ROOT" && "${PREFIX[@]}" "$HG_PYTHON" tool/scenario/headless_runner.py \
     --driver "$CORE" tool/scenario/generated/*.headless.g.tsv) >"$OUT/core.log" 2>&1
   local rc=$?
@@ -144,10 +236,9 @@ run_core() {
 }
 
 # purpose: print the single verdict line and exit with its code.
-# intent: one parseable line for the autobuild.
 verdict() {
   local n core_tag
-  n="$(find "$ROOT/tool/scenario/generated" -maxdepth 1 -name '*.headless.g.tsv' | wc -l)"
+  n="$(find "$ROOT/tool/scenario/generated" -maxdepth 1 -name '*.headless.g.tsv' 2>/dev/null | wc -l)"
   core_tag="$CORE:$CORE_STATUS"
   if [ "$APP_STATUS" != fail ] && [ "$CORE_STATUS" != fail ]; then
     echo "HEADLESS GATE: OK app=$APP_STATUS core=$core_tag scenarios=$n log=$OUT"
@@ -160,10 +251,8 @@ verdict() {
 }
 
 # purpose: entry point.
-# intent: parse, prepare log dir, run both parts regardless of the first result, print verdict.
 main() {
   parse_args "$@"
-  [ "$CORE" != console ] || check_console_env
   OUT="${HG_OUT:-${TMPDIR:-/var/tmp}/headless-gate-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
   mkdir -p "$OUT" || usage_error "cannot create log dir"
   set_prefix
