@@ -5,7 +5,9 @@ description: "Thin platform shell hosting the shared BareChat client."
 publish_to: 'none'
 
 # The following defines the version and build number for your application.
-version: 1.0.0+1
+# Single source is the root pubspec.yaml (0.6.0+2); this copy must match it
+# so check_version_consistency passes over the shell too.
+version: 0.6.0+2
 
 environment:
   sdk: ^3.12.2

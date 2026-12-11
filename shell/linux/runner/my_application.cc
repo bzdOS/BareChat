@@ -7,6 +7,12 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
+// START_SHELL_LINUX_APPLICATION
+/// purpose: GTK application object for the shell window: creates the window,
+///   hosts the FlView and wires the Flutter engine lifecycle.
+/// intent: The shell only provides the platform window; all client logic is
+///   in the shared barechat package reached through the entrypoint.
+// END_SHELL_LINUX_APPLICATION
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
@@ -45,11 +51,11 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "barechat_shell");
+    gtk_header_bar_set_title(header_bar, "BareChat");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "barechat_shell");
+    gtk_window_set_title(window, "BareChat");
   }
 
   gtk_window_set_default_size(window, 1280, 720);
