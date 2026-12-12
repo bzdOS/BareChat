@@ -2082,8 +2082,23 @@ class Scenario:
             listed = view[2] if len(view) > 2 else True
             state, detail = signin_state(view[0], view[1])
             if state == "gone" and not listed:
-                # no form and no list: an error text (a dialog over the form
-                # hides the form's fields) still fails at once
+                # no form and no list: the post-login "your recovery key" dialog
+                # may cover the chat list (sync succeeded, the screen shows
+                # neither). Dismiss that overlay of this class and re-poll;
+                # any other dialog still fails at once.
+                try:
+                    import uia_reader
+                    nodes = self.uia_nodes("recovery dialog")
+                    btn, _ = uia_reader.node_by_id(nodes, uia_reader.semantics_id("dialog", "recovery-close"))
+                    if btn is None:
+                        btn, _ = uia_reader.node_by_id(nodes, uia_reader.semantics_id("dialog", "close"))
+                    if btn is not None:
+                        self.say("login: recovery-key dialog shown, dismissing with Close")
+                        self.click_uia("recovery dialog close",
+                                       lambda ns: (uia_reader.node_by_id(ns, uia_reader.semantics_id("dialog", "recovery-close")) if uia_reader.node_by_id(ns, uia_reader.semantics_id("dialog", "recovery-close"))[0] is not None else uia_reader.node_by_id(ns, uia_reader.semantics_id("dialog", "close"))))
+                        continue
+                except Exception:
+                    pass
                 shown, said = signin_state(True, view[1])
                 if shown == "error":
                     state, detail = shown, said

@@ -669,6 +669,24 @@ step start_a "login form"
 # ---- 2 sign in ----
 # A typed line may lose its last key; a wrong address shows as "could not reach the server"
 # in the app. That is a failure of the driving, so the whole form is typed again (3 tries).
+# After sign-in the "your recovery key" dialog may cover the chat list (sync already
+# succeeded, the screen just shows neither the form nor the list): dismiss it and wait
+# for the list again. One fix for the whole overlay class: Close by its semantics id,
+# the plain close id as fallback, Escape last.
+recovery_dialog_re() { l10n_re backupYourRecoveryKeyTitle historyBackupCreatedMessage; }
+dismiss_recovery_dialog() {
+  sem_has "$(recovery_dialog_re)"; local rc=$?
+  [ "$rc" = 2 ] && fail login_a "accessibility tree unavailable while checking the recovery-key dialog: $sem_why"
+  [ "$rc" = 0 ] || return 1
+  say "login_a: recovery-key dialog shown, dismissing with Close"
+  shot 02-login-a-recovery login_a
+  # Prefer the dialog's identified Close action; Escape is the fallback.
+  local pid
+  pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --id dialog.recovery-close ${pid:+--pid "$pid"} >/dev/null 2>&1     || timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --id dialog.close ${pid:+--pid "$pid"} >/dev/null 2>&1     || wl_input key Escape
+  sleep 2
+  return 0
+}
 signed=0; lnote="chat list after sign-in"; lt=$SECONDS
 for try in 1 2 3; do
   if [ "$try" -gt 1 ]; then
@@ -687,6 +705,12 @@ for try in 1 2 3; do
         fi
         fail login_a "signed in but still first-sync spinner after $((SECONDS - lt))s (header «Чаты (N)», no list rows; sync wait $((sync_wait * wait_pct / 100))s over)"
       fi
+      if dismiss_recovery_dialog; then
+        if wait_text "02-login-a-after-recovery" login_a "$(list_needle)" 40; then
+          lnote="chat list after sign-in; recovery-key dialog dismissed at retry $try"
+          signed=1; break
+        fi
+      fi
       fail login_a "sign-in left the login form but the chat list is not shown: neither the login form nor the chat list is on screen at retry $try, seen: $(printf '%s' "$text" | tr '\n' ' ' | cut -c1-120)"
     fi
     wl_input key shift+Tab; wl_input key shift+Tab
@@ -696,7 +720,13 @@ for try in 1 2 3; do
   wl_input key Tab; wl_input key ctrl+a; pw_of "$ua" | tr -d '\n' | wl_input type; sleep 0.5
   wl_input key Return
   say "login attempt $try"
-  wait_text 02-login-a login_a "$(list_needle)" 40 && { signed=1; break; }
+  if wait_text 02-login-a login_a "$(list_needle)" 40; then signed=1; break; fi
+  if dismiss_recovery_dialog; then
+    if wait_text "02-login-a-after-recovery" login_a "$(list_needle)" 40; then
+      lnote="chat list after sign-in; recovery-key dialog dismissed"
+      signed=1; break
+    fi
+  fi
 done
 [ "$signed" = 1 ] || fail login_a "chat list shown after sign-in"
 step login_a "$lnote"
