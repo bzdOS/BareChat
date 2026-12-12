@@ -4,8 +4,8 @@
 <!-- @semantic-schema: barechat-requirements-1.0.0 -->
 <!-- @semantic-standard: the sema spec (external, not vendored here) -->
 <!--
-  Requirements for the spaces_rooms area, derived from the FluffyChat
-  issue archive (scripts/fc_issues_complete.md).
+  Requirements for the spaces_rooms area, derived from the upstream
+  FluffyChat issue tracker.
 
   Each requirement is Actor - Action - Goal (sema 5.1) with an
   observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
@@ -296,7 +296,7 @@
        have) and left it `missing` for that reason.
 
        Re-investigated from scratch 2026-09-10 against the ORIGINAL FC issue
-       text (scripts/fc_issues_complete.md), not the prior pass's own summary
+       text (the upstream FluffyChat issue tracker), not the prior pass's own summary
        of itself: FC #267 is actually "inviting multiple users with PL100 TO
        [one's own] story room merges their story into the first user" — a
        single-room, single-session ownership-misattribution defect (an owner

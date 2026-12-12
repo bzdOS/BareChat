@@ -4,8 +4,8 @@
 <!-- @semantic-schema: barechat-requirements-1.0.0 -->
 <!-- @semantic-standard: the sema spec (external, not vendored here) -->
 <!--
-  Requirements for the other area, derived from the FluffyChat
-  issue archive (scripts/fc_issues_complete.md).
+  Requirements for the other area, derived from the upstream
+  FluffyChat issue tracker.
 
   Each requirement is Actor - Action - Goal (sema 5.1) with an
   observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
@@ -196,7 +196,7 @@
   <user_summary>Type comfortably with the keyboard open, with the message box never hidden behind it.</user_summary></message_input_keyboard_handling_req>
   <!-- REQ-MISC-021 split out of REQ-MISC-019 (2026-08-20): "strange chatbox
        selection behavior" (FC #1993) has no repro steps or symptom detail
-       beyond its own one-line title (checked scripts/fc_issues_complete.md),
+       beyond its own one-line title (checked in the upstream FluffyChat issue tracker),
        and could stem from several unrelated Flutter causes (stale
        TextSelection after a rebuild, a Focus/gesture-arena conflict, a
        recreated controller) — genuinely unclear, not a decided won't-fix,

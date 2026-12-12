@@ -224,21 +224,6 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "Google LLC"
 SPDX-License-Identifier = "Apache-2.0"
 
-# Vendored verbatim from flutter_secure_storage_linux's linux/include/ so the
-# REQ-PLAT-007 keyring-corruption harness links against exactly the code the
-# app's own secure-storage plugin uses. BSD-3-Clause requires the copyright
-# notice to be reproduced, and these two files carry no inline header
-# upstream either, so it is reproduced here. json.hpp in the same directory
-# keeps its own MIT header and is deliberately not annotated.
-[[annotations]]
-path = [
-    "scripts/verify-req-plat-007-keyring-corruption/vendor/Secret.hpp",
-    "scripts/verify-req-plat-007-keyring-corruption/vendor/FHashTable.hpp"
-]
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2017 German Saprykin"
-SPDX-License-Identifier = "BSD-3-Clause"
-
 # Vendored cargokit build system (flutter_rust_bridge dependency).
 [[annotations]]
 path = [
@@ -247,15 +232,6 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2024-Present JuBanCo"
 SPDX-License-Identifier = "MIT"
-
-# L10N confidence data.
-[[annotations]]
-path = [
-    "l10n-bo-confidence.tsv"
-]
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
-SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # Temporary developer scripts and scratch files (not part of the release).
 [[annotations]]
@@ -270,7 +246,6 @@ path = [
     "_submit_login.sh",
     "login_retry.sh",
     "devctl-shot.png",
-    "l10n-bo-confidence.tsv",
     "_st.db",
     "_st7.db",
     "_state.db",

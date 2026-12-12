@@ -4,8 +4,8 @@
 <!-- @semantic-schema: barechat-requirements-1.0.0 -->
 <!-- @semantic-standard: the sema spec (external, not vendored here) -->
 <!--
-  Requirements for the emoji_stickers area, derived from the FluffyChat
-  issue archive (scripts/fc_issues_complete.md).
+  Requirements for the emoji_stickers area, derived from the upstream
+  FluffyChat issue tracker.
 
   Each requirement is Actor - Action - Goal (sema 5.1) with an
   observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;

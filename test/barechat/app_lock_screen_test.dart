@@ -30,7 +30,7 @@
 // storage mocking is needed for them either.
 //
 // REQ-PLAT-007 (keyring-corruption fault-injection follow-up): a real
-// container test (scripts/verify-req-plat-007-keyring-corruption/) proved
+// container test (a fault-injection run against the unmodified plugin) proved
 // flutter_secure_storage's Linux backend throws a real PlatformException
 // (e.g. code 'KeyringLocked' when the Secret Service keyring is locked, or
 // 'StorageError' when its stored data is corrupted — both reproduced
@@ -53,7 +53,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// A fake Linux-keyring-backed platform that can be told to throw on demand,
 /// mirroring the real PlatformException codes
-/// scripts/verify-req-plat-007-keyring-corruption/ reproduced against the
+/// a container fault-injection run reproduced against the
 /// real, unmodified flutter_secure_storage_linux plugin code: 'KeyringLocked'
 /// (Secret Service locked/unavailable, e.g. after the keyring daemon is
 /// killed and D-Bus auto-activates a fresh, locked replacement) and

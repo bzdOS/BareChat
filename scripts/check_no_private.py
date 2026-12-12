@@ -45,7 +45,6 @@ import re, subprocess, sys
 SKIP_PREFIXES = (
     'target/', 'build/', '.dart_tool/', 'ios/Pods/', 'android/.gradle/',
     'integration_test/synapse/', 'scripts/authtest/', 'scripts/emojitiming/',
-    'scripts/verify-req-plat-007-keyring-corruption/',
     # Agent definitions under .claude/agents/ are guidance for automated agents
     # working on THIS host, and their value is largely the absolute paths they
     # name -- where the Flutter SDK, the cargo registry and the pub cache

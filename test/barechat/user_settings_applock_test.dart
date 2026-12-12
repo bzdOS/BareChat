@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-PLAT-007 (keyring-corruption fault-injection follow-up): a real
-// container test (scripts/verify-req-plat-007-keyring-corruption/) proved
+// container test (a fault-injection run against the unmodified plugin) proved
 // AppLockUseCase.clearPin() can throw a real PlatformException (e.g. code
 // 'KeyringLocked') when the Secret Service keyring beneath it is locked or
 // corrupted. lib/barechat/ui/user_settings.dart's `_toggleAppLock(false)`
