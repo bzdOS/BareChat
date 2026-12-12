@@ -1,0 +1,108 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+group 'im.barechat.shell.rust_builder'
+version '1.0'
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.9.1'
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    if (project.android.hasProperty("namespace")) {
+        namespace 'im.barechat.shell.rust_builder'
+    }
+
+    compileSdkVersion 36
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    defaultConfig {
+        minSdkVersion 24
+    }
+
+    // The Flutter Gradle plugin adds a "profile" build type to the app module,
+    // and Cargokit's plugin.gradle creates a same-named jniLibs source set on
+    // this library for each app variant; without a matching build type here
+    // configuration fails with "SourceSet 'profile' is not recognized".
+    buildTypes {
+        profile {
+            initWith(debug)
+        }
+    }
+}
+
+// Takes libbarechat_core.so ready from the shared store that
+// scripts/build-core.sh fills, via native/core_prebuilt.cmake, which checks
+// the store against the current Rust sources and fails naming the
+// build-core.sh command when they differ.
+// BARECHAT_CORE_BUILD_FROM_SOURCE=1 restores compiling the crate with
+// Cargokit (vendored at ../../native/cargokit).
+if (System.getenv("BARECHAT_CORE_BUILD_FROM_SOURCE") == "1") {
+    apply from: "../../native/cargokit/gradle/plugin.gradle"
+
+    cargokit {
+        manifestDir = "../../native/barechat_core"
+        libname = "barechat_core"
+    }
+} else {
+    // shell/android is one level deeper than android/, so the repository root
+    // is three parents up, not two.
+    def repoRoot = projectDir.parentFile.parentFile.parentFile
+    def storeEnv = System.getenv("BARECHAT_CORE_STORE")
+    // Same default as scripts/build-core.sh: <repo>/../barechat-core/store.
+    def storeDir = (storeEnv != null && !storeEnv.isEmpty()) ? new File(storeEnv)
+                                                              : new File(repoRoot, "../barechat-core/store")
+    def cmakeEnv = System.getenv("BARECHAT_CMAKE")
+    def cmakeExe = (cmakeEnv != null && !cmakeEnv.isEmpty()) ? cmakeEnv : "cmake"
+    def jniDir = layout.buildDirectory.dir("barechat_core_prebuilt/jniLibs").get().asFile
+    // abi -> rust target (native/cargokit/build_tool/lib/src/target.dart)
+    def abis = [
+        "arm64-v8a"  : "aarch64-linux-android",
+        "armeabi-v7a": "armv7-linux-androideabi",
+        "x86_64"     : "x86_64-linux-android",
+    ]
+    // Only the ABIs being built need a core: Flutter passes them as the
+    // `target-platform` property; no property (plain gradle/IDE) means all.
+    // The mapping lives in abi_select.py, shared with the root runner.
+    def tpArg = project.hasProperty("target-platform") ? project.property("target-platform").toString() : ""
+    def selProc = [System.getenv("BARECHAT_PYTHON") ?: "python3", new File(projectDir, "abi_select.py").absolutePath, tpArg].execute()
+    def selOut = selProc.text
+    if (selProc.waitFor() != 0) {
+        throw new GradleException("abi_select.py failed for target-platform '${tpArg}'")
+    }
+    def wantedAbis = selOut.readLines().collect { it.trim() }.findAll { !it.isEmpty() }
+    def prebuiltTasks = abis.findAll { abi, rustTarget -> wantedAbis.contains(abi) }.collect { abi, rustTarget ->
+        tasks.register("prebuiltBarechatCore_${abi.replace('-', '_')}", Exec) {
+            // No outputs declared on purpose: it must run every build, because
+            // the source id is recomputed each time.
+            commandLine cmakeExe,
+                "-DROOT=${repoRoot.canonicalPath}",
+                "-DSTORE=${storeDir.absolutePath}",
+                "-DTARGET=${rustTarget}",
+                "-DDEST=${new File(jniDir, abi).absolutePath}",
+                "-P", "${repoRoot.canonicalPath}/native/core_prebuilt.cmake"
+        }
+    }
+    android.sourceSets.main.jniLibs.srcDir(jniDir)
+    tasks.matching { it.name == "preBuild" }.configureEach { dependsOn prebuiltTasks }
+}

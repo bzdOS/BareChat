@@ -16,8 +16,14 @@ single test layer.
 
 - `lib/main.dart` — entrypoint, forwards to the shared client.
 - `linux/` — GTK runner (CMake, application id `im.barechat`).
-- `android/`, `ios/`, `macos/`, `windows/` — platform runners added per
-  platform as the shell takes over that platform.
+- `android/` — Gradle runner (application id `im.barechat.shell`, so the
+  shell and the client it hosts can be installed side by side during the
+  migration). It builds the shared Rust core through `android/rust_builder`
+  exactly as the root runner does, and its activity answers the
+  `im.barechat/test_login` channel so a debug launch carrying the
+  `im.barechat.TEST_LOGIN` extra signs in without typing.
+- `ios/`, `macos/`, `windows/` — platform runners added per platform as the
+  shell takes over that platform.
 
 ## Relationship to the top-level platform folders
 
@@ -32,6 +38,10 @@ exist during the transition.
 flutter pub get
 flutter build linux          # debug bundle
 flutter build linux --release
+flutter build apk --debug --target-platform android-x64
 ```
 
-The bundle starts the client and renders its chat list.
+The Linux bundle starts the client and renders its chat list. The Android
+APK needs `android/local.properties` (`sdk.dir`, `flutter.sdk`), and its
+debug build takes `libbarechat_core.so` for the built ABIs from the shared
+core store (`scripts/build-core.sh` fills it).
