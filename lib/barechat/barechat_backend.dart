@@ -180,6 +180,9 @@ class BareChatBackend extends ChangeNotifier {
   /// Whether a sync result has already arrived in this session.
   bool get hasSynced => _sync.hasSynced;
 
+  /// Whether the latest sync poll failed (see [SyncUseCase.pollFailing]).
+  bool get syncFailing => _sync.pollFailing;
+
   /// REQ-MEDIA-067: the per-room incoming-media auto-save.
   MediaAutoSave get mediaAutoSave => _sync.mediaAutoSave;
   Stream<String> get onSyncError => _sync.onSyncError;

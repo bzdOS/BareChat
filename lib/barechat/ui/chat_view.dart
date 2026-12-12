@@ -612,7 +612,9 @@ abstract class BCChatViewState extends State<BCChatView>
   StreamSubscription? _syncErrorSub;
   Timer? _offlineTimer;
   bool _syncOnline = false;
-  // True only after the first successful sync has landed. Gates the offline
+  // True only after the first successful sync has landed (or, for a view
+  // opened later, when the backend already reports one: see
+  // [_seedSyncStateFromBackend]). Gates the offline
   // banner so a transient failure during the initial sync window is not
   // reported as "connection lost" (which would flash "Sending disabled" on a
   // healthy network).
@@ -1911,6 +1913,7 @@ class BCChatViewController extends BCChatViewState
     _textController.addListener(_noteComposerTextForSendBarrier);
     HardwareKeyboard.instance.addHandler(_countTypedKey);
     _backend.cancelRoomNotification(widget.roomId);
+    _seedSyncStateFromBackend();
     _syncStatusSub = _backend.onSync.listen((_) => _markSyncOnline());
     _syncErrorSub = _backend.onSyncError.listen((err) {
       // Ignore sync errors until the first successful sync has landed: a
@@ -2397,14 +2400,38 @@ class BCChatViewController extends BCChatViewState
     });
   }
 
-  void _markSyncOnline() {
-    _resumeGraceTimer?.cancel();
-    _resyncPending = false;
-    _offlineTimer?.cancel();
+  /// purpose: Starts the offline gate from what the backend already knows.
+  ///   [onSync] and [onSyncError] are broadcast streams, so a view opened
+  ///   after the first sync never receives that emission, and the core
+  ///   does not publish a round that changed nothing for up to 25 s
+  ///   (REQ-CHAT-089 echo pacing). Waiting for an emission left
+  ///   [_initialSyncDone] false for that long, and the error gate in
+  ///   initState then dropped the first sync errors of a real connection
+  ///   loss, so the offline line never came.
+  /// input: none (reads [BareChatBackend.hasSynced] and [BareChatBackend.syncFailing]).
+  /// output: none.
+  /// sideEffects: sets [_initialSyncDone] and [_syncOnline] without setState
+  ///   (called from initState); arms the 45 s offline timer when online.
+  void _seedSyncStateFromBackend() {
+    if (!_backend.hasSynced) return;
     _initialSyncDone = true;
+    if (_backend.syncFailing) return;
+    _syncOnline = true;
+    _armOfflineTimer();
+  }
+
+  void _armOfflineTimer() {
+    _offlineTimer?.cancel();
     _offlineTimer = Timer(const Duration(seconds: 45), () {
       if (mounted && _syncOnline) setState(() => _syncOnline = false);
     });
+  }
+
+  void _markSyncOnline() {
+    _resumeGraceTimer?.cancel();
+    _resyncPending = false;
+    _initialSyncDone = true;
+    _armOfflineTimer();
     if (mounted && !_syncOnline) setState(() => _syncOnline = true);
     // A fresh sync means the previous error is stale; drop it from the tooltip.
     if (_lastSyncError != null) setState(() => _lastSyncError = null);

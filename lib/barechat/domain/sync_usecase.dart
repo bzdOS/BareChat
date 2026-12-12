@@ -291,6 +291,14 @@ class SyncUseCase {
   /// sync agree with the room list.
   bool get hasSynced => _backend is SyncStateSource ? _coreSynced : _hasSynced;
 
+  /// True while the latest poll threw: the sync is failing right now (no
+  /// poll has answered since the last error). A screen opened after the
+  /// first sync reads this together with [hasSynced] to start as offline or
+  /// online without waiting for an emission it missed, because [onSync] and
+  /// [onSyncError] are broadcast streams and a late listener never sees what
+  /// went out before it subscribed.
+  bool get pollFailing => _consecutiveErrors > 0;
+
   /// REQ-PLAT-034 regression coverage: exposes the callback
   /// [initNotifications] would hand to `.initialize()`, without needing to
   /// actually drive the platform channel (impossible in the unit-test
