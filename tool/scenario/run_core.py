@@ -8,7 +8,8 @@
 #   tool/windows, Linux tool/linux): ONE step-table entry format (needs, dirty, ...), ONE
 #   skip-on-failed-dependency rule, ONE reset hook between independent steps, ONE steps.tsv writer
 #   (the columns of each platform are data in COLUMNS), ONE summary line. The platforms keep their
-#   dependency tables as data and thin drivers that call this module.
+#   dependency tables as data and thin drivers that call this module. Also the one pacing budget
+#   (steps.tsv wall-ms sum) and the one settle-tail rule of a screen wait that reached its goal.
 # input: a list of (name, fn) steps, a plan name -> entry, the callbacks call/skip/reset/recover.
 # output: Outcome (status per step, steps done, failures); tsv text; the SCENARIO line.
 # sideEffects: write_table writes one file; the CLI prints.
@@ -362,6 +363,27 @@ def pacing_budget(path, budget_ms=2_100_000):
 
 
 PACING_BUDGET_MS = 2_100_000  # 87% of the 2400 s autobuild band: room before the hard kill
+
+
+# -- the settle tail of a screen wait --------------------------------------------------------------
+# START_SETTLE_TAIL
+# purpose: Whether a screen wait that reached its goal keeps polling for a late dialog. The tail
+#   exists only for a dialog that appears AFTER the goal (a push-unavailable dialog, a permission
+#   prompt): once the goal screen was read twice with no dialog due, a further late dialog is not
+#   what the verdict reads, so the wait stops instead of burning the rest of a fixed tail on every
+#   cold start. A dialog seen at any poll keeps the tail to its end.
+# input: clean_polls: reads after the goal with no dialog on screen; dialog_due: a dialog was seen
+#   at any poll so far; now, tail_end: epoch seconds; clean_needed: clean reads that cut the tail.
+# output: True while the caller should keep polling (now < tail_end and the tail was not cut),
+#   False when the tail is over, cut, or was never set (tail_end None/0).
+# sideEffects: none.
+def settle_tail(clean_polls, dialog_due, now, tail_end, clean_needed=2):
+    if not tail_end or now >= tail_end:
+        return False
+    if dialog_due:
+        return True
+    return clean_polls < clean_needed
+# END_SETTLE_TAIL
 
 
 def main(argv):

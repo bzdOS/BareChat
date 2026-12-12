@@ -332,3 +332,30 @@ def test_pacing_budget_pinned_fixtures():
     ok_b, total_b, _ = R.pacing_budget(b, 2_100_000)
     assert ok_a is True and total_a == 1_120_025
     assert ok_b is True and total_b == 695_546
+
+
+# -- settle tail of a screen wait ------------------------------------------------------------------
+def test_settle_tail_cut_after_two_clean_polls():
+    # The goal was reached at t=100 and the tail runs to 110: two dialog-free reads stop it early
+    # instead of burning the whole tail, which is the fixed cost the cold start paid every run.
+    assert R.settle_tail(0, False, 100, 110) is True
+    assert R.settle_tail(1, False, 102, 110) is True
+    assert R.settle_tail(2, False, 104, 110) is False
+    # Falsification: with the same clock the uncut rule (clean_needed above the polls seen) keeps
+    # polling, so the assertion above really reads the counter and not the clock.
+    assert R.settle_tail(2, False, 104, 110, clean_needed=3) is True
+
+
+def test_settle_tail_kept_while_a_dialog_is_due():
+    # A push-unavailable dialog or a permission prompt seen at any poll keeps the tail to its end:
+    # it is exactly the late dialog the tail exists for, so a clean count must not cut it.
+    assert R.settle_tail(5, True, 104, 110) is True
+    # Falsification: the same counters without the dialog flag are cut, so the flag is what keeps it.
+    assert R.settle_tail(5, False, 104, 110) is False
+
+
+def test_settle_tail_over_or_never_set():
+    assert R.settle_tail(0, False, 110, 110) is False  # the tail's own end
+    assert R.settle_tail(0, False, 111, 110) is False  # past it
+    assert R.settle_tail(0, False, 100, None) is False  # no tail: the goal wait is over
+    assert R.settle_tail(0, False, 100, 0) is False
