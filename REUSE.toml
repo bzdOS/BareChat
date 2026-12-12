@@ -317,7 +317,6 @@ path = [
     "tool/login_bob_store.dart",
     "tool/login_for_bob.dart",
     "tool/login_fresh.dart",
-    "tool/release/history-clean-dryrun.sh",
     "tool/scenarios/outbox_crash_once.sh",
     "tool/showcase/showcase.json",
     "tool/sw_audit.ps1",
