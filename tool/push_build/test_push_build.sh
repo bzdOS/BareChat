@@ -399,6 +399,12 @@ EOF2
 }
 lintstub "$PT/tool/check_selectors.py" SEL
 lintstub "$PT/scripts/check_ui_logic.py" UIL
+lintstub "$PT/scripts/check_route_reachability.py" RR
+out="$(phase 2>&1)"; rc=$?
+chk "lints: route-reach OK line" "$(printf '%s\n' "$out" | grep -c '^STAGE route-reach OK: RR last line rc=0$')" 1
+out="$(phase RR_RC=1 2>&1)"; rc=$?
+chk "lints: route-reach rc 1 is red" "$rc" 89
+chk "lints: route-reach FAIL line names the check" "$(printf '%s\n' "$out" | grep -c '^STAGE route-reach FAIL: RR last line rc=1$')" 1
 out="$(phase 2>&1)"; rc=$?
 chk "lints: selectors OK line" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-selectors OK: SEL last line rc=0$')" 1
 chk "lints: ui-logic OK line" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic OK: UIL last line rc=0$')" 1
@@ -410,7 +416,7 @@ out="$(phase UIL_RC=2 2>&1)"; rc=$?
 chk "lints: ui-logic rc 2 is red" "$rc" 89
 chk "lints: ui-logic rc 2 is FAIL not SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic FAIL: UIL last line rc=2$')" 1
 chk "lints: ui-logic rc 2 is not a skip" "$(printf '%s\n' "$out" | grep -c 'lint-ui-logic SKIP')" 0
-rm -f "$PT/tool/check_selectors.py" "$PT/scripts/check_ui_logic.py"
+rm -f "$PT/tool/check_selectors.py" "$PT/scripts/check_ui_logic.py" "$PT/scripts/check_route_reachability.py"
 out="$(phase 2>&1)"; rc=$?
 chk "lints: absent selectors is SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-selectors SKIP')" 1
 chk "lints: absent ui-logic is SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic SKIP')" 1

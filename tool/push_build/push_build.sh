@@ -952,7 +952,9 @@ step_delays() { # dir
 #   finding or a logic-in-UI lint finding fails the build.
 # intent: A hand edit or a stale generated file stops a build before the heavy
 #   steps instead of surfacing later; the selectors lint (lint-selectors) and the
-#   logic-in-UI lint (lint-ui-logic) stand in this early gate.
+#   logic-in-UI lint (lint-ui-logic) stand in this early gate, and so does the route reachability
+#   check (route-reach: a declared screen nothing navigates to, or a navigation to an undeclared
+#   route); it ran only in scripts/ci.sh, which no build runs, and stayed red unseen.
 # context: Runs inside phase_build after prepare_tree, in the build tree. A tree
 #   without a checker (a branch older than the schema commits) is skipped, not
 #   failed; a checker's own last line is the summary. Any non-zero rc is FAIL (rc 89,
@@ -962,7 +964,8 @@ step_delays() { # dir
 schema_checks() {
   local entry stage script line rc
   for entry in schema-gen:scripts/check_schema_gen.py schema-xsd:scripts/check_schema_xsd.py \
-               lint-selectors:tool/check_selectors.py lint-ui-logic:scripts/check_ui_logic.py; do
+               lint-selectors:tool/check_selectors.py lint-ui-logic:scripts/check_ui_logic.py \
+               route-reach:scripts/check_route_reachability.py; do
     stage="${entry%%:*}"; script="${entry#*:}"
     if [ ! -f "$script" ]; then echo "STAGE $stage SKIP: $script is not in this tree"; continue; fi
     line="$(python3 "$script" 2>&1)"; rc=$?
@@ -1588,7 +1591,9 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   (exact paths, only C:\bc-* and Temp\bc-guest\input*, plus old per-source-id cores under
 #   C:\bc-store\core\<target> (newest 3 per target stay); bc-gb/bc-store and the other permanent dirs
 #   kept), also when the app build is reused (only the build itself is skipped); a prune failure is
-#   named in the line (prune=FAIL; exit 2 = only sharing violations, prune=SKIPPED); then
+#   named in the line (prune=FAIL; exit 2 = only sharing violations, prune=SKIPPED) and a FAIL
+#   makes the line FAIL step=prune once build and scenario passed (the guest's leftovers then pile
+#   up run after run: 3.8 k files in its tmp by 12.12 while every line said OK); then
 #   tool/windows/guest_release.py builds, packages and verifies the zip. After an OK build the guest
 #   scenario (tool/windows/stand_scenario.py, seam PB_WIN_SCENARIO_CMD) runs; its SCENARIO line goes into
 #   the line (scenario=OK steps=N/M; FAIL names its step; no SCENARIO line = step=scenario-noline). A failure never changes the Android
@@ -1674,6 +1679,9 @@ windows_step() { # sha branch dir task
       "SCENARIO: FAIL"*) step="$(printf '%s' "$sline" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; step="$(clean_step "$step")"; step="${step:-scenario}"; scn=FAIL; reason="$(printf '%s' "$sline" | tr -d '\t' | cutc 160)" ;;
       *) step=scenario-noline; scn=FAIL; reason="no SCENARIO line (rc=$rc)" ;;
     esac
+  fi
+  if [ -z "$step" ] && [ "$prune" = FAIL ]; then
+    step=prune; reason="$(grep -E '^FAIL' "$wd/retention.log" | tail -1 | tr -d '\n\t' | cutc 160)"; reason="${reason:-prune failed, see retention.log}"
   fi
   [ -z "$step" ] || v=FAIL
   # START_STAND_PROBE_WINDOWS

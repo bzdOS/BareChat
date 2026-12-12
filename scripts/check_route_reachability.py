@@ -134,6 +134,17 @@ NAV_RE = re.compile(
 )
 
 
+# Room links are built by one helper, lib/barechat/ui/room_location.dart:
+# roomLocation(id) is `/bc/rooms/<id>` and roomLocation(id, suffix: '/settings')
+# appends the suffix. Its doc says every in-app navigation to a room goes through
+# it, and nothing else uses it, so each call is a navigation to that path; the
+# literal-only NAV_RE cannot see through it (12.12: all five room routes read as
+# unreachable on correct code). The call may span lines and nest one call level.
+ROOM_LOCATION_RE = re.compile(r"\broomLocation\(((?:[^()]|\([^()]*\))*)\)", re.S)
+ROOM_SUFFIX_RE = re.compile(r"suffix:\s*'([^']*)'")
+ROOM_LOCATION_FILE = os.path.join('lib', 'barechat', 'ui', 'room_location.dart')
+
+
 def dart_sources() -> list:
     out = []
     for dirpath, _, filenames in os.walk(LIB):
@@ -153,6 +164,13 @@ def nav_targets() -> dict:
         # Track line numbers by counting newlines up to each match start.
         for m in NAV_RE.finditer(text):
             target = m.group(1).split('?', 1)[0]  # strip an inline query string
+            lineno = text.count('\n', 0, m.start()) + 1
+            out.setdefault(target, []).append(f'{rel}:{lineno}')
+        if rel == ROOM_LOCATION_FILE:
+            continue  # the helper's own definition is not a navigation
+        for m in ROOM_LOCATION_RE.finditer(text):
+            sm = ROOM_SUFFIX_RE.search(m.group(1))
+            target = ('/bc/rooms/$roomId' + (sm.group(1) if sm else '')).split('?', 1)[0]
             lineno = text.count('\n', 0, m.start()) + 1
             out.setdefault(target, []).append(f'{rel}:{lineno}')
     return out

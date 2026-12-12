@@ -7,7 +7,7 @@
 # intent: Covers: off by default; one master sha gives the Android verdict and a Windows line; the
 #   prune runs after the ping and before the build; a silent guest gives a FAIL line step=guest with
 #   a reason and no prune, no build, no reboot; a failed build names its step and reason; a failed
-#   prune is named (prune=FAIL) and the build still runs; the Android verdict stays OK in every
+#   prune is named (prune=FAIL), the build still runs and the line is FAIL step=prune; the Android verdict stays OK in every
 #   case; a red Android pipeline does not stop the Windows line; the script text has no reboot,
 #   reset, destroy or shutdown of the guest.
 # context: Usage: tool/push_build/test_push_build_windows.sh [script]   (defaults to the
@@ -144,7 +144,7 @@ chk "build fail: scenario not run" "$(winlog)" "ping retention build "
 reset; : > "$T/prune_fail"; M5="$(newm)"
 bash "$SCRIPT"
 chk "prune fail: build still ran" "$(winlog)" "ping retention build scenario "
-chk "prune fail: named in the line" "$(wline)" "WINDOWS OK step=- prune=FAIL"
+chk "prune fail: the line is FAIL step=prune" "$(wline)" "WINDOWS FAIL step=prune prune=FAIL"
 
 # Android red does not stop Windows
 reset; echo 1 > "$T/android_rc"; M6="$(newm)"
