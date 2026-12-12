@@ -145,6 +145,61 @@ class Prep(unittest.TestCase):
         self.assertNotIn(PW, r.stdout + r.stderr)
 
 
+class PruneCli(Prep):
+    # the CLI `prune` also ensures the key backup of the same accounts (12.12): no blocking recovery-key dialog at login
+
+    def _run(self, calls):
+        def run(cmd, **kw):
+            calls.append(cmd[1])
+            return R(0, '{"ok":true,"deleted":1,"listed":2,"joined":1,"invited":0,"left":1,"failed":0}\n')
+        return run
+
+    def test_prune_then_ensure_backup_for_every_account(self):
+        calls = []
+        lines = stand_prep.prune_cli_lines(["u1", "u2"], self.env, self._run(calls))
+        self.assertEqual(calls.count("ensure-backup"), 2)
+        self.assertLess(max(i for i, c in enumerate(calls) if c == "prune-rooms"), calls.index("ensure-backup"))
+        self.assertIn("ensure-backup account1: ok", lines)
+        self.assertIn("ensure-backup account2: ok", lines)
+        self.assertTrue(any(l.startswith("peer prune account1") for l in lines))
+        self.assertNotIn(PW, " ".join(lines))
+
+    def test_switch_off_keeps_the_old_prune_only(self):
+        calls = []
+        stand_prep.prune_cli_lines(["u1"], dict(self.env, STAND_ENSURE_BACKUP="0"), self._run(calls))
+        self.assertNotIn("ensure-backup", calls)
+        self.assertIn("prune-devices", calls)
+
+    def test_failed_backup_is_a_note_and_never_stops_the_prune(self):
+        def run(cmd, **kw):
+            if cmd[1] == "ensure-backup":
+                return R(3, '{"ok":false,"error":"no"}\n')
+            return R(0, '{"ok":true,"deleted":1,"listed":2}\n')
+        lines = stand_prep.prune_cli_lines(["u1"], self.env, run)
+        self.assertIn("ensure-backup account1: failed rc=3 no", lines)
+        self.assertTrue(any(l.startswith("peer prune account1") for l in lines))
+
+    def test_no_console_means_one_skip_note_and_no_backup_try(self):
+        lines = stand_prep.prune_cli_lines(["u1"], {"STAND_ACCOUNTS_FILE": self.acc}, self._run([]))
+        self.assertEqual(len(lines), 1)
+        self.assertIn("skipped", lines[0])
+
+    def test_raise_inside_ensure_never_propagates(self):
+        def run(cmd, **kw):
+            if cmd[1] == "ensure-backup":
+                raise RuntimeError("boom")
+            return R(0, '{"ok":true,"deleted":1,"listed":2}\n')
+        lines = stand_prep.prune_cli_lines(["u1"], self.env, run)
+        self.assertTrue(any(l.startswith("peer prune account1") for l in lines))
+
+    def test_cli_runs_the_backup_too_and_exits_zero(self):
+        env = dict(os.environ, **self.env)
+        r = subprocess.run([sys.executable, stand_prep.__file__, "prune", "u1"], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("ensure-backup account1: ok", r.stdout)
+        self.assertNotIn(PW, r.stdout + r.stderr)
+
+
 class EnsureBackup(Prep):
     def _run(self, rc=0, out='{"ok":true,"state":"created","key_written":true}\n', err="", leak=False):
         self.seen, self.keyfiles = [], []

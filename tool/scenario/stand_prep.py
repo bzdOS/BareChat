@@ -19,6 +19,10 @@
 #   back to the defaults).
 # also: `stand_prep.py ensure-backup <user>...`: bc_console ensure-backup per account (so the app's first login finds a backup and
 #   shows no blocking recovery-key dialog); line `ensure-backup <label>: ok|failed rc=.. <reason>`; exit 1 if any failed.
+# also: the CLI `prune` ends with the same ensure-backup for the same accounts (12.12): a fresh account without a key backup
+#   makes the app's first login show the blocking recovery-key dialog, which covers the chat list and reddens the login
+#   step of the Linux lane. One shared place instead of a dismiss in every platform scenario; STAND_ENSURE_BACKUP=0 turns
+#   it off. A failed ensure-backup is a note in the output, never a verdict (the prune exit code stays 0).
 # output: per account `peer prune <label>: deleted N of M listed|<reason>` (devices), then
 #   `peer prune-rooms <label>: left N of M joined, K invites, F failed|<reason>` (rooms the account or its peers created,
 #   bc_console prune-rooms --peer <the run's other accounts>). Exit code is always 0: a failed
@@ -381,6 +385,24 @@ def ensure_backup_accounts(users, labels=None, environ=None, run=subprocess.run)
     return good, lines
 
 
+# purpose: The lines of the CLI `prune`: the prune notes, then (unless STAND_ENSURE_BACKUP=0 or there is no console) the
+#   ensure-backup notes for the same accounts, so the app's first login finds a backup and shows no blocking dialog.
+# input: users: full user names; environ: variables (default os.environ); run: subprocess.run stand-in.
+# output: list of note lines; never raises, never contains a password.
+# sideEffects: bc_console calls through prune_accounts and ensure_backup_accounts.
+def prune_cli_lines(users, environ=None, run=subprocess.run):
+    environ = os.environ if environ is None else environ
+    # the log of a published run names no login: the CLI labels by position
+    labels = ["account%d" % (i + 1) for i in range(len(users))]
+    lines = prune_accounts(users, labels, environ, run)
+    if environ.get("STAND_ENSURE_BACKUP", "1") != "0" and console_binary(environ):
+        try:
+            lines += ensure_backup_accounts(users, labels, environ, run)[1]
+        except Exception as ex:  # noqa: BLE001
+            lines.append("ensure-backup: failed rc=- %s" % type(ex).__name__)
+    return lines
+
+
 def main(argv):
     if len(argv) >= 3 and argv[1] == "ensure-backup":
         users = argv[2:]
@@ -391,9 +413,7 @@ def main(argv):
     if len(argv) < 3 or argv[1] != "prune":
         print("usage: stand_prep.py prune|ensure-backup <user>...")
         return 0
-    users = argv[2:]
-    # the log of a published run names no login: the CLI labels by position
-    for line in prune_accounts(users, ["account%d" % (i + 1) for i in range(len(users))]):
+    for line in prune_cli_lines(argv[2:]):
         print(line)
     return 0
 
