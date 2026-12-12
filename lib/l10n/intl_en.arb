@@ -4766,6 +4766,7 @@
     "startupResetFailed": "Could not reset local data: {error}",
     "@startupResetFailed": {"placeholders": {"error": {"type": "String"}}},
     "historyBackupCreatedMessage": "Save this key: without it your earlier messages will not open on a new device.",
+    "historyBackupCreatedNotice": "A key backup was created. Save your recovery key: without it your earlier messages will not open on a new device.",
     "historyBackupNeedsKeyMessage": "This device can't read earlier encrypted messages yet",
     "historyBackupResetButton": "Lost your recovery key? Reset the key backup",
     "historyBackupResetTitle": "Reset the key backup?",

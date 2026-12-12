@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_HISTORY_BACKUP_PROMPT
-// purpose: Post-login history-backup prompts — ensure a backup after sign-in, show a freshly created recovery key once (Close identified as dialog.recovery-close), offer the restore screen when this device lacks the key, and the lost-key reset path.
+// purpose: Post-login history-backup prompts — ensure a backup after sign-in, tell with a non-blocking notice that a backup was created (its action opens the backup page, which shows the recovery key; no dialog covers the chat list after login), offer the restore screen when this device lacks the key, and the lost-key reset path whose new key is shown once in a dialog (Close identified as dialog.recovery-close).
 // END_HISTORY_BACKUP_PROMPT
 
 import 'dart:async';
@@ -19,11 +19,12 @@ import 'package:go_router/go_router.dart';
 const String historyBackupRecoverRoute = '/bc/settings/backup';
 
 /// purpose: after a sign-in, makes sure the account has a history backup so a
-/// later device can read earlier encrypted history. A freshly created recovery
-/// key is shown once; when a backup exists but this device lacks its secrets
-/// a non-blocking snack bar offers the existing recover-backup screen, without
-/// leaving the chat list. Never throws, never
-/// logs the key. [context] must outlive the login screen (use the root
+/// later device can read earlier encrypted history. When a backup was just
+/// created a non-blocking snack bar says so and its action opens the backup
+/// page, where the recovery key is shown (no modal dialog over the chat list);
+/// when a backup exists but this device lacks its secrets a snack bar offers
+/// the existing recover-backup screen. Neither leaves the chat list. The key
+/// is never read here, put in the notice or logged. Never throws. [context] must outlive the login screen (use the root
 /// navigator's context); [backend] is any backend, only one that is
 /// [HistoryBackupCapable] takes part.
 Future<void> runHistoryBackupAfterLogin(
@@ -40,17 +41,8 @@ Future<void> runHistoryBackupAfterLogin(
       await WidgetsBinding.instance.endOfFrame;
     }
     if (state == 'created') {
-      final key = result['recovery_key']?.toString() ?? '';
-      if (key.isEmpty || !context.mounted) return;
-      final l10n = L10n.of(context);
-      await showRevealableSecretDialog(
-        context,
-        title: l10n.backupYourRecoveryKeyTitle,
-        secret: key,
-        warning: l10n.historyBackupCreatedMessage,
-        copiedMessage: l10n.backupRecoveryKeyCopied,
-        closeId: DialogIds.recoveryClose,
-      );
+      if (!context.mounted) return;
+      _showCreatedNotice(context);
     } else if (state == 'needs_recovery_key') {
       if (!context.mounted) return;
       _offerRestore(context);
@@ -61,6 +53,30 @@ Future<void> runHistoryBackupAfterLogin(
     // The error text could in principle echo secrets: log only the type.
     debugPrint('history-backup: failed (${e.runtimeType})');
   }
+}
+
+/// Shows the "backup created, save the recovery key" notice for 30 seconds
+/// with an action that opens the backup page (which can show the key). The
+/// key is not part of the notice. Does nothing when there is no messenger.
+void _showCreatedNotice(BuildContext context) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) {
+    debugPrint('history-backup: no ScaffoldMessenger for the created notice');
+    return;
+  }
+  final l10n = L10n.of(context);
+  final router = GoRouter.of(context);
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(l10n.historyBackupCreatedNotice),
+      duration: const Duration(seconds: 30),
+      persist: false,
+      action: SnackBarAction(
+        label: l10n.backupShowKeyButton,
+        onPressed: () => unawaited(router.push(historyBackupRecoverRoute)),
+      ),
+    ),
+  );
 }
 
 /// Shows the "this device cannot read earlier messages" hint with a Restore
@@ -113,12 +129,19 @@ Future<bool> runLostKeyReset(BuildContext context, Object backend) async {
         ? (result['recovery_key']?.toString() ?? '')
         : '';
     if (key.isEmpty) {
-      debugPrint('history-backup: reset state ${result['state']} '
-          'kind ${result['error_kind']}');
-      messenger?.showSnackBar(SnackBar(
-        content: Text(l10n.historyBackupResetFailed(
-            result['error_kind']?.toString() ?? 'unknown')),
-      ));
+      debugPrint(
+        'history-backup: reset state ${result['state']} '
+        'kind ${result['error_kind']}',
+      );
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.historyBackupResetFailed(
+              result['error_kind']?.toString() ?? 'unknown',
+            ),
+          ),
+        ),
+      );
       return false;
     }
     if (!context.mounted) return false;
@@ -134,9 +157,11 @@ Future<bool> runLostKeyReset(BuildContext context, Object backend) async {
   } catch (e) {
     // The error text could in principle echo secrets: log only the type.
     debugPrint('history-backup: reset failed (${e.runtimeType})');
-    messenger?.showSnackBar(SnackBar(
-      content: Text(l10n.historyBackupResetFailed(e.runtimeType.toString())),
-    ));
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(l10n.historyBackupResetFailed(e.runtimeType.toString())),
+      ),
+    );
     return false;
   }
 }

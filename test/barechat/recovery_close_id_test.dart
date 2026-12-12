@@ -3,8 +3,11 @@
 //
 // The recovery-key dialog's Close action carries the schema Semantics
 // identifier `dialog.recovery-close` (the Android scenario closes the dialog
-// by id, never by the localised label), while the shared revealable-secret
+// by id, never by the localised label; it is now reached only through the
+// user-initiated lost-key reset), while the shared revealable-secret
 // dialog keeps `dialog.close` for its other user, the access-token dialog.
+// After sign-in a freshly created backup shows no dialog at all: a snack bar
+// notice (30 s) whose action opens the backup page; the key is never in it.
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show DialogIds;
 import 'package:barechat/barechat/ui/history_backup_prompt.dart';
@@ -13,6 +16,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'support/semantics.dart';
 
@@ -20,12 +24,16 @@ const _key = 'EsTc 1234 abcd 5678 EFGH';
 
 class _Backup implements HistoryBackupCapable {
   @override
-  Future<Map<String, dynamic>> ensureHistoryBackup() async =>
-      {'state': 'created', 'recovery_key': _key};
+  Future<Map<String, dynamic>> ensureHistoryBackup() async => {
+    'state': 'created',
+    'recovery_key': _key,
+  };
 
   @override
-  Future<Map<String, dynamic>> resetHistoryBackup() =>
-      throw UnimplementedError('not used here');
+  Future<Map<String, dynamic>> resetHistoryBackup() async => {
+    'state': 'created',
+    'recovery_key': _key,
+  };
 }
 
 void main() {
@@ -71,14 +79,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the recovery-key dialog Close is dialog.recovery-close', (
+  testWidgets('the lost-key reset dialog Close is dialog.recovery-close', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
     await pumpWithOpenButton(
       tester,
-      (context) => runHistoryBackupAfterLogin(context, _Backup()),
+      (context) => runLostKeyReset(context, _Backup()),
     );
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Your recovery key'), findsOneWidget);
     final nodes = nodesWithId(tester, DialogIds.recoveryClose);
@@ -115,4 +125,74 @@ void main() {
     expect(nodesWithId(tester, DialogIds.recoveryClose), isEmpty);
     handle.dispose();
   });
+
+  testWidgets(
+    'after login a created backup shows a notice, no dialog, no key',
+    (tester) async {
+      final pushed = <String>[];
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+              body: Column(
+                children: [
+                  const Text('chat list'),
+                  ElevatedButton(
+                    onPressed: () =>
+                        runHistoryBackupAfterLogin(context, _Backup()),
+                    child: const Text('login'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: historyBackupRecoverRoute,
+            builder: (context, state) {
+              pushed.add(state.uri.path);
+              return const Scaffold(body: Text('backup page'));
+            },
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('login'));
+      await tester.pumpAndSettle();
+
+      // No dialog, no route pushed, the chat list is still in front.
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Your recovery key'), findsNothing);
+      expect(pushed, isEmpty);
+      expect(find.text('chat list'), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.textContaining('Save your recovery key'), findsOneWidget);
+      final bar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(bar.duration, const Duration(seconds: 30));
+      expect(bar.persist, isFalse);
+      // The key text is nowhere in the tree.
+      expect(find.textContaining('EsTc'), findsNothing);
+      expect(find.textContaining('abcd 5678'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Text && (w.data ?? '').contains(_key),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('Show recovery key'));
+      await tester.pumpAndSettle();
+      expect(pushed, ['/bc/settings/backup']);
+      expect(find.text('backup page'), findsOneWidget);
+      expect(find.textContaining('EsTc'), findsNothing);
+    },
+  );
 }
