@@ -2688,9 +2688,8 @@ NARROW_BOXES = {"name": (529, 259, 750, 307), "topic": (529, 315, 750, 363),
 
 
 # The dialog with the Encrypt switch is about 735 px wide on a 1280 frame and
-# its fields about 690 px; testdata/group_dialog_wide.png is the real frame of
-# a red run (the dialog open, nothing typed), the two no_dialog frames are the
-# chat list and its menu of the same run.
+# its fields about 690 px (measured on the frame of a red run: the dialog open,
+# nothing typed).
 def _group_uia(tmp_path, monkeypatch, create=True, dialog=True):
     """A with a New Group dialog in a FakeUia tree: name and invite Edit
     nodes named by the app's labels, a Create button."""
