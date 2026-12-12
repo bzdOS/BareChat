@@ -71,6 +71,12 @@ step "2e/30" "vendored hub-rooms copy is byte-identical to the pinned upstream s
 python3 scripts/test_check_vendor_hub_rooms.py
 python3 scripts/check_vendor_hub_rooms.py
 
+# The vendored matrix-hs (mrgd:// git-remote helper) source is pinned to an
+# upstream mrgd commit by sha256-per-file. The copy must stay byte-identical
+# so the helper built into BareChat matches the accepted pin.
+step "2f/30" "vendored matrix-hs copy is byte-identical to the pinned upstream source"
+python3 scripts/check_vendor_matrix_hs.py
+
 step "3/30" "WCAG AA contrast of the theme role pairs the app actually paints (a color pair nothing renders is not a finding: this checker's first version modelled an unused theme helper and reported dark-mode bubble text at 1.41:1, which was false -- see its docstring)"
 python3 scripts/check_theme_contrast.py
 

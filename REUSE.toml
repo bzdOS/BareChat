@@ -388,6 +388,9 @@ path = [
     # The pin beside a vendored crate (native/vendor/<crate>.sha256) is
     # BareChat's own record of what was copied, not upstream content.
     "native/vendor/*.sha256",
+    # Same for the matrix-hs vendored source (separate location).
+    "native/barechat_core/vendor/matrix-hs/VENDOR-PATCH.md",
+    "native/barechat_core/vendor/matrix-hs.sha256",
     "third_party/flutter_onnxruntime/PATCH.md",
     "third_party/receive_sharing_intent/PATCH.md"
 ]
@@ -413,6 +416,27 @@ path = "flatpak/vendor/precompiled-e150673d77a4fd6654b60843c3cbb22d.tar.xz"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2022 Superlist, Matej Knopp and the contributors"
 SPDX-License-Identifier = "MIT"
+
+# Vendored matrix-hs (mrgd:// git-remote helper) source pinned to an upstream
+# mrgd commit. The mrgd sources are MIT (upstream LICENSE); vendored zenoh
+# transport crates keep their own EPL-2.0 OR Apache-2.0 licence headers.
+[[annotations]]
+path = [
+    "native/barechat_core/vendor/matrix-hs/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Andrey Bodrov and Contributors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+    "native/barechat_core/vendor/matrix-hs/vendor/zenoh-*/**",
+    "native/barechat_core/vendor/matrix-hs/vendor/zenoh-link-obfs/**",
+    "native/barechat_core/vendor/matrix-hs/vendor/zenoh-util-freebsd/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "ZettaScale Technology and Contributors"
+SPDX-License-Identifier = "EPL-2.0 OR Apache-2.0"
 
 # Bundled fonts of design system 0.9 (SIL Open Font License 1.1); the
 # copyright line of each family is the one in its own OFL.txt.
