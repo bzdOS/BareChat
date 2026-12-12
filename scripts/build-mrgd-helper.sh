@@ -16,11 +16,23 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:?usage: build-mrgd-helper.sh <out-dir>}"
 python3 "$ROOT/scripts/check_vendor_matrix_hs.py"
-cd "$ROOT/native/barechat_core/vendor/matrix-hs"
-cargo build --release --locked --features cluster,http-client --bin matrix-hs
-BIN="${CARGO_TARGET_DIR:-target}/release/matrix-hs"
+CRATE="$ROOT/native/barechat_core/vendor/matrix-hs"
+# Build inside the vendored crate dir but keep artifacts out of the
+# pin-checked vendor tree when CARGO_TARGET_DIR is not set.
+if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+  (cd "$CRATE" && cargo build --release --locked --features cluster,http-client --bin matrix-hs)
+  BIN="$CARGO_TARGET_DIR/release/matrix-hs"
+else
+  TMP_TARGET="$CRATE/.build-target"
+  rm -rf "$TMP_TARGET"
+  (cd "$CRATE" && CARGO_TARGET_DIR="$TMP_TARGET" cargo build --release --locked --features cluster,http-client --bin matrix-hs)
+  BIN="$TMP_TARGET/release/matrix-hs"
+fi
 [ -x "$BIN" ] || { echo "build-mrgd-helper: missing $BIN" >&2; exit 1; }
 mkdir -p "$OUT"
 cp -p "$BIN" "$OUT/matrix-hs"
 ln -sfn matrix-hs "$OUT/git-remote-mrgd"
+if [ -z "${CARGO_TARGET_DIR:-}" ]; then
+  rm -rf "$CRATE/.build-target"
+fi
 echo "build-mrgd-helper: ok $(sha256sum "$OUT/matrix-hs" | cut -d' ' -f1) $OUT/matrix-hs"
