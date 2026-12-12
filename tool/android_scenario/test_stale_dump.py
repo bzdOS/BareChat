@@ -23,7 +23,8 @@ def screen(text):
 
 
 class FakeDevice(scenario.Device):
-    """Simulates the device file /sdcard/scn.xml; honours rm, dump and cat."""
+    """Simulates the device side of the one-line screen read (scenario.DUMP_SCRIPT): the file
+    /sdcard/scn.xml is removed, then dumped, then printed behind the exit-code marker."""
 
     def __init__(self, outdir):
         super().__init__("fake", outdir)
@@ -31,19 +32,16 @@ class FakeDevice(scenario.Device):
         self.script = []  # per dump call: ("ok", xml) or ("fail", output)
 
     def adb(self, *args, binary=False):
-        if args[:3] == ("shell", "rm", "-f"):
-            self.file = None
-            return ""
-        if args[:2] == ("exec-out", "cat"):
-            return self.file or ""
         return ""
 
     def adb_full(self, *args):
+        assert args == ("shell", scenario.DUMP_SCRIPT), args
+        self.file = None  # the script's rm -f
         kind, val = self.script.pop(0)
         if kind == "ok":
             self.file = val
-            return 0, "UI hierchary dumped to: /sdcard/scn.xml\n", ""
-        return 1, "", val
+            return 0, "UI hierchary dumped to: /sdcard/scn.xml\n%s0@@\n%s" % (scenario.DUMP_RC_MARK, self.file), ""
+        return 0, "%s1@@\n" % scenario.DUMP_RC_MARK, val
 
 
 class StaleDump(unittest.TestCase):

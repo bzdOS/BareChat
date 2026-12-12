@@ -33,7 +33,12 @@ the fix.
 Issues that *are* in scope here: the FFI boundary in
 `lib/barechat/backend/`, local storage and key handling in the app layer, the
 Rust crate under `native/barechat_core/`, deep-link and intent handling, app
-lock, and anything in the build or packaging pipeline.
+lock, the built-in agents in `lib/barechat/agent/` (what they may read and
+send, the confirmation before a message is sent, API-key storage, the MCP client
+that starts local processes on desktop), and anything in the build or packaging
+pipeline. The behaviour of a model provider, or of an MCP server you chose to run,
+is out of scope; text in a chat that talks a model into misbehaving is in scope
+when it gets past the confirmation or the per-room read consent.
 
 ## Expectations
 

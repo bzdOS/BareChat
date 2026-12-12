@@ -40,6 +40,7 @@ cat > "$T/pipe.sh" <<EOF
 label="run-release-\$(date -u +%H%M%S)-\$\$"
 mkdir -p "\$3/scn/\$label"
 printf 'step\tresult\tframe\nlogin\tOK\t-\n' > "\$3/scn/\$label/steps.tsv"
+: > "\$3/cores.done"
 echo "STAGE stub \$1"
 exit "\$(cat "$T/android_rc" 2>/dev/null || echo 0)"
 EOF

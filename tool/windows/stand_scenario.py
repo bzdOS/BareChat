@@ -323,6 +323,7 @@ B_START_WAIT = 30            # seconds side B's window may take to appear
 LOGIN_WAIT = 60              # seconds a sign-in may take after the password
 LOGIN_POLL = 3               # seconds between frames while it does
 STEP_WAIT = 45               # seconds a screen may take to show a step's result
+HELD_READ_MAX = 3.0          # s a UIA read stays the click's tree when no input went to the app since (see held_nodes)
 STEP_POLL = 3                # seconds between frames while it does
 B_SYNC_WAIT = 120            # bound on side B's first list sync: measured
                              # ~60 s with 60 rooms and 17 invites (run
@@ -460,6 +461,9 @@ def fw_script(name, address=None):
             "-Enabled True | Out-Null\n" + count + "\n")
 
 
+from guest_tcp_cut import tcp_close_script, tcp_close_result  # noqa: E402
+
+
 # CONTRACT: rule-name prefix -> PowerShell that removes every rule whose
 #   DisplayName starts with it and prints rules=<how many are left by it>
 def fw_sweep_script(prefix):
@@ -583,6 +587,11 @@ def b_room_needle(room):
     """The room's row on B: its accessible name is the room's name (plus
     ", <disambiguator>" when two rooms share it)."""
     return "^" + re.escape(room) + r"(,|\n|$)"
+
+
+def _arb_names(key):
+    import uia_reader
+    return tuple(uia_reader.arb_names(key))
 
 
 def deleted_words():
@@ -1040,6 +1049,10 @@ class Scenario:
         self.rows = []           # (step, result, frame path)
         self.ms = {}             # step -> milliseconds it measured, not yet recorded
         self.row_ms = {}         # step -> its ms column of steps.tsv
+        self.inputs = 0          # guest tool calls that can change the app (everything but a screenshot)
+        self.last_read = None    # (nodes, monotonic time, self.inputs) of the latest UIA read
+        self.reuse_read = False  # True only while a poll makes its FIRST look: it may take the held read (see uia_nodes)
+        self.app_down = False    # a close or a reset proved no barechat process is left, and no launch since
         self.meter = run_core.StepMeter()   # wall ms and guest calls of the running step (shared run machinery)
         self.exec_t0 = guest_agent_snapshot()   # this process's own guest calls at the start of the step
         self.worker_run = f"{self.run}-{os.getpid()}"   # names the run's guest worker (guest_worker.py)
@@ -1175,6 +1188,8 @@ class Scenario:
                     pass
 
     def tool(self, script, *args, stdin=None):
+        if not (script == "guest_input.py" and args[:1] == ("screenshot",)):
+            self.inputs = getattr(self, "inputs", 0) + 1   # a screenshot leaves the app as it was
         cmd = [sys.executable, os.path.join(HERE, script), *map(str, args)]
         t0 = time.monotonic()
         res = subprocess.run(cmd, capture_output=True, text=True, env=self.env,
@@ -1485,11 +1500,16 @@ class Scenario:
 
     def start_app(self):
         exe = self.cfg["STAND_WIN_EXE_DIR"].rstrip("\\/") + "\\barechat.exe"
-        try:
-            self.gi("close", "barechat")
-            time.sleep(3)
-        except StepFail:
-            pass   # nothing was running
+        if not getattr(self, "app_down", False):
+            try:
+                # the close verb reports success only when no barechat process is left (guest_input.py: left=0),
+                # so the launch follows at once: a fixed pause after a proven exit only cost time
+                self.gi("close", "barechat")
+            except StepFail:
+                pass   # nothing was running
+        # else: a close or a reset already proved no process is left and nothing was launched since: a second
+        # close of nothing is a guest round trip (a failing one measured 31 s) that proves nothing more
+        self.app_down = False
         self.launches += 1   # counted before the call: a failed launch is pulled
         self.tool("guest_launch.py", "--exe", exe, "--frame",
                   os.path.join(self.out, f"launch-{self.run}.png"),
@@ -1581,11 +1601,11 @@ class Scenario:
             raise StepFail("a stale block rule of an earlier run is still "
                            "in the guest")
         try:
-            self.gi("close", "barechat")
-            time.sleep(3)
+            self.gi("close", "barechat")   # success means no process is left (left=0): no pause after it
         except StepFail:
             pass   # nothing was running; guest_reset_app refuses if it still is
-        self.tool("guest_reset_app.py")
+        self.tool("guest_reset_app.py")   # refuses while a barechat process is still running
+        self.app_down = True
         try:
             out = self.gi("close-foreign")
         except StepFail as exc:
@@ -1604,11 +1624,43 @@ class Scenario:
         """A fresh UIA read of A's window; a read that raises fails the step
         with `<step>: UIA missed: read failed: ...`."""
         import uia_reader
+        if getattr(self, "reuse_read", False):
+            kept = self.held_nodes(keep=True)
+            if kept is not None:
+                self.say(f"{step}: UIA read reused (nothing sent to the app, read at most {HELD_READ_MAX:g} s ago)")
+                return kept
         try:
-            return uia_reader.read_tree(self.ps1, self.say)
+            nodes = uia_reader.read_tree(self.ps1, self.say)
         except Exception as e:  # noqa: BLE001 - reported as the miss
             raise StepFail(f"{step}: UIA missed: read failed: "
                            f"{type(e).__name__}: {e}")
+        self.last_read = (nodes, time.monotonic(), getattr(self, "inputs", 0))
+        return nodes
+
+    def first_look(self, look):
+        """-> look() with the held read allowed: the FIRST look of a poll (a bounded wait whose condition may
+        already hold) may take the tree of the read made a moment ago when nothing was sent to the app since
+        (held_nodes). Every later look of the poll, and every look outside a poll, reads afresh: a "wait until"
+        is proven by a read made after the wait began, not by an old one."""
+        self.reuse_read = True
+        try:
+            return look()
+        finally:
+            self.reuse_read = False
+
+    def held_nodes(self, keep=False):
+        """-> the tree of the latest UIA read, once, when no input went to the app since it and it is at most
+        HELD_READ_MAX s old; else None. For a caller that only needs coordinates (a click, a scroll point)
+        out of a tree that was just read, not for a check: a poll or a verification always reads afresh."""
+        held = getattr(self, "last_read", None)
+        if not keep:
+            self.last_read = None
+        if held is None:
+            return None
+        nodes, t, inputs = held
+        if inputs != getattr(self, "inputs", 0) or time.monotonic() - t > HELD_READ_MAX:
+            return None
+        return nodes
 
     def uia_pick(self, step, pick):
         """-> value from pick(nodes) -> (value, why) over a fresh UIA read;
@@ -1671,7 +1723,16 @@ class Scenario:
             return box is not None and uia_reader.outside_bounds(
                 _centre(box), uia_reader.window_bounds(ns)) is None
 
-        pt, out, count = pick(self.uia_nodes(step))
+        tree = self.held_nodes()
+        pt = None
+        if tree is not None:
+            try:
+                pt, out, count = pick(tree)
+            except StepFail:
+                pt = None    # the tree just read lacks it: ask the app again before giving up
+        if pt is None:
+            tree = self.uia_nodes(step)
+            pt, out, count = pick(tree)
         if out is not None:
             self.say(f"{step}: node centre {pt} is outside the {out[0]} "
                      f"{tuple(out[1])}, scrolling it into view")
@@ -1680,9 +1741,9 @@ class Scenario:
             wb = out[1]
             at = (pt[0], (wb[1] + wb[3]) // 2)
             self.wheel_reveal(step, in_window, stand_agent.REVEAL_SCROLLS,
-                              stand_agent.REVEAL_NOTCHES, at=at, raw=True)
+                              stand_agent.REVEAL_NOTCHES, at=at, raw=True, first=tree)
             done = self.reveal_scrolls_done
-            pt, out, count = pick(self.uia_nodes(step))
+            pt, out, count = pick(self.held_nodes() or self.uia_nodes(step))   # the read wheel_reveal ended on
         if out is not None:
             raise StepFail(
                 f"{step}: the node centre {pt} stays outside the {out[0]} "
@@ -1713,7 +1774,12 @@ class Scenario:
         by its 'Back to rooms' label) -> True; with must=False no control in
         the tree is False, else a miss fails the step."""
         import uia_reader
-        node, why = uia_reader.back_button(self.uia_nodes(step))
+        # the control is only located here (its point is taken from the read), so the tree held from the read just
+        # made serves; the click below takes its point from the same held tree
+        held = self.held_nodes(keep=True)
+        node, why = uia_reader.back_button(held) if held else (None, None)
+        if node is None:   # no held read, or it lacks the control: ask the app
+            node, why = uia_reader.back_button(self.uia_nodes(step))
         if node is None:
             if must:
                 raise StepFail(f"{step}: UIA missed: {why} "
@@ -1767,6 +1833,21 @@ class Scenario:
         self.verify_focus(f"{LOGIN_FIELD_NAMES[name]} field",
                           self.login_node(name))
 
+    def settled(self, read, holds, settle=None):
+        """-> read() once holds(value) is true: read at once, and only while it does not hold pause `settle`
+        (FIELD_FOCUS_SETTLE) and read once more; the value of that second read is returned whatever it is, and
+        its verdict is the caller's. The ceiling is the pause the code made before every read, now made only
+        when the first read does not already show the state. A read that raises StepFail (a node absent
+        for the moment) counts as not holding; the second read raises it again if it is still absent."""
+        try:
+            value = read()
+            if holds(value):
+                return value
+        except StepFail:
+            pass
+        time.sleep(FIELD_FOCUS_SETTLE if settle is None else settle)
+        return read()
+
     def verify_focus(self, label, locate, tail=""):
         """The one focus step of every input: locate(nodes) -> (node, why)
         gives the field of a fresh UIA read, click its centre, then confirm on
@@ -1775,8 +1856,7 @@ class Scenario:
         import uia_reader
         for attempt in range(FOCUS_TRIES):
             self.click_in_window(label, lambda nodes: _node_box(locate(nodes)))
-            time.sleep(FIELD_FOCUS_SETTLE)
-            if self.uia_pick(label, locate)["focus"]:
+            if self.settled(lambda: self.uia_pick(label, locate), lambda node: node["focus"])["focus"]:
                 return
         raise StepFail(f"{label} did not take focus after {FOCUS_TRIES} "
                        f"clicks{tail}")
@@ -1790,6 +1870,8 @@ class Scenario:
         '$l = [int]([Bc.Kb]::GetKeyboardLayout($t).ToInt64() -band 0xFFFF); '
         '"{0:X4} ({1})" -f $l, [System.Globalization.CultureInfo]::GetCultureInfo($l).Name')
 
+    LAYOUT_LINE = re.compile(r"^[0-9A-F]{4} \(.+\)$")
+
     def foreground_layout(self):
         """The keyboard layout of the guest's foreground window, '0419 (ru-RU)'
         (user32 GetKeyboardLayout of the foreground window's thread), read in
@@ -1798,8 +1880,12 @@ class Scenario:
             rc, out = self.ps1(self.LAYOUT_PS)
         except Exception as exc:  # noqa: BLE001 - evidence only
             return f"unknown ({type(exc).__name__}: {exc})"
-        out = (out or "").strip().splitlines()
-        return out[-1] if rc == 0 and out else f"unknown (rc={rc})"
+        if rc != 0:
+            return f"unknown (rc={rc})"
+        # ps1 returns the script's output followed by the report's own framing lines (session=..., END):
+        # the layout is the line in the '0419 (ru-RU)' format, never simply the last line
+        found = [ln.strip() for ln in (out or "").splitlines() if self.LAYOUT_LINE.match(ln.strip())]
+        return found[-1] if found else "unknown (no layout line in the read)"
 
     def clear_field(self, label, locate, read=True):
         """The ONLY place the harness sends Ctrl+A: select all and delete in
@@ -1810,10 +1896,11 @@ class Scenario:
         report, not to work around)."""
         self.gi("key", "Ctrl+A")
         self.gi("key", "Backspace")
-        time.sleep(FIELD_FOCUS_SETTLE)
         if not read:
+            time.sleep(FIELD_FOCUS_SETTLE)    # nothing to read back (a password): the pause stays
             return
-        left = self.uia_pick(label, locate)["value"] or ""
+        left = self.settled(lambda: self.uia_pick(label, locate),
+                            lambda node: not (node["value"] or "").strip())["value"] or ""
         if left.strip():
             raise StepFail(f"{label}: select-all had no effect: field holds "
                            f"'{left.strip()}', foreground layout "
@@ -1835,10 +1922,11 @@ class Scenario:
             self.gi("type", "--stdin", stdin=text)
         else:
             self.type_a(text)
-        time.sleep(FIELD_FOCUS_SETTLE)
         if secret:
+            time.sleep(FIELD_FOCUS_SETTLE)    # nothing to read back: the pause stays
             return
-        node = self.uia_pick(label, locate)
+        node = self.settled(lambda: self.uia_pick(label, locate),
+                            lambda n: (n["value"] or "").strip() == text.strip())
         if node["value"] is None:
             raise StepFail(f"{label}: UIA missed: no UIA contract: the "
                            "field has no readable value")
@@ -1863,12 +1951,12 @@ class Scenario:
             if attempt:
                 self.clear_field(label, locate)   # replace what the lost typing left
             self.type_a(expect if attempt and expect is not None else text)
-            time.sleep(FIELD_FOCUS_SETTLE)
-            node = self.uia_pick(label, locate)
+            want = text if expect is None else expect
+            node = self.settled(lambda: self.uia_pick(label, locate),
+                                lambda n: (n["value"] or "").strip() == want.strip())
             if node["value"] is None:
                 raise StepFail(f"{label}: UIA missed: no UIA contract: the "
                                "field has no readable value")
-            want = text if expect is None else expect
             if node["value"].strip() == want.strip():
                 return
         raise StepFail(mismatch)
@@ -2031,8 +2119,12 @@ class Scenario:
         (a slow tree read only lengthens it). poll is the wait between frames."""
         limit = STEP_WAIT if timeout is None else timeout
         waited = 0
+        first = True
         while True:
-            if ok(shoot()):
+            frame = shoot()
+            done = self.first_look(lambda: ok(frame)) if first else ok(frame)
+            first = False
+            if done:
                 self.say(f"{noun} shown after {waited}s")
                 return
             if waited >= limit:
@@ -2673,17 +2765,19 @@ class Scenario:
                            f"[{uia_reader.LAST_STATS}]")
         return len(uia_reader.reaction_chips(nodes))
 
-    def peer_point_uia(self, text, step="peer bubble"):
-        """-> (x, y) centre of the on-screen UIA node holding the peer's text;
-        a miss fails the step (`<step>: UIA missed: ...`), no frame search."""
+    def bubble_point_uia(self, text, step="peer bubble"):
+        """-> (x, y) centre of the message bubble holding text, looked up in
+        the message timeline only (uia_reader.bubble_by_text, the one bubble
+        lookup); a miss fails the step (`<step>: UIA missed: ...`), no frame
+        search, and a chat-list preview with the same text is never a hit."""
         import uia_reader
         return self.uia_point_in_window(
-            step, lambda nodes: uia_reader.box_by_text(nodes, text))
+            step, lambda nodes: uia_reader.bubble_by_text(nodes, text))
 
     def reply(self):
         known = self.room_event_ids()
         self.frame_a("10-before-reply-a")
-        peer = self.peer_point_uia("hello from B", "reply")
+        peer = self.bubble_point_uia("hello from B", "reply")
         self.click(peer, right=True)   # opens the message toolbar
         time.sleep(1.5)
         import uia_reader
@@ -2748,12 +2842,13 @@ class Scenario:
                           at=stand_agent.column_point)
 
     def wheel_reveal(self, step, present, scrolls, notches, at=(640, 400),
-                     raw=False):
+                     raw=False, first=None):
         """The one wheel scroll of the Windows tool: read the UIA tree and
         return True at once, with no scroll, when present(nodes) holds (a
         semantics test, by AutomationId or a uia_reader helper); else wheel
         down notches, wait 1 s and re-read, up to scrolls times. Logs node
-        counts only (never names). Returns whether the element is present; a
+        counts only (never names). first: the tree of a read the caller made a moment ago with nothing sent to
+        the app since, taken as the first read. Returns whether the element is present; a
         node whose box lies outside the app window (Flutter keeps cache-extent
         nodes below the fold in the tree) does not count."""
         import uia_reader
@@ -2770,7 +2865,9 @@ class Scenario:
 
         point = at   # a point, or a function of the read -> the point (the page's column)
         self.reveal_scrolls_done = 0   # the scrolls really made (read by callers)
-        nodes = self.uia_nodes(step)
+        # first: the read the caller just made, nothing sent since; else the latest read while it is still held
+        # (held_nodes: no input since, at most HELD_READ_MAX s old; kept, so a click on the node reuses it too)
+        nodes = first or self.held_nodes(keep=True) or self.uia_nodes(step)
         if present(inside(nodes)):
             self.say(f"{step}: element in the tree ({len(nodes)} nodes), no scroll")
             return True
@@ -2819,7 +2916,9 @@ class Scenario:
                 break
             self.click_back("close the open chat")
             time.sleep(2)
-        if chat_open(self.uia_nodes("room row")):
+        # the loop left on a read that showed the list and no chat: that read is the answer unless a back click
+        # went after it (then the input counter makes this a fresh read)
+        if self.first_look(lambda: chat_open(self.uia_nodes("room row"))):
             raise StepFail("unread_before_restart: the chat is still open "
                            f"after {shared['max_back']} back clicks")
         before = self.room_event_ids()
@@ -2838,8 +2937,8 @@ class Scenario:
                          "unread badge")
 
     def restart(self):
-        self.gi("close", "barechat")
-        time.sleep(4)
+        self.gi("close", "barechat")   # a failure (no process) fails the step; success means no process is left
+        self.app_down = True
         self.start_app()
         self.t_relaunch = time.monotonic()
         self.listed_ms = None
@@ -3115,7 +3214,7 @@ class Scenario:
         # shown by recv_after_restore); only A's "after restore from A" is
         # newer, so it is on screen, unlike "hello from B" and the unread probe
         # that may have scrolled out
-        peer = self.peer_point_uia(REACT_PEER_TEXT, "react")
+        peer = self.bubble_point_uia(REACT_PEER_TEXT, "react")
         self.click(peer, right=True)
         time.sleep(1.5)
         import uia_reader
@@ -3371,6 +3470,27 @@ class Scenario:
         self.say(f"firewall block rc={rc} rules={fw_count(text)}")
         if fw_count(text) != 1:
             raise StepFail("the block rule was not created in the guest")
+        # The rule does not drop a connection that is already open: close those to the stand now.
+        script = tcp_close_script(address)
+        rc, text = self.ps(script)
+        res = tcp_close_result(text)
+        self.say(f"tcp close rc={rc} tcp_closed={res['closed'] if res else None}"
+                 f" tcp_live={res['live'] if res else None} codes={res['codes'] if res else None}")
+        problem = None
+        if rc != 0 or res is None:
+            problem = "no usable output"
+        elif res["live"] is None:
+            problem = "output is the old format without tcp_live"
+        elif res["live"] > 0:
+            problem = f"{res['live']} live connection(s) remain (state:port) {res['rows']} codes={res['codes']}"
+        if problem:
+            # Do not leave the guest half-blocked: take the rule just created away (the one path).
+            try:
+                self.fw_unblock()
+            except Exception as exc:  # noqa: BLE001
+                self.say(f"rule removal after a failed tcp close also failed: {exc}")
+            raise StepFail(f"closing open connections to the stand failed: {problem} rc={rc} "
+                           f"out={(text or '')[-300:]!r} script={script!r}")
         time.sleep(3)
 
     def fw_unblock(self):
@@ -3385,6 +3505,18 @@ class Scenario:
 
     def net_cut(self):
         self.fw_block()
+        self.wait_offline()
+
+    def wait_offline(self):
+        """The cut is in force only when app A itself shows it: the Windows rule does not drop a connection
+        that is already open, so A keeps getting from its long-poll until it reopens one. Polls A's UIA text for
+        the composer line chatViewSendingDisabledOffline (all stand locales); the limit is net_cut_offline (the
+        app's 45 s offline timer plus margin). Side B is NOT waited for: it is the Linux bundle on the host's
+        Xvfb, outside the guest the firewall rule is in, so it never goes offline and must keep delivering."""
+        limit = expect_core.wait("net_cut_offline", "windows")
+        words = _arb_names("chatViewSendingDisabledOffline")
+        if not poll(lambda: any(contains(self.a_text("A going offline"), w) for w in words), limit, STEP_POLL):
+            raise StepFail(f"app A did not go offline within {limit}s (net_cut_offline) after the block")
 
     def b_send_offline(self):
         self.send_b(REACT_PEER_TEXT)

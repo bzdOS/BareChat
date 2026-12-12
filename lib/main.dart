@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';
@@ -287,6 +288,8 @@ void main(List<String> args) async {
   final docs = docsPath;
   if (docs != null) unawaited(PerfTrace.start(docs));
   if (docs != null) diagTraceDir = docs;
+  // The agent's own log (lib/barechat/agent/domain/agent_log.dart).
+  if (docs != null) unawaited(AgentLog.start(docs));
   diagTrace('7b dbPath=$dbPath');
 
   final initError = await runStartupSteps([

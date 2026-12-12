@@ -37,7 +37,7 @@ newm() {
   git -C "$C" update-ref refs/heads/master "$n"; printf '%s' "$n"
 }
 # Android pipeline stub: rc from $T/android_rc (default 0)
-printf '#!/bin/sh\necho "STAGE stub $1"\nexit "$(cat "%s/android_rc" 2>/dev/null || echo 0)"\n' "$T" > "$T/pipe.sh"
+printf '#!/bin/sh\n: > "$3/cores.done"\necho "STAGE stub $1"\nexit "$(cat "%s/android_rc" 2>/dev/null || echo 0)"\n' "$T" > "$T/pipe.sh"
 printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
 # Linux build stub: fails when $T/build_fail exists (a log line like a real build writes)
 printf '#!/bin/sh\necho "lbuild: compile error at src/lib.rs:7"\n[ ! -f "%s/build_fail" ]\n' "$T" > "$T/lbuild.sh"

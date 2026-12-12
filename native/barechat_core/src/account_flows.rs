@@ -221,7 +221,7 @@ pub(crate) async fn resolve_homeserver(input: &str) -> Result<String, String> {
 async fn resolve_homeserver_within(input: &str, limit: Duration) -> Result<String, String> {
     let built = tokio::time::timeout(
         limit,
-        Client::builder().user_agent(USER_AGENT).server_name_or_homeserver_url(input).build(),
+        crate::client_build::app_client_builder().server_name_or_homeserver_url(input).build(),
     )
     .await;
     let typed_full = input.starts_with("http://") || input.starts_with("https://");

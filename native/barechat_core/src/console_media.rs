@@ -161,6 +161,11 @@ pub struct QueueState {
     pub queue_enabled: Option<bool>,
     /// Where this send stands among the room's persisted requests.
     pub position: Option<QueuePosition>,
+    /// The HTTP request observer's snapshot (`last requests: ...`).
+    pub requests: Option<String>,
+    /// How long the setup before the send took (queue enable, device refresh,
+    /// recipient guard): not part of the idle bound, named so a slow one shows.
+    pub setup: Option<Duration>,
 }
 
 /// One persisted send-queue request, reduced to what the position needs:
@@ -227,6 +232,7 @@ async fn queue_state_for(room: &Room, local_id: &str) -> QueueState {
             break;
         }
     }
+    st.requests = Some(crate::http_observer::recent_requests_line());
     st
 }
 
@@ -253,8 +259,13 @@ pub fn queued_line(local_id: &str, elapsed: Duration, idle: Duration, st: &Queue
                 p.ahead, p.ahead_wedged, if p.being_sent { "is being sent" } else { "is waiting behind an earlier one" }));
         }
     }
-    // The SDK send queue keeps its last step (key claim, to-device share, send_raw) private.
-    msg.push_str(", last SDK step not exposed");
+    if let Some(d) = st.setup { msg.push_str(&format!(", setup before the send took {} ms", d.as_millis())); }
+    // The SDK send queue keeps its last step private; the HTTP request observer
+    // shows what the core is really doing on the wire instead.
+    match &st.requests {
+        Some(r) => { msg.push_str(", "); msg.push_str(r); }
+        None => msg.push_str(", last requests: observer not installed"),
+    }
     json!({"ok": false, "queued": true, "local_id": local_id, "error": msg})
 }
 
@@ -275,8 +286,10 @@ pub async fn console_send_file(
     let acct = AccountState::shared();
     // Not a bare enable: a room queue stopped by an outage holds requests that
     // would be encrypted on the old session the moment it is woken.
+    let setup_began = std::time::Instant::now();
     crate::e2ee_guard::enable_send_queue(&acct, client, false).await;
     ensure_recipient_devices_fresh(&acct, &room).await;
+    let pre_setup = setup_began.elapsed();
     match kind {
         ConsoleMediaKind::Sticker => {
             let upload = upload_bytes_for_room(client, &room, data.clone(), mime.clone(), name.clone()).await?;
@@ -290,7 +303,8 @@ pub async fn console_send_file(
             match crate::timeline::send_event_cancellable(&acct, &room, ty, content, None, None).await? {
                 Some(crate::SendOutcome::Sent(event_id)) => Ok((send_result_json(kind, &event_id, &name, &data), true)),
                 Some(crate::SendOutcome::Queued(local_id)) => {
-                    let st = queue_state_for(&queue_room, &local_id).await;
+                    let mut st = queue_state_for(&queue_room, &local_id).await;
+                    st.setup = Some(pre_setup);
                     Ok((queued_line(&local_id, started.elapsed(), Duration::ZERO, &st), false))
                 }
                 Some(crate::SendOutcome::Failed(_, e)) => Err(e),
@@ -312,9 +326,10 @@ pub async fn console_send_file(
             let queue_room = room.clone();
             match run_media_send(acct, room, args, wait, Duration::ZERO).await? {
                 MediaSendOutcome::Sent(event_id, _) => Ok((send_result_json(kind, &event_id, &name, &data), true)),
-                MediaSendOutcome::Queued(local_id, idle) => {
+                MediaSendOutcome::Queued(local_id, idle, guard) => {
                     let elapsed = started.elapsed();
-                    let st = queue_state_for(&queue_room, &local_id).await;
+                    let mut st = queue_state_for(&queue_room, &local_id).await;
+                    st.setup = Some(pre_setup + guard);
                     Ok((queued_line(&local_id, elapsed, idle, &st), false))
                 }
                 MediaSendOutcome::Failed(_, e) => Err(e),

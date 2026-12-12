@@ -22,7 +22,7 @@ pub extern "C" fn barechat_get_devices(
         None => return err_json("not logged in"),
     };
     let result = bc.rt.block_on(async {
-        client.encryption().get_user_devices(&uid).await
+        crate::e2ee_guard::read_user_devices(&client, &uid).await
     });
     match result {
         Ok(devices) => {
@@ -51,7 +51,7 @@ pub extern "C" fn barechat_verify_device(
     let uid = match UserId::parse(uid_str) { Ok(u) => u, Err(_) => { set_err(bc, "invalid user_id"); return -1 } };
     let client = match &bc.client { Some(c) => c, None => { set_err(bc, "not logged in"); return -1 } };
     let result = bc.rt.block_on(async {
-        match client.encryption().get_user_devices(&uid).await {
+        match crate::e2ee_guard::read_user_devices(&client, &uid).await {
             Ok(devices) => {
                 for d in devices.devices() {
                     if d.device_id().as_str() == did_str {

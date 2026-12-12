@@ -161,6 +161,10 @@ Map<String, dynamic> selfDestructReplyContent({
 bool isAttachmentMsgtype(String? type) =>
     type == 'm.image' || type == 'm.file' || type == 'm.video' || type == 'm.audio';
 
+/// What is known about a room's encryption. Only [plain] may be shown as
+/// "not protected"; [unknown] is not a claim either way.
+enum RoomEncryption { unknown, encrypted, plain }
+
 class ChatController extends ChangeNotifier {
   final String roomId;
   final BareChatBackend _backend;
@@ -449,6 +453,9 @@ class ChatController extends ChangeNotifier {
         ? value
         : value.where((e) => !hidden.contains(e.id)).toList();
     _events = kept is _RevList ? kept : _RevList(kept);
+    // A decrypted event proves the room is encrypted, however its own flag
+    // read (missing, failed or stale). Callers notify after assigning.
+    if (value.any((e) => e.wasEncrypted)) _recordEncryption(true);
   }
 
   /// "Delete for me": hides [event] on this device only. Nothing is sent to
@@ -515,8 +522,23 @@ class ChatController extends ChangeNotifier {
   /// not be shown as "not encrypted" (see [isConfirmedUnencrypted]).
   bool encryptionKnown = false;
 
-  /// True only when the room is reliably known to be unencrypted.
-  bool get isConfirmedUnencrypted => encryptionKnown && !isEncrypted;
+  /// The room's encryption as a three-valued fact. [RoomEncryption.unknown]
+  /// (nothing read yet, or the read failed) is never drawn as "plain".
+  RoomEncryption get encryption => !encryptionKnown
+      ? RoomEncryption.unknown
+      : isEncrypted
+      ? RoomEncryption.encrypted
+      : RoomEncryption.plain;
+
+  /// True only when the room is reliably known to be unencrypted. The only
+  /// condition the "not protected" banner may be drawn from
+  /// (scripts/check_unencrypted_banner_guard.py).
+  bool get isConfirmedUnencrypted => encryption == RoomEncryption.plain;
+
+  /// Whether [event]'s bubble carries the "encrypted" marker: the room is
+  /// encrypted, or the event itself was decrypted (proof, whatever the room's
+  /// flag says right now). The one place this is decided.
+  bool eventIsEncrypted(BCEvent event) => isEncrypted || event.wasEncrypted;
 
   /// Joined-member count as last reported by the room's sync entry (0 while
   /// nothing has reported one). Right after an accepted invite the loaded
@@ -1144,7 +1166,7 @@ class ChatController extends ChangeNotifier {
     return newest;
   }
 
-  /// REQ-E2EE-020: the single place [isEncrypted] is ever written, from
+  /// REQ-E2EE-020: the single place a [BCRoom]'s encryption is read in, from
   /// either an explicit [loadRoomInfo] read or a live sync tick's already-
   /// delivered [BCRoom] (see the `onSync` listener above) — so the two call
   /// sites can't drift apart the way they used to, when only [loadRoomInfo]
@@ -1157,17 +1179,20 @@ class ChatController extends ChangeNotifier {
     // No room object (not loaded, or the load failed) says nothing about
     // encryption: keep whatever is known instead of declaring "unencrypted".
     if (room == null || !room.encryptionReported) return false;
-    // Matrix cannot switch a room's encryption off, so a room once seen
-    // encrypted stays encrypted here: a later "false" can only be a stale or
-    // incomplete reading (e.g. a partly restored local cache after a restart),
-    // and showing it would falsely tell the user the room is unprotected.
-    if (isEncrypted && !room.isEncrypted) return false;
-    final next = room.isEncrypted;
-    final wasKnown = encryptionKnown;
+    return _recordEncryption(room.isEncrypted);
+  }
+
+  /// The one writer of [isEncrypted] and [encryptionKnown]: a sync/room read
+  /// ([_applyEncryptionState]), the state probe, and a decrypted event all go
+  /// through here. Matrix cannot switch encryption off, so a room once seen
+  /// encrypted stays encrypted: a later "plain" is a stale or partial reading.
+  /// Returns whether what the header shows changed.
+  bool _recordEncryption(bool encrypted) {
+    if (isEncrypted && !encrypted) return false;
+    final changed = !encryptionKnown || encrypted != isEncrypted;
     encryptionKnown = true;
-    if (next == isEncrypted) return !wasKnown;
-    isEncrypted = next;
-    return true;
+    isEncrypted = encrypted;
+    return changed;
   }
 
   /// The single-room lookup does not report encryption, so ask for the
@@ -1183,15 +1208,10 @@ class ChatController extends ChangeNotifier {
       if (raw == null || raw.isEmpty) return false;
       final data = jsonDecode(raw);
       if (data is Map && data['algorithm'] is String) {
-        final changed = !encryptionKnown || !isEncrypted;
-        encryptionKnown = true;
-        isEncrypted = true;
-        return changed;
-      } else if (data is Map && data['unencrypted'] == true && !isEncrypted) {
+        return _recordEncryption(true);
+      } else if (data is Map && data['unencrypted'] == true) {
         // The core asked the server, which said the room has no encryption.
-        final changed = !encryptionKnown;
-        encryptionKnown = true;
-        return changed;
+        return _recordEncryption(false);
       }
     } catch (e) {
       debugPrint('Encryption state probe failed: $e');
@@ -1951,9 +1971,11 @@ class ChatController extends ChangeNotifier {
     return event;
   }
 
-  /// Insert a locally-created event (e.g. location) and clear reply target.
+  /// Insert an own event the send call has just confirmed (e.g. location) and
+  /// clear the reply target. Goes through [insertConfirmedOutgoing]: the event
+  /// can already be in the list.
   void addLocalEvent(BCEvent event) {
-    events.insert(0, event);
+    insertConfirmedOutgoing(events, event);
     replyTo = null;
     notifyListeners();
   }
@@ -2459,8 +2481,10 @@ class ChatController extends ChangeNotifier {
       return;
     }
     if (eventId != null) {
-      events.insert(
-        0,
+      // The sync copy of this sticker can be in the list already: it can reach
+      // sync before the send call returns, as a text message's does.
+      insertConfirmedOutgoing(
+        events,
         BCEvent(
           eventId,
           senderId: _backend.userId,
@@ -4139,6 +4163,25 @@ List<BCEvent> appendOlderPage(List<BCEvent> current, List<BCEvent> olderPage) {
   final fresh = olderPage.where((e) => known.add(e.id)).toList();
   if (fresh.isEmpty) return current;
   return [...current, ...fresh];
+}
+
+/// Puts an own event whose server id the send call has just returned at the
+/// head of [events], unless an event with that id is already there; reports
+/// whether it inserted.
+///
+/// The confirmed copy can reach the timeline through sync before the send call
+/// returns: the event is on the server, and in the next sync response, while
+/// the core is still finishing the send. A second copy would give two rows one
+/// id, and the list keys its rows by id and holds a GlobalKey in each: the
+/// framework then moves one element between the two rows on every build, and
+/// the accessibility tree of the window is rebuilt with it each time.
+/// [replaceOutgoing] covers the sends that show a bubble first; this covers
+/// the ones that add the event only once its id is known (a sticker, a
+/// location).
+bool insertConfirmedOutgoing(List<BCEvent> events, BCEvent confirmed) {
+  if (events.any((e) => e.id == confirmed.id)) return false;
+  events.insert(0, confirmed);
+  return true;
 }
 
 /// REQ-CHAT-025 (issue #1691, "Fluffychat Hangs" — rapid-fire sends):

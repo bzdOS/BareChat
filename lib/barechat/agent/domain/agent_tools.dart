@@ -97,6 +97,7 @@ class ToolRegistry {
     : _tools = {for (final t in tools) t.name: t};
 
   bool get isEmpty => _tools.isEmpty;
+  int get length => _tools.length;
   AgentTool? byName(String name) => _tools[name];
   /// The tools by name. The request carries them in this one order, whatever
   /// order the MCP and hub tools were discovered in: the tool list is the start
@@ -395,7 +396,24 @@ class ListRoomsTool extends AgentTool {
   /// The user's conversations with the agent, when the app has them.
   final Future<List<RoomEntry>> Function()? agentChats;
   final AgentRoomAccess? access;
-  ListRoomsTool(this.rooms, {this.agentChats, this.access});
+
+  /// Whether a Matrix account is signed in; null is "yes". When it is not, the
+  /// list holds the conversations with the agent only, and says so: the model
+  /// must not take the missing rooms for rooms the user does not have.
+  final bool Function()? matrixSignedIn;
+  ListRoomsTool(
+    this.rooms, {
+    this.agentChats,
+    this.access,
+    this.matrixSignedIn,
+  });
+
+  /// What the model is told when [matrixSignedIn] is false.
+  static const signedOutNote =
+      'The user is not signed in to a Matrix account in this app, so their '
+      'Matrix chats are not available to you; only their conversations with '
+      'you are listed. If they ask about their other chats, say that they '
+      'have to sign in first.';
 
   @override
   String get name => 'list_rooms';
@@ -434,7 +452,9 @@ class ListRoomsTool extends AgentTool {
       // Not an empty list: the model would tell the user they have no chats.
       throw const ToolError('the chat list is not available right now');
     }
+    final signedOut = matrixSignedIn != null && !matrixSignedIn!();
     if (all.isEmpty) {
+      if (signedOut) return '$signedOutNote There are no conversations yet.';
       return 'No joined rooms in the chat list yet. If the user has chats, '
           'the list is still loading: say so and try again in a moment.';
     }
@@ -469,6 +489,7 @@ class ListRoomsTool extends AgentTool {
           },
       });
     }
+    if (signedOut) return jsonEncode({'note': signedOutNote, 'chats': out});
     if (out.isEmpty && onlyUnread && q.isEmpty) return 'No unread chats.';
     return jsonEncode(out);
   }

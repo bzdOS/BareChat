@@ -604,10 +604,10 @@ def step_send(r, kind, key="enc"):
             return False, name, "share target did not list room %r for %s: %s" % (
                 room, first["name"], blind or "screen read, room not on it (on screen: %s)" % _screen_summary(ns))
         d.tap_node(node)
-        time.sleep(4)
+        _settle_after_share_tap(d)
     large = kind in LARGE_KINDS
     wait_s = LARGE_WAIT_S if large else FETCH_WAIT_S
-    name, _ = d.evidence("media-send-" + kind)
+    name, _ = lib.evidence_of_read(d, "media-send-" + kind)
     for fx in fxs:
         j = _fetch(r, key, fx, wait_s)
         if not j.get("ok"):
@@ -1158,14 +1158,25 @@ def _share_into_room(r, fx, key):
         return "share target did not list room %r for %s: %s" % (
             room, fx["name"], blind or "screen read, room not on it (on screen: %s)" % _screen_summary(ns))
     d.tap_node(node)
-    time.sleep(4)
     # A refused share does not leave the page: share_target_page.dart keeps the picker open and
     # shows l10n shareTargetFailedToShare. Report that text, and back out of the picker.
-    err = _share_error(d.nodes())
+    err = _share_error(_settle_after_share_tap(d))
     if err:
         lib.ensure_chat_list(d, sleep=time.sleep)
         return "app refused the share into %r and stayed on the share page: %s" % (room, err)
     return ""
+
+
+SHARE_TAP_SETTLE_S = 4  # the bound the fixed pause after the room tap had
+
+
+def _settle_after_share_tap(d):
+    """After the room tap on the share page: read the screen until the page is gone (the share was
+    taken, the chat opened) or shows its failure text, at most SHARE_TAP_SETTLE_S (the fixed pause
+    it replaces). Returns the last read, which is the one the caller judges."""
+    ns, _ = _settle(d, lambda n: bool(n) and (_share_title(n) is None or bool(_share_error(n))),
+                    SHARE_TAP_SETTLE_S)
+    return ns
 
 
 def _share_error(nodes):

@@ -263,6 +263,15 @@ pub fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::Ti
             obj.insert("utd_reason".to_owned(), serde_json::Value::String(utd_reason_label(&utd_info.reason).to_owned()));
         }
     }
+    // A decrypted event proves its room is encrypted, whatever the room's own
+    // flag says at that moment (a freshly joined room's flag can still be
+    // missing). Only the key's presence matters: it is absent on plain and
+    // undecryptable events.
+    if matches!(ev.kind, matrix_sdk_common::deserialized_responses::TimelineEventKind::Decrypted(_)) {
+        if let Some(obj) = json.as_object_mut() {
+            obj.insert("was_encrypted".to_owned(), serde_json::Value::Bool(true));
+        }
+    }
     // Whether the push rules evaluated for this event carry the highlight
     // tweak (an @mention of the own user, or a keyword rule). This is what
     // "mentions only" rooms notify on; the client no longer searches the body
@@ -280,6 +289,19 @@ pub fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::Ti
 ///   `None` (the actions were never computed) is not a highlight.
 pub(crate) fn push_actions_highlight(actions: Option<&[ruma::push::Action]>) -> bool {
     actions.is_some_and(|a| a.iter().any(|x| x.is_highlight()))
+}
+
+#[cfg(test)]
+mod was_encrypted_tests {
+    use super::timeline_event_to_json;
+    use matrix_sdk_common::deserialized_responses::TimelineEvent;
+
+    #[test]
+    fn plain_event_does_not_claim_encryption() {
+        let raw = ruma::serde::Raw::from_json_string(r#"{"type":"m.room.message","event_id":"$p:s","sender":"@o:s","origin_server_ts":5,"content":{"msgtype":"m.text","body":"x"}}"#.to_owned()).unwrap();
+        let j = timeline_event_to_json(&TimelineEvent::from_plaintext(raw)).expect("json");
+        assert!(j.get("was_encrypted").is_none(), "{j}");
+    }
 }
 
 #[cfg(test)]

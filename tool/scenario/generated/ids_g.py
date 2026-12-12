@@ -11,6 +11,7 @@ SEMANTICS_IDS = {
         'error': 'login.error',
         'logo': 'login.logo',
         'add-account-close': 'login.add-account-close',
+        'open-agent': 'login.open-agent',
         'add-account-note': 'login.add-account-note',
         'sign-in-focus-ring': 'login.sign-in-focus-ring',
         'connection-note': 'login.connection-note',
@@ -153,6 +154,8 @@ SEMANTICS_IDS = {
     'dialog': {
         'confirm': 'dialog.confirm',
         'cancel': 'dialog.cancel',
+        'close': 'dialog.close',
+        'recovery-close': 'dialog.recovery-close',
         'new-group-encrypt-switch': 'dialog.new-group-encrypt-switch',
     },
     'story-viewer': {
@@ -221,6 +224,10 @@ SEMANTICS_IDS = {
         'mcp-args-ok': 'agent-mcp.mcp-args-ok',
         'mcp-tool': 'agent-mcp.mcp-tool',
     },
+    'agent-home': {
+        'agent-home-settings': 'agent-home.agent-home-settings',
+        'agent-home-note': 'agent-home.agent-home-note',
+    },
     'agent-list-entry': {
         'agent-list-entry': 'agent-list-entry.agent-list-entry',
         'agent-list-entry-setup': 'agent-list-entry.agent-list-entry-setup',
@@ -244,6 +251,7 @@ SEMANTICS_IDS = {
         'agent-model-field': 'agent-settings.agent-model-field',
         'agent-model-load': 'agent-settings.agent-model-load',
         'agent-effort-select': 'agent-settings.agent-effort-select',
+        'agent-max-tokens-field': 'agent-settings.agent-max-tokens-field',
         'agent-access-room': 'agent-settings.agent-access-room',
         'agent-access-revoke': 'agent-settings.agent-access-revoke',
         'agent-access-empty': 'agent-settings.agent-access-empty',

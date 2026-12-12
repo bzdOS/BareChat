@@ -189,35 +189,3 @@ Whichever is chosen, the certificate itself must live in GitHub Actions secrets
 (or the signing service's own vault) and never in the repository — that is why
 `msix_config:` in `pubspec.yaml` intentionally leaves `certificate_path` unset
 and documents the CLI flags instead.
-
-## Known branding inconsistency (resolved 2026-08-26)
-
-The Windows target used to identify itself as FluffyChat in three places:
-
-- the executable name, `fluffychat.exe` (the CMake target name)
-- `windows/runner/Runner.rc` — `CompanyName "chat.fluffy"`, `ProductName "fluffychat"`,
-  `FileDescription "fluffychat"`
-- consequently, the properties dialog and some Task Manager columns
-
-Every other platform uses `im.barechat` / BareChat. This was deliberately left
-in place until the first public release became imminent, because fixing it
-touches the CMake target name, the `.rc` resources, and every packaging
-reference to `fluffychat.exe` at once, and renaming the executable breaks
-upgrade paths for anyone who installed an earlier build.
-
-That precondition (no public release yet, one now on the table per
-`ROADMAP.md`'s D2) was met, and the rename landed: the CMake project/target is
-now `barechat`, the window title is `BareChat`, `windows/runner/Runner.rc`
-carries `CompanyName "im.barechat"` / `ProductName "barechat"` /
-`FileDescription "barechat"` / `OriginalFilename "barechat.exe"`, and the
-Inno Setup script (`windows/installer/barechat.iss`) now packages
-`barechat.exe`. Build-verified on the `windows11` VM: a real
-`flutter build windows --debug` produces
-`build\windows\x64\runner\Debug\barechat.exe` (`VersionInfo` confirms
-`CompanyName=im.barechat`, `ProductName=barechat`,
-`OriginalFilename=barechat.exe`), which launches and shows a window titled
-"BareChat" in its title bar. The `--release` config target name is identical
-(`${BINARY_NAME}` from `windows/CMakeLists.txt`), so the same rename applies
-there without a separate check. There is no compatibility shim for anyone who
-installed a pre-rename build under the old name — none exists, since there has
-been no public release.

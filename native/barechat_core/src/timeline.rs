@@ -727,13 +727,125 @@ pub(crate) async fn send_text_message_cancellable(state: &AccountState, room: &R
 /// The event type of every send that does not name one: an ordinary chat message.
 pub(crate) const DEFAULT_SEND_EVENT_TYPE: &str = "m.room.message";
 
+/// Why one send left [`send_event_cancellable`]. Every exit of the send path
+/// names one of these, so a send can never end without a reason on record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SendExit {
+    /// Cancelled by its token before anything ran.
+    CancelledBeforeGuard,
+    /// The recipient-device guard found members but no device.
+    ZeroRecipients,
+    /// Cancelled by its token after the guard, before the queue was touched.
+    CancelledAfterGuard,
+    /// The send queue could not be subscribed to (state store error).
+    SubscribeFailed,
+    /// The content is not a JSON event body.
+    ContentInvalid,
+    /// The send queue refused the request (room gone, not joined, store error).
+    EnqueueFailed,
+    /// Cancelled while the request was being queued, and aborted from the queue.
+    CancelledWhileEnqueued,
+    /// The queue's local-echo update never arrived (no transaction id supplied).
+    ObserveFailed,
+    /// The server confirmed the event.
+    Sent,
+    /// Confirmed, but the room key reached nobody.
+    SentKeyReachedNobody,
+    /// The queue reported the request cancelled.
+    WaitCancelled,
+    /// The queue gave the request up for good (wedged).
+    WaitFailed,
+    /// The queue parked the request on a recoverable error.
+    WaitRecoverable,
+    /// The bounded wait ran out with no outcome from the queue's sending task.
+    WaitDeadline,
+    /// The queue's update channel closed before an outcome.
+    WaitChannelClosed,
+}
+
+impl SendExit {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            SendExit::CancelledBeforeGuard => "cancelled_before_guard",
+            SendExit::ZeroRecipients => "zero_recipients",
+            SendExit::CancelledAfterGuard => "cancelled_after_guard",
+            SendExit::SubscribeFailed => "subscribe_failed",
+            SendExit::ContentInvalid => "content_invalid",
+            SendExit::EnqueueFailed => "enqueue_failed",
+            SendExit::CancelledWhileEnqueued => "cancelled_while_enqueued",
+            SendExit::ObserveFailed => "observe_failed",
+            SendExit::Sent => "sent",
+            SendExit::SentKeyReachedNobody => "sent_key_reached_nobody",
+            SendExit::WaitCancelled => "wait_cancelled",
+            SendExit::WaitFailed => "wait_failed",
+            SendExit::WaitRecoverable => "wait_recoverable",
+            SendExit::WaitDeadline => "wait_deadline",
+            SendExit::WaitChannelClosed => "wait_channel_closed",
+        }
+    }
+}
+
+/// What the steps of a send return: the result AND the reason it ended. The
+/// fields are private to this module and the only constructor is
+/// [`SendFinish::new`], so a step function returning `SendFinish` cannot
+/// `return Ok(None)` / `return Err(..)` / use `?` (none of those type-check):
+/// every exit has to name a [`SendExit`].
+pub(crate) struct SendFinish {
+    exit: SendExit,
+    result: Result<Option<SendOutcome>, String>,
+}
+
+impl SendFinish {
+    fn new(exit: SendExit, result: Result<Option<SendOutcome>, String>) -> Self { Self { exit, result } }
+}
+
+/// The ONE record of a send's end: exactly one `send_exit:` line per send call,
+/// however the call ends, a drop of its future (task abort, caller gone)
+/// included. `stage` is the last step entered, `queued` whether the request had
+/// reached the SDK send queue (so its sending task could pick it up). Counts and
+/// names only: no room, user, device or event id, no content.
+pub(crate) struct SendTrace { stage: &'static str, queued: bool, done: bool }
+
+impl SendTrace {
+    fn new() -> Self { Self { stage: "start", queued: false, done: false } }
+    fn stage(&mut self, stage: &'static str) {
+        self.stage = stage;
+        tracing::info!("send_stage: {stage}");
+    }
+    pub(crate) fn exit_line(reason: &str, stage: &str, queued: bool, ok: bool) -> String {
+        format!("send_exit: reason={reason} stage={stage} reached_queue={queued} ok={ok}")
+    }
+    fn finish(&mut self, f: &SendFinish) {
+        self.done = true;
+        let ok = matches!(&f.result, Ok(Some(SendOutcome::Sent(_))) | Ok(Some(SendOutcome::Queued(_))));
+        let line = Self::exit_line(f.exit.as_str(), self.stage, self.queued, ok);
+        if matches!(f.exit, SendExit::Sent) { tracing::info!("{line}"); } else { tracing::warn!("{line}"); }
+    }
+}
+
+impl Drop for SendTrace {
+    fn drop(&mut self) {
+        if !self.done {
+            tracing::warn!("{}", Self::exit_line("dropped", self.stage, self.queued, false));
+        }
+    }
+}
+
 /// [`send_text_message_cancellable`] for an event of [`event_type`] (a spec
 /// `m.sticker` is its own event type, not an `m.room.message` with a msgtype).
 /// Same persisted send queue, same encryption, same bounded wait; only the
-/// type handed to the queue differs.
-#[allow(clippy::disallowed_methods)]
+/// type handed to the queue differs. Whatever way it ends, one `send_exit:`
+/// line records the reason (see [`SendTrace`]).
 pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, event_type: &str, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>, send_token: Option<&str>) -> Result<Option<SendOutcome>, String> {
-    if crate::media_send::inflight_cancelled(send_token) { return Ok(None); }
+    let mut trace = SendTrace::new();
+    let finish = send_event_steps(state, room, event_type, val, txn_id, send_token, &mut trace).await;
+    trace.finish(&finish);
+    finish.result
+}
+
+#[allow(clippy::disallowed_methods)]
+async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>, send_token: Option<&str>, trace: &mut SendTrace) -> SendFinish {
+    if crate::media_send::inflight_cancelled(send_token) { return SendFinish::new(SendExit::CancelledBeforeGuard, Ok(None)); }
     // REQ-E2EE-016: make sure every recipient's device list is known
     // BEFORE the request is queued. Tracking a user is persistent, so
     // the queue still has the devices when it actually encrypts and
@@ -746,10 +858,11 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
     // `RecipientDeviceCheck`'s own doc comment.
     // The guard refreshes stale members first and, on a zero count after a
     // failed or skipped refresh, retries once with a longer budget.
+    trace.stage("guard");
     if guard_recipient_devices(state, room).await == RecipientDeviceCheck::ZeroRecipients {
-        return Err(ZERO_RECIPIENT_DEVICES_ERROR.to_string());
+        return SendFinish::new(SendExit::ZeroRecipients, Err(ZERO_RECIPIENT_DEVICES_ERROR.to_string()));
     }
-    if crate::media_send::inflight_cancelled(send_token) { return Ok(None); }
+    if crate::media_send::inflight_cancelled(send_token) { return SendFinish::new(SendExit::CancelledAfterGuard, Ok(None)); }
 
     // REQ-E2EE-025: snapshot known devices' `m.no_olm` withheld-code flags
     // BEFORE queuing the send, so the same read taken again after can be
@@ -757,17 +870,29 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
     // `all_known_devices_newly_went_no_olm`'s own doc comment for why the
     // diff, not a single post-send read, is what makes this
     // false-positive-free.
+    trace.stage("snapshot");
     let known_devices = known_recipient_devices(room).await;
     let pre_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
 
+    trace.stage("subscribe");
     let queue = room.send_queue();
-    let (_, mut updates) = queue.subscribe().await.map_err(|e| e.to_string())?;
+    let (_, mut updates) = match queue.subscribe().await {
+        Ok(x) => x,
+        Err(e) => return SendFinish::new(SendExit::SubscribeFailed, Err(e.to_string())),
+    };
 
     let raw: ruma::serde::Raw<ruma::events::AnyMessageLikeEventContent> =
-        ruma::serde::Raw::from_json_string(val.to_string()).map_err(|e| e.to_string())?;
+        match ruma::serde::Raw::from_json_string(val.to_string()) {
+            Ok(r) => r,
+            Err(e) => return SendFinish::new(SendExit::ContentInvalid, Err(e.to_string())),
+        };
     let supplied_txn_id = txn_id.clone();
-    let _send_handle = queue.send_raw_with_txn(raw, event_type.to_string(), txn_id).await
-        .map_err(|e| e.to_string())?;
+    trace.stage("enqueue");
+    let _send_handle = match queue.send_raw_with_txn(raw, event_type.to_string(), txn_id).await {
+        Ok(h) => h,
+        Err(e) => return SendFinish::new(SendExit::EnqueueFailed, Err(e.to_string())),
+    };
+    trace.queued = true;
     // A cancel that arrived while the request was being queued only set a
     // flag: apply it now that the queue transaction exists.
     if let (Some(t), Some(tx)) = (send_token, supplied_txn_id.as_ref()) {
@@ -776,7 +901,7 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
             if let Ok(crate::outbox::AbortOutcome::Aborted) =
                 crate::outbox::abort_pending_send(&client, room.room_id(), tx.as_str()).await
             {
-                return Ok(None);
+                return SendFinish::new(SendExit::CancelledWhileEnqueued, Ok(None));
             }
         }
     }
@@ -795,7 +920,7 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
             match updates.recv().await {
                 Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
                 Ok(_) => continue,
-                Err(_) => return Err("failed to observe the queued send".to_string()),
+                Err(_) => return SendFinish::new(SendExit::ObserveFailed, Err("failed to observe the queued send".to_string())),
             }
         },
     };
@@ -803,6 +928,7 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
     // Bounded wait for the queued request to resolve, so a healthy
     // network still gets a real event id back synchronously, same as
     // before this fix.
+    trace.stage("wait");
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     match wait_text_outcome(&mut updates, &txn_id, deadline).await {
         TextWaitEnd::Sent(event_id) => {
@@ -816,7 +942,7 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
             }
             let post_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
             if all_known_devices_newly_went_no_olm(&pre_send_withheld, &post_send_withheld) {
-                return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+                return SendFinish::new(SendExit::SentKeyReachedNobody, Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string()));
             }
             // REQ-E2EE-026: the diff above cannot see the REPEATED case —
             // a device whose latch was already `true` before this send
@@ -827,23 +953,31 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
             // reached nobody, exactly the silent failure this requirement
             // is about — report it, do not call it ordinary success.
             if member_missing_delivery_after_send(room).await {
-                return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+                return SendFinish::new(SendExit::SentKeyReachedNobody, Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string()));
             }
-            Ok(Some(SendOutcome::Sent(event_id)))
+            SendFinish::new(SendExit::Sent, Ok(Some(SendOutcome::Sent(event_id))))
         }
-        TextWaitEnd::Cancelled => Ok(None),
+        TextWaitEnd::Cancelled => SendFinish::new(SendExit::WaitCancelled, Ok(None)),
         // Given up, but the request stays in the queue as a wedged
         // one: the caller gets its transaction id, so Retry and
         // Discard name the same request (never a second copy).
-        TextWaitEnd::Failed(e) => Ok(Some(SendOutcome::Failed(txn_id.to_string(), e))),
+        TextWaitEnd::Failed(e) => SendFinish::new(SendExit::WaitFailed, Ok(Some(SendOutcome::Failed(txn_id.to_string(), e)))),
         // Still durably queued (or parked on a recoverable error, retried
-        // once the queue is re-enabled): queued, not a guessed failure.
-        TextWaitEnd::Queued => Ok(Some(SendOutcome::Queued(txn_id.to_string()))),
+        // once the queue is re-enabled): queued, not a guessed failure. The
+        // three ways to get here are told apart in the exit line: a queue whose
+        // sending task never answered (deadline) is the one that looks like a
+        // lost send from outside.
+        TextWaitEnd::Queued => SendFinish::new(SendExit::WaitDeadline, Ok(Some(SendOutcome::Queued(txn_id.to_string())))),
+        TextWaitEnd::Recoverable => SendFinish::new(SendExit::WaitRecoverable, Ok(Some(SendOutcome::Queued(txn_id.to_string())))),
+        TextWaitEnd::ChannelClosed => SendFinish::new(SendExit::WaitChannelClosed, Ok(Some(SendOutcome::Queued(txn_id.to_string())))),
     }
 }
 
-/// How the bounded wait for one text send ended.
-pub(crate) enum TextWaitEnd { Sent(String), Cancelled, Failed(String), Queued }
+/// How the bounded wait for one text send ended. `Queued` is the deadline
+/// running out with no answer from the queue's sending task; `Recoverable` a
+/// recoverable send error (parked, retried later); `ChannelClosed` the queue's
+/// update channel going away. All three are "durably queued" to the caller.
+pub(crate) enum TextWaitEnd { Sent(String), Cancelled, Failed(String), Queued, Recoverable, ChannelClosed }
 
 /// The bounded wait for the outcome of a queued text send, until the fixed
 /// `deadline` (never extended). Other sends' updates are skipped. A lagged
@@ -867,13 +1001,13 @@ pub(crate) async fn wait_text_outcome(
                 return TextWaitEnd::Cancelled;
             }
             Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable })) if &transaction_id == txn_id => {
-                if is_recoverable { return TextWaitEnd::Queued; }
+                if is_recoverable { return TextWaitEnd::Recoverable; }
                 return TextWaitEnd::Failed(error.to_string());
             }
             // An update for some other in-flight request in this room.
             Ok(Ok(_)) => continue,
             Ok(Err(RecvError::Lagged(_))) => continue,
-            Ok(Err(RecvError::Closed)) => return TextWaitEnd::Queued,
+            Ok(Err(RecvError::Closed)) => return TextWaitEnd::ChannelClosed,
             Err(_) => return TextWaitEnd::Queued,
         }
     }
@@ -925,7 +1059,11 @@ pub(crate) async fn send_event_with_outbox_cancellable(
     let txn_str = txn_owned.to_string();
     if crate::media_send::inflight_cancelled(send_token) { return Ok(None); }
     if let Some(db) = db_path {
-        let _ = outbox_insert_typed(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str), key, event_type);
+        // The row is the core's record before the queue takes the request; a
+        // failed insert must leave a line, not nothing (counts only, no id/content).
+        if let Err(e) = outbox_insert_typed(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str), key, event_type) {
+            tracing::warn!("send_stage: outbox_insert_failed err={e}");
+        }
     }
     let res = send_event_cancellable(state, room, event_type, val, Some(txn_owned), send_token).await;
     settle_outbox_row(db_path, &txn_str, res)

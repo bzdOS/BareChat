@@ -4,7 +4,8 @@
 # START_PUSH_BUILD
 # purpose: Build and test the tip of the canon master without a session: source id,
 #   missing cores in parallel, Android x86_64 release, the android_scenario on the
-#   device, then one OK/FAIL verdict in the hub. task/* branches are not built.
+#   device, the headless gate, then one OK/FAIL verdict in the hub (decided by the builds and the
+#   headless gate; the screen scenarios are an audit). task/* branches are not built.
 # intent: Run by a systemd timer every minute (Type=oneshot, so one instance at a time).
 #   The instance is a DISPATCHER (tick): it holds $STATE/lock and, every PB_POLL_SEC (15) s,
 #   reads the master tip; a tip with no verdict in the journal that is not already running
@@ -84,10 +85,13 @@
 #     PB_EXTRA_PATH, BARECHAT_BUNDLE_STORE (else a directory under the branch dir),
 #     PB_CEILING_KB PB_MIN_MEM_KB PB_MIN_SWAP_KB PB_MEMINFO,
 #     PB_PIPELINE_CMD  replaces the whole pipeline: <cmd> <sha> <branch> <dir>, rc 0 = OK
-#   Run status (journal and hub line): OK only when Android, Linux and Windows are all OK; any FAIL fails
-#     the run and the hub line says "Failed: <platform>:<step>". PB_REQUIRED_PLATFORMS (default
-#     android,linux,windows) lists the platforms that must pass: a required platform that is off fails
-#     the run with step off/disabled. The journal row ends with platforms=<enabled set>; already_done
+#   Run status (journal and hub line): OK only when Android, Linux and Windows are all BUILT and the
+#     headless gate is OK; such a FAIL fails the run and the hub line says "Failed: <platform>:<step>".
+#     A screen scenario that failed after its platform was built (device, node or guest scenario) is an
+#     audit finding: its row keeps FAIL and gains audit=screen, the hub line says "Screen audit red",
+#     the journal note carries audit=<platform>:<step>,... and the status does not change (see verdict3).
+#     PB_REQUIRED_PLATFORMS (default android,linux,windows,headless) lists what must pass: a required
+#     platform or gate that is off fails the run with step off/disabled. The journal row ends with platforms=<enabled set>; already_done
 #     compares it, so a changed set of enabled platforms runs the same commit again. Old rows without
 #     the field count as platforms=android; BASELINE rows match any set.
 #   Optional: PB_LINUX=1 adds, after the Android verdict of the same sha, a Linux line (build.sh build,
@@ -216,7 +220,7 @@ enabled_set() {
 }
 # Platforms a master run must pass: PB_REQUIRED_PLATFORMS, default android,linux,windows.
 # A required platform that is off makes the run FAIL (step off/disabled).
-required_set() { printf '%s' "${PB_REQUIRED_PLATFORMS:-android,linux,windows}"; }
+required_set() { printf '%s' "${PB_REQUIRED_PLATFORMS:-android,linux,windows,headless}"; }
 
 # rc 0 when this (sha, branch) already has a verdict in the journal for the CURRENT platform set.
 # A row whose platforms= field differs does not count, so switching platforms on or off gives a new
@@ -248,6 +252,38 @@ superseded() { # sha
   case "$max" in ''|*[!0-9]*) max=3 ;; esac
   [ "$n" -lt "$max" ] || return 1
   printf '%s' "$tip"
+}
+# tree_pids <pid>...: the pids and every descendant of them (children found by parent pid, repeated to the
+# bottom), one per line. kill_tree <pid>...: ends the whole process tree of those pids and WAITS until none of
+# its processes is alive (TERM, then KILL after PB_KILL_GRACE seconds, up to PB_KILL_WAIT seconds in all);
+# rc 1 when a process survived. A run's prepare, cores and Android build are grandchildren of the pipeline
+# subshell (slot_run -> --phase-build -> prepare_tree.sh -> flutter -> dart), and they write the shared build
+# tree: killing only the direct children left a `flutter gen-l10n` writing lib/l10n while the next run's prepare
+# started (13:43 on 09.12, a truncated l10n_sk.dart). The next run touches the tree only after this returns 0.
+tree_pids() {
+  local seen=" " todo="$*" next p c
+  while [ -n "$todo" ]; do
+    next=""
+    for p in $todo; do
+      case "$seen" in *" $p "*) continue ;; esac
+      seen="$seen$p "
+      for c in $(pgrep -P "$p" 2>/dev/null); do next="$next $c"; done
+    done
+    todo="$next"
+  done
+  printf '%s\n' $seen
+}
+kill_tree() {
+  local pids p sig=TERM t0=$SECONDS alive grace="${PB_KILL_GRACE:-10}" max="${PB_KILL_WAIT:-30}"
+  while :; do
+    pids="$(tree_pids "$@")"
+    alive=""; for p in $pids; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
+    [ -n "$alive" ] || return 0
+    [ $((SECONDS - t0)) -lt "$max" ] || return 1
+    [ $((SECONDS - t0)) -lt "$grace" ] || sig=KILL
+    for p in $alive; do kill -"$sig" "$p" 2>/dev/null; done
+    sleep 0.1
+  done
 }
 # supersede_stage <platform> [logfile]: at a check point of a stage. rc 0 = give up: the stage line goes to the
 # log (stdout when none), $RUN_DIR/superseded gets the tip, and the caller returns 76.
@@ -1013,9 +1049,29 @@ phase_build() {
   local bstore="${BARECHAT_BUNDLE_STORE:-$dir/bundle-store}"; mkdir -p "$bstore"
   # the stand installs and tests only the x86_64 APK; the tick also ships the real-phone arm64 APK
   # of the same commit. PB_ANDROID_ABIS (a flutter --target-platform list) overrides the set
+  # START_ANDROID_NEUTRAL_PATH
+  # purpose: a tag (release) APK carries no path of this machine.
+  # intent: Dart AOT records the script URI as the real path the flutter build ran from
+  #   (file:///<tree>/.dart_tool/flutter_build/dart_plugin_registrant.dart in libapp.so), and
+  #   release_assets.sh refuses build-machine paths. With PB_NEUTRAL_TREE set (tag mode) the build
+  #   runs from that path, which must be a bind mount of this slot's tree (slot k>=2: the path
+  #   with -k appended, like the tree itself); a path that is not that tree fails the stage
+  #   instead of building from the leaking one. The finished APK is then checked for the real
+  #   tree path. Flutter's --filesystem-root/--filesystem-scheme do not reach the AOT compile
+  #   of "flutter build apk" (the gradle plugin takes the properties and never passes them on).
+  # context: the bind mount is made once by root (mount --bind <tree> /work/barechat, or an
+  #   fstab line); the dispatcher runs as agent and cannot unshare or mount.
+  local bdir="."
+  if [ "$PB_MODE" = tag ] && [ -n "${PB_NEUTRAL_TREE:-}" ]; then
+    bdir="$PB_NEUTRAL_TREE"; [ "${SLOT_NUM:-1}" = 1 ] || bdir="$PB_NEUTRAL_TREE-$SLOT_NUM"
+    [ -d "$bdir" ] && [ "$(stat -L -c %d:%i "$bdir" 2>/dev/null)" = "$(stat -L -c %d:%i "$WT" 2>/dev/null)" ] \
+      || { echo "STAGE android FAIL: tag build needs $bdir to be a bind mount of $WT (root: mount --bind $WT $bdir); not building from the real path, it would put it into the APK"; return 95; }
+  fi
+  ( cd "$bdir" && \
   BARECHAT_ANDROID_TARGET_PLATFORMS="${PB_ANDROID_ABIS:-$DEFAULT_ABIS}" \
-  BARECHAT_CORE_STORE="$store" BARECHAT_BUNDLE_STORE="$bstore" flutter_lock scripts/build-android-release.sh > "$dir/android-build.log" 2>&1 \
+  BARECHAT_CORE_STORE="$store" BARECHAT_BUNDLE_STORE="$bstore" flutter_lock scripts/build-android-release.sh > "$dir/android-build.log" 2>&1 ) \
     || { echo "STAGE android FAIL (see $dir/android-build.log)"; return 93; }
+  # END_ANDROID_NEUTRAL_PATH
   # START_ANDROID_ABIS
   # purpose: every requested target-platform lands in the run dir as its own APK with a mode marker.
   # intent: Derive the APK name from each requested platform and copy it next to a <apk>.mode file;
@@ -1036,6 +1092,10 @@ phase_build() {
     esac
     apk="$WT/build/app/outputs/flutter-apk/$name"
     [ -f "$apk" ] || { echo "STAGE android FAIL: no $apk"; return 94; }
+    if [ "$PB_MODE" = tag ] && [ -n "${PB_NEUTRAL_TREE:-}" ] \
+       && unzip -p "$apk" 'lib/*/libapp.so' 2>/dev/null | grep -aqF -- "$(cd "$WT" && pwd -P)"; then
+      echo "STAGE android FAIL: $name carries the build tree path $(cd "$WT" && pwd -P)"; return 96
+    fi
     cp "$apk" "$dir/$name" || { echo "STAGE android FAIL: cannot copy $name"; return 94; }
     printf '%s\n' "$PB_MODE" > "$dir/$name.mode"
   done
@@ -1128,8 +1188,13 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
     #   gate (reuse_sha) enters this path only when the default check set (x86_64 and arm64) is
     #   present in that dir, so the reuse cannot ship fewer ABIs than a fresh build.
     #   context: APK naming is the ANDROID_ABIS block's contract; the scenario still consumes the
-    #   x86_64 APK.
-    local prev apkf
+    #   x86_64 APK. The early gate (schema_checks) runs here too: phase_build, the only other
+    #   place it runs, is skipped by this branch, and a tool/-only change is exactly the kind
+    #   that can break the selectors lint.
+    local prev apkf reuse_chk reuse_rc
+    reuse_chk="$( cd "$WT" && schema_checks 2>&1 )"; reuse_rc=$?
+    printf '%s\n' "$reuse_chk"
+    [ "$reuse_rc" = 0 ] || return "$reuse_rc"
     prev="$(reuse_dir "$REUSE_android")"
     for apkf in "$prev"/app-*-release.apk; do
       [ -f "$apkf" ] || continue
@@ -1616,9 +1681,11 @@ windows_step() { # sha branch dir task
 # START_HEADLESS_STEP
 # purpose: Run the headless gate (scripts/headless_gate.sh, no display, no OCR) for the sha just judged
 #   and write one row to <branch dir>/headless.line. Logs go to <branch dir>/headless/.
-# intent: Informational fourth row; it never changes the run verdict. Runs after the platform stages,
-#   so it never overlaps the stand scenarios. `off` when it could not run (PB_HEADLESS=0, gate script
-#   missing, exit 2); FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 1800 s).
+# intent: Fourth row, and with the platform builds the one that decides the run verdict (verdict3):
+#   the gate has no display and no OCR, so the same commit gives the same answer. Runs after the
+#   platform stages, so it never overlaps the stand scenarios. `off` when it could not run
+#   (PB_HEADLESS=0, gate script missing, exit 2), which fails the run while `headless` is in
+#   required_set; FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 1800 s).
 #   --core console only when BC_CONSOLE_BIN is an executable. PB_HEADLESS_CMD replaces the gate (tests).
 # END_HEADLESS_STEP
 headless_step() { # dir
@@ -1650,11 +1717,32 @@ headless_step() { # dir
 }
 
 # START_VERDICT3
-# purpose: One verdict per sha with three platform rows, in <branch dir>/verdict3 and one hub NOTE.
+# purpose: One verdict per sha with a row per platform and the headless row, in <branch dir>/verdict3
+#   and one hub NOTE; set the run status RUN_V with its reason RUN_ST and the screen audit RUN_AUDIT.
 # intent: Rows ANDROID, LINUX, WINDOWS, each with its reason (failed step, rc, the platform's own
-#   line). A platform whose step is off (PB_LINUX / PB_WINDOWS not 1) shows `off`, never OK, so a
-#   missing platform cannot read as a pass. Reads only what the steps wrote; changes no verdict.
+#   line), then HEADLESS. A platform whose step is off (PB_LINUX / PB_WINDOWS not 1) shows `off`,
+#   never OK, so a missing platform cannot read as a pass.
+#   The run status is decided by what gives one answer per commit: every platform BUILT and the
+#   headless gate OK. A screen scenario (the Android device scenario, the Linux node run, the Windows
+#   guest scenario) runs on shared stands and a real display; the same commit passed and failed there,
+#   so its failure is an audit finding: the row keeps FAIL with its step and gains `audit=screen`,
+#   the step goes to RUN_AUDIT, and the run status does not change. Told apart by what the stages
+#   wrote: Android reached the scenario when scenario.log exists; Linux failed before its bundle
+#   existed on step guard or build; Windows ran its scenario when the row says scenario=FAIL.
 # END_VERDICT3
+# rc 0 when a platform row's failure came from the screen scenario, after the platform was built.
+screen_failure() { # platform row dir
+  local first
+  case "$1" in
+    android) [ -f "$3/scenario.log" ] ;;
+    linux)
+      case "$2" in *"not started: the run failed before the cores were ready"*) return 1 ;; esac
+      first="$(printf '%s' "$2" | sed -nE 's/^[A-Z]+ [A-Z-]+ step=([^ ]+).*/\1/p')"
+      case "$first" in guard|build|"") return 1 ;; *) return 0 ;; esac ;;
+    windows) case "$2" in *" scenario=FAIL"*) return 0 ;; *) return 1 ;; esac ;;
+    *) return 1 ;;
+  esac
+}
 verdict3() { # sha dir task android_verdict rc failed_step
   local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h
   a="ANDROID $av step=${ast:--} rc=$arc"
@@ -1662,26 +1750,40 @@ verdict3() { # sha dir task android_verdict rc failed_step
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
-  printf '%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" > "$dir/verdict3"   # HEADLESS is informational: never read below
-  # The run status: OK only when every platform is OK. A FAIL fails the run; an `off` platform
-  # that is required (required_set) fails it with step off/disabled. RUN_ST names platform and step.
-  RUN_V=OK; RUN_ST=""; local busy=""
-  [ "$av" = OK ] || { RUN_V=FAIL; RUN_ST="android:${ast:--}"; }
+  # The run status: OK only when every platform is built and the headless gate is OK. A build FAIL
+  # fails the run; an `off` platform or gate that is required (required_set) fails it with step
+  # off/disabled. A screen scenario FAIL is audit only. RUN_ST names platform and step.
+  RUN_V=OK; RUN_ST=""; RUN_AUDIT=""; local busy=""
+  if [ "$av" != OK ]; then
+    if screen_failure android "$a" "$dir"; then RUN_AUDIT="android:${ast:--}"; a="$a audit=screen"
+    else RUN_V=FAIL; RUN_ST="android:${ast:--}"; fi
+  fi
   local p line st state
   for p in linux windows; do
     if [ "$p" = linux ]; then line="$l"; else line="$w"; fi
     state="$(printf '%s' "$line" | awk '{print $2}')"
     case "$state" in
       OK) ;;
-      FAIL|STAND-SLOW) st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"; RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}" ;;
+      FAIL|STAND-SLOW)
+        st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"
+        if screen_failure "$p" "$line" "$dir"; then
+          RUN_AUDIT="${RUN_AUDIT:+$RUN_AUDIT,}$p:${st:--}"
+          if [ "$p" = linux ]; then l="$l audit=screen"; else w="$w audit=screen"; fi
+        else RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}"; fi ;;
       BUSY) busy="${busy:+$busy,}$p:busy" ;;
       *) case ",$(required_set)," in *",$p,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:off/disabled";; esac ;;
     esac
   done
+  case "$(printf '%s' "$h" | awk '{print $2}')" in
+    OK) ;;
+    FAIL) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}headless:gate" ;;
+    *) case ",$(required_set)," in *",headless,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}headless:off/disabled";; esac ;;
+  esac
+  printf '%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" > "$dir/verdict3"
   # A platform not run because its screen was busy: YELLOW - not green (unchecked), not red (nothing
   # broke); a FAIL elsewhere keeps the run FAIL. A YELLOW row does not count in already_done: retried.
   if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi
-  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}"
+  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}${RUN_AUDIT:+ audit=$RUN_AUDIT}"
   VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3")"
 }
 
@@ -1748,7 +1850,7 @@ process() { # sha branch
   # once, the two desktop stages as soon as it has the cores in the store ($run/cores.done), or
   # when it ends without them. Each stage keeps its own log and verdict line; the run waits for
   # all three and one failing stage never stops the others.
-  local ppid lpid wpid rp p
+  local ppid lpid wpid rp p ppid_waited="" desktop_skip=""
   RUN_SHA="$sha"; RUN_DIR="$run"
   for rp in android linux windows; do   # tool/-only change since a platform's last build: reuse it
     printf -v "REUSE_$rp" '%s' "$(reuse_sha "$rp" "$sha" "$dir")"
@@ -1757,9 +1859,22 @@ process() { # sha branch
   [ -z "${PB_PIPELINE_CMD:-}" ] || REUSE_android=""   # a stubbed pipeline builds nothing here
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
-  trap 'kill "$ppid" $lpid $wpid $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
+  trap 'kill_tree "$ppid" $lpid $wpid >/dev/null 2>&1; kill $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
   while [ ! -e "$run/cores.done" ] && [ ! -e "$run/superseded" ] && kill -0 "$ppid" 2>/dev/null; do sleep "${PB_POLL:-1}" 9>&-; done
-  if [ ! -e "$run/superseded" ]; then
+  # The desktop stages build from the cores of this run's prepare. A pipeline that ended without cores.done
+  # and not with rc 0 (prepare, source-id, schema or core build failed) has nothing to give them: they do
+  # not start, and their lines name the run's real stage failure instead of a build that cannot work.
+  if [ ! -e "$run/cores.done" ] && [ ! -e "$run/superseded" ]; then
+    wait "$ppid"; rc=$?; ppid_waited=1
+    if [ "$rc" = 75 ]; then desktop_skip=1   # deferred: the run is discarded below, nothing to start
+    elif [ "$rc" != 0 ]; then
+      local pst; pst="$(failed_step "$run")"; pst="$(clean_step "$pst")"
+      [ "${PB_LINUX:-0}" != 1 ] || printf 'LINUX FAIL step=%s not started: the run failed before the cores were ready (rc=%s)\n' "${pst:--}" "$rc" > "$run/linux.line"
+      [ "${PB_WINDOWS:-0}" != 1 ] || printf 'WINDOWS FAIL step=%s prune=skipped scenario=- not started: the run failed before the cores were ready (rc=%s)\n' "${pst:--}" "$rc" > "$run/windows.line"
+      desktop_skip=1
+    fi
+  fi
+  if [ ! -e "$run/superseded" ] && [ -z "$desktop_skip" ]; then
     linux_step "$sha" "$br" "$run" "$task" "$dir" & lpid=$!
     windows_step "$sha" "$br" "$run" "$task" "$dir" & wpid=$!
     # wait for the stages, but notice a superseded mark of any of them at once and stop the others
@@ -1771,7 +1886,12 @@ process() { # sha branch
   fi
   if [ -e "$run/superseded" ]; then
     local stip; stip="$(head -1 "$run/superseded" 2>/dev/null)"
-    for p in "$ppid" $lpid $wpid; do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
+    # the whole tree of every stage is ended and waited for before anything of the next run touches the build tree
+    if ! kill_tree "$ppid" $lpid $wpid; then
+      say "DEFER $br ${sha:0:12}: superseded run's processes are still alive after ${PB_KILL_WAIT:-30}s, the next run waits (build tree stays untouched)"
+      trap - TERM INT HUP; stand_watch_stop
+      return 0
+    fi
     wait "$ppid" 2>/dev/null; [ -z "$lpid" ] || wait "$lpid" 2>/dev/null; [ -z "$wpid" ] || wait "$wpid" 2>/dev/null
     rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}
     trap - TERM INT HUP
@@ -1782,8 +1902,8 @@ process() { # sha branch
     rm -rf "$run"
     return 0
   fi
-  wait "$ppid"; rc=$?
-  wait "$lpid"; wait "$wpid"
+  [ -n "$ppid_waited" ] || { wait "$ppid"; rc=$?; }
+  [ -z "$lpid" ] || wait "$lpid"; [ -z "$wpid" ] || wait "$wpid"
   rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}   # the stages are done with the cores
   trap - TERM INT HUP
   if [ "$rc" = 75 ]; then rm -rf "$run"; say "DEFER $br ${sha:0:12}: heavy step could not start (rc 75)"; return 0; fi
@@ -1794,10 +1914,12 @@ process() { # sha branch
   headless_step "$dir"
   stand_watch_stop
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
-  local fv="$RUN_V" fst="$RUN_ST" fnote="" pubd="" jnote="rc=$rc" sdspan=""
+  local fv="$RUN_V" fst="$RUN_ST" faud="$RUN_AUDIT" fnote="" pubd="" jnote="rc=$rc" sdspan=""
   case "$fv" in OK) ;; YELLOW) fnote=" Not checked (busy): $fst." ;; *) fnote=" Failed: $fst." ;; esac
+  # screen scenarios that were red: named in the hub line and the journal note, never in the status
+  [ -z "$faud" ] || { fnote="$fnote Screen audit red (not part of the verdict): $faud."; jnote="$jnote audit=$faud"; }
   if [ "$fv" = FAIL ] && sdspan="$(stand_down_span "$dir/stand-watch.tsv")"; then
-    jnote="rc=$rc stand=down:$sdspan"
+    jnote="$jnote stand=down:$sdspan"
     rm -f "$STATE/stand-up-since"   # the stand died in this run: an up streak seen before it does not count
     fnote="$fnote Stand down inside the run window ${sdspan}: the tip is re-run when the stand answers."
   fi

@@ -373,6 +373,26 @@ impl ClientBuilder {
         self
     }
 
+    /// Set the HTTP read timeout of the client: a request whose response
+    /// stalls for this long (no byte read) fails, whatever its own total
+    /// timeout. Applies to every request, including the send queue's, which
+    /// replaces the client-wide `RequestConfig` with its own.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn read_timeout(mut self, read_timeout: std::time::Duration) -> Self {
+        self.http_settings().read_timeout = Some(read_timeout);
+        self
+    }
+
+    /// Set the HTTP connect timeout of the client: establishing the TCP (and
+    /// TLS) connection must finish within it, otherwise the request fails.
+    /// Without it a connect on a link that drops packets waits for the
+    /// kernel's SYN retries.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn connect_timeout(mut self, connect_timeout: std::time::Duration) -> Self {
+        self.http_settings().connect_timeout = Some(connect_timeout);
+        self
+    }
+
     /// Set a custom HTTP user agent for the client.
     #[cfg(not(target_family = "wasm"))]
     pub fn user_agent(mut self, user_agent: impl AsRef<str>) -> Self {

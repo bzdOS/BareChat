@@ -615,6 +615,11 @@ class BCEvent {
   /// `utd_reason` only on undecryptable events.
   final String? utdReason;
 
+  /// True when the core decrypted this event (`was_encrypted`): proof that its
+  /// room is encrypted, whatever the room's own flag says. Absent (false) on
+  /// plain, undecryptable and locally made events.
+  final bool wasEncrypted;
+
   /// The transaction id the sending device gave this event, as the core
   /// reports it (`transaction_id`) on the own account's events. It names the
   /// local echo (`queued-<txn>`) of the same send; null when not reported.
@@ -644,6 +649,7 @@ class BCEvent {
     this.status = BCEventStatus.sent,
     this.content,
     this.utdReason,
+    this.wasEncrypted = false,
     this.highlight = false,
     this.transactionId,
     this.canRetry = false,
@@ -696,6 +702,7 @@ class BCEvent {
     status: status,
     content: content,
     utdReason: utdReason,
+    wasEncrypted: wasEncrypted,
     highlight: highlight,
     transactionId: transactionId,
     canRetry: canRetry,
@@ -907,6 +914,7 @@ class BCEvent {
       utdReason: json['utd_reason'] is String
           ? json['utd_reason'] as String
           : null,
+      wasEncrypted: json['was_encrypted'] == true,
       highlight: json['highlight'] == true,
       transactionId: json['transaction_id'] is String
           ? json['transaction_id'] as String

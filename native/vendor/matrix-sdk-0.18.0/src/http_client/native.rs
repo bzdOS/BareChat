@@ -158,6 +158,7 @@ pub(crate) struct HttpSettings {
     pub(crate) user_agent: Option<String>,
     pub(crate) timeout: Option<Duration>,
     pub(crate) read_timeout: Option<Duration>,
+    pub(crate) connect_timeout: Option<Duration>,
     pub(crate) additional_root_certificates: Vec<Certificate>,
     #[cfg(target_os = "android")]
     pub(crate) additional_raw_root_certificates: Vec<Vec<u8>>,
@@ -173,6 +174,7 @@ impl Default for HttpSettings {
             user_agent: None,
             timeout: Some(DEFAULT_REQUEST_TIMEOUT),
             read_timeout: None,
+            connect_timeout: None,
             additional_root_certificates: Default::default(),
             #[cfg(target_os = "android")]
             additional_raw_root_certificates: Default::default(),
@@ -198,6 +200,10 @@ impl HttpSettings {
 
         if let Some(read_timeout) = self.read_timeout {
             http_client = http_client.read_timeout(read_timeout);
+        }
+
+        if let Some(connect_timeout) = self.connect_timeout {
+            http_client = http_client.connect_timeout(connect_timeout);
         }
 
         // On Android there is a problem that causes some certificates to be incorrectly

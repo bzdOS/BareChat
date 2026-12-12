@@ -207,11 +207,17 @@ mod sync_no_sleep_tests {
         assert!(gap >= std::time::Duration::from_millis(4500), "retry after error came after only {gap:?}");
     }
 
+    /// The loop's first round asks with a zero timeout (see `round_settings`:
+    /// a held first sync kept a fresh sign-in waiting for the whole poll), and
+    /// the round after it, with the token the first one returned, is the long
+    /// poll the server holds: without that timeout the loop would spin.
     #[tokio::test(flavor = "multi_thread")]
     async fn sync_request_carries_a_long_poll_timeout() {
-        let reqs = run("timeout", 200, std::time::Duration::from_secs(1)).await;
-        assert!(!reqs.is_empty(), "no /sync request seen");
-        assert!(reqs[0].1.contains("timeout=30000"), "first /sync lacks timeout=30000: {}", reqs[0].1);
+        let (reqs, _port) = run_until_requests("timeout", 2).await;
+        assert!(reqs.len() >= 2, "expected two /sync requests, got {}", reqs.len());
+        assert!(reqs[0].1.contains("timeout=0&"), "first /sync is not a zero-timeout round: {}", reqs[0].1);
+        assert!(reqs[1].1.contains("since=") && reqs[1].1.contains("timeout=30000"),
+            "second /sync is not the long poll of the token: {}", reqs[1].1);
     }
 }
 
@@ -364,6 +370,25 @@ mod first_sync_settings_tests {
     fn later_sync_with_token_has_no_filter() {
         assert!(sync_filter_for(Some("s123_4")).is_none(), "token sync must not carry the filter");
         let _ = sync_settings_for(Some("s123_4"));
+    }
+
+    // The first round of a loop must answer at once, signed in just now (no
+    // token) as much as after an outage (token): a homeserver that holds an
+    // initial sync with nothing to report kept the app in its first round for
+    // the whole 30 s poll (first=true round ms=30003), and an invite that came
+    // meanwhile waited for the end of the hold.
+    #[test]
+    fn first_round_is_not_a_long_poll_with_or_without_a_token() {
+        for token in [None, Some("s123_4")] {
+            let dbg = format!("{:?}", round_settings(true, token));
+            assert!(dbg.contains("timeout: 0ns"), "first round with token {token:?} is a long poll: {dbg}");
+        }
+    }
+
+    #[test]
+    fn later_rounds_are_the_long_poll() {
+        let dbg = format!("{:?}", round_settings(false, Some("s123_4")));
+        assert!(dbg.contains("timeout: 30s"), "a later round does not long-poll: {dbg}");
     }
 }
 

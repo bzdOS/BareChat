@@ -10,10 +10,10 @@
 // cannot schedule (Linux, Windows), to a timer that rings only while the app
 // runs. The tool says which of the two it got, so the model never promises a
 // ring the device will not give.
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Reminder {
@@ -102,7 +102,10 @@ class ReminderStore {
       damaged = true;
     }
     if (damaged) {
-      debugPrint('ReminderStore: part of the stored reminders is unreadable');
+      AgentLog.warn(
+        'ReminderStore',
+        'part_of_the_stored_reminders_is_unreadable',
+      );
       await p.setString(unreadableName, raw);
       rewrite = true;
     }
@@ -245,7 +248,12 @@ class ReminderScheduler {
       try {
         await backend.schedule(r.id, r.title, r.time);
       } catch (e) {
-        debugPrint('ReminderScheduler: the system refused: $e');
+        AgentLog.error(
+          'ReminderScheduler',
+          'the_system_refused',
+          cause: e,
+          fields: {'detail': '$e'},
+        );
         throw const ReminderScheduleException(
           'the system refused to schedule the notification',
         );
@@ -269,12 +277,22 @@ class ReminderScheduler {
     try {
       await backend.show(r.id, r.title);
     } catch (e) {
-      debugPrint('ReminderScheduler: could not show a reminder: $e');
+      AgentLog.error(
+        'ReminderScheduler',
+        'could_not_show_a_reminder',
+        cause: e,
+        fields: {'detail': '$e'},
+      );
     }
     try {
       await onFired?.call(r.id);
     } catch (e) {
-      debugPrint('ReminderScheduler: could not drop a rung reminder: $e');
+      AgentLog.error(
+        'ReminderScheduler',
+        'could_not_drop_a_rung_reminder',
+        cause: e,
+        fields: {'detail': '$e'},
+      );
     }
   }
 
@@ -309,7 +327,12 @@ class ReminderScheduler {
       try {
         await backend.schedule(r.id, r.title, r.time);
       } catch (e) {
-        debugPrint('ReminderScheduler: could not restore a reminder: $e');
+        AgentLog.error(
+          'ReminderScheduler',
+          'could_not_restore_a_reminder',
+          cause: e,
+          fields: {'detail': '$e'},
+        );
       }
     }
   }
@@ -327,6 +350,11 @@ Future<void> restoreReminders(
   try {
     await scheduler.restore(await store.upcoming());
   } catch (e) {
-    debugPrint('restoreReminders: $e');
+    AgentLog.error(
+      'reminders',
+      'restore_failed',
+      cause: e,
+      fields: {'detail': '$e'},
+    );
   }
 }

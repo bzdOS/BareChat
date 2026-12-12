@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // REQ-FIND-007: keyword GIF search backed by Tenor. The real network layer
 // is mocked here (package:http's MockClient) — live provider connectivity
-// with a real Tenor API key was NOT verified as part of this change; see
-// HANDOFF/audit notes.
+// with a real Tenor API key was NOT verified as part of this change.
 import 'dart:convert';
 import 'dart:typed_data';
 

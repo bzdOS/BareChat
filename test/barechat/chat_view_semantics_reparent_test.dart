@@ -10,9 +10,13 @@
 // incoming that opens a day divider, one that moves the read marker, an own
 // send), no node that stays in the tree changes its parent. The engine-rule
 // model of the update stream (AxTreeModel) must also report no violation.
+import 'dart:async';
+
+import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
@@ -70,6 +74,24 @@ class _Backend extends B3ChatBackend {
     sent.add(body);
     return '\$sent${sent.length}';
   }
+
+  /// A sticker's send call returns when this completes. A plain double has no
+  /// typed send, so the `m.sticker` event arrives as a call event.
+  final stickerAnswer = Completer<String?>();
+  @override
+  Future<Map<String, dynamic>?> prepareStickerMedia(
+    String roomId,
+    String mxcUrl,
+  ) async => {
+    'url': mxcUrl,
+    'info': {'mimetype': 'image/png'},
+  };
+  @override
+  Future<String?> sendCallEvent(
+    String roomId,
+    String eventType,
+    String contentJson,
+  ) => stickerAnswer.future;
 }
 
 class _Frame {
@@ -292,5 +314,79 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.testTextInput.receiveAction(TextInputAction.send);
     });
+  });
+
+  // The sync copy of an own sticker can reach the timeline before the send
+  // call returns its id. The sticker was then in the list twice, two rows with
+  // one id and one GlobalKey, and the window's accessibility tree was rebuilt
+  // on every frame after it (the Windows lane's next steps failed).
+  testWidgets('own sticker whose sync copy arrives first shows one row and '
+      'reparents no node', (tester) async {
+    const stickerId = r'$sticker1';
+    await AppState().addRecentSticker('mxc://localhost/sticker');
+    final (backend, handle) = await open(tester, history());
+    expect(find.byType(BCChatView), findsOneWidget);
+
+    // The user picks the sticker; the send call has not returned yet. Each
+    // step is a few frames: the menu closes before the sheet is pushed.
+    Future<void> frames(int n) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.tap(find.byIcon(Icons.emoji_emotions_outlined));
+    await frames(5);
+    await tester.tap(find.byKey(ChatKeys.chatComposerStickerEntry));
+    await frames(10);
+    await tester.tap(find.byTooltip('Send sticker').first);
+    await frames(10);
+
+    // The sync copy lands first.
+    backend.queue.add(
+      incoming([
+        BCEvent(
+          stickerId,
+          senderId: '@me:localhost',
+          senderName: 'Me',
+          eventType: 'm.sticker',
+          messageType: 'm.sticker',
+          body: 'Sticker',
+          originServerTs: now + 1000,
+          content: {
+            'url': 'mxc://localhost/sticker',
+            'info': {'mimetype': 'image/png'},
+          },
+        ),
+      ]),
+    );
+    await frames(15);
+    expect(
+      find.byKey(const ValueKey<String>(stickerId)),
+      findsOneWidget,
+      reason: 'the sync copy of the sticker is a row of the list',
+    );
+
+    // Now the send call returns.
+    final before = _snapshot(tester);
+    spy.model.violations.clear();
+    backend.stickerAnswer.complete(stickerId);
+    final counts = <int>[];
+    final reparented = await pumpAndDiff(tester, before, 40, counts);
+    final bad = spy.model.violations.map((v) => v.toString()).toList();
+    final rows = find
+        .byKey(const ValueKey<String>(stickerId))
+        .evaluate()
+        .length;
+    BareChatBackend().stopSync();
+    await tester.pump(const Duration(seconds: 2));
+    handle.dispose();
+    expect(rows, 1, reason: 'one row for the sticker, not two');
+    expect(
+      reparented,
+      isEmpty,
+      reason: 'nodes that changed parent:\n${reparented.join('\n')}',
+    );
+    expect(bad, isEmpty, reason: 'engine-rule violations:\n${bad.join('\n')}');
   });
 }

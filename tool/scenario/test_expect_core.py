@@ -26,11 +26,13 @@ def test_pinned_texts():
 def test_pinned_waits():
     assert E.wait("net_offline_settle", "windows", 25) == 25
     assert E.wait("net_reconnect", "windows", 25) == 100
+    assert E.wait("net_cut_offline", "windows") == E.wait("net_cut_offline", "windows", 25) == 50
     assert E.wait("net_offline_settle", "android") == 12
     assert E.wait("net_reconnect", "android") == 90
     assert E.wait("net_phone_after_peer_wait", "android") == 120
     assert E.wait("net_phone_after_peer_wait", "linux") == 60
     assert E.wait("net_peer_after_wait", "linux") == 60
+    assert E.wait("close_bar_tree_settle", "linux") == 60
 
 
 def test_sync_wait_multiple_needs_the_sync_wait():

@@ -21,7 +21,7 @@ chk() { total=$((total+1)); if [ "$2" != "$3" ]; then fail=$((fail+1)); printf '
 WT="$T/tree"; ID="$(printf 'cd%.0s' $(seq 32))"; ST="$T/state"; SH="$T/shared"
 mkdir -p "$WT/scripts" "$WT/native" "$T/pbdir" "$T/fb"
 printf '#!/bin/sh\nexit 0\n' > "$WT/scripts/prepare_tree.sh"
-printf '#!/bin/sh\nmkdir -p build/app/outputs/flutter-apk\necho apk > build/app/outputs/flutter-apk/app-x86_64-release.apk\n' > "$WT/scripts/build-android-release.sh"
+printf '#!/bin/sh\npwd > "%s/bwd"\nmkdir -p build/app/outputs/flutter-apk\necho apk > build/app/outputs/flutter-apk/app-x86_64-release.apk\n' "$T" > "$WT/scripts/build-android-release.sh"
 cat > "$WT/scripts/build-core.sh" <<EOF
 #!/bin/sh
 echo "\$1" >> "$T/built"
@@ -57,6 +57,17 @@ chk "shared store: nothing built" "$(built)" ""
 chk "shared store: linux core taken" "$(printf '%s\n' "$out" | grep -c 'core x86_64-unknown-linux-gnu: taken from the shared store')" 1
 chk "shared store: windows core taken" "$(printf '%s\n' "$out" | grep -c 'core x86_64-pc-windows-gnu: taken from the shared store')" 1
 chk "shared store: copied into private store" "$([ -f "$ST/core-store/core/x86_64-pc-windows-gnu/$ID/MANIFEST" ] && echo y)" y
+
+# ---- tag build from a neutral path (release APK carries no build-machine path) ----
+ln -s "$WT" "$T/neutral"; mkdir -p "$T/other"
+rm -f "$T/bwd"; out="$(phase PB_ANDROID_ABIS=android-x64 PB_NEUTRAL_TREE="$T/other")"
+chk "neutral tree that is not the tree: stage fails naming the bind mount" "$(printf '%s\n' "$out" | grep -c 'STAGE android FAIL: tag build needs .*bind mount')" 1
+chk "neutral tree that is not the tree: no build ran" "$([ -e "$T/bwd" ] && echo ran || echo none)" none
+rm -f "$T/bwd"; out="$(phase PB_ANDROID_ABIS=android-x64 PB_NEUTRAL_TREE="$T/neutral")"
+chk "neutral tree that is the tree: build runs from it" "$(cat "$T/bwd" 2>/dev/null)" "$T/neutral"
+chk "neutral tree that is the tree: stage OK" "$(printf '%s\n' "$out" | grep -c 'STAGE android OK')" 1
+rm -f "$T/bwd"; out="$(phase PB_ANDROID_ABIS=android-x64)"
+chk "no PB_NEUTRAL_TREE: build runs from the tree itself" "$(cat "$T/bwd" 2>/dev/null)" "$WT"
 
 # ---- lane commands see the private store ----
 C="$T/canon.git"; S2="$T/state2"

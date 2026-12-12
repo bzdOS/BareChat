@@ -371,6 +371,11 @@ class Run:
         """How many lines of the stub log match the regex rx (from the line start)."""
         return sum(1 for ln in self.fetch_log().splitlines() if re.match(rx, ln))
 
+    def log_counts(self, rxs):
+        """The counts of several regexes over ONE read of the stub log (one guest call, not one per regex)."""
+        lines = self.fetch_log().splitlines()
+        return [sum(1 for ln in lines if re.match(rx, ln)) for rx in rxs]
+
     def wait_log(self, rx, n, seconds):
         """Wait up to `seconds` s (a read per second) until the stub log has at least n lines
         matching rx; True when it has."""
@@ -498,9 +503,40 @@ def has_text(nodes, needle):
 
 # -- the app --------------------------------------------------------------
 def wait(sc, frame, step, ok, why, timeout=WAIT):
-    """Bounded poll: ok(nodes) over a fresh UIA read; the frame per poll is evidence only."""
-    sc.await_frame(lambda: sc.frame_a(frame), lambda p: ok(sc.uia_nodes(step)), why,
-                   why, timeout=timeout, poll=POLL)
+    """Bounded poll: ok(nodes) over a UIA read every POLL s (the first may be the held read of a moment ago, the
+    rest are fresh), at most timeout/POLL + 1 reads. The frame is evidence only and is taken ONCE, when the wait ends (the state shown, the
+    miss, or a raise of ok), under the wait's own name: a frame per poll overwrote the one file, and every
+    one of them was a guest screenshot. -> the nodes of the read that held ok (callers read the same screen
+    from them instead of reading it again)."""
+    waited = 0
+    first = True
+    while True:
+        # the first look may take the read made a moment ago when nothing was sent to the app since (the same
+        # rule as await_frame's first look); every look after a pause is a fresh read
+        nodes = sc.first_look(lambda: sc.uia_nodes(step)) if first else sc.uia_nodes(step)
+        first = False
+        try:
+            held = ok(nodes)
+        except BaseException:
+            _evidence(sc, frame)
+            raise
+        if held:
+            sc.frame_a(frame)
+            sc.say(f"{why} shown after {waited}s")
+            return nodes
+        if waited >= timeout:
+            _evidence(sc, frame)
+            raise _fail(f"{why} after {waited}s")
+        time.sleep(POLL)
+        waited += POLL
+
+
+def _evidence(sc, frame):
+    """The frame of a wait that ends in a failure: a frame that cannot be taken never hides the failure."""
+    try:
+        sc.frame_a(frame)
+    except Exception as exc:   # noqa: BLE001 - evidence only
+        sc.say(f"{frame}: no frame at the failure: {type(exc).__name__}")
 
 
 def column_point(nodes):
@@ -595,8 +631,8 @@ def open_chat(sc, step, frame):
         sc.click_uia(step, lambda nodes: (agent_row(nodes), None) if agent_row(nodes) else (None, "no agent row by id"))
     except Exception as exc:
         raise _fail(f"agent entry in the chat list: {exc}") from None
-    wait(sc, frame, step, lambda n: has(n, CHIP_ANY),
-         "the agent chat is not open: no provider/model chip in the tree", 20)
+    return wait(sc, frame, step, lambda n: has(n, CHIP_ANY),
+                "the agent chat is not open: no provider/model chip in the tree", 20)
 
 
 def choose_model(sc, step, tag, model):
@@ -680,10 +716,11 @@ def agent_setup(sc, run):
 def agent_restart(sc, run):
     step = "agent_restart"
     fresh(sc, "1", step)
-    wait(sc, "agent-restart-entry", step, lambda n: has(n, AGENT_ENTRY),   # a wait, not a tap: the add-a-key row is checked for next
-         "the agent entry is not in the chat list after the restart", 20)
+    # a wait, not a tap: the add-a-key row is checked for next, in the very read that showed the entry
+    nodes = wait(sc, "agent-restart-entry", step, lambda n: has(n, AGENT_ENTRY),
+                 "the agent entry is not in the chat list after the restart", 20)
     import uia_reader
-    if re.search(KEY_PROMPT, uia_reader.text_of(sc.uia_nodes(step))):
+    if re.search(KEY_PROMPT, uia_reader.text_of(nodes)):
         raise _fail("the chat list asks for an API key again after the restart: the saved key "
                     "or the Custom choice was lost")
     open_settings(sc, step, "agent-restart")
@@ -710,8 +747,7 @@ def agent_pick_model(sc, run):
     import uia_reader
     step = "agent_pick_model"
     fresh(sc, "2", step)
-    open_chat(sc, step, "agent-pick-chat")
-    nodes = sc.uia_nodes(step)
+    nodes = open_chat(sc, step, "agent-pick-chat")   # the read that showed the chip: the chip's own title is in it
     if not has(nodes, CHIP_CUSTOM):
         # the chat did not start on Custom: choose it in the picker's own provider menu
         chip = pick(CHIP_ANY)(nodes)[0]
@@ -780,6 +816,7 @@ class WindowsDriver(agent_core.Driver):
                  f"the chip is not {model} with its reply", secs)
 
     def log_count(self, rx): return self.run.log_count(rx)
+    def log_counts(self, rxs): return self.run.log_counts(rxs)
     def wait_log(self, rx, n, secs): return self.run.wait_log(rx, n, secs)
     def detail_count(self, rx): return self.run.detail_count(rx)
     def log_has(self, line): return self.run.log_has(line)
@@ -839,9 +876,8 @@ def agent_search(sc, run):
     import uia_reader
     step = "agent_search"
     fresh(sc, "search", step)
-    wait(sc, "agent-search-entry", step, lambda n: agent_row(n) is not None,
-         "the agent entry's visible name is not in the chat list", 20)
-    entry = agent_row(sc.uia_nodes(step))
+    entry = agent_row(wait(sc, "agent-search-entry", step, lambda n: agent_row(n) is not None,
+                           "the agent entry's visible name is not in the chat list", 20))
     # the query is the agent's own name from the entry's visible name (typing_core.agent_query, one derivation
     # shared with Android), not the localized label
     aname = typing_core.agent_query(uia_reader.name_forms(entry["name"]), AGENT_ENTRY,
@@ -851,9 +887,9 @@ def agent_search(sc, run):
     sc.type_and_verify("room search field", _pick_by_id(ID_SEARCH_FIELD), aname,
                        f"the search text '{aname}' is not in the room search field")
     summary = r"(match|соответству).*" + re.escape(aname)
-    wait(sc, "agent-search-typed", step, lambda n: has_id_text(n, ID_SEARCH_SUMMARY, summary),
-         f"the search summary for '{aname}' is not shown: the search was not applied", 20)
-    if agent_row(sc.uia_nodes(step)) is not None:
+    typed = wait(sc, "agent-search-typed", step, lambda n: has_id_text(n, ID_SEARCH_SUMMARY, summary),
+                 f"the search summary for '{aname}' is not shown: the search was not applied", 20)
+    if agent_row(typed) is not None:    # the same read that shows the summary: filter applied and row still there
         raise _fail(f"the agent row is still listed while searching for '{aname}' "
                     "(the app hides it by design)")
     pick = _pick_by_id(ID_SEARCH_FIELD)

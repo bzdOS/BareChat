@@ -59,7 +59,6 @@ SKIP_PREFIXES = (
     # prevent. Scoped to agents/ only, so a leak in any other .claude/ file
     # (settings, hooks) is still caught.
     '.claude/agents/',
-    'HANDOFF.md',
     # Vendored upstream crates, unmodified. Their own test suites carry literals
     # that are placeholders in their upstream context -- `secret: "Foobar"` in
     # secret_storage.rs, `token: "middle"` in a gap-token test, and an RFC 6749

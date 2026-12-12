@@ -110,7 +110,8 @@ def adb_kind(argv):
         words = words[2:]
     if words[:2] == ["shell", "input"]:
         return "input"
-    if "uiautomator" in words or (words[:1] == ["exec-out"] and "/sdcard/scn.xml" in words):
+    if "uiautomator" in words or (words[:1] == ["exec-out"] and "/sdcard/scn.xml" in words) \
+            or (words[:1] == ["shell"] and any("uiautomator dump" in w for w in words[1:])):
         return "uia"
     return "other"
 
@@ -129,6 +130,38 @@ def adb_run(argv, timeout, input=None):
         raise AdbHung("adb %s hung %ds" % (" ".join(words[:2]), timeout)) from None
 
 
+DUMP_FILE = "/sdcard/scn.xml"
+# One device shell line per screen read: remove the old file, dump, print the dump's own exit code
+# behind a marker, print the file. Was three adb calls (rm, dump, cat); the file is still removed
+# before every dump, so a dump that fails leaves nothing to be read as the screen.
+DUMP_RC_MARK = "@@DUMP_RC:"
+DUMP_SCRIPT = "rm -f %s; uiautomator dump %s; echo %s$?@@; cat %s" % (DUMP_FILE, DUMP_FILE, DUMP_RC_MARK, DUMP_FILE)
+_DUMP_SPLIT = re.compile(r"(?s)^(.*?)" + re.escape(DUMP_RC_MARK) + r"(\d+)@@\r?\n(.*)$")
+# How old a screen read may be and still stand for "the screen now" (no input since, see recent_nodes).
+RECENT_READ_MAX_AGE_S = 1.0
+# adb calls that only read the device: they do not drop the last screen read.
+_READ_ONLY_SHELL = (("rm", "-f", DUMP_FILE), ("dumpsys",), ("pidof",), ("getprop",), ("date",), ("uiautomator", "dump"))
+
+
+def adb_reads_only(args):
+    """True for an adb call that cannot change what the screen shows (the screen read itself, pid and
+    state queries, log reads); everything else, an unknown call included, counts as an action."""
+    a = tuple(args)
+    if a[:1] == ("shell",) and len(a) == 2 and a[1] == DUMP_SCRIPT:
+        return True
+    if a[:2] == ("exec-out", "cat") or a[:2] == ("logcat", "-d"):
+        return True
+    return a[:1] == ("shell",) and any(a[1:1 + len(p)] == p for p in _READ_ONLY_SHELL)
+
+
+def split_dump_output(out):
+    """(dump rc, dump's own text, xml) from the DUMP_SCRIPT output; (None, out, "") when the marker is missing."""
+    m = _DUMP_SPLIT.match(out)
+    if not m:
+        return None, out, ""
+    return int(m.group(2)), m.group(1), m.group(3)
+
+
 class Device:
     def __init__(self, serial, outdir, mode="release"):
         self.serial, self.outdir, self.seq, self.mode = serial, outdir, 0, mode
@@ -137,18 +170,28 @@ class Device:
         # Budget for consecutive unreadable dumps (None: off). While on, nodes() raises
         # lib.BlindScreenBudget once the failed dumps of this step have used the budget.
         self.blind_budget_s, self.blind_spent, self.clock = None, 0.0, time.monotonic
+        # The last good screen read (nodes, xml, clock at its end); dropped by any adb call that can
+        # change the screen. See recent_nodes().
+        self._read = None
 
     def adb(self, *args, binary=False):
+        self._note_adb(args)
         r = adb_run(["adb", "-s", self.serial] + list(args), 120)
         return r.stdout if binary else r.stdout.decode("utf-8", "replace")
 
+    def _note_adb(self, args):
+        if not adb_reads_only(args):
+            self._read = None
+
     def adb_full(self, *args):
         """Like adb(), but returns (returncode, stdout, stderr) as text."""
+        self._note_adb(args)
         r = adb_run(["adb", "-s", self.serial] + list(args), 120)
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
     def adb_stdin(self, script):
         """Run `script` in an `adb shell` that reads it from STDIN (so the text is no host argv word). Returns the rc."""
+        self._read = None
         r = adb_run(["adb", "-s", self.serial, "shell"], 120, input=script.encode("utf-8"))
         return r.returncode
 
@@ -206,9 +249,27 @@ class Device:
         if self.blind_budget_s is not None and self.blind_spent >= self.blind_budget_s:
             raise lib.BlindScreenBudget(self.blind_spent, self.blind_budget_s, self.dump_failures)
         t0 = self.clock()
+        self._read = None
         ns = self._take()
         self.blind_spent = 0.0 if ns else self.blind_spent + (self.clock() - t0)
+        self._read = (ns, self.last_xml, self.clock()) if ns else None
         return ns
+
+    def recent_nodes(self):
+        """The screen as the last good read saw it, or None. Only when no adb call that can change the
+        screen came after that read and it ended at most RECENT_READ_MAX_AGE_S ago: a second dump taken
+        right behind the first would show the same screen at the price of one more dump. None means
+        read again with nodes(). A reuse puts that read's xml back in last_xml."""
+        r = self._read
+        if r is None or self.clock() - r[2] > RECENT_READ_MAX_AGE_S:
+            return None
+        self.last_xml, self.dump_failures = r[1], []
+        return r[0]
+
+    def nodes_or_recent(self):
+        """recent_nodes() when there is one, else a fresh nodes() read."""
+        ns = self.recent_nodes()
+        return ns if ns is not None else self.nodes()
 
     def _take(self):
         # A dump that did not run must never look like a taken dump: the old
@@ -218,18 +279,19 @@ class Device:
         # arrival and an app restart came back byte-identical).
         failures = []
         for _ in range(3):
-            # No file left behind: a dump that fails must not leave the previous screen to be read.
-            self.adb("shell", "rm", "-f", "/sdcard/scn.xml")
-            rc, out, err = self.adb_full("shell", "uiautomator", "dump", "/sdcard/scn.xml")
-            text = out + err
-            xml = self.adb("exec-out", "cat", "/sdcard/scn.xml")
+            # One device shell line: the file is removed first, so a dump that fails leaves no
+            # file for the read to find. The dump's own exit code comes back behind a marker.
+            _rc, out, err = self.adb_full("shell", DUMP_SCRIPT)
+            rc, text, xml = split_dump_output(out)
+            text = text + err
             # AOSP prints "UI hierchary dumped to: <path>" (sic); match the part both spellings share.
             ns = lib.parse_dump(xml) if rc == 0 and " dumped to" in text else []
             if ns:
                 self.last_xml = xml
                 self.dump_failures = []
                 return ns
-            failures.append("rc=%s %s" % (rc, text[:200].replace("\n", " ")))
+            failures.append("rc=%s %s" % (rc if rc is not None else "no-exit-code-marker (adb rc %s)" % _rc,
+                                          text[:200].replace("\n", " ")))
             time.sleep(1)
         self.last_xml = ""
         self.dump_failures = failures
@@ -258,13 +320,17 @@ class Device:
             f.write(body)
         self.made.append(name)
 
-    def evidence(self, label):
-        """Save the current dump; in capture mode also the screen picture, which must not be one colour."""
+    def evidence(self, label, reuse_read=False):
+        """Save the current dump; in capture mode also the screen picture, which must not be one colour.
+        reuse_read: the caller read the screen a moment ago and did nothing since (recent_nodes): that read
+        is the evidence, no second dump."""
         self.seq += 1
         base = "%02d-%s" % (self.seq, label)
         budget, self.blind_budget_s = self.blind_budget_s, None  # evidence is taken even when the budget is spent
         try:
-            ns = self.nodes()
+            ns = self.recent_nodes() if reuse_read else None
+            if ns is None:
+                ns = self.nodes()
         finally:
             self.blind_budget_s = budget
         with open(os.path.join(self.outdir, base + ".xml"), "w", encoding="utf-8") as f:
@@ -312,9 +378,12 @@ class Device:
     def wait_for(self, pred, secs=15, step=0.5):
         end = time.time() + secs
         ns = []
+        first = True
         while time.time() < end:
             try:
-                ns = self.nodes()
+                # The first read may be the one taken right before (recent_nodes): same screen.
+                ns = lib.screen_now(self) if first else self.nodes()
+                first = False
             except lib.BlindScreenBudget:
                 return []  # dump_failures stays set: the caller reads it as a blind screen
             if pred(ns):
@@ -672,7 +741,7 @@ class Runner:
             def pick(ns):
                 return lib.find(ns, needles, cls="Button")
         for _ in range(max_swipes + 1):
-            ns = d.nodes()
+            ns = lib.screen_now(d)  # open_menu_for has just read this screen; a swipe drops that read
             n = pick(ns)
             if n:
                 return n
@@ -712,7 +781,7 @@ class Runner:
         if not lib.is_login_screen(ns):
             name, _ = d.evidence("login-screen-missing")
             return False, name, "login screen not shown after a proven reset"
-        d.evidence("login-screen")
+        lib.evidence_of_read(d, "login-screen")
         # Each field is looked up again right before use (keyboard down, fresh dump);
         # a missing field fails the step at once, nothing is typed into a guess.
         for key, value in (("server", need("STAND_HOMESERVER")), ("user", user), ("password", pw)):
@@ -760,11 +829,18 @@ class Runner:
                 ok = lib.find(ns, lib.N_OK, cls="Button")
                 if ok:
                     d.tap_node(ok)
+            elif lib.recovery_key_dialog(ns):
+                # Server-triggered post-login recovery-key dialog: record the first-start
+                # dump like push-unavailable, dismiss with Close, keep waiting for the list.
+                dumpname, _ = d.evidence("recovery-key-dialog")
+                closed, cwhy = lib.close_recovery_key_dialog(d, ns)
+                self.login_notes.append(
+                    "recovery-key dialog: " + ("closed" if closed else cwhy))
             elif lib.is_chat_list(ns):
                 self.list_reached_at = time.time()
                 break
             time.sleep(2)
-        name, ns = d.evidence("after-login")
+        name, ns = lib.evidence_of_read(d, "after-login")
         fl = self.flags("after-login")
         note = "; ".join(self.login_notes + ["notification permission " + fl])
         if "no deny button on the permission prompt" in self.login_notes:
@@ -1146,7 +1222,7 @@ class Runner:
         ok, line = self.peer("raw", "enc", os.environ["SCENARIO_PHONE"])
         self.raw_before = lib.parse_raw_line(line) if ok else None
         self.bubbles_before = lib.empty_own_bubbles(d.nodes())
-        self.own_bubbles_before = gate.own_bubble_count(d.nodes())
+        self.own_bubbles_before = gate.own_bubble_count(lib.screen_now(d))  # same screen as the read above
         ns = self.open_menu_for(self.peer_text)
         if ns is None:
             name, _ = d.evidence("reaction-no-message")
@@ -1163,7 +1239,7 @@ class Runner:
             d.nodes, lambda ns: lib.reaction_visible(ns, lib.THUMBS_UP),
             time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S,
             blind=self.dump_blind, error=self.dump_error, info=info)
-        name, _ = d.evidence("reaction")
+        name, _ = lib.evidence_of_read(d, "reaction")
         ok, note = lib.latency_verdict(delay, limit, "reaction on the phone")
         if lib.blind_note(info, limit, "reaction on the phone", lib.host_load()):
             # Unreadable screen in the deciding window: FAIL with the honest text, no retry here.
@@ -1244,7 +1320,7 @@ class Runner:
         found, _lo, hi, _ns = lib.poll_dumps(
             fetch, lambda n: lib.reaction_visible(n, lib.THUMBS_UP),
             time.monotonic, time.sleep, start, BOTH_SIDES_POLL_BUDGET_S)
-        name, ns_ev = self.dev.evidence("reaction-both-sides")
+        name, ns_ev = lib.evidence_of_read(self.dev, "reaction-both-sides")
         shown = found or lib.reaction_visible(ns_ev, lib.THUMBS_UP)
         if found:
             note = "; reaction seen on the phone after %d ms" % int(round(hi * 1000))
@@ -1366,7 +1442,7 @@ class Runner:
             fetch, lambda ns: lib.own_deleted_state(ns, text, markers, deleted_before)[0],
             time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S,
             blind=self.dump_blind, error=self.dump_error, info=info)
-        name, ns2 = d.evidence("delete-message")
+        name, ns2 = lib.evidence_of_read(d, "delete-message")
         screen_ok, screen_why = lib.own_deleted_state(ns2, text, markers, deleted_before)
         # The peer's server view can lag the phone's own label: poll it like the wire check.
         peer_start = time.monotonic()

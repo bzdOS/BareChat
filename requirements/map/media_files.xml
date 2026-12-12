@@ -81,7 +81,7 @@
        met on every platform this app ships) and the thumbnail claim is
        tracked exclusively under REQ-MEDIA-040 going forward. This repo's
        own map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists — see HANDOFF.md. -->
+       longer exists. -->
   <playback_webm_video_format_req ID="REQ-MEDIA-009" ISSUES="1" OPEN="0">
     <actor>User receiving a WebM-format video</actor>
     <action>Play the video in the app</action>

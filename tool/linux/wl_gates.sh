@@ -256,12 +256,13 @@ hover_react() {
 #   step close_bar ("message menu still open after Escape"; the matching nodes with role, states and ancestor chain go to
 #   $out/close_bar-sem.txt, named in the reason); a tree that cannot be read fails it with the reason.
 close_bar() {
-  local i src
+  local i settle_cap
+  settle_cap="${WL_TREE_SETTLE_CAP:-$(python3 "$here/../scenario/expect_core.py" wait linux close_bar_tree_settle)}" \
+    || fail close_bar "the named wait close_bar_tree_settle could not be read"
   for i in 1 2 3; do
     shot pp-check close_bar
-    sem_has "$(menu_needle)"; src=$?
-    [ "$src" = 2 ] && fail close_bar "$sem_why"
-    [ "$src" = 0 ] || return 0
+    # the first look is given the named wait, the looks after an Escape a single read: the same one function
+    menu_tree_settle "$([ "$i" = 1 ] && echo "$settle_cap" || echo 0)" && return 0
     [ "$i" = 3 ] && break
     say "message menu still open (try $i), Escape"
     wl_input key Escape; sleep 1
@@ -273,7 +274,32 @@ close_bar() {
   timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} ancestry --regex ${pid:+--pid "$pid"} "$(menu_needle)" >"$ev" 2>&1 \
     || printf '(ancestry read ended rc=%s)\n' "$?" >>"$ev"
   close_bar_live_probe "$ev" "$pid"
-  fail close_bar "message menu still open after Escape (matching nodes with ancestors and the liveness probe: $ev)"
+  fail close_bar "message menu still open after Escape and after the named wait close_bar_tree_settle=${settle_cap}s (matching nodes with ancestors and the liveness probe: $ev)"
+}
+# purpose: THE one place where a message menu seen in the tree is given time to leave it. A closed menu (a pressed item,
+#   an Escape) is painted away at once but the Linux accessibility bridge keeps its subtree (panel "Dialog" with the
+#   "React" button, every extent -1) until a later update: the 10.12 scn-20261210-024317 close_bar failure read the stale
+#   node three times, then "menu_after_pause=gone" with the app painting; lib/ closes the menu with the stock Navigator.pop
+#   of showModalBottomSheet (message_bubble.dart) and has no second path. Pressing Escape for a stale node would leave
+#   the chat (REQ-CHAT-048), so the tree is polled, once a second, for at most the named wait close_bar_tree_settle
+#   (tool/scenario/message_texts.json waits, linux; the failed run's close_bar took 70.4 s from the first read to the
+#   probe's "gone", so the cap is 60 s) and nothing else is tried: no frame, no OCR, no coordinates, no repeat of the step.
+#   input: $1 the cap in seconds (close_bar passes the named wait for its first look, 0 after an Escape); env
+#   WL_TREE_SETTLE_CAP (seconds, tests only) replaces the named value in close_bar. output: rc 0 the menu is not in the
+#   tree (the seconds it took are said), rc 1 it is still there after the cap; a tree that cannot be read fails the step
+#   close_bar with the reason.
+menu_tree_settle() {
+  local cap="$1" start=$SECONDS src
+  while :; do
+    sem_has "$(menu_needle)"; src=$?
+    [ "$src" = 2 ] && fail close_bar "$sem_why"
+    if [ "$src" = 1 ]; then
+      [ $((SECONDS - start)) -ge 2 ] && say "message menu left the tree after $((SECONDS - start)) s"
+      return 0
+    fi
+    [ $((SECONDS - start)) -ge "$cap" ] && return 1
+    sleep 1
+  done
 }
 # purpose: Decide, from facts, between the two readings of "the tree holds the message menu but the frame shows none"
 #   (08-hover-a.png of the 09.12 g2_react failures, 3 of ~60 runs): (a) the app paints and its semantics hold a route that

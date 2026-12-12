@@ -110,3 +110,39 @@ def test_reset_start_prepares_the_dir(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         R.main()
     _assert_prep_before_task(sent["start"])
+
+
+def _run_prep(tmp_path, access):
+    """Run SESSION1_TEMP_PREP in pwsh against a directory under tmp_path with stubbed Get-Acl and icacls;
+    returns the icacls calls it made."""
+    import shutil
+    import subprocess
+    exe = shutil.which("pwsh")
+    if not exe:
+        pytest.skip("no pwsh")
+    d = str(tmp_path / "ut")
+    prep = G.SESSION1_TEMP_PREP.replace(G.SESSION1_TEMP, d)
+    script = (
+        "$global:calls = @()\n"
+        "function icacls { $global:calls += ($args -join ' ') }\n"
+        "function Get-Acl { param($LiteralPath) $ace = [pscustomobject]@{AccessControlType='Allow'; "
+        f"FileSystemRights={access['rights']}; InheritanceFlags={access['inh']}; IdentityReference="
+        "([pscustomobject]@{} | Add-Member -MemberType ScriptMethod -Name Translate -Value { param($t) "
+        f"[pscustomobject]@{{Value='{access['sid']}'}} }} -PassThru)}}; "
+        "[pscustomobject]@{Access=@($ace)} }\n"
+        + prep + "\n'CALLS=' + $global:calls.Count\n")
+    out = subprocess.run([exe, "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=60)
+    assert "CALLS=" in out.stdout, out.stdout + out.stderr
+    return int(out.stdout.split("CALLS=")[1].split()[0])
+
+
+GOOD = {"rights": 0x1301BF, "inh": 3, "sid": "S-1-5-32-545"}
+
+
+def test_prep_skips_the_icacls_when_the_dir_already_carries_the_grant(tmp_path):
+    assert _run_prep(tmp_path, GOOD) == 0
+
+
+@pytest.mark.parametrize("change", [{"rights": 0x120089}, {"inh": 0}, {"inh": 1}, {"sid": "S-1-5-32-544"}])
+def test_prep_grants_when_the_grant_is_missing_or_weaker(tmp_path, change):
+    assert _run_prep(tmp_path, {**GOOD, **change}) == 1

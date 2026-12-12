@@ -143,7 +143,14 @@ public class Inp {
     Expected = (uint)Math.Abs(notches);
     return n;
   }
+  [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
+  // the scan code of a virtual key (MAPVK_VK_TO_VSC = 0); a seam so a host without user32 can test Key
+  public static Func<uint, uint> ScanOf = delegate(uint vk) { return MapVirtualKey(vk, 0); };
+  // ONE key injector: a key sent by virtual key carries the scan code a real keyboard sends with it (the
+  // Flutter engine builds its physical key and the Latin fallback on a non-Latin layout from it); the
+  // KEYEVENTF_UNICODE path (vk 0, the character in scan) is left as it is
   static INPUT Key(ushort vk, ushort scan, uint flags) {
+    if (vk != 0 && scan == 0 && (flags & 0x04) == 0) scan = (ushort)ScanOf(vk);
     var k = new INPUT();
     k.type = 1; k.u.ki.wVk = vk; k.u.ki.wScan = scan; k.u.ki.dwFlags = flags;
     return k;
@@ -337,6 +344,7 @@ if (-not (Test-Path -LiteralPath @PATH@ -PathType Leaf)) { Write-Output 'NOFILE'
 
 START = r"""
 $tn = '@TASK@'
+$sw = [Diagnostics.Stopwatch]::StartNew()
 @SCHHELPER@
 @S1TEMPPREP@
 New-Item -ItemType Directory -Force -Path @OUTQ@ | Out-Null
@@ -344,16 +352,20 @@ $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
 $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
 @GRANTFILE@
 $null = schtasks /Delete /TN $tn /F 2>&1
+$msPrep = $sw.ElapsedMilliseconds
 @SESSION1RU@
+$msRu = $sw.ElapsedMilliseconds
 # A console window of its own, even hidden, takes the foreground from the
 # app and swallows typed keys: the headless host gives the task no window.
 $cmd = 'conhost.exe --headless powershell -NoProfile -ExecutionPolicy Bypass -File @SCRIPT@'
 $r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU $ru /IT /RL HIGHEST /F
 Write-Output $r
 if (-not $schOk) { exit 4 }
+$msCreate = $sw.ElapsedMilliseconds
 $r = Invoke-Sch /Run /TN $tn
 Write-Output $r
 if (-not $schOk) { exit 5 }
+Write-Output ('startms: prep=' + $msPrep + ' ru=' + ($msRu - $msPrep) + ' create=' + ($msCreate - $msRu) + ' run=' + ($sw.ElapsedMilliseconds - $msCreate))
 """
 
 
@@ -624,6 +636,12 @@ def _start_call(start_ps):
                            f"{_diagnose()}")
 
 
+# CONTRACT: START output text -> "prep=.. ru=.. create=.. run=.." (guest-side ms of the START's parts) or "-"
+def start_parts(text):
+    m = re.search(r"^startms: (prep=\d+ ru=\d+ create=\d+ run=\d+)\s*$", text or "", re.M)
+    return m.group(1) if m else "-"
+
+
 def _check_start(rc, text):
     if rc == 7:
         raise G.GuestError(G.NO_SESSION1_USER)
@@ -715,7 +733,8 @@ def _split_wait_reply(text):
 
 def _session_report_fast(start_ps, out, script, blob, secret):
     report, polls, scrub_text = "", 0, None
-    ph = {"write": 0, "start": "-", "wait": "-", "scrub": "-"}
+    ph = {"write": 0, "start": "-", "wait": "-", "scrub": "-", "parts": "-",
+          "wparts": "-"}
     try:
         t0 = time.monotonic()
         try:
@@ -724,6 +743,8 @@ def _session_report_fast(start_ps, out, script, blob, secret):
             rc, text = _start_call(first)
         finally:
             ph["start"] = _ms(t0)   # the script write is inside it
+            ph["parts"] = start_parts(text) if rc == 0 else "-"
+            ph["wparts"] = W.parts_text()
         if rc == 6:
             raise G.GuestError(f"write {script}: {text.strip()[-300:]}")
         _check_start(rc, text)
@@ -749,7 +770,8 @@ def _session_report_fast(start_ps, out, script, blob, secret):
                 raise G.GuestError("cleanup " + left)
         finally:
             print(f"phases: write={ph['write']} start={ph['start']} "
-                  f"wait={ph['wait']} polls={polls} scrub={ph['scrub']}",
+                  f"wait={ph['wait']} polls={polls} scrub={ph['scrub']} "
+                  f"start_parts: {ph['parts']} worker: {ph['wparts']}",
                   file=sys.stderr, flush=True)
     return report
 

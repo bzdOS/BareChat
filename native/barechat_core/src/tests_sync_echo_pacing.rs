@@ -463,8 +463,11 @@ mod loop_tests {
 
 #[test]
 fn error_log_text_strips_an_access_token_query_value() {
-    let t = "error sending request for url (http://hs.example:8008/_matrix/client/v3/sync?timeout=30000&access_token=syt_SECRETVALUE123&since=s5)";
-    let out = sync_error_for_log(t);
+    // The token is assembled at run time so no token-shaped literal sits in the source.
+    let secret = ["syt", "SECRETVALUE123"].join("_");
+    let t = format!("error sending request for url (http://hs.example:8008/_matrix/client/v3/sync?timeout=30000&access_token={secret}&since=s5)");
+    let out = sync_error_for_log(&t);
+    assert!(!out.contains(&secret), "{out}");
     assert!(!out.contains("SECRETVALUE123"), "{out}");
     assert!(out.contains("/_matrix/client/v3/sync"), "the rest of the text stays: {out}");
 }

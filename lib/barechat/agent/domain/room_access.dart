@@ -9,10 +9,10 @@
 // for that room, and can take the yes back. The user's own conversations with
 // the agent are always open to it (the user asked for that: the agent sees its
 // own chats, this one included).
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AgentRoomAccess {
@@ -75,7 +75,7 @@ class AgentRoomAccess {
       damaged = true;
     }
     if (damaged) {
-      debugPrint('AgentRoomAccess: part of the stored list is unreadable');
+      AgentLog.warn('AgentRoomAccess', 'part_of_the_stored_list_is_unreadable');
       await p.setString(unreadableName, raw);
       await _write(p, ids);
     }

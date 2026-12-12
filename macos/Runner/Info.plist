@@ -31,10 +31,25 @@
 	     instead, with no app code required. -->
 	<key>LSMultipleInstancesProhibited</key>
 	<true/>
+	<!-- macOS ends the app at the first microphone or camera access when the
+	     matching usage string is missing from the Info.plist (the entitlements
+	     alone only allow the access): voice messages and calls need the
+	     microphone, video calls and photos the camera, sharing a place the
+	     location. The texts are those of the iOS Info.plist. The entitlements
+	     test in test/barechat/macos_usage_descriptions_test.dart keeps every
+	     capability in the entitlements files paired with its key here. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Open the camera and take a picture to share them with your contacts on BareChat.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Share your location with your contacts in BareChat.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Share your location with your contacts in BareChat.</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record voice message and share them with your contacts on BareChat.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

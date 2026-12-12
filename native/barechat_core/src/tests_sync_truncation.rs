@@ -1176,16 +1176,15 @@ mod sync_truncation_ffi_tests {
     /// Both media tests share the mock's global upload log.
     static MEDIA_UPLOAD_SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-    /// The media job's bounded wait counts from the start of the job, not from
-    /// after its setup. The wait bound is 4 s and the setup takes 5 s; the
-    /// server answers 6 s after the request, so the job is always `queued`.
-    /// The bound can only be noticed once the setup ends, so the correct job
-    /// answers when the setup ends, while a bound restarted after the setup
-    /// would answer 4 s later. The job's time is compared with a plain 5 s
-    /// timer started at the same instant: host stalls hit both alike, so the
-    /// allowance (half the bound) is not eaten by load.
+    /// The media job's idle bound starts after its setup, not before it. The
+    /// idle bound is 4 s, the setup takes 5 s; the server answers 6 s after
+    /// the request and nothing moves meanwhile, so the job is still `queued`,
+    /// but only once 4 s of silence have passed AFTER the setup: not before 9 s
+    /// from the start. A bound started before the setup would answer at about
+    /// 5 s. Host stalls only lengthen the job, so the lower bound is
+    /// load-independent.
     #[tokio::test(flavor = "multi_thread")]
-    async fn media_job_wait_is_bounded_from_job_start_not_after_setup() {
+    async fn media_job_idle_bound_starts_after_setup() {
         let _serial = MEDIA_UPLOAD_SERIAL.lock().await;
         MEDIA_TEST_OVERRIDE.lock().unwrap().push(("send_media_bound:test".to_string(), 4000, 5000));
         let v = run_slow_start_case_timed("send_media_bound", std::time::Duration::from_secs(6), std::time::Duration::from_millis(5000), |h, room, op| {
@@ -1200,36 +1199,151 @@ mod sync_truncation_ffi_tests {
                 std::ptr::null(), 0, empty.as_ptr(), op.as_ptr(),
             )
         }).await;
-        let (v, _took, _timer) = v;
-        // Load-independent: the server answers 6 s after the request, past the
-        // 4 s bound, so only a wait counted from job start reports `queued`.
-        // (Wall-clock time after setup includes real device/queue work that
-        // stretches arbitrarily under host load, so it is not asserted here;
-        // the exact rule is pinned by the injected-clock test below.)
-        assert_eq!(v["queued"], true, "job result: {v}");
+        let (v, took, _timer) = v;
+        assert_eq!(v["queued"], true, "a silent send after the setup is still queued: {v}");
+        assert!(took >= std::time::Duration::from_secs(9),
+            "queued after {took:?}: the 5 s setup was counted into the 4 s idle bound");
     }
 
-    /// Deterministic for any load: the pause always lasts at least 100 ms, which
-    /// exceeds the 50 ms bound, so the bound is spent on return. A bound taken
-    /// after the pause would still have ~50 ms left (stalls only make that
-    /// mutation harder to notice, never make correct code fail).
+    /// Deterministic for any load: the setup's end instant is taken inside the
+    /// setup itself, and the budget must still hold its whole idle bound there.
+    /// A bound started before the setup would have lost the setup's 300 ms.
     #[tokio::test]
-    async fn media_wait_begin_fixes_bound_before_setup_pause() {
-        let b = media_wait_begin(Duration::from_millis(50), Duration::from_millis(100)).await;
-        assert!(b.remaining(tokio::time::Instant::now()).is_zero());
+    async fn media_wait_begin_starts_bound_after_setup() {
+        let idle = Duration::from_millis(100);
+        let (setup_end, b, took) = media_wait_begin(idle, Duration::from_millis(50), async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            tokio::time::Instant::now()
+        }).await;
+        assert!(took >= Duration::from_millis(350), "setup took {took:?}");
+        assert!(b.remaining(setup_end) >= idle, "the bound was started before the setup ended");
     }
 
-    /// Deterministic: with an injected clock, a 4 s bound started at job start
-    /// is exhausted when a 5 s setup ends; one started after setup is not.
-    #[test]
-    fn media_wait_budget_counts_from_job_start() {
-        let t0 = tokio::time::Instant::now();
-        let after_setup = t0 + Duration::from_secs(5);
-        let b = MediaWaitBudget::start(t0, Duration::from_secs(4));
-        assert_eq!(b.remaining(t0 + Duration::from_secs(1)), Duration::from_secs(3));
-        assert!(b.remaining(after_setup).is_zero(), "bound must be spent once the 5 s setup ends");
-        let late = MediaWaitBudget::start(after_setup, Duration::from_secs(4));
-        assert_eq!(late.remaining(after_setup), Duration::from_secs(4));
+    /// The foreground media send must wake a send queue the SDK stopped after a
+    /// recoverable send error: enable_send_queue is the same resume the outbox
+    /// and console retries use, and it runs before the idle wait. A queue left
+    /// disabled stays asleep, so the event remains queued with no progress even
+    /// after the upload; the wake re-enables it before the wait. The mock room is
+    /// unencrypted, so the e2ee device refresh is a no-op and only the one
+    /// `set_enabled(true)` reaches the global queue. One-shot sync (no background
+    /// resume loop) keeps the wake attributable to the media path itself.
+    /// With the queue woken and a server that answers at once, the send makes
+    /// real progress, so the outcome is Sent (event_id) — not Queued.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn media_foreground_send_wakes_a_stopped_send_queue() {
+        let _serial = MEDIA_UPLOAD_SERIAL.lock().await;
+        init_logging();
+        let room_id_str = "!mediawake:localhost";
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let server = tokio::spawn(serve_mock_slow_send(
+            listener,
+            truncation_sync_body(room_id_str),
+            std::time::Duration::ZERO,
+        ));
+        let store = temp_store_dir("mediawake");
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+
+        let sync = move || {
+            tokio::task::spawn_blocking(move || {
+                let ptr = barechat_sync(handle_addr as *mut BareChatClient, std::ptr::null());
+                unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+            })
+        };
+        sync().await.unwrap();
+
+        // The SDK disables the whole send queue on a recoverable send error;
+        // reproduce that stopped state before the foreground media send.
+        tokio::task::spawn_blocking(move || {
+            let bc = unsafe { &mut *(handle_addr as *mut BareChatClient) };
+            let c = bc.client.clone().unwrap();
+            bc.rt.block_on(c.send_queue().set_enabled(false));
+        })
+        .await
+        .unwrap();
+
+        // Short idle bound, no artificial setup pause; the wake runs before the wait.
+        MEDIA_TEST_OVERRIDE
+            .lock()
+            .unwrap()
+            .push(("send_media_wake:test".to_string(), 8000, 0));
+        let room_c = CString::new(room_id_str).unwrap();
+        let op_c = CString::new("send_media_wake:test").unwrap();
+        let mime = CString::new("application/octet-stream").unwrap();
+        let fname = CString::new("p.bin").unwrap();
+        let empty = CString::new("").unwrap();
+        let info = CString::new("{}").unwrap();
+        let data = b"abc";
+        let rc = barechat_send_media_start(
+            handle_addr as *mut BareChatClient,
+            room_c.as_ptr(),
+            data.as_ptr(),
+            3,
+            mime.as_ptr(),
+            fname.as_ptr(),
+            empty.as_ptr(),
+            empty.as_ptr(),
+            info.as_ptr(),
+            std::ptr::null(),
+            0,
+            empty.as_ptr(),
+            op_c.as_ptr(),
+        );
+        assert_eq!(rc, 0, "media start must accept the send");
+
+        // The wake happens before the idle wait, so by the time the job answers
+        // the queue has been resumed. Poll to a terminal JSON result.
+        let mut polled = String::new();
+        for _ in 0..200 {
+            let s = unsafe {
+                let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op_c.as_ptr());
+                let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
+                barechat_free_string(ptr);
+                s
+            };
+            if s != "{}" && !s.is_empty() {
+                polled = s;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert!(!polled.is_empty(), "media job must answer, poll stayed at {{}}");
+        let v: serde_json::Value =
+            serde_json::from_str(&polled).unwrap_or_else(|e| panic!("job result must be JSON, got {polled:?}: {e}"));
+        // The queue was woken before the wait and the mock answers at once, so
+        // the send makes real progress and must be Sent; Queued is only for a
+        // real no-progress window >= MEDIA_SEND_WAIT.
+        assert!(
+            v.get("event_id").is_some(),
+            "woken queue with a responsive server must end Sent, not Queued: {v}"
+        );
+        assert!(
+            v.get("queued").is_none(),
+            "Queued means no progress for the idle bound; this send had progress: {v}"
+        );
+
+        // The foreground media path re-enabled the queue the test stopped.
+        let enabled = tokio::task::spawn_blocking(move || {
+            let bc = unsafe { &*(handle_addr as *mut BareChatClient) };
+            let c = bc.client.clone().expect("client handle");
+            let rid = ruma::RoomId::parse(room_id_str).expect("valid room id");
+            let room = c.get_room(&rid).expect("synced room is known to the client");
+            room.send_queue().is_enabled()
+        })
+        .await
+        .unwrap();
+        assert!(
+            enabled,
+            "foreground media send must wake a stopped send queue before the idle wait"
+        );
+
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(handle_addr as *mut BareChatClient);
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
     }
 
     /// barechat_sync_start (background loop path): room JSON must carry
@@ -1594,6 +1708,7 @@ mod sync_truncation_ffi_tests {
         assert_eq!(j["content"]["m.relates_to"]["event_id"], "$target:localhost");
         assert_eq!(j["content"]["m.relates_to"]["key"], "\u{1F44D}");
         assert_eq!(j["redacted"], false);
+        assert_eq!(j["was_encrypted"], true, "a decrypted event says so: {j}");
     }
 
     #[test]

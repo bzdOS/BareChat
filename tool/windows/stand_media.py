@@ -824,7 +824,7 @@ def send_sticker(sc, nodes, poll, sleep, gpath, name):
         raise S.StepFail("file dialog never opened after import from photo")
     sc.type_a(gpath)
     sc.gi("key", "Enter")
-    ok = wait_node(nodes, poll, ["Ok"], exact=True)
+    ok = wait_node(nodes, poll, arb_strings(["ok"]), exact=True)
     if ok is None:
         raise S.StepFail("pack name dialog has no Ok button (%s)" % (
             _screen_summary(nodes())))
@@ -1104,13 +1104,20 @@ def cancel_step(sc, nodes=None, poll=None, put=None, sleep=None,
         hit = {}
 
         def ctl():
+            # Two consecutive reads must give the same centre: the offline
+            # banner shifts the list while the layout settles, and a point
+            # from a snapshot taken mid-shift lands on another control.
+            first_ns = nodes()
+            first = node_centre(first_ns, cid)
             hit["ns"] = nodes()
             hit["pt"] = node_centre(hit["ns"], cid)
-            return hit["pt"] is not None
+            return hit["pt"] is not None and hit["pt"] == first
         if not poll(ctl, CANCEL_BUBBLE_WAIT):
-            raise S.StepFail(f"cancel control ({cid}) not found on the "
-                             f"pending bubble of {fx['name']} [{LAST_MISS}] "
-                             f"(screen had: "
+            raise S.StepFail(f"cancel control ({cid}) not found, or its "
+                             f"position never settled (two reads in a row "
+                             f"with the same centre), on the pending bubble "
+                             f"of {fx['name']} within {CANCEL_BUBBLE_WAIT} s "
+                             f"[{LAST_MISS}] (screen had: "
                              f"{_screen_summary(nodes())})")
         # The tree lists cache-extent items the MSAA bridge does not flag
         # offscreen: a control below the chat list is "found" but a click
@@ -1128,8 +1135,13 @@ def cancel_step(sc, nodes=None, poll=None, put=None, sleep=None,
         sc.click(hit["pt"])
         if not poll(lambda: not name_shown(nodes(), fx["name"]),
                     CANCEL_GONE_WAIT):
+            reply = arb_strings(["chatViewReplyingToLabel"])
+            landed = named_node(nodes(), reply) is not None
             raise S.StepFail(f"the bubble of {fx['name']} is still shown "
-                             f"{CANCEL_GONE_WAIT} s after Cancel upload")
+                             f"{CANCEL_GONE_WAIT} s after Cancel upload"
+                             + ("; a reply bar to the file appeared: the "
+                                "click landed on the reply action" if landed
+                                else ""))
     _cut_around(sc, cancelling)
     if poll(lambda: _peer_has(sc, binary, env, room_id, sender, before,
                               fx) is not None, CANCEL_PEER_WAIT):

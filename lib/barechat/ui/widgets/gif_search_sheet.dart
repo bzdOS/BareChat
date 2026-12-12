@@ -226,7 +226,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                                   ? (maybeL10n(context)?.gifResultLabel ?? 'GIF result')
                                   : (maybeL10n(context)?.gifResultLabelWithDescription(gif.description) ?? 'GIF: ${gif.description}'),
                               child: Material(
-                                color: Colors.transparent,
+                                type: MaterialType.transparency,
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(8),
                                   onTap: () => Navigator.pop(context, gif),

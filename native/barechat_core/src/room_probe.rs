@@ -248,7 +248,13 @@ pub(crate) fn schedule_room_probe(state: &Arc<AccountState>, client: &Client, ro
         // local store with no request and no permit.
         let from_store = probe_from_store(&room).await;
         let (space_marker, encrypted) = match from_store {
-            Some(p) => (p.space_marker, p.encrypted),
+            // The store holds the event (or the SDK confirmed the state): no request.
+            Some(RoomProbe { space_marker, encrypted: Some(e) }) => (space_marker, Some(e)),
+            // The store says nothing about encryption: only the server can say a room is plain.
+            Some(RoomProbe { space_marker, encrypted: None }) => {
+                let _permit = ROOM_PROBE_PERMITS.acquire().await;
+                (space_marker, latest_encryption_flag(room.latest_encryption_state().await))
+            }
             None => {
                 let _permit = ROOM_PROBE_PERMITS.acquire().await;
                 let space_marker = fetch_type_marker(&client, &room, SPACE_ROOM_MARKER_TYPE).await;
@@ -292,9 +298,10 @@ pub(crate) fn register_probe_invalidation_handler(client: &Client, state: Arc<Ac
 /// purpose: Answer the room probe from the local state store when the room is
 ///   joined and its full state has been synced: the space marker is the
 ///   presence of the custom state event, the encryption flag is the presence
-///   of `m.room.encryption`. In such a room an absent event is read as "not
-///   encrypted" for display only: the SDK's own encryption-state flag is NOT
-///   touched (it keeps guarding the send path). Returns
+///   of `m.room.encryption`. An absent event is NOT read as "not
+///   encrypted" (the encryption answer is then None and the caller asks the
+///   server); the SDK's own encryption-state flag is NOT touched (it keeps
+///   guarding the send path). Returns
 ///   None (the caller asks the server) for any room whose state is not fully
 ///   known locally (invite, just created, partial) or when the store read fails.
 /// input: the room.
@@ -314,11 +321,16 @@ pub(crate) async fn probe_from_store(room: &Room) -> Option<RoomProbe> {
     // whose sync carried no `m.room.encryption`, so the send path still asks
     // the server once before it may send in clear. Only the probe's answer
     // (a display value) is derived from the store.
+    // An absent event is NOT read as "plain": a sync marks a joined room's
+    // state as fully synced whether or not it carried `m.room.encryption`
+    // (the event may come in a later sync), so absence is unconfirmed. The
+    // answer then stays None and the caller asks the server, whose 404 is the
+    // only thing that makes a room plain.
     let encrypted = match encryption_state_flag(room.encryption_state()) {
-        Some(f) => f,
-        None => room.get_state_event(ruma::events::StateEventType::RoomEncryption, "").await.ok()?.is_some(),
+        Some(f) => Some(f),
+        None => room.get_state_event(ruma::events::StateEventType::RoomEncryption, "").await.ok()?.map(|_| true),
     };
-    Some(RoomProbe { space_marker, encrypted: Some(encrypted) })
+    Some(RoomProbe { space_marker, encrypted })
 }
 // END_PROBE_FROM_STORE
 
@@ -385,6 +397,18 @@ pub(crate) fn pick_joined_at(member_ts: Option<u64>, remembered: Option<u64>) ->
     member_ts.filter(|t| *t > 0).or(remembered.filter(|t| *t > 0))
 }
 
+/// purpose: Server timestamp (ms) of the room's `m.room.create` event from the
+///   local state store; `None` when the store has no create event or no time.
+async fn room_create_ts(room: &Room) -> Option<u64> {
+    use matrix_sdk::deserialized_responses::SyncOrStrippedState;
+    use matrix_sdk::ruma::events::room::create::RoomCreateEventContent;
+    let raw = room.get_state_event_static::<RoomCreateEventContent>().await.ok()??;
+    match raw.deserialize().ok()? {
+        SyncOrStrippedState::Sync(ev) => Some(u64::from(ev.origin_server_ts().0)).filter(|t| *t > 0),
+        _ => None,
+    }
+}
+
 /// `room_to_json` plus the (async) `space_children` list for space rooms —
 /// populates the previously-dead `BCRoom.spaceChildren` Dart field.
 pub(crate) async fn room_to_json_async(state: &Arc<AccountState>, client: &Client, room: &Room) -> serde_json::Value {
@@ -428,6 +452,15 @@ pub(crate) async fn room_to_json_async(state: &Arc<AccountState>, client: &Clien
         }
         Ok(None) => { tracing::info!("BCSORT joined_at {} member_none", rid_sfx); None }
         Err(_) => { tracing::info!("BCSORT joined_at {} member_err", rid_sfx); None }
+    };
+    // A fresh login's first sync carries no own membership event (lazy-loaded
+    // members) and nothing was entered this session: the room's create event
+    // time is then the best server time the store has, instead of leaving the
+    // room with no ordering key at the bottom of the list.
+    let member_ts = match member_ts.filter(|t| *t > 0) {
+        Some(t) => Some(t),
+        None if room_entered_at(state, &rid_str).is_none() => room_create_ts(room).await,
+        None => None,
     };
     if let Some(t) = pick_joined_at(member_ts, room_entered_at(state, &rid_str)) {
         json["joined_at"] = serde_json::json!(t);
@@ -596,7 +629,9 @@ mod room_json_encryption_tests {
         {"type":"m.room.create","state_key":"","sender":"@a:localhost","event_id":"$c1","origin_server_ts":1,"content":{"room_version":"10"}},
         {"type":"m.room.encryption","state_key":"","sender":"@a:localhost","event_id":"$e1","origin_server_ts":2,"content":{"algorithm":"m.megolm.v1.aes-sha2"}}]}},
       "!plain:localhost":{"state":{"events":[
-        {"type":"m.room.create","state_key":"","sender":"@a:localhost","event_id":"$c2","origin_server_ts":1,"content":{"room_version":"10"}}]}}
+        {"type":"m.room.create","state_key":"","sender":"@a:localhost","event_id":"$c2","origin_server_ts":1,"content":{"room_version":"10"}}]}},
+      "!born:localhost":{"state":{"events":[
+        {"type":"m.room.create","state_key":"","sender":"@u:localhost","event_id":"$c3","origin_server_ts":1796900000000,"content":{"room_version":"10"}}]}}
     }}}"#;
 
     async fn serve(listener: TcpListener) {
@@ -723,6 +758,13 @@ mod room_json_encryption_tests {
         // whose state it cannot yet call complete; that must stay absent,
         // never a made-up false.
         assert!(plain_json.get("is_encrypted").is_none(), "{plain_json}");
+        // A room this account created before this login: the first sync of a
+        // fresh login carries no own membership event, so the only server time
+        // in the store is the create event. Without it the room sorts to the
+        // bottom of a long chat list (linux scenario step b_list, 37 rooms).
+        let born = client.get_room(matrix_sdk::ruma::room_id!("!born:localhost")).expect("born room");
+        let born_json = room_to_json_async(&crate::AccountState::shared(), &client, &born).await;
+        assert_eq!(born_json["joined_at"], serde_json::json!(1_796_900_000_000u64), "{born_json}");
     }
 }
 

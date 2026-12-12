@@ -44,7 +44,7 @@ What it does, in order:
      agent runs in session 0 and has no screen, and a local account that is not
      the logged-on domain user gets a different failure.
   3. In the user session: moves the mouse (the display sleeps and gives a black
-     frame), starts the exe, waits --wait seconds, reports PID, session id,
+     frame), starts the exe, waits up to --wait seconds (polling; it leaves WINDOW_SETTLE s after the main window shows, or at once on an exit), reports PID, session id,
      whether it is alive and its window handle, and grabs the window rectangle
      with CopyFromScreen (retrying if the frame is all black).
   4. With --close: PostMessage WM_CLOSE (0x0010) to the main window of THAT pid
@@ -112,8 +112,32 @@ public class W {
 """
 
 
+# Seconds the launch keeps watching the process after its main window has appeared: a Flutter window exists
+# before its first frame (a frame taken at once is black) and a crash right after the window is still caught.
+# Never beyond the --wait ceiling counted from the start.
+WINDOW_SETTLE = 5
+
+# Wait-Window($p, $wait, $settle) -> seconds waited: polls every 500 ms until the process has exited, or
+# `settle` seconds have passed since its main window first showed, or `wait` seconds since the start.
+WAIT_WINDOW_PS = r"""
+function Wait-Window($p, $wait, $settle) {
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  $winAt = $null
+  while ($true) {
+    $p.Refresh()
+    if ($p.HasExited) { break }
+    $t = $sw.Elapsed.TotalSeconds
+    if ($null -eq $winAt -and $p.MainWindowHandle -ne [IntPtr]::Zero) { $winAt = $t }
+    if ($t -ge $wait -or ($null -ne $winAt -and ($t - $winAt) -ge $settle)) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  return [math]::Round($sw.Elapsed.TotalSeconds, 1)
+}
+"""
+
 LAUNCH = r"""
 @S1TEMP@
+@WAITFN@
 $ErrorActionPreference = 'Continue'
 $exe = @EXE@
 $wait = @WAIT@
@@ -213,8 +237,10 @@ try {
   $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -RedirectStandardOutput $stdoutF -RedirectStandardError $stderrF
   $null = $p.Handle   # keep the handle open so ExitCode stays readable
   Rep ('pid=' + $p.Id)
-  Start-Sleep -Seconds $wait
-  $p.Refresh()
+  # poll instead of a fixed sleep: up to the same $wait ceiling, but leave WINDOW_SETTLE seconds after the main
+  # window shows (or at once when the app has exited); the report line waited= tells the real time
+  $waited = Wait-Window $p $wait @SETTLE@
+  Rep ('waited=' + $waited)
   if ($p.HasExited) {
     Rep ('alive=0')
     Rep ('exitcode=' + $p.ExitCode)
@@ -565,6 +591,8 @@ def main():
                   .replace("@USERSESSIONREP@", G.USER_SESSION_REP_PS)
                   .replace("@EXE@", G.ps_quote(args.exe))
                   .replace("@WAIT@", str(args.wait))
+                  .replace("@WAITFN@", WAIT_WINDOW_PS)
+                  .replace("@SETTLE@", str(WINDOW_SETTLE))
                   .replace("@CLOSE@", "$true" if args.close else "$false")
                   .replace("@OUT@", G.ps_quote(out))
                   .replace("@LOGTAG@", log_tag_part(args.log_tag))
@@ -642,9 +670,10 @@ def main():
                                [l for l in report.splitlines()
                                 if l.startswith("EXCEPTION")][0])
         pid = kv.get("pid", "?")
+        waited = kv.get("waited", args.wait)   # the real time up to the window; --wait is only the ceiling
         if kv.get("alive") != "1":
             raise G.GuestError(
-                f"pid {pid} was not alive after {args.wait}s, exit code "
+                f"pid {pid} was not alive after {waited}s, exit code "
                 f"{kv.get('exitcode', 'unknown')}")
         sess = kv.get("session")
         if sess is None:
@@ -681,7 +710,7 @@ def main():
         # END_GUEST_LAUNCH_FRAME
         # START_GUEST_LAUNCH_VERDICT
         text = (f"pid {pid} hwnd {int(kv['hwnd']):#x} session 1 alive after "
-                f"{args.wait}s, frame {kv.get('frame_size')} sha256 {sha[:16]}"
+                f"{waited}s, frame {kv.get('frame_size')} sha256 {sha[:16]}"
                 f"{' (ALL BLACK)' if kv.get('frame_black') == '1' else ''}")
         ok = kv.get("frame_black") != "1"
         if not ok and any(kv.get(k, "0").isdigit() and int(kv.get(k, "0")) > 0

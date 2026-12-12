@@ -198,6 +198,43 @@ fn hydrated_preview_survives_a_tick_without_cached_event() {
     assert!(!m.hydrate_preview("!new", ev("$f", 9999)));
 }
 
+// The next three have no Dart test: the create-event time as the join time of a
+// room that was there before the sign-in is core-only. A row whose tick had no
+// event time is ordered by its join time (`activity_for`'s last resort); the first
+// event time a later read brings takes its place.
+
+fn joined(id: &str, t: i64) -> RowInput {
+    RowInput { joined_at: t, ..row(id) }
+}
+
+#[test]
+fn hydrated_preview_replaces_the_join_time_a_row_was_ordered_by() {
+    let mut m = model();
+    tick(&mut m, vec![at("!a", 5000), joined("!new", 100)]);
+    assert_eq!(m.sort_time("!new"), Some(100), "no event time yet: ordered by the join time");
+    assert_eq!(order(&m), vec!["!a", "!new"]);
+    assert!(m.hydrate_preview("!new", ev("$e", 9000)));
+    assert_eq!(m.sort_time("!new"), Some(9000), "the event time replaces the join time");
+    assert_eq!(order(&m), vec!["!new", "!a"]);
+}
+
+#[test]
+fn backfilled_time_replaces_the_join_time_a_row_was_ordered_by() {
+    let mut m = model();
+    tick(&mut m, vec![at("!a", 5000), joined("!new", 100)]);
+    assert!(m.apply_backfill("!new", 9000, 0));
+    assert_eq!(m.sort_time("!new"), Some(9000), "the read's time replaces the join time");
+    assert_eq!(order(&m), vec!["!new", "!a"]);
+}
+
+#[test]
+fn a_backfill_leaves_the_event_time_of_a_tick_alone() {
+    let mut m = model();
+    tick(&mut m, vec![RowInput { joined_at: 100, ..at("!r", 7000) }]);
+    assert!(!m.apply_backfill("!r", 9000, 0), "a real tick value always wins");
+    assert_eq!(m.sort_time("!r"), Some(7000));
+}
+
 // ---- leave handling (room_store_test.dart / room_store_merged_test.dart pending-leave groups) ----
 
 fn with_m(id: &str, mem: Membership) -> RowInput {

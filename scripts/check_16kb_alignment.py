@@ -44,8 +44,7 @@ Google Play's 16 KB requirement applies only to 64-bit native libraries
 release APK, several plugins' armeabi-v7a/x86 (32-bit) libraries sit at
 p_align=0x1000 unconditionally (that is the toolchain default for 32-bit
 targets) and that is expected, not a defect — checking them would produce a
-permanent, unfixable false failure. See HANDOFF.md's 2026-08-2x entries for
-the measurements this rests on.
+permanent, unfixable false failure.
 
 Per-ABI split APKs
 -------------------

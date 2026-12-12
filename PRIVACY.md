@@ -14,8 +14,15 @@ BareChat contains no analytics, no telemetry, no crash reporter, no advertising
 identifier, and no Google Play Services dependency. Nothing in this app reports
 anything to its developers.
 
+BareChat also has built-in AI agents. They are the one part of the app that can
+send the content of your messages to a service other than your homeserver: the
+model provider whose API key you save. Nothing is sent there until you save a
+key and write to the agent. What is sent, to whom, and how to stop it is in
+[AI agents](#agents).
+
 *   [Matrix](#matrix)
 *   [Who else the app talks to](#who-else)
+*   [AI agents](#agents)
 *   [Local storage](#storage)
 *   [Encryption](#encryption)
 *   [App permissions](#app-permissions)
@@ -24,7 +31,8 @@ anything to its developers.
 
 ## <a id="matrix" href="#matrix">#</a> Matrix
 
-BareChat speaks the [Matrix](https://matrix.org) protocol. It is only a client:
+BareChat speaks the [Matrix](https://matrix.org) protocol. As a Matrix client it
+is only a client:
 it connects to whatever compatible Matrix server the user chooses, and that
 server's own data protection terms are what govern the user's data. The
 developers of BareChat do not run a server, do not see any traffic, and cannot
@@ -46,6 +54,7 @@ contacted.
 | `tile.openstreetmap.org` | Rendering map tiles for a location pin or a live location share, in the in-app map view. | Yes — don't open a location message. |
 | the linked website itself | Building a link preview card. See below. | Yes — the setting is off by default. |
 | Tenor (`tenor.googleapis.com`) | GIF search, **only** if the build was compiled with a `TENOR_API_KEY`. No key is committed, so a build from this repository makes no Tenor requests at all and GIF search reports itself unavailable. | Yes. |
+| the model provider you configured for an agent (Anthropic, OpenRouter, OpenCode Zen, OpenCode Go, Command Code, Z.ai, or a base URL you typed) | Every agent request, and loading the provider's model list. Carries your conversation with the agent and any tool results. See [AI agents](#agents). | Yes — save no key and the agent cannot make a request. |
 | a UnifiedPush distributor | Push notifications, if the user set one up. See [Push notifications](#push-notifications). | Yes — no distributor means no push. |
 
 ### Link previews
@@ -106,6 +115,140 @@ Session *exports* (the explicit "export session" action) are a separate matter
 and are always encrypted: PBKDF2-HMAC-SHA256 over a user-supplied passphrase
 with a random salt, then AEAD. An export is never written in plaintext.
 
+## <a id="agents" href="#agents">#</a> AI agents
+
+The agent is a chat with a language model, started by you, that can use a few
+tools. It is the part of BareChat where content leaves your device for a service
+that is not your homeserver. This section says what, because the rest of this
+document would otherwise read as if it could not.
+
+### What is sent, and to whom
+
+Each request the agent makes goes to the endpoint of the provider selected for
+that conversation, and to nobody else: the provider's own address for Anthropic,
+OpenRouter, OpenCode Zen, OpenCode Go, Command Code and Z.ai, or the base URL you
+typed for a custom provider (`https://`, or `http://` only for a loopback host
+such as a local model server). The request is made by the native core; the app
+has no relay of its own.
+
+A request contains:
+
+- your API key, in the authorization header only (it is never written to the
+  agent log or into the request body);
+- the model name, the reply limit, and the reasoning-effort setting;
+- the conversation: every message you typed to the agent and every answer it
+  gave earlier (earlier tool results are *not* resent in later requests, but the
+  agent's answers may restate them);
+- the definitions of the tools the agent may call;
+- the results of tools the agent ran during this request, which is how the text
+  of a chat reaches the model;
+- for OpenCode Go only, a `BareChat/<version>` User-Agent and a per-conversation
+  session id header.
+
+Loading a model list sends the key to the provider's `/models` endpoint.
+
+Once the text is at the provider, **its** terms govern it: how long it is
+retained, whether it is logged, whether it is used for training. BareChat has no
+control over that and cannot vouch for any provider. An aggregator such as
+OpenRouter forwards your request to the model's own host, a further party.
+
+### What the agent can read of your chats
+
+- **Matrix rooms are closed to the agent by default.** The first time it asks to
+  read a room (`read_room`, or `search_messages` limited to one room), a card
+  asks you. If you allow it, the answer is remembered for that room and the
+  agent may read it from then on, until you take it back in the agent settings.
+  If you decline, the model is told so and told not to ask again unless you ask
+  it to.
+- Reading a room sends up to 30 messages per call, each cut to 500 characters:
+  sender, time and text. Images, files, voice and similar are described by kind
+  only (`[image]`, `[file: name]`), never their content.
+- **End-to-end encrypted rooms are no exception.** The app decrypts a message to
+  show it to you, so a room you opened to the agent is read in plain text and
+  sent to the provider. End-to-end encryption protects a message from the
+  homeserver, not from a recipient's own client that forwards it. Opening an
+  encrypted room to the agent decides that the provider may see it. A message
+  that cannot be decrypted is passed as `[could not be decrypted]`.
+- `search_messages` without a room searches all your chats locally but returns
+  matches only from chats you opened to it; for the others it returns only how
+  many matches were hidden.
+- **The chat list is not behind that gate.** `list_rooms` runs without asking and
+  gives the model the name, direct-chat flag, unread count and last-activity time
+  of up to 50 of your chats, all of them, including the ones you did not open to
+  the agent (a direct chat is usually named after the person). A message preview
+  is included only for chats open to the agent.
+- Your own conversations with the agent are always open to it, including ones
+  from other chats you have had with it. Deleting a conversation removes it from
+  the device.
+- Reading is not limited to the agent's text: a model that is told to follow
+  instructions can be handed instructions by someone who wrote in a chat you
+  opened to it. The tools mark everything they return as untrusted data and the
+  model is told not to obey it, but that is a request to the model, not a
+  guarantee. The protection that does not depend on the model is that sending
+  needs your confirmation.
+
+### What the agent can do for you
+
+- **Send a message.** `send_message_to_contact` puts a text into a room you are
+  already in, only after a card shows you the exact room and the exact text and
+  you press Send. The tool is offered only when a Matrix account is signed in.
+  Decline sends nothing. It is the only built-in tool that writes anywhere
+  outside the device; there is no tool to join, leave, invite, delete or change
+  settings.
+- **Reminders** are created, listed and cancelled without asking; they live in
+  the app's preferences on the device and ring as local notifications (scheduled
+  in the system on Android, iOS and macOS; on Linux and Windows a timer that only
+  runs while the app is open). The title of a reminder is text the model wrote.
+- **MCP and the hub (desktop only).** You can start a local MCP server from a
+  command you type; it runs as an ordinary process with your user's rights and
+  inherits the app's environment, and BareChat cannot restrict what it does.
+  Tools you call by hand in that screen ask for confirmation, with the exact
+  arguments, every time. Separately, if a local task-and-journal hub program is
+  installed (found through an environment variable, your home directory or the
+  app's folder), the agent starts it as a local process and may call its read-only
+  tools (tasks, journal, presence, queue state) without asking, so their results,
+  which are your own notes, go to the model provider; adding a task or sending to a
+  queue asks first. If no such program is found, none of this happens, and the app
+  does not contact any hub server on its own.
+
+### Where it is stored on the device
+
+- **The API key** is stored per provider in the platform secure storage, as
+  described under [Local storage](#storage): Android Keystore, Windows DPAPI,
+  the login keyring on desktop Linux, the keychain on macOS and iOS. The app
+  reads the key back after saving and tells you if the storage refused it; it
+  does not fall back to a plain file. Unlike the Matrix store, which falls back
+  to unencrypted when there is no keyring, the agent key is simply not saved in
+  that case. On macOS, a build signed without the keychain entitlement keeps it
+  in the login keychain file instead of the data-protection keychain.
+- **Conversations are not in that storage.** The text of your conversations with
+  the agent, including the tool results shown in them (so including chat text it
+  read), is kept in the app's ordinary preferences (`SharedPreferences`), as is
+  the list of rooms you opened to it, your reminders and the MCP command. That is
+  not encrypted by the app, and it is not covered by the Matrix store's
+  encryption described under [Local storage](#storage). A message from an
+  encrypted room that the agent read is therefore also on disk in plain text, in
+  a place the encrypted store was meant to keep it from. Delete the conversation
+  to remove it.
+- **The agent log**, `agent-log.jsonl` in the app's documents directory (rotated
+  at 2 MiB to `agent-log.jsonl.1`), records what the agent did: provider, model,
+  tool names, counts, sizes, durations, status codes. By its own rule it never
+  carries the key or the text of a message, a reply or a tool result; that rule
+  is kept by the code that writes to it, not enforced by the file. The log is not
+  sent anywhere. It is written in release builds too.
+
+### How to turn it off
+
+- Do not save a key, or remove it under *AI agents / API key*: the agent then
+  cannot make a request. A custom local server still needs some key value typed
+  in.
+- Take a chat back with *Stop the agent reading* in the same settings screen.
+- Delete a conversation to remove its text from the device. Remove the MCP
+  command to stop the desktop server from starting. A hub program is started
+  only if one is installed where the app looks.
+- Not signing in to Matrix keeps the agent away from your chats entirely: with
+  no account it sees only its own conversations.
+
 ## <a id="encryption" href="#encryption">#</a> Encryption
 
 All communication with a server uses transport encryption (HTTPS).
@@ -131,7 +274,7 @@ These are the Android permissions; iOS names differ where an iOS build exists.
 
 | Permission | Why |
 | --- | --- |
-| `INTERNET` | Talking to the Matrix server. |
+| `INTERNET` | Talking to the Matrix server and, if you use an agent, to its model provider. |
 | `VIBRATE` | Vibration for local notifications. |
 | `RECORD_AUDIO` | Voice messages, and voice/video calls. |
 | `READ_EXTERNAL_STORAGE` | Sending files from the device. |

@@ -25,6 +25,23 @@ fn queued_line_names_queue_error_and_seconds() {
 #[test]
 fn queued_line_without_observable_error_says_so() {
     let v = queued_line("t", Duration::from_secs(9), Duration::from_secs(7), &QueueState::default());
-    assert_eq!(v["error"], "send still queued: no progress for 7 s, send ran 9 s in all, no send-queue error reported, last SDK step not exposed");
+    assert_eq!(v["error"], "send still queued: no progress for 7 s, send ran 9 s in all, no send-queue error reported, last requests: observer not installed");
     assert_eq!(v["queued"], true);
+}
+
+#[test]
+fn queued_line_carries_the_request_snapshot_instead_of_the_stub() {
+    let st = QueueState { requests: Some("last requests: PUT send 200 312ms; POST keys_claim in flight 18400ms".into()), ..Default::default() };
+    let e = queued_line("t", Duration::from_secs(20), Duration::from_secs(20), &st)["error"].as_str().unwrap().to_string();
+    assert!(e.ends_with(", last requests: PUT send 200 312ms; POST keys_claim in flight 18400ms"), "{e}");
+    assert!(!e.contains("not exposed"), "{e}");
+}
+
+#[test]
+fn queued_line_names_how_long_the_setup_took() {
+    let st = QueueState { setup: Some(Duration::from_millis(5_230)), ..Default::default() };
+    let e = queued_line("t", Duration::from_secs(20), Duration::from_secs(20), &st)["error"].as_str().unwrap().to_string();
+    assert!(e.contains(", setup before the send took 5230 ms"), "{e}");
+    let none = queued_line("t", Duration::from_secs(1), Duration::from_secs(1), &QueueState::default())["error"].as_str().unwrap().to_string();
+    assert!(!none.contains("setup before the send"), "{none}");
 }

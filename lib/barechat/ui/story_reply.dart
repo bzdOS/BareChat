@@ -15,8 +15,7 @@
 ///         authorUserId: storyEvent.senderId!, storyEvent: storyEvent)
 ///   Deliberately decoupled from the exact hook shape (VoidCallback vs.
 ///   something richer) so a small signature mismatch at merge time doesn't
-///   require rewriting this function — see HANDOFF for the integration
-///   note.
+///   require rewriting this function.
 // END_STORY_REPLY
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/barechat_backend.dart';

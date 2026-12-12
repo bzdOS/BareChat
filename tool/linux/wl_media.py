@@ -633,20 +633,29 @@ def offline_stage(d, run, ui=None, sleep=time.sleep, clock=time.monotonic, dialo
 # Log paths (as the harness writes them): the homeserver's own log is the file tool/linux/tesths/start.sh redirects the
 # server's output to, $TESTHS_DATA/hs.log; start.sh recreates it (">") at every start, so it holds the requests since the
 # restart. wl_scenario.sh knows the server dir as $WL_HS_DIR (data under $WL_HS_DIR/data), so the candidates are
-# $WL_HS_LOG, $WL_HS_DIR/hs.log, $WL_HS_DIR/data/hs.log. A's app log during these steps is $out/app-a1.log (app_start in
-# wl_scenario.sh), exported as WL_MEDIA_APP_LOG. WL_MEDIA_RESTART_EPOCH is the epoch second of the server start and
+# $WL_HS_LOG, resolved ONCE by hs_log_path() in wl_scenario.sh (WL_HS_LOG, else $TESTHS_DATA/hs.log) and exported; no guess
+# list here. A's app log during these steps is the log of the app instance running at that moment (app_log_cur, set by
+# app_start: app-a1.log before the restart step, app-a2.log after it, and the media steps run after it), exported as
+# WL_MEDIA_APP_LOG. The core logs to stderr (tracing fmt, UTC "...Z" stamps, ANSI colours), which app_start redirects there. WL_MEDIA_RESTART_EPOCH is the epoch second of the server start and
 # WL_MEDIA_NET_DROP_S the seconds media_net_restore waited until the app dropped its no-network state.
 _TS_RE = re.compile(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:?\d{2})?")
 _REQ_RE = re.compile(r"\b(PUT|POST)\b\S*\s+\S*?(/send/|/upload)")
 _STATUS_RE = re.compile(r"(?<![\w./:-])([1-5]\d\d)(?![\w.:-])")
 _APP_RE = re.compile(r"send_queue|SendQueue|queue_resume|media_send|e2ee_guard")
+# Timeline lines (the step's chronological cut of the core log): the above plus what the HTTP observer and the sync loop say.
+_TL_RE = re.compile(r"send_queue|SendQueue|queue_resume|media_send|e2ee_guard|room_key_share|last requests|sync round|send queue|retry|timed out|(?i:error)|not enabled, sleeping|queue is empty, sleeping|received a request to send|shutting down|Recoverable error|Unrecoverable error|Checking if a room key needs to be shared|doesn't need to be shared|Created a to-device request carrying room keys|Created batch of to-device messages|carrying a room key or a withheld|m\.room_key and withheld|group session recipients|Rotating (?:a )?room key|Encrypting content of type|Received a `/keys/claim`|Collected user/device pairs that are missing an Olm session|Established new Olm sessions|claim left devices|recipient_refresh|held rooms|woke after budget|matrix_sdk_crypto::identities::manager")
+# Lines that answer "why did the key go to nobody": never dropped by the TL_MAX cut (sync round noise and the rest still are).
+_TL_KEEP_RE = re.compile(r"recipient_refresh|queue_resume|room_key_share|held rooms|woke after budget|matrix_sdk_crypto::identities::manager")
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+TL_MAX, TL_LINE_MAX, TL_REQ_MAX = 24, 200, 400  # all matching lines after the return, at most TL_MAX: first half + last half on overflow
 _MASKS = (
     (re.compile(r"(?i)(access_token|token|password|authorization)([=:\"' ]+)(Bearer )?[^\s&\"',}]+"), r"\1\2<secret>"),
-    (re.compile(r"\bsyt_[A-Za-z0-9_\-.]+"), "<token>"),
+    (re.compile(r"\bsy[td]_[A-Za-z0-9_\-.]+"), "<token>"),
     (re.compile(r"[@!$#][A-Za-z0-9._=/+\-]+:[A-Za-z0-9.:\-]+"), "<id>"),
-    (re.compile(r"\$[A-Za-z0-9_+/\-]{20,}"), "<id>"),
+    (re.compile(r"\$[A-Za-z0-9_+/\-]{8,}"), "<id>"),
     (re.compile(r"\bb[ce]_[a-z]+_[a-z0-9]+"), "<login>"),
-    (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b"), "<ip>"),
+    (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b"), "<IP>"),
+    (re.compile(r"\"[A-Z0-9]{8,12}\""), "\"<dev>\""),  # quoted Matrix device ids in {:?} lists (Debug quotes them)
     (re.compile(r"\b[A-Za-z0-9_\-]{32,}\b"), "<blob>"),
 )
 
@@ -681,14 +690,24 @@ def _line_epoch(line):
 
 def _read_lines(path):
     """(lines, None) or (None, why)."""
+    if not path:
+        return None, "no log path given (the scenario resolved none: WL_HS_LOG / TESTHS_DATA unset, or no app log)"
     try:
         with open(path, "r", errors="replace") as f:
             return f.read().splitlines(), None
     except (OSError, TypeError) as e:
-        return None, "cannot read %s (%s)" % (os.path.basename(str(path)) or "no path", getattr(e, "strerror", None) or "no path given")
+        return None, "cannot read %s (%s)" % (path, getattr(e, "strerror", None) or "unreadable")
 
 
-def _server_part(hs_log, since_epoch):
+STAND_NO_SERVER_LOG = ("not available on the stand (the stand server writes no per-request log); "
+                       "see the app's own 'last requests' tail in the app core line")
+
+
+def _server_part(hs_log, since_epoch, explicit=False):
+    # Stand mode: no log the scenario's own test server wrote (no path, or the derived path has no file, and WL_HS_LOG was
+    # not given explicitly). The stand server is a systemd unit behind nginx; no file exists to name.
+    if not explicit and not (hs_log and os.path.exists(hs_log)):
+        return STAND_NO_SERVER_LOG
     lines, why = _read_lines(hs_log)
     if lines is None:
         return "unknown: " + why
@@ -727,11 +746,35 @@ def _app_part(app_log, since_epoch):
     after = [ln for ln, e in timed if e is not None and e >= since_epoch]
     qr = sum(1 for ln in after if "queue_resume:" in ln)
     sr = sum(1 for ln in after if "sync round" in ln)
-    last = [mask_evidence(ln)[:160] for ln in after if _APP_RE.search(ln)][-3:]
-    return "queue_resume lines: %d, sync round lines: %d; last matching: %s" % (qr, sr, " | ".join(last) or "none")
+    tl = _timeline([ln for ln, e in timed if e is not None and e >= since_epoch])
+    return "queue_resume lines: %d, sync round lines: %d; timeline from the network return (all matching, max %d, first+last half on overflow): %s" % (
+        qr, sr, TL_MAX, " | ".join(tl) or "none")
 
 
-def offline_evidence(hs_log, app_log, since_epoch, drop_s=None, secrets=()):
+def _timeline_line(ln):
+    """One masked event: <=200 chars; a `last requests: ...` tail is kept whole up to 400 chars, after its timestamp."""
+    ln = _ANSI_RE.sub("", ln).strip()
+    i = ln.find("last requests")
+    if i >= 0:
+        m = _TS_RE.search(ln)
+        ts = (m.group(0) + " ") if m and m.start() < i else ""
+        return mask_evidence(ts + ln[i:])[:len(ts) + TL_REQ_MAX]
+    return mask_evidence(ln)[:TL_LINE_MAX]
+
+
+def _timeline(after):
+    """All matching lines of `after` (already cut at the network return). Key-hand-out lines (_TL_KEEP_RE) are all kept;
+    the other matching lines are cut over TL_MAX to the first TL_MAX/2 + last TL_MAX/2. Chronological order is kept."""
+    hits = [ln for ln in after if _TL_RE.search(_ANSI_RE.sub("", ln))]
+    keep = [bool(_TL_KEEP_RE.search(_ANSI_RE.sub("", ln))) for ln in hits]
+    rest = [i for i, k in enumerate(keep) if not k]
+    if len(rest) > TL_MAX:
+        drop = set(rest[TL_MAX // 2:len(rest) - TL_MAX // 2])
+        hits = [ln for i, ln in enumerate(hits) if i not in drop]
+    return [_timeline_line(ln) for ln in hits]
+
+
+def offline_evidence(hs_log, app_log, since_epoch, drop_s=None, secrets=(), hs_explicit=False):
     """Short, masked facts about where a queued send stopped after the server restart. Never raises."""
     try:
         since = float(since_epoch)
@@ -739,7 +782,7 @@ def offline_evidence(hs_log, app_log, since_epoch, drop_s=None, secrets=()):
         why = "unknown: restart time not given"
         return "evidence: server requests %s; app core %s; no-network drop %s" % (why, why, why)
     try:
-        srv = _server_part(hs_log, since)
+        srv = _server_part(hs_log, since, hs_explicit)
     except Exception as e:  # evidence must never hide the real failure
         srv = "unknown: %s" % type(e).__name__
     try:
@@ -755,14 +798,9 @@ def offline_evidence(hs_log, app_log, since_epoch, drop_s=None, secrets=()):
 
 def _evidence_from_env(pw=""):
     hs = os.environ.get("WL_HS_LOG", "")
-    if not hs:
-        base = os.environ.get("WL_HS_DIR", "")
-        for c in (os.path.join(base, "hs.log"), os.path.join(base, "data", "hs.log")) if base else ():
-            if os.path.isfile(c):
-                hs = c
-                break
     return offline_evidence(hs, os.environ.get("WL_MEDIA_APP_LOG", ""), os.environ.get("WL_MEDIA_RESTART_EPOCH", ""),
-                            os.environ.get("WL_MEDIA_NET_DROP_S", ""), (pw,))
+                            os.environ.get("WL_MEDIA_NET_DROP_S", ""), (pw,),
+                            hs_explicit=os.environ.get("WL_HS_LOG_EXPLICIT", "") == "1")
 
 
 def offline_verify(app_part, user, pw, room, d, run, binpath=None, sleep=time.sleep, clock=time.monotonic,
@@ -773,7 +811,7 @@ def offline_verify(app_part, user, pw, room, d, run, binpath=None, sleep=time.sl
         return False, NO_BIN
     fx = offline_fixture(os.path.join(d, "app-send"), run)
     text = offline_text(run)
-    t0, tev, fev = clock(), None, None
+    t0, tev, fev, events = clock(), None, None, None
     while True:
         events = _timeline_events(binpath, user, pw, room, d)
         tev = tev or newest_app_event(events, app_part, text)
@@ -782,8 +820,10 @@ def offline_verify(app_part, user, pw, room, d, run, binpath=None, sleep=time.sl
             break
         if clock() - t0 >= wait_s:
             lost = [n for n, e in (("text " + text, tev), ("file " + fx["name"], fev)) if not e]
-            return False, "queued send never left after the reconnect within %ss: %s not in the room; %s" % (
-                wait_s, " and ".join(lost), _evidence_from_env(pw))
+            side_b = (app_events_summary(events, app_part, [text, fx["name"]]) if events is not None
+                      else "B timeline unreadable")
+            return False, "queued send never left after the reconnect within %ss: %s not in the room; %s; B side: %s" % (
+                wait_s, " and ".join(lost), _evidence_from_env(pw), side_b)
         sleep(3)
     rc, js = _fetch(binpath, user, pw, room, d, fev.get("event_id"), os.path.join(d, "fetched"))
     if js is None or rc != 0 or not js.get("ok"):

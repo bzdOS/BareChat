@@ -130,12 +130,83 @@ def test_worker_that_ended_on_idle_is_started_again(guest):
     assert len(guest.starts) == 2
 
 
-def test_dead_worker_is_a_loud_fail_naming_the_heartbeat(guest):
+def _frozen(guest, monkeypatch, probe):
+    """The worker has beaten, then its heartbeat stands still; `probe` is what
+    the guest says about its process (a function pid -> (rc, text), or raises)."""
     W.worker_ps("'a'\n", 90, run=RUN)            # started, served
-    guest.mode = "dead"                          # it dies; heartbeat frozen
-    with pytest.raises(G.GuestError, match=r"guest worker t1 died: heartbeat frozen at tick \d+"):
+    guest.mode = "dead"                          # no more beats, no more answers
+    calls = []
+
+    def guest_ps(script, timeout=0):
+        calls.append(script)
+        return probe(script)
+    monkeypatch.setattr(G, "guest_ps", guest_ps)
+    return calls
+
+
+def test_frozen_tick_and_process_gone_is_a_loud_fail(guest, monkeypatch):
+    calls = _frozen(guest, monkeypatch, lambda s: (0, "BC-PROC-GONE\n"))
+    with pytest.raises(G.GuestError,
+                       match=r"guest worker t1 died: process 99 is gone, last heartbeat tick \d+ \(idle\)"):
         W.worker_ps("'b'\n", 90, run=RUN)
+    assert "Get-Process -Id 99" in calls[0] and len(calls) == 1
     assert len(guest.starts) == 1                # never quietly started a second one
+
+
+def test_frozen_tick_with_process_alive_keeps_waiting_and_gets_the_reply(guest, monkeypatch):
+    calls = _frozen(guest, monkeypatch, lambda s: (0, "BC-PROC-ALIVE\n"))
+    real_sleep = guest.sleep
+    state = {"n": 0}
+
+    def slow_guest(s):
+        # the loaded guest wakes up and serves the request only after ~15 s
+        guest.t += s
+        state["n"] += s
+        if state["n"] >= 15:
+            guest.mode = "alive"
+            guest.step()
+    monkeypatch.setattr(W, "time", types.SimpleNamespace(time=guest.time, sleep=slow_guest))
+    rc, text = W.worker_ps("'b'\n", 90, run=RUN)
+    assert rc == 0 and text.startswith("out of: ")
+    assert len(calls) >= 3                       # probed repeatedly, never judged dead
+    assert len(guest.starts) == 1
+
+
+def test_frozen_tick_with_process_alive_until_deadline_names_the_measured_fact(guest, monkeypatch):
+    calls = _frozen(guest, monkeypatch, lambda s: (0, "BC-PROC-ALIVE\n"))
+    with pytest.raises(G.GuestError) as ei:
+        W.worker_ps("'b'\n", 30, run=RUN)
+    msg = str(ei.value)
+    assert "did not finish in 30s" in msg
+    assert re.search(r"worker alive \(pid 99\), heartbeat tick \d+ unchanged for \d+ s", msg), msg
+    assert "died" not in msg
+    assert len(calls) <= 30 / W.CHECK_EVERY      # never probed more often than CHECK_EVERY
+
+
+@pytest.mark.parametrize("how", ["raises", "rc", "garbage"])
+def test_failed_probe_is_not_a_death_verdict(guest, monkeypatch, how):
+    def probe(s):
+        if how == "raises":
+            raise G.GuestError("virsh qemu-agent-command: timed out")
+        return (5, "BC-PROC-GONE") if how == "rc" else (0, "nothing useful")
+    _frozen(guest, monkeypatch, probe)
+    with pytest.raises(G.GuestError) as ei:
+        W.worker_ps("'b'\n", 30, run=RUN)
+    msg = str(ei.value)
+    assert "died" not in msg and "did not finish in 30s" in msg
+    assert "could not be checked" in msg
+
+
+def test_worker_alive_probe_answers():
+    saved = G.guest_ps
+    try:
+        G.guest_ps = lambda s, timeout=0: (0, "BC-PROC-ALIVE")
+        assert W._worker_alive("12") is True
+        G.guest_ps = lambda s, timeout=0: (0, "BC-PROC-GONE")
+        assert W._worker_alive("12") is False
+        assert W._worker_alive("x; evil") is None     # not a pid: nothing sent
+    finally:
+        G.guest_ps = saved
 
 
 def test_worker_that_never_shows_a_heartbeat_after_start_fails(guest, monkeypatch):
@@ -203,3 +274,58 @@ def test_session_report_start_and_scrub_use_the_worker_not_guest_ps(guest, monke
                            fast=False)
     assert rep.rstrip().endswith("END")
     assert seen == [120, 90]    # the same two timeouts guest_ps had
+
+
+def test_parts_text_names_where_the_request_time_went(guest, monkeypatch):
+    """A request answered at once shows no probe and no worker start; one that
+    starts the worker, or probes a frozen heartbeat, shows it (so a run's log
+    says which of them made a START take 10 s instead of 1.3 s)."""
+    assert W.parts_text() in ("-", W.parts_text())     # whatever an earlier test left
+    W.worker_ps("'a'\n", 90, run=RUN)                  # first request: worker started
+    first = dict(W.PARTS)
+    assert first["wstart"] == 1 and first["probes"] == 0
+    W.worker_ps("'b'\n", 90, run=RUN)                  # worker there: nothing to pay
+    second = dict(W.PARTS)
+    assert second["wstart"] == 0 and second["probes"] == 0 and second["reads"] >= 1
+    assert W.parts_text().startswith("mk=0 wr=0 rep=")
+    assert set(W.parts_text().split()[i].split("=")[0] for i in range(7)) == \
+        {"mk", "wr", "rep", "reads", "checks", "probes", "wstart"}
+    calls = _frozen(guest, monkeypatch, lambda s: (0, "BC-PROC-ALIVE\n"))
+    with pytest.raises(G.GuestError):
+        W.worker_ps("'c'\n", 20, run=RUN)
+    assert W.PARTS["probes"] == len(calls) >= 1
+
+
+# -- measurement-only fields: gap (host), pickup/loopgap/grun (worker's BC-WPARTS line) -----------------
+def test_reply_with_wparts_line_hides_it_and_fills_parts():
+    W._new_parts()
+    got = W.parse_reply("a\r\nBC-WPARTS pickup=12 loopgap=9800 run=210\r\nb\r\nBC-RC 4\r\n")
+    assert got == (4, "a\r\nb\n")
+    assert (W.PARTS["pickup"], W.PARTS["loopgap"], W.PARTS["grun"]) == (12, 9800, 210)
+    assert W.parts_text().endswith("pickup=12 loopgap=9800 grun=210")
+
+
+def test_reply_without_wparts_line_shows_dashes():
+    W._new_parts()
+    assert W.parse_reply("a\r\nBC-RC 0\r\n") == (0, "a\n")
+    assert W.parts_text().endswith("pickup=- loopgap=- grun=-")
+
+
+def test_reply_with_wparts_line_last_before_rc_keeps_text_as_before():
+    # what the worker writes: text, CRLF, BC-WPARTS, CRLF, BC-RC
+    assert W.parse_reply("out\r\nBC-WPARTS pickup=1 loopgap=2 run=3\r\nBC-RC 0\r\n") == \
+        W.parse_reply("out\r\nBC-RC 0\r\n")
+
+
+def test_gap_is_dash_first_then_ms_since_previous_answer(guest, monkeypatch):
+    now = [50.0]
+    monkeypatch.setattr(W, "_mono", lambda: now[0])
+    monkeypatch.setattr(W, "_LAST_END", None)
+    guest.token = "tok"
+    guest.files[f"{TMP}\\bcw-{RUN}.hb"] = b"tok 99 1 idle"
+    W.worker_ps("'a'\n", 90, run=RUN)
+    assert W.PARTS["gap"] == "-"
+    now[0] += 7.5
+    W.worker_ps("'b'\n", 90, run=RUN)
+    assert W.PARTS["gap"] == 7500
+    assert " gap=7500 " in W.parts_text()

@@ -16,4 +16,6 @@ disallowed-methods = [
     { path = "matrix_sdk::send_queue::SendQueue::set_enabled", reason = "use e2ee_guard::enable_send_queue" },
     { path = "matrix_sdk::send_queue::RoomSendQueue::set_enabled", reason = "use e2ee_guard::enable_send_queue" },
     { path = "matrix_sdk::send_queue::SendQueue::respawn_tasks_for_rooms_with_unsent_requests", reason = "use e2ee_guard::enable_send_queue" },
+    { path = "matrix_sdk::Client::builder", reason = "use client_build::app_client_builder (one builder: user agent, read timeout, encryption, refresh)" },
+    { path = "matrix_sdk::ClientBuilder::new", reason = "use client_build::app_client_builder (one builder: user agent, read timeout, encryption, refresh)" },
 ]

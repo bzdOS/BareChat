@@ -327,6 +327,36 @@ class RegistryWaitTests(unittest.TestCase):
         self.assertIn("process runs but the registry does not list it", msg)
         self.assertGreaterEqual(sum(self.slept), 2)
 
+    def test_missing_app_message_carries_a_registry_snapshot(self):
+        pid = os.getpid()
+        reg = FakeAtspi([FakeAcc("portal", 200), FakeAcc("", 300), FakeAcc("noPid", -1)])
+        with self.assertRaises(s.Unavailable) as cm:
+            self.collect(reg, pid=pid, wait=1)
+        msg = str(cm.exception)
+        state, threads = s.proc_state(pid)
+        self.assertTrue(msg.endswith(
+            "; registry listed 3 apps: portal(200), ?(300), noPid(?); pid state=%s threads=%s; reads=3"
+            % (state, threads)), msg)
+        self.assertNotIn("unreadable", msg)
+        self.assertLess(len(msg), 400)
+
+    def test_empty_registry_snapshot_and_cap_of_twelve(self):
+        pid = os.getpid()
+        with self.assertRaises(s.Unavailable) as cm:
+            self.collect(FakeAtspi([]), pid=pid, wait=0)
+        self.assertIn("; registry listed 0 apps; pid state=", str(cm.exception))
+        self.assertTrue(str(cm.exception).endswith("; reads=1"))
+        many = FakeAtspi([FakeAcc("a%d" % i, 10 + i) for i in range(15)])
+        with self.assertRaises(s.Unavailable) as cm:
+            self.collect(many, pid=pid, wait=0)
+        msg = str(cm.exception)
+        self.assertIn("registry listed 15 apps: a0(10), ", msg)
+        self.assertIn("a11(21) +3 more;", msg)
+        self.assertNotIn("a12(", msg)
+
+    def test_unreadable_proc_status_is_named(self):
+        self.assertEqual(s.proc_state(2 ** 22 + 12345), ("unreadable", "unreadable"))
+
     def test_dead_process_fails_at_once_naming_the_dead_process(self):
         reg = FlakyAtspi([FakeAcc("barechat", 2 ** 22 + 12345)], appear_at=0)
         with self.assertRaises(s.Unavailable) as cm:

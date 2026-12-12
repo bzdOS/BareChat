@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Falsifies check_queue_resume_gate.py in both directions on copies of the
+source: the real tree passes; each seeded defect makes it fail."""
+import pathlib, shutil, subprocess, sys, tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+SCRIPT = HERE / "check_queue_resume_gate.py"
+GOOD = (ROOT / "native/barechat_core/src/e2ee_guard.rs").read_text()
+
+
+def run(e2ee, extra=None):
+    with tempfile.TemporaryDirectory() as d:
+        s = pathlib.Path(d) / "native/barechat_core/src"
+        s.mkdir(parents=True)
+        (s / "e2ee_guard.rs").write_text(e2ee)
+        (s / "other.rs").write_text(extra or "fn f() {}\n")
+        r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--root", d], capture_output=True, text=True)
+        return r.returncode, r.stdout
+
+
+fails = 0
+def expect(name, code, got):
+    global fails
+    ok = got[0] == code
+    print(("ok   " if ok else "FAIL ") + name + f" (rc={got[0]}) {got[1].strip()}")
+    fails += 0 if ok else 1
+
+expect("untouched source passes", 0, run(GOOD))
+expect("set_enabled in another file", 1, run(GOOD, "fn f(c: &C) { c.send_queue().set_enabled(true); }\n"))
+expect("global wake only when nothing is held", 1, run(GOOD.replace("    client.send_queue().set_enabled(true).await;\n}\n\n/// Set while", "    if held.is_empty() { client.send_queue().set_enabled(true).await; }\n}\n\n/// Set while")))
+expect("no retry loop", 1, run(GOOD.replace("while !held.is_empty() {", "while false {")))
+expect("a second, per-room wake", 1, run(GOOD.replace("    if !held.is_empty() {\n        tracing::info!", "    for r in client.joined_rooms() { r.send_queue().set_enabled(true); }\n    if !held.is_empty() {\n        tracing::info!")))
+expect("ready without the device check", 1, run(GOOD.replace("if report.all_ok() && every_member_has_a_device {", "if report.all_ok() {")))
+expect("wake before the refresh", 1, run(GOOD.replace("let mut held = refresh_rooms_before_queue_resume(", "client.send_queue().set_enabled(true).await;\n    let mut held = refresh_rooms_before_queue_resume(")))
+expect("get_user_devices in another file", 1, run(GOOD, "fn f(c: &C) { c.encryption().get_user_devices(u); }\n"))
+expect("get_user_ids in another file", 1, run(GOOD, "fn f(c: &C) { c.state_store().get_user_ids(r, m); }\n"))
+expect("get_user_devices read elsewhere in e2ee_guard", 1, run(GOOD + "\nasync fn sneaky(c: &Client, u: &UserId) -> usize { c.encryption().get_user_devices(u).await.map(|d| d.devices().count()).unwrap_or(0) }\n"))
+expect("get_user_ids unwrap_or_default elsewhere in e2ee_guard", 1, run(GOOD + "\nasync fn sneaky2(r: &Room) { r.client().state_store().get_user_ids(r.room_id(), M).await.unwrap_or_default(); }\n"))
+expect("read_user_devices without a WARN", 1, run(GOOD.replace('tracing::warn!("recipient_devices_read: read=err");', "")))
+expect("active_members without a WARN", 1, run(GOOD.replace('tracing::warn!("recipient_members_read: read=err, counted as no members");', "")))
+expect("get_user_devices mentioned in a comment only passes", 0, run(GOOD, "// c.encryption().get_user_devices(u)\nfn f() {}\n"))
+sys.exit(1 if fails else 0)

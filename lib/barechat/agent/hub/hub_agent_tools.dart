@@ -4,11 +4,11 @@
 
 import 'dart:io';
 
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/agent/hub/hub_locator.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_agent_tools.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
-import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 typedef HubdStarter =
@@ -68,7 +68,7 @@ class HubAgentTools {
       final client = await start(loc);
       return await mcpAgentTools(client, hubdToolPolicy);
     } catch (e) {
-      debugPrint('HubAgentTools: hub tools unavailable: ${e.runtimeType}');
+      AgentLog.error('HubAgentTools', 'hub_tools_unavailable', cause: e);
       return const [];
     }
   }

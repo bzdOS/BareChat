@@ -222,7 +222,7 @@ def fix_annotation(index_path, sentences, n):
     """Replace only the leading generated sentences of <annotation>.
 
     The prose after them is history a human wrote ("Re-audited 2026-08-09 against
-    Wave 1 ... see HANDOFF.md") and is still true as history. Regenerating the
+    Wave 1 ... see the audit notes") and is still true as history. Regenerating the
     whole element would delete it, which is how a mechanical fix quietly destroys
     the part of a document that machines cannot reproduce.
     """

@@ -434,3 +434,80 @@ def test_empty_rust_log_inserts_nothing():
 def test_rust_log_quote_cannot_break_out():
     line = L.rust_log_lines("a\'; Remove-Item x; \'")
     assert "$env:RUST_LOG = \'a\'\'; Remove-Item x; \'\'\'" in line
+
+
+def _verdict_run(monkeypatch, capsys, report):
+    """Run main() with a guest whose session-1 report is `report`; returns (script written to the guest, output)."""
+    written = []
+    monkeypatch.setattr(G, "guest_ps", lambda script, timeout=1800: (0, ""))
+    monkeypatch.setattr(G, "guest_write", lambda p, b: written.append(b.decode("utf-8-sig")))
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(G, "guest_read", lambda p: report.encode())
+    monkeypatch.setattr(G, "in_user_session", lambda *a: True)
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe", "C:\\a\\x.exe", "--frame", "/dev/null",
+                                      "--wait", "15", "--run-as", "D\\u"])
+    with pytest.raises(SystemExit):
+        L.main()
+    return written, capsys.readouterr().out
+
+
+def test_launch_script_polls_up_to_the_wait_ceiling_not_a_fixed_sleep(monkeypatch, capsys):
+    written, _ = _verdict_run(monkeypatch, capsys, "pid=1\nalive=0\nexitcode=1\nEND\n")
+    script = written[0]
+    assert "$wait = 15" in script and "Start-Sleep -Seconds $wait" not in script
+    assert f"Wait-Window $p $wait {L.WINDOW_SETTLE}" in script and "waited=" in script
+
+
+def test_verdict_reports_the_real_wait_not_the_ceiling(monkeypatch, capsys):
+    _, out = _verdict_run(monkeypatch, capsys, "pid=1\nwaited=2.5\nalive=0\nexitcode=1\nEND\n")
+    assert "was not alive after 2.5s" in out and "after 15s" not in out
+
+
+def test_verdict_falls_back_to_the_ceiling_without_a_waited_line(monkeypatch, capsys):
+    _, out = _verdict_run(monkeypatch, capsys, "pid=1\nalive=0\nexitcode=1\nEND\n")
+    assert "was not alive after 15s" in out
+
+
+def _wait_window(wait, settle, window_at=None, exit_at=None):
+    """Run the guest's Wait-Window in pwsh against a fake process whose Refresh() counts calls: the main window
+    shows from refresh `window_at`, the process has exited from refresh `exit_at`. -> (seconds, exited)."""
+    import shutil
+    import subprocess
+    exe = shutil.which("pwsh")
+    if not exe:
+        pytest.skip("no pwsh")
+    big = 10 ** 6
+    script = (
+        L.WAIT_WINDOW_PS +
+        f"$p = [pscustomobject]@{{n=0; HasExited=$false; MainWindowHandle=[IntPtr]::Zero}}\n"
+        f"$p | Add-Member -MemberType ScriptMethod -Name Refresh -Value {{ $this.n++; "
+        f"if ($this.n -ge {window_at if window_at is not None else big}) {{ $this.MainWindowHandle = [IntPtr]42 }}; "
+        f"if ($this.n -ge {exit_at if exit_at is not None else big}) {{ $this.HasExited = $true }} }}\n"
+        f"$w = Wait-Window $p {wait} {settle}\n"
+        "'W=' + $w + ' EXITED=' + $p.HasExited\n")
+    out = subprocess.run([exe, "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=60)
+    assert "W=" in out.stdout, out.stdout + out.stderr
+    w, ex = out.stdout.split("W=")[1].split()[:2]
+    return float(w), ex == "EXITED=True"
+
+
+def test_wait_window_leaves_settle_seconds_after_the_window_shows():
+    secs, exited = _wait_window(wait=10, settle=1, window_at=3)   # window at ~1 s, settle to ~2 s
+    assert 1.5 <= secs <= 3.5 and not exited
+
+
+def test_wait_window_without_a_window_waits_up_to_the_ceiling():
+    secs, exited = _wait_window(wait=2, settle=1)
+    assert 2.0 <= secs <= 3.0 and not exited
+
+
+def test_wait_window_never_goes_beyond_the_ceiling_even_inside_the_settle():
+    secs, exited = _wait_window(wait=1, settle=30, window_at=1)
+    assert 1.0 <= secs <= 2.0 and not exited
+
+
+def test_wait_window_exit_during_the_settle_is_seen_as_exited():
+    secs, exited = _wait_window(wait=10, settle=30, window_at=2, exit_at=4)
+    assert exited and secs <= 3.0

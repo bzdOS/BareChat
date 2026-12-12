@@ -924,10 +924,19 @@ def guest_ps(script, timeout=1800):
 SESSION1_TEMP = "E:\\bc-guest\\usertemp"
 SESSION1_TEMP_PS = ("$env:TEMP = '" + SESSION1_TEMP + "'; "
                     "$env:TMP = '" + SESSION1_TEMP + "'")
+# The grant is applied only when the directory does not already carry it: an inheritable grant makes icacls
+# rewrite the ACL of every file below, and this directory collects the compile output of every run, so the
+# same grant repeated at each START cost time that grew with the run (read check: constant).
 SESSION1_TEMP_PREP = (
     "New-Item -ItemType Directory -Force -Path '" + SESSION1_TEMP +
     "' | Out-Null\n"
-    "$null = icacls '" + SESSION1_TEMP + "' /grant '*S-1-5-32-545:(OI)(CI)M'")
+    "$s1granted = $false\n"
+    "try { $s1granted = [bool](@((Get-Acl -LiteralPath '" + SESSION1_TEMP + "').Access | "
+    "Where-Object { $_.AccessControlType -eq 'Allow' -and ([int]$_.FileSystemRights -band 0x1301BF) -eq 0x1301BF "
+    "-and ([int]$_.InheritanceFlags -band 3) -eq 3 -and "
+    "$_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-545' }).Count) } "
+    "catch { }\n"
+    "if (-not $s1granted) { $null = icacls '" + SESSION1_TEMP + "' /grant '*S-1-5-32-545:(OI)(CI)M' }")
 # END_SESSION1_TEMP
 
 

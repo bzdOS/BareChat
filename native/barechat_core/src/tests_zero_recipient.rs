@@ -458,4 +458,68 @@ mod zero_recipient_retry {
         assert_eq!(res, "not_found");
         assert_eq!(f.hs.puts.lock().unwrap().len(), 1, "still one PUT");
     }
+
+    // ---- send path: every exit leaves exactly one `send_exit:` line ----
+
+    fn capture_logs_info() -> (Capture, tracing::subscriber::DefaultGuard) {
+        let cap = Capture::default();
+        let sub = tracing_subscriber::fmt().with_ansi(false).with_writer(cap.clone())
+            .with_max_level(tracing::Level::INFO).finish();
+        (cap, tracing::subscriber::set_default(sub))
+    }
+
+    fn exit_lines(cap: &Capture) -> Vec<String> {
+        logged(cap).lines().filter(|l| l.contains("send_exit:")).map(|l| l.to_string()).collect()
+    }
+
+    /// Before the queue: zero recipient devices ends the send with its error AND
+    /// one exit line naming the reason, the stage and that the queue never saw it.
+    #[tokio::test]
+    async fn send_exit_zero_recipients_leaves_one_line() {
+        let st = AccountState::shared();
+        let (cap, _g) = capture_logs_info();
+        let f = fixture("sx_zero").await;
+        let r = crate::timeline::send_event_cancellable(&st, &f.room, "m.room.message",
+            serde_json::json!({"msgtype": "m.text", "body": "x"}), None, None).await;
+        assert!(r.is_err(), "zero recipients is an error to the user");
+        let lines = exit_lines(&cap);
+        assert_eq!(lines.len(), 1, "exactly one exit line: {lines:?}");
+        assert!(lines[0].contains("reason=zero_recipients stage=guard reached_queue=false ok=false"), "{}", lines[0]);
+    }
+
+    /// A send that reaches the server: one exit line, `sent`, queue reached.
+    #[tokio::test]
+    async fn send_exit_sent_leaves_one_line() {
+        let st = AccountState::shared();
+        let (cap, _g) = capture_logs_info();
+        let f = fixture("sx_sent").await;
+        *f.hs.script.lock().unwrap() = VecDeque::from([Answer::Peer, Answer::Peer, Answer::Peer, Answer::Peer]);
+        let r = crate::timeline::send_event_cancellable(&st, &f.room, "m.room.message",
+            serde_json::json!({"msgtype": "m.text", "body": "x"}), None, None).await;
+        let out = r.expect("send result");
+        let ours = exit_lines(&cap);
+        assert_eq!(ours.len(), 1, "exactly one exit line: {ours:?}");
+        match out {
+            Some(crate::timeline::SendOutcome::Sent(_)) => assert!(ours[0].contains("reason=sent stage=wait reached_queue=true ok=true"), "{}", ours[0]),
+            _ => assert!(ours[0].contains("reached_queue=true"), "queue was reached: {}", ours[0]),
+        }
+    }
+
+    /// The future dropped in the middle of the send (a task abort, a caller that
+    /// went away) is not silent either: one line, `dropped`, with the stage it
+    /// was in. The device query is made slow so the drop lands in the guard.
+    #[tokio::test]
+    async fn send_exit_dropped_future_leaves_one_line() {
+        let st = AccountState::shared();
+        let (cap, _g) = capture_logs_info();
+        let f = fixture("sx_drop").await;
+        *f.hs.script.lock().unwrap() = VecDeque::from([Answer::SlowPeer(5000), Answer::SlowPeer(5000)]);
+        let fut = crate::timeline::send_event_cancellable(&st, &f.room, "m.room.message",
+            serde_json::json!({"msgtype": "m.text", "body": "x"}), None, None);
+        assert!(tokio::time::timeout(Duration::from_millis(500), fut).await.is_err(), "still in the guard");
+        let lines = exit_lines(&cap);
+        assert_eq!(lines.len(), 1, "exactly one exit line: {lines:?}");
+        assert!(lines[0].contains("reason=dropped stage=guard reached_queue=false ok=false"), "{}", lines[0]);
+        assert!(f.hs.puts.lock().unwrap().is_empty(), "nothing was sent");
+    }
 }

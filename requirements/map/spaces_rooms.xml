@@ -125,8 +125,7 @@
        concern (see its own audit entry), structurally different from the
        Ctrl+Backspace/arrow-key clauses above, which are real and fully
        working. Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <samsung_keyboard_swipe_cursor_gesture_req ID="REQ-ROOM-034" ISSUES="1" OPEN="1">
     <actor>User typing messages in chat on a Samsung device</actor>
     <action>Swipe the spacebar on Samsung Keyboard to move the cursor</action>
@@ -175,7 +174,7 @@
        levels, ordering, resize, route coverage, a cyclical-hierarchy edge
        case), none of which are built. Hand-added since the original
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md.
+       longer exists in this repo.
 
        Narrowed 2026-09-10: this ID now covers only depth/ordering/resize-
        collapse, all closed this pass. The route-coverage clause ("use it
@@ -314,8 +313,7 @@
        code path depends on can't currently be exercised end-to-end) — split
        out to its own entry, REQ-ROOM-044, below, rather than folded in here.
        Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <merge_story_rooms_across_admins_req ID="REQ-ROOM-035" ISSUES="2" OPEN="0">
     <actor>User viewing story rooms with multiple PL100 (owner-level) admin accounts</actor>
     <action>View another user's story room where more than one account holds PL100</action>

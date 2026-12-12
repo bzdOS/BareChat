@@ -141,7 +141,7 @@ class DeepLinkHandler {
     _sub = _appLinks.uriLinkStream.listen(
       (uri) {
         // This is also where a deep link forwarded from a second
-        // `fluffychat.exe` launch (windows/runner/main.cpp's SendAppLink call,
+        // `barechat.exe` launch (windows/runner/main.cpp's SendAppLink call,
         // via app_links_plugin.dll's WM_COPYDATA handling) surfaces once it
         // reaches Dart — [_forwardLiveUri]'s own BARECHAT_DEBUG_OPEN_DART print
         // below is what proved that live during REQ-PLAT-006 Windows

@@ -63,7 +63,7 @@ WINDOWS = {
     "b_sem_must": _t(2, "needle"), "wait_text": _t(1, "needle"), "await_text_a": _t(1, "needle"),
     "contains": _t(1, "needle"), "box_by_text": _t(1, "text"), "nodes_by_name": _t(1, "names"),
     "smallest_by_name": _t(1, "names"), "room_row": _t(1, "room"), "list_summary": _t(1, "room"),
-    "room_header": _t(1, "room"), "peer_point_uia": _t(0, "text"), "name_shown": _t(1, "name"),
+    "room_header": _t(1, "room"), "bubble_point_uia": _t(0, "text"), "bubble_by_text": _t(1, "text"), "name_shown": _t(1, "name"),
     "has": _t(1, "rx", {""}), "has_text": _t(1, "needle", {""}), "_hits": _t(1, "rx", {""}),
     # key: AutomationId
     "node_by_id": _k(1, "automation_id"), "unique_node_by_id": _k(1, "automation_id"),

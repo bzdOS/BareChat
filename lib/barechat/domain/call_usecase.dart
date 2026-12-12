@@ -24,7 +24,7 @@
 ///      remote description is set are buffered and flushed once it is.
 ///   4. Either side sends `m.call.hangup` to end the call.
 ///
-/// Known limitations (see this session's HANDOFF/audit for detail):
+/// Known limitations:
 ///   - No call-waiting: an invite arriving while already in a call is
 ///     dropped rather than queued.
 ///   - Single-party only: no group-call SFU/MCU — see

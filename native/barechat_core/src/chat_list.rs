@@ -420,6 +420,16 @@ fn sort_time_of(activity: i64, r: &RowInput) -> i64 {
     }
 }
 
+/// Whether a row's activity is only its join time, the last resort of
+/// `activity_for` for a row with no event time. A join time (for a room that was
+/// there before the sign-in, the time of its create event) says nothing of when
+/// the room was last active, so the first event time a later read brings
+/// (`hydrate_preview`, `apply_backfill`) takes its place; left in the activity it
+/// would keep the row where the first sync put it.
+fn ordered_by_join_time(activity: i64, r: &RowInput) -> bool {
+    activity > 0 && activity == r.joined_at
+}
+
 /// The ONE inactive rule (replaces `isEffectivelyArchived` and
 /// `isRoomInactive`): no activity for longer than `inactive_days`. Never for an
 /// invite, a favourite, a room with any unread state (counts, new messages,
@@ -688,6 +698,9 @@ impl ChatListModel {
         let mut changed = false;
         if time > 0 && row.r.latest_event_time <= 0 {
             row.r.latest_event_time = time;
+            if ordered_by_join_time(row.activity, &row.r) {
+                row.activity = 0;
+            }
             changed = true;
         }
         if members > 0 && row.r.member_count == 0 {
@@ -757,6 +770,9 @@ impl ChatListModel {
         }
         if row.r.latest_event_time <= 0 {
             row.r.latest_event_time = ev.origin_server_ts;
+            if ordered_by_join_time(row.activity, &row.r) {
+                row.activity = 0;
+            }
         }
         if row.activity == 0 && bumps_order(&ev, own.as_deref()) {
             row.activity = ev.origin_server_ts;

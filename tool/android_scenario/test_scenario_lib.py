@@ -261,6 +261,45 @@ class GateTests(unittest.TestCase):
         self.assertIsNotNone(lib.deny_button(ns))
         self.assertFalse(lib.permission_prompt(lib.parse_dump(dump(("Button", "", "Чаты (1)", B)))))
 
+    def test_recovery_key_dialog_closed_to_list(self):
+        close_id = "im.barechat:id/" + lib.RECOVERY_CLOSE_ID
+        xml = dump(
+            ("View", "", "Ваш ключ восстановления", B),
+            ("View", "", "Сохраните этот ключ: без него прежние сообщения не откроются на новом устройстве.", B),
+            ("Button", "Копировать", "", B),
+            ("Button", "Показать", "", B),
+            ("Button", "Закрыть", "", B),
+        ).replace('<node class="android.widget.Button" text="Закрыть" content-desc="" resource-id=""',
+                  '<node class="android.widget.Button" text="Закрыть" content-desc="" resource-id="%s"' % close_id)
+        ns = lib.parse_dump(xml)
+        self.assertTrue(lib.recovery_key_dialog(ns))
+        self.assertIsNotNone(lib.recovery_close_button(ns))
+
+        noid = lib.parse_dump(dump(
+            ("View", "", "Ваш ключ восстановления", B),
+            ("Button", "Закрыть", "", B),
+        ))
+        self.assertFalse(lib.recovery_key_dialog(noid))
+        self.assertIsNone(lib.recovery_close_button(noid))
+
+        class Dev:
+            def __init__(self):
+                self.taps = []
+
+            def tap_node(self, n):
+                self.taps.append(n)
+
+        dev = Dev()
+        ok, why = lib.close_recovery_key_dialog(dev, ns, sleep=lambda *_: None)
+        self.assertTrue(ok, why)
+        self.assertEqual(why, "")
+        self.assertEqual(len(dev.taps), 1)
+        self.assertIn("Закрыть", dev.taps[0]["text"] + dev.taps[0]["desc"])
+
+        after = lib.parse_dump(dump(("View", "", "Чаты (1)", B), ("EditText", "", "", B)))
+        self.assertFalse(lib.recovery_key_dialog(after))
+        self.assertTrue(lib.is_chat_list(after))
+
     def test_cold_start_verdict(self):
         self.assertEqual(lib.cold_start_verdict(True, False, False, False), (True, ""))
         self.assertFalse(lib.cold_start_verdict(True, True, False, False)[0])

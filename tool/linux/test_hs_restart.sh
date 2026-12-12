@@ -117,4 +117,22 @@ chk "delivered queued-text bubble is not a no-network state" "$(SEM_TREE="$T/tre
 printf '{"name": "Нет соединения с сервером"}' >"$T/tree7"
 chk "real offline_re still catches a no-network banner" "$(SEM_TREE="$T/tree7" restore_real | grep -c '^FAIL media_x: app still shows the no-network state')" 1
 
+# 7: the evidence reads the log of the app running NOW. app_start (real function, dbus-run-session stubbed to exit) records its
+#    log; after a second app_start (the step-7 restart of the scenario, app-a2.log) media_net_restore hands THAT log to
+#    wl_media.py, not app-a1.log (seen 09.12 run 0441bc8c: "sync round lines: 0" because the stale first log was read).
+eval "$(sed -n '/^app_start() {/,/^}/p' "$here/wl_scenario.sh")"
+mkdir -p "$T/bin"; printf '#!/usr/bin/env bash\nexit 0\n' >"$T/bin/dbus-run-session"; chmod +x "$T/bin/dbus-run-session"
+rapp() { ( PATH="$T/bin:$PATH"; sleep() { :; }; STAND_WL_RUN="$T"; pids=""; app_start "$T/home" "$1" >/dev/null 2>&1
+  [ -n "${2:-}" ] && app_start "$T/home" "$2" >/dev/null 2>&1
+  hs_start_wait() { :; }; fail() { echo "FAIL $1: $2"; exit 1; }
+  SECONDS=0; net_wait=0; offline_re=x; WL_SEMANTICS_CMD="$T/sem"; out="$T/out"; media_net_restore media_x; echo "$WL_MEDIA_APP_LOG" ); }
+chk "evidence app log is the first instance's before a restart" "$(rapp "$T/out/app-a1.log" | tail -1)" "$T/out/app-a1.log"
+chk "evidence app log is the restarted instance's after the restart" "$(rapp "$T/out/app-a1.log" "$T/out/app-a2.log" | tail -1)" "$T/out/app-a2.log"
+
+# 8: one resolver for the server request log: WL_HS_LOG, else start.sh's own $TESTHS_DATA/hs.log, else nothing
+eval "$(sed -n '/^hs_log_path() {/,/^}/p' "$here/wl_scenario.sh")"
+chk "hs log: TESTHS_DATA/hs.log" "$(WL_HS_LOG= TESTHS_DATA=/d/x hs_log_path)" "/d/x/hs.log"
+chk "hs log: explicit WL_HS_LOG wins" "$(WL_HS_LOG=/e/h.log TESTHS_DATA=/d/x hs_log_path)" "/e/h.log"
+chk "hs log: none known is empty" "$(WL_HS_LOG= TESTHS_DATA= hs_log_path)" ""
+
 if [ -z "$fails" ]; then echo "TEST: OK $total/$total"; else echo "TEST: FAIL $(echo $fails | wc -w) of $total:$fails"; exit 1; fi

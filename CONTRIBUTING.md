@@ -10,8 +10,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Contributions are welcome. Review capacity is limited, so the guidelines below
 exist to make a pull request cheap to review rather than to add ceremony.
 
-Start with [`README.md`](README.md) for the build, and [`HANDOFF.md`](HANDOFF.md)
-for the architecture — especially the FFI conventions, which are easy to get
+Start with [`README.md`](README.md) for the build and the architecture, and
+[`ROADMAP.md`](ROADMAP.md) for what is planned. The FFI conventions below are easy to get
 subtly wrong.
 
 ## Pull requests
@@ -96,7 +96,7 @@ Every call into Rust goes through `lib/barechat/backend/`. Rust owns all
 long-running work (sync, sends, uploads) as jobs; Dart starts a job and polls for
 completion. No Rust code runs on Dart's main isolate, and no Dart callback is
 ever invoked from a Rust thread. Adding a feature that needs new native
-behaviour means adding a job, not a callback — see `HANDOFF.md`.
+behaviour means adding a job, not a callback.
 
 ### Separation of controllers and views
 

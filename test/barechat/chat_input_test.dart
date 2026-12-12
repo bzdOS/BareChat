@@ -88,6 +88,7 @@ void main() {
   // covers: REQ-MEDIA-015
   // covers: REQ-MEDIA-033
   // covers: REQ-CHAT-012
+  // covers: REQ-PLAT-015
   group('BCInputBar Enter key (REQ-PLAT-015)', () {
     testWidgets('plain Enter (no IME composition) sends, as before', (
       tester,
@@ -441,6 +442,7 @@ void main() {
   // the fix for the formatting toolbar below — visualDensity.compact was
   // removed there for exactly this reason).
   // covers: REQ-PLAT-039
+  // covers: REQ-ROOM-015
   group('REQ-ROOM-015: arrow-key cursor navigation is not intercepted', () {
     testWidgets(
       'Left/Right arrow keys move the cursor through the real composer widget',

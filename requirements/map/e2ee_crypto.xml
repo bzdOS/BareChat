@@ -98,7 +98,7 @@
        something a quick fix or a product decision away, unlike the other
        two now-closed clauses. Hand-added since the original map-generation
        pipeline (scratchpad/map/{merge,promote}.py) no longer exists in
-       this repo — see HANDOFF.md. -->
+       this repo. -->
   <supports_dehydrated_device_lifecycle_req ID="REQ-E2EE-013" ISSUES="0" OPEN="0">
     <actor>User whose account has no active sessions on any device for an extended period</actor>
     <action>Rely on a dehydrated (offline, pre-uploaded) device to receive Megolm room keys addressed to them while genuinely offline</action>

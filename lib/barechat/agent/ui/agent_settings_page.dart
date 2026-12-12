@@ -10,6 +10,7 @@ import 'package:barechat/barechat/agent/ui/model_picker.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AgentSettingsIds, AgentSettingsKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -55,6 +56,8 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   AgentProvider _provider = AgentProvider.anthropic;
   String? _loadError;
   AgentEffort _effort = AgentEffort.auto;
+  final _maxTokensController = TextEditingController();
+  bool _maxTokensInvalid = false;
 
   @override
   void initState() {
@@ -75,6 +78,17 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
     return null;
   }
 
+  /// Saves the limit as it is typed; what is not a whole number in range is
+  /// shown as wrong and not saved (the last good value stays).
+  Future<void> _onMaxTokens(String text) async {
+    final n = AgentStore.parseMaxTokens(text);
+    setState(() => _maxTokensInvalid = n == null);
+    if (n == null) return;
+    final l10n = L10n.of(context);
+    final ok = await _store.saveMaxTokens(n);
+    if (!ok && mounted) _showError(l10n.agentSelectionSaveFailed);
+  }
+
   Future<void> _loadAllowed() async {
     final ids = (await _access.allowed()).toList()..sort();
     if (mounted) setState(() => _allowedRooms = ids);
@@ -88,9 +102,11 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   Future<void> _init() async {
     final sel = await _store.loadSelection();
     final eff = await _store.loadEffort();
+    final maxTokens = await _store.loadMaxTokens();
     if (!mounted) return;
     setState(() {
       _effort = eff;
+      _maxTokensController.text = '$maxTokens';
       _provider = sel.provider ?? AgentProvider.anthropic;
       _baseController.text = sel.customBase ?? '';
       _modelController.text = sel.model ?? _provider.defaultModel ?? '';
@@ -169,6 +185,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
     }
     _baseController.dispose();
     _modelController.dispose();
+    _maxTokensController.dispose();
     super.dispose();
   }
 
@@ -470,6 +487,28 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
                   final ok = await _store.saveEffort(e);
                   if (!ok && mounted) _showError(l10n.agentSelectionSaveFailed);
                 },
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          withSemanticsId(
+            AgentSettingsIds.agentMaxTokensField,
+            TextField(
+              key: AgentSettingsKeys.agentMaxTokensField,
+              controller: _maxTokensController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: _onMaxTokens,
+              decoration: InputDecoration(
+                labelText: l10n.agentMaxTokensLabel,
+                helperText: l10n.agentMaxTokensHelp,
+                helperMaxLines: 3,
+                errorText: _maxTokensInvalid
+                    ? l10n.agentMaxTokensInvalid(
+                        AgentClient.minMaxTokens,
+                        AgentClient.maxMaxTokens,
+                      )
+                    : null,
               ),
             ),
           ),

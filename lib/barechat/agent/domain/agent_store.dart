@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/text_cut.dart';
 import 'package:barechat/barechat/app/secure_storage.dart';
@@ -28,6 +29,7 @@ class AgentStore extends ChangeNotifier {
   static const providerPref = 'agent_provider_v1';
   static const modelPref = 'agent_model_v1';
   static const effortPref = 'agent_effort_v1';
+  static const maxTokensPref = 'agent_max_tokens_v1';
   static const customBasePref = 'agent_custom_base_v1';
   static const sessionPref = 'agent_session_v1';
   final FlutterSecureStorage _secure;
@@ -40,7 +42,7 @@ class AgentStore extends ChangeNotifier {
       final k = await _secure.read(key: provider.keyName);
       return (k == null || k.isEmpty) ? null : k;
     } catch (e) {
-      debugPrint('AgentStore.readKey failed: ${e.runtimeType}');
+      AgentLog.error('store', 'read_key_failed', cause: e);
       return null;
     }
   }
@@ -62,7 +64,7 @@ class AgentStore extends ChangeNotifier {
       await _secure.write(key: provider.keyName, value: v);
       ok = (await _secure.read(key: provider.keyName)) == v;
     } catch (e) {
-      debugPrint('AgentStore.saveKey failed: ${e.runtimeType}');
+      AgentLog.error('store', 'save_key_failed', cause: e);
     }
     notifyListeners();
     return ok;
@@ -80,7 +82,7 @@ class AgentStore extends ChangeNotifier {
       await _secure.delete(key: provider.keyName);
       ok = (await _secure.read(key: provider.keyName)) == null;
     } catch (e) {
-      debugPrint('AgentStore.removeKey failed: ${e.runtimeType}');
+      AgentLog.error('store', 'remove_key_failed', cause: e);
     }
     notifyListeners();
     return ok;
@@ -99,7 +101,7 @@ class AgentStore extends ChangeNotifier {
         p.getString(customBasePref),
       );
     } catch (e) {
-      debugPrint('AgentStore.loadSelection failed: ${e.runtimeType}');
+      AgentLog.error('store', 'load_selection_failed', cause: e);
       return const AgentSelection(null, null, null);
     }
   }
@@ -109,9 +111,53 @@ class AgentStore extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       return effortByName(p.getString(effortPref));
     } catch (e) {
-      debugPrint('AgentStore.loadEffort failed: ${e.runtimeType}');
+      AgentLog.error('store', 'load_effort_failed', cause: e);
       return AgentEffort.auto;
     }
+  }
+
+  /// The reply limit the user set, [AgentClient.defaultMaxTokens] when none is
+  /// set. A stored value that is not a whole number in range is not used and is
+  /// logged: what is not clearly a setting is the default.
+  Future<int> loadMaxTokens() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.get(maxTokensPref);
+      if (raw == null) return AgentClient.defaultMaxTokens;
+      if (raw is int && validMaxTokens(raw)) return raw;
+      AgentLog.warn('store', 'max_tokens_unusable', {'type': raw.runtimeType});
+      return AgentClient.defaultMaxTokens;
+    } catch (e) {
+      AgentLog.error('store', 'load_max_tokens_failed', cause: e);
+      return AgentClient.defaultMaxTokens;
+    }
+  }
+
+  /// False when [n] is out of range or it could not be stored.
+  Future<bool> saveMaxTokens(int n) async {
+    if (!validMaxTokens(n)) {
+      AgentLog.warn('store', 'max_tokens_refused', {'value': n});
+      return false;
+    }
+    var ok = false;
+    try {
+      final p = await SharedPreferences.getInstance();
+      ok = await p.setInt(maxTokensPref, n);
+    } catch (e) {
+      AgentLog.error('store', 'save_max_tokens_failed', cause: e);
+    }
+    notifyListeners();
+    return ok;
+  }
+
+  static bool validMaxTokens(int n) =>
+      n >= AgentClient.minMaxTokens && n <= AgentClient.maxMaxTokens;
+
+  /// The limit typed in the settings, or null when it is not a whole number in
+  /// range.
+  static int? parseMaxTokens(String text) {
+    final n = int.tryParse(text.trim());
+    return n != null && validMaxTokens(n) ? n : null;
   }
 
   Future<bool> saveEffort(AgentEffort effort) async {
@@ -120,7 +166,7 @@ class AgentStore extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       ok = await p.setString(effortPref, effort.name);
     } catch (e) {
-      debugPrint('AgentStore.saveEffort failed: ${e.runtimeType}');
+      AgentLog.error('store', 'save_effort_failed', cause: e);
     }
     notifyListeners();
     return ok;
@@ -146,7 +192,7 @@ class AgentStore extends ChangeNotifier {
           ? await p.remove(customBasePref) && ok
           : await p.setString(customBasePref, _clean(customBase)!) && ok;
     } catch (e) {
-      debugPrint('AgentStore.saveSelection failed: ${e.runtimeType}');
+      AgentLog.error('store', 'save_selection_failed', cause: e);
       ok = false;
     }
     notifyListeners();
@@ -178,7 +224,7 @@ class AgentStore extends ChangeNotifier {
         );
       }
     } catch (e) {
-      debugPrint('AgentStore.loadChatSelection failed: ${e.runtimeType}');
+      AgentLog.error('store', 'load_chat_selection_failed', cause: e);
     }
     return loadSelection();
   }
@@ -205,7 +251,7 @@ class AgentStore extends ChangeNotifier {
         }),
       );
     } catch (e) {
-      debugPrint('AgentStore.saveChatSelection failed: ${e.runtimeType}');
+      AgentLog.error('store', 'save_chat_selection_failed', cause: e);
     }
     notifyListeners();
     return ok;
@@ -379,9 +425,11 @@ class AgentStore extends ChangeNotifier {
     String key,
     String raw,
   ) async {
-    debugPrint(
-      'AgentStore: part of $key is unreadable, kept as $key$unreadableSuffix',
-    );
+    AgentLog.warn('store', 'unreadable_kept_aside', {
+      'key': key,
+      'kept_as': '$key$unreadableSuffix',
+      'chars': raw.length,
+    });
     await p.setString('$key$unreadableSuffix', raw);
   }
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// REQ-CHAT-064/065, T1.1 scenario 2 (ROADMAP §T1.1): kill during send ->
+// REQ-CHAT-064/065, send-kill scenario: kill during send ->
 // message not lost and not sent twice after restart/reopen.
 //
 // Simulates "kill" as controller disposal/recreation around a durably queued

@@ -15,6 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="error" kind="text" semantics-id="login.error"/>
     <widget id="logo" kind="image" semantics-id="login.logo" key="login_logo"/>
     <widget id="add-account-close" kind="button" semantics-id="login.add-account-close" key="login_add_account_close" l10n-key="close"/>
+    <widget id="open-agent" kind="button" semantics-id="login.open-agent" key="login_open_agent" l10n-key="loginOpenAgentTooltip"/>
     <widget id="add-account-note" kind="text" semantics-id="login.add-account-note" key="login_add_account_note" l10n-key="loginAddAccountStaysNote"/>
     <widget id="sign-in-focus-ring" kind="button" semantics-id="login.sign-in-focus-ring" key="login_sign_in_focus_ring"/>
     <widget id="connection-note" kind="text" semantics-id="login.connection-note" key="login_connection_note"/>
@@ -167,6 +168,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <screen id="dialog">
     <widget id="confirm" kind="button" semantics-id="dialog.confirm"/>
     <widget id="cancel" kind="button" semantics-id="dialog.cancel"/>
+    <widget id="close" kind="button" semantics-id="dialog.close" l10n-key="close"/>
+    <widget id="recovery-close" kind="button" semantics-id="dialog.recovery-close" l10n-key="close"/>
     <widget id="new-group-encrypt-switch" kind="toggle" semantics-id="dialog.new-group-encrypt-switch" key="newGroupEncryptSwitch" l10n-key="newGroupEncryptLabel"/>
   </screen>
 
@@ -343,6 +346,20 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-answer-of-picked-model" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-haiku-5-5" platforms="headless"/>
     <step id="expect-core-asked-default-model-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless"/>
     <step id="expect-core-asked-picked-model-once" action="expect-backend-call" value="count:agent-model:claude-haiku-5-5=1" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless agent scenario without an account: the login screen has a button to the agent; the
+       agent's own screen says the Matrix chats are not available, its row opens a conversation, and
+       a question is answered by the model (the scripted core). Run by the generic widget test. -->
+  <scenario id="agent-without-login">
+    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
+    <step id="open-agent" action="tap" semantics-id="login.open-agent" platforms="headless"/>
+    <step id="expect-signed-out-note" action="expect-present" semantics-id="agent-home.agent-home-note" platforms="headless"/>
+    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless"/>
+    <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="what is the time" platforms="headless"/>
+    <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
+    <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
+    <step id="expect-core-asked-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless"/>
   </scenario>
 
   <scenario id="agent-conversation-kept">
@@ -578,6 +595,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="mcp-tool" kind="list" semantics-id="agent-mcp.mcp-tool" key="mcp_tool_" param="toolName"/>
   </screen>
 
+  <screen id="agent-home">
+    <widget id="agent-home-settings" kind="button" semantics-id="agent-home.agent-home-settings" key="agent_home_settings" l10n-key="agentSettingsTitle"/>
+    <widget id="agent-home-note" kind="text" semantics-id="agent-home.agent-home-note" key="agent_home_note" l10n-key="agentHomeSignedOutNote"/>
+  </screen>
+
   <screen id="agent-list-entry">
     <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry"/>
     <widget id="agent-list-entry-setup" kind="list" semantics-id="agent-list-entry.agent-list-entry-setup" key="agent_list_entry_setup"/>
@@ -602,6 +624,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-model-field" kind="text-field" semantics-id="agent-settings.agent-model-field" key="agent_model_field"/>
     <widget id="agent-model-load" kind="button" semantics-id="agent-settings.agent-model-load" key="agent_model_load"/>
     <widget id="agent-effort-select" kind="button" semantics-id="agent-settings.agent-effort-select" key="agent_effort_select"/>
+    <widget id="agent-max-tokens-field" kind="text-field" semantics-id="agent-settings.agent-max-tokens-field" key="agent_max_tokens_field"/>
     <widget id="agent-access-room" kind="list" semantics-id="agent-settings.agent-access-room" key="agent_access_room_" param="roomId"/>
     <widget id="agent-access-revoke" kind="button" semantics-id="agent-settings.agent-access-revoke" key="agent_access_revoke_" param="roomId"/>
     <widget id="agent-access-empty" kind="text" semantics-id="agent-settings.agent-access-empty" key="agent_access_empty"/>

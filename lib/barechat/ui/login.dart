@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/agent/ui/agent_home_page.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginIds, LoginKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -1599,6 +1600,25 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 : L10n.of(context).loginAppBarTitle,
           ),
         ),
+        // The AI agent needs no Matrix account (it talks to the provider with
+        // the user's own key), but the chat list that holds its rows needs
+        // one: this is how it is reached before signing in. Not in add-account
+        // mode, where the user is signed in and has the chat list.
+        actions: [
+          if (!widget.addAccount)
+            withSemanticsIdAndTooltip(
+              LoginIds.openAgent,
+              L10n.of(context).loginOpenAgentTooltip,
+              IconButton(
+                key: LoginKeys.openAgent,
+                tooltip: L10n.of(context).loginOpenAgentTooltip,
+                icon: const Icon(Icons.smart_toy_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const AgentHomePage()),
+                ),
+              ),
+            ),
+        ],
       ),
       // REQ-PLAT-030: confirmed live on a real Android 16 (API 36) device
       // that this screen's own bottom-most content (the "What's a

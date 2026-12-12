@@ -566,9 +566,9 @@ class BCMessageBubble extends StatelessWidget {
           // as image_filter_editor.dart's filter chips); the
           // presence dot keeps its own nested Tooltip label
           // since that's independent, not-always-present info.
-          child: Semantics(
-            button: onViewProfile != null,
-            label: _avatarSemanticsLabel(
+          child: _AvatarFocusRing(
+            semanticsButton: onViewProfile != null,
+            semanticsLabel: _avatarSemanticsLabel(
               onViewProfile,
               isNew,
               l10n,
@@ -593,7 +593,6 @@ class BCMessageBubble extends StatelessWidget {
             // requirement. `_AvatarFocusRing` below paints an
             // explicit ring driven by `InkWell`'s own
             // `onFocusChange` instead.
-            child: _AvatarFocusRing(
               onTap: () => onViewProfile?.call(),
               ringColor: theme.colorScheme.primary,
               // The 48dp box keeps the tap target; the visible circle sits
@@ -669,7 +668,6 @@ class BCMessageBubble extends StatelessWidget {
               ),
               ),
               ),
-            ),
           ),
         ),
       ),
@@ -7365,10 +7363,14 @@ class _AvatarFocusRing extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final Color ringColor;
+  final bool semanticsButton;
+  final String semanticsLabel;
   const _AvatarFocusRing({
     required this.child,
     required this.onTap,
     required this.ringColor,
+    required this.semanticsButton,
+    required this.semanticsLabel,
   });
 
   @override
@@ -7380,23 +7382,27 @@ class _AvatarFocusRingState extends State<_AvatarFocusRing> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.circle,
-      color: Colors.transparent,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: widget.onTap,
-        onFocusChange: (focused) => setState(() => _focused = focused),
-        child: Container(
-          padding: _focused ? const EdgeInsets.all(2) : EdgeInsets.zero,
-          decoration: _focused
-              ? ShapeDecoration(
-                  shape: CircleBorder(
-                    side: BorderSide(color: widget.ringColor, width: 2),
-                  ),
-                )
-              : null,
-          child: widget.child,
+    return Semantics(
+      button: widget.semanticsButton,
+      label: widget.semanticsLabel,
+      child: Material(
+        type: MaterialType.circle,
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: widget.onTap,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: Container(
+            padding: _focused ? const EdgeInsets.all(2) : EdgeInsets.zero,
+            decoration: _focused
+                ? ShapeDecoration(
+                    shape: CircleBorder(
+                      side: BorderSide(color: widget.ringColor, width: 2),
+                    ),
+                  )
+                : null,
+            child: widget.child,
+          ),
         ),
       ),
     );

@@ -290,6 +290,11 @@ mod offline_queue_key_share {
         /// (its next successful round), a different send enters through the
         /// console `send-file` path, which enables the send queue itself.
         early_enable: bool,
+        /// The server came back from the outage WIPED: /keys/query answers
+        /// ok with an EMPTY device map for B (a restarted server that lost
+        /// its keys), and a side task lists B's device again three seconds
+        /// into the resume, as a restarted server with persisted keys does.
+        wiped_then_restored: bool,
     }
 
     /// The send goes through the app's own send path (device guard, then the
@@ -371,6 +376,30 @@ mod offline_queue_key_share {
             let _ = std::fs::remove_file(&path);
             hs.query_delay_ms.store(0, Ordering::SeqCst);
         }
+        // The resumed server lists no device for B: every forced /keys/query
+        // of the resume answers ok with an empty map, the crypto store drops
+        // B's device, and the room must stay held — the queue must not send
+        // the request under a session key nobody received. Three seconds in,
+        // the side task lists B's device again (the restarted server reloaded
+        // its persisted keys): a retry pass inside the same budget must see
+        // the restored device, share the fresh session key with it, and only
+        // then wake the queue.
+        let sent_while_wiped = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let wipe_answered = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        if c.wiped_then_restored {
+            let queries_before_wipe = hs.logged(|m, p| p.ends_with("/keys/query")).len();
+            hs.bob_devs.lock().unwrap().iter_mut().for_each(|d| d.listed = false);
+            let (hs2, wiped_sent, wipe_ok) = (hs.clone(), sent_while_wiped.clone(), wipe_answered.clone());
+            let baseline = usize::from(c.lost_share);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                wipe_ok.store(hs2.logged(|m, p| p.ends_with("/keys/query")).len() > queries_before_wipe, Ordering::SeqCst);
+                let sends_now = hs2.logged(|m, p| m == "PUT" && p.contains("/send/m.room.encrypted/")).len();
+                wiped_sent.store(sends_now > baseline, Ordering::SeqCst);
+                hs2.bob_devs.lock().unwrap().iter_mut().for_each(|d| d.listed = true);
+                eprintln!("[wipe] empty answer served; B's device listed again");
+            });
+        }
         let mut sent = false;
         // what the sync loop does on every successful round: its first one
         // after the outage is an "after outage" resume (sync_loop.rs)
@@ -386,6 +415,10 @@ mod offline_queue_key_share {
             for (m, p, _) in hs.log.lock().unwrap().iter() { eprintln!("[req] {m} {p}"); }
         }
         assert!(sent, "the queue never sent the event after the network came back");
+        if c.wiped_then_restored {
+            assert!(wipe_answered.load(Ordering::SeqCst), "the wipe case never served an empty /keys/query answer");
+            assert!(!sent_while_wiped.load(Ordering::SeqCst), "the queue sent the queued request while the server listed no device for B");
+        }
         tokio::time::sleep(Duration::from_millis(500)).await;
         eprintln!("[todevice] sent in total={} lost_before_outage={lost}",
             hs.logged(|m, p| m == "PUT" && p.contains("/sendToDevice/m.room.encrypted/")).len());
@@ -409,22 +442,22 @@ mod offline_queue_key_share {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn control_online_second_device_gets_the_key() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: false, lost_share: false, media: false, early_enable: false }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: false, lost_share: false, media: false, early_enable: false, wiped_then_restored: false }).await);
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn queued_while_offline_is_readable_when_b_device_known() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: false, media: false, early_enable: false }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: false, media: false, early_enable: false, wiped_then_restored: false }).await);
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn queued_while_offline_is_readable_when_b_device_unknown_at_queue_time() {
-        assert_all_read(&run_case(Case { known_before: false, second_device: false, outage: true, lost_share: false, media: false, early_enable: false }).await);
+        assert_all_read(&run_case(Case { known_before: false, second_device: false, outage: true, lost_share: false, media: false, early_enable: false, wiped_then_restored: false }).await);
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn queued_while_offline_reaches_a_device_b_added_meanwhile() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: true, lost_share: false, media: false, early_enable: false }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: true, lost_share: false, media: false, early_enable: false, wiped_then_restored: false }).await);
     }
 
     /// The session the queued message rides on was shared before the outage
@@ -432,24 +465,24 @@ mod offline_queue_key_share {
     /// again (a fresh outbound session shared to the current devices).
     #[tokio::test(flavor = "multi_thread")]
     async fn queued_while_offline_is_readable_when_the_earlier_share_never_reached_b() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: true, media: false, early_enable: false }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: true, media: false, early_enable: false, wiped_then_restored: false }).await);
     }
 
     /// The class: a media send (upload request, then its event) queued during
     /// the outage must reach B readable after the resume, like the text sends.
     #[tokio::test(flavor = "multi_thread")]
     async fn media_queued_while_offline_is_readable_when_b_device_known() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: false, media: true, early_enable: false }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: false, media: true, early_enable: false, wiped_then_restored: false }).await);
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn media_queued_while_offline_reaches_a_device_b_added_meanwhile() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: true, lost_share: false, media: true, early_enable: false }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: true, lost_share: false, media: true, early_enable: false, wiped_then_restored: false }).await);
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn media_queued_while_offline_is_readable_when_the_earlier_share_never_reached_b() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: true, media: true, early_enable: false }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: true, media: true, early_enable: false, wiped_then_restored: false }).await);
     }
 
     /// A queued media request waits in a disabled room queue. Another send
@@ -458,12 +491,32 @@ mod offline_queue_key_share {
     /// encrypted on the session whose key never reached B's new device.
     #[tokio::test(flavor = "multi_thread")]
     async fn media_queued_while_offline_is_readable_when_another_send_enables_the_queue_first() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: true, lost_share: false, media: true, early_enable: true }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: true, lost_share: false, media: true, early_enable: true, wiped_then_restored: false }).await);
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn text_queued_while_offline_is_readable_when_another_send_enables_the_queue_first() {
-        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: true, lost_share: false, media: false, early_enable: true }).await);
+        assert_all_read(&run_case(Case { known_before: true, second_device: true, outage: true, lost_share: false, media: false, early_enable: true, wiped_then_restored: false }).await);
+    }
+
+    /// The class of the wiped test homeserver: the resume's forced /keys/query
+    /// answers ok with an EMPTY device map for B (the restarted server lost its
+    /// keys), so the crypto store drops B's known device and the room stays
+    /// held. When the server gets its keys back and lists the device again
+    /// (persisted state reloaded), a retry pass inside the same resume budget
+    /// must share the fresh session key with the restored device — and the
+    /// queue must never have sent while the answer listed no device.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn text_queued_while_offline_is_readable_when_the_wiped_server_restores_b() {
+        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: false, media: false, early_enable: false, wiped_then_restored: true }).await);
+    }
+
+    /// Same class, media send: the upload request queued during the outage and
+    /// its dependent event must not go out while B has no listed device, and B
+    /// must read the event once the server lists B's device again.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn media_queued_while_offline_is_readable_when_the_wiped_server_restores_b() {
+        assert_all_read(&run_case(Case { known_before: true, second_device: false, outage: true, lost_share: false, media: true, early_enable: false, wiped_then_restored: true }).await);
     }
 
     /// One app send (the same call `barechat_send_message` makes) of one

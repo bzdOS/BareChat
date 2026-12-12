@@ -10,11 +10,11 @@
 // asks, the answer is kept per room. The user's conversations with the agent
 // are always open. What comes back is what other people wrote: the tools say
 // so in every result, so the model reports on it and does not obey it.
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:barechat/barechat/domain/models.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'agent_tools.dart';
 import 'room_access.dart';
@@ -203,7 +203,7 @@ class ReadRoomTool extends AgentTool {
         limit: limit,
       );
     } catch (e) {
-      debugPrint('read_room: not read: ${e.runtimeType}');
+      AgentLog.error('read_room', 'not_read', cause: e);
       // Not an empty page: the model would say the chat has no messages.
       throw const ToolError('the chat could not be read right now');
     }
@@ -293,7 +293,7 @@ class SearchMessagesTool extends AgentTool {
     try {
       found = await search(cutText(query, maxQuery));
     } catch (e) {
-      debugPrint('search_messages: not searched: ${e.runtimeType}');
+      AgentLog.error('search_messages', 'not_searched', cause: e);
       // Not "no matches": the model would tell the user nothing was said.
       throw const ToolError('the search is not available right now');
     }

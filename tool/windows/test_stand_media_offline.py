@@ -187,8 +187,10 @@ def env(tmp_path, monkeypatch):
     return tmp_path
 
 
-def drive(env, fn, **kw):
+def drive(env, fn, poll=None, hook=None, **kw):
     sc = FakeSc(env, **kw)
+    if hook:
+        hook(sc)
     gdir = env / "guest"
     gdir.mkdir(exist_ok=True)
 
@@ -197,7 +199,8 @@ def drive(env, fn, **kw):
         p.write_bytes(blob)
         return str(p)
     # a poll that tries once per call but lets restore-time work run
-    fn(sc, nodes=sc.tree, poll=lambda f, t: f(), put=put, sleep=lambda s: None)
+    fn(sc, nodes=sc.tree, poll=poll or (lambda f, t: f()), put=put,
+       sleep=lambda s: None)
     return sc
 
 
@@ -309,3 +312,71 @@ def test_cancel_control_below_list_inside_window_names_list(env):
     """Inside the window (y 850) but below the list box: the list is named."""
     with pytest.raises(S.StepFail, match=r"outside the visible chat list"):
         drive(env, M.cancel_step, y0=820)
+
+
+# --- media_cancel_upload: click only a settled point ---------------------------
+def _looping_poll(tries):
+    def poll(f, t):
+        return any(f() for _ in range(tries))
+    return poll
+
+
+def _shifting_hook(reads_before_settle, shift, clicks):
+    """The cancel control sits `shift` px lower for the first reads that see
+    it (the offline banner still moving the list), then stays. A click on the
+    stale spot hits nothing, as on the guest it hit the reply action."""
+    def hook(sc):
+        orig_tree, orig_click = sc.tree, sc.click
+        seen = {"n": 0}
+
+        def tree():
+            ns = orig_tree()
+            if any(n["id"] == "chat.cancel-upload" for n in ns):
+                seen["n"] += 1
+                if seen["n"] <= reads_before_settle:
+                    for n in ns:
+                        if n["id"] == "chat.cancel-upload":
+                            x0, y0, x1, y1 = n["box"]
+                            n["box"] = (x0, y0 + shift, x1, y1 + shift)
+            return ns
+        sc.tree = tree
+
+        def click(pt):
+            clicks.append(pt)
+            orig_click(pt)
+        sc.click = click
+    return hook
+
+
+def test_cancel_clicks_the_settled_point_not_the_first_read(env):
+    clicks = []
+    # first read moved by 60 px, every later read at the final position
+    sc = drive(env, M.cancel_step, poll=_looping_poll(5),
+               hook=_shifting_hook(1, 60, clicks))
+    cancel = [c for c in clicks if c[0] == 110]   # x centre of the control
+    assert cancel == [(110, 210)], clicks         # final y 200..220, never 260..280
+    assert sc.bubbles == []
+
+
+def test_cancel_tree_that_never_settles_fails_clearly(env):
+    clicks = []
+    n = {"v": 0}
+
+    def hook(sc):
+        orig = sc.tree
+
+        def tree():
+            ns = orig()
+            for m in ns:
+                if m["id"] == "chat.cancel-upload":
+                    n["v"] += 1
+                    x0, y0, x1, y1 = m["box"]
+                    m["box"] = (x0, y0 + 10 * n["v"], x1, y1 + 10 * n["v"])
+            return ns
+        sc.tree = tree
+        oc = sc.click
+        sc.click = lambda pt: (clicks.append(pt), oc(pt))[1]
+    with pytest.raises(S.StepFail, match=r"position never settled .* within "
+                                         r"%d s" % M.CANCEL_BUBBLE_WAIT):
+        drive(env, M.cancel_step, poll=_looping_poll(6), hook=hook)
+    assert [c for c in clicks if c[0] == 110] == []

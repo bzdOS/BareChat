@@ -407,6 +407,62 @@ def box_by_text(nodes, text):
     return best["box"], None
 
 
+COMPOSER_KEYS = ("chat-composer-emoji-stickers", "chat-composer-attach-file",
+                 "chat-composer-field")
+
+
+def timeline_area(nodes):
+    """-> (box, None) of the message-timeline pane (the right panel of the
+    chat), else (None, why). Taken from the read itself, one way: the ONE
+    visible node of the generated id chat.message-list when the tree carries
+    ids; else (MSAA, no AutomationId) the pane right of the chat list that
+    starts at the left edge of the LEFTMOST composer control (emoji and
+    stickers button, attach button or the input field, each found by id or by
+    its l10n accessible name: the bubble of the peer lies left of the input
+    field, but right of the leftmost control), up to the window's right edge,
+    above the composer's bottom. The chat list lies left of the composer, so a
+    node whose centre is outside this box is never a bubble."""
+    lst = [n for n in nodes if n["id"] == semantics_id("chat", "message-list")
+           and visible(n)]
+    if len(lst) == 1:
+        return lst[0]["box"], None
+    found, whys = [], []
+    for key in COMPOSER_KEYS:
+        node, why = node_by_id(nodes, semantics_id("chat", key))
+        if node is not None:
+            found.append(node)
+        else:
+            whys.append(f"{key}: {why}")
+    if not found:
+        return None, (f"no timeline area: message-list {len(lst)} hits, no "
+                      f"composer control ({'; '.join(whys)})")
+    vis = [n for n in nodes if visible(n)]
+    win = max(vis, key=area)["box"]
+    left = min(n["box"][0] for n in found)
+    bottom = max(n["box"][3] for n in found)
+    return (left, win[1], win[2], bottom), None
+
+
+def bubble_by_text(nodes, text):
+    """The ONE lookup of a message bubble by its text: -> (box, None) of the
+    smallest on-screen node whose name holds text AND whose centre lies in the
+    message timeline (timeline_area). The same words in a chat-list preview
+    (the list is left of the timeline) never match: -> (None, why) when the
+    text is only outside the timeline or nowhere. Every scenario search of a
+    bubble by text goes through here (guard: test_bubble_lookup_guard.py)."""
+    area_box, why = timeline_area(nodes)
+    if area_box is None:
+        return None, why
+    inside_nodes = [n for n in nodes if visible(n) and inside(n["box"], area_box)]
+    box, why = box_by_text(inside_nodes, text)
+    if box is not None:
+        return box, None
+    outside = box_by_text([n for n in nodes if n not in inside_nodes], text)[0]
+    where = (" (the text is only outside the message timeline, e.g. in the "
+             "chat list)" if outside is not None else "")
+    return None, f"{text}:0 hits in the timeline{where}"
+
+
 def composer_id():
     """AutomationId of the message composer field from the generated ids."""
     spec = importlib.util.spec_from_file_location("ids_g", IDS_PATH)

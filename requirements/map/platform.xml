@@ -38,7 +38,7 @@
        sandbox to determine whether the engine itself still crashes on a
        current Flutter version. Hand-added since the original
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md. -->
+       longer exists in this repo. -->
   <verify_ios_engine_locale_crash_req ID="REQ-PLAT-045" ISSUES="0" OPEN="0">
     <actor>iOS user with an uncommon system language list (Finnish + Esperanto + English)</actor>
     <action>Launch the app on a real iOS device with that exact language list configured</action>
@@ -112,8 +112,7 @@
        which is what Flathub requires of every submission regardless of
        whether REQ-PLAT-009's own runtime scenarios have been separately
        verified. Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. The ID was renamed from REQ-PLAT-060 to REQ-PLAT-062 on
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. The ID was renamed from REQ-PLAT-060 to REQ-PLAT-062 on
        2026-09-14: 180cb33 had re-used an ID already assigned by b500064 to the
        https://matrix.to/Flatpak-sandbox remainder, leaving one ID with two
        entries and contradictory verdicts. -->
@@ -145,7 +144,7 @@
        cleanly divide per-issue, so the full list is honestly carried
        forward here rather than arbitrarily split. Hand-added since the
        original map-generation pipeline (scratchpad/map/{merge,promote}.py)
-       no longer exists in this repo — see HANDOFF.md. -->
+       no longer exists in this repo. -->
   <publish_remaining_distribution_channels_req ID="REQ-PLAT-049" ISSUES="19" OPEN="8">
     <actor>User on Windows, macOS, or iOS, or anyone wanting to check a release's integrity/reproducibility, or install from outside the app's home region</actor>
     <action>Look for and install the app via a Windows installer, a macOS build, AppImage, Snap Store, flathub-beta, iOS TestFlight/App Store, a regional/alternative store, or check a release's published signature hash or reproducible-build status</action>
@@ -190,7 +189,7 @@
        upstream-engine concern. Structurally impossible under this app's
        current architecture, not a decided won't-fix. Hand-added since the
        original map-generation pipeline (scratchpad/map/{merge,promote}.py)
-       no longer exists in this repo — see HANDOFF.md. -->
+       no longer exists in this repo. -->
   <web_ime_enter_key_handling_req ID="REQ-PLAT-044" ISSUES="1" OPEN="1">
     <actor>User typing into the web app via an IME (e.g. Japanese input)</actor>
     <action>Press Enter to confirm an in-progress IME composition</action>
@@ -232,7 +231,7 @@
        (real predictive-back preview-animation behavior with a dialog on
        top) is categorically different from the other three's — this
        repo's own map-generation pipeline (scratchpad/map/{merge,promote}.py)
-       no longer exists — see HANDOFF.md. -->
+       no longer exists. -->
   <predictive_back_gesture_with_popup_req ID="REQ-PLAT-043" ISSUES="2" OPEN="1">
     <actor>Android user navigating with the predictive back gesture</actor>
     <action>Uses the predictive back gesture while a popup (dialog) is open over a chat/settings screen</action>
@@ -254,8 +253,7 @@
        carved out as its own tracked requirement rather than continuing to
        drag down an ID whose own verify clause is fully met. Hand-added
        since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <customizes_room_list_long_press_duration_req ID="REQ-PLAT-040" ISSUES="1" OPEN="1">
     <actor>User customizing long-press behavior for the room list</actor>
     <action>Adjust the system long-press delay (Android), then long-press a room in the chat list</action>
@@ -283,7 +281,7 @@
        exists or is planned) — a decided architectural limitation, not
        an open question. Hand-added since the original map-generation
        pipeline (scratchpad/map/{merge,promote}.py) no longer exists in
-       this repo — see HANDOFF.md. -->
+       this repo. -->
   <open_matrix_to_link_on_web_req ID="REQ-PLAT-050" ISSUES="0" OPEN="0">
     <actor>User on the web version of BareChat</actor>
     <action>Click a matrix.to link</action>
@@ -294,8 +292,7 @@
   <!-- REQ-PLAT-051 split out of REQ-PLAT-022 (2026-08-20): real, narrower,
        genuinely unstarted pieces beyond the now-confirmed custom-scheme
        mechanism. Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md.
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo.
 
        Narrowed 2026-09-09: this entry previously bundled three unrelated
        pieces of work under one claim — https://matrix.to domain verification
@@ -386,7 +383,7 @@
        audited at all) is also clear, and whether the originally-reported
        issues are genuinely closed app-wide. Hand-added since the original
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md. -->
+       longer exists in this repo. -->
   <exhaustive_display_cutout_sweep_req ID="REQ-PLAT-047" ISSUES="3" OPEN="3">
     <actor>Android user on various devices with different display configurations</actor>
     <action>Use every screen of the app, not just login, with notches, display cutouts, or navigation buttons present</action>
@@ -408,8 +405,7 @@
        setConversationId anywhere in its own implementation — a definitive
        negative, not an open question, so this isn't "partial" either.
        Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <enable_conversation_bubble_affordance_req ID="REQ-PLAT-046" ISSUES="0" OPEN="0">
     <actor>Android user viewing conversation bubbles</actor>
     <action>Enable Priority Conversations or conversation bubble mode on Android</action>
@@ -437,8 +433,7 @@
        pieces: screens never reached by any sweep, the off-by-default
        product decision, and real Play Store tablet-listing assets.
        Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md.
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo.
 
        Narrowed 2026-09-09: devices_page/room_directory/space_browser (the
        three screens that had no DI seam at all, so neither their real
@@ -513,8 +508,7 @@
        pages? popup menus? app bars? never specified) — structurally
        different from the contact-list clause above, which is real and
        fixed. Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <adjustable_menu_text_size_req ID="REQ-PLAT-042" ISSUES="1" OPEN="1">
     <actor>iPad or Mac user viewing app menus</actor>
     <action>View and interact with app menu UI elements</action>
@@ -534,8 +528,7 @@
        (see its own audit entry), structurally different from the
        reduce-motion clause above, which is real and fully working. Hand-
        added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <matches_system_cursor_blink_preference_req ID="REQ-PLAT-041" ISSUES="1" OPEN="1">
     <actor>User with a system cursor-blinking accessibility preference</actor>
     <action>Toggle cursor blinking in system settings, then focus a text field in the app</action>

@@ -457,6 +457,18 @@ def steps_table(rows, mode, apk_sha, ms=None, execs=None):
                                drop=(ms is None) + (execs is None))
 
 
+def screen_now(dev):
+    """A screen read for `dev`: its recent read when it keeps one (Device.nodes_or_recent), else a fresh
+    nodes(); a device object without the read cache always reads fresh."""
+    return dev.nodes_or_recent() if hasattr(dev, "nodes_or_recent") else dev.nodes()
+
+
+def evidence_of_read(dev, label):
+    """dev.evidence(label) taking the read the caller just made as the evidence when `dev` keeps one
+    (Device.recent_nodes: no input since, read at most RECENT_READ_MAX_AGE_S ago), else a fresh dump."""
+    return dev.evidence(label, reuse_read=True) if hasattr(dev, "recent_nodes") else dev.evidence(label)
+
+
 # purpose: Wait for something observable on the screen instead of sleeping a fixed time. The
 #   screen is read at once; when `pred` holds it returns at once, else it pauses `interval_s`
 #   (never past the bound) and reads again. The last read is taken at or after `secs`, so a miss
@@ -1258,6 +1270,46 @@ def deny_button(nodes):
         if visible(n) and n["rid"].split("/")[-1] in ("permission_deny_button", "permission_deny_and_dont_ask_again_button"):
             return n
     return find(nodes, N_DENY, cls="Button")
+
+
+# purpose: Identifier of the post-login "Your recovery key" dialog's Close action. The dialog is
+#   the shared revealable-secret one (lib/barechat/ui/history_backup_prompt.dart passes
+#   DialogIds.recoveryClose), so the id names this dialog and not the access-token one.
+# input: none (generated from schema/barechat.xml). output: the Semantics identifier the dump
+#   carries as resource-id.
+# sideEffects: none.
+RECOVERY_CLOSE_ID = SEMANTICS_IDS["dialog"]["recovery-close"]
+
+
+# purpose: Is the post-login recovery-key dialog on screen? Its Close action is the dialog's
+#   only identified node, so its presence is the dialog's presence.
+# input: nodes: a fresh uiautomator dump (parse_dump list).
+# output: the Close node, or None when the dialog is absent.
+# sideEffects: none.
+def recovery_key_dialog(nodes):
+    return recovery_close_button(nodes)
+
+
+# purpose: The dialog's Close action, by Semantics identifier; never by its localised label.
+# input: nodes: the dump showing the recovery dialog.
+# output: the Close node, or None when it is not on screen.
+# sideEffects: none.
+def recovery_close_button(nodes):
+    return node_by_id(nodes, RECOVERY_CLOSE_ID)
+
+
+# purpose: Dismiss the recovery-key dialog with Close so the post-login walk reaches the list;
+#   the key is never copied or revealed.
+# input: dev with tap_node(node); nodes: the current dump; sleep: pause after the tap.
+# output: (True, "") after one Close tap, else (False, reason).
+# sideEffects: one tap on the Close node and one sleep.
+def close_recovery_key_dialog(dev, nodes, sleep=time.sleep):
+    btn = recovery_close_button(nodes)
+    if btn is None:
+        return False, "close button not found"
+    dev.tap_node(btn)
+    sleep(1)
+    return True, ""
 
 
 # purpose: Verdict of one cold start from everything the dumps showed during it.

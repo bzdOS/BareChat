@@ -359,3 +359,14 @@ def test_every_platform_rejects_a_video_note_without_the_flag_and_accepts_one_wi
     mimes["m"] = "video/mp4"
     assert "no video-note flag" in _check_on(mod, "video_note", _ans(msgtype="m.video"))
     assert _check_on(mod, "video_note", _ans(msgtype="m.video", video_note=True)) == ""
+
+
+def test_send_file_verdict_ok_failure_with_error_and_garbage():
+    assert core.send_file_verdict(0, '{"ok": true, "event_id": "$x"}\n') == (True, "")
+    ok, why = core.send_file_verdict(
+        1, 'log line\n{"ok": false, "queued": true, "error": "send still queued: no progress for 20 s"}\n')
+    assert ok is False and "no progress for 20 s" in why and "queued=True" in why
+    ok, why = core.send_file_verdict(1, "x" * 500)
+    assert ok is False and why.endswith("x" * 300) and "x" * 301 not in why
+    assert core.send_file_verdict(0, "")[0] is False
+    assert core.send_file_verdict(0, '{"ok": false}')[0] is False

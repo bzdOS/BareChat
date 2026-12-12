@@ -45,8 +45,7 @@ class BCPollView extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 (maybeL10n(context)?.pollBadgeLabel ?? 'Poll'),
-                style: TextStyle(
-                  fontSize: 12,
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),

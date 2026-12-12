@@ -336,15 +336,20 @@ pub(crate) fn media_send_limits(_op: &str) -> (Duration, Duration) {
     (MEDIA_SEND_WAIT, Duration::ZERO)
 }
 
-/// The media wait bound: an IDLE bound, not a total one. It starts at job
-/// start (the setup counts as idle time: nothing moves yet), and every sign of
-/// progress of the send ([MediaWaitBudget::touch]) restarts it. A send is given
+/// The media wait bound: an IDLE bound, not a total one. It starts once the
+/// setup (the recipient-device guard and anything else waiting on the network
+/// before the queue takes the request) has ended: setup is not idle time of the
+/// send. Every sign of progress of the send ([MediaWaitBudget::touch]) restarts it. A send is given
 /// up as queued only after `idle` passed with no progress, so a large upload
 /// that keeps moving is never cut off by its size alone. Time is passed in, so
 /// the rules are testable without a clock.
 #[derive(Clone, Copy)]
 pub(crate) struct MediaWaitBudget { idle: Duration, deadline: tokio::time::Instant }
 impl MediaWaitBudget {
+    fn start_now(idle: Duration) -> Self { let now = tokio::time::Instant::now(); Self { idle, deadline: now + idle } }
+    /// Injected clock, for the tests of the rules only: production code gets a
+    /// budget only through [media_wait_begin], after its setup.
+    #[cfg(test)]
     pub(crate) fn start(now: tokio::time::Instant, idle: Duration) -> Self { Self { idle, deadline: now + idle } }
     pub(crate) fn remaining(&self, now: tokio::time::Instant) -> Duration { self.deadline.saturating_duration_since(now) }
     /// Progress was seen at `now`: the idle period starts over.
@@ -353,12 +358,19 @@ impl MediaWaitBudget {
     pub(crate) fn idle_for(&self, now: tokio::time::Instant) -> Duration { self.idle - self.remaining(now) }
 }
 
-/// Starts the wait bound, then runs the setup pause; the bound is fixed before
-/// the pause, so it is already (partly) spent when this returns.
-pub(crate) async fn media_wait_begin(wait: Duration, setup_pause: Duration) -> MediaWaitBudget {
-    let budget = MediaWaitBudget::start(tokio::time::Instant::now(), wait);
+/// The only way to get a wait budget: runs the setup (`setup_pause` is the
+/// test-injected part of it, then the caller's `setup`, e.g. the recipient
+/// guard), THEN starts the idle bound. Returns the setup's result, the budget
+/// and how long the setup took. The guard keeps its own bounds; none of its
+/// time is taken from the send's idle bound.
+pub(crate) async fn media_wait_begin<T>(
+    wait: Duration, setup_pause: Duration, setup: impl std::future::Future<Output = T>,
+) -> (T, MediaWaitBudget, Duration) {
+    let began = tokio::time::Instant::now();
     if !setup_pause.is_zero() { tokio::time::sleep(setup_pause).await; }
-    budget
+    let out = setup.await;
+    let took = began.elapsed();
+    (out, MediaWaitBudget::start_now(wait), took)
 }
 
 /// The durable send-queue upload plus bounded (20 s) wait, as an async fn so
@@ -432,10 +444,6 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
     let MediaSendArgs { fname, mime, data: data_vec, config, note, send_token } = args;
     let room_id = room.room_id().to_string();
     let _inflight = send_token.as_ref().map(|t| InflightGuard::register(t, &room_id));
-    // The 20 s bound is for the whole call: measured from here, not from after
-    // the setup below, so a slow setup (device refresh, queue subscribe, local
-    // cache write) cannot push the result past the caller's own 20 s window.
-    let budget = media_wait_begin(wait, setup_pause).await;
         // REQ-E2EE-016: same "make sure device lists are fresh before
         // queueing" fix barechat_send_message already applies — now via the
         // local-only encryption_state() check (see ensure_recipient_devices_
@@ -453,8 +461,20 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
         } else { None };
         let first_txn = preparing.as_ref().map(|p| p.txn.clone());
         let retry_txn = retry_txn.or(first_txn);
-        let pre_send = pre_send_guard(state, &room).await?;
+        // The idle bound of the wait starts only after the guard: its device
+        // refresh (own bounds) is setup, not a send standing still.
+        let (pre_send, budget, setup_took) = media_wait_begin(wait, setup_pause, pre_send_guard(state, &room)).await;
+        let pre_send = pre_send?;
         if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
+        // The SDK disables the whole send queue on a recoverable send error (a
+        // transient /keys/claim or network timeout) and its sending task then
+        // sleeps, so the event stays queued with no progress and the idle wait
+        // below answers Queued once MEDIA_SEND_WAIT passes even though the upload
+        // already finished. Wake a stopped queue and refresh its e2ee session
+        // through the one legal entry — the same enable+resume the outbox/held
+        // and console retries use (outbox held-media run); a running queue is
+        // only re-asserted. clippy forbids set_enabled anywhere but e2ee_guard.
+        crate::e2ee_guard::enable_send_queue(state, &room.client(), false).await;
         // Upload progress is what keeps the idle bound of the wait alive.
         room.client().send_queue().enable_upload_progress(true);
         let queue = room.send_queue();
@@ -552,7 +572,7 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
             }
             MediaWaitEnd::Cancelled => Ok(MediaSendOutcome::Cancelled),
             MediaWaitEnd::Failed(e) => Ok(MediaSendOutcome::Failed(txn_id.to_string(), e)),
-            MediaWaitEnd::Queued(idle) => Ok(MediaSendOutcome::Queued(txn_id.to_string(), idle)),
+            MediaWaitEnd::Queued(idle) => Ok(MediaSendOutcome::Queued(txn_id.to_string(), idle, setup_took)),
         }
 }
 
@@ -584,8 +604,20 @@ pub(crate) async fn wait_media_outcome(
     loop {
         let now = tokio::time::Instant::now();
         let remaining = budget.remaining(now);
-        if remaining.is_zero() { return MediaWaitEnd::Queued(budget.idle_for(now)); }
-        match tokio::time::timeout(remaining, updates.recv()).await {
+        // At zero the bound is spent, but what the queue already delivered is
+        // still read once (a SentEvent waiting there is Sent, not Queued).
+        let next = if remaining.is_zero() {
+            use tokio::sync::broadcast::error::TryRecvError;
+            match updates.try_recv() {
+                Ok(u) => Ok(Ok(u)),
+                Err(TryRecvError::Empty) => return MediaWaitEnd::Queued(budget.idle_for(now)),
+                Err(TryRecvError::Closed) => Ok(Err(RecvError::Closed)),
+                Err(TryRecvError::Lagged(n)) => Ok(Err(RecvError::Lagged(n))),
+            }
+        } else {
+            tokio::time::timeout(remaining, updates.recv()).await.map_err(|_| ())
+        };
+        match next {
             Ok(Ok(RoomSendQueueUpdate::ReplacedLocalEvent { transaction_id, new_content }))
                 if &transaction_id == txn_id =>
             {
@@ -643,7 +675,7 @@ pub(crate) fn media_outcome_json(o: MediaSendOutcome) -> String {
         }
         MediaSendOutcome::Failed(txn_id, e) => serde_json::json!({"failed": true, "local_id": txn_id, "reason": e}).to_string(),
         MediaSendOutcome::Cancelled => serde_json::json!({"cancelled": true}).to_string(),
-        MediaSendOutcome::Queued(txn_id, _) => serde_json::json!({
+        MediaSendOutcome::Queued(txn_id, _, _) => serde_json::json!({
             "queued": true,
             "local_id": txn_id,
         }).to_string(),
@@ -663,7 +695,8 @@ pub(crate) enum MediaSendOutcome {
     Sent(String, Option<serde_json::Value>),
     /// Durably persisted to matrix-sdk's send-queue store, but not (yet)
     /// confirmed sent — same meaning as `SendOutcome::Queued`.
-    Queued(String, Duration),
+    /// The duration is the setup (recipient guard) time, kept out of the idle bound.
+    Queued(String, Duration, Duration),
     /// The send failed for good but its request stays in the send queue as a
     /// wedged one (transaction id, error text): listed by
     /// `barechat_get_pending_sends`, resent by `barechat_retry_pending_send`.

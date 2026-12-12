@@ -13,7 +13,7 @@
 /// [_defaultFeedLoader] goes through a `dynamic` cast specifically so this
 /// file compiles today and starts working the moment that method lands in
 /// `barechat_backend.dart` — no adapter needed if the shape matches the
-/// contract in HANDOFF.md, and no edits to that shared, actively-changing
+/// expected contract, and no edits to that shared, actively-changing
 /// file from this worktree (which would just be a guaranteed merge
 /// conflict for no benefit). If the real method's name/shape ends up
 /// slightly different, this is the one spot to adjust.

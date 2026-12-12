@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
 import 'package:barechat/barechat/agent/hub/hub_feature.dart';
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
@@ -99,6 +100,10 @@ class _AgentChatViewState extends State<AgentChatView> {
   // most [AgentChatView.extraToolsTimeout] (the timer starts only at the send).
   Future<List<AgentTool>>? _extraLoad;
   ToolRegistry? _registry;
+
+  /// Whether a Matrix account was signed in when [_registry] was built: the
+  /// tools differ, so a registry built in the other state is not reused.
+  bool? _registrySignedIn;
   // hubd tools once loaded; empty means no hubd (hub UI is hidden).
   List<AgentTool> _hubTools = const [];
 
@@ -128,7 +133,7 @@ class _AgentChatViewState extends State<AgentChatView> {
     try {
       return await load();
     } catch (e) {
-      debugPrint('AgentChatView: extra tools unavailable: ${e.runtimeType}');
+      AgentLog.error('AgentChatView', 'extra_tools_unavailable', cause: e);
       return const [];
     }
   }
@@ -136,27 +141,34 @@ class _AgentChatViewState extends State<AgentChatView> {
   Future<ToolRegistry> _loadTools() async {
     final given = widget.tools;
     if (given != null) return given;
+    final signedIn = BareChatBackend().isLoggedIn;
     final done = _registry;
-    if (done != null) return done;
+    if (done != null && _registrySignedIn == signedIn) return done;
     var extra = <AgentTool>[];
     try {
       extra = await (_extraLoad ??= _startExtra()).timeout(
         AgentChatView.extraToolsTimeout,
       );
     } catch (e) {
-      debugPrint('AgentChatView: extra tools unavailable: ${e.runtimeType}');
-      return ToolRegistry(_defaultTools());
+      AgentLog.error('AgentChatView', 'extra_tools_unavailable', cause: e);
+      return ToolRegistry(_defaultTools(signedIn));
     }
-    return _registry = ToolRegistry([..._defaultTools(), ...extra]);
+    _registrySignedIn = signedIn;
+    return _registry = ToolRegistry([..._defaultTools(signedIn), ...extra]);
   }
 
-  List<AgentTool> _defaultTools() {
+  /// The built-in tools. Without a signed-in Matrix account the agent has no
+  /// rooms to search and nobody to send to, so those two are not offered
+  /// (offering them would only give the model calls that always fail); the
+  /// room list and the reader stay, for the user's conversations with the agent,
+  /// and the room list says why the Matrix chats are missing.
+  List<AgentTool> _defaultTools(bool signedIn) {
     final chats = AgentChatSources(
       store: _store,
       currentConversation: _conversationId,
     );
     final access = AgentRoomAccess.instance;
-    return [
+    final tools = <AgentTool>[
       CurrentTimeTool(),
       CreateReminderTool(
         AgentReminders.instance.store,
@@ -171,33 +183,41 @@ class _AgentChatViewState extends State<AgentChatView> {
         chats.rooms,
         agentChats: chats.agentChats,
         access: access,
+        matrixSignedIn: () => chats.signedIn,
       ),
       ReadRoomTool(
         read: chats.readPage,
         roomName: chats.roomName,
         access: access,
       ),
-      SearchMessagesTool(
-        search: chats.search,
-        roomName: chats.roomName,
-        access: access,
-      ),
-      SendMessageToContactTool(
-        roomName: (id) {
-          try {
-            return BareChatBackend().rooms
-                .where((r) => r.id == id)
-                .map((r) => r.displayName)
-                .firstOrNull;
-          } catch (_) {
-            return null;
-          }
-        },
-        sender: (id, text) async {
-          await BareChatBackend().sendTextMessage(id, text);
-        },
-      ),
+      if (signedIn) ...[
+        SearchMessagesTool(
+          search: chats.search,
+          roomName: chats.roomName,
+          access: access,
+        ),
+        SendMessageToContactTool(
+          roomName: (id) {
+            try {
+              return BareChatBackend().rooms
+                  .where((r) => r.id == id)
+                  .map((r) => r.displayName)
+                  .firstOrNull;
+            } catch (_) {
+              return null;
+            }
+          },
+          sender: (id, text) async {
+            await BareChatBackend().sendTextMessage(id, text);
+          },
+        ),
+      ],
     ];
+    AgentLog.event('AgentChatView', 'tools_built', {
+      'matrix_signed_in': signedIn,
+      'tools': [for (final t in tools) t.name],
+    });
+    return tools;
   }
 
   Future<bool> _confirm(ToolConfirmation c) {
@@ -250,7 +270,7 @@ class _AgentChatViewState extends State<AgentChatView> {
         if (mounted) setState(() => _messages = h);
       }
     } catch (e) {
-      debugPrint('AgentChatView: conversation not loaded: ${e.runtimeType}');
+      AgentLog.error('AgentChatView', 'conversation_not_loaded', cause: e);
     }
     _client.sessionId = _session;
     await _loadSelection();
@@ -382,6 +402,7 @@ class _AgentChatViewState extends State<AgentChatView> {
     AgentErrorKind.network => l10n.agentErrorNetwork,
     AgentErrorKind.http => l10n.agentErrorHttp(e.status ?? 0),
     AgentErrorKind.emptyReply => l10n.agentErrorEmpty,
+    AgentErrorKind.outOfTokens => l10n.agentErrorOutOfTokens(_client.maxTokens),
     AgentErrorKind.toolLoopCap => l10n.agentErrorToolLoop,
     AgentErrorKind.noSubscription => l10n.agentErrorNoSubscription,
   };
@@ -397,6 +418,9 @@ class _AgentChatViewState extends State<AgentChatView> {
     });
     final key = await _store.readKey(_client.provider);
     _client.sessionId = _session;
+    // The limit is read at the send: the user may have changed it in the
+    // settings while this chat was open.
+    _client.maxTokens = await _store.loadMaxTokens();
     AgentMessage reply;
     var usage = AgentUsage.none;
     if (!_client.isConfigured) {
@@ -456,7 +480,7 @@ class _AgentChatViewState extends State<AgentChatView> {
     try {
       await _store.saveConversation(_conversationId, _session, _messages);
     } catch (e) {
-      debugPrint('AgentChatView: conversation not saved: ${e.runtimeType}');
+      AgentLog.error('AgentChatView', 'conversation_not_saved', cause: e);
     }
   }
 

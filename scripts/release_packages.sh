@@ -6,7 +6,7 @@
 # Release package line: every asset of one master sha, no paid signing.
 #
 # Usage: scripts/release_packages.sh --version 0.6.0 --sha <sha> --out <dir>
-#          [--windows-zip F] [--macos-zip F] [--ios-ipa F] [--patterns F]
+#          [--windows-zip F] [--macos-zip F] [--ios-ipa F] --patterns F
 #
 # Nothing is built here and nothing is read from the (never clean) trunk tree.
 # The inputs are what autobuild already built for that sha, in
@@ -39,7 +39,7 @@ RELEASE_ASSETS="${RELEASE_ASSETS_SH:-$REPO_ROOT/scripts/release_assets.sh}"
 
 die() { echo "release_packages: error: $*" >&2; exit 1; }
 
-VERSION="" SHA="" OUT="" WINZIP="" MACZIP="" IPA="" PATTERNS="/dev/null"
+VERSION="" SHA="" OUT="" WINZIP="" MACZIP="" IPA="" PATTERNS=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --version) VERSION="${2:-}"; shift 2 ;;
@@ -55,6 +55,7 @@ done
 [ -n "$VERSION" ] || die "--version is required"
 [ -n "$SHA" ] || die "--sha is required"
 [ -n "$OUT" ] || die "--out is required"
+[ -n "$PATTERNS" ] || die "--patterns is required: the file of private-text patterns release_assets.sh filters the assets with (scripts/release_assets.sh --help); the filter is never silently off"
 
 # --- the sha and its version -------------------------------------------------
 FULL="$(git -C "$REPO" rev-parse --verify -q "$SHA^{commit}")" || die "sha $SHA is not a commit of $REPO"
@@ -114,11 +115,16 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 WORK="$(mktemp -d "$OUT/.rp.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
+# apksigner reads "file:<path>" as consecutive lines of one stream, so the one-line password file
+# (make-android-release-key.sh) serves the keystore password but then hits EOF for the key password.
+# Two private copies, one per option, in $WORK (0600, removed by the trap); the password is only
+# ever in files, never in argv or the environment.
+( umask 077; cp "$KPF" "$WORK/storepass"; cp "$KPF" "$WORK/keypass" )
 SIGNED=()
 for a in "${APKS[@]}"; do
   n="$(basename "$a")"
   "$ZIPALIGN" -f -p 4 "$a" "$WORK/aligned-$n" || die "zipalign failed for $n"
-  "$APKSIGNER" sign --ks "$KS" --ks-key-alias "$ALIAS" --ks-pass "file:$KPF" --key-pass "file:$KPF" \
+  "$APKSIGNER" sign --ks "$KS" --ks-key-alias "$ALIAS" --ks-pass "file:$WORK/storepass" --key-pass "file:$WORK/keypass" \
     --out "$WORK/$n" "$WORK/aligned-$n" || die "apksigner sign failed for $n"
   rm -f "$WORK/aligned-$n" "$WORK/$n.idsig"
   certs="$("$APKSIGNER" verify --print-certs "$WORK/$n")" || die "apksigner verify failed for $n"
