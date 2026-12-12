@@ -385,6 +385,9 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = [
     "native/vendor/*/VENDOR-PATCH.md",
+    # The pin beside a vendored crate (native/vendor/<crate>.sha256) is
+    # BareChat's own record of what was copied, not upstream content.
+    "native/vendor/*.sha256",
     "third_party/flutter_onnxruntime/PATCH.md",
     "third_party/receive_sharing_intent/PATCH.md"
 ]

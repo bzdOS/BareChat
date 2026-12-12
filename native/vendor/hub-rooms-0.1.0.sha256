@@ -1,0 +1,31 @@
+# Pin of the vendored hub-rooms 0.1.0 source against the crate it was copied
+# from. Checked by scripts/check_vendor_hub_rooms.py on every commit that
+# touches native/vendor/hub-rooms-0.1.0/ or this file.
+#
+# The crate is owned by the replication server repository, and this client
+# must recognise hub rooms with the SAME code rather than a second copy of
+# the rules. The pin is what makes "the same code" checkable: the vendor copy
+# is only accepted while it is byte-identical to the upstream crate at the
+# version below. A change upstream is a conscious version bump here, not a
+# silent drift.
+#
+# Fields:
+#   crate   <name> <version>
+#   source  <repository-relative path of the upstream crate>
+#   tree    <git tree id of that path at the pinned upstream commit>
+#   file    <sha256>  <path relative to the vendor directory>
+#
+# Lines are `key value` pairs, one per line; `file` lines are sorted by path.
+# Regenerate every field with tools/pin_vendor_hub_rooms.sh after an upstream
+# change (it prints the file with UPSTREAM set to the clone to read from).
+crate hub-rooms 0.1.0
+source crates/hub-rooms
+tree 4fd5f2c39b8dfc4837e8fb91bfdcef24641fdeb9
+file 1a1f020e81e28af5e5cc5ef384e152044ff3af010cc418b599fb6d9cc74a8e51  Cargo.toml
+file a43e4c0c4f634a628a93e56c1af9d4c5736f71535a059c1c00c2df59797a0dd6  src/dressing.rs
+file b8dfd7b4576fd56c87e5fe4f1ffb95d1c123ca71a25999c5b3c91ccdc77f59d4  src/effects.rs
+file c681e24c59e8f962ee22a867231a7f038611444e36fd9f0b8fd2d9624d178ba3  src/identity.rs
+file f582742529ddb4afa5383dd541489ef3b986f89777cbc8673af335a695c746d4  src/lib.rs
+file 5c31855538562e95d4f0f183314efac202619694fe6cd574eaf7a908fae8efa9  src/seed.rs
+file 0821ec0f0d959105aa13cee1e21236729b8213238315d5a8e38e8454cc6b66a8  src/throttle.rs
+file 99c09d1520b499adeb26baa7e5da6134ebf05429386916e4735c377db1187ed4  src/timestamps.rs

@@ -61,6 +61,16 @@ step "2c/30" "every license-identifier tag names a file in LICENSES/ (fast stand
 python3 scripts/test_check_spdx_ids.py
 python3 scripts/check_spdx_ids.py
 
+# The vendored hub-rooms crate is shared with the replication server so a hub
+# room is recognised by the SAME code on both sides; nothing checked that the
+# two copies stayed the same bytes. The pin records one sha256 per file, and
+# this gate compares the vendor copy to it. Where an upstream checkout exists
+# (HUB_ROOMS_UPSTREAM, e.g. on the build machine) the same run also proves the
+# pin still describes upstream, which is the half GitHub CI cannot see.
+step "2e/30" "vendored hub-rooms copy is byte-identical to the pinned upstream source"
+python3 scripts/test_check_vendor_hub_rooms.py
+python3 scripts/check_vendor_hub_rooms.py
+
 step "3/30" "WCAG AA contrast of the theme role pairs the app actually paints (a color pair nothing renders is not a finding: this checker's first version modelled an unused theme helper and reported dark-mode bubble text at 1.41:1, which was false -- see its docstring)"
 python3 scripts/check_theme_contrast.py
 
