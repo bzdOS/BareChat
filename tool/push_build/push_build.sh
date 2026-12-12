@@ -1115,6 +1115,30 @@ phase_build() {
 # another run's whole scenario never eats this run's time. The scenario gets a private lock file
 # instead (it would otherwise block on the lock this shell holds). Busy for longer: rc 75 as the
 # scenario itself returned for a busy device.
+# START_DEVICE_FIXTURES_DROP
+# purpose: Take this run's media fixtures off the device once its scenario ended. The scenario pushes every
+#   fixture into /sdcard/Download (the large one is 50-100 MB) and never removes it: on 12.12, 94 large files
+#   of past runs held 5 GB of the device's 7.6 GB /data, and the next large send failed for lack of space.
+# input: dir (run directory); the names are those of <dir>/scn/run-*/media-fixtures, the local copies of what
+#   was pushed. PB_ADB replaces adb (test seam). No DEVICE: nothing to do.
+# output: one "STAGE scenario fixtures dropped" line; never fails the run.
+# sideEffects: [adb shell rm -f of exactly those names under /sdcard/Download on $DEVICE]
+# tags: [io]
+# END_DEVICE_FIXTURES_DROP
+device_fixtures_drop() {
+  local dir="$1" f n=0 rc args=()
+  [ -n "$DEVICE" ] || return 0
+  for f in "$dir"/scn/run-*/media-fixtures/*; do
+    [ -f "$f" ] || continue
+    case "${f##*/}" in *"'"*) continue ;; esac   # the device shell gets the names single-quoted
+    args+=("'/sdcard/Download/${f##*/}'"); n=$((n+1))
+  done
+  [ "$n" -gt 0 ] || return 0
+  timeout 60 ${PB_ADB:-adb} -s "$DEVICE" shell rm -f -- "${args[@]}" >/dev/null 2>&1; rc=$?
+  echo "STAGE scenario fixtures dropped $n from /sdcard/Download (rc $rc)"
+  return 0
+}
+
 phase_scenario() {
   local dir="$1" rc
   SCN_DEVICE_LOCK="$DEVICE_LOCK"
@@ -1129,6 +1153,7 @@ phase_scenario() {
     fi
   fi
   phase_scenario_body "$dir"; rc=$?
+  device_fixtures_drop "$dir"   # still under the device lock: no other run's scenario is on the device
   lane_release android-device
   return "$rc"
 }

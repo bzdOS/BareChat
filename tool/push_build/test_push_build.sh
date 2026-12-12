@@ -431,10 +431,12 @@ g5 add -A; g5 commit -q -m base; g5 push -q "$C5" HEAD:refs/heads/master   # WT5
 run5() { env -u PB_PIPELINE_CMD PB_CANON="$C5" PB_STATE="$S5D" PB_BUILD_TREE="$WT5" \
   PB_DEVICE=x PB_DEVICE_LOCK="$T/dev5.lock" PB_HOMESERVER=http://127.0.0.1:8448 PB_CONSOLE_BIN="$T/console5" \
   PB_SLOT_NAME=test5 ANDROID_HOME=x FLUTTER_ROOT=x PB_REQUIRED_PLATFORMS=android \
-  PB_ANDROID_BUILD_CMD="$T/slotbuild5.sh" PB_SCENARIO_CMD="$T/scn5.sh" "$@" bash "$SCRIPT"; }
+  PB_ANDROID_BUILD_CMD="$T/slotbuild5.sh" PB_SCENARIO_CMD="$T/scn5.sh" PB_ADB="$T/adb5.sh" "$@" bash "$SCRIPT"; }
 : > "$T/dev5.lock"; printf '#!/bin/sh\nexit 0\n' > "$T/console5"; chmod +x "$T/console5"
 printf '#!/bin/sh\necho "SLOT BUILD CALLED"\nexit 0\n' > "$T/slotbuild5.sh"; chmod +x "$T/slotbuild5.sh"
-printf '#!/bin/sh\necho "PHASE_SCENARIO CALLED"\nexit 0\n' > "$T/scn5.sh"; chmod +x "$T/scn5.sh"
+# the scenario stub leaves two pushed fixtures, as media_fixtures.py does under <run dir>/scn/run-*/media-fixtures
+printf '#!/bin/sh\necho "PHASE_SCENARIO CALLED"\nmkdir -p "$1/scn/run-1/media-fixtures"\n: > "$1/scn/run-1/media-fixtures/send-1-media-large.bin"\n: > "$1/scn/run-1/media-fixtures/send-1-отчёт тест.pdf"\nexit 0\n' > "$T/scn5.sh"; chmod +x "$T/scn5.sh"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> "%s/adb5.log"\n' "$T" > "$T/adb5.sh"; chmod +x "$T/adb5.sh"
 run5   # baseline: the tip is recorded, nothing is built
 B5="$(git -C "$C5" rev-parse refs/heads/master)"
 printf '%s\n' "$B5" > "$S5D/built.android"; mkdir -p "$S5D/run-${B5:0:12}"
@@ -449,6 +451,12 @@ chk "reuse gate: green lint line comes before the REUSED line" \
   "$(awk '/^STAGE lint-selectors OK/{a=NR} /^STAGE android REUSED build/{b=NR} END{print (a && b && a < b) ? "yes" : "no"}' "$R5")" yes
 chk "reuse gate: green lint reaches the scenario" "$(grep -c 'PHASE_SCENARIO CALLED' "$R5")" 1
 chk "reuse gate: green lint does not rebuild" "$(grep -c 'SLOT BUILD CALLED' "$R5")" 0
+# the scenario's fixtures leave the device's Download after the run, by exact name (12.12: 5 GB of past large files)
+chk "fixtures drop: one rm on the device" "$(grep -c '^rm$' "$T/adb5.log" 2>/dev/null)" 1
+chk "fixtures drop: the device is the run's" "$(head -2 "$T/adb5.log" | tr '\n' ' ')" "-s x "
+chk "fixtures drop: exactly the pushed names, quoted" "$(grep -c "^'/sdcard/Download/send-1-media-large.bin'$\|^'/sdcard/Download/send-1-отчёт тест.pdf'$" "$T/adb5.log")" 2
+chk "fixtures drop: nothing else is removed" "$(grep -c '^./sdcard/' "$T/adb5.log")" 2
+chk "fixtures drop: the run says so" "$(grep -c '^STAGE scenario fixtures dropped 2 from /sdcard/Download (rc 0)$' "$R5")" 1
 printf 'import sys\nprint("SEL last line rc=1")\nsys.exit(1)\n' > "$W5/tool/check_selectors.py"
 g5 add -A; g5 commit -q -m toolred; g5 push -q "$C5" HEAD:refs/heads/master
 run5
