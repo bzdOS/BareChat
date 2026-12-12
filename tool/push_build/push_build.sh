@@ -562,9 +562,11 @@ keep_one_step() {
 }
 
 # After an OK verdict of (sha, branch). Everything is off until its variable is set.
-#   PB_DELETE_MERGED=1: a task/* branch of the canon is deleted only when ALL hold: its tip is
-#     an ancestor of the canon master (merge-base --is-ancestor, so it holds no commit master
-#     lacks) and no worktree of the canon has it checked out (the canon's own checkout, the
+#   PB_DELETE_MERGED=1: a task/* branch of the canon is deleted only when ALL hold: it holds no
+#     change master lacks (its tip is an ancestor of the canon master, or every commit of it is in
+#     master as the same patch by `git cherry`: a branch the head carried onto a new master, or
+#     whose master was rewritten, is merged too; 12.12 five such stayed for ever) and no worktree
+#     of the canon has it checked out (the canon's own checkout, the
 #     build tree and every other worktree are never touched, only the ref goes; no worktree
 #     directory is ever removed). Anything else is kept, with the reason in the dry run.
 #     The decision for all branches is taken first on one snapshot of the refs (branch_snapshot,
@@ -582,6 +584,11 @@ branch_rule() { # branch sha ; prints the reason; rc 0 = the branch may be delet
   fi
   if git -C "$CANON" merge-base --is-ancestor "$sha" "$BR_MASTER" 2>/dev/null; then
     echo "tip ${sha:0:12} is in master"; return 0
+  fi
+  local ch
+  ch="$(git -C "$CANON" cherry "$BR_MASTER" "$sha" 2>/dev/null)" || { echo "not in master"; return 1; }
+  if [ -n "$ch" ] && ! grep -q '^+' <<< "$ch"; then
+    echo "every commit of ${sha:0:12} is in master as the same patch ($(grep -c . <<< "$ch") carried over)"; return 0
   fi
   echo "not in master"; return 1
 }

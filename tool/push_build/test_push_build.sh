@@ -326,6 +326,15 @@ chk "rule: branch ahead of master is kept" "$(dry | grep -c '^kept task/nm-p202:
 chk "rule: no status command or hub is consulted (closed-task variables change nothing)" "$(dry PB_TASK_PREFIX=pre- PB_TASK_STATUS_CMD=/nonexistent | grep -c '^kept task/nm-p202: not in master$')" 1
 chk "rule: merged branch checked out in a worktree is kept" "$(dry | grep -c '^kept task/wtm: checked out in a worktree')" 1
 chk "rule: dry run deletes nothing" "$(has_branch task/q-p201)" yes
+# a branch carried onto master as the same patch (rebased, master rewritten) is merged; one changed patch keeps it
+MB="$(g2 rev-parse HEAD)"; g2 checkout -q -b carry "$(git -C "$C2" rev-parse refs/heads/master)"
+echo one > "$W2/cf"; g2 add cf; g2 commit -q -m c1; g2 push -q "$C2" HEAD:refs/heads/task/carried
+echo two > "$W2/cf2"; g2 add cf2; g2 commit -q -m c2x; g2 push -q "$C2" HEAD:refs/heads/task/carried-changed
+g2 checkout -q -b carry2 "$(git -C "$C2" rev-parse refs/heads/master)"; echo m > "$W2/mo"; g2 add mo; g2 commit -q -m moved-on
+echo one > "$W2/cf"; g2 add cf; g2 commit -q -m "c1 carried"; g2 push -q "$C2" HEAD:refs/heads/master
+chk "rule: branch carried onto master as the same patch -> delete" "$(dry | grep -c '^would delete task/carried [0-9a-f]*: every commit of [0-9a-f]* is in master as the same patch (1 carried over)$')" 1
+chk "rule: branch with one patch master lacks is kept" "$(dry | grep -c '^kept task/carried-changed: not in master$')" 1
+g2 checkout -q "$MB" 2>/dev/null || g2 checkout -q --detach "$MB"
 # a branch ahead of master is never deleted by a real tick, even with every flag on
 run2 PB_DELETE_MERGED=1 PB_TASK_PREFIX=pre- PB_TASK_STATUS_CMD="$T/nonexistent"
 chk "flag on: ahead branch stays, merged unchecked-out branch goes" "$(has_branch task/nm-p202)/$(has_branch task/q-p201)" yes/no
