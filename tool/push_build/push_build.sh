@@ -1392,7 +1392,7 @@ console_for_sha() { # log dir
 # purpose: After the Android verdict of a sha, build the Linux bundle of the same sha, push it to
 #   the spare node, run the scenario there and pull the evidence, then say one Linux line.
 # intent: Off unless PB_LINUX=1. The scripts that do it are the committed ones of the tree under
-#   test (tool/linux/build.sh, tool/linux/spare_node.sh push, run, pull). A failure of any part makes
+#   test (tool/linux/build.sh, tool/scenario/node_cmd.sh push, run, pull). A failure of any part makes
 #   the Linux line FAIL with the step named and never changes the Android verdict, the journal or
 #   the return code; the function always returns 0. The node's evidence is pulled even when the
 #   run was red. Logs go to <branch dir>/linux/, the line to <branch dir>/linux.line.
@@ -1400,7 +1400,8 @@ console_for_sha() { # log dir
 #   PB_LINUX_GUARD_ARGS (at least one --nvr-parent REGEX; without it the guard refuses, step guard).
 #   Test seams: PB_LINUX_GUARD_CMD (replaces the wrapper, receives the build command),
 #   PB_LINUX_BUILD_CMD (default `bash tool/linux/build.sh build`, run in the build
-#   tree), PB_SPARE_CMD (default `bash <build tree>/tool/linux/spare_node.sh`), PB_LINUX_BUNDLE.
+#   tree), PB_SPARE_CMD (default `bash <build tree>/tool/scenario/node_cmd.sh`: spare_node.sh's push and pull, and a run
+#   that leaves nothing of a step alive on the node), PB_LINUX_BUNDLE.
 #   The run is started with SPARE_MODE=${PB_SPARE_MODE:-full}: the normal full run with gates. In full
 #   mode Linux counts green only when the run's GATE line says GATE=1, REPEAT>=1 and SCENARIO=OK; a
 #   GATE=0 result is LINUX FAIL step=ungated. PB_SPARE_MODE=lite (manual use) keeps the short lite check
@@ -1419,7 +1420,7 @@ linux_step() { # sha branch dir task
   local sha="$1" dir="$3" task="$4" ld="$3/linux" shown="${5:-$3}/linux" step="" gate="" scn="" fed v=OK evidence="" busy="" waited=0 rrc
   [ "${PB_LINUX:-0}" = 1 ] || return 0
   mkdir -p "$ld"
-  fed="${PB_SPARE_CMD:-bash $WT/tool/linux/spare_node.sh}"
+  fed="${PB_SPARE_CMD:-bash $WT/tool/scenario/node_cmd.sh}"
   # the build runs inside tool/linux/guarded_build.sh: its exit 2 (canary, heat, no parent) and 4
   # (guarded processes changed) are step guard, 3 (the build itself failed) is step build
   local grc reused=""
