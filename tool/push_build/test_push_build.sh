@@ -542,17 +542,14 @@ chk "journal: OK without DELAY is step=- delays=-" "$(awk -F'\t' -v s="$K1" '$2=
 # FAIL with a named step and DELAY lines
 printf 'OK a_step\nDELAY a_step 120 500\nDELAY send_message 900 500\nFAIL send_message no echo\nSCENARIO: FAIL steps=1/3 mode=release apk=x failed=send_message\n' > "$T/scn4.log"
 g4 commit -q --allow-empty -m fail1; K2="$(g4 rev-parse HEAD)"; g4 push -q "$C4" "$K2:refs/heads/master"; STUB_RC4=1 run4
-# the scenario ran (scenario.log exists), so its failure is a screen audit finding: the run stays OK,
-# the step is named in the journal note, never in the step column
-chk "journal: a red scenario does not fail the run" "$(awk -F'\t' -v s="$K2" '$2==s {print $4}' "$J4")" OK
-chk "journal: a red scenario leaves the step column empty" "$(awk -F'\t' -v s="$K2" '$2==s {print $8}' "$J4")" "step=-"
-chk "journal: a red scenario is named in the note" "$(awk -F'\t' -v s="$K2" '$2==s {print $7}' "$J4" | grep -c 'audit=android:send_message')" 1
-chk "journal: a red scenario has the delays" "$(awk -F'\t' -v s="$K2" '$2==s {print $9}' "$J4")" "delays=a_step:120/500,send_message:900/500"
-chk "journal: a red scenario line has 9 columns" "$(awk -F'\t' -v s="$K2" '$2==s {print NF}' "$J4")" 10
+chk "journal: FAIL verdict" "$(awk -F'\t' -v s="$K2" '$2==s {print $4}' "$J4")" FAIL
+chk "journal: FAIL has the failed step" "$(awk -F'\t' -v s="$K2" '$2==s {print $8}' "$J4")" "step=send_message"
+chk "journal: FAIL has the delays" "$(awk -F'\t' -v s="$K2" '$2==s {print $9}' "$J4")" "delays=a_step:120/500,send_message:900/500"
+chk "journal: FAIL line has 9 columns" "$(awk -F'\t' -v s="$K2" '$2==s {print NF}' "$J4")" 10
 # no failed= in the summary: the last FAIL step line is taken
 printf 'DELAY s1 5 9\nFAIL s7 boom\nSCENARIO: FAIL steps=1/3\n' > "$T/scn4.log"
 g4 commit -q --allow-empty -m fail2; K3="$(g4 rev-parse HEAD)"; g4 push -q "$C4" "$K3:refs/heads/master"; STUB_RC4=1 run4
-chk "journal: audit step from the last FAIL line" "$(awk -F'\t' -v s="$K3" '$2==s {print $7}' "$J4" | grep -c 'audit=android:s7')" 1
+chk "journal: step from the last FAIL line" "$(awk -F'\t' -v s="$K3" '$2==s {print $8}' "$J4")" "step=s7"
 # a build stage failure without a scenario log: the failed STAGE
 rm -f "$T/scn4.log"; printf 'STAGE cores FAIL\n' > "$T/stage4"
 g4 commit -q --allow-empty -m fail3; K4="$(g4 rev-parse HEAD)"; g4 push -q "$C4" "$K4:refs/heads/master"; STUB_RC4=1 run4

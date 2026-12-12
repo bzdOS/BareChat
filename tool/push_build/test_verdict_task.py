@@ -110,59 +110,16 @@ def test_f_step_keys():
                                     "-", "run", "foobar", "a" * 60]
 
 
-def test_g_first_green_close_line_on_every_open_task_once(env):
+def test_g_green_x2_close_line_on_every_open_task_once(env):
     set_tasks(env, [task(1, "linux", "a", "t1"), task(2, "linux", "b", "t2"), task(3, "windows", "c", "t3")])
     run(env, SHA1, "LINUX OK")
+    assert not calls(env, "update")
+    run(env, SHA2, "LINUX OK")
     ups = calls(env, "update")
     assert sorted(u[2] for u in ups) == ["1", "2"]
-    assert all("зелёный вердикт на " + SHA1 in u[u.index("--text") + 1] for u in ups)
-    run(env, SHA1, "LINUX OK")
-    assert len(calls(env, "update")) == 2
-    # the hub now holds the line (either wording): a later green adds nothing
-    set_tasks(env, [task(1, "linux", "a", "t1\n\nзелёный вердикт на " + SHA1), task(2, "linux", "b", "t2\n\nзелёный ×2 на " + SHA1)])
+    assert all("зелёный ×2 на " + SHA2 in u[u.index("--text") + 1] for u in ups)
     run(env, SHA2, "LINUX OK")
     assert len(calls(env, "update")) == 2
-
-
-L_AUDIT = L_MEDIA + " audit=screen"
-
-
-def test_k_screen_red_once_files_nothing(env):
-    run(env, SHA1, L_AUDIT)
-    assert not calls(env, "add") and not calls(env, "update")
-    assert "red once" in open(env["VERDICT_TASK_LOG"]).read()
-
-
-def test_l_screen_red_twice_in_a_row_files_one_audit_task(env):
-    run(env, SHA1, L_AUDIT)
-    run(env, SHA2, L_AUDIT)
-    adds = calls(env, "add")
-    assert len(adds) == 1 and not calls(env, "update")
-    assert tag_of(adds[0]) == ["verdict-audit-linux", "defect", "verdict-step-linux-media_send_images_multi"]
-    assert SHA1[:12] in adds[0][2] and SHA2[:12] in adds[0][2]
-
-
-def test_m_screen_red_streak_is_per_step_and_broken_by_a_clean_run(env):
-    run(env, SHA1, L_AUDIT)
-    run(env, SHA2, "LINUX FAIL step=run GATE=1 REPEAT=20 SCENARIO=FAIL step=other_step table=x audit=screen")
-    assert not calls(env, "add")
-    run(env, SHA1, L_AUDIT)
-    run(env, SHA2, "LINUX OK")
-    run(env, SHA1, L_AUDIT)
-    assert not calls(env, "add")
-
-
-def test_n_screen_red_counts_the_platform_as_built(env):
-    set_tasks(env, [task(1, "linux", "a", "t1")])
-    run(env, SHA1, L_AUDIT)
-    ups = calls(env, "update")
-    assert len(ups) == 1 and ups[0][2] == "1"
-    assert "зелёный вердикт на " + SHA1 in ups[0][ups[0].index("--text") + 1]
-
-
-def test_o_built_without_a_scenario_is_not_red(env):
-    run(env, SHA1, "WINDOWS OK step=- prune=ok scenario=none OK guest_release: sha=abc")
-    assert not calls(env, "add") and not calls(env, "update")
 
 
 def test_h_busy_no_change(env):

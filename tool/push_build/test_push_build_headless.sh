@@ -2,12 +2,10 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # START_PUSH_BUILD_HEADLESS_TEST
-# purpose: Check the fourth HEADLESS row of the push_build verdict (<branch dir>/verdict3) and that it
-#   decides the run status together with the platform builds.
-# intent: gate exit 0 gives HEADLESS OK as row 4; exit 1 gives HEADLESS FAIL and fails the run with
-#   step headless:gate while the three platform rows stay as the platforms say; PB_HEADLESS=0 gives
-#   HEADLESS off, the gate is never called and the run fails with headless:off/disabled; a missing
-#   headless.line (no gate, no switch) gives HEADLESS off; a timeout is FAIL.
+# purpose: Check the fourth, informational HEADLESS row of the push_build verdict (<branch dir>/verdict3).
+# intent: gate exit 0 gives HEADLESS OK as row 4; exit 1 gives HEADLESS FAIL while the run verdict and
+#   the three platform rows stay as the platforms say; PB_HEADLESS=0 gives HEADLESS off and the gate is
+#   never called; a missing headless.line (no gate, no switch) gives HEADLESS off; a timeout is FAIL.
 # context: Usage: tool/push_build/test_push_build_headless.sh [script]. The gate is a stub
 #   (PB_HEADLESS_CMD); no flutter, no device, no node is touched.
 # END_PUSH_BUILD_HEADLESS_TEST
@@ -78,13 +76,13 @@ chk "a: HG_OUT is the branch dir headless" "$(cat "$T/gate_env")" "HG_OUT=$S/run
 chk "a: hub note has the row" "$(grep 'push_build verdict' "$T/hub" | grep -c ' | HEADLESS OK')" 1
 chk "a: first rows unchanged" "$(row 1)|$(row 2)|$(row 3)" "ANDROID OK|LINUX OK|WINDOWS OK"
 
-# (b) gate exit 1: HEADLESS FAIL, and the run fails on it
+# (b) gate exit 1: HEADLESS FAIL, run verdict stays OK
 reset; echo fail > "$T/gate_mode"; newm >/dev/null; bash "$SCRIPT"
 chk "b: fourth row" "$(row4)" "HEADLESS FAIL"
 chk "b: reason" "$(sed -n 4p "$V" | grep -c 'Some tests failed')" 1
-chk "b: the gate fails the run" "$(tickres)" "FAIL"
-chk "b: the hub run note names the gate" "$(grep -c 'push_build master .*: FAIL.*headless:gate' "$T/hub")" 1
-# a platform that was not built still fails the run with the gate green
+chk "b: tick result still OK" "$(tickres)" "OK"
+chk "b: no failure in the hub run note" "$(grep -c 'push_build master .*: FAIL' "$T/hub")" 0
+# the platform rows still decide: android red with headless OK stays FAIL
 reset; echo 7 > "$T/android_rc"; newm >/dev/null; bash "$SCRIPT"
 chk "b2: android red is FAIL with headless ok" "$(sed -n 1p "$V" | cut -d' ' -f1,2)|$(row4)" "ANDROID FAIL|HEADLESS OK"
 chk "b2: tick says FAIL" "$(tickres)" "FAIL"
@@ -104,7 +102,6 @@ reset; export PB_HEADLESS=0; newm >/dev/null; bash "$SCRIPT"
 chk "c: row off" "$(row4)" "HEADLESS off"
 chk "c: gate never called" "$(ls "$T/gate_called" 2>/dev/null | wc -l)" 0
 chk "c: four rows" "$(wc -l < "$V")" 4
-chk "c: a required gate that is off fails the run" "$(grep -c 'push_build master .*: FAIL.*headless:off/disabled' "$T/hub")" 1
 unset PB_HEADLESS
 
 # (d) no headless.line (no stub, the build tree has no gate script): HEADLESS off

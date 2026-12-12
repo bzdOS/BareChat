@@ -2,16 +2,13 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # START_PUSH_BUILD_GATE3_TEST
-# purpose: Check that the master run status of push_build.sh (journal row and hub line) is decided
-#   by the three platform builds and the headless gate, that a screen scenario failure is an audit
-#   finding, that a required platform or gate that is off fails the run, and that a changed set of
+# purpose: Check that the master run status of push_build.sh (journal row and hub line) covers all
+#   three platforms, that a required platform that is off fails the run, and that a changed set of
 #   enabled platforms runs the same commit again.
-# intent: A: Android OK with a Linux or Windows that was not built gives FAIL in the journal and in
-#   the hub line, and the line names platform and step; all three green gives OK. B: with
-#   PB_REQUIRED_PLATFORMS unset (default android,linux,windows,headless) a platform that is off gives
-#   FAIL with step off/disabled; PB_REQUIRED_PLATFORMS=android lets it stay OK. D: a red Linux node run
-#   or Windows guest scenario after the build leaves the run OK, marks the row audit=screen and names
-#   the step in the journal note and the hub line; a red or missing gate fails the run. C: the journal row ends with platforms=<set>; the
+# intent: A: Android OK with a failing Linux or Windows gives FAIL in the journal and in the hub line,
+#   and the line names platform and step; all three green gives OK. B: with PB_REQUIRED_PLATFORMS
+#   unset (default android,linux,windows) a platform that is off gives FAIL with step off/disabled;
+#   PB_REQUIRED_PLATFORMS=android lets it stay OK. C: the journal row ends with platforms=<set>; the
 #   same commit with the same set is not run again, with another set it is; an old row without the
 #   field counts as platforms=android; a BASELINE row matches any set.
 # context: Usage: tool/push_build/test_push_build_gate3.sh [script]   (a falsification passes the old
@@ -41,21 +38,18 @@ printf '#!/bin/sh\necho "STAGE stub $1"\nexit 0\n' > "$T/pipe.sh"
 printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
 printf '[ ! -f "%s/lbuild_fail" ]\n' "$T" > "$T/lbuild.sh"
 printf 'exec "$@"\n' > "$T/guard.sh"
-printf 'case "$1" in run) if [ -f "%s/lrun_fail" ]; then echo "GATE=1 REPEAT=1 SCENARIO=FAIL step=g2_react table=/x/scn-20260101-101010/steps.tsv"; exit 1; fi; echo "GATE=1 REPEAT=1 SCENARIO=OK steps=9 table=/x/scn-20260101-101010/steps.tsv";; esac\nexit 0\n' "$T" > "$T/fed.sh"
+printf 'case "$1" in run) echo "GATE=1 REPEAT=1 SCENARIO=OK steps=9 table=/x/scn-20260101-101010/steps.tsv";; esac\nexit 0\n' > "$T/fed.sh"
 printf '[ ! -f "%s/ping_fail" ] || { echo "no answer"; exit 1; }\n' "$T" > "$T/ping.sh"
 printf 'exit 0\n' > "$T/ret.sh"
-printf '[ ! -f "%s/wscn_fail" ] || { echo "SCENARIO: FAIL step=reconnect"; exit 1; }\necho "SCENARIO: OK steps=7/7"\nexit 0\n' "$T" > "$T/winscn.sh"
-printf '[ ! -f "%s/gate_fail" ] || { echo "HEADLESS GATE: FAIL stub"; exit 1; }\necho "HEADLESS GATE: OK stub"\n' "$T" > "$T/hl.sh"
+printf 'echo "SCENARIO: OK steps=7/7"\nexit 0\n' > "$T/winscn.sh"
 printf 'echo "OK guest_release: sha=abc"\n' > "$T/winbuild.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
 export PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" PB_SPARE_CMD="bash $T/fed.sh"
 printf 'x\n' > "$T/stand.acc"; export STAND_ACCOUNTS_FILE="$T/stand.acc"   # the Windows step needs a readable stand accounts file
 export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
-export PB_HEADLESS_CMD="sh $T/hl.sh"   # the gate is required by default; green unless a case says otherwise
-unset PB_REQUIRED_PLATFORMS PB_LINUX PB_WINDOWS PB_HEADLESS
-reset() { rm -f "$T/hub" "$T/lbuild_fail" "$T/ping_fail" "$T/lrun_fail" "$T/wscn_fail" "$T/gate_fail"; }
-jnote() { awk -F'\t' -v s="$1" '$2==s && $3=="master" {v=$7} END {print v}' "$J"; }
+unset PB_REQUIRED_PLATFORMS PB_LINUX PB_WINDOWS
+reset() { rm -f "$T/hub" "$T/lbuild_fail" "$T/ping_fail"; }
 jv() { awk -F'\t' -v s="$1" '$2==s && $3=="master" {v=$4} END {print v}' "$J"; }   # last journal verdict of a sha
 jstep() { awk -F'\t' -v s="$1" '$2==s && $3=="master" {v=$8} END {print v}' "$J"; }
 rows() { awk -F'\t' -v s="$1" '$2==s' "$J" | wc -l; }
@@ -74,25 +68,6 @@ chk "A linux red: hub line FAIL naming linux:build" "$(runline "$MB" | grep -c '
 reset; : > "$T/ping_fail"; MC="$(newm)"; bash "$SCRIPT"
 chk "A windows red: journal FAIL" "$(jv "$MC")" FAIL
 chk "A windows red: hub line FAIL naming windows:guest" "$(runline "$MC" | grep -c ': FAIL (.*windows:guest')" 1
-
-# ---- D: a screen scenario failure is an audit finding; the gate decides ----
-reset; : > "$T/lrun_fail"; : > "$T/wscn_fail"; MS="$(newm)"; bash "$SCRIPT"
-chk "D screen red: journal OK" "$(jv "$MS")" OK
-chk "D screen red: step column empty" "$(jstep "$MS")" "step=-"
-chk "D screen red: note names both steps" "$(jnote "$MS" | grep -c 'audit=linux:g2_react,windows:reconnect')" 1
-chk "D screen red: hub line OK with the audit" "$(runline "$MS" | grep -c ': OK (.*Screen audit red (not part of the verdict): linux:g2_react,windows:reconnect')" 1
-chk "D screen red: rows keep FAIL and gain audit=screen" "$(grep -cE '^(LINUX|WINDOWS) FAIL .* audit=screen' "$S/master/verdict3")" 2
-reset; : > "$T/gate_fail"; MT="$(newm)"; bash "$SCRIPT"
-chk "D gate red: journal FAIL" "$(jv "$MT")" FAIL
-chk "D gate red: step names the gate" "$(jstep "$MT")" "step=headless:gate"
-reset; : > "$T/gate_fail"; : > "$T/wscn_fail"; MU="$(newm)"; bash "$SCRIPT"
-chk "D gate red with a screen red: FAIL names only the gate" "$(jstep "$MU")" "step=headless:gate"
-chk "D gate red with a screen red: audit still noted" "$(jnote "$MU" | grep -c 'audit=windows:reconnect')" 1
-reset; MV="$(newm)"; ( unset PB_HEADLESS_CMD; bash "$SCRIPT" )
-chk "D gate missing: journal FAIL" "$(jv "$MV")" FAIL
-chk "D gate missing: step off/disabled" "$(jstep "$MV")" "step=headless:off/disabled"
-reset; MW="$(newm)"; ( unset PB_HEADLESS_CMD; export PB_REQUIRED_PLATFORMS=android,linux,windows; bash "$SCRIPT" )
-chk "D gate missing but not required: journal OK" "$(jv "$MW")" OK
 
 # ---- B: a required platform that is off fails the run ----
 unset PB_LINUX PB_WINDOWS

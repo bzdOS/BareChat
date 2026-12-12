@@ -4,8 +4,7 @@
 # START_PUSH_BUILD
 # purpose: Build and test the tip of the canon master without a session: source id,
 #   missing cores in parallel, Android x86_64 release, the android_scenario on the
-#   device, the headless gate, then one OK/FAIL verdict in the hub (decided by the builds and the
-#   headless gate; the screen scenarios are an audit). task/* branches are not built.
+#   device, then one OK/FAIL verdict in the hub. task/* branches are not built.
 # intent: Run by a systemd timer every minute (Type=oneshot, so one instance at a time).
 #   The instance is a DISPATCHER (tick): it holds $STATE/lock and, every PB_POLL_SEC (15) s,
 #   reads the master tip; a tip with no verdict in the journal that is not already running
@@ -85,13 +84,10 @@
 #     PB_EXTRA_PATH, BARECHAT_BUNDLE_STORE (else a directory under the branch dir),
 #     PB_CEILING_KB PB_MIN_MEM_KB PB_MIN_SWAP_KB PB_MEMINFO,
 #     PB_PIPELINE_CMD  replaces the whole pipeline: <cmd> <sha> <branch> <dir>, rc 0 = OK
-#   Run status (journal and hub line): OK only when Android, Linux and Windows are all BUILT and the
-#     headless gate is OK; such a FAIL fails the run and the hub line says "Failed: <platform>:<step>".
-#     A screen scenario that failed after its platform was built (device, node or guest scenario) is an
-#     audit finding: its row keeps FAIL and gains audit=screen, the hub line says "Screen audit red",
-#     the journal note carries audit=<platform>:<step>,... and the status does not change (see verdict3).
-#     PB_REQUIRED_PLATFORMS (default android,linux,windows,headless) lists what must pass: a required
-#     platform or gate that is off fails the run with step off/disabled. The journal row ends with platforms=<enabled set>; already_done
+#   Run status (journal and hub line): OK only when Android, Linux and Windows are all OK; any FAIL fails
+#     the run and the hub line says "Failed: <platform>:<step>". PB_REQUIRED_PLATFORMS (default
+#     android,linux,windows) lists the platforms that must pass: a required platform that is off fails
+#     the run with step off/disabled. The journal row ends with platforms=<enabled set>; already_done
 #     compares it, so a changed set of enabled platforms runs the same commit again. Old rows without
 #     the field count as platforms=android; BASELINE rows match any set.
 #   Optional: PB_LINUX=1 adds, after the Android verdict of the same sha, a Linux line (build.sh build,
@@ -220,7 +216,7 @@ enabled_set() {
 }
 # Platforms a master run must pass: PB_REQUIRED_PLATFORMS, default android,linux,windows.
 # A required platform that is off makes the run FAIL (step off/disabled).
-required_set() { printf '%s' "${PB_REQUIRED_PLATFORMS:-android,linux,windows,headless}"; }
+required_set() { printf '%s' "${PB_REQUIRED_PLATFORMS:-android,linux,windows}"; }
 
 # rc 0 when this (sha, branch) already has a verdict in the journal for the CURRENT platform set.
 # A row whose platforms= field differs does not count, so switching platforms on or off gives a new
@@ -1681,11 +1677,9 @@ windows_step() { # sha branch dir task
 # START_HEADLESS_STEP
 # purpose: Run the headless gate (scripts/headless_gate.sh, no display, no OCR) for the sha just judged
 #   and write one row to <branch dir>/headless.line. Logs go to <branch dir>/headless/.
-# intent: Fourth row, and with the platform builds the one that decides the run verdict (verdict3):
-#   the gate has no display and no OCR, so the same commit gives the same answer. Runs after the
-#   platform stages, so it never overlaps the stand scenarios. `off` when it could not run
-#   (PB_HEADLESS=0, gate script missing, exit 2), which fails the run while `headless` is in
-#   required_set; FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 1800 s).
+# intent: Informational fourth row; it never changes the run verdict. Runs after the platform stages,
+#   so it never overlaps the stand scenarios. `off` when it could not run (PB_HEADLESS=0, gate script
+#   missing, exit 2); FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 1800 s).
 #   --core console only when BC_CONSOLE_BIN is an executable. PB_HEADLESS_CMD replaces the gate (tests).
 # END_HEADLESS_STEP
 headless_step() { # dir
@@ -1717,32 +1711,11 @@ headless_step() { # dir
 }
 
 # START_VERDICT3
-# purpose: One verdict per sha with a row per platform and the headless row, in <branch dir>/verdict3
-#   and one hub NOTE; set the run status RUN_V with its reason RUN_ST and the screen audit RUN_AUDIT.
+# purpose: One verdict per sha with three platform rows, in <branch dir>/verdict3 and one hub NOTE.
 # intent: Rows ANDROID, LINUX, WINDOWS, each with its reason (failed step, rc, the platform's own
-#   line), then HEADLESS. A platform whose step is off (PB_LINUX / PB_WINDOWS not 1) shows `off`,
-#   never OK, so a missing platform cannot read as a pass.
-#   The run status is decided by what gives one answer per commit: every platform BUILT and the
-#   headless gate OK. A screen scenario (the Android device scenario, the Linux node run, the Windows
-#   guest scenario) runs on shared stands and a real display; the same commit passed and failed there,
-#   so its failure is an audit finding: the row keeps FAIL with its step and gains `audit=screen`,
-#   the step goes to RUN_AUDIT, and the run status does not change. Told apart by what the stages
-#   wrote: Android reached the scenario when scenario.log exists; Linux failed before its bundle
-#   existed on step guard or build; Windows ran its scenario when the row says scenario=FAIL.
+#   line). A platform whose step is off (PB_LINUX / PB_WINDOWS not 1) shows `off`, never OK, so a
+#   missing platform cannot read as a pass. Reads only what the steps wrote; changes no verdict.
 # END_VERDICT3
-# rc 0 when a platform row's failure came from the screen scenario, after the platform was built.
-screen_failure() { # platform row dir
-  local first
-  case "$1" in
-    android) [ -f "$3/scenario.log" ] ;;
-    linux)
-      case "$2" in *"not started: the run failed before the cores were ready"*) return 1 ;; esac
-      first="$(printf '%s' "$2" | sed -nE 's/^[A-Z]+ [A-Z-]+ step=([^ ]+).*/\1/p')"
-      case "$first" in guard|build|"") return 1 ;; *) return 0 ;; esac ;;
-    windows) case "$2" in *" scenario=FAIL"*) return 0 ;; *) return 1 ;; esac ;;
-    *) return 1 ;;
-  esac
-}
 verdict3() { # sha dir task android_verdict rc failed_step
   local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h
   a="ANDROID $av step=${ast:--} rc=$arc"
@@ -1750,40 +1723,26 @@ verdict3() { # sha dir task android_verdict rc failed_step
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
-  # The run status: OK only when every platform is built and the headless gate is OK. A build FAIL
-  # fails the run; an `off` platform or gate that is required (required_set) fails it with step
-  # off/disabled. A screen scenario FAIL is audit only. RUN_ST names platform and step.
-  RUN_V=OK; RUN_ST=""; RUN_AUDIT=""; local busy=""
-  if [ "$av" != OK ]; then
-    if screen_failure android "$a" "$dir"; then RUN_AUDIT="android:${ast:--}"; a="$a audit=screen"
-    else RUN_V=FAIL; RUN_ST="android:${ast:--}"; fi
-  fi
+  printf '%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" > "$dir/verdict3"   # HEADLESS is informational: never read below
+  # The run status: OK only when every platform is OK. A FAIL fails the run; an `off` platform
+  # that is required (required_set) fails it with step off/disabled. RUN_ST names platform and step.
+  RUN_V=OK; RUN_ST=""; local busy=""
+  [ "$av" = OK ] || { RUN_V=FAIL; RUN_ST="android:${ast:--}"; }
   local p line st state
   for p in linux windows; do
     if [ "$p" = linux ]; then line="$l"; else line="$w"; fi
     state="$(printf '%s' "$line" | awk '{print $2}')"
     case "$state" in
       OK) ;;
-      FAIL|STAND-SLOW)
-        st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"
-        if screen_failure "$p" "$line" "$dir"; then
-          RUN_AUDIT="${RUN_AUDIT:+$RUN_AUDIT,}$p:${st:--}"
-          if [ "$p" = linux ]; then l="$l audit=screen"; else w="$w audit=screen"; fi
-        else RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}"; fi ;;
+      FAIL|STAND-SLOW) st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"; RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}" ;;
       BUSY) busy="${busy:+$busy,}$p:busy" ;;
       *) case ",$(required_set)," in *",$p,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:off/disabled";; esac ;;
     esac
   done
-  case "$(printf '%s' "$h" | awk '{print $2}')" in
-    OK) ;;
-    FAIL) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}headless:gate" ;;
-    *) case ",$(required_set)," in *",headless,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}headless:off/disabled";; esac ;;
-  esac
-  printf '%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" > "$dir/verdict3"
   # A platform not run because its screen was busy: YELLOW - not green (unchecked), not red (nothing
   # broke); a FAIL elsewhere keeps the run FAIL. A YELLOW row does not count in already_done: retried.
   if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi
-  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}${RUN_AUDIT:+ audit=$RUN_AUDIT}"
+  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}"
   VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3")"
 }
 
@@ -1914,12 +1873,10 @@ process() { # sha branch
   headless_step "$dir"
   stand_watch_stop
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
-  local fv="$RUN_V" fst="$RUN_ST" faud="$RUN_AUDIT" fnote="" pubd="" jnote="rc=$rc" sdspan=""
+  local fv="$RUN_V" fst="$RUN_ST" fnote="" pubd="" jnote="rc=$rc" sdspan=""
   case "$fv" in OK) ;; YELLOW) fnote=" Not checked (busy): $fst." ;; *) fnote=" Failed: $fst." ;; esac
-  # screen scenarios that were red: named in the hub line and the journal note, never in the status
-  [ -z "$faud" ] || { fnote="$fnote Screen audit red (not part of the verdict): $faud."; jnote="$jnote audit=$faud"; }
   if [ "$fv" = FAIL ] && sdspan="$(stand_down_span "$dir/stand-watch.tsv")"; then
-    jnote="$jnote stand=down:$sdspan"
+    jnote="rc=$rc stand=down:$sdspan"
     rm -f "$STATE/stand-up-since"   # the stand died in this run: an up streak seen before it does not count
     fnote="$fnote Stand down inside the run window ${sdspan}: the tip is re-run when the stand answers."
   fi

@@ -20,14 +20,6 @@ VERDICT_TASK_PROJECT (обязательные; без любой — строк
 два зелёных подряд задачу НЕ закрывают — в задачу идёт строка «зелёный ×2 на <sha>: закрывает
 ведущая основанием по закону о классе (класс, места, рефакторинг кода, рефакторинг тестов, страж)».
 Зелёный вердикт — условие, не закрытие; закрывает ведущая.
-12.12 (слова владельца 01.12 «снимки судьбу тега не должны держать», 12.12 «я просил починить
-инфраструктуру»): вердикт решают сборки платформ и гейт без экрана. Красный сценарий с экраном
-приходит в строке платформы с меткой audit=screen: сборка у платформы есть, для задачи «красная»
-платформа считается зелёной. Сам шаг сценария получает задачу, только когда он красный в двух
-вердиктах подряд (метка verdict-audit-<платформа>): один и тот же коммит на стендах с экраном и
-проходил, и падал, одиночное красное — строка в журнале. Сборка без прогона сценария красной не
-считается. Условия «два зелёных подряд» больше нет: гейт на одном коммите даёт один ответ, первая
-зелёная строка — основание ведущей закрыть задачу по закону о классе.
 Читает строку вердикта со stdin. Ошибка здесь не должна ронять автосборку: выход всегда 0.
 """
 import json, os, re, subprocess, sys, time
@@ -37,8 +29,7 @@ LOG = os.environ.get("VERDICT_TASK_LOG", "")
 LOGDIR = os.path.dirname(LOG)
 OWNER = os.environ.get("VERDICT_TASK_OWNER", "")
 PROJECT = os.environ.get("VERDICT_TASK_PROJECT", "")
-CLOSE_MARK = "зелёный вердикт на "
-OLD_CLOSE_MARK = "зелёный ×2 на "
+CLOSE_MARK = "зелёный ×2 на "
 GIT_DIRS = [p for p in os.environ.get("VERDICT_TASK_GIT_DIRS", "").split(",") if p]
 
 
@@ -126,32 +117,6 @@ def verified_descendant(sha, plat, rows):
     return None
 
 
-def audit_task(tasks, plat, key, sha, prev_sha, part, out):
-    """Шаг сценария с экраном красный в двух вердиктах подряд: строка в его открытой задаче или новая."""
-    target = find_step_task(tasks, plat, key)
-    stamp = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
-    if target:
-        txt = (target.get("text") or "").rstrip()
-        if sha[:12] in txt:
-            out.append("%s audit %s: step %s already noted on %s" % (plat, sha, key, target["id"]))
-            return
-        add_line = "сценарий с экраном красный снова на %s %s: %s" % (sha[:12], stamp, part.strip()[:300])
-        c = hub("task", "update", str(target["id"]), "--text", (txt + "\n\n" + add_line) if txt else add_line,
-                "--by", "autobuild")
-        out.append("%s audit %s: step %s line appended to %s rc=%s %s" % (
-            plat, sha, key, target["id"], c.returncode, (c.stderr or c.stdout).strip()[:200]))
-        return
-    text = ("СЦЕНАРИЙ С ЭКРАНОМ красный в двух вердиктах подряд, платформа %s, шаг %s (коммиты %s и %s): %s. "
-            "Вердикт автосборки это не меняет: его решают сборки и гейт без экрана. Два подряд — признак "
-            "видимого дефекта: ведущая замером решает, приложение это или стенд. Дефект приложения держит тег "
-            "и получает проверку в гейте без экрана; дефект стенда чинится в стенде. "
-            "Задачу завёл сам вердикт автосборки." % (plat, key, prev_sha[:12], sha[:12], part.strip()[:500]))
-    c = hub("task", "add", text, "-p", PROJECT, "-i", "high", "--cat", "technical",
-            "--tag", "verdict-audit-%s,defect,verdict-step-%s-%s" % (plat.lower(), plat.lower(), key),
-            "--assignee", OWNER, "--by", "autobuild")
-    out.append("%s audit %s: add step %s rc=%s %s" % (plat, sha, key, c.returncode, (c.stdout or c.stderr).strip()[:120]))
-
-
 def main():
     t = sys.stdin.read()
     m = re.search(r"push_build verdict (\w+): (.*)", t, re.S)
@@ -170,25 +135,13 @@ def main():
         if not pm:
             continue
         plat, st = pm.group(1), pm.group(2)
+        # Собрано без прогона сценария — не зелёное: цель требует сценарий на каждой платформе.
+        if st == "OK" and re.search(r"scenario=none", part, re.I):
+            st = "OK-БЕЗ-СЦЕНАРИЯ"
+            part = "КРАСНОЕ ИЗ-ЗА ОДНОГО: СЦЕНАРИЙ НА ПЛАТФОРМЕ НЕ ЗАПУСКАЛСЯ (scenario=none) — шаг сценария в автосборку не включён; сборка есть, остальное в строке (например prune) платформу красной не делает. Строка вердикта: " + part.strip()
         if st == "BUSY":
             out.append("%s busy %s: yellow, no task change" % (plat, sha))
             continue
-        # Красный сценарий с экраном при собранной платформе: аудит. Задача шага — только на втором
-        # красном подряд; для задачи «красная» платформа дальше идёт как зелёная.
-        af = os.path.join(LOGDIR, "verdict-audit.%s" % plat.lower())
-        if st != "OK" and re.search(r"\baudit=screen\b", part):
-            key = step_key(part)
-            try: prev = open(af).read().split()
-            except OSError: prev = []
-            open(af, "w").write("%s %s\n" % (key, sha))
-            if prev and prev[0] == key:
-                audit_task(tasks, plat, key, sha, prev[1] if len(prev) > 1 else "-", part, out)
-            else:
-                out.append("%s audit %s: screen step %s red once — journal line only, no task" % (plat, sha, key))
-            st = "OK"
-        else:
-            try: os.remove(af)
-            except OSError: pass
         hist_add(sha, plat, st)
         tag = "verdict-red-" + plat.lower()
         mine = [x for x in tasks if tag in (x.get("tags") or [])]
@@ -207,22 +160,25 @@ def main():
             except OSError: greens = set()
             greens.add(sha)
             open(sf, "w").write("\n".join(sorted(greens)) + "\n")
+            if mine and len(greens) < 2:
+                out.append("%s green %s: first green, %s stays open" % (plat, sha, mine[0]["id"]))
+                continue
             flagged = ""
             try: flagged = open(mf).read().strip()
             except OSError: pass
             if mine and flagged != sha:
-                close_line = ("зелёный вердикт на %s: закрывает ведущая основанием по закону о классе "
+                close_line = ("зелёный ×2 на %s: закрывает ведущая основанием по закону о классе "
                               "(класс, места, рефакторинг кода, рефакторинг тестов, страж)" % sha)
                 for x in mine:
                     txt = (x.get("text") or "").rstrip()
                     # Состояние — сам текст задачи: строка «зелёный ×2» уже есть — не дописывать
                     # (08.12: флаг хранил один sha, и каждый новый зелёный тик дописывал её снова).
-                    if CLOSE_MARK in txt or OLD_CLOSE_MARK in txt:
+                    if CLOSE_MARK in txt:
                         out.append("%s green %s: close line already on %s" % (plat, sha, x["id"]))
                         continue
                     new = (txt + "\n\n" + close_line) if txt else close_line
                     c = hub("task", "update", str(x["id"]), "--text", new, "--by", "autobuild")
-                    out.append("%s green %s: green %s — stays open, close line appended rc=%s %s" % (plat, sha, x["id"], c.returncode, (c.stderr or c.stdout).strip()[:200]))
+                    out.append("%s green %s: green x2 %s — stays open, close line appended rc=%s %s" % (plat, sha, x["id"], c.returncode, (c.stderr or c.stdout).strip()[:200]))
                 open(mf, "w").write(sha + "\n")
             elif mine:
                 out.append("%s green %s: close line already on %s" % (plat, sha, mine[0]["id"]))
@@ -247,7 +203,7 @@ def main():
             line = part.strip()[:500]
             text = ("АВТОСБОРКА master КРАСНАЯ, платформа %s, шаг %s (коммит %s): %s. Задачу завёл сам вердикт автосборки. "
                     "Зелёный вердикт — условие, не закрытие: закрывает ведущая основанием по закону о классе "
-                    "(класс, места, рефакторинг кода, рефакторинг тестов, страж). "
+                    "(класс, места, рефакторинг кода, рефакторинг тестов, страж) после двух зелёных подряд на master. "
                     "Хозяин — ведущая сессия: причина замером (код или среда), правка, следующий вердикт. "
                     "Журнал — рядом с журналом автосборки." % (plat, key, sha, line))
             c = hub("task", "add", text, "-p", PROJECT, "-i", "high", "--cat", "technical",
