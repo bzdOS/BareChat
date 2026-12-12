@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_TEST_NODE_RUN
+# purpose: Test of run_unit.sh, node_run.sh and node_cmd.sh: the Linux scenario runner of the spare node.
+# intent: The one rule: when a run's step ends, nothing the step started is left alive, while the shared test
+#   server stays up. Offline part (always): run_unit.sh starts a service, not a scope, as the caller's user, with the
+#   fleet's limits, carries the caller's environment into a clean service environment, deletes the environment file and
+#   returns the command's exit status; node_run.sh keeps the old contract (refuses on the canary, on heat and under a
+#   held run lock, writes GREEN only for a green scenario, ends with the GATE/REPEAT/SCENARIO line); node_cmd.sh run
+#   starts it over SPARE_SSH and relays the GATE line. Real part (needs `systemd-run` to start services for this user
+#   without a prompt; set REQUIRE_SYSTEMD=1 to make its absence a failure instead of a printed skip): a daemon that a step
+#   leaves behind is dead when the step's unit ends, a step that stops the shared server and restarts it in its own unit
+#   leaves the server answering after the run, and the old `--scope` launch does leave the daemon (the control that
+#   proves the check can fail). Prints `TEST: OK n/n` or `TEST: FAIL k of n: names`.
+# context: FED_MUTATE=scope launches run_unit.sh's command in a scope again (the leak): the real part must turn red.
+#   FED_MUTATE=nouid drops --uid (a service started by a user would run as root): the offline part must turn red.
+# END_TEST_NODE_RUN
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+T="$(mktemp -d)"; hsunit="run-barechat-hs-test-$$"
+cleanup() {
+  systemctl stop "$hsunit.service" >/dev/null 2>&1
+  [ ! -f "$T/hs/data/hs.pid" ] || kill "$(cat "$T/hs/data/hs.pid")" 2>/dev/null
+  [ ! -f "$T/orphan.pid" ] || kill "$(cat "$T/orphan.pid")" 2>/dev/null
+  rm -rf "$T"
+}
+trap cleanup EXIT
+fails=""; total=0
+chk() { total=$((total+1)); [ "$2" = "$3" ] || fails="$fails ${1// /_}"; [ "$2" = "$3" ] || printf 'FAIL %s: want [%s] got [%s]\n' "$1" "$3" "$2" >&2; }
+alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null && echo y || echo n; }
+
+# the copy under test, with the deliberate defect of FED_MUTATE applied
+C="$T/copy"; mkdir -p "$C"; cp "$here"/run_unit.sh "$here"/node_run.sh "$here"/node_cmd.sh "$C/"
+case "${FED_MUTATE:-}" in
+  scope) sed -i 's|^"\${FR_SYSTEMD_RUN:-systemd-run}" "\${opts\[@\]}"|"${FR_SYSTEMD_RUN:-systemd-run}" --scope --quiet|' "$C/run_unit.sh" ;;
+  nouid) sed -i 's| --uid="\$user" --gid="\$(id -g "\$user")"||' "$C/run_unit.sh" ;;
+esac
+
+# ---- offline: systemd-run is a stub that records its arguments and starts the command in a clean environment, as a service does
+cat > "$T/sdrun" <<'EOS'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$SD_ARGS"
+while [ "$1" != bash ]; do shift; done
+exec env -i PATH=/usr/bin:/bin "$@"
+EOS
+chmod +x "$T/sdrun"
+export SD_ARGS="$T/sd.args" TMPDIR="$T"
+RU="bash $C/run_unit.sh"
+out="$(ZZ_VALUE='a b"c' FR_SYSTEMD_RUN="$T/sdrun" $RU -- bash -c 'echo "[$ZZ_VALUE]"')"
+chk "run_unit carries the caller's environment into the service" "$out" '[a b"c]'
+args="$(cat "$SD_ARGS")"
+chk "run_unit starts a service and waits for it" "$(case " $args " in *"--wait"*"--pipe"*) echo y;; *) echo n;; esac)" y
+chk "run_unit does not use a scope" "$(case "$args" in *--scope*) echo y;; *) echo n;; esac)" n
+chk "run_unit runs the service as the caller, not as root by default" "$(case "$args" in *"--uid=$(id -un) "*) echo y;; *) echo n;; esac)" y
+chk "run_unit sets the fleet limits" "$(case "$args" in *"MemoryMax=6G"*"Nice=19"*) echo y;; *) echo n;; esac)" y
+chk "run_unit collects the unit afterwards" "$(case "$args" in *--collect*) echo y;; *) echo n;; esac)" y
+chk "run_unit leaves no environment file behind" "$(ls "$T" | grep -c '^run_unit-env')" 0
+FR_SYSTEMD_RUN="$T/sdrun" $RU -- bash -c 'exit 3'; chk "run_unit returns the command's exit status" "$?" 3
+FR_SYSTEMD_RUN="$T/sdrun" $RU --unit barechat-x -- true 2>/dev/null; chk "run_unit refuses a unit name outside run-*" "$?" 2
+: > "$SD_ARGS"; FR_SYSTEMD_RUN="$T/sdrun" $RU --unit run-x --detach --mem 2G -- true
+args="$(cat "$SD_ARGS")"
+chk "a detached unit does not wait" "$(case "$args" in *--wait*) echo y;; *) echo n;; esac)" n
+chk "a detached unit has its name and limit" "$(case "$args" in *"MemoryMax=2G"*"--unit=run-x"*) echo y;; *) echo n;; esac)" y
+
+# ---- offline: node_run.sh on a fake node
+node="$T/node"; s8=0123abcd
+mkdir -p "$node/store/$s8" "$node/src/wl-scn-src-$s8/tool/linux" "$node/runs" "$node/src/wl-scn-src-$s8/tool/scenario"
+printf '%s\n' '#!/usr/bin/env bash' \
+  'd="$WL_OUT/scn-fake"; mkdir -p "$d"; : > "$d/steps.tsv"' \
+  'if [ -f "$FAKE_RED" ]; then echo "SCENARIO: FAIL step=x table=$d/steps.tsv"; exit 1; fi' \
+  'echo "SCENARIO: OK table=$d/steps.tsv"' > "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
+export SPARE_STORE="$node/store" SPARE_SRC_ROOT="$node/src" SPARE_RUNS="$node/runs" FR_SYSTEMD_RUN="$T/sdrun" \
+  FR_SAMPLE=1 FR_CANARY="$T/no-canary" FR_TEMP_CMD="echo 40" FAKE_RED="$T/red" WL_GATES=1 WL_R_N=3
+NR="bash $C/node_run.sh"
+out="$($NR $s8 2>/dev/null)"; rc=$?
+chk "node_run green rc" "$rc" 0
+chk "node_run ends with the GATE line" "$(printf '%s\n' "$out" | tail -1)" "GATE=1 REPEAT=3 SCENARIO=OK table=$node/runs/scn-fake/steps.tsv"
+chk "node_run writes GREEN for a green scenario" "$(cat "$node/store/GREEN" 2>/dev/null)" "$s8"
+chk "node_run keeps the run's sampler" "$([ -f "$node/runs/scn-fake/sampler.tsv" ] && echo y)" y
+rm -f "$node/store/GREEN"; : > "$T/red"
+out="$($NR $s8 2>/dev/null)"; rc=$?
+chk "node_run red rc" "$rc" 1
+chk "node_run writes no GREEN for a red scenario" "$([ -e "$node/store/GREEN" ] && echo y || echo n)" n
+rm -f "$T/red"
+: > "$T/canary"; FR_CANARY="$T/canary" $NR $s8 >/dev/null 2>&1; chk "node_run refuses on the power canary" "$?" 2
+FR_TEMP_CMD="echo 95" $NR $s8 >/dev/null 2>&1; chk "node_run refuses on heat" "$?" 2
+exec 8>"$node/runs/.run.lock"; flock -n 8
+$NR $s8 >/dev/null 2>&1; chk "node_run refuses under a held run lock" "$?" 2
+exec 8>&-
+$NR 1234 >/dev/null 2>&1; chk "node_run refuses a bad sha8" "$?" 2
+
+# ---- offline: node_cmd.sh run over a fake ssh
+R="$T/repo"; mkdir -p "$R/tool/scenario"; cp "$C"/*.sh "$R/tool/scenario/"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+git -c init.defaultBranch=master init -q "$R"; git -C "$R" add -A; git -C "$R" commit -q -m a
+full="$(git -C "$R" rev-parse HEAD)"; n8="${full:0:8}"
+mkdir -p "$node/store/$n8" "$node/src/wl-scn-src-$n8/tool/linux" "$node/src/wl-scn-src-$n8/tool/scenario"
+cp "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh" "$node/src/wl-scn-src-$n8/tool/linux/"; cp "$C"/run_unit.sh "$C"/node_run.sh "$node/src/wl-scn-src-$n8/tool/scenario/"
+printf '%s\n' 'exec sh -c "$1"' > "$T/fakessh"
+export SPARE_SSH="bash $T/fakessh"
+out="$(bash "$R/tool/scenario/node_cmd.sh" run "$full" 2>"$T/cmd.err")"; rc=$?
+[ "$rc" = 0 ] || sed 's/^/node_cmd: /' "$T/cmd.err" >&2
+chk "node_cmd run rc" "$rc" 0
+chk "node_cmd run prints the node's GATE line" "$out" "GATE=1 REPEAT=3 SCENARIO=OK table=$node/runs/scn-fake/steps.tsv"
+rm -rf "$node/store/$n8"; bash "$R/tool/scenario/node_cmd.sh" run "$full" >/dev/null 2>&1; chk "node_cmd run refuses a build that is not pushed" "$([ $? != 0 ] && echo y)" y
+bash "$R/tool/scenario/node_cmd.sh" bogus >/dev/null 2>&1; chk "node_cmd refuses an unknown verb" "$?" 2
+
+# ---- real systemd
+unset FR_SYSTEMD_RUN
+sdok=n; sdwhy="systemd-run is not there"
+if command -v systemd-run >/dev/null 2>&1; then
+  sdwhy="systemd-run cannot start a service for $(id -un) without a prompt"
+  timeout 30 systemd-run --wait --collect --pipe --quiet --uid="$(id -un)" true >/dev/null 2>&1 && sdok=y
+fi
+if [ "$sdok" = y ]; then
+  # a step that leaves a daemon behind (as gvfs leaves wsdd)
+  daemon='setsid sleep 600 </dev/null >/dev/null 2>&1 & echo $! > "$1"'
+  bash "$C/run_unit.sh" -- bash -c "$daemon" _ "$T/orphan.pid"; chk "real: a step's service ends rc" "$?" 0
+  chk "real: the daemon a step left behind is dead when the step ends" "$(alive "$(cat "$T/orphan.pid")")" n
+  # the control: the old scope launch leaves it, so the check above can fail
+  systemd-run --scope --quiet bash -c "$daemon" _ "$T/orphan2.pid" 2>/dev/null
+  o2="$(cat "$T/orphan2.pid" 2>/dev/null)"
+  chk "real control: a scope leaves the daemon alive (the leak this fixes)" "$(alive "$o2")" y
+  [ -z "$o2" ] || kill "$o2" 2>/dev/null
+  # the shared server: down at the start, brought back by node_run, survives the step that stops and restarts it
+  mkdir -p "$T/hs/www/_matrix/client" "$T/hs/data"; : > "$T/hs/www/_matrix/client/versions"
+  port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
+  cat > "$T/hs/start.sh" <<EOS
+#!/usr/bin/env bash
+setsid nohup python3 -m http.server $port --bind 127.0.0.1 --directory "$T/hs/www" >/dev/null 2>&1 </dev/null &
+echo \$! > "\$TESTHS_DATA/hs.pid"
+for _ in \$(seq 100); do curl -sf --noproxy '*' "http://127.0.0.1:$port/_matrix/client/versions" >/dev/null && exit 0; sleep 0.1; done; exit 1
+EOS
+  chmod +x "$T/hs/start.sh"
+  printf '%s\n' '#!/usr/bin/env bash' \
+    'd="$WL_OUT/scn-fake"; mkdir -p "$d"; : > "$d/steps.tsv"' \
+    'kill "$(cat "$TESTHS_DATA/hs.pid")"; sleep 1; "$WL_HS_DIR/start.sh"   # a net_down step and its restart' \
+    'setsid sleep 600 </dev/null >/dev/null 2>&1 & echo $! > "$ORPHAN_FILE"' \
+    'echo "SCENARIO: OK table=$d/steps.tsv"' > "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
+  export WL_HS_URL="http://127.0.0.1:$port" WL_HS_DIR="$T/hs" TESTHS_BIN=/usr/bin/python3 TESTHS_DATA="$T/hs/data" WL_HS_USER="$(id -un)" FR_HS_UNIT="$hsunit" ORPHAN_FILE="$T/orphan.pid"
+  rm -f "$T/orphan.pid"
+  out="$(timeout 120 bash "$C/node_run.sh" $s8 2>"$T/real.err")"; rc=$?
+  [ "$rc" = 0 ] || sed 's/^/node_run: /' "$T/real.err" >&2
+  chk "real: node_run green rc" "$rc" 0
+  chk "real: the daemon of the scenario's step is dead after the run" "$(alive "$(cat "$T/orphan.pid" 2>/dev/null)")" n
+  chk "real: the shared server answers after the run" "$(curl -sf --noproxy '*' "$WL_HS_URL/_matrix/client/versions" >/dev/null && echo y || echo n)" y
+  chk "real: the shared server is a unit of its own" "$(systemctl is-active "$hsunit.service" 2>/dev/null)" active
+  [ "$(grep -c "does not answer" "$T/real.err")" = 0 ] || sed "s/^/node_run: /" "$T/real.err" >&2
+  chk "real: the run left no failure text" "$(grep -c 'does not answer' "$T/real.err")" 0
+else
+  echo "SKIP real systemd part: $sdwhy" >&2
+  [ "${REQUIRE_SYSTEMD:-0}" != 1 ] || { total=$((total+1)); fails="$fails real_systemd_part_skipped"; }
+fi
+if [ -z "$fails" ]; then echo "TEST: OK $total/$total$([ "$sdok" = y ] || echo ' (real systemd part skipped)')"; exit 0; fi
+echo "TEST: FAIL $(echo $fails | wc -w) of $total:$fails"; exit 1
