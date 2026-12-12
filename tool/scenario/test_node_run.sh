@@ -2,27 +2,32 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # START_TEST_NODE_RUN
-# purpose: Test of run_unit.sh, node_run.sh and node_cmd.sh: the Linux scenario runner of the spare node.
+# purpose: Test of run_unit.sh, node_run.sh, node_cmd.sh and a11y_bus.sh: the Linux scenario runner of the spare node.
 # intent: The one rule: when a run's step ends, nothing the step started is left alive, while the shared test
 #   server stays up. Offline part (always): run_unit.sh starts a service, not a scope, as the caller's user, with the
 #   fleet's limits, carries the caller's environment into a clean service environment, deletes the environment file and
 #   returns the command's exit status; node_run.sh keeps the old contract (refuses on the canary, on heat and under a
 #   held run lock, writes GREEN only for a green scenario, ends with the GATE/REPEAT/SCENARIO line); node_cmd.sh run
-#   starts it over SPARE_SSH and relays the GATE line. Real part (needs `systemd-run` to start services for this user
+#   starts it over SPARE_SSH and relays the GATE line; a step runs with an accessibility bus of its own that is gone
+#   after the step, and a bus the caller set is kept. Real part (needs `systemd-run` to start services for this user
 #   without a prompt; set REQUIRE_SYSTEMD=1 to make its absence a failure instead of a printed skip): a daemon that a step
 #   leaves behind is dead when the step's unit ends, a step that stops the shared server and restarts it in its own unit
-#   leaves the server answering after the run, and the old `--scope` launch does leave the daemon (the control that
-#   proves the check can fail). Prints `TEST: OK n/n` or `TEST: FAIL k of n: names`.
+#   leaves the server answering after the run (with the node's start.sh, which keeps its pid file in <dir>/run and
+#   gives up on its short wait before the server binds), and the old `--scope` launch does leave the daemon (the
+#   control that proves the check can fail). With AT-SPI installed: inside a user unit the stock accessibility bus
+#   cannot start its registry (the control) and a11y_bus.sh's can. Prints `TEST: OK n/n` or `TEST: FAIL k of n: names`.
 # context: FED_MUTATE=scope launches run_unit.sh's command in a scope again (the leak): the real part must turn red.
 #   FED_MUTATE=system drops --user (the service would go to the system manager, which needs a polkit rule that
-#   lets it become root): the offline part must turn red.
+#   lets it become root): the offline part must turn red. FED_MUTATE=noa11y runs a step without a11y_bus.sh: the
+#   offline part must turn red. FED_MUTATE=pidfile finds the server by TESTHS_DATA/hs.pid again: the real part must
+#   turn red.
 # END_TEST_NODE_RUN
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 T="$(mktemp -d)"; hsunit="run-barechat-hs-test-$$"
 cleanup() {
   systemctl stop "$hsunit.service" >/dev/null 2>&1
-  [ ! -f "$T/hs/data/hs.pid" ] || kill "$(cat "$T/hs/data/hs.pid")" 2>/dev/null
+  [ ! -f "$T/hs/run/hs.pid" ] || kill "$(cat "$T/hs/run/hs.pid")" 2>/dev/null
   [ ! -f "$T/orphan.pid" ] || kill "$(cat "$T/orphan.pid")" 2>/dev/null
   rm -rf "$T"
 }
@@ -32,11 +37,16 @@ chk() { total=$((total+1)); [ "$2" = "$3" ] || fails="$fails ${1// /_}"; [ "$2" 
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null && echo y || echo n; }
 
 # the copy under test, with the deliberate defect of FED_MUTATE applied
-C="$T/copy"; mkdir -p "$C"; cp "$here"/run_unit.sh "$here"/node_run.sh "$here"/node_cmd.sh "$C/"
+C="$T/copy"; mkdir -p "$C"; cp "$here"/run_unit.sh "$here"/node_run.sh "$here"/node_cmd.sh "$here"/a11y_bus.sh "$C/"
 case "${FED_MUTATE:-}" in
   scope) sed -i 's|^"\${FR_SYSTEMD_RUN:-systemd-run}" "\${opts\[@\]}"|"${FR_SYSTEMD_RUN:-systemd-run}" --scope --quiet|' "$C/run_unit.sh" ;;
   system) sed -i 's|opts+=(--user --working-directory|opts+=(--working-directory|' "$C/run_unit.sh" ;;
+  noa11y) sed -i 's| -- bash "\$here/a11y_bus.sh" bash "\$@"| -- bash "$@"|' "$C/node_run.sh" ;;
+  pidfile) sed -i 's|^      pid="\$(ss -Hltnp.*|      pid="$(cat "$TESTHS_DATA/hs.pid" 2>/dev/null)"|' "$C/node_run.sh" ;;
 esac
+# the offline part needs no AT-SPI on the test host: the plain session bus configuration stands in (the real one is
+# checked in the real part)
+export FR_A11Y_CONF=/usr/share/dbus-1/session.conf
 
 # ---- offline: systemd-run is a stub that records its arguments and starts the command in a clean environment, as a service does
 cat > "$T/sdrun" <<'EOS'
@@ -80,6 +90,7 @@ node="$T/node"; s8=0123abcd
 mkdir -p "$node/store/$s8" "$node/src/wl-scn-src-$s8/tool/linux" "$node/runs" "$node/src/wl-scn-src-$s8/tool/scenario"
 printf '%s\n' '#!/usr/bin/env bash' \
   'd="$WL_OUT/scn-fake"; mkdir -p "$d"; : > "$d/steps.tsv"' \
+  'echo "${AT_SPI_BUS_ADDRESS:-}" > "$d/a11y.addr"; dbus-send --bus="${AT_SPI_BUS_ADDRESS:-unix:path=/nonexistent}" --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo y > "$d/a11y.ok"' \
   'if [ -f "$FAKE_RED" ]; then echo "SCENARIO: FAIL step=x table=$d/steps.tsv"; exit 1; fi' \
   'echo "SCENARIO: OK table=$d/steps.tsv"' > "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
 export SPARE_STORE="$node/store" SPARE_SRC_ROOT="$node/src" SPARE_RUNS="$node/runs" FR_SYSTEMD_RUN="$T/sdrun" \
@@ -90,6 +101,11 @@ chk "node_run green rc" "$rc" 0
 chk "node_run ends with the GATE line" "$(printf '%s\n' "$out" | tail -1)" "GATE=1 REPEAT=3 SCENARIO=OK table=$node/runs/scn-fake/steps.tsv"
 chk "node_run writes GREEN for a green scenario" "$(cat "$node/store/GREEN" 2>/dev/null)" "$s8"
 chk "node_run keeps the run's sampler" "$([ -f "$node/runs/scn-fake/sampler.tsv" ] && echo y)" y
+chk "a step has an accessibility bus of its own" "$(case "$(cat "$node/runs/scn-fake/a11y.addr")" in unix:path=*) echo y;; *) echo n;; esac)" y
+chk "...served by a daemon while the step runs" "$(cat "$node/runs/scn-fake/a11y.ok" 2>/dev/null)" y
+chk "...that is gone after the step" "$(dbus-send --bus="$(cat "$node/runs/scn-fake/a11y.addr")" --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo y || echo n)" n
+chk "a11y_bus keeps a bus the caller set" "$(AT_SPI_BUS_ADDRESS=unix:path=/x bash "$C/a11y_bus.sh" bash -c 'echo "$AT_SPI_BUS_ADDRESS"')" unix:path=/x
+bash "$C/a11y_bus.sh" bash -c 'exit 4'; chk "a11y_bus returns the command's exit status" "$?" 4
 rm -f "$node/store/GREEN"; : > "$T/red"
 out="$($NR $s8 2>/dev/null)"; rc=$?
 chk "node_run red rc" "$rc" 1
@@ -108,7 +124,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 git -c init.defaultBranch=master init -q "$R"; git -C "$R" add -A; git -C "$R" commit -q -m a
 full="$(git -C "$R" rev-parse HEAD)"; n8="${full:0:8}"
 mkdir -p "$node/store/$n8" "$node/src/wl-scn-src-$n8/tool/linux" "$node/src/wl-scn-src-$n8/tool/scenario"
-cp "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh" "$node/src/wl-scn-src-$n8/tool/linux/"; cp "$C"/run_unit.sh "$C"/node_run.sh "$node/src/wl-scn-src-$n8/tool/scenario/"
+cp "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh" "$node/src/wl-scn-src-$n8/tool/linux/"; cp "$C"/run_unit.sh "$C"/node_run.sh "$C"/a11y_bus.sh "$node/src/wl-scn-src-$n8/tool/scenario/"
 printf '%s\n' 'exec sh -c "$1"' > "$T/fakessh"
 export SPARE_SSH="bash $T/fakessh"
 out="$(bash "$R/tool/scenario/node_cmd.sh" run "$full" 2>"$T/cmd.err")"; rc=$?
@@ -140,30 +156,46 @@ if [ "$sdok" = y ]; then
   chk "real control: a scope leaves the daemon alive (the leak this fixes)" "$(alive "$o2")" y
   [ -z "$o2" ] || kill "$o2" 2>/dev/null
   # the shared server: down at the start, brought back by node_run, survives the step that stops and restarts it
-  mkdir -p "$T/hs/www/_matrix/client" "$T/hs/data"; : > "$T/hs/www/_matrix/client/versions"
+  # the server as the spare node has it: start.sh keeps the pid in <dir>/run (not in TESTHS_DATA) and gives up on its
+  # short wait (here 1 s) before the server binds (here after 3 s)
+  mkdir -p "$T/hs/www/_matrix/client" "$T/hs/data" "$T/hs/run"; : > "$T/hs/www/_matrix/client/versions"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
   cat > "$T/hs/start.sh" <<EOS
 #!/usr/bin/env bash
-setsid nohup python3 -m http.server $port --bind 127.0.0.1 --directory "$T/hs/www" >/dev/null 2>&1 </dev/null &
-echo \$! > "\$TESTHS_DATA/hs.pid"
-for _ in \$(seq 100); do curl -sf --noproxy '*' "http://127.0.0.1:$port/_matrix/client/versions" >/dev/null && exit 0; sleep 0.1; done; exit 1
+setsid nohup bash -c 'sleep 3; exec python3 -m http.server $port --bind 127.0.0.1 --directory "$T/hs/www"' >/dev/null 2>&1 </dev/null &
+echo \$! > "$T/hs/run/hs.pid"
+for _ in \$(seq 10); do curl -sf --noproxy '*' "http://127.0.0.1:$port/_matrix/client/versions" >/dev/null && exit 0; sleep 0.1; done
+echo "no answer on $port after 1s" >&2; exit 1
 EOS
   chmod +x "$T/hs/start.sh"
   printf '%s\n' '#!/usr/bin/env bash' \
     'd="$WL_OUT/scn-fake"; mkdir -p "$d"; : > "$d/steps.tsv"' \
-    'kill "$(cat "$TESTHS_DATA/hs.pid")"; sleep 1; "$WL_HS_DIR/start.sh"   # a net_down step and its restart' \
+    'kill "$(cat "$WL_HS_DIR/run/hs.pid")"; sleep 1; "$WL_HS_DIR/start.sh"; sleep 4   # a net_down step and its restart' \
     'setsid sleep 600 </dev/null >/dev/null 2>&1 & echo $! > "$ORPHAN_FILE"' \
     'echo "SCENARIO: OK table=$d/steps.tsv"' > "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
-  export WL_HS_URL="http://127.0.0.1:$port" WL_HS_DIR="$T/hs" TESTHS_BIN=/usr/bin/python3 TESTHS_DATA="$T/hs/data" WL_HS_USER="$(id -un)" FR_HS_UNIT="$hsunit" ORPHAN_FILE="$T/orphan.pid"
+  export WL_HS_URL="http://127.0.0.1:$port" WL_HS_DIR="$T/hs" TESTHS_BIN=/usr/bin/python3 TESTHS_DATA="$T/hs/data" WL_HS_USER="$(id -un)" FR_HS_UNIT="$hsunit" ORPHAN_FILE="$T/orphan.pid" WL_HS_WAIT=5
   rm -f "$T/orphan.pid"
   out="$(timeout 120 bash "$C/node_run.sh" $s8 2>"$T/real.err")"; rc=$?
   [ "$rc" = 0 ] || sed 's/^/node_run: /' "$T/real.err" >&2
   chk "real: node_run green rc" "$rc" 0
   chk "real: the daemon of the scenario's step is dead after the run" "$(alive "$(cat "$T/orphan.pid" 2>/dev/null)")" n
+  sleep 7   # past WL_HS_WAIT: a unit that did not find its server has ended by now and taken the server with it
   chk "real: the shared server answers after the run" "$(curl -sf --noproxy '*' "$WL_HS_URL/_matrix/client/versions" >/dev/null && echo y || echo n)" y
   chk "real: the shared server is a unit of its own" "$(systemctl $([ "$(id -u)" = 0 ] || echo --user) is-active "$hsunit.service" 2>/dev/null)" active
   [ "$(grep -c "does not answer" "$T/real.err")" = 0 ] || sed "s/^/node_run: /" "$T/real.err" >&2
   chk "real: the run left no failure text" "$(grep -c 'does not answer' "$T/real.err")" 0
+  # the accessibility bus inside a user unit: the stock one cannot start its registry, a11y_bus.sh's can
+  probe='import gi; gi.require_version("Atspi","2.0"); from gi.repository import Atspi; print("apps", Atspi.get_desktop(0).get_child_count())'
+  if [ -f /usr/share/defaults/at-spi2/accessibility.conf ] && python3 -c 'import gi; gi.require_version("Atspi","2.0")' 2>/dev/null; then
+    unset FR_A11Y_CONF AT_SPI_BUS_ADDRESS
+    got="$(bash "$C/run_unit.sh" -- timeout 40 dbus-run-session -- python3 -c "$probe" 2>&1)"
+    chk "real control: the stock accessibility bus has no registry inside a user unit" "$(case "$got" in *"apps 0"*) echo y;; *) echo n;; esac)" n
+    got="$(bash "$C/run_unit.sh" -- bash "$C/a11y_bus.sh" timeout 40 dbus-run-session -- python3 -c "$probe" 2>&1)"
+    [ "${got##*$'\n'}" = "apps 0" ] || printf 'a11y: %s\n' "$got" >&2
+    chk "real: a11y_bus.sh's bus starts the registry inside a user unit" "$(case "$got" in *"apps 0"*) echo y;; *) echo n;; esac)" y
+  else
+    echo "SKIP real accessibility part: no AT-SPI here" >&2
+  fi
 else
   echo "SKIP real systemd part: $sdwhy" >&2
   [ "${REQUIRE_SYSTEMD:-0}" != 1 ] || { total=$((total+1)); fails="$fails real_systemd_part_skipped"; }

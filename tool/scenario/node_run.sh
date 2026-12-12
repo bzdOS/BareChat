@@ -7,7 +7,8 @@
 #   same contract; the difference is how a step is confined.
 # intent: Every step runs through run_unit.sh as its own systemd service with MemoryMax=6G at nice 19, so when
 #   the step ends everything it started (the desktop session's bus, gvfs, wsdd) is killed with it; the old
-#   `systemd-run --scope` left them running for days. The test matrix server is shared by all runs and must
+#   `systemd-run --scope` left them running for days. The step runs inside a11y_bus.sh, which gives it its own
+#   accessibility bus (the stock one cannot start its registry inside a user unit). The test matrix server is shared by all runs and must
 #   outlive a step, so it never lives in a step's unit: before and after a run this script starts it as its
 #   own service (run-barechat-hs) when it does not answer. Refuses (rc 2) while another run holds the node's
 #   run lock ($RUNS/.run.lock), while the power canary file exists or the package temperature is above
@@ -63,9 +64,14 @@ export WL_BUNDLE="$STORE/$s8" WL_OUT="$RUNS" WL_EXPECT_BUILD="$s8"
 here="$(cd "$(dirname "$0")" && pwd)"
 # purpose: make sure the shared test matrix server answers. It runs as its own service (run-barechat-hs), not in a
 #   step's unit: it is shared by all runs, and a step's unit takes everything left in it down when the step ends.
-#   The service runs the server through the scenario's own tesths/start.sh and ends when that server ends, so
-#   tesths/stop.sh (pid file, exe check) keeps working on it. Does nothing when no server is configured.
-# input: WL_HS_URL, WL_HS_DIR, TESTHS_BIN, TESTHS_DATA, WL_HS_TOKEN_SECRET_FILE, WL_HS_USER from the env file.
+#   The service runs the server through $WL_HS_DIR/start.sh and ends when that server ends, so the node's
+#   stop.sh (pid file, exe check) keeps working on it. The server is found by the port of WL_HS_URL, not by a
+#   pid file: start.sh of the node is not the in-repo copy and keeps its pid file elsewhere (the spare node's
+#   writes <dir>/run/hs.pid), and a service that read a missing file ended at once and took the server it had just
+#   started down with it. start.sh's own rc does not count: it gives up after its short wait (15 s) while the
+#   server may still bind, so the service waits WL_HS_WAIT s (60) for the port, as the scenario's hs_restart does.
+#   Does nothing when no server is configured.
+# input: WL_HS_URL, WL_HS_DIR, TESTHS_BIN, WL_HS_TOKEN_SECRET_FILE, WL_HS_USER, WL_HS_WAIT from the env file.
 # output: rc 0 when the server answers. sideEffects: may start the unit run-barechat-hs.
 hs_up() { curl -sf --noproxy '*' --max-time 5 "$WL_HS_URL/_matrix/client/versions" >/dev/null; }
 hs_ensure() {
@@ -81,11 +87,16 @@ hs_ensure() {
   # the supervising shell reads the token secret (a file the env file names), starts the server and stays until it ends
   bash "$here/run_unit.sh" --unit "${FR_HS_UNIT:-run-barechat-hs}" ${as:+--as "$as"} --detach --mem 2G --nice 0 -- bash -c '
     [ -z "${WL_HS_TOKEN_SECRET_FILE:-}" ] || export MATRIX_HS_TOKEN_SECRET="$(cat "$WL_HS_TOKEN_SECRET_FILE")"
-    "$WL_HS_DIR/start.sh" >/dev/null || exit 1
-    pid="$(cat "${TESTHS_PID:-$TESTHS_DATA/hs.pid}")"
+    "$WL_HS_DIR/start.sh" >/dev/null
+    port="${WL_HS_URL##*:}"; port="${port%%/*}"; pid=""; t=$SECONDS
+    while [ -z "$pid" ] && [ $((SECONDS - t)) -lt "${WL_HS_WAIT:-60}" ]; do
+      pid="$(ss -Hltnp "sport = :$port" 2>/dev/null | sed -n "s/.*pid=\([0-9]*\).*/\1/p" | head -1)"
+      [ -n "$pid" ] || sleep 0.5
+    done
+    [ -n "$pid" ] || { echo "node_run: no server listens on port $port ${WL_HS_WAIT:-60}s after start.sh" >&2; exit 1; }
     while kill -0 "$pid" 2>/dev/null; do sleep 1; done' 9>&- || return 1
   # the unit is up before the server answers: start.sh waits for it inside the unit
-  local i; for i in $(seq 60); do hs_up && return 0; sleep 0.5; done
+  local i; for i in $(seq $((2 * ${WL_HS_WAIT:-60} + 30))); do hs_up && return 0; sleep 0.5; done
   return 1
 }
 hs_ensure || echo "node_run: the shared test server does not answer before the run; the scenario starts it" >&2
@@ -98,7 +109,8 @@ sampler_file="$RUNS/.sampler-$s8.tsv"; : > "$sampler_file"
     sleep "$sample"
   done ) 9>&- &
 sampler=$!
-scoped() { bash "$here/run_unit.sh" --mem 6G --nice 19 -- bash "$@" 9>&- 2>&1 | tee -a "$log"; }
+# a step gets an accessibility bus of its own: inside a user unit the stock one cannot start its registry (a11y_bus.sh)
+scoped() { bash "$here/run_unit.sh" --mem 6G --nice 19 -- bash "$here/a11y_bus.sh" bash "$@" 9>&- 2>&1 | tee -a "$log"; }
 if [ "$mode" = lite ]; then
   # lite: the plain GUI scenario once (no WL_GATES, so no second app and no repeats), console check, showcase dry run
   lite="$(dirname "$scn")/wl_lite_checks.sh"
