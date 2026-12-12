@@ -7,8 +7,9 @@
 #   same contract; the difference is how a step is confined.
 # intent: Every step runs through run_unit.sh as its own systemd service with MemoryMax=6G at nice 19, so when
 #   the step ends everything it started (the desktop session's bus, gvfs, wsdd) is killed with it; the old
-#   `systemd-run --scope` left them running for days. The step runs inside a11y_bus.sh, which gives it its own
-#   accessibility bus (the stock one cannot start its registry inside a user unit). The test matrix server is shared by all runs and must
+#   `systemd-run --scope` left them running for days. The step runs inside a11y_bus.sh, which gives each D-Bus
+#   session of it (each app instance) an accessibility bus of its own (the stock one cannot start its registry inside a
+#   user unit). The test matrix server is shared by all runs and must
 #   outlive a step, so it never lives in a step's unit: before and after a run this script starts it as its
 #   own service (run-barechat-hs) when it does not answer. Refuses (rc 2) while another run holds the node's
 #   run lock ($RUNS/.run.lock), while the power canary file exists or the package temperature is above
@@ -109,7 +110,7 @@ sampler_file="$RUNS/.sampler-$s8.tsv"; : > "$sampler_file"
     sleep "$sample"
   done ) 9>&- &
 sampler=$!
-# a step gets an accessibility bus of its own: inside a user unit the stock one cannot start its registry (a11y_bus.sh)
+# each session of a step gets an accessibility bus of its own: inside a user unit the stock one cannot start its registry (a11y_bus.sh)
 scoped() { bash "$here/run_unit.sh" --mem 6G --nice 19 -- bash "$here/a11y_bus.sh" bash "$@" 9>&- 2>&1 | tee -a "$log"; }
 if [ "$mode" = lite ]; then
   # lite: the plain GUI scenario once (no WL_GATES, so no second app and no repeats), console check, showcase dry run

@@ -8,8 +8,9 @@
 #   fleet's limits, carries the caller's environment into a clean service environment, deletes the environment file and
 #   returns the command's exit status; node_run.sh keeps the old contract (refuses on the canary, on heat and under a
 #   held run lock, writes GREEN only for a green scenario, ends with the GATE/REPEAT/SCENARIO line); node_cmd.sh run
-#   starts it over SPARE_SSH and relays the GATE line; a step runs with an accessibility bus of its own that is gone
-#   after the step, and a bus the caller set is kept. Real part (needs `systemd-run` to start services for this user
+#   starts it over SPARE_SSH and relays the GATE line; every D-Bus session of a step finds an accessibility bus of its
+#   own through its session bus (two sessions of one step, as app instances A and B, never share one), served while the
+#   session runs and gone after the step, and a bus the caller set is kept. Real part (needs `systemd-run` to start services for this user
 #   without a prompt; set REQUIRE_SYSTEMD=1 to make its absence a failure instead of a printed skip): a daemon that a step
 #   leaves behind is dead when the step's unit ends, a step that stops the shared server and restarts it in its own unit
 #   leaves the server answering after the run (with the node's start.sh, which keeps its pid file in <dir>/run and
@@ -19,7 +20,8 @@
 # context: FED_MUTATE=scope launches run_unit.sh's command in a scope again (the leak): the real part must turn red.
 #   FED_MUTATE=system drops --user (the service would go to the system manager, which needs a polkit rule that
 #   lets it become root): the offline part must turn red. FED_MUTATE=noa11y runs a step without a11y_bus.sh: the
-#   offline part must turn red. FED_MUTATE=pidfile finds the server by TESTHS_DATA/hs.pid again: the real part must
+#   offline part must turn red. FED_MUTATE=shared exports one accessibility bus for the whole step again (every app
+#   instance and portal on one registry): the offline part must turn red. FED_MUTATE=pidfile finds the server by TESTHS_DATA/hs.pid again: the real part must
 #   turn red.
 # END_TEST_NODE_RUN
 set -uo pipefail
@@ -37,11 +39,12 @@ chk() { total=$((total+1)); [ "$2" = "$3" ] || fails="$fails ${1// /_}"; [ "$2" 
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null && echo y || echo n; }
 
 # the copy under test, with the deliberate defect of FED_MUTATE applied
-C="$T/copy"; mkdir -p "$C"; cp "$here"/run_unit.sh "$here"/node_run.sh "$here"/node_cmd.sh "$here"/a11y_bus.sh "$C/"
+C="$T/copy"; mkdir -p "$C"; cp "$here"/run_unit.sh "$here"/node_run.sh "$here"/node_cmd.sh "$here"/a11y_bus.sh "$here"/a11y_session_bus.py "$C/"
 case "${FED_MUTATE:-}" in
   scope) sed -i 's|^"\${FR_SYSTEMD_RUN:-systemd-run}" "\${opts\[@\]}"|"${FR_SYSTEMD_RUN:-systemd-run}" --scope --quiet|' "$C/run_unit.sh" ;;
   system) sed -i 's|opts+=(--user --working-directory|opts+=(--working-directory|' "$C/run_unit.sh" ;;
   noa11y) sed -i 's| -- bash "\$here/a11y_bus.sh" bash "\$@"| -- bash "$@"|' "$C/node_run.sh" ;;
+  shared) sed -i 's|^"\$@"$|export AT_SPI_BUS_ADDRESS="unix:path=$d/one"; "$@"|' "$C/a11y_bus.sh" ;;
   pidfile) sed -i 's|^      pid="\$(ss -Hltnp.*|      pid="$(cat "$TESTHS_DATA/hs.pid" 2>/dev/null)"|' "$C/node_run.sh" ;;
 esac
 # the offline part needs no AT-SPI on the test host: the plain session bus configuration stands in (the real one is
@@ -88,11 +91,19 @@ fi
 # ---- offline: node_run.sh on a fake node
 node="$T/node"; s8=0123abcd
 mkdir -p "$node/store/$s8" "$node/src/wl-scn-src-$s8/tool/linux" "$node/runs" "$node/src/wl-scn-src-$s8/tool/scenario"
-printf '%s\n' '#!/usr/bin/env bash' \
-  'd="$WL_OUT/scn-fake"; mkdir -p "$d"; : > "$d/steps.tsv"' \
-  'echo "${AT_SPI_BUS_ADDRESS:-}" > "$d/a11y.addr"; dbus-send --bus="${AT_SPI_BUS_ADDRESS:-unix:path=/nonexistent}" --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo y > "$d/a11y.ok"' \
-  'if [ -f "$FAKE_RED" ]; then echo "SCENARIO: FAIL step=x table=$d/steps.tsv"; exit 1; fi' \
-  'echo "SCENARIO: OK table=$d/steps.tsv"' > "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
+# the fake scenario starts two app sessions (as instances A and B): each records the accessibility bus an app of it
+# would use (AT_SPI_BUS_ADDRESS, else org.a11y.Bus.GetAddress of its session bus) and whether that bus answers
+cat > "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh" <<'EOS'
+#!/usr/bin/env bash
+d="$WL_OUT/scn-fake"; mkdir -p "$d"; : > "$d/steps.tsv"
+for i in 1 2; do
+  dbus-run-session -- bash -c 'a="${AT_SPI_BUS_ADDRESS:-$(dbus-send --session --print-reply=literal --dest=org.a11y.Bus /org/a11y/bus org.a11y.Bus.GetAddress 2>/dev/null | tr -d " ")}"
+    echo "$a" > "$1/a11y.addr$2"
+    dbus-send --bus="${a:-unix:path=/nonexistent}" --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo y > "$1/a11y.ok$2"' _ "$d" "$i" 2>/dev/null
+done
+if [ -f "$FAKE_RED" ]; then echo "SCENARIO: FAIL step=x table=$d/steps.tsv"; exit 1; fi
+echo "SCENARIO: OK table=$d/steps.tsv"
+EOS
 export SPARE_STORE="$node/store" SPARE_SRC_ROOT="$node/src" SPARE_RUNS="$node/runs" FR_SYSTEMD_RUN="$T/sdrun" \
   FR_SAMPLE=1 FR_CANARY="$T/no-canary" FR_TEMP_CMD="echo 40" FAKE_RED="$T/red" WL_GATES=1 WL_R_N=3
 NR="bash $C/node_run.sh"
@@ -101,9 +112,11 @@ chk "node_run green rc" "$rc" 0
 chk "node_run ends with the GATE line" "$(printf '%s\n' "$out" | tail -1)" "GATE=1 REPEAT=3 SCENARIO=OK table=$node/runs/scn-fake/steps.tsv"
 chk "node_run writes GREEN for a green scenario" "$(cat "$node/store/GREEN" 2>/dev/null)" "$s8"
 chk "node_run keeps the run's sampler" "$([ -f "$node/runs/scn-fake/sampler.tsv" ] && echo y)" y
-chk "a step has an accessibility bus of its own" "$(case "$(cat "$node/runs/scn-fake/a11y.addr")" in unix:path=*) echo y;; *) echo n;; esac)" y
-chk "...served by a daemon while the step runs" "$(cat "$node/runs/scn-fake/a11y.ok" 2>/dev/null)" y
-chk "...that is gone after the step" "$(dbus-send --bus="$(cat "$node/runs/scn-fake/a11y.addr")" --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo y || echo n)" n
+a1="$(cat "$node/runs/scn-fake/a11y.addr1" 2>/dev/null)"; a2="$(cat "$node/runs/scn-fake/a11y.addr2" 2>/dev/null)"
+chk "a step's session finds an accessibility bus of its own through its session bus" "$(case "$a1" in unix:path=*/a11y-session-*) echo y;; *) echo n;; esac)" y
+chk "...served by a daemon while the session runs" "$(cat "$node/runs/scn-fake/a11y.ok1" 2>/dev/null)" y
+chk "...that is gone after the step" "$(dbus-send --bus="${a1:-unix:path=/nonexistent}" --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo y || echo n)" n
+chk "two sessions of one step (app instances A and B) do not share an accessibility bus" "$([ -n "$a1" ] && [ -n "$a2" ] && [ "$a1" != "$a2" ] && echo y || echo n)" y
 chk "a11y_bus keeps a bus the caller set" "$(AT_SPI_BUS_ADDRESS=unix:path=/x bash "$C/a11y_bus.sh" bash -c 'echo "$AT_SPI_BUS_ADDRESS"')" unix:path=/x
 bash "$C/a11y_bus.sh" bash -c 'exit 4'; chk "a11y_bus returns the command's exit status" "$?" 4
 rm -f "$node/store/GREEN"; : > "$T/red"
@@ -124,7 +137,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 git -c init.defaultBranch=master init -q "$R"; git -C "$R" add -A; git -C "$R" commit -q -m a
 full="$(git -C "$R" rev-parse HEAD)"; n8="${full:0:8}"
 mkdir -p "$node/store/$n8" "$node/src/wl-scn-src-$n8/tool/linux" "$node/src/wl-scn-src-$n8/tool/scenario"
-cp "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh" "$node/src/wl-scn-src-$n8/tool/linux/"; cp "$C"/run_unit.sh "$C"/node_run.sh "$C"/a11y_bus.sh "$node/src/wl-scn-src-$n8/tool/scenario/"
+cp "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh" "$node/src/wl-scn-src-$n8/tool/linux/"; cp "$C"/run_unit.sh "$C"/node_run.sh "$C"/a11y_bus.sh "$C"/a11y_session_bus.py "$node/src/wl-scn-src-$n8/tool/scenario/"
 printf '%s\n' 'exec sh -c "$1"' > "$T/fakessh"
 export SPARE_SSH="bash $T/fakessh"
 out="$(bash "$R/tool/scenario/node_cmd.sh" run "$full" 2>"$T/cmd.err")"; rc=$?
