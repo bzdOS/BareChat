@@ -114,3 +114,18 @@ def test_guard_typing_retry_sends_ctrl_a_only_from_clear_field(tmp_path, monkeyp
     fu.drop_typing = 1
     sc.type_and_verify("search field", pick, "abc", "lost")
     _assert_only_in_clear_field(fu.ctrl_a_stacks, 1)
+
+
+def test_layout_read_skips_the_report_framing_lines(tmp_path, monkeypatch):
+    sc, fu, pick = _field(tmp_path, monkeypatch)
+    sc.ps1 = lambda script: (0, "0419 (ru-RU)\nEND")
+    assert sc.foreground_layout() == "0419 (ru-RU)"
+    sc.ps1 = lambda script: (0, "0419 (ru-RU)\nsession=1\nusersession=1\nEND")
+    assert sc.foreground_layout() == "0419 (ru-RU)"
+
+
+def test_layout_read_with_only_framing_is_unknown_not_END(tmp_path, monkeypatch):
+    sc, fu, pick = _field(tmp_path, monkeypatch)
+    sc.ps1 = lambda script: (0, "END")
+    got = sc.foreground_layout()
+    assert got.startswith("unknown (") and got != "END"

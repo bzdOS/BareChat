@@ -54,4 +54,4 @@ Neither new ID adds a `covers:` annotation (no test was added — verification-o
 live/device evidence instead), so ANNOTATED below is unchanged from this ID's own pre-existing
 count.
 
-SUMMARY: REQ-CHAT-024 clauses=1 test=1 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=0 unknown=0 annotated=1 fixed=0 added=0 deleted=0 dupes=0 escalations=0
+SUMMARY: REQ-CHAT-024 clauses=1 test=1 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=0 unknown=0 annotated=0 fixed=0 added=0 deleted=0 dupes=0 escalations=0

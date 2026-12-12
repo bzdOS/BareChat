@@ -1,0 +1,10 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-login-screen	expect-present	login.sign-in	-	-	-	-	-	yes
+open-agent	tap	login.open-agent	-	-	-	-	-	yes
+expect-signed-out-note	expect-present	agent-home.agent-home-note	-	-	-	-	-	yes
+open-agent-chat	tap	agent-list-entry.agent-list-entry	-	-	-	-	-	yes
+enter-question	enter-text	agent-chat.agent-input	-	-	-	what is the time	-	yes
+send-question	tap	agent-chat.agent-send	-	-	-	-	-	yes
+expect-answer	expect-text	agent-chat.agent-reply	-	-	-	answer from claude-sonnet-5-5	-	yes
+expect-core-asked-once	expect-backend-call	-	-	-	-	count:agent-model:claude-sonnet-5-5=1	-	yes

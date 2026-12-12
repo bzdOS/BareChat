@@ -33,4 +33,4 @@ ANNOTATED: 0 tests (no test exists)
 ## Notes
 Device management has no test (lib.rs reference is implementation, not a #[test]). A widget test could assert the device list reflects add/rename/remove.
 
-SUMMARY: REQ-E2EE-009 clauses=3 test=0 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=3 unknown=0 annotated=1 fixed=0 added=0 deleted=0 dupes=0 escalations=0
+SUMMARY: REQ-E2EE-009 clauses=3 test=0 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=3 unknown=0 annotated=0 fixed=0 added=0 deleted=0 dupes=0 escalations=0

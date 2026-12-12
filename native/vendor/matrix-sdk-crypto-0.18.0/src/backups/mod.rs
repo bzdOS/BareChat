@@ -354,6 +354,24 @@ impl BackupMachine {
         if let RoomKeyBackupInfo::MegolmBackupV1Curve25519AesSha2(data) = backup_info {
             let canonical_json = data.to_canonical_json()?;
 
+            // BareChat patch (VENDOR-PATCH.md, "Lock order in sign_backup"):
+            // the device signature is taken FIRST, under the store cache and
+            // the account, and both are released before the private identity
+            // is locked. Everywhere else in this crate the order is store
+            // cache, then account, then private identity:
+            // `OlmMachine::outgoing_requests` and `upload_device_keys` lock
+            // the identity while they hold the account, to sign device keys
+            // that are not uploaded yet. Locking the identity first and the
+            // account second, as upstream does, is a lock inversion: with an
+            // outgoing-requests pass running at the same moment (every fresh
+            // login) the two wait for each other forever, and everything
+            // queued behind the store cache, the first sync, waits with them.
+            let (device_key_id, device_signature) = {
+                let cache = self.store.cache().await?;
+                let account = cache.account().await?;
+                (account.signing_key_id(), account.sign(&canonical_json))
+            };
+
             let private_identity = self.store.private_identity();
             let identity = private_identity.lock().await;
 
@@ -363,11 +381,11 @@ impl BackupMachine {
                 data.signatures.add_signature(self.store.user_id().to_owned(), key_id, signature);
             }
 
-            let cache = self.store.cache().await?;
-            let account = cache.account().await?;
-            let key_id = account.signing_key_id();
-            let signature = account.sign(&canonical_json);
-            data.signatures.add_signature(self.store.user_id().to_owned(), key_id, signature);
+            data.signatures.add_signature(
+                self.store.user_id().to_owned(),
+                device_key_id,
+                device_signature,
+            );
 
             Ok(())
         } else {

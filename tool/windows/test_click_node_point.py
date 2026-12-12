@@ -108,8 +108,9 @@ def _sites():
     out.append(("click_in_window", [pane(), other],
                 lambda sc: sc.click_in_window(
                     "w", lambda ns: (ns[1]["box"], None)), other))
-    out.append(("uia_point_in_window (peer bubble)", [pane(), msg],
-                lambda sc: S.Scenario.peer_point_uia(sc, "hello from B"), msg))
+    tl = node("chat.message-list", (500, 100, 1000, 600))
+    out.append(("uia_point_in_window (peer bubble)", [pane(), tl, msg],
+                lambda sc: S.Scenario.bubble_point_uia(sc, "hello from B"), msg))
     out.append(("stand_media._centre", [pane(), other],
                 lambda sc: M._centre(other), other))
     out.append(("stand_media.node_centre", [pane(), btn],
@@ -121,8 +122,8 @@ def test_every_click_site_clicks_inside_its_node(monkeypatch):
     seen = []
     for site, nodes, drive, chosen in _sites():
         sc = FakeSc([nodes])
-        sc.peer_point_uia = lambda text, step="peer bubble", _s=sc: \
-            S.Scenario.peer_point_uia(_s, text, step)
+        sc.bubble_point_uia = lambda text, step="peer bubble", _s=sc: \
+            S.Scenario.bubble_point_uia(_s, text, step)
         if site == "stand_media.node_centre":
             monkeypatch.setattr(
                 U, "unique_node_by_id", lambda ns, sid, _c=chosen: (_c, None))

@@ -30,6 +30,6 @@ ANNOTATED: 0 tests now carry `covers: REQ-E2EE-002`
 
 Correction (acceptance review): the clause statuses above were downgraded because their cited evidence was production source lines, not a test. Reading the implementation is how a requirement gets its audit verdict; it is not test coverage, and recording it as `TEST` reproduces inside these reports exactly the conflation the reconciliation exists to remove.
 
-Note on vocabulary: C1/C2 are genuinely exercised by tool/e2e_server_check.dart, which is a real automated check that simply is not part of `flutter test`. The status set in reconcile-prompt.md has no bucket for that, so they read as NONE here — which understates them. That is a gap in the prompt, not in this work.
+Note on vocabulary: C1/C2 are genuinely exercised by tool/e2e_server_check.dart, which is a real automated check that simply is not part of `flutter test`. The status set in the reconcile prompt has no bucket for that, so they read as NONE here — which understates them. That is a gap in the prompt, not in this work.
 
 SUMMARY: REQ-E2EE-002 clauses=3 test=0 test-weak=0 e2e-tool=2 device-done=0 device-todo=1 none=0 unknown=0 annotated=0 fixed=0 added=0 deleted=0 dupes=0 escalations=0

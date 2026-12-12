@@ -54,7 +54,7 @@
        core ask but were honestly disclosed as untested — kept separate
        rather than silently dropped. Hand-added since the original
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md.
+       longer exists in this repo.
        Core part covered by native/barechat_core/src/tests_multi_account_two_servers.rs
        (real FFI, local mock homeservers): two servers independent; three accounts
        on three servers each get only their own messages and token; one server's
@@ -132,7 +132,7 @@
        pass should investigate them specifically rather than assume this
        split settles their status. Hand-added since the original
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md. -->
+       longer exists in this repo. -->
   <platform_sso_and_login_edge_cases_req ID="REQ-AUTH-031" ISSUES="3" OPEN="3">
     <actor>A user</actor>
     <action>complete SAML-based SSO login on Android, use autofill in the remove-device popup, log in via Chrome, or log in on iOS under conditions that previously crashed</action>

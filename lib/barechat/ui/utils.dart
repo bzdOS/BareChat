@@ -1539,6 +1539,7 @@ Future<void> showRevealableSecretDialog(
   required String secret,
   required String warning,
   String copiedMessage = 'Copied to clipboard',
+  String closeId = DialogIds.close,
 }) async {
   await showDialog<void>(
     context: context,
@@ -1566,9 +1567,12 @@ Future<void> showRevealableSecretDialog(
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(L10n.of(ctx).close),
+            Semantics(
+              identifier: closeId,
+              child: TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(L10n.of(ctx).close),
+              ),
             ),
             TextButton(
               onPressed: () => setDialogState(() => revealed = !revealed),

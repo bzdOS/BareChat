@@ -1013,3 +1013,29 @@ def test_session_report_phase_line_survives_a_failed_start(monkeypatch, capsys):
         _drive(monkeypatch, fake, blob=b"x")
     err = capsys.readouterr().err
     assert "phases: write=0 start=0 wait=- polls=0 scrub=0" in err.splitlines()
+
+
+def _key_scans(tmp_path, calls):
+    # real PowerShell compiles the real C#; user32 is replaced through the ScanOf seam (scan = vk + 1000), then
+    # the one injector Key(vk, scan, flags) is called by reflection and its wScan read back
+    s = I.build_script("key", keys=[(0x11, False), (0x41, False)])
+    probe = ("  [Inp]::ScanOf = [Func[uint32,uint32]]{ param($v) [uint32]($v + 1000) }\n"
+             "  $m = [Inp].GetMethod('Key', [Reflection.BindingFlags]'NonPublic,Static')\n")
+    for vk, scan, flags in calls:
+        probe += (f"  $k = $m.Invoke($null, @([uint16]{vk}, [uint16]{scan}, [uint32]{flags}))\n"
+                  "  Rep ('SCAN=' + $k.u.ki.wScan)\n")
+    s = s.replace("  $sent = [Inp]::Press($vks, $ext)", probe)
+    s = s.replace("[void][Inp]::SetProcessDPIAware()", "")   # user32 is not on this host
+    rep = _run_pwsh_report(s, tmp_path)
+    assert "ADDTYPE" not in rep and "EXCEPTION" not in rep, rep
+    return [int(ln[5:]) for ln in rep.splitlines() if ln.startswith("SCAN=")]
+
+
+def test_virtual_key_carries_the_scan_code_of_its_vk(tmp_path):
+    # Ctrl and A by virtual key, extended Delete, a key-up: scan comes from the vk code, never 0
+    assert _key_scans(tmp_path, [(0x11, 0, 0), (0x41, 0, 0), (0x2E, 0, 1), (0x41, 0, 2)]) == [1017, 1065, 1046, 1065]
+
+
+def test_unicode_character_keys_keep_their_own_scan(tmp_path):
+    # KEYEVENTF_UNICODE (0x04): the character is in wScan, vk is 0; no scan lookup
+    assert _key_scans(tmp_path, [(0, 0x44F, 4), (0, 0x44F, 6)]) == [0x44F, 0x44F]

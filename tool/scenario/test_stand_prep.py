@@ -52,14 +52,36 @@ class Prep(unittest.TestCase):
         # devices first, rooms second, each account with the other as peer
         self.assertEqual([c[1:3] for c, _ in seen], [["prune-devices", "u1"], ["prune-rooms", "u1"], ["prune-devices", "u2"], ["prune-rooms", "u2"]])
         self.assertEqual(seen[0][0][4:], ["--older-than-hours", "12", "--logout-self"])
-        self.assertEqual(seen[1][0][4:], ["--older-than-hours", "12", "--peer", "u2", "--logout-self"])
-        self.assertEqual(seen[3][0][4:], ["--older-than-hours", "12", "--peer", "u1", "--logout-self"])
+        self.assertEqual(seen[1][0][4:], ["--older-than-hours", "2", "--peer", "u2", "--logout-self"])
+        self.assertEqual(seen[3][0][4:], ["--older-than-hours", "2", "--peer", "u1", "--logout-self"])
         for cmd, kw in seen:
             want = PW + ("2" if cmd[2] == "u2" else "")   # u1: the LAST line of the file; u2: its own
             self.assertEqual(kw["input"], want + "\n")    # on stdin
             self.assertNotIn(PW, " ".join(cmd))
             self.assertEqual(kw["env"]["BARECHAT_HS"], "http://hs.invalid")
         self.assertNotIn(PW, " ".join(lines))
+
+    def _ages(self, env):
+        seen = {}
+
+        def run(cmd, **kw):
+            seen[cmd[1]] = cmd[cmd.index("--older-than-hours") + 1]
+            return R(0, '{"ok":true,"deleted":0,"listed":0,"joined":0,"invited":0,"left":0,"failed":0}\n')
+        stand_prep.prune_accounts(["u1"], ["a"], env, run)
+        return seen["prune-devices"], seen["prune-rooms"]
+
+    def test_default_ages_devices_24_rooms_2(self):
+        env = {k: v for k, v in self.env.items() if k != "STAND_DEVICE_STALE_HOURS"}
+        self.assertEqual(self._ages(env), ("24", "2"))
+
+    def test_room_and_device_ages_are_independent(self):
+        self.assertEqual(self._ages(dict(self.env, STAND_ROOM_STALE_HOURS="5")), ("12", "5"))
+        self.assertEqual(self._ages(dict(self.env, STAND_DEVICE_STALE_HOURS="7")), ("7", "2"))
+
+    def test_garbage_ages_fall_back_to_defaults(self):
+        for bad in ("", "x", "0", "-3"):
+            env = dict(self.env, STAND_DEVICE_STALE_HOURS=bad, STAND_ROOM_STALE_HOURS=bad)
+            self.assertEqual(self._ages(env), ("24", "2"), bad)
 
     def test_failing_devices_do_not_stop_the_rooms_prune(self):
         def run(cmd, **kw):
@@ -97,6 +119,180 @@ class Prep(unittest.TestCase):
         self.assertIn("peer prune account1: deleted 1 of 2 listed", r.stdout)
         self.assertNotIn("u1", r.stdout)
         self.assertNotIn(PW, r.stdout + r.stderr)
+
+
+class EnsureBackup(Prep):
+    def _run(self, rc=0, out='{"ok":true,"state":"created","key_written":true}\n', err="", leak=False):
+        self.seen, self.keyfiles = [], []
+
+        def run(cmd, **kw):
+            self.seen.append((cmd, kw))
+            if cmd[1] == "ensure-backup":
+                kf = cmd[4]
+                with open(kf, "w") as f:
+                    f.write("EsTn-SECRET-KEY")
+                os.chmod(kf, 0o600)
+                self.keyfiles.append(kf)
+                return R(rc, out.replace("@PW@", kw["input"].strip()), err)
+            return R(0, '{"ok":true,"deleted":0,"listed":1}\n')
+        return stand_prep.ensure_backup_accounts(["u1", "u2"], ["a", "b"], self.env, run)
+
+    def test_ok(self):
+        good, lines = self._run()
+        self.assertTrue(good)
+        self.assertEqual(lines, ["ensure-backup a: ok", "ensure-backup b: ok"])
+        eb = [(c, kw) for c, kw in self.seen if c[1] == "ensure-backup"]
+        self.assertEqual([c[2:4] for c, _ in eb], [["u1", "-"], ["u2", "-"]])
+        for c, kw in eb:
+            self.assertEqual(len(c), 5)
+            self.assertNotIn(PW, " ".join(c))
+            self.assertEqual(kw["input"], (PW if c[2] == "u1" else PW + "2") + "\n")
+        for kf in self.keyfiles:
+            self.assertFalse(os.path.exists(kf))
+            self.assertFalse(os.path.exists(os.path.dirname(kf)))
+        self.assertNotIn("EsTn-SECRET-KEY", "\n".join(lines))
+        # the console's own device is cleaned with the usual prune after each account
+        self.assertEqual([c[1] for c, _ in self.seen], ["ensure-backup", "prune-devices"] * 2)
+        self.assertIn("--logout-self", self.seen[1][0])
+
+    def test_failure(self):
+        good, lines = self._run(rc=1, out='{"ok":false,"state":"error","error":"boom @PW@"}\n', err="x")
+        self.assertFalse(good)
+        self.assertEqual(lines[0], "ensure-backup a: failed rc=1 boom <pw>")
+        for kf in self.keyfiles:
+            self.assertFalse(os.path.exists(os.path.dirname(kf)))
+        self.assertNotIn(PW, "\n".join(lines))
+        self.assertNotIn("EsTn-SECRET-KEY", "\n".join(lines))
+
+    def test_cli_exit_code(self):
+        saved = dict(os.environ)
+        os.environ.update(self.env)
+        os.environ["BC_CONSOLE_BIN"] = self.bin  # stub prints ok:true without a state
+        try:
+            self.assertEqual(stand_prep.main(["stand_prep.py", "ensure-backup", "u1"]), 0)
+            with open(self.bin, "w") as f:
+                f.write("#!/bin/sh\ncat >/dev/null\necho '{\"ok\":false,\"error\":\"no\"}'; exit 3\n")
+            self.assertEqual(stand_prep.main(["stand_prep.py", "ensure-backup", "u1"]), 1)
+        finally:
+            os.environ.clear(); os.environ.update(saved)
+
+
+class ServerCheck(unittest.TestCase):
+    """SKIP register_accounts class: server state, not the local file, decides SKIP vs register."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.acc = os.path.join(self.tmp.name, "accounts.env")
+        with open(self.acc, "w") as f:
+            f.write("u1=%s\nu2=%s2\n" % (PW, PW))  # u1=PW, u2=PW+"2", last line per user
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _accounts(self):
+        accounts, err = stand_prep.read_accounts(self.acc)
+        self.assertEqual(err, "")
+        return accounts
+
+    def test_present_login_ok_skips_register(self):
+        calls = []
+
+        def transport(base, path, payload):
+            calls.append((path, payload))
+            self.assertEqual(path, stand_prep.LOGIN_PATH)
+            return 200, {"access_token": "tok"}
+
+        res = stand_prep.ensure_accounts("http://hs", self._accounts(), transport)
+        self.assertEqual(res["statuses"], {"u1": "present", "u2": "present"})
+        self.assertEqual(res["registered"], [])
+        self.assertTrue(res["all_present"])
+        self.assertTrue(res["skip_registration"])
+        self.assertEqual([p for p, _ in calls], [stand_prep.LOGIN_PATH, stand_prep.LOGIN_PATH])
+        self.assertNotIn(PW, str(res))
+
+    def test_present_invalid_password_403_is_existing_user(self):
+        def transport(base, path, payload):
+            return 403, {"errcode": "M_FORBIDDEN", "error": "Invalid password"}
+
+        res = stand_prep.ensure_accounts("http://hs", self._accounts(), transport)
+        self.assertEqual(set(res["present"]), {"u1", "u2"})
+        self.assertEqual(res["registered"], [])
+        self.assertEqual(res["errors"], [])
+        self.assertTrue(res["skip_registration"])
+
+    def test_absent_unknown_user_registers_with_dummy_auth(self):
+        calls = []
+
+        def transport(base, path, payload):
+            calls.append((path, payload))
+            if path == stand_prep.LOGIN_PATH:
+                return 403, {"errcode": "M_FORBIDDEN", "error": "Unknown user"}
+            self.assertEqual(path, stand_prep.REGISTER_PATH)
+            self.assertEqual(payload["auth"], {"type": "m.login.dummy"})
+            self.assertIn("username", payload)
+            self.assertIn("password", payload)
+            return 200, {"user_id": payload["username"], "access_token": "reg-tok"}
+
+        res = stand_prep.ensure_accounts("http://hs", self._accounts(), transport)
+        self.assertEqual(sorted(res["registered"]), ["u1", "u2"])
+        self.assertEqual(res["statuses"], {"u1": "registered", "u2": "registered"})
+        self.assertTrue(res["all_present"])
+        self.assertFalse(res["skip_registration"])  # it registered: the old 'nothing registered' SKIP was wrong
+        paths = [p for p, _ in calls]
+        self.assertEqual(paths.count(stand_prep.LOGIN_PATH), 2)
+        self.assertEqual(paths.count(stand_prep.REGISTER_PATH), 2)
+        bodies = [b for p, b in calls if p == stand_prep.REGISTER_PATH]
+        self.assertEqual({b["username"] for b in bodies}, {"u1", "u2"})
+        self.assertEqual({b["password"] for b in bodies}, {PW, PW + "2"})
+        self.assertNotIn(PW, str(res))  # passwords travel in the POST body only, never the result
+
+    def test_absent_then_register_in_use_is_present(self):
+        def transport(base, path, payload):
+            if path == stand_prep.LOGIN_PATH:
+                return 403, {"error": "Unknown user"}
+            return 400, {"errcode": "M_USER_IN_USE", "error": "User ID taken"}
+
+        res = stand_prep.ensure_accounts("http://hs", self._accounts(), transport)
+        self.assertEqual(res["statuses"], {"u1": "present", "u2": "present"})
+        self.assertEqual(res["errors"], [])
+        self.assertTrue(res["all_present"])
+
+    def test_probe_error_does_not_register_or_false_skip(self):
+        reg_calls = []
+
+        def transport(base, path, payload):
+            if path == stand_prep.REGISTER_PATH:
+                reg_calls.append(payload)
+            return 503, {}
+
+        res = stand_prep.ensure_accounts("http://hs", self._accounts(), transport)
+        self.assertEqual(reg_calls, [])  # outage is not 'absent': never register blindly
+        self.assertFalse(res["all_present"])
+        self.assertFalse(res["skip_registration"])
+        self.assertTrue(res["errors"])
+        self.assertEqual(set(res["statuses"].values()), {"error"})
+
+    def test_invalid_accounts_file_is_prep_error_without_calls(self):
+        calls = []
+
+        def transport(base, path, payload):
+            calls.append(path)
+            return 200, {}
+
+        missing = os.path.join(self.tmp.name, "does-not-exist.env")
+        res = stand_prep.ensure_accounts_file("http://hs", missing, transport)
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["load_error"])
+        self.assertEqual(calls, [])
+        self.assertFalse(res["skip_registration"])
+
+        empty = os.path.join(self.tmp.name, "empty.env")
+        with open(empty, "w") as f:
+            f.write("# only a comment\n\n")
+        res2 = stand_prep.ensure_accounts_file("http://hs", empty, transport)
+        self.assertFalse(res2["ok"])
+        self.assertEqual(calls, [])
+        self.assertIn("accounts", res2["errors"][0])
 
 
 if __name__ == "__main__":

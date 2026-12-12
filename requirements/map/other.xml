@@ -32,8 +32,7 @@
        member-state update to every joined room, or rely on homeserver-side
        propagation, is a real product/architecture question. Hand-added
        since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <propagate_avatar_change_to_joined_rooms_req ID="REQ-MISC-022" ISSUES="1" OPEN="1">
     <actor>User who changes their global profile avatar</actor>
     <action>Updates their account-level avatar while already a member of one or more rooms</action>
@@ -60,8 +59,7 @@
        structurally different from the other 3 concrete, fixed clauses
        above — nothing concrete to reproduce or fix against, not a decided
        won't-fix. Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <fix_green_box_rendering_artifacts_req ID="REQ-MISC-020" ISSUES="1" OPEN="1">
     <actor>User</actor>
     <action>Use the app under normal conditions</action>
@@ -109,8 +107,7 @@
        archive, structurally different from the 42 concrete issues the rest
        of this ID's broad error-handling pattern genuinely addresses.
        Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <improve_connection_error_ux_req ID="REQ-MISC-023" ISSUES="1" OPEN="1">
     <actor>User experiencing a connection error</actor>
     <action>Encounter a connection-related error the app doesn't yet handle well</action>
@@ -205,8 +202,7 @@
        recreated controller) — genuinely unclear, not a decided won't-fix,
        structurally different from #1867's concrete, fixed, reproducible
        clause above. Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <chatbox_selection_behavior_on_keyboard_toggle_req ID="REQ-MISC-021" ISSUES="1" OPEN="1">
     <actor>User typing messages in chat</actor>
     <action>Types a message while the on-screen keyboard shows or hides</action>
@@ -226,7 +222,7 @@
        LIST reading from the local store while offline (confirmed still correct, room list AND
        its last-message preview both restore); this covers a distinct gap found in the same
        session: the per-room TIMELINE does not. Hand-added since the original map-generation
-       pipeline no longer exists in this repo — see HANDOFF.md. -->
+       pipeline no longer exists in this repo. -->
   <read_cached_room_history_offline_req ID="REQ-MISC-026" ISSUES="0" OPEN="1">
     <actor>A user with no network connectivity (or a killed-and-relaunched process with no network)</actor>
     <action>Opens a room they have previously synced and already has locally cached messages for</action>
@@ -249,7 +245,7 @@
        two-account run against the real mrgd homeserver, which this pass has
        no access to run. Splitting rather than leaving one partial verdict
        behind both. Hand-added since the original map-generation pipeline no
-       longer exists in this repo — see HANDOFF.md. -->
+       longer exists in this repo. -->
   <delete_own_story_end_to_end_on_real_homeserver_req ID="REQ-MISC-032" ISSUES="0" OPEN="0">
     <actor>A user who has posted a story, and a second, independent account with access to it</actor>
     <action>The first account deletes the story through the (now-wired) client delete action</action>
@@ -279,7 +275,7 @@
        problem, not attempted this pass). Splitting rather than leaving one
        partial verdict behind both, per this project's "no partial as a
        resting state" rule. Hand-added since the original map-generation
-       pipeline no longer exists in this repo — see HANDOFF.md.
+       pipeline no longer exists in this repo.
 
        RE-SCOPED (2026-09-09, same day): this entry's own <verify> originally
        asked to "spot-check several entries" of the FULL, generated 328-entry
@@ -311,7 +307,7 @@
        40x the size of the sample just proven), explicitly out of scope for
        one pass per this task's own instruction, not a defect in the
        mechanism itself. Hand-added since the original map-generation
-       pipeline no longer exists in this repo — see HANDOFF.md. -->
+       pipeline no longer exists in this repo. -->
   <whats_new_backfill_user_facing_copy_req ID="REQ-MISC-033" ISSUES="0" OPEN="0">
     <actor>Any user who opens the What's New sheet after a real version upgrade</actor>
     <action>Reads a feature entry's description text, for one of the ~320 (of 328) requirements that do not yet carry a &lt;user_summary&gt;</action>

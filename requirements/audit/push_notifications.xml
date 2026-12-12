@@ -407,7 +407,7 @@
 
       This session (device-verification pass, real `***REMOVED***`, Android 16/API 36, real Synapse):
       closed exactly that gap. Built a real debug APK (native `libbarechat_core.so` cross-compiled for
-      `x86_64-linux-android` via the NDK 27 recipe in HANDOFF.md, `--split-per-abi` for device storage
+      `x86_64-linux-android` via the NDK 27 recipe (`CC_x86_64_linux_android`/`AR_x86_64_linux_android` env vars, `cargo build --release --target x86_64-linux-android`), `--split-per-abi` for device storage
       constraints) and installed it. Registered three throwaway accounts directly against this
       project's own Synapse (`pv8_active`, `pv8_bg`, `pv8_sender`) via the admin register API. Signed
       into the app as `pv8_active` (primary), then added `pv8_bg` as a second account via the app's own

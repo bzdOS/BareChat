@@ -53,8 +53,7 @@
        backgrounds are a functionally distinct, much harder problem (real
        subject segmentation, not a flood fill) with a different, still-open
        solution path. This repo's own map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists — see
-       HANDOFF.md.
+       (scratchpad/map/{merge,promote}.py) no longer exists.
 
        Narrowed to Android-only (2026-09-10): a real ML subject-segmentation
        plugin (image_background_remover + flutter_onnxruntime) is now wired

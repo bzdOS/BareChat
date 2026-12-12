@@ -87,7 +87,7 @@
        proven for real, including a genuine Ogg/Opus container verified
        byte-for-byte via ffprobe/file on Android). This repo's own
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no longer
-       exists — see HANDOFF.md. -->
+       exists. -->
   <voice_message_codec_cross_client_quality_req ID="REQ-CHAT-061" ISSUES="3" OPEN="3">
     <actor>A user sending a voice message, and the recipient playing it on another real Matrix client or platform</actor>
     <action>Records and sends a voice message; the recipient (on Element, another platform, or over Bluetooth) plays it back</action>
@@ -200,7 +200,7 @@
        demuxer at all, confirmed via closed audioplayers issues #1733/#1020
        with a maintainer reply of "Complain at Apple". This repo's own
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no longer
-       exists — see HANDOFF.md. -->
+       exists. -->
   <play_bridged_voice_messages_on_ios_req ID="REQ-CHAT-062" ISSUES="2" OPEN="2">
     <actor>User on iOS</actor>
     <action>Tap a bridged (e.g. WhatsApp) or Element-sent Ogg/Opus voice message attachment in the timeline to play audio</action>
@@ -245,8 +245,7 @@
        "implemented" verdict is unit-test-only (fake backend, optimistic local echo) and
        never actually proved "turn network back on and confirm it sends" or restart
        survival against a real server; live verification found both broken. Hand-added
-       since the original map-generation pipeline no longer exists in this repo — see
-       HANDOFF.md. -->
+       since the original map-generation pipeline no longer exists in this repo. -->
   <resend_queued_offline_messages_on_reconnect_req ID="REQ-CHAT-064" ISSUES="0" OPEN="1">
     <actor>User who sent one or more messages while offline</actor>
     <action>Regains network connectivity while the app keeps running, or restarts the app after connectivity returns</action>
@@ -467,8 +466,7 @@
        be confidently attributed to just this one clause vs. the other six
        verify scenarios, so no issue number is carried over here. Hand-added
        since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo. -->
   <back_gesture_keyboard_precedence_req ID="REQ-CHAT-063" ISSUES="0" OPEN="0">
     <actor>A user in a chat with the on-screen keyboard visible</actor>
     <action>Uses the Android system back gesture while composing a message</action>

@@ -188,14 +188,14 @@ mod base_alice {
 
         let room = client.get_room(&room_id).expect("alice has room locally");
 
-        let devices_before = client.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count());
+        let devices_before = crate::e2ee_guard::read_user_devices(&client, &bob_id).await.map(|d| d.devices().count());
         eprintln!("[alice] devices known for bob BEFORE calling the fix: {devices_before:?}");
 
         // THE FIX under acceptance test: the real function, from the real
         // crate, not a reimplementation.
         ensure_recipient_devices_fresh(&st, &room).await;
 
-        let devices_after = client.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count());
+        let devices_after = crate::e2ee_guard::read_user_devices(&client, &bob_id).await.map(|d| d.devices().count());
         eprintln!("[alice] devices known for bob AFTER calling the fix: {devices_after:?}");
 
         let send_result = room
@@ -751,7 +751,7 @@ mod call_alice {
 
         let room = client.get_room(&room_id).expect("alice has room locally");
 
-        let devices_before = client.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count());
+        let devices_before = crate::e2ee_guard::read_user_devices(&client, &bob_id).await.map(|d| d.devices().count());
         eprintln!("[callalice] devices known for bob BEFORE calling the fix: {devices_before:?}");
 
         // THE FIX under test -- the exact call barechat_send_call_event makes.
@@ -763,7 +763,7 @@ mod call_alice {
             eprintln!("[callalice] RACEFIX_SKIP_FIX set -- deliberately NOT calling the fix (negative control)");
         }
 
-        let devices_after = client.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count());
+        let devices_after = crate::e2ee_guard::read_user_devices(&client, &bob_id).await.map(|d| d.devices().count());
         eprintln!("[callalice] devices known for bob AFTER calling the fix: {devices_after:?}");
 
         let content = serde_json::json!({
@@ -1291,7 +1291,7 @@ mod sas_alice {
         // Find bob's device via a real /keys/query round trip.
         let mut bob_device_id = None;
         for _ in 0..10 {
-            if let Ok(devices) = client.encryption().get_user_devices(&bob_id).await {
+            if let Ok(devices) = crate::e2ee_guard::read_user_devices(&client, &bob_id).await {
                 if let Some(d) = devices.devices().next() {
                     bob_device_id = Some(d.device_id().to_owned());
                     break;
@@ -1611,7 +1611,7 @@ mod sas_bob {
         // Discover alice's device id and check she shows as verified too, from
         // bob's own independent get_devices call (the reciprocal half of the
         // ceremony -- SAS verification is mutual).
-        let alice_devices = client.encryption().get_user_devices(&alice_id).await.expect("get_user_devices(alice)");
+        let alice_devices = crate::e2ee_guard::read_user_devices(&client, &alice_id).await.expect("get_user_devices(alice)");
         let alice_verified = alice_devices.devices().any(|d| d.is_verified());
         eprintln!("[sasbob] === VERDICT ===");
         eprintln!("[sasbob] alice's device shows verified from bob's own get_devices: {alice_verified}");
@@ -1708,7 +1708,7 @@ mod selfdestruct_alice {
 
         let room = client.get_room(&room_id).expect("alice has room locally");
 
-        let devices_before = client.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count());
+        let devices_before = crate::e2ee_guard::read_user_devices(&client, &bob_id).await.map(|d| d.devices().count());
         eprintln!("[sdalice] devices known for bob BEFORE calling the fix: {devices_before:?}");
 
         // THE FIX under test -- same real function REQ-E2EE-016 shipped, called
@@ -1722,7 +1722,7 @@ mod selfdestruct_alice {
             eprintln!("[sdalice] RACEFIX_SKIP_FIX set -- deliberately NOT calling the fix (negative control)");
         }
 
-        let devices_after = client.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count());
+        let devices_after = crate::e2ee_guard::read_user_devices(&client, &bob_id).await.map(|d| d.devices().count());
         eprintln!("[sdalice] devices known for bob AFTER calling the fix: {devices_after:?}");
 
         let expires_at = SystemTime::now()
@@ -1989,7 +1989,7 @@ mod cost {
         let room = erin.get_room(&room_id).expect("erin has room locally");
 
         async fn known_device_count(erin: &matrix_sdk::Client, frank_id: &ruma::UserId) -> usize {
-            erin.encryption().get_user_devices(frank_id).await.map(|d| d.devices().count()).unwrap_or(0)
+            crate::e2ee_guard::read_user_devices(&erin, frank_id).await.map(|d| d.devices().count()).unwrap_or(0)
         }
 
         eprintln!("[cost] devices known for frank before SEND1: {}", known_device_count(&erin, &frank_id).await);
@@ -2301,7 +2301,7 @@ mod ticket_160 {
         eprintln!("[B] cross-signing status: {:?}", b_status.as_ref().map(|s| format!("master={} self={} user={}", s.has_master, s.has_self_signing, s.has_user_signing)));
 
         // Check if A can see B's devices
-        let b_devices = a_client.encryption().get_user_devices(&ruma::UserId::parse(&format!("@{a_user}:localhost")).unwrap()).await;
+        let b_devices = crate::e2ee_guard::read_user_devices(&a_client, &ruma::UserId::parse(&format!("@{a_user}:localhost")).unwrap()).await;
         match &b_devices {
             Ok(devs) => {
                 let count = devs.devices().count();

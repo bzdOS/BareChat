@@ -2375,7 +2375,7 @@
       the "no phone hardware... even an emulator" question the prior gap raised. Built a real
       release APK from this merged worktree (`flutter build apk --release --target-platform
       android-x64`, with a freshly cross-compiled `native/barechat_core` `.so` for
-      `x86_64-linux-android` — see HANDOFF.md for the NDK recipe), installed it, logged into a
+      `x86_64-linux-android` — NDK recipe: `CC_x86_64_linux_android`/`AR_x86_64_linux_android` env vars plus `cargo build --release --target x86_64-linux-android`), installed it, logged into a
       real throwaway account (`proxtest_a`) on this project's own reachable local Synapse
       (`http://REDACTED122.1:8008`, reached from the VM via the host's libvirt bridge address),
       and placed a real outgoing voice call in a real shared room. `_syncProximityWakeLock()`
@@ -2676,7 +2676,7 @@
       (`native/barechat_core`) was never cross-compiled for Android in this fresh worktree — the
       APK installed and ran but `RustSdkBackend.init` threw `Unsupported operation:
       libbarechat_core.so not available` (confirmed via `adb logcat`) and the app hung on its own
-      splash screen forever; fixed per HANDOFF.md's documented NDK recipe (`CC_x86_64_linux_android`/
+      splash screen forever; fixed per the NDK recipe (`CC_x86_64_linux_android`/
       `AR_x86_64_linux_android` env vars + `cargo build --release --target x86_64-linux-android`,
       copied to `android/app/src/main/jniLibs/x86_64/libbarechat_core.so`, a gitignored build
       artifact this fresh worktree also lacked its `Cargo.lock` for — copied from the main

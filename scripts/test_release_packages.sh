@@ -62,6 +62,17 @@ cat > "$FB/apksigner" <<FEOF
 #!/bin/bash
 echo "apksigner \$*" >> "$LOG"; env >> "$LOG"
 if [ "\$1" = sign ]; then
+  # like the real apksigner: every file:<path> is read as the NEXT line of one stream per path
+  # (a one-line file serves the first option, the second hits EOF)
+  declare -A used
+  prev=""
+  for a in "\$@"; do
+    case "\$prev" in --ks-pass|--key-pass)
+      f="\${a#file:}"; used[\$f]=\$(( \${used[\$f]:-0} + 1 ))
+      [ "\$(grep -c "" "\$f")" -ge "\${used[\$f]}" ] || { echo "Failed to read \$prev: end of file" >&2; exit 3; } ;;
+    esac
+    prev="\$a"
+  done
   out=""; prev=""; for a in "\$@"; do [ "\$prev" = --out ] && out="\$a"; prev="\$a"; done
   cp "\${@: -1}" "\$out"; echo SIGNED >> "\$out"
 else
@@ -86,15 +97,17 @@ mkdir -p "\$out"; for a in "\$@"; do case "\$a" in *.apk) cp "\$a" "\$out/\$(bas
 ( cd "\$out" && sha256sum -- *.apk > SHA256SUMS )
 FEOF
 chmod +x "$RA_FAKE"
+PATS="$WORK/patterns.txt"; echo 'NEVER-PRESENT-PATTERN' > "$PATS"
 KEYDIR="$WORK/key"; mkdir -p "$KEYDIR"; echo fakejks > "$KEYDIR/release.jks"; printf '%s' "$PW" > "$KEYDIR/keypass"
 
 run() { # name expected(0|1) pattern-in-output -- args... ; env via exported vars
   local name="$1" want="$2" pat="$3"; shift 3
-  local rc=0
+  local rc=0 PATARGS=(--patterns "$PATS")
+  [ -z "${NOPAT:-}" ] || PATARGS=()
   env PATH="$FB:$PATH" BARECHAT_REPO="$G" BARECHAT_AUTOBUILD_STATE="$ST" RELEASE_ASSETS_SH="$RA_FAKE" \
       BARECHAT_OBJDUMP="$FB/objdump" \
       BARECHAT_ANDROID_KEYSTORE="${KS-$KEYDIR/release.jks}" BARECHAT_ANDROID_KEYPASS_FILE="${KPF-$KEYDIR/keypass}" \
-      bash "$RP" "$@" > "$WORK/$name.log" 2>&1 || rc=$?
+      bash "$RP" "$@" "${PATARGS[@]}" > "$WORK/$name.log" 2>&1 || rc=$?
   if [ "$want" = 0 ] && [ "$rc" -ne 0 ]; then fail "$name: expected success, rc=$rc: $(tail -3 "$WORK/$name.log")"; return; fi
   if [ "$want" = 1 ] && [ "$rc" -eq 0 ]; then fail "$name: expected failure, got success"; return; fi
   if [ -n "$pat" ] && ! grep -q -- "$pat" "$WORK/$name.log"; then fail "$name: output lacks '$pat': $(tail -3 "$WORK/$name.log")"; return; fi
@@ -109,7 +122,9 @@ run good 0 "release_packages: OK" --version 0.6.0 --sha "$S_OK" --out "$OUT1"
 grep -c 'apk' "$OUT1/SHA256SUMS" | grep -q '^3$' || fail "good: expected 3 apks in SHA256SUMS"
 grep -q '^zipalign -f -p 4 ' "$LOG" || fail "good: zipalign not called"
 grep -q 'apksigner verify --print-certs' "$LOG" || fail "good: verify --print-certs not called"
-grep -q 'file:'"$KEYDIR/keypass" "$LOG" || fail "good: password not passed as file:<path>"
+grep -q -- '--ks-pass file:' "$LOG" && grep -q -- '--key-pass file:' "$LOG" || fail "good: password not passed as file:<path>"
+grep -q -- 'release_assets .*--patterns '"$PATS" "$LOG" || fail "good: --patterns not passed to release_assets"
+ls "$OUT1"/.rp.* >/dev/null 2>&1 && fail "good: password copies left behind in the work dir"
 if grep -q -- "$PW" "$LOG"; then fail "the key password appears in an argv or an environment recorded by the fakes"; else echo "ok: password absent from argv and environment"; fi
 # the run with mac and ios inputs passes them on
 echo m > "$WORK/m.zip"; echo i > "$WORK/i.ipa"; : > "$LOG"
@@ -117,6 +132,8 @@ run extras 0 "" --version 0.6.0 --sha "$S_OK" --out "$WORK/out2" --macos-zip "$W
 grep -q 'release_assets .*--macos-zip .*m.zip .*--ios-ipa .*i.ipa' "$LOG" || fail "extras: mac/ios not passed to release_assets"
 run no_mac_file 1 "macOS zip missing" --version 0.6.0 --sha "$S_OK" --out "$WORK/o3" --macos-zip "$WORK/none.zip"
 
+NOPAT=1 run no_patterns 1 "--patterns is required" --version 0.6.0 --sha "$S_OK" --out "$WORK/o3b"
+[ ! -e "$WORK/o3b/SHA256SUMS" ] || fail "no_patterns: assets were produced without a filter"
 run sha_off_master 1 "not an ancestor of master" --version 0.6.0 --sha "$S_SIDE" --out "$WORK/o4"
 run wrong_version 1 "not 0.6.0" --version 0.6.0 --sha "$S_V7" --out "$WORK/o5"
 run unknown_sha 1 "not a commit" --version 0.6.0 --sha deadbeefdeadbeefdeadbeef --out "$WORK/o6"

@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
@@ -44,6 +45,10 @@ enum AgentErrorKind {
   network,
   http,
   emptyReply,
+
+  /// The provider stopped the reply at the limit ([AgentClient.maxTokens])
+  /// before the model wrote any text: the thinking took all of it.
+  outOfTokens,
   toolLoopCap,
 
   /// HTTP 403 from OpenCode Go: the key has no active Go subscription.
@@ -210,7 +215,12 @@ class AgentClient {
   String? _model;
   String? customBase;
   AgentEffort effort;
-  final int maxTokens;
+
+  /// The limit of one reply, in tokens. It counts the model's thinking too, so
+  /// a reasoning model can use all of it before it writes a word: then the
+  /// provider says `length` and [AgentErrorKind.outOfTokens] is thrown. The user
+  /// sets it in the agent settings; [defaultMaxTokens] until then.
+  int maxTokens;
 
   /// App version for the OpenCode Go `User-Agent` (`BareChat/<version>`).
   /// Set by the chat view from the package info; 'unknown' until then.
@@ -226,7 +236,7 @@ class AgentClient {
     String? model,
     this.customBase,
     this.effort = AgentEffort.auto,
-    this.maxTokens = 1024,
+    this.maxTokens = defaultMaxTokens,
     this.appVersion = 'unknown',
     this.sessionId,
     this.headersTimeout = defaultHeadersTimeout,
@@ -271,6 +281,16 @@ class AgentClient {
 
   static const maxToolRounds = 8;
 
+  /// What the limit is until the user sets it. 1024 was too little: a thinking
+  /// model spent it all on reasoning after a long tool result and answered
+  /// nothing.
+  static const defaultMaxTokens = 8192;
+
+  /// What the settings accept: below the lower a reply is not worth asking for,
+  /// above the upper a provider refuses the request.
+  static const minMaxTokens = 256;
+  static const maxMaxTokens = 65536;
+
   Future<String> send(String apiKey, List<AgentMessage> history) => run(
     apiKey,
     history,
@@ -289,27 +309,64 @@ class AgentClient {
     void Function(String toolName, String result)? onToolResult,
     void Function(AgentUsage usage)? onUsage,
     int maxRounds = maxToolRounds,
-  }) {
-    if (provider.wire == AgentWire.openaiChat) {
-      return _runOpenai(
-        apiKey,
-        history,
-        tools: tools,
-        confirm: confirm,
-        onToolResult: onToolResult,
-        onUsage: onUsage,
-        maxRounds: maxRounds,
+  }) async {
+    final sw = Stopwatch()..start();
+    final sid = sessionId;
+    AgentLog.event('client', 'run_start', {
+      'provider': provider.id,
+      'wire': provider.wire.name,
+      'model': model,
+      'effort': effort.name,
+      'max_tokens': maxTokens,
+      'history': history.where((m) => !m.isError && m.role != 'tool').length,
+      'tools': tools?.length ?? 0,
+      'session': sid == null || sid.length < 8 ? sid : sid.substring(0, 8),
+    });
+    try {
+      final text = provider.wire == AgentWire.openaiChat
+          ? await _runOpenai(
+              apiKey,
+              history,
+              tools: tools,
+              confirm: confirm,
+              onToolResult: onToolResult,
+              onUsage: onUsage,
+              maxRounds: maxRounds,
+            )
+          : await _runAnthropic(
+              apiKey,
+              history,
+              tools: tools,
+              confirm: confirm,
+              onToolResult: onToolResult,
+              onUsage: onUsage,
+              maxRounds: maxRounds,
+            );
+      AgentLog.event('client', 'run_end', {
+        'ms': sw.elapsedMilliseconds,
+        'text_chars': text.length,
+      });
+      return text;
+    } on AgentException catch (e) {
+      AgentLog.error(
+        'client',
+        'run_failed',
+        fields: {
+          'kind': e.kind.name,
+          'status': e.status,
+          'ms': sw.elapsedMilliseconds,
+        },
       );
+      rethrow;
+    } catch (e) {
+      AgentLog.error(
+        'client',
+        'run_crashed',
+        cause: e,
+        fields: {'ms': sw.elapsedMilliseconds},
+      );
+      rethrow;
     }
-    return _runAnthropic(
-      apiKey,
-      history,
-      tools: tools,
-      confirm: confirm,
-      onToolResult: onToolResult,
-      onUsage: onUsage,
-      maxRounds: maxRounds,
-    );
   }
 
   /// Runs one tool call; returns (result, isError). Shared by both wires.
@@ -319,11 +376,32 @@ class AgentClient {
     Map<String, dynamic> args,
     Future<bool> Function(ToolConfirmation)? confirm,
   ) async {
+    final sw = Stopwatch()..start();
+    final argKeys = args.keys.toList()..sort();
     try {
-      return (await _execute(tools, name, args, confirm), false);
+      final r = await _execute(tools, name, args, confirm);
+      AgentLog.event('tool', 'ran', {
+        'name': name,
+        'args': argKeys,
+        'ms': sw.elapsedMilliseconds,
+        'result_chars': r.length,
+      });
+      return (r, false);
     } on ToolError catch (e) {
+      AgentLog.warn('tool', 'refused', {
+        'name': name,
+        'args': argKeys,
+        'ms': sw.elapsedMilliseconds,
+        'reason': e.message,
+      });
       return (e.message, true);
-    } catch (_) {
+    } catch (e) {
+      AgentLog.error(
+        'tool',
+        'crashed',
+        cause: e,
+        fields: {'name': name, 'args': argKeys, 'ms': sw.elapsedMilliseconds},
+      );
       return ('tool failed', true);
     }
   }
@@ -351,7 +429,15 @@ class AgentClient {
         for (final b in content)
           if (b['type'] == 'tool_use') b,
       ];
-      if (uses.isEmpty || !useTools) return _text(content);
+      AgentLog.event('client', 'reply', {
+        'round': round,
+        'stop_reason': body['stop_reason'],
+        'blocks': [for (final b in content) b['type']],
+        'text_chars': _textOf(content).length,
+        'tool_uses': uses.length,
+        'usage': AgentLog.usageFields(body['usage']),
+      });
+      if (uses.isEmpty || !useTools) return _text(content, body['stop_reason']);
       if (round >= maxRounds) {
         throw const AgentException(AgentErrorKind.toolLoopCap);
       }
@@ -399,9 +485,22 @@ class AgentClient {
       final body = await _postOpenai(apiKey, messages, useTools ? tools : null);
       onUsage?.call(AgentUsage.fromOpenai(body['usage']));
       final Map message;
+      final Object? finish;
       try {
-        message = ((body['choices'] as List).first as Map)['message'] as Map;
-      } catch (_) {
+        final choice = (body['choices'] as List).first as Map;
+        message = choice['message'] as Map;
+        finish = choice['finish_reason'];
+      } catch (e) {
+        AgentLog.error(
+          'client',
+          'reply_unreadable',
+          cause: e,
+          fields: {
+            'round': round,
+            'body_keys': body.keys.map((k) => '$k').toList()..sort(),
+            'usage': AgentLog.usageFields(body['usage']),
+          },
+        );
         throw const AgentException(AgentErrorKind.emptyReply);
       }
       final calls = message['tool_calls'] is List
@@ -410,12 +509,29 @@ class AgentClient {
                 if (c is Map) Map<String, dynamic>.from(c),
             ]
           : <Map<String, dynamic>>[];
+      final text = message['content'] is String
+          ? message['content'] as String
+          : '';
+      // Which fields the message has says whether the model thought and kept
+      // it somewhere else (reasoning_content), without logging what it said.
+      final replyFields = <String, Object?>{
+        'round': round,
+        'finish_reason': finish,
+        'message_keys': message.keys.map((k) => '$k').toList()..sort(),
+        'content_type': message['content'].runtimeType.toString(),
+        'text_chars': text.length,
+        'tool_calls': calls.length,
+        'usage': AgentLog.usageFields(body['usage']),
+      };
+      AgentLog.event('client', 'reply', replyFields);
       if (calls.isEmpty || !useTools) {
-        final text = message['content'] is String
-            ? message['content'] as String
-            : '';
         if (text.trim().isEmpty) {
-          throw const AgentException(AgentErrorKind.emptyReply);
+          AgentLog.warn('client', 'reply_empty', replyFields);
+          throw AgentException(
+            finish == 'length'
+                ? AgentErrorKind.outOfTokens
+                : AgentErrorKind.emptyReply,
+          );
         }
         return text;
       }
@@ -594,12 +710,14 @@ class AgentClient {
     if (tool.outward) {
       final c = tool.confirmation(args);
       final ok = confirm != null && await confirm(c);
+      AgentLog.event('tool', 'confirm_outward', {'name': name, 'allowed': ok});
       if (!ok) return 'declined by user';
     }
     // A tool that reads other people's messages asks the user first, per chat.
     final ask = await tool.consent(args);
     if (ask != null) {
       final ok = confirm != null && await confirm(ask);
+      AgentLog.event('tool', 'confirm_read', {'name': name, 'allowed': ok});
       if (!ok) return ask.declinedText ?? 'declined by user';
       await ask.onApproved?.call();
     }
@@ -646,6 +764,8 @@ class AgentClient {
     AgentProvider? provider,
   }) async {
     final Map<String, dynamic> res;
+    final sw = Stopwatch()..start();
+    final target = '${url.host}${url.path}';
     try {
       res = await _transport.send({
         'method': method,
@@ -656,10 +776,29 @@ class AgentClient {
         'idle_timeout_ms': idleTimeout.inMilliseconds,
         'no_subscription_on_403': provider == AgentProvider.openCodeGo,
       });
-    } catch (_) {
+    } catch (e) {
+      AgentLog.error(
+        'client',
+        'transport_failed',
+        cause: e,
+        fields: {
+          'method': method,
+          'target': target,
+          'ms': sw.elapsedMilliseconds,
+        },
+      );
       throw const AgentException(AgentErrorKind.network);
     }
     final status = res['status'] is num ? (res['status'] as num).toInt() : null;
+    AgentLog.event('client', 'http', {
+      'method': method,
+      'target': target,
+      'status': status,
+      'ok': res['ok'],
+      'error_kind': res['error_kind'],
+      'ms': sw.elapsedMilliseconds,
+      'body_type': res['body'].runtimeType.toString(),
+    });
     switch (res['error_kind']) {
       case null:
         break;
@@ -690,13 +829,19 @@ class AgentClient {
     }
   }
 
-  String _text(List<Map<String, dynamic>> content) {
-    final text = content
-        .where((b) => b['type'] == 'text')
-        .map((b) => b['text']?.toString() ?? '')
-        .join();
+  static String _textOf(List<Map<String, dynamic>> content) => content
+      .where((b) => b['type'] == 'text')
+      .map((b) => b['text']?.toString() ?? '')
+      .join();
+
+  String _text(List<Map<String, dynamic>> content, Object? stopReason) {
+    final text = _textOf(content);
     if (text.trim().isEmpty) {
-      throw const AgentException(AgentErrorKind.emptyReply);
+      throw AgentException(
+        stopReason == 'max_tokens'
+            ? AgentErrorKind.outOfTokens
+            : AgentErrorKind.emptyReply,
+      );
     }
     return text;
   }

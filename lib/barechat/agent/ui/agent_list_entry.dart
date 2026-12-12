@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
@@ -67,7 +68,7 @@ class _AgentListEntryState extends State<AgentListEntry> {
       has = await _store.hasKey(sel.provider ?? AgentProvider.anthropic);
     } catch (e) {
       // No key known: the add-a-key row, which ends the loading state too.
-      debugPrint('AgentListEntry: key not read: ${e.runtimeType}');
+      AgentLog.error('AgentListEntry', 'key_not_read', cause: e);
     }
     // The key answers first so the row leaves its empty loading state at once;
     // the conversations (a file read) follow.
@@ -82,7 +83,7 @@ class _AgentListEntryState extends State<AgentListEntry> {
       chats = await _store.loadConversations();
     } catch (e) {
       // The rows stay as they were; the next change reads again.
-      debugPrint('AgentListEntry: conversations not loaded: ${e.runtimeType}');
+      AgentLog.error('AgentListEntry', 'conversations_not_loaded', cause: e);
     }
     if (mounted && !_same(chats, _chats)) {
       setState(() => _chats = chats);

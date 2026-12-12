@@ -70,12 +70,15 @@ function Sha($s) {
   $h = [Security.Cryptography.SHA256]::Create()
   return ([BitConverter]::ToString($h.ComputeHash([Text.Encoding]::UTF8.GetBytes($s))).Replace('-', '')).ToLower()
 }
-function Reply($id, $text, $rc) {
+function Reply($id, $text, $rc, $wp) {
   $tmp = "$Dir\bcw-$Run-$id.tmp"
-  [IO.File]::WriteAllText($tmp, $text + "`r`nBC-RC " + $rc + "`r`n", (New-Object Text.UTF8Encoding($true)))
+  $mid = ''
+  if ($wp) { $mid = "`r`n" + $wp }
+  [IO.File]::WriteAllText($tmp, $text + $mid + "`r`nBC-RC " + $rc + "`r`n", (New-Object Text.UTF8Encoding($true)))
   Move-Item -LiteralPath $tmp -Destination "$Dir\bcw-$Run-$id.rep" -Force
 }
-function Invoke-Request($id, $body, $limit) {
+function Invoke-Request($id, $body, $limit, $pickupMs, $loopMs) {
+  $t0 = Get-Date
   $rc = 0
   $text = ''
   $ps = [powershell]::Create()
@@ -98,13 +101,20 @@ function Invoke-Request($id, $body, $limit) {
       }
     }
   } finally { $ps.Dispose() }
-  Reply $id $text $rc
+  $runMs = [int]((Get-Date) - $t0).TotalMilliseconds
+  Reply $id $text $rc "BC-WPARTS pickup=$pickupMs loopgap=$loopMs run=$runMs"
 }
 $last = Get-Date
 $n = 0
+$prevIter = $last
+$maxGap = 0
 Beat 'idle'
 try {
   while ($true) {
+    $now = Get-Date
+    $g = [int]($now - $prevIter).TotalMilliseconds
+    if ($g -gt $maxGap) { $maxGap = $g }
+    $prevIter = $now
     if (Test-Path -LiteralPath $stop) { break }
     foreach ($f in @(Get-ChildItem -LiteralPath $Dir -Filter "bcw-$Run-*.req" -ErrorAction SilentlyContinue)) {
       if ($f.Name -notmatch "^bcw-$([regex]::Escape($Run))-(.+)-L(\d+)\.req$") { continue }
@@ -119,11 +129,15 @@ try {
       $sha = $txt.Substring($i + 9).Trim()
       if ($sha.Length -lt 64) { continue }
       $body = $txt.Substring(0, $i)
+      $pickupMs = [int]((Get-Date) - $f.LastWriteTime).TotalMilliseconds
+      $loopMs = [Math]::Max($maxGap, [int]((Get-Date) - $prevIter).TotalMilliseconds)
       Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue
       Beat "busy:$id"
       if ((Sha $body) -ne $sha) { Reply $id 'BC-WORKER request corrupted in transit' 253 }
-      else { Invoke-Request $id $body $limit }
+      else { Invoke-Request $id $body $limit $pickupMs $loopMs }
       $last = Get-Date
+      $prevIter = $last
+      $maxGap = 0
       Beat 'idle'
     }
     if (((Get-Date) - $last).TotalSeconds -gt $IdleSec) { break }
@@ -188,7 +202,14 @@ def parse_reply(text):
     m = re.fullmatch(r"BC-RC (-?\d+)\r?", lines[-1]) if lines else None
     if not m:
         return None
-    return int(m.group(1)), "\n".join(lines[:-1]).rstrip("\r") + ("\n" if len(lines) > 1 else "")
+    body = lines[:-1]
+    for i in range(len(body) - 1, -1, -1):
+        w = re.fullmatch(r"BC-WPARTS pickup=(-?\d+) loopgap=(-?\d+) run=(-?\d+)\r?", body[i])
+        if w:
+            PARTS.update(pickup=int(w.group(1)), loopgap=int(w.group(2)), grun=int(w.group(3)))
+            del body[i]
+            break
+    return int(m.group(1)), "\n".join(body).rstrip("\r") + ("\n" if len(lines) > 1 else "")
 
 
 def _path(run, suffix):
@@ -230,34 +251,101 @@ def _start_worker(run):
 # END_START_WORKER
 
 
+# CONTRACT: pid -> True when the guest has a powershell/pwsh process with that
+#   pid, False when it has none, None when the guest call itself failed
+#   (nothing is proven then). One short guest_ps; never through the worker.
+def _worker_alive(pid):
+    if not str(pid).isdigit():
+        return None
+    script = (f"$p = Get-Process -Id {int(pid)} -ErrorAction SilentlyContinue\n"
+              "if ($p -and $p.ProcessName -match '^(powershell|pwsh)') "
+              "{ 'BC-PROC-ALIVE' } else { 'BC-PROC-GONE' }\nexit 0\n")
+    try:
+        rc, text = G.guest_ps(script, timeout=30)
+    except G.GuestError:
+        return None
+    if rc != 0:
+        return None
+    if "BC-PROC-ALIVE" in text:
+        return True
+    if "BC-PROC-GONE" in text:
+        return False
+    return None
+
+
+# Where the host-side time of the LAST worker_ps went, for the phases line of
+# guest_input.py: mk (guest_mkdirs), wr (request file written), rep (request
+# written -> answer seen, ms), reads (answer looks), checks (heartbeat looks),
+# probes (_worker_alive guest_ps calls), wstart (worker starts).
+PARTS = {}
+_mono = time.monotonic     # bound at import: tests replace the module's `time`
+_LAST_END = None           # _mono() when the previous worker_ps of this process got its answer
+
+
+def _ms(t0):
+    return int((time.time() - t0) * 1000)
+
+
+def _new_parts():
+    PARTS.clear()
+    global _LAST_END
+    PARTS.update(mk=0, wr=0, rep=0, reads=0, checks=0, probes=0, wstart=0,
+                 gap="-" if _LAST_END is None else int((_mono() - _LAST_END) * 1000),
+                 pickup="-", loopgap="-", grun="-")
+    return PARTS
+
+
+# CONTRACT: -> "mk=.. wr=.. rep=.. reads=.. checks=.. probes=.. wstart=.. gap=.. pickup=.. loopgap=.. grun=.." of the last
+#   worker_ps call, "-" when none ran
+def parts_text():
+    if not PARTS:
+        return "-"
+    return " ".join(f"{k}={v}" for k, v in PARTS.items())
+
+
 # START_WORKER_PS
 # purpose: guest_ps for a short script, through the run's worker: (rc, text)
 #   the way guest_ps gives them, `exit N` included.
 # input: script - PowerShell text; timeout - seconds for the whole request
 # output: (exit code, output text)
 # failure: GuestError "guest worker ..." naming what was seen: the worker died
-#   (heartbeat frozen), is idle but does not answer, did not start, the
+#   (heartbeat tick unchanged AND its process gone), is alive but silent
+#   (process present, tick unchanged for S s), is idle but does not answer, did not start, the
 #   request was corrupted in transit, or the request did not finish in time.
 # tags: [io]
 def worker_ps(script, timeout=90, run=None):
     run = run or run_name()
     if not run:
         raise G.GuestError(f"guest worker is off: {RUN_ENV} is not set")
+    global _LAST_END
+    parts = _new_parts()
+    t0 = time.time()
     G.guest_mkdirs(G.guest_tmp())
+    parts["mk"] = _ms(t0)
     rid = uuid.uuid4().hex[:10]
     stem = f"{G.guest_tmp()}\\bcw-{run}-{rid}"
     # the worker's own limit is a little under the host's, so a script that
     # hangs is answered by the worker (rc 124) before the host gives up
     limit = max(int(timeout) - 10, 5)
-    G.guest_write(f"{stem}-L{limit}.req", request_blob(script, limit),
-                  verify=False)
+    t0 = time.time()
+    try:
+        G.guest_write(f"{stem}-L{limit}.req", request_blob(script, limit),
+                      verify=False)
+    finally:
+        parts["wr"] = _ms(t0)
+    t_rep = time.time()
     deadline = time.time() + timeout
     next_check = time.time() + CHECK_EVERY
     seen = None          # the last heartbeat sample, (tick, state)
     strikes = 0
     started = False
     last_err = ""
+    frozen_since = None  # when the current unchanged tick was first seen
+    alive_pid = None     # pid the guest confirmed present while the tick stood
+    probe_failed = False
     while time.time() < deadline:
+        parts["reads"] += 1
+        parts["rep"] = _ms(t_rep)   # request written -> last look at the answer
         try:
             raw = G.guest_read_once(stem + ".rep")
         except G.GuestError as exc:
@@ -268,25 +356,39 @@ def worker_ps(script, timeout=90, run=None):
                 rc, text = got
                 if rc == 253 and text.startswith("BC-WORKER"):
                     raise G.GuestError(text.strip())
+                _LAST_END = _mono()
                 return rc, text
         if time.time() >= next_check:
             next_check = time.time() + CHECK_EVERY
+            parts["checks"] += 1
             hb = _read_hb(run)
             if hb is None or (isinstance(hb, tuple) and hb[3] == "stopped"):
                 if started:
                     raise G.GuestError(f"guest worker {run} started but its "
                                        f"heartbeat is {'missing' if hb is None else 'stopped'}")
+                parts["wstart"] += 1
                 _start_worker(run)   # none this run, or it ended on its idle time-out
                 started = True
                 seen, strikes = None, 0
+                frozen_since, alive_pid = None, None
             elif isinstance(hb, tuple):
                 tick, state = hb[2], hb[3]
+                if seen is None or seen[0] != tick:
+                    frozen_since, alive_pid, probe_failed = time.time(), None, False
                 if state.startswith("busy:"):
                     strikes = 0   # working; the request time limit is the guard
                 elif seen is not None and seen[0] == tick:
-                    raise G.GuestError(
-                        f"guest worker {run} died: heartbeat frozen at tick "
-                        f"{tick} ({state}); request {rid} unanswered")
+                    # a slow guest also stretches the beat: ask the guest, do not guess
+                    pid = hb[1]
+                    parts["probes"] += 1
+                    alive = _worker_alive(pid)
+                    if alive is False:
+                        raise G.GuestError(
+                            f"guest worker {run} died: process {pid} is gone, "
+                            f"last heartbeat tick {tick} ({state}); "
+                            f"request {rid} unanswered")
+                    alive_pid = pid if alive else None
+                    probe_failed = alive is None
                 else:
                     strikes += 1
                     if strikes >= IDLE_STRIKES:
@@ -298,6 +400,12 @@ def worker_ps(script, timeout=90, run=None):
     hb = _read_hb(run)
     seen_hb = (f"heartbeat tick {hb[2]} {hb[3]}" if isinstance(hb, tuple)
                else "no readable heartbeat")
+    if (alive_pid is not None and isinstance(hb, tuple)
+            and seen is not None and seen[0] == hb[2]):
+        seen_hb = (f"worker alive (pid {alive_pid}), heartbeat tick {hb[2]} "
+                   f"unchanged for {time.time() - frozen_since:.0f} s")
+    elif probe_failed:
+        seen_hb += "; the worker's process could not be checked (guest call failed)"
     raise G.GuestError(f"guest worker request {rid} did not finish in {timeout}s "
                        f"({seen_hb})"
                        + (f" (last read error: {last_err})" if last_err else ""))

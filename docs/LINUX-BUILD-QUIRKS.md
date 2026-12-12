@@ -65,8 +65,7 @@ with the patch it resolves from the bundle's own `lib/`. Restore the cache after
 **Upstream status.** No matching upstream issue was found when the fork was made
 (searched open and closed issues of `github.com/masicai/flutter_onnxruntime` for
 `linux`, `symlink`, `bundle`, `dangling`, `libonnxruntime.so.1`, `packaging`,
-`release build`). A draft issue is kept locally at
-`docs/UPSTREAM-ISSUE-flutter_onnxruntime-linux-bundle.md`; it is **not sent** —
+`release build`). A draft issue is kept locally; it is **not sent** —
 external communication goes through the owner only.
 
 ## flutter_webrtc 1.6.0 — the shipped bundle has no libwebrtc.so at all

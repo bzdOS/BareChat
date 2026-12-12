@@ -313,6 +313,22 @@ pub(crate) fn sync_settings_for(token: Option<&str>) -> SyncSettings {
     }
 }
 
+/// Settings for one round of the background loop. The first round of a loop
+/// (at start, or after a failed one) is never a long poll, with a token or
+/// without one: the send queue is only woken by a successful round, and a held
+/// poll (SYNC_LONG_POLL, nothing to report) would keep queued sends waiting
+/// for up to that long after the server is back. The same holds for a first
+/// sync after a sign-in: a homeserver that holds an initial sync when it has
+/// nothing to report (the stand's does: the `first=true` round of an empty
+/// account ends at ms=30003) kept the app in its first round for the whole
+/// poll, and an invite that arrived meanwhile was delivered at the end of the
+/// hold. The server answers a zero-timeout sync at once; the next round, with
+/// a token, is the long poll and an event wakes it.
+pub(crate) fn round_settings(was_offline: bool, token: Option<&str>) -> SyncSettings {
+    let settings = sync_settings_for(token);
+    if was_offline { settings.timeout(Duration::ZERO) } else { settings }
+}
+
 /// The filter a sync tick carries: only the first (token-less) one.
 pub(crate) fn sync_filter_for(token: Option<&str>) -> Option<matrix_sdk::ruma::api::client::sync::sync_events::v3::Filter> {
     if token.is_none() { Some(first_sync_filter()) } else { None }
@@ -1077,16 +1093,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         let mut echo_wait = Duration::ZERO;
         let mut last_published = std::time::Instant::now();
         loop {
-            // The first round after a failed one (or at start) must not be a
-            // long poll: the send queue is only woken by a successful round,
-            // and a held poll (SYNC_LONG_POLL, nothing to report) would keep
-            // queued sends waiting for up to that long after the server is
-            // back. The server answers a zero-timeout sync at once.
-            let settings = if was_offline && next.is_some() {
-                sync_settings_for(next.as_deref()).timeout(Duration::ZERO)
-            } else {
-                sync_settings_for(next.as_deref())
-            };
+            let settings = round_settings(was_offline, next.as_deref());
             let round_started = std::time::Instant::now();
             let first_round = round_no == 0;
             round_no += 1;

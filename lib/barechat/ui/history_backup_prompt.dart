@@ -2,9 +2,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_HISTORY_BACKUP_PROMPT
+// purpose: Post-login history-backup prompts — ensure a backup after sign-in, show a freshly created recovery key once (Close identified as dialog.recovery-close), offer the restore screen when this device lacks the key, and the lost-key reset path.
+// END_HISTORY_BACKUP_PROMPT
+
 import 'dart:async';
 
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show DialogIds;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -44,6 +49,7 @@ Future<void> runHistoryBackupAfterLogin(
         secret: key,
         warning: l10n.historyBackupCreatedMessage,
         copiedMessage: l10n.backupRecoveryKeyCopied,
+        closeId: DialogIds.recoveryClose,
       );
     } else if (state == 'needs_recovery_key') {
       if (!context.mounted) return;
@@ -122,6 +128,7 @@ Future<bool> runLostKeyReset(BuildContext context, Object backend) async {
       secret: key,
       warning: l10n.historyBackupCreatedMessage,
       copiedMessage: l10n.backupRecoveryKeyCopied,
+      closeId: DialogIds.recoveryClose,
     );
     return true;
   } catch (e) {

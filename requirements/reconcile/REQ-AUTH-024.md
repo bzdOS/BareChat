@@ -31,4 +31,4 @@ ANNOTATED: 0 tests (no test exists)
 ## Notes
 Session persistence across restart has no test (lib.rs reference is code). A unit test could assert the stored session reloads.
 
-SUMMARY: REQ-AUTH-024 clauses=1 test=0 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=1 unknown=0 annotated=1 fixed=0 added=0 deleted=0 dupes=0 escalations=0
+SUMMARY: REQ-AUTH-024 clauses=1 test=0 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=1 unknown=0 annotated=0 fixed=0 added=0 deleted=0 dupes=0 escalations=0

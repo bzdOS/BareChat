@@ -27,10 +27,15 @@ mod send_queue_resume_tests {
     /// server returns; the core's own part (probe, refresh, queue) must be far
     /// inside that, and must not wait for a held long poll (30 s) to end.
     const RESUME_BOUND_S: u64 = 20;
+    /// The scenario's own window after the link is back (a held 30 s sync round
+    /// may have to end before the queue is woken).
+    const DEAD_LINK_RESUME_BOUND_S: u64 = 60;
     const ROOM: &str = "!resume:localhost";
     const ROOM2: &str = "!joined:localhost";
     const ME: &str = "@me:localhost";
     const PEER: &str = "@peer:localhost";
+
+    static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
     #[derive(Default)]
     struct Hs {
@@ -53,6 +58,19 @@ mod send_queue_resume_tests {
         listed2: AtomicBool,
         /// Status the server answers a message /send with (0 = 200): 403 wedges the request.
         send_status: AtomicUsize,
+        /// While set, a request that arrives is read and NEVER answered (a dead
+        /// link that still accepts: packets vanish), and is not logged.
+        blackhole: AtomicBool,
+        /// While set, the device-key query, the one-time-key claim and the
+        /// to-device send answer 500 (not logged: nothing was delivered); the rest works.
+        fail_e2ee: AtomicBool,
+        /// Like `fail_e2ee` but only the to-device send (keys/query and claim work).
+        fail_to_device: AtomicBool,
+        /// While set, /keys/query answers an EMPTY device list for the peer
+        /// (a server that has not yet got the peer's devices, a lagging replica).
+        empty_peer_query: AtomicBool,
+        /// Long-poll /sync requests answered after their hold (not aborted by the client).
+        sync_held_answered: AtomicUsize,
     }
 
     impl Hs {
@@ -121,13 +139,37 @@ mod send_queue_resume_tests {
             // like a homeserver: a /sync with `timeout=N` is held up to N ms when nothing happens
             let asked_ms: u64 = full.split('?').nth(1).unwrap_or("").split('&')
                 .find_map(|kv| kv.strip_prefix("timeout=")).and_then(|v| v.parse().ok()).unwrap_or(0);
+            if hs.blackhole.load(Ordering::SeqCst) {
+                eprintln!("[blackholed] {method} {path}");
+                tokio::time::sleep(Duration::from_secs(3600)).await;
+                return;
+            }
+            if (hs.fail_e2ee.load(Ordering::SeqCst)
+                && (path.ends_with("/keys/query") || path.ends_with("/keys/claim") || path.contains("/sendToDevice/")))
+                || (hs.fail_to_device.load(Ordering::SeqCst) && path.contains("/sendToDevice/")) {
+                eprintln!("[fail_e2ee] {method} {path}");
+                let out = json!({"errcode": "M_UNKNOWN", "error": "boom"}).to_string();
+                let resp = format!("HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{out}", out.len());
+                if socket.write_all(resp.as_bytes()).await.is_err() { return; }
+                continue;
+            }
+            if std::env::var("BC_TRACE").is_ok() && !path.ends_with("/keys/query") { eprintln!("[t={:?}] {method} {path}", T0.get_or_init(std::time::Instant::now).elapsed()); }
             hs.log.lock().unwrap().push((method.clone(), path.clone(), body.clone()));
             let mut status = "200 OK";
             let out: String = if path.ends_with("/sync") {
                 hs.sync_rounds.fetch_add(1, Ordering::SeqCst);
                 if !hs.synced.swap(true, Ordering::SeqCst) { sync_body(hs.encrypted.load(Ordering::SeqCst), hs.second_room.load(Ordering::SeqCst)) }
                 else {
-                    tokio::time::sleep(Duration::from_millis((hs.hold_ms.load(Ordering::SeqCst) as u64).min(asked_ms))).await;
+                    let hold = (hs.hold_ms.load(Ordering::SeqCst) as u64).min(asked_ms);
+                    // held like a homeserver; a client that gives up (closes the
+                    // connection) while it is held is seen and not counted
+                    let mut probe = [0u8; 1];
+                    let client_gave_up = tokio::select! {
+                        _ = tokio::time::sleep(Duration::from_millis(hold)) => false,
+                        r = socket.read(&mut probe) => matches!(r, Ok(0) | Err(_)),
+                    };
+                    if client_gave_up { return; }
+                    if hold >= 25_000 { hs.sync_held_answered.fetch_add(1, Ordering::SeqCst); }
                     json!({"next_batch": "s_2"}).to_string()
                 }
             } else if path.ends_with("/keys/upload") {
@@ -137,7 +179,9 @@ mod send_queue_resume_tests {
                 let mut dk = json!({});
                 if asked["device_keys"].get(PEER).is_some() {
                     let mut m = serde_json::Map::new();
-                    if let Some((id, keys, _)) = hs.peer_dev.lock().unwrap().as_ref() { m.insert(id.clone(), keys.clone()); }
+                    if !hs.empty_peer_query.load(Ordering::SeqCst) {
+                        if let Some((id, keys, _)) = hs.peer_dev.lock().unwrap().as_ref() { m.insert(id.clone(), keys.clone()); }
+                    }
                     if hs.listed2.load(Ordering::SeqCst) {
                         if let Some((id, keys, _)) = hs.peer_dev2.lock().unwrap().as_ref() { m.insert(id.clone(), keys.clone()); }
                     }
@@ -676,5 +720,338 @@ mod send_queue_resume_tests {
         assert!(ok, "the retried send never reached the room: {answer}");
         assert!(r1 >= 2, "B's first device must read the online text and the retried one (read {r1})");
         assert_eq!(r2, 1, "B's new device must read exactly the retried send (read {r2})");
+    }
+
+    /// media_offline_send in an encrypted room with a peer, through the app's
+    /// own path (ffi send, the sync loop's resume): the first device query and
+    /// the to-device sends fail while the items are queued and for a short
+    /// window after the server is back. Both events the queue then sends must
+    /// be DECRYPTABLE by the peer, not merely present in the room.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn app_queued_offline_with_failed_key_query_and_to_device_are_decrypted_by_the_peer() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob, slot) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        hs.fail_e2ee.store(true, Ordering::SeqCst);
+        hs.fail_to_device.store(true, Ordering::SeqCst);
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &vec![7u8; 200_000]), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
+        srv.restart().await;
+        let hs2 = hs.clone();
+        tokio::spawn(async move { tokio::time::sleep(Duration::from_secs(4)).await; hs2.fail_e2ee.store(false, Ordering::SeqCst); tokio::time::sleep(Duration::from_secs(12)).await; hs2.fail_to_device.store(false, Ordering::SeqCst); });
+        let ok = wait_until(45, || message_puts(&hs) >= 3).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let read = readable_events(&bob, "PEERDEV", &hs).await;
+        eprintln!("[peer decrypts] sent_ok={ok} puts={} readable={read}", message_puts(&hs));
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "the queued text and file never reached the room after the server returned");
+        assert_eq!(read, 3, "the peer must decrypt the online text, the queued text and the file event (read {read})");
+    }
+
+    /// The dead link (blackhole) variant of the scenario with a peer device:
+    /// whatever the queue sends after the link is back must be DECRYPTABLE by
+    /// the peer, not merely present on the server.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn app_queued_while_link_dead_is_decrypted_by_the_peer() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob, slot) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        hs.blackhole.store(true, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while dead"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &vec![7u8; 200_000]), 0);
+        tokio::time::sleep(crate::client_build::HTTP_READ_TIMEOUT + Duration::from_secs(5)).await;
+        assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the link is dead");
+        hs.blackhole.store(false, Ordering::SeqCst);
+        let ok = wait_until(DEAD_LINK_RESUME_BOUND_S, || message_puts(&hs) >= 3).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let read = readable_events(&bob, "PEERDEV", &hs).await;
+        eprintln!("[peer decrypts, dead link] sent_ok={ok} puts={} readable={read}", message_puts(&hs));
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "the queued text and file never reached the room after the link came back");
+        assert_eq!(read, 3, "the peer must decrypt the online text, the queued text and the file event (read {read})");
+    }
+
+    /// Nothing was ever sent to the peer before the outage: the first device
+    /// query fails when the items are queued, so the peer's device is not even
+    /// known then. After the resume both queued events must be decryptable.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn app_first_ever_sends_queued_offline_are_decrypted_by_the_peer() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob, slot) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &vec![7u8; 200_000]), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert_eq!(message_puts(&hs), 0, "nothing may reach the room while the server is down");
+        srv.restart().await;
+        let ok = wait_until(45, || message_puts(&hs) >= 2).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let read = readable_events(&bob, "PEERDEV", &hs).await;
+        eprintln!("[peer decrypts, first sends] sent_ok={ok} puts={} readable={read}", message_puts(&hs));
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "the queued text and file never reached the room after the server returned");
+        assert_eq!(read, 2, "the peer must decrypt the queued text and the file event (read {read})");
+    }
+
+    /// H4: the device refresh of the queue resume "succeeds" but the server's
+    /// answer for the peer is an empty device list (the peer's devices are not
+    /// visible to that /keys/query), so the room key is computed for nobody and
+    /// the session is marked shared without any to-device message. The
+    /// queued pair then goes out encrypted with a key the peer never got.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn app_queued_offline_with_empty_device_list_answer_is_decrypted_by_the_peer() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob, slot) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &vec![7u8; 200_000]), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
+        hs.empty_peer_query.store(true, Ordering::SeqCst);
+        srv.restart().await;
+        let hs2 = hs.clone();
+        tokio::spawn(async move { tokio::time::sleep(Duration::from_secs(10)).await; hs2.empty_peer_query.store(false, Ordering::SeqCst); });
+        let ok = wait_until(45, || message_puts(&hs) >= 3).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let read = readable_events(&bob, "PEERDEV", &hs).await;
+        let todev = hs.count(|m, p, _| m == "PUT" && p.contains("/sendToDevice/"));
+        eprintln!("[empty device list] sent_ok={ok} puts={} to_device_puts={todev} readable={read}", message_puts(&hs));
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "the queued text and file never reached the room after the server returned");
+        assert_eq!(read, 3, "the peer must decrypt the online text, the queued text and the file event (read {read})");
+    }
+
+    /// A member that never has a device (an invited bot without keys) must not
+    /// stop the account's sending: after the resume's own budget the queue
+    /// wakes as it always did and the queued pair reaches the room.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn member_without_any_device_does_not_block_the_queue_after_the_budget() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (_bob, slot) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &vec![7u8; 200_000]), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
+        // the peer's device list is empty for good
+        hs.empty_peer_query.store(true, Ordering::SeqCst);
+        srv.restart().await;
+        let t0 = std::time::Instant::now();
+        let bound = crate::e2ee_guard::QUEUE_RESUME_REFRESH_BUDGET.as_secs() + RESUME_BOUND_S;
+        let ok = wait_until(bound, || message_puts(&hs) >= 3).await;
+        let took = t0.elapsed();
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "a member without any device kept the queued text and file from the room (waited {took:?})");
+    }
+
+    #[test]
+    fn recipient_refresh_line_has_counts_only_and_marks_a_failed_read() {
+        use crate::e2ee_guard::recipient_refresh_line;
+        assert_eq!(recipient_refresh_line(0, true, Ok(1), Ok(0)),
+            "recipient_refresh: member=0 query=ok devices_before=1 devices_after=0 read=ok");
+        assert_eq!(recipient_refresh_line(2, false, Ok(1), Err(())),
+            "recipient_refresh: member=2 query=err devices_before=1 devices_after=err read=err");
+    }
+
+    /// The link goes DEAD (the server still accepts, nothing is ever answered:
+    /// packets vanish) instead of refusing, a text and a file are queued, then
+    /// the server answers again. Sync rounds recover on new connections; the
+    /// queue must send both within RESUME_BOUND_S of that, not wait for the
+    /// stalled request of its worker to time out.
+    async fn run_blackhole(encrypted: bool, drop_hung: bool) {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(encrypted, Ordering::SeqCst);
+        if encrypted { give_peer_a_device(&hs).await; }
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await, "two syncs while up");
+        let big = vec![7u8; 200_000];
+        assert_eq!(start_media(h, "m_online", "online.pdf", &big), 0);
+        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: online file reaches the room");
+
+        hs.blackhole.store(true, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while dead"), 0);
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &big), 0);
+        // as long as a real cut: longer than the client's HTTP read timeout, so
+        // the stalled request of the queue's worker has failed by the time the link is back
+        tokio::time::sleep(crate::client_build::HTTP_READ_TIMEOUT + Duration::from_secs(5)).await;
+        assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the link is dead");
+
+        hs.blackhole.store(false, Ordering::SeqCst);
+        // Control for the cause: with the hung connections dropped the worker's
+        // stalled request fails at once and the queue goes on.
+        if drop_hung { srv.stop(); srv.restart().await; }
+        eprintln!("[t={:?}] ---- link back", T0.get_or_init(std::time::Instant::now).elapsed());
+        let t0 = std::time::Instant::now();
+        let ok_text = wait_until(DEAD_LINK_RESUME_BOUND_S, || message_puts(&hs) >= 2).await;
+        let ok_file = wait_until(if ok_text { DEAD_LINK_RESUME_BOUND_S } else { 1 }, || message_puts(&hs) >= 3 && uploads(&hs) >= 2).await;
+        let took = t0.elapsed();
+        if !(ok_text && ok_file) {
+            for (m, p, _) in hs.log.lock().unwrap().iter() { eprintln!("[req] {m} {p}"); }
+            eprintln!("[poll] text={} file={}", poll(h, "t_off"), poll(h, "m_off"));
+        }
+        destroy(h).await;
+        srv.stop();
+        assert!(ok_text, "no send request reached the server within {DEAD_LINK_RESUME_BOUND_S} s after it answered again (text; waited {took:?})");
+        assert!(ok_file, "no send request reached the server within {DEAD_LINK_RESUME_BOUND_S} s after it answered again (file; waited {took:?})");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn text_and_file_queued_while_link_dead_reach_the_room_encrypted_room() { run_blackhole(true, false).await; }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn text_and_file_queued_while_link_dead_reach_the_room_plain_room() { run_blackhole(false, false).await; }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn control_text_and_file_queued_while_link_dead_reach_the_room_once_hung_connections_drop() { run_blackhole(true, true).await; }
+
+    /// The HTTP read timeout must not cut the 30 s sync long poll: two held
+    /// polls are answered (each ~30 s) and the loop goes on with the next.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn http_read_timeout_does_not_cut_the_sync_long_poll() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        let ok = wait_until(75, || hs.sync_held_answered.load(Ordering::SeqCst) >= 2).await;
+        let rounds = hs.sync_rounds.load(Ordering::SeqCst);
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "two long polls held 30 s must be answered to the client, not cut by a timeout (rounds asked: {rounds})");
+        assert!(rounds >= 3, "the loop must ask again after a held poll (rounds {rounds})");
+    }
+
+    /// A connect that never completes (a dead link drops the SYN; here a
+    /// listener with backlog 0 whose accept queue is full drops it, locally and
+    /// deterministically) must fail within HTTP_CONNECT_TIMEOUT, not hang until
+    /// the kernel's SYN retries (up to ~127 s) or the request's total timeout.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn hung_tcp_connect_fails_within_connect_timeout() {
+        use std::net::SocketAddr;
+        use tokio::net::{TcpSocket, TcpStream};
+        let sock = TcpSocket::new_v4().expect("socket");
+        sock.bind("127.0.0.1:0".parse::<SocketAddr>().unwrap()).expect("bind");
+        let addr = sock.local_addr().expect("addr");
+        let _listener = sock.listen(0).expect("listen");
+        // Fill the accept queue (never accepted) until a connect no longer completes.
+        let mut held = Vec::new();
+        let mut saturated = false;
+        for _ in 0..8 {
+            match tokio::time::timeout(Duration::from_millis(700), TcpStream::connect(addr)).await {
+                Ok(Ok(s)) => held.push(s),
+                _ => { saturated = true; break; }
+            }
+        }
+        assert!(saturated, "this kernel accepts connections past backlog 0, the hung-connect case cannot be built here");
+        let client = crate::client_build::app_client_builder()
+            .homeserver_url(format!("http://{addr}"))
+            .build()
+            .await
+            .expect("client");
+        let bound = crate::client_build::HTTP_CONNECT_TIMEOUT + Duration::from_secs(5);
+        let t = std::time::Instant::now();
+        let r = tokio::time::timeout(bound, client.server_versions()).await;
+        let took = t.elapsed();
+        drop(held);
+        let res = r.unwrap_or_else(|_| panic!("connect still hanging after {took:?}: no connect timeout is applied (bound {bound:?})"));
+        assert!(res.is_err(), "a request to a black-holed address cannot succeed");
+        assert!(took >= Duration::from_secs(1), "failed too early ({took:?}), the connect was not actually hung");
+    }
+
+    /// An encrypted room whose /keys/query answers later than the guard's first
+    /// refresh budget (RECIPIENT_REFRESH_BUDGET, 5 s): the recipient guard is
+    /// setup, not a send standing still, so a send whose idle bound (7 s here,
+    /// shorter than the setup) starts after the guard is still answered Sent.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn media_send_in_encrypted_room_with_slow_key_query_is_sent_not_queued() {
+        use crate::media_send::MEDIA_TEST_OVERRIDE;
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        // Syncs answer quickly, so the queue's outgoing crypto requests are not left
+        // waiting for a long poll; only the guard's setup is slow here.
+        hs.hold_ms.store(1_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        give_peer_a_device(&hs).await;
+        // The peer's device list is not known yet: the guard has to ask for it.
+        hs.empty_peer_query.store(true, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        // The server now has the device but answers the query later than the
+        // guard's first 5 s refresh budget, so the guard spends 5 s and then
+        // the forced refresh (13 s in all). The idle bound is 7 s: shorter
+        // than that setup, longer than the SDK's own ~5 s wait for a pending
+        // key query once the send starts.
+        hs.empty_peer_query.store(false, Ordering::SeqCst);
+        hs.keys_query_hold_ms.store(8_000, Ordering::SeqCst);
+        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("m_slowkeys".to_string(), 7_000, 0));
+        let t0 = std::time::Instant::now();
+        assert_eq!(start_media(h, "m_slowkeys", "slow.pdf", &[7u8; 119]), 0);
+        let mut res = Value::Null;
+        let done = wait_until(40, || { res = poll(h, "m_slowkeys"); res["event_id"].is_string() || res["queued"] == json!(true) || res["failed"] == json!(true) }).await;
+        let took = t0.elapsed();
+        destroy(h).await;
+        srv.stop();
+        assert!(done, "the media job never ended (waited {took:?})");
+        assert!(took >= Duration::from_secs(8), "the setup was not longer than the 7 s idle bound ({took:?}): {res}");
+        assert!(res["event_id"].is_string(), "setup time was counted as idle time: job ended {res} after {took:?}");
     }
 }

@@ -11,7 +11,7 @@ Observation never mutates: `state`, `build-id`, `log`, `shot` and `tree` only
 read. The one command that changes anything is `tap`, and it does so the same
 way a user would -- by pressing what is on screen. Nothing here writes the
 app's files behind its back, which is the failure mode that fabricated a
-non-existent theme bug (see HANDOFF.md).
+non-existent theme bug.
 
 Why it exists
 -------------
@@ -878,7 +878,7 @@ def main(argv: list[str]) -> int:
             "works under Xvfb and headless Wayland with no input tool "
             "installed at all. On desktop this URI is on stdout at launch; "
             "on Android it needs `adb forward tcp:PORT tcp:PORT` first "
-            "(unverified by this project -- see HANDOFF.md)."
+            "(unverified by this project)."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)

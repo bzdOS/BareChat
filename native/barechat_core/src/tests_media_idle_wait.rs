@@ -138,3 +138,43 @@ async fn text_wait_lagged_then_silent_is_queued_at_the_bound() {
     assert!(took >= Duration::from_millis(950) && took < Duration::from_millis(1500), "took {took:?}");
     drop(tx);
 }
+
+/// The queue's channel going away is its own answer (still queued to the caller,
+/// but told apart from a deadline in the send's exit line).
+#[tokio::test(flavor = "multi_thread")]
+async fn text_wait_closed_channel_is_told_apart_from_the_deadline() {
+    let t = txn("txt3");
+    let (tx, mut rx) = broadcast::channel(32);
+    drop(tx);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline).await, TextWaitEnd::ChannelClosed));
+}
+
+
+/// The bound is already spent when the wait begins, but the queue has delivered
+/// the confirmation: it is read once before giving up, so the send is Sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn spent_bound_still_honours_an_already_delivered_sent_event() {
+    let t = txn("t_spent");
+    let (tx, mut rx) = broadcast::channel(64);
+    tx.send(sent(&t)).unwrap();
+    let began = Instant::now();
+    let budget = MediaWaitBudget::start(began - Duration::from_secs(5), Duration::from_secs(1));
+    match wait_media_outcome(&mut rx, &t, budget, None).await {
+        MediaWaitEnd::Sent(id, _) => assert_eq!(id, "$ev:localhost"),
+        MediaWaitEnd::Queued(idle) => panic!("queued after idle {idle:?} though SentEvent was already delivered"),
+        _ => panic!("unexpected end"),
+    }
+}
+
+/// Nothing delivered and the bound spent: still Queued at once (no extra wait).
+#[tokio::test(flavor = "multi_thread")]
+async fn spent_bound_with_nothing_delivered_is_queued_at_once() {
+    let t = txn("t_spent2");
+    let (_tx, mut rx) = broadcast::channel::<RoomSendQueueUpdate>(64);
+    let began = Instant::now();
+    let budget = MediaWaitBudget::start(began - Duration::from_secs(5), Duration::from_secs(1));
+    let end = wait_media_outcome(&mut rx, &t, budget, None).await;
+    assert!(matches!(end, MediaWaitEnd::Queued(_)));
+    assert!(began.elapsed() < Duration::from_millis(500));
+}

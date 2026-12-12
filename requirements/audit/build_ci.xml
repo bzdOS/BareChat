@@ -101,7 +101,7 @@
       pass in this sandbox.
 
       Even granting all of the above eventually gets fixed, `--no-codesign` (deliberate, matching
-      DECISIONS-PENDING.md R5: no Apple Developer Team ID/signing certs available) means the
+      owner decision R5: no Apple Developer Team ID/signing certs available) means the
       requirement's own verify clause — "produces a valid .ipa file ready for deployment" — is
       still not reachable from CI alone; an unsigned Xcode build product is not an installable or
       App-Store/TestFlight-uploadable .ipa. That remains blocked on the project owner's Team ID,

@@ -112,8 +112,7 @@ class _BCCreateSpaceDialogState extends State<BCCreateSpaceDialog> {
         children: [
           Text(
             L10n.of(context).newSpaceExplainer,
-            style: TextStyle(
-              fontSize: 12,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),

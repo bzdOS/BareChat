@@ -461,11 +461,20 @@ chat_re="$(composer_needle)"
 #   embedder then exposes its semantics tree, which wait_text reads (wl_semantics.py). The a11y bus and
 #   registry are D-Bus-activated inside this session bus and die with it; nothing extra to stop.
 app_start() {
-  local home="$1" lg="$2" drs i d
+  local home="$1" lg="$2" drs i d rl
+  # Core log level of the app under test: logging.rs DEFAULT_LOG_FILTER (RUST_LOG from outside wins, extended, not replaced) plus the
+  # SDK send-queue worker at trace, so the log tells "worker sleeping" from "worker stuck in handle_request" (only this process gets it).
+  rl="${RUST_LOG:-error,matrix_sdk_crypto=warn,matrix_sdk::encryption=warn,barechat_core=info},matrix_sdk::send_queue=trace"
+  # Megolm key hand-out on the sender side (vendor 0.18.0), only these targets: group-session create/share/to-device batch (+share_strategy recipients),
+  # outbound-session "marked as sent", Olm claim/session set-up, the BareChat claim-retry warn in matrix_sdk::room (REQ-E2EE-030).
+  rl="$rl,matrix_sdk_crypto::session_manager::group_sessions=trace,matrix_sdk_crypto::olm::group_sessions::outbound=debug,matrix_sdk_crypto::session_manager::sessions=debug,matrix_sdk::room=warn"
+  # Device-list handling on the sender side (why a member has no devices after a successful /keys/query): identity manager + crypto store.
+  rl="$rl,matrix_sdk_crypto::identities::manager=debug,matrix_sdk_crypto::store=debug"
+  app_log_cur="$lg"   # the log of the app that is running NOW (media_net_restore hands it to the evidence)
   mkdir -p "$home"; chmod 700 "$home"
   rm -f "$STAND_WL_RUN/app.pid" "$home/.keyring.pid" "$home/.pulse.pid"
   XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" WAYLAND_DISPLAY=wayland-1 HOME="$home" \
-    XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" GDK_BACKEND=wayland GTK_MODULES=gail:atk-bridge BARECHAT_INPUT_TRACE=1 \
+    XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" GDK_BACKEND=wayland GTK_MODULES=gail:atk-bridge BARECHAT_INPUT_TRACE=1 RUST_LOG="$rl" \
     setsid env -u DISPLAY -u NO_AT_BRIDGE dbus-run-session -- bash -c '
       printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
       # one pgrep, not a cat per /proc entry: on a busy host (thousands of processes) that scan took seconds
@@ -549,6 +558,17 @@ hs_start() {
     "$WL_HS_DIR/start.sh"
   fi
 }
+# purpose: Where the server writes its request log: WL_HS_LOG when set, else the log tool/linux/tesths/start.sh redirects the
+#   server's output to, $TESTHS_DATA/hs.log (start.sh recreates it at every start). Empty when neither is known; then the
+#   evidence says so. The one place that resolves it: python only reads the exported WL_HS_LOG. output: the path or nothing.
+hs_log_path() {
+  if [ -n "${WL_HS_LOG:-}" ]; then printf '%s' "$WL_HS_LOG"
+  elif [ -n "${TESTHS_DATA:-}" ]; then printf '%s/hs.log' "$TESTHS_DATA"
+  fi
+}
+# WL_HS_LOG_EXPLICIT=1 when the caller named the log itself (then a missing file is an error, not the stand mode).
+if [ -n "${WL_HS_LOG:-}" ]; then export WL_HS_LOG_EXPLICIT=1; else export WL_HS_LOG_EXPLICIT=0; fi
+export WL_HS_LOG="$(hs_log_path)"
 # purpose: The state of the server for a failure message: pid (WL_HS_PID_FILE, optional) alive?, port bound?
 hs_state() {
   local port="${WL_HS_URL##*:}" pid="" alive=no bound=no
@@ -1121,7 +1141,7 @@ media_net_cut() {
 # purpose: start the server again and wait until the app has dropped its no-network state (no user action in the app).
 media_net_restore() {
   local t
-  export WL_MEDIA_RESTART_EPOCH WL_MEDIA_NET_DROP_S WL_MEDIA_APP_LOG="${out:+$out/app-a1.log}"
+  export WL_MEDIA_RESTART_EPOCH WL_MEDIA_NET_DROP_S WL_MEDIA_APP_LOG="${app_log_cur:-}"
   WL_MEDIA_RESTART_EPOCH="$(date +%s)"; WL_MEDIA_NET_DROP_S=""
   hs_start_wait "$1"
   t=$SECONDS

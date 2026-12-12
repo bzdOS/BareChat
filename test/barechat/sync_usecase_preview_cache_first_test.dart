@@ -91,7 +91,7 @@ void main() {
   testWidgets('cache has a visible event: preview hydrated, no network call', (tester) async {
     final b = _Backend(
       polls(),
-      (_) async => BCMessagesResult([_reaction(5), _msg('\$m1', 'from cache', 4)]),
+      (_) async => BCMessagesResult([_reaction(1005), _msg('\$m1', 'from cache', 1000)]),
       (_) async => BCMessagesResult([_msg('\$net', 'from network', 9)]),
     );
     final u = await _run(tester, b);
@@ -136,5 +136,29 @@ void main() {
       expect(b.networkCalls[_room], 1);
       expect(u.store.byId(_room)?.latestEvent?.body, 'from network');
     }
+  });
+
+  // After a restart the cache can hold an older message than the room's real
+  // latest (the newest never reached it before the process died): the preview
+  // must not settle on that older one, the network page is asked instead.
+  testWidgets('cache newest older than the room latest time: network asked, newest shown', (tester) async {
+    final b = _Backend(
+      polls(),
+      (_) async => BCMessagesResult([_msg('\$old', 'hello-old', 400)]),
+      (_) async => BCMessagesResult([_msg('\$new', 'last-new', 1000), _msg('\$old', 'hello-old', 400)]),
+    );
+    final u = await _run(tester, b);
+    expect(b.networkCalls[_room], 1);
+    expect(u.store.byId(_room)?.latestEvent?.body, 'last-new');
+  });
+
+  testWidgets('cache older than latest and network fails: cached preview kept', (tester) async {
+    final b = _Backend(
+      polls(),
+      (_) async => BCMessagesResult([_msg('\$old', 'hello-old', 400)]),
+      (_) async => throw Exception('offline'),
+    );
+    final u = await _run(tester, b);
+    expect(u.store.byId(_room)?.latestEvent?.body, 'hello-old');
   });
 }

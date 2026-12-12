@@ -9,7 +9,8 @@
   {"name": "network_cut", "platform_names": {"linux": "net_down", "windows": "net_cut", "android": "net_cut"}},
   {"name": "network_restore", "platform_names": {"linux": "net_up", "windows": "net_restore", "android": "net_restore"}},
   {"name": "send_after_restore", "platform_names": {"linux": "send_after", "windows": "send_after_restore", "android": "net_phone_message_after_restore"}},
-  {"name": "receive_after_restore", "platform_names": {"linux": "recv_after", "windows": "recv_after_restore", "android": "net_peer_message_after_restore"}}
+  {"name": "receive_after_restore", "platform_names": {"linux": "recv_after", "windows": "recv_after_restore", "android": "net_peer_message_after_restore"}},
+  {"name": "join_encryption_state", "platform_names": {}}
  ],
  "conflicts": [
   "login: linux login_a, windows and android login",

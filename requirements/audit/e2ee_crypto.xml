@@ -1152,7 +1152,7 @@
   </second_recipient_sees_self_destruct_message_req_audit>
   <distinguish_undecryptable_from_unsupported_and_block_unshareable_send_req_audit ID="REQ-E2EE-021" VERDICT="implemented">
     <evidence>2026-09-09 re-audit: the triage line and this entry's own prior evidence (dated
-      2026-08-27) are BOTH stale — the project's own warning that TRIAGE-missing.md can describe
+      2026-08-27) are BOTH stale — the project's own warning that a triage snapshot can describe
       already-fixed bugs applies to this entry itself. Re-read fresh against current code, not
       against the old evidence text.
 

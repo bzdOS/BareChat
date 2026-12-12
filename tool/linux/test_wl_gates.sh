@@ -166,11 +166,12 @@ if v == "focused":
 sys.exit(1)
 PY
 printf '%s\n' '#!/bin/bash' 'printf "%s\n" "$*" >>"$SEMLOG"' "exec python3 \"$tmp/sem.py\" \"\$@\"" >"$tmp/sem.sh"
+export WL_TREE_SETTLE_CAP=0   # the named close_bar_tree_settle wait is 60 s: only the settle cases below set it
 export WL_SEMANTICS_CMD="bash $tmp/sem.sh" SEMLOG="$tmp/semlog" SEMTREE="$tmp/semtree" STAND_WL_RUN="$tmp/run"; mkdir -p "$tmp/run"
 : >"$SEMLOG"
 sed -n '/^has_all() {/,/^}/p;/^chats_syncing() {/,/^}/p;/^list_needle() /p;/^composer_needle() /p;/^sem_has() {/,/^}/p;/^sem_text() {/,/^}/p;/^media_sem_act() {/,/^}/p;/^composer_read() {/,/^}/p' "$scen_src" >"$tmp/scn.sh"
 sed -n '/^stall_dump() {/,/^}/p;/^crash_dump() {/,/^}/p' "${WL_TEST_STALL:-$here/wl_stall.sh}" >"$tmp/wrap.sh"
-sed -n '/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^menu_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^close_bar_live_probe() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >>"$tmp/wrap.sh"
+sed -n '/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^menu_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^menu_tree_settle() {/,/^}/p;/^close_bar_live_probe() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >>"$tmp/wrap.sh"
 # shellcheck source=/dev/null
 . "$tmp/scn.sh"
 # shellcheck source=/dev/null
@@ -438,6 +439,24 @@ t close_bar_ok_writes_no_evidence test ! -e "$tmp/ev/close_bar-sem.txt"
 printf 'hello-from-b-1\nReact\nReact with \U0001F44D\n' >"$SEMTREE"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
 printf 'hello-from-b-1\nРеакция\n' >"$SEMTREE"; guard_reset; ( out="$tmp/ev"; close_bar ) >/dev/null 2>&1
 t close_bar_ru_menu_escapes test "$(grep -c 'input key Escape' "$SEMLOG")" = 2
+# a closed menu the tree still holds (the Linux bridge keeps the subtree for a while): no Escape, no failure while it leaves
+# within the named wait; it is read again once a second until then. The stub's tree loses the node on the 3rd sleep.
+printf 'hello-from-b-1\nReact\nReact with 👍\n' >"$SEMTREE"; guard_reset; : >"$tmp/nsleep"
+( WL_TREE_SETTLE_CAP=30; sleep() { echo x >>"$tmp/nsleep"; [ "$(wc -l <"$tmp/nsleep")" -lt 3 ] || printf 'hello-from-b-1\nReact with 👍\n' >"$SEMTREE"; }; out="$tmp/ev"; close_bar ) >/dev/null 2>&1; cbrc=$?
+t close_bar_stale_node_leaves_no_escape test "$(grep -c 'input key Escape' "$SEMLOG")" = 0
+t close_bar_stale_node_leaves_no_failure test "$cbrc" = 0 -a ! -e "$tmp/failed"
+t close_bar_stale_node_read_until_gone test "$(grep -c "^has " "$SEMLOG")" = 4
+# a node that never leaves: the wait is bounded by the named cap, then the old path (two Escapes) and a failure that names the cap
+printf 'hello-from-b-1\nReact\nReact with 👍\n' >"$SEMTREE"; guard_reset
+( WL_TREE_SETTLE_CAP=1; sleep() { command sleep 0.6; }; out="$tmp/ev"; close_bar ) >/dev/null 2>&1; cbrc=$?
+t close_bar_stuck_node_fails_after_cap test "$cbrc" = 7
+t close_bar_stuck_node_failure_names_cap failed_with "close_bar_tree_settle=1s"
+t close_bar_stuck_node_then_two_escapes test "$(grep -c 'input key Escape' "$SEMLOG")" = 2
+# a tree that cannot be read during the wait fails the step with the reason, no Escape
+printf 'hello-from-b-1\nReact\n' >"$SEMTREE"; guard_reset
+( WL_TREE_SETTLE_CAP=30; SEM_DOWN=1; export SEM_DOWN; out="$tmp/ev"; close_bar ) >/dev/null 2>&1; cbrc=$?
+t close_bar_unreadable_tree_in_wait_fails test "$cbrc" = 7
+t close_bar_unreadable_tree_in_wait_no_escape test "$(grep -c 'input key Escape' "$SEMLOG")" = 0
 # the menu closes on the first Escape: one Escape, no failure
 printf 'hello-from-b-1\nReact\nReact with 👍\n' >"$SEMTREE"; guard_reset
 ( wl_input() { printf 'input %s\n' "$*" >>"$SEMLOG"; [ "$1" != type ] || cat >/dev/null; printf 'hello-from-b-1\nReact with 👍\n' >"$SEMTREE"; }; close_bar ) >/dev/null 2>&1; cbrc=$?

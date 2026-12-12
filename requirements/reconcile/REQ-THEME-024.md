@@ -56,7 +56,7 @@ measured rather than described. Numbers in the C1/C3 evidence cells.
 
 Method note: the theme was changed **through the UI**, never by editing
 `shared_prefs` from outside — that shortcut is what fabricated a non-existent
-theme bug the day before (HANDOFF.md has the full account). Build provenance
+theme bug the day before. Build provenance
 was checked first with `devctl.py build-id` so the screen being measured was
 known to be the current source.
 

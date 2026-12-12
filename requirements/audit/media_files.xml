@@ -706,7 +706,7 @@
       (`http://REDACTED122.1:18449`, already cached in the device's own account/session state from
       an earlier pass) has nothing listening on it in this session (confirmed via `adb shell curl`
       from the device and plain `curl` from the host, both `Failed to connect`); the
-      HANDOFF.md-documented alternative (`REDACTED122.1:8008`, the same `barechat-synapse` Docker
+      project's other documented alternative (`REDACTED122.1:8008`, the same `barechat-synapse` Docker
       container confirmed healthy and answering on `127.0.0.1:8008`) is also unreachable from the
       VM's own bridge address, because that container publishes its port loopback-only
       (`docker port`/iptables: `DNAT tcp dpt:8008 to:172.17.0.2:80` matches destination `127.0.0.1`
@@ -807,7 +807,7 @@
       pub.dev (not fabricated candidates), each real desktop-capable, and each exactly the
       per-platform-native-binary bundling this task names as disproportionate; (2) whether the project
       already vendors/links FFmpeg or libav for some other purpose that a thumbnailer could reuse —
-      grepped the whole repo (`HANDOFF.md`'s own notes, `requirements/`, all `*.yaml`/`*.lock`/`*.dart`)
+      grepped the whole repo (the project notes, `requirements/`, all `*.yaml`/`*.lock`/`*.dart`)
       and found none: the project's only other multimedia system dependency is GStreamer, used
       exclusively by `audioplayers_linux` for *audio* playback (REQ-CHAT-020), not exposed for
       video-frame extraction, and not a comparable case regardless — GStreamer there is already a

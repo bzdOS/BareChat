@@ -299,9 +299,11 @@ def test_no_report_ends_at_the_same_90s_deadline_with_the_same_result(world, fas
 
 
 # -- a hung helper ----------------------------------------------------------
-def test_dead_helper_is_seen_in_seconds_not_at_the_deadline(world):
+def test_dead_helper_is_seen_in_seconds_not_at_the_deadline(world, monkeypatch):
+    # the guest says the helper's process (pid 1 in the heartbeat) is gone
+    monkeypatch.setattr(G, "guest_ps", lambda s, timeout=0: (0, "BC-PROC-GONE"))
     fake, rep, err, ms = run(world, True, worker="frozen", hang_from=1)
-    assert err and "heartbeat frozen" in err
+    assert err and "died: process 1 is gone" in err
     wait = [e - s for k, s, e in fake.log if k == "wait"]
     assert ms < 15_000, ms
 

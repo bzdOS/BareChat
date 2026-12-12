@@ -284,6 +284,8 @@ class FakeGuest:
             return 0, "TICKS 1000\n"
         if "-Filter 'input*'" in script:   # the password-file look
             return 0, self.input_files + "CHECKED\n"
+        if "SetTcpEntry" in script:   # the close of open connections
+            return 0, "tcp_closed=0 tcp_failed=0 tcp_live=0 codes=none live=none\n"
         name = script.split("-DisplayName '")[1].split("'")[0]
         if "New-NetFirewallRule" in script:
             self.rules.add(name)
@@ -301,6 +303,13 @@ def _scenario(tmp_path, guest, monkeypatch):
     sc.leftover = lambda *a: (0, "LEFTOVER: none")
     sc.gi = lambda *a, **k: "OK"
     sc.frame_a = lambda name: _fake_frame(sc, name)
+    return sc
+
+
+def _scenario_offline(tmp_path, guest, monkeypatch):
+    """_scenario whose A already shows the offline composer line (net_cut waits for it)."""
+    sc = _scenario(tmp_path, guest, monkeypatch)
+    sc.a_text = lambda *a, **k: "Sending disabled · offline"
     return sc
 
 
@@ -324,7 +333,7 @@ def _run(sc, steps):
 def test_failing_step_after_the_cut_still_removes_the_rule(tmp_path,
                                                            monkeypatch):
     guest = FakeGuest()
-    sc = _scenario(tmp_path, guest, monkeypatch)
+    sc = _scenario_offline(tmp_path, guest, monkeypatch)
 
     def boom():
         raise S.StepFail("B did not show it")
@@ -336,7 +345,7 @@ def test_failing_step_after_the_cut_still_removes_the_rule(tmp_path,
 def test_rule_that_cannot_be_removed_is_a_cleanup_failure(tmp_path,
                                                           monkeypatch):
     guest = FakeGuest(removal_works=False)
-    sc = _scenario(tmp_path, guest, monkeypatch)
+    sc = _scenario_offline(tmp_path, guest, monkeypatch)
     line, rc = _run(sc, [("net_cut", sc.net_cut)])
     assert (_bare(line), rc) == ("SCENARIO: FAIL cleanup firewall", 1)
     assert len(guest.rules) == 1
@@ -357,6 +366,68 @@ def test_the_rule_blocks_only_the_stand_address_outbound(tmp_path,
     assert guest.rules == set()
 
 
+def _block_with(tmp_path, monkeypatch, close_reply):
+    seen, said = [], []
+    guest = FakeGuest()
+    sc = _scenario(tmp_path, guest, monkeypatch)
+
+    def ps(script):
+        seen.append(script)
+        if "SetTcpEntry" in script:
+            return close_reply
+        return guest.ps(script)
+    sc.ps = ps
+    sc._guest = guest
+    sc.say = said.append
+    return sc, seen, said
+
+
+def test_block_then_closes_open_connections_to_the_stand(tmp_path, monkeypatch):
+    sc, seen, said = _block_with(tmp_path, monkeypatch,
+                                 (0, "tcp_closed=2 tcp_failed=0 tcp_live=0 codes=87 live=none\n"))
+    sc.fw_block()
+    ip = ".".join(["10", "0", "0", "7"])
+    assert len(seen) == 2
+    assert "New-NetFirewallRule" in seen[0] and ip in seen[0]
+    assert "SetTcpEntry" in seen[1] and "'" + ip + "'" in seen[1]
+    assert any("tcp_closed=2" in m and "tcp_live=0" in m and "codes=87" in m for m in said)
+    assert sc.fw_name  # the rule stays: the cut is in force
+
+
+def test_vanished_row_errors_are_not_a_failure(tmp_path, monkeypatch):
+    sc, seen, said = _block_with(tmp_path, monkeypatch,
+                                 (0, "tcp_closed=1 tcp_failed=0 tcp_live=0 codes=87,1168 live=none\n"))
+    sc.fw_block()
+
+
+def test_old_format_output_fails_clearly_and_removes_the_rule(tmp_path, monkeypatch):
+    # the exact output of the failed real run
+    sc, seen, said = _block_with(tmp_path, monkeypatch, (0, "tcp_closed=2 tcp_failed=1"))
+    with pytest.raises(S.StepFail) as e:
+        sc.fw_block()
+    assert "old format" in str(e.value)
+    assert sc._guest.rules == set()
+
+
+def test_live_rows_left_fail_with_rows_and_remove_the_rule(tmp_path, monkeypatch):
+    sc, seen, said = _block_with(tmp_path, monkeypatch,
+                                 (0, "tcp_closed=2 tcp_failed=1 tcp_live=1 codes=5 live=5:50123\n"))
+    with pytest.raises(S.StepFail) as e:
+        sc.fw_block()
+    assert "5:50123" in str(e.value) and "1 live" in str(e.value)
+    assert sc._guest.rules == set() and sc.fw_name is None
+    assert any("Remove-NetFirewallRule" in x for x in seen)
+
+
+@pytest.mark.parametrize("reply", [(1, "boom"), (0, "nothing")])
+def test_failing_close_script_is_a_step_fail_and_removes_the_rule(tmp_path, monkeypatch, reply):
+    sc, seen, said = _block_with(tmp_path, monkeypatch, reply)
+    with pytest.raises(S.StepFail) as e:
+        sc.fw_block()
+    assert "SetTcpEntry" in str(e.value)
+    assert sc._guest.rules == set() and sc.fw_name is None
+
+
 def test_stand_address_must_be_an_ip_literal():
     assert S.stand_address("http://" + ".".join(["10", "0", "0", "7"])
                            + ":8448") == ".".join(["10", "0", "0", "7"])
@@ -366,7 +437,7 @@ def test_stand_address_must_be_an_ip_literal():
 
 def test_table_has_a_row_with_a_frame_for_every_step(tmp_path, monkeypatch):
     guest = FakeGuest()
-    sc = _scenario(tmp_path, guest, monkeypatch)
+    sc = _scenario_offline(tmp_path, guest, monkeypatch)
     quiet = lambda: None
     steps = [(n, quiet) for n in S.STEPS if n not in ("net_cut", "net_restore")]
     steps.insert(S.STEPS.index("net_cut"), ("net_cut", sc.net_cut))
@@ -663,6 +734,7 @@ def test_open_room_with_two_rows_of_one_name_fails_not_guesses(tmp_path,
     assert clicks == []
 
 
+MESSAGE_LIST_ID = "chat.message-list"   # the timeline the bubble lookup is bound to
 PEER_BOX = (347, 315, 357, 325)       # B's bubble in the fake chat tree
 EMOJI_BOXES = [(244, 264, 264, 284), (280, 264, 300, 284),
                (316, 264, 336, 284)]  # the hover bar above it; 2nd = (290, 274)
@@ -765,6 +837,7 @@ def _react_scenario(tmp_path, monkeypatch, after, preview_ok=True,
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     sc.uia = FakeUia()
     sc.uia.edit(COMPOSER_ID, "Message", (405, 609, 970, 657))
+    sc.uia.add(MESSAGE_LIST_ID, "", (300, 90, 1000, 600), type="Group")
     sc.uia.add("", S.REACT_PEER_TEXT, PEER_BOX)
     for i in range(chip):
         sc.uia.add(CHIP_ID, "👍 1", (258, 163 + 40 * i, 299, 189 + 40 * i))
@@ -2164,6 +2237,7 @@ def _reply_scenario(tmp_path, monkeypatch, peer, after, header=None,
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     fu = FakeUia()
     fu.add("", header or sc.room, (100, 40, 300, 70))
+    fu.add(MESSAGE_LIST_ID, "", (0, 90, 1000, 700), type="Group")
     if peer:
         fu.add("", "hello from B", (peer[0] - 5, peer[1] - 5,
                                     peer[0] + 5, peer[1] + 5))

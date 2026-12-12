@@ -29,7 +29,7 @@ newm() {
   fi
   git -C "$C" update-ref refs/heads/master "$n"; printf '%s' "$n"
 }
-printf '#!/bin/sh\necho "STAGE stub $1"\nexit "$(cat "%s/android_rc" 2>/dev/null || echo 0)"\n' "$T" > "$T/pipe.sh"
+printf '#!/bin/sh\n: > "$3/cores.done"\necho "STAGE stub $1"\nexit "$(cat "%s/android_rc" 2>/dev/null || echo 0)"\n' "$T" > "$T/pipe.sh"
 printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
 printf '[ ! -f "%s/lbuild_fail" ]\n' "$T" > "$T/lbuild.sh"
 printf '[ -f "%s/guard_rc" ] && exit "$(cat "%s/guard_rc")"\nexec "$@"\n' "$T" "$T" > "$T/guard.sh"

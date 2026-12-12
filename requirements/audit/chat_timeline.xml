@@ -2054,7 +2054,7 @@
       funnel into the same Android window/IME back-dispatch pipeline for this precedence
       question, so this is not expected to differ, but a literal edge-swipe was not physically
       reproduced this pass. Separately, this pass also newly confirmed (previously flagged
-      "unverified" in HANDOFF.md) that `devctl.py`'s VM-Service path — `find`/`activate`/`tree`
+      "unverified" in devctl.py's own help text) that `devctl.py`'s VM-Service path — `find`/`activate`/`tree`
       against the real semantics tree — works over `adb forward` on a real Android device, not
       only on desktop platforms; the only wrinkle was an ambient `http_proxy` env var hijacking
       the loopback connection, unrelated to the app or adb.</evidence>

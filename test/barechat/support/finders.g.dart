@@ -28,6 +28,8 @@ abstract final class LoginFinders {
       find.bySemanticsIdentifier(LoginIds.addAccountClose);
   static Finder get addAccountCloseByKey =>
       find.byKey(LoginKeys.addAccountClose);
+  static Finder get openAgent => find.bySemanticsIdentifier(LoginIds.openAgent);
+  static Finder get openAgentByKey => find.byKey(LoginKeys.openAgent);
   static Finder get addAccountNote =>
       find.bySemanticsIdentifier(LoginIds.addAccountNote);
   static Finder get addAccountNoteByKey => find.byKey(LoginKeys.addAccountNote);
@@ -401,6 +403,9 @@ abstract final class StartupErrorFinders {
 abstract final class DialogFinders {
   static Finder get confirm => find.bySemanticsIdentifier(DialogIds.confirm);
   static Finder get cancel => find.bySemanticsIdentifier(DialogIds.cancel);
+  static Finder get close => find.bySemanticsIdentifier(DialogIds.close);
+  static Finder get recoveryClose =>
+      find.bySemanticsIdentifier(DialogIds.recoveryClose);
   static Finder get newGroupEncryptSwitch =>
       find.bySemanticsIdentifier(DialogIds.newGroupEncryptSwitch);
   static Finder get newGroupEncryptSwitchByKey =>
@@ -618,6 +623,17 @@ abstract final class AgentMcpFinders {
       find.byKey(AgentMcpKeys.mcpTool(toolName));
 }
 
+abstract final class AgentHomeFinders {
+  static Finder get agentHomeSettings =>
+      find.bySemanticsIdentifier(AgentHomeIds.agentHomeSettings);
+  static Finder get agentHomeSettingsByKey =>
+      find.byKey(AgentHomeKeys.agentHomeSettings);
+  static Finder get agentHomeNote =>
+      find.bySemanticsIdentifier(AgentHomeIds.agentHomeNote);
+  static Finder get agentHomeNoteByKey =>
+      find.byKey(AgentHomeKeys.agentHomeNote);
+}
+
 abstract final class AgentListEntryFinders {
   static Finder get agentListEntry =>
       find.bySemanticsIdentifier(AgentListEntryIds.agentListEntry);
@@ -702,6 +718,10 @@ abstract final class AgentSettingsFinders {
       find.bySemanticsIdentifier(AgentSettingsIds.agentEffortSelect);
   static Finder get agentEffortSelectByKey =>
       find.byKey(AgentSettingsKeys.agentEffortSelect);
+  static Finder get agentMaxTokensField =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentMaxTokensField);
+  static Finder get agentMaxTokensFieldByKey =>
+      find.byKey(AgentSettingsKeys.agentMaxTokensField);
   static Finder get agentAccessRoom =>
       find.bySemanticsIdentifier(AgentSettingsIds.agentAccessRoom);
   static Finder agentAccessRoomByKey(String roomId) =>
@@ -806,6 +826,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   LoginIds.signIn: LoginKeys.signIn,
   LoginIds.logo: LoginKeys.logo,
   LoginIds.addAccountClose: LoginKeys.addAccountClose,
+  LoginIds.openAgent: LoginKeys.openAgent,
   LoginIds.addAccountNote: LoginKeys.addAccountNote,
   LoginIds.signInFocusRing: LoginKeys.signInFocusRing,
   LoginIds.connectionNote: LoginKeys.connectionNote,
@@ -918,6 +939,8 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentMcpIds.mcpConfirmNo: AgentMcpKeys.mcpConfirmNo,
   AgentMcpIds.mcpArgsInput: AgentMcpKeys.mcpArgsInput,
   AgentMcpIds.mcpArgsOk: AgentMcpKeys.mcpArgsOk,
+  AgentHomeIds.agentHomeSettings: AgentHomeKeys.agentHomeSettings,
+  AgentHomeIds.agentHomeNote: AgentHomeKeys.agentHomeNote,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
   AgentListEntryIds.agentListNewChat: AgentListEntryKeys.agentListNewChat,
@@ -931,6 +954,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentSettingsIds.agentModelField: AgentSettingsKeys.agentModelField,
   AgentSettingsIds.agentModelLoad: AgentSettingsKeys.agentModelLoad,
   AgentSettingsIds.agentEffortSelect: AgentSettingsKeys.agentEffortSelect,
+  AgentSettingsIds.agentMaxTokensField: AgentSettingsKeys.agentMaxTokensField,
   AgentSettingsIds.agentAccessEmpty: AgentSettingsKeys.agentAccessEmpty,
   StoryComposerIds.storyPickCamera: StoryComposerKeys.storyPickCamera,
   StoryComposerIds.storyPickPhoto: StoryComposerKeys.storyPickPhoto,

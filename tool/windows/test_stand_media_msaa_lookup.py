@@ -128,3 +128,36 @@ def test_import_photos_miss_names_the_lookup_verdict_and_nodes():
     assert "name /" in why and ": 2 hits" in why
     assert "Button:Сделать стикеры из ваших фото (JPEG, PNG)" in why
     assert len(sc.clicks) == 2  # sticker control and menu entry only
+
+
+class _StickerSc(_ClickSc):
+    def type_a(self, text):
+        pass
+
+    def gi(self, *a):
+        pass
+
+
+@pytest.mark.parametrize("ok_label", ["Ok", "Ок"])
+def test_send_sticker_clicks_pack_name_ok_in_en_and_ru(ok_label):
+    # The pack name dialog's button is the app's own "ok" string: «Ок»
+    # (Cyrillic) under the Russian UI, "Ok" under English; the step must
+    # click it in both, not only a hard-coded English label.
+    fu = FakeUia()
+    fu.add("chat.chat-composer-emoji-stickers", "Emoji and stickers",
+           (0, 0, 40, 40), type=BTN)
+    fu.add("chat.chat-composer-sticker-entry", "Stickers", (0, 50, 40, 90),
+           type=BTN)
+    fu.add("sticker-manager.import-photos", "Import", (0, 100, 40, 140),
+           type=BTN)
+    fu.add("", "Имя файла", (0, 150, 40, 190), type="ControlType.Edit")
+    fu.add("", "Назовите этот набор стикеров", (0, 200, 40, 240))
+    fu.add("", "Отмена", (50, 300, 90, 340), type=BTN)
+    fu.add("", ok_label, (500, 300, 540, 340), type=BTN)
+    fu.add("", "Skip", (0, 400, 40, 440), type=BTN)
+    fu.add("sticker-manager.sticker-tile", "pack", (0, 500, 40, 540),
+           type=BTN)
+    sc = _StickerSc()
+    M.send_sticker(sc, lambda: _nodes(fu), lambda f, t: f(),
+                   lambda s: None, "C:/x.png", "pack")
+    assert (520, 320) in sc.clicks, sc.clicks

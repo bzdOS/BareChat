@@ -836,10 +836,19 @@ class SyncUseCase {
           // only the fallback for an unknown, empty or all-invisible cache.
           // Newest first, the convention of ChatController.lastEventId. A
           // reaction or its redaction is not a message to preview.
+          // A cache whose newest message is older than the room's known
+          // latest event time is behind (the newest never reached it before
+          // a restart): it does not settle the preview, the network page does.
           var visible = await _cachedVisibleEvents(room.id);
-          if (visible.isEmpty) {
-            final res = await _backend.getMessages(room.id, limit: 20);
-            visible = res.events.where((e) => !e.isUnpreviewable);
+          if (RoomStore.previewBehind(room, visible)) {
+            try {
+              final res = await _backend.getMessages(room.id, limit: 20);
+              final fresh = res.events.where((e) => !e.isUnpreviewable);
+              if (fresh.isNotEmpty) visible = fresh;
+            } catch (_) {
+              // Offline: an older cached preview beats none.
+              if (visible.isEmpty) rethrow;
+            }
           }
           if (visible.isEmpty) continue;
           _previewFetched[room.id] = (

@@ -149,6 +149,40 @@ pub(crate) fn attach_store(
     }
 }
 
+/// How long a response may stall (no byte read) before the request fails.
+/// Longer than the 30 s sync long poll with margin (10 s). A link that goes dead
+/// under an in-flight request (packets vanish, the connection stays open)
+/// would otherwise hold the send-queue worker inside that request for
+/// minutes, and a queue wake cannot reach a worker that is awaiting a request.
+pub const HTTP_READ_TIMEOUT: Duration = Duration::from_secs(40);
+
+/// How long establishing a TCP connection may take before the request fails.
+/// On a dead link (packets dropped, not refused) the SYN is retried by the
+/// kernel with doubling pauses (1, 2, 4 ... 64 s); a connect started while the
+/// link was down would then complete only at the next retry after the link is
+/// back, up to about a minute late, and a queue wake cannot reach a worker that
+/// is awaiting a connect. A short limit makes it fail and retry on a fresh SYN.
+pub const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+// START_APP_CLIENT_BUILDER_FN
+/// purpose: (contract) THE ONE place that creates a `ClientBuilder` in the
+///   core (clippy.toml forbids `Client::builder` and `ClientBuilder::new`
+///   everywhere else): user agent (FC #912), the HTTP read and connect timeouts, the
+///   encryption settings and the refresh-token handling (REQ-AUTH-013), so
+///   login, register, restore and probes cannot drift apart.
+/// input: none. output: the builder; the caller adds homeserver and store.
+/// sideEffects: none.
+// END_APP_CLIENT_BUILDER_FN
+#[allow(clippy::disallowed_methods)]
+pub(crate) fn app_client_builder() -> matrix_sdk::ClientBuilder {
+    Client::builder()
+        .user_agent(USER_AGENT)
+        .read_timeout(HTTP_READ_TIMEOUT)
+        .connect_timeout(HTTP_CONNECT_TIMEOUT)
+        .with_encryption_settings(encryption_settings())
+        .handle_refresh_tokens()
+}
+
 /// A client for callers that own no BareChatClient handle (tests, the console
 /// tool, throwaway probes): it gets its own empty per-account state. Anything
 /// attached to a handle goes through [`make_client_for`] with the handle's state.
@@ -174,7 +208,7 @@ pub async fn make_client_for(
     db_path: Option<&str>,
     store_key: Option<&[u8; 32]>,
 ) -> Result<Client, String> {
-    let mut builder = Client::builder().user_agent(USER_AGENT);
+    let mut builder = app_client_builder();
     if hs.starts_with("http://") || hs.starts_with("https://") {
         // Full URL: skip .well-known discovery (matrix-sdk still probes it
         // even for plain http:// URLs per lib.rs:1133-1136, which fails on
@@ -184,20 +218,6 @@ pub async fn make_client_for(
         // Bare server name: keep discovery.
         builder = builder.server_name(&ServerName::parse(hs).map_err(|e| e.to_string())?);
     }
-    builder = builder
-        .with_encryption_settings(encryption_settings())
-        // REQ-AUTH-013: makes the Client transparently retry a request that
-        // came back M_UNKNOWN_TOKEN by calling refresh_access_token() first
-        // — see spawn_session_listener's doc comment for the full mechanism
-        // and why this is safe to enable unconditionally here even for
-        // callers (register, login_with_token, login_with_access_token) that
-        // never actually request a refresh token: with no refresh token on
-        // the session, refresh_access_token() just returns
-        // RefreshTokenError::RefreshTokenRequired, which this flag's own
-        // handling treats as "not supported, ignore" (matrix-sdk-0.18.0
-        // src/client/futures.rs) — i.e. it's a pure no-op, identical to
-        // today's behavior, for any session that doesn't have one.
-        .handle_refresh_tokens();
     if let Some(path) = db_path {
         if !path.is_empty() {
             // Attach the SAME sqlite store barechat_init uses, so a

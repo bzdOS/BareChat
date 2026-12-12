@@ -217,6 +217,7 @@ class _RailNewChat extends StatelessWidget {
       IconButton(
         key: AppShellKeys.railNewChat,
         onPressed: onTap,
+        tooltip: label,
         style: IconButton.styleFrom(
           backgroundColor: p.acc,
           foregroundColor: p.accInk,
@@ -270,6 +271,7 @@ class _RailAvatarState extends State<_RailAvatar> {
       Semantics(
         button: true,
         selected: widget.selected,
+        label: label,
         child: InkWell(
           key: AppShellKeys.railAvatar,
           onTap: widget.onTap,

@@ -46,6 +46,7 @@ class FakeSc:
     click_menu_item = S.Scenario.click_menu_item
     menu_item_near = S.Scenario.menu_item_near
     wheel_reveal = S.Scenario.wheel_reveal
+    held_nodes = S.Scenario.held_nodes   # this fake never records a read, so nothing is held
 
     def __init__(self, screens, after_click=None):
         self.screens, self.after_click = screens, after_click

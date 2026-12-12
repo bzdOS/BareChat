@@ -7,12 +7,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Changelog
 
-## v1.0.1 — unreleased
+## 0.6.0 (unreleased)
 
 The first BareChat version. BareChat forked from
 [FluffyChat](https://github.com/krille-chan/fluffychat) v2.x and replaced its
-Matrix engine, so this is a new 1.x line rather than a continuation of
-FluffyChat's version numbers.
+Matrix engine, so this is a new version line rather than a continuation of
+FluffyChat's version numbers. The release target is 0.6.0 (`pubspec.yaml`).
+
+BareChat is no longer only a Matrix client: it has built-in AI agents, described
+in the first block below and in the README and PRIVACY.md.
 
 ### Added
 
@@ -25,16 +28,34 @@ FluffyChat's version numbers.
   group, space), and an open chat stays open when the window turns narrow.
 - **Chat list filters** are now All and Unread chips plus a "More filters" menu,
   so the list starts right under the search field.
-- **AI agents.** An agent row in the chat list opens a chat with an assistant that
-  calls the model from your device with your own key.
-- **One key per provider.** Agent settings keep a separate key for each provider
-  (Anthropic, OpenRouter, OpenCode Zen, Command Code, Z.ai or any
-  OpenAI-compatible server), with a model and reasoning effort per agent.
-- **Agent tools.** Agents can list your rooms, set reminders and send a message
-  only after you confirm; one button turns an agent reply into a task.
-- **MCP tools (desktop).** Agents can use any MCP server you configure, with a
-  confirmation before every tool call.
-- **Local hub page (desktop)** with open tasks, journal and presence.
+- **Built-in AI agents.** An agent row in the chat list opens a chat with a
+  language model. The app calls the provider directly from your device with your
+  own API key (kept in the platform secure storage, one key per provider);
+  requests are made by the native core. Providers: Anthropic, OpenRouter,
+  OpenCode Zen, OpenCode Go, Command Code, Z.ai, Z.ai Coding Plan and any
+  OpenAI-compatible server (plain `http://` only for loopback). The model is
+  chosen per conversation from a chip in the chat header, with a Free section
+  for providers that mark free models; reasoning effort and the reply limit are
+  settings; a failed key save and request timeouts are reported in the chat.
+- **Several agent conversations**, each with its own provider and model, that
+  can be renamed and deleted. The agent also works without a Matrix sign-in
+  (a button on the login screen); it then has no access to any chat.
+- **Agent tools.** Reminders that ring (system-scheduled on Android, iOS and
+  macOS; a timer while the app runs on Linux and Windows); listing your chats;
+  `read_room` and `search_messages`, which read a Matrix room only after you
+  answer a card allowing that room (revocable in the agent settings); and
+  sending a message only after a card shows the exact room and text. One button
+  turns an agent reply into a task for a local hub.
+- **MCP client (desktop).** A page in the settings starts a local stdio MCP
+  server from a command you type, lists its tools and runs one by hand, with a
+  confirmation showing the arguments before every call. The agent chat uses the
+  same client for a locally installed task hub (read-only tools without asking,
+  adding a task or sending to a queue after a confirmation). The whole-hub
+  overview page exists behind the build-time flag `BARECHAT_HUB_VIEW` and is off
+  by default.
+- **Agent log.** `agent-log.jsonl` in the app documents directory (rotated at
+  2 MiB) records tool names, counts, sizes, durations and status codes, never
+  keys or message text. Nothing in it is sent anywhere.
 - **Media of every kind** can be sent and received: files, archives, files with
   non-Latin names, photos, several photos in one message, video and voice.
 - **Photos keep their EXIF data** when sent.
@@ -60,6 +81,13 @@ FluffyChat's version numbers.
 
 ### Changed
 
+- **Faster chat list and chat open:** the room order comes from the core, the
+  newest messages are read from the local event cache, redraws are fewer, and a
+  wedged send is retried.
+- **Share-file size** is checked against the homeserver's upload limit before
+  sending.
+- macOS keeps secrets in a fallback keychain when the data-protection keychain
+  is unavailable.
 - **The Matrix backend is now [`matrix-rust-sdk`](https://github.com/matrix-org/matrix-rust-sdk),
   reached through hand-written `dart:ffi` bindings.** The pure-Dart
   `package:matrix` SDK is gone. Sync, end-to-end encryption (vodozemac),
@@ -163,10 +191,9 @@ FluffyChat's version numbers.
 
 ### Known gaps
 
-- No public release channel exists yet. Windows has no CI job; see
-  [`windows/README-packaging.md`](windows/README-packaging.md).
-- The Windows executable and its resource strings still carry FluffyChat
-  branding (`fluffychat.exe`, `chat.fluffy`).
+- No public release channel exists yet; see
+  [`windows/README-packaging.md`](windows/README-packaging.md) for the Windows
+  package.
 - iOS and macOS are unverified: the build scaffolding is present, but no release
   has been produced or tested.
 

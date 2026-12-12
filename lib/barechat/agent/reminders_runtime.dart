@@ -8,10 +8,11 @@
 // would not know them.
 import 'dart:io' show Platform;
 
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/reminders.dart';
 import 'package:barechat/barechat/domain/notification_strings.dart';
 import 'package:barechat/l10n/l10n.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -64,7 +65,12 @@ class PluginReminderBackend implements ReminderBackend {
       }
     } catch (e) {
       // Cannot tell: try; a refusal by the system is reported by schedule().
-      debugPrint('PluginReminderBackend: permission check failed: $e');
+      AgentLog.error(
+        'PluginReminderBackend',
+        'permission_check_failed',
+        cause: e,
+        fields: {'detail': '$e'},
+      );
     }
     return true;
   }

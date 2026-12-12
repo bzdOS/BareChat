@@ -101,22 +101,118 @@ String chatExportLine(
 ) =>
     '[$time] ${displayNameFor(ev.senderId ?? '?', nicknames, memberNames)}: ${ev.body}';
 
-/// The "message sent" confirmation. The app theme floats snackbars at the
-/// bottom of the screen, which is exactly where the composer sits, so a click
-/// on the input right after sending hit the snackbar. The bottom margin lifts
-/// it clear of the input bar.
+/// The one non-interactive confirmation toast (message sent, message
+/// scheduled). A floating SnackBar sat just above the
+/// composer, over the newest message, and swallowed the pointer events of a
+/// long-press on the just-sent message (no message menu opened). So this is
+/// an overlay toast at the top of the screen, wrapped in [IgnorePointer]: it
+/// never takes input and never covers the newest-message area. Its text stays
+/// in the semantics tree as a live region.
 class ChatViewSentToast {
-  static void show(BuildContext context) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(L10n.of(context).chatViewMessageSent),
-          duration: const Duration(seconds: 1),
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-          width: null,
+  static OverlayEntry? _current;
+
+  static void show(
+    BuildContext context, {
+    String? text,
+    Duration duration = const Duration(seconds: 1),
+  }) {
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    text ??= L10n.of(context).chatViewMessageSent;
+    _current?.remove();
+    _current?.dispose();
+    late final OverlayEntry entry;
+    void done() {
+      if (_current == entry) _current = null;
+      entry.remove();
+      entry.dispose();
+    }
+
+    entry = OverlayEntry(
+      builder: (ctx) => _SentToastBody(text: text!, duration: duration, onDone: done),
+    );
+    _current = entry;
+    overlay.insert(entry);
+  }
+}
+
+class _SentToastBody extends StatefulWidget {
+  const _SentToastBody({
+    required this.text,
+    required this.duration,
+    required this.onDone,
+  });
+  final String text;
+  final Duration duration;
+  final VoidCallback onDone;
+
+  @override
+  State<_SentToastBody> createState() => _SentToastBodyState();
+}
+
+class _SentToastBodyState extends State<_SentToastBody>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    // Visible for [duration] plus a short fade in and out.
+    _c = AnimationController(
+      vsync: this,
+      duration: widget.duration + const Duration(milliseconds: 300),
+    )..forward().whenComplete(widget.onDone);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final opacity = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 150),
+      TweenSequenceItem(
+        tween: ConstantTween(1.0),
+        weight: widget.duration.inMilliseconds.toDouble(),
+      ),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0), weight: 150),
+    ]).animate(_c);
+    return Positioned(
+      top: MediaQuery.paddingOf(context).top + kToolbarHeight + 8,
+      left: 16,
+      right: 16,
+      child: IgnorePointer(
+        child: FadeTransition(
+          opacity: opacity,
+          child: Center(
+            child: Semantics(
+              liveRegion: true,
+              child: Material(
+                color: theme.colorScheme.inverseSurface,
+                elevation: 4,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Text(
+                    widget.text,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onInverseSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-      );
+      ),
+    );
   }
 }
 
@@ -4411,18 +4507,13 @@ class BCChatViewController extends BCChatViewState
     if (!mounted) return;
     _textController.clear();
     setState(() {});
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            L10n.of(
-              context,
-            ).chatViewMessageWillSend(_fmtScheduleTime(context, sendAt)),
-          ),
-          duration: const Duration(seconds: 3),
-        ),
-      );
+    ChatViewSentToast.show(
+      context,
+      text: L10n.of(
+        context,
+      ).chatViewMessageWillSend(_fmtScheduleTime(context, sendAt)),
+      duration: const Duration(seconds: 3),
+    );
   }
 
   String _fmtScheduleTime(BuildContext context, DateTime dt) {
@@ -7807,7 +7898,7 @@ class BCChatViewController extends BCChatViewState
                                           event: event,
                                           roomId: widget.roomId,
                                           outgoing: outgoing,
-                                          encrypted: c.isEncrypted,
+                                          encrypted: c.eventIsEncrypted(event),
                                           deliveryState: outgoing
                                               ? deliveryStateOf(event, c.events, ownId: c.userId, readUpToEventId: c.readUpToEventId)
                                               : BCDeliveryState.sent,

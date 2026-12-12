@@ -59,7 +59,10 @@ pub(crate) const DEFAULT_LOG_FILTER: &str =
 pub fn init_logging() {
     INIT_LOGGING.call_once(|| {
         use tracing_subscriber::prelude::*;
-        let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        // One EnvFilter per output layer (not a global one): the request
+        // observer below needs the SDK's `matrix_sdk::http_client` spans and
+        // debug events enabled for itself without raising what the log shows.
+        let make_filter = || tracing_subscriber::EnvFilter::try_from_default_env()
             .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(DEFAULT_LOG_FILTER));
         #[cfg(target_os = "android")]
         let out_layer = tracing_subscriber::fmt::layer()
@@ -70,10 +73,13 @@ pub fn init_logging() {
         let ring_layer = tracing_subscriber::fmt::layer()
             .with_ansi(false)
             .with_writer(RingMake);
+        let observer = crate::http_observer::ObserverLayer(crate::http_observer::global().clone())
+            .with_filter(tracing_subscriber::filter::Targets::new()
+                .with_target("matrix_sdk::http_client", tracing::Level::DEBUG));
         let _ = tracing_subscriber::registry()
-            .with(filter)
-            .with(out_layer)
-            .with(ring_layer)
+            .with(out_layer.with_filter(make_filter()))
+            .with(ring_layer.with_filter(make_filter()))
+            .with(observer)
             .try_init();
     });
 }

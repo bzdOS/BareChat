@@ -202,8 +202,8 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
-# Reconciliation reports, one per requirement, written by workers following
-# requirements/reconcile-prompt.md. Annotated here rather than requiring each
+# Reconciliation reports, one per requirement, written by workers. Annotated
+# here rather than requiring each
 # report to carry a header: they are generated output, and a fleet producing
 # hundreds of them would otherwise silently break this repository's REUSE
 # compliance one file at a time.
@@ -251,11 +251,10 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2024-Present JuBanCo"
 SPDX-License-Identifier = "MIT"
 
-# L10N confidence data and triage documents.
+# L10N confidence data.
 [[annotations]]
 path = [
-    "l10n-bo-confidence.tsv",
-    "requirements/TRIAGE-missing.md"
+    "l10n-bo-confidence.tsv"
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
@@ -312,18 +311,6 @@ path = [
     "ui-snapshots/**",
     ".claude/agents/barechat-coder.md",
     ".claude/settings.json",
-    "docs/RELEASE-NOTES-v1.0.1-draft.md",
-    "docs/UPSTREAM-ISSUE-webcrypto-16kb-page-size.md",
-    "docs/d5-runbook.md",
-    "docs/n15-flutter-bootstrap-branch.md",
-    "docs/n16-stamp-gate-analysis.md",
-    "docs/n17-snapshot-bootstrap-green.md",
-    "docs/n18-flutter-tools-offline-warmup.md",
-    "docs/n21-d5-preflight.md",
-    "docs/n22-d5-dry-run.md",
-    "docs/n23-d5-space-preflight.md",
-    "docs/settings-route-runbook.md",
-    "docs/store-play-inventory.md",
     "native/barechat_core/Cargo.lock",
     "native/barechat_core/src/tests_outbox_sync_write.rs",
     "native/barechat_core/src/tests_unread_fixture.rs",
@@ -333,7 +320,6 @@ path = [
     "requirements/map/push_notifications.xml",
     "requirements/map/search_filter.xml",
     "requirements/map/ui_theme.xml",
-    "requirements/t22-coverage.md",
     "scripts/android_firstlaunch_loop.sh",
     "scripts/android_firstlaunch_parse.sh",
     "scripts/core-ndk-version",
@@ -455,7 +441,6 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
 path = [
-    "docs/lib-rs-split-plan.md",
     "native/barechat_core/ffi_surface.txt"
 ]
 precedence = "override"

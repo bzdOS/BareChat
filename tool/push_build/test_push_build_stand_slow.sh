@@ -52,6 +52,7 @@ export PB_WIN_PING_CMD="true" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_BUILD
 printf '#!/bin/sh\nexit 0\n' > "$T/noop_guard.sh"; printf '#!/bin/sh\nexit 0\n' > "$T/noop_build.sh"
 unset SPARE_SSH FR_ENV_FILE PB_LINUX_PROBE_CMD PB_WIN_PROBE_CMD || true
 export PB_PIN_FILE="$T/pinned-runs.txt"   # never the live pin list
+printf 'echo "HEADLESS GATE: OK stub"\n' > "$T/hl.sh"; export PB_HEADLESS_CMD="sh $T/hl.sh"   # the gate is required and green here
 J="$S/journal.tsv"
 lstate() { awk '{print $2}' "$S/master/linux.line" 2>/dev/null; }
 wstate() { awk '{print $2}' "$S/master/windows.line" 2>/dev/null; }

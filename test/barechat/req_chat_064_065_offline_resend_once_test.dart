@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// REQ-CHAT-064/065, T1.1 scenario 3 (ROADMAP L370): offline send -> process
+// REQ-CHAT-064/065, offline-resend scenario: offline send -> process
 // kill -> network back -> message sent exactly once (not lost, not duplicated).
 
 import 'package:barechat/barechat/barechat_backend.dart';

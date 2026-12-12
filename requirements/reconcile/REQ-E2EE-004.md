@@ -39,4 +39,4 @@ the nearest following test/group declaration was located and scanned for real `e
 calls, quoted above rather than assumed. Where no assertion was found nearby the status is
 `TEST-WEAK` or `UNKNOWN` rather than `TEST` — an existing annotation is not itself proof.
 
-SUMMARY: REQ-E2EE-004 clauses=1 test=1 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=0 unknown=0 annotated=1 fixed=0 added=0 deleted=0 dupes=0 escalations=0
+SUMMARY: REQ-E2EE-004 clauses=1 test=1 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=0 unknown=0 annotated=2 fixed=0 added=0 deleted=0 dupes=0 escalations=0

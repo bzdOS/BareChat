@@ -51,6 +51,9 @@ def verdict(key, platform, **fmt):
 
 
 def main(argv):
+    if len(argv) == 4 and argv[1] == "wait":
+        print(wait(argv[3], argv[2]))
+        return 0
     if len(argv) < 3 or argv[1] != "dump":
         sys.stderr.write("usage: expect_core.py dump <platform> [key=value ...]\n")
         return 2

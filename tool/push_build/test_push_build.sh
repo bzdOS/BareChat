@@ -416,6 +416,48 @@ chk "lints: absent selectors is SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE 
 chk "lints: absent ui-logic is SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic SKIP')" 1
 chk "lints: skips do not fail the gate" "$rc" 91
 
+# ---- the REUSE_android branch runs the same early gate before it copies the APKs ----
+# A tool/-only change skips phase_build (and its schema_checks) and goes straight to reuse +
+# scenario, so the gate must run on this tree here too. REUSE_android is only reached through a
+# real tick (pipeline() runs inside process()), so this section runs full ticks with the reuse
+# preconditions set up directly: built.android on an older tip, its APK directory, and a
+# tool/-only commit between the two. The slot build and the scenario are stubbed.
+C5="$T/c5.git"; W5="$T/w5"; S5D="$T/c5state"; WT5="$T/wt5"
+git -c init.defaultBranch=master init -q --bare "$C5"; git init -q "$W5"
+g5() { git -C "$W5" -c user.email=t@t -c user.name=t "$@"; }
+mkdir -p "$W5/scripts" "$W5/tool"
+printf '#!/bin/sh\nexit 0\n' > "$W5/scripts/prepare_tree.sh"
+g5 add -A; g5 commit -q -m base; g5 push -q "$C5" HEAD:refs/heads/master   # WT5 is made by prepare_tree
+run5() { env -u PB_PIPELINE_CMD PB_CANON="$C5" PB_STATE="$S5D" PB_BUILD_TREE="$WT5" \
+  PB_DEVICE=x PB_DEVICE_LOCK="$T/dev5.lock" PB_HOMESERVER=http://127.0.0.1:8448 PB_CONSOLE_BIN="$T/console5" \
+  PB_SLOT_NAME=test5 ANDROID_HOME=x FLUTTER_ROOT=x PB_REQUIRED_PLATFORMS=android \
+  PB_ANDROID_BUILD_CMD="$T/slotbuild5.sh" PB_SCENARIO_CMD="$T/scn5.sh" "$@" bash "$SCRIPT"; }
+: > "$T/dev5.lock"; printf '#!/bin/sh\nexit 0\n' > "$T/console5"; chmod +x "$T/console5"
+printf '#!/bin/sh\necho "SLOT BUILD CALLED"\nexit 0\n' > "$T/slotbuild5.sh"; chmod +x "$T/slotbuild5.sh"
+printf '#!/bin/sh\necho "PHASE_SCENARIO CALLED"\nexit 0\n' > "$T/scn5.sh"; chmod +x "$T/scn5.sh"
+run5   # baseline: the tip is recorded, nothing is built
+B5="$(git -C "$C5" rev-parse refs/heads/master)"
+printf '%s\n' "$B5" > "$S5D/built.android"; mkdir -p "$S5D/run-${B5:0:12}"
+printf 'apk\n' > "$S5D/run-${B5:0:12}/app-x86_64-release.apk"; printf 'apk\n' > "$S5D/run-${B5:0:12}/app-arm64-v8a-release.apk"
+printf 'import sys\nprint("SEL last line rc=0")\nsys.exit(0)\n' > "$W5/tool/check_selectors.py"
+g5 add -A; g5 commit -q -m toolchange; g5 push -q "$C5" HEAD:refs/heads/master   # tool/-only: reuse applies
+run5
+R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
+chk "reuse gate: the reuse path is the one taken" "$(grep -c '^STAGE android REUSED build' "$R5")" 1
+chk "reuse gate: green lint is OK" "$(grep -c '^STAGE lint-selectors OK' "$R5")" 1
+chk "reuse gate: green lint line comes before the REUSED line" \
+  "$(awk '/^STAGE lint-selectors OK/{a=NR} /^STAGE android REUSED build/{b=NR} END{print (a && b && a < b) ? "yes" : "no"}' "$R5")" yes
+chk "reuse gate: green lint reaches the scenario" "$(grep -c 'PHASE_SCENARIO CALLED' "$R5")" 1
+chk "reuse gate: green lint does not rebuild" "$(grep -c 'SLOT BUILD CALLED' "$R5")" 0
+printf 'import sys\nprint("SEL last line rc=1")\nsys.exit(1)\n' > "$W5/tool/check_selectors.py"
+g5 add -A; g5 commit -q -m toolred; g5 push -q "$C5" HEAD:refs/heads/master
+run5
+R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
+chk "reuse gate: red lint names the stage" "$(grep -c '^STAGE lint-selectors FAIL: SEL last line rc=1$' "$R5")" 1
+chk "reuse gate: red lint never reaches the scenario" "$(grep -c 'PHASE_SCENARIO CALLED' "$R5")" 0
+chk "reuse gate: red lint copies no APK" "$(ls "$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)"/app-*-release.apk 2>/dev/null | wc -l)" 0
+chk "reuse gate: red lint is the failed step of the run" "$(awk -F'\t' '$4=="FAIL"{print $8}' "$S5D/journal.tsv" | tail -1 | grep -c 'lint-selectors')" 1
+
 # ---- publish step: the master tip's Android build into PB_PUBLISH_ROOT ----
 C3="$T/c3.git"; W3="$T/w3"; S3D="$T/c3state"; PUB="$T/pub"; L3="$S3D/tick.log"; J3="$S3D/journal.tsv"
 git -c init.defaultBranch=master init -q --bare "$C3"; git init -q "$W3"
@@ -500,14 +542,17 @@ chk "journal: OK without DELAY is step=- delays=-" "$(awk -F'\t' -v s="$K1" '$2=
 # FAIL with a named step and DELAY lines
 printf 'OK a_step\nDELAY a_step 120 500\nDELAY send_message 900 500\nFAIL send_message no echo\nSCENARIO: FAIL steps=1/3 mode=release apk=x failed=send_message\n' > "$T/scn4.log"
 g4 commit -q --allow-empty -m fail1; K2="$(g4 rev-parse HEAD)"; g4 push -q "$C4" "$K2:refs/heads/master"; STUB_RC4=1 run4
-chk "journal: FAIL verdict" "$(awk -F'\t' -v s="$K2" '$2==s {print $4}' "$J4")" FAIL
-chk "journal: FAIL has the failed step" "$(awk -F'\t' -v s="$K2" '$2==s {print $8}' "$J4")" "step=send_message"
-chk "journal: FAIL has the delays" "$(awk -F'\t' -v s="$K2" '$2==s {print $9}' "$J4")" "delays=a_step:120/500,send_message:900/500"
-chk "journal: FAIL line has 9 columns" "$(awk -F'\t' -v s="$K2" '$2==s {print NF}' "$J4")" 10
+# the scenario ran (scenario.log exists), so its failure is a screen audit finding: the run stays OK,
+# the step is named in the journal note, never in the step column
+chk "journal: a red scenario does not fail the run" "$(awk -F'\t' -v s="$K2" '$2==s {print $4}' "$J4")" OK
+chk "journal: a red scenario leaves the step column empty" "$(awk -F'\t' -v s="$K2" '$2==s {print $8}' "$J4")" "step=-"
+chk "journal: a red scenario is named in the note" "$(awk -F'\t' -v s="$K2" '$2==s {print $7}' "$J4" | grep -c 'audit=android:send_message')" 1
+chk "journal: a red scenario has the delays" "$(awk -F'\t' -v s="$K2" '$2==s {print $9}' "$J4")" "delays=a_step:120/500,send_message:900/500"
+chk "journal: a red scenario line has 9 columns" "$(awk -F'\t' -v s="$K2" '$2==s {print NF}' "$J4")" 10
 # no failed= in the summary: the last FAIL step line is taken
 printf 'DELAY s1 5 9\nFAIL s7 boom\nSCENARIO: FAIL steps=1/3\n' > "$T/scn4.log"
 g4 commit -q --allow-empty -m fail2; K3="$(g4 rev-parse HEAD)"; g4 push -q "$C4" "$K3:refs/heads/master"; STUB_RC4=1 run4
-chk "journal: step from the last FAIL line" "$(awk -F'\t' -v s="$K3" '$2==s {print $8}' "$J4")" "step=s7"
+chk "journal: audit step from the last FAIL line" "$(awk -F'\t' -v s="$K3" '$2==s {print $7}' "$J4" | grep -c 'audit=android:s7')" 1
 # a build stage failure without a scenario log: the failed STAGE
 rm -f "$T/scn4.log"; printf 'STAGE cores FAIL\n' > "$T/stage4"
 g4 commit -q --allow-empty -m fail3; K4="$(g4 rev-parse HEAD)"; g4 push -q "$C4" "$K4:refs/heads/master"; STUB_RC4=1 run4

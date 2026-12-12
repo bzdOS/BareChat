@@ -42,7 +42,7 @@ fn line_names_position_and_that_last_step_is_unknown() {
     let st = QueueState { position: Some(queue_position(&reqs, "ev1")), ..Default::default() };
     let e = queued_line("ev1", Duration::from_secs(22), Duration::from_secs(20), &st)["error"].as_str().unwrap().to_string();
     assert!(e.contains("1 request(s) ahead in the persisted queue (0 wedged), this request is waiting behind an earlier one"), "{e}");
-    assert!(e.ends_with("last SDK step not exposed"), "{e}");
+    assert!(e.ends_with("last requests: observer not installed"), "{e}");
     let st = QueueState { position: Some(queue_position(&[r("up1", Some("ev1"), false)], "ev1")), ..Default::default() };
     let e = queued_line("ev1", Duration::from_secs(22), Duration::from_secs(20), &st)["error"].as_str().unwrap().to_string();
     assert!(e.contains("0 request(s) ahead in the persisted queue (0 wedged), this request is being sent"), "{e}");

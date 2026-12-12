@@ -142,6 +142,7 @@ mod client_types;
 mod client_build;
 mod room_json;
 mod room_probe;
+mod http_observer;
 mod logging;
 mod log_mask;
 mod store;
@@ -277,12 +278,16 @@ mod tests_console_media;
 #[cfg(test)]
 mod tests_console_media_queued;
 #[cfg(test)]
+mod tests_http_observer;
+#[cfg(test)]
 mod tests_console_media_queue_position;
 mod tests_media_idle_wait;
 #[cfg(test)]
 mod tests_offline_pending_echo;
 #[cfg(test)]
 mod tests_join_encryption_state;
+#[cfg(test)]
+mod tests_join_without_encryption_event;
 #[cfg(test)]
 mod tests_cancel_send;
 #[cfg(test)]
@@ -297,6 +302,8 @@ mod tests_room_key_claim_timeout;
 mod tests_multi_account_two_servers;
 #[cfg(test)]
 mod tests_offline_queue_key_share;
+#[cfg(test)]
+mod tests_crypto_lock_order;
 
 pub use e2ee_guard::*;
 pub use client_types::*;

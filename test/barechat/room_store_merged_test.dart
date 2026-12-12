@@ -15,7 +15,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('room_store_account_switch_test.dart', () {
-    // T1.1 scenario 4 (ROADMAP L370): account switch A->B->A — no room lost,
+    // Account switch scenario: account switch A->B->A — no room lost,
     // no room duplicated (by id).
 
     BCRoom room(String id) =>

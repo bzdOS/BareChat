@@ -61,7 +61,7 @@ What this establishes:
   problem.
 
 Rotation was exercised repeatedly during this pass and never crashed the app
-(see the separate note in HANDOFF.md about a crash that was *not* caused by
+(a crash seen separately in that pass was *not* caused by
 rotation). `compactMode` was returned to its default (`false`, confirmed via
 devctl) afterwards, so no device state was left changed.
 

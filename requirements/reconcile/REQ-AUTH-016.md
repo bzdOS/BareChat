@@ -32,4 +32,4 @@ ANNOTATED: 0 tests (no test exists)
 ## Notes
 Special-char ID parsing has no test (lib.rs reference is code). A unit test could assert login parsing handles '@user:server.com'.
 
-SUMMARY: REQ-AUTH-016 clauses=2 test=0 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=2 unknown=0 annotated=1 fixed=0 added=0 deleted=0 dupes=0 escalations=0
+SUMMARY: REQ-AUTH-016 clauses=2 test=0 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=2 unknown=0 annotated=0 fixed=0 added=0 deleted=0 dupes=0 escalations=0

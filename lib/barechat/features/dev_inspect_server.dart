@@ -8,13 +8,12 @@
 ///
 /// [DevVmService] (`ext.barechat.*` VM Service extensions) only reaches
 /// builds where the Dart VM Service is enabled — i.e. debug and profile,
-/// not release. The release builds testers get from the Fedora node (per
-/// ORCHESTRATOR-SEED.md: `REDACTED-x64-995f1f4d1`) ship *without* it,
+/// not release. The release builds testers get from the Fedora node
+/// (`REDACTED-x64-995f1f4d1`) ship *without* it,
 /// so `devctl.py --vm-service` against a release binary returns nothing,
 /// `uiautomator`/`xdotool` see no Flutter semantics, and the only thing left
 /// is coordinate-clicking into a void (the original failure this work
-/// addresses — see ORCHESTRATOR-SEED.md: "release linux … отдаёт ПУСТУЮ
-/// a11y-семантику").
+/// addresses: a release linux build returns EMPTY a11y semantics).
 ///
 /// [DevInspectServer] is the release equivalent: a small HTTP server bound
 /// to `127.0.0.1` only (never reachable from the network), enabled when

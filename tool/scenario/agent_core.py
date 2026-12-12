@@ -105,6 +105,7 @@ class Driver:
     def wait_empty(self, why, secs): raise NotImplementedError
     def wait_chip_and_reply(self, frame, model, msg, why, secs): raise NotImplementedError
     def log_count(self, rx): raise NotImplementedError
+    def log_counts(self, rxs): return [self.log_count(rx) for rx in rxs]   # a platform that reads its log once overrides it
     def wait_log(self, rx, n, secs): raise NotImplementedError
     def detail_count(self, rx): raise NotImplementedError
     def log_has(self, line): raise NotImplementedError
@@ -218,7 +219,7 @@ class Core:
 
     def two_chats(self):
         d, a, b, w = self.d, DATA["switched"], DATA["picked"], DATA["chip_wait"]
-        na, nb = d.log_count(chat_log(a, 200)), d.log_count(chat_log(b, 200))
+        na, nb = d.log_counts([chat_log(a, 200), chat_log(b, 200)])
         d.clear_chat()
         try:
             d.wait_empty("empty new conversation", w)
@@ -236,9 +237,10 @@ class Core:
         msg = self._msg("two")
         d.send(msg)
         d.wait_reply("agent-two-reply", b, msg, "in the new conversation", DATA["reply_wait"])
-        if d.log_count(chat_log(b, 200)) <= nb:
+        now_b, now_a = d.log_counts([chat_log(b, 200), chat_log(a, 200)])   # one log read, both judged on it
+        if now_b <= nb:
             raise Fail("the stub saw no new request for %s from the new conversation" % b)
-        if d.log_count(chat_log(a, 200)) != na:
+        if now_a != na:
             raise Fail("the new conversation still sent %s requests after its model was set to %s" % (a, b))
         d.fresh("two")
         d.open_chat("agent-two-reopen")

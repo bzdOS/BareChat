@@ -686,7 +686,7 @@ class _AgentCoreBackend extends RustSdkBackend {
 /// The agent's rows in the chat list (an API key is saved): the real list
 /// entry opens the real agent chat. The agent store is the app's singleton,
 /// rebuilt on a restart over the same preferences and key storage.
-Fixture _agentFixture() {
+Fixture _agentFixture({Widget Function()? home}) {
   final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
   final calls = <String>[];
   final backend = _AgentCoreBackend(calls);
@@ -697,7 +697,8 @@ Fixture _agentFixture() {
       MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: const Scaffold(body: SingleChildScrollView(child: AgentListEntry())),
+        home: home?.call() ??
+            const Scaffold(body: SingleChildScrollView(child: AgentListEntry())),
       ),
     );
     await tester.pumpAndSettle();
@@ -820,6 +821,8 @@ final Map<String, Fixture> fixtures = {
   // the agent's rows in the chat list; the model request goes to a scripted core
   'agent-model-switch': _agentFixture(),
   'agent-conversation-kept': _agentFixture(),
+  // no account: the login screen, its agent button, the agent's own screen
+  'agent-without-login': _agentFixture(home: () => const BCLogin()),
 };
 
 Finder _find(Step s, String sid) {

@@ -41,7 +41,7 @@
        here rather than minting 4 near-identical hardware-blocked siblings
        repeating the same evidence. Hand-added since the original
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md. -->
+       longer exists in this repo. -->
   <verify_real_call_audio_video_io_req ID="REQ-CALL-005" ISSUES="0" OPEN="0">
     <actor>User on a real voice or video call</actor>
     <action>Speaks and listens, or shows/views video, during an active WebRTC call</action>
@@ -64,7 +64,7 @@
        audit passes folded into REQ-CALL-003's own gap — carved out as
        its own tracked requirement. Hand-added since the original
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md. -->
+       longer exists in this repo. -->
   <embed_native_jitsi_widget_req ID="REQ-CALL-004" ISSUES="1" OPEN="1">
     <actor>User on a group call</actor>
     <action>Join a Jitsi group call without leaving the app</action>

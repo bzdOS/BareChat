@@ -333,29 +333,35 @@ mod room_open_request_tests {
         teardown(addr, store, server).await;
     }
 
-    /// The room probe answers from the synced store and leaves the SDK's own
-    /// encryption flag alone, so opening the plain room asks the server once
-    /// (the send-path guard) and a second read is free.
+    /// The room probe asks the server once for the encryption state of a plain
+    /// room whose synced state says nothing about it (a missing event is
+    /// unconfirmed: only the server's 404 makes a room plain), and the answer
+    /// is the SDK's own flag from then on: opening the room and reading the
+    /// state again cost nothing.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn encryption_read_after_the_list_probe_asks_once_then_nothing() {
         init_logging();
         let (addr, store, server, log) = setup("probe", true, true).await;
         let lg = log.clone();
-        let (first, second) = on_client(addr, move |c, rt| rt.block_on(async {
+        let (probe, first, second) = on_client(addr, move |c, rt| rt.block_on(async {
             let acct = Arc::new(AccountState::default());
             let plain = c.get_room(&RoomId::parse(PLAIN).unwrap()).expect("plain room");
-            let _ = single_room_json(&acct, &c, &plain).await; // the list build starts the probe
-            for _ in 0..100 {
-                if room_probe_cached(&acct, &plain).is_some() { break; }
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
-            assert!(room_probe_cached(&acct, &plain).is_some(), "the probe finished");
+            let (_, probe) = cost(&lg, async {
+                let _ = single_room_json(&acct, &c, &plain).await; // the list build starts the probe
+                for _ in 0..100 {
+                    if room_probe_cached(&acct, &plain).is_some() { break; }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                assert!(room_probe_cached(&acct, &plain).is_some(), "the probe finished");
+            }).await;
             let (json, first) = cost(&lg, state_event_json(&plain, "m.room.encryption")).await;
             assert_eq!(state_content(&json), serde_json::json!({"unencrypted": true}));
             let (_, second) = cost(&lg, state_event_json(&plain, "m.room.encryption")).await;
-            (first, second)
+            (probe, first, second)
         })).await;
-        assert_eq!(first.awaited.len() + first.background.len(), 1, "the SDK guard asks once: {first:?}");
+        let asked = probe.awaited.iter().chain(&probe.background).filter(|p| p.contains("m.room.encryption")).count();
+        assert_eq!(asked, 1, "the probe asks the server for the encryption state once: {probe:?}");
+        assert_eq!(first.awaited.len() + first.background.len(), 0, "opening the room asks nothing more: {first:?}");
         assert_eq!(second.awaited.len() + second.background.len(), 0, "{second:?}");
         teardown(addr, store, server).await;
     }

@@ -128,6 +128,13 @@ class RoomStore {
   static bool lacksPreview(BCRoom room) =>
       room.latestEvent == null || room.latestEvent!.isUnpreviewable;
 
+  /// Whether [visible] (newest first, previewable events only) cannot stand
+  /// as [room]'s preview: it is empty, or its newest event is older than the
+  /// room's known latest event time. The single rule deciding when a local
+  /// cache read is not enough and the server must be asked.
+  static bool previewBehind(BCRoom room, Iterable<BCEvent> visible) =>
+      visible.isEmpty || visible.first.originServerTs < room.latestEventTime;
+
   /// Sets [ev] as the room's preview only if the room has none yet (a later
   /// sync batch with a real latest event always wins). Returns whether set.
   bool hydratePreview(String id, BCEvent ev) {

@@ -7,6 +7,7 @@ import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_agent_tools.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatKeys;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../mocks/mock_matrix_backend.dart';
 import 'agent_fake_core.dart';
 
 class _MemSecure extends FlutterSecureStorage {
@@ -203,6 +205,14 @@ void main() {
   });
 
   group('AgentChatView extraTools', () {
+    // The built-in set these tests name is the one of a signed-in user: the
+    // search and the send into a chat need an account (the set of a user
+    // without one is in agent_signed_out_test.dart).
+    setUp(() {
+      BareChatBackend.injectTestBackend(MockMatrixBackend()..fakeLogin('anna', 'https://x.org'));
+    });
+    tearDown(BareChatBackend.resetBackend);
+
     Widget app(Widget home) => MaterialApp(
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,

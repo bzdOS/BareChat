@@ -138,23 +138,9 @@ pub extern "C" fn barechat_init(
             let verification = verification.clone();
             if saved.is_some() { session_event(&account, SessionEvent::RestoreStarted); }
             rt.block_on(async {
-                let mut builder = attach_store(
-                    Client::builder()
-                        .user_agent(USER_AGENT) // FC #912
-                        .with_encryption_settings(encryption_settings()),
-                    &path,
-                    store_key.as_ref(),
-                )
-                    // REQ-AUTH-013: a restored session may itself carry a
-                    // refresh token from an earlier real login (see
-                    // barechat_login/make_client) — without this, a token
-                    // that expires after a restart would never auto-refresh
-                    // at all, only ever have re-refreshed during the
-                    // ORIGINAL run that logged in. See spawn_session_listener
-                    // (called below, after this client is attached to the
-                    // handle) for the other half: re-persisting whatever
-                    // rotates from here on.
-                    .handle_refresh_tokens();
+                // REQ-AUTH-013 (refresh token of an earlier real login) and the
+                // rest are in the one builder, shared with make_client_for.
+                let mut builder = attach_store(app_client_builder(), &path, store_key.as_ref());
                 builder = match &saved {
                     // A previous login is on disk: point the builder at its
                     // real homeserver so build() doesn't have to discover one

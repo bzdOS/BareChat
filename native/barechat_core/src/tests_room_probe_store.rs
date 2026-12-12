@@ -6,8 +6,9 @@ use super::*;
 
 // START_ROOM_PROBE_STORE_TESTS
 // purpose: The per-room background probe of a joined room whose state came by
-//   /sync is answered from the local store: zero requests, the space marker
-//   and the encryption flag still right. Counted against a local mock server.
+//   /sync is answered from the local store: the space marker with no request,
+//   the encryption flag with no request when the store holds the event and one
+//   read of it otherwise (absence in the store is not "plain"). Counted against a local mock server.
 #[cfg(test)]
 mod room_probe_store_tests {
     use super::*;
@@ -131,13 +132,22 @@ mod room_probe_store_tests {
             })
         }).await.unwrap();
         let (res, requests) = out;
+        // The room that holds the event is answered from the store with no
+        // request. A room whose store has no event is not taken as plain on
+        // that evidence: one read of the encryption event per such room, and
+        // only the server's 404 makes it plain. The space marker is never asked.
         let probe_gets: Vec<_> = requests.iter().filter(|r| r.contains("/state/")).collect();
-        assert!(probe_gets.is_empty(), "probe made requests: {probe_gets:?}");
-        assert_eq!(res[0], (MARK, true, Some(false), None));
+        let enc_reads = |room: &str| probe_gets.iter().filter(|r| r.contains(room.trim_start_matches('!').split(':').next().unwrap()) && r.contains("m.room.encryption")).count();
+        assert_eq!(probe_gets.len(), 2, "probe requests: {probe_gets:?}");
+        assert_eq!(enc_reads(ENC), 0, "{probe_gets:?}");
+        assert_eq!(enc_reads(MARK), 1, "{probe_gets:?}");
+        assert_eq!(enc_reads(PLAIN), 1, "{probe_gets:?}");
+        assert_eq!(res[0], (MARK, true, Some(false), Some(false)));
         assert_eq!(res[1], (ENC, false, Some(true), Some(true)));
-        // The SDK's own flag stays unknown for the plain room (the send path still
-        // asks the server once); the probe cache says not encrypted.
-        assert_eq!(res[2], (PLAIN, false, Some(false), None));
+        // The server's 404 is what makes the plain rooms plain, and the read
+        // also settles the SDK's own flag for them; the encrypted room's flag
+        // came from its synced event.
+        assert_eq!(res[2], (PLAIN, false, Some(false), Some(false)));
         let _ = tokio::task::spawn_blocking(move || barechat_destroy(addr as *mut BareChatClient)).await;
         let _ = std::fs::remove_dir_all(&store);
         server.abort();

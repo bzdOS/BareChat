@@ -29,15 +29,25 @@ class AgentChatSources {
 
   BareChatBackend get _backend => BareChatBackend();
 
+  /// Whether a Matrix account is signed in. The agent works without one: its
+  /// own conversations, reminders and the time need no account. Rooms, their
+  /// messages and sending into them do, so without one there are none to list,
+  /// read or search, and the tools say so instead of returning what the
+  /// previous session left in the room store.
+  bool get signedIn => _backend.isLoggedIn;
+
   BCRoom? _joined(String id) {
+    if (!signedIn) return null;
     for (final r in _backend.rooms) {
       if (r.id == id && r.membership == BCMembership.join) return r;
     }
     return null;
   }
 
-  /// The joined rooms. Throws when the chat list is not there.
+  /// The joined rooms: none without a signed-in account. Throws when the chat
+  /// list is not there.
   List<RoomEntry> rooms() {
+    if (!signedIn) return const [];
     final me = _backend.userId;
     final out = <RoomEntry>[];
     for (final r in _backend.rooms) {

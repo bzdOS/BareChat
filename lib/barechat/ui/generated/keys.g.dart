@@ -16,6 +16,7 @@ abstract final class LoginIds {
   static const error = 'login.error';
   static const logo = 'login.logo';
   static const addAccountClose = 'login.add-account-close';
+  static const openAgent = 'login.open-agent';
   static const addAccountNote = 'login.add-account-note';
   static const signInFocusRing = 'login.sign-in-focus-ring';
   static const connectionNote = 'login.connection-note';
@@ -30,6 +31,7 @@ abstract final class LoginKeys {
   static const signIn = ValueKey<String>('login_sign_in_button');
   static const logo = ValueKey<String>('login_logo');
   static const addAccountClose = ValueKey<String>('login_add_account_close');
+  static const openAgent = ValueKey<String>('login_open_agent');
   static const addAccountNote = ValueKey<String>('login_add_account_note');
   static const signInFocusRing = ValueKey<String>('login_sign_in_focus_ring');
   static const connectionNote = ValueKey<String>('login_connection_note');
@@ -285,6 +287,8 @@ abstract final class StartupErrorKeys {
 abstract final class DialogIds {
   static const confirm = 'dialog.confirm';
   static const cancel = 'dialog.cancel';
+  static const close = 'dialog.close';
+  static const recoveryClose = 'dialog.recovery-close';
   static const newGroupEncryptSwitch = 'dialog.new-group-encrypt-switch';
 }
 
@@ -454,6 +458,16 @@ abstract final class AgentMcpKeys {
       ValueKey<String>('mcp_tool_$toolName');
 }
 
+abstract final class AgentHomeIds {
+  static const agentHomeSettings = 'agent-home.agent-home-settings';
+  static const agentHomeNote = 'agent-home.agent-home-note';
+}
+
+abstract final class AgentHomeKeys {
+  static const agentHomeSettings = ValueKey<String>('agent_home_settings');
+  static const agentHomeNote = ValueKey<String>('agent_home_note');
+}
+
 abstract final class AgentListEntryIds {
   static const agentListEntry = 'agent-list-entry.agent-list-entry';
   static const agentListEntrySetup = 'agent-list-entry.agent-list-entry-setup';
@@ -497,6 +511,7 @@ abstract final class AgentSettingsIds {
   static const agentModelField = 'agent-settings.agent-model-field';
   static const agentModelLoad = 'agent-settings.agent-model-load';
   static const agentEffortSelect = 'agent-settings.agent-effort-select';
+  static const agentMaxTokensField = 'agent-settings.agent-max-tokens-field';
   static const agentAccessRoom = 'agent-settings.agent-access-room';
   static const agentAccessRevoke = 'agent-settings.agent-access-revoke';
   static const agentAccessEmpty = 'agent-settings.agent-access-empty';
@@ -520,6 +535,7 @@ abstract final class AgentSettingsKeys {
   static const agentModelField = ValueKey<String>('agent_model_field');
   static const agentModelLoad = ValueKey<String>('agent_model_load');
   static const agentEffortSelect = ValueKey<String>('agent_effort_select');
+  static const agentMaxTokensField = ValueKey<String>('agent_max_tokens_field');
   static ValueKey<String> agentAccessRoom(String roomId) =>
       ValueKey<String>('agent_access_room_$roomId');
   static ValueKey<String> agentAccessRevoke(String roomId) =>

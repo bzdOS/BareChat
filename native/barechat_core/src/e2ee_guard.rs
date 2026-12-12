@@ -199,7 +199,7 @@ impl RefreshReport {
         let mut n = 0;
         for (member, outcome) in self.members.iter().zip(self.outcomes.iter()) {
             if !matches!(outcome, RefreshOutcome::Failed | RefreshOutcome::TimedOut) { continue; }
-            let known = client.encryption().get_user_devices(member).await
+            let known = read_user_devices(&client, member).await
                 .map(|d| d.devices().count()).unwrap_or(0);
             if known == 0 { n += 1; }
         }
@@ -224,6 +224,48 @@ pub const RECIPIENT_FORCED_REFRESH_BUDGET: Duration = Duration::from_secs(15);
 /// `Encryption::request_user_identity`, which builds a `/keys/query` for the
 /// user straight from `OlmMachine::query_keys_for_users` (no tracking or
 /// dirty flag involved) and feeds the answer to the machine.
+/// Devices the crypto store holds for `user`; `Err(())` when reading failed.
+async fn count_user_devices(client: &Client, user: &UserId) -> Result<usize, ()> {
+    read_user_devices(&client, user).await.map(|d| d.devices().count()).map_err(|_| ())
+}
+
+/// THE ONE place that reads a user's devices from the crypto store (guard:
+/// scripts/check_recipient_reads_gate.py). A read error is never silent: it is
+/// counted in a WARN line here (counts only, no ids); callers that turn Err into
+/// "no devices" do so knowing the WARN is already in the log.
+pub(crate) async fn read_user_devices(
+    client: &Client,
+    user: &UserId,
+) -> Result<matrix_sdk::encryption::identities::UserDevices, matrix_sdk::Error> {
+    let r = client.encryption().get_user_devices(user).await;
+    if r.is_err() {
+        tracing::warn!("recipient_devices_read: read=err");
+    }
+    r
+}
+
+/// THE ONE place that lists a room's ACTIVE members from the state store (own
+/// user included). A store error is logged WARN (read=err) and yields no
+/// members; it is never swallowed silently.
+pub(crate) async fn active_members(room: &Room) -> Vec<OwnedUserId> {
+    match room.client().state_store().get_user_ids(room.room_id(), RoomMemberships::ACTIVE).await {
+        Ok(v) => v,
+        Err(_) => {
+            tracing::warn!("recipient_members_read: read=err, counted as no members");
+            Vec::new()
+        }
+    }
+}
+
+/// `recipient_refresh: member=<index> query=ok|err devices_before=<n|err>
+/// devices_after=<n|err> read=ok|err`: counts only, no user or device id.
+pub(crate) fn recipient_refresh_line(index: usize, query_ok: bool, before: Result<usize, ()>, after: Result<usize, ()>) -> String {
+    let n = |r: Result<usize, ()>| r.map(|n| n.to_string()).unwrap_or_else(|_| "err".to_owned());
+    format!("recipient_refresh: member={} query={} devices_before={} devices_after={} read={}",
+        index, if query_ok { "ok" } else { "err" }, n(before), n(after),
+        if before.is_ok() && after.is_ok() { "ok" } else { "err" })
+}
+
 // START_REFRESH_RECIPIENT_DEVICES_FN
 /// purpose: (contract) the refresh pass below stamps and reads the last-query
 ///   times of the given account only (REQ-E2EE-029).
@@ -246,11 +288,7 @@ pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room,
     // the room key with it on the next send without rotation: the SDK
     // tracks the share state per device and shares to every device that is
     // NotShared (matrix-sdk-crypto group_sessions/mod.rs).
-    let members: Vec<_> = client
-        .state_store()
-        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
-        .await
-        .unwrap_or_default()
+    let members: Vec<_> = active_members(room).await
         .into_iter()
         .filter(|m| own_user_id.as_deref() != Some(m.as_ref()))
         .collect();
@@ -270,7 +308,9 @@ pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room,
             }
             // Best-effort: a failure must not block the send; stamp only on
             // success so a failed query is retried on the next send.
-            if client.encryption().request_user_identity(member).await.is_ok() {
+            let devices_before = count_user_devices(&client, member).await;
+            let query_ok = client.encryption().request_user_identity(member).await.is_ok();
+            if query_ok {
                 if let Ok(mut m) = state.recipient_last_query.lock() {
                     m.insert(key, std::time::Instant::now());
                 }
@@ -278,6 +318,12 @@ pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room,
             } else {
                 outcomes[i] = RefreshOutcome::Failed;
             }
+            // Counts only, the member is an index: what the store holds for
+            // the member before and after the query, and whether reading it
+            // worked (a failed read is NOT "no devices"). Whether the user is
+            // tracked is not readable through the public API, so it is omitted.
+            let after = count_user_devices(&client, member).await;
+            tracing::info!("{}", recipient_refresh_line(i, query_ok, devices_before, after));
         }
     };
     // Never stall a send on these queries; on timeout proceed with what is known.
@@ -316,7 +362,7 @@ pub(crate) async fn guard_recipient_devices_with(
         let mut n = 0;
         let client = room.client();
         for m in first.members.iter() {
-            let known = client.encryption().get_user_devices(m).await
+            let known = read_user_devices(&client, m).await
                 .map(|d| d.devices().count()).unwrap_or(0);
             if known == 0 { n += 1; }
         }
@@ -353,20 +399,14 @@ pub(crate) async fn guard_recipient_devices_with(
 pub(crate) async fn recipient_device_counts(room: &Room) -> Vec<usize> {
     let client = room.client();
     let own_user_id = client.user_id().map(|u| u.to_owned());
-    let members = client
-        .state_store()
-        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
-        .await
-        .unwrap_or_default();
+    let members = active_members(room).await;
     let mut counts = Vec::new();
     for member in members {
         if own_user_id.as_deref() == Some(member.as_ref()) {
             continue;
         }
         counts.push(
-            client
-                .encryption()
-                .get_user_devices(&member)
+            read_user_devices(&client, &member)
                 .await
                 .map(|d| d.devices().count())
                 .unwrap_or(0),
@@ -651,11 +691,7 @@ pub(crate) async fn check_recipient_devices(room: &Room) -> RecipientDeviceCheck
     }
     let client = room.client();
     let own_user_id = client.user_id().map(|u| u.to_owned());
-    let members = client
-        .state_store()
-        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
-        .await
-        .unwrap_or_default();
+    let members = active_members(room).await;
     let mut saw_other_member = false;
     let mut total_devices: usize = 0;
     for member in members {
@@ -663,9 +699,7 @@ pub(crate) async fn check_recipient_devices(room: &Room) -> RecipientDeviceCheck
             continue;
         }
         saw_other_member = true;
-        total_devices += client
-            .encryption()
-            .get_user_devices(&member)
+        total_devices += read_user_devices(&client, &member)
             .await
             .map(|d| d.devices().count())
             .unwrap_or(0);
@@ -711,20 +745,19 @@ pub(crate) async fn known_recipient_devices(room: &Room) -> Vec<(OwnedUserId, ru
     }
     let client = room.client();
     let own_user_id = client.user_id().map(|u| u.to_owned());
-    let members = client
-        .state_store()
-        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
-        .await
-        .unwrap_or_default();
+    let members = active_members(room).await;
     let mut out = Vec::new();
     for member in members {
         if own_user_id.as_deref() == Some(member.as_ref()) {
             continue;
         }
-        if let Ok(devices) = client.encryption().get_user_devices(&member).await {
-            for d in devices.devices() {
-                out.push((member.clone(), d.device_id().to_owned()));
+        match read_user_devices(&client, &member).await {
+            Ok(devices) => {
+                for d in devices.devices() {
+                    out.push((member.clone(), d.device_id().to_owned()));
+                }
             }
+            Err(_) => {} // WARN already logged by read_user_devices
         }
     }
     out
@@ -752,18 +785,14 @@ pub(crate) fn room_key_share_line(pre_devices: usize, per_member: &[(usize, usiz
 pub(crate) async fn room_key_share_counts(room: &Room) -> Vec<(usize, usize, usize)> {
     let client = room.client();
     let own_user_id = client.user_id().map(|u| u.to_owned());
-    let members = client
-        .state_store()
-        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
-        .await
-        .unwrap_or_default();
+    let members = active_members(room).await;
     let mut out = Vec::new();
     for member in members {
         if own_user_id.as_deref() == Some(member.as_ref()) {
             continue;
         }
         let (mut s, mut w, mut n) = (0usize, 0usize, 0usize);
-        if let Ok(devices) = client.encryption().get_user_devices(&member).await {
+        if let Ok(devices) = read_user_devices(&client, &member).await {
             for d in devices.devices() {
                 let withheld = d.was_withheld_code_sent();
                 let session = olm_session_exists(room, &member, &d.device_id().to_owned()).await;
@@ -800,9 +829,7 @@ pub(crate) async fn no_olm_withheld_flags(room: &Room, devices: &[(OwnedUserId, 
     let client = room.client();
     let mut out = Vec::with_capacity(devices.len());
     for (user, device_id) in devices {
-        let withheld = client
-            .encryption()
-            .get_user_devices(user)
+        let withheld = read_user_devices(&client, user)
             .await
             .ok()
             .and_then(|ud| ud.get(device_id))
@@ -873,9 +900,7 @@ pub(crate) async fn olm_session_exists(
     device_id: &ruma::OwnedDeviceId,
 ) -> bool {
     let client = room.client();
-    let Some(device) = client
-        .encryption()
-        .get_user_devices(user)
+    let Some(device) = read_user_devices(&client, user)
         .await
         .ok()
         .and_then(|ud| ud.get(device_id))
@@ -1027,12 +1052,15 @@ impl QueueResumeNote {
 
 // START_REFRESH_BEFORE_QUEUE_RESUME_FN
 /// purpose: (contract) re-asks the server for the devices of the other members
-///   of every encrypted room (or only of `only_room`) that holds an unsent
+///   of every encrypted room (or only of `only_rooms`, when given) that holds an unsent
 ///   send-queue request or a dependent one (a media event waiting behind its
 ///   upload), before the queue is allowed to encrypt and send it.
 ///   Writes this account's recipient_last_query only (REQ-E2EE-029).
 /// input: the account state, the client, an optional single room.
-/// output: none; best effort, bounded by `QUEUE_RESUME_REFRESH_BUDGET` per call.
+/// output: the rooms that stay HELD: holding unsent requests but whose recipients
+///   are not verified (a refresh that did not succeed, or a member with no known
+///   device, or the budget ended first). Bounded by `budget`. The caller retries
+///   them inside its budget and wakes the queue after it regardless.
 ///   Each such room's outbound session is discarded first, so the queued
 ///   request is encrypted with a session shared with the current devices.
 /// sideEffects: /keys/query requests; discards outbound room sessions; one
@@ -1053,10 +1081,15 @@ impl QueueResumeNote {
 ///
 /// `only_stopped`: skip rooms whose queue is running (not stopped by an
 /// error); used by the callers that merely make sure the queue is enabled.
-async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client, only_room: Option<&RoomId>, only_stopped: bool) {
+async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client, only_rooms: &[ruma::OwnedRoomId], only_stopped: bool, budget: Duration) -> Vec<ruma::OwnedRoomId> {
+    // Rooms that hold requests the queue would encrypt (candidates), and those
+    // among them whose recipients were verified (ready). A candidate that is not
+    // ready when the pass ends, however it ends (budget included), is HELD.
+    let candidates: std::sync::Mutex<Vec<ruma::OwnedRoomId>> = Default::default();
+    let ready: std::sync::Mutex<Vec<ruma::OwnedRoomId>> = Default::default();
     let work = async {
         for room in client.joined_rooms() {
-            if only_room.is_some_and(|r| r != room.room_id()) { continue; }
+            if !only_rooms.is_empty() && !only_rooms.iter().any(|r| r == room.room_id()) { continue; }
             if !room.encryption_state().is_encrypted() { continue; }
             // Queued requests AND dependent ones: after the media upload
             // request is sent, its event is a dependent request until the
@@ -1070,6 +1103,7 @@ async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client
                 dependent = Some(d);
             }
             if only_stopped && room.send_queue().is_enabled() { continue; }
+            candidates.lock().unwrap().push(room.room_id().to_owned());
             // The outbound session the request would ride on was "shared"
             // before the outage, but a to-device message that went out around
             // it may never have reached the recipients, and the SDK never
@@ -1095,16 +1129,38 @@ async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client
             };
             let note = QueueResumeNote { requests, dependent, key_discarded, refresh: report.labels() };
             tracing::info!("{}", note.line());
+            // The recipients the key will be shared with, read from the same
+            // store the share reads: a room is READY only when every other
+            // member's refresh was answered and every one of them has at least
+            // one known device. An answer that listed no device for a member
+            // ("ok" but empty) would make the SDK mark the new session shared
+            // with nobody, and the queued events would go out under a key no
+            // recipient holds.
+            let devices = known_recipient_devices(&room).await;
+            tracing::info!("{}", room_key_share_line(devices.len(), &room_key_share_counts(&room).await));
+            let mut every_member_has_a_device = true;
+            for member in report.members.iter() {
+                if !devices.iter().any(|(u, _)| u == member) { every_member_has_a_device = false; }
+            }
+            if report.all_ok() && every_member_has_a_device {
+                ready.lock().unwrap().push(room.room_id().to_owned());
+            }
         }
     };
-    if tokio::time::timeout(QUEUE_RESUME_REFRESH_BUDGET, work).await.is_err() {
+    if tokio::time::timeout(budget, work).await.is_err() {
         tracing::info!("queue_resume: refresh budget ended");
     }
+    let ready = ready.into_inner().unwrap_or_default();
+    candidates.into_inner().unwrap_or_default().into_iter().filter(|r| !ready.contains(r)).collect()
 }
 
 /// Longest the device refresh of one queue resume may delay the re-enabling
 /// of the queue (all rooms together).
 pub const QUEUE_RESUME_REFRESH_BUDGET: Duration = Duration::from_secs(12);
+
+/// Pause before a room whose recipients were not verified is asked again,
+/// inside the same `QUEUE_RESUME_REFRESH_BUDGET`.
+pub const QUEUE_RESUME_RETRY_PAUSE: Duration = Duration::from_secs(2);
 
 // START_ENABLE_SEND_QUEUE_FN
 /// purpose: (contract) THE ONE place in the core that enables the send queue
@@ -1115,6 +1171,11 @@ pub const QUEUE_RESUME_REFRESH_BUDGET: Duration = Duration::from_secs(12);
 ///   recipients' devices re-asked, so a device that appeared meanwhile is in the
 ///   session the queue encrypts with (the SDK never shares a session twice).
 ///   A queue that runs is not touched unless `after_outage`.
+///   A room with such requests whose recipients are not verified (a member's
+///   device list not answered, or listing no device) is asked again every
+///   `QUEUE_RESUME_RETRY_PAUSE` inside the one `QUEUE_RESUME_REFRESH_BUDGET`;
+///   then the queue is woken globally, once, whether or not the room became
+///   verified (the budget is never extended).
 /// input: the account state, the client, whether the network was just down.
 /// output: none.
 /// sideEffects: /keys/query requests; discards outbound room sessions; wakes
@@ -1122,7 +1183,23 @@ pub const QUEUE_RESUME_REFRESH_BUDGET: Duration = Duration::from_secs(12);
 // END_ENABLE_SEND_QUEUE_FN
 #[allow(clippy::disallowed_methods)]
 pub async fn enable_send_queue(state: &AccountState, client: &Client, after_outage: bool) {
-    refresh_rooms_before_queue_resume(state, client, None, !after_outage).await;
+    // The held rooms are asked again every QUEUE_RESUME_RETRY_PAUSE while the
+    // one budget of the resume lasts; the budget is not extended.
+    let deadline = std::time::Instant::now() + QUEUE_RESUME_REFRESH_BUDGET;
+    let mut held = refresh_rooms_before_queue_resume(state, client, &[], !after_outage, QUEUE_RESUME_REFRESH_BUDGET).await;
+    while !held.is_empty() {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left <= QUEUE_RESUME_RETRY_PAUSE { break; }
+        tokio::time::sleep(QUEUE_RESUME_RETRY_PAUSE).await;
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        held = refresh_rooms_before_queue_resume(state, client, &held, !after_outage, left).await;
+    }
+    // Budget over: the queue wakes as before, however many rooms are still not
+    // verified (a member that never has a device must not stop the account's
+    // sending for ever). The count is logged, no id.
+    if !held.is_empty() {
+        tracing::info!("queue_resume: held rooms={} woke after budget", held.len());
+    }
     client.send_queue().set_enabled(true).await;
 }
 

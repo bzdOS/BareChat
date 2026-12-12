@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // REQ-FIND-007: GIF search UI. The Tenor HTTP layer is mocked — live
 // provider connectivity with a real API key was NOT verified as part of
-// this change; see HANDOFF/audit notes. Note: this sheet's search field
+// this change. Note: this sheet's search field
 // uses autofocus, so tests deliberately avoid tester.pumpAndSettle() (a
 // blinking cursor's Timer.periodic can make it hang) in favor of bounded
 // tester.pump() calls — same reasoning as recent_files_picker_test.dart's

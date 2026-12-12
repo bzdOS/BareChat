@@ -51,7 +51,7 @@ Ran on ***REMOVED***, logged in as `@test:localhost` against a local Synapse,
 build `ed1f9b2bb` with provenance confirmed (`devctl.py build-id`, exit 0).
 Theme was changed through the app's own Theme settings screen — deliberately
 not by editing preference files from outside, which is how a non-existent
-theme bug was manufactured the day before (see HANDOFF.md).
+theme bug was manufactured the day before.
 
 Six switches (Light/Dark x 3 cycles). After each one, `devctl.py state -s app`
 reported the mode and the effective surface the app had actually resolved:

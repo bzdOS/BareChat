@@ -259,17 +259,46 @@ def pid_alive(pid):
         return None
 
 
-def missing_reason(pid, app_name, waited):
+def proc_state(pid):
+    """(State letter, Threads) of /proc/<pid>/status, "unreadable" for what cannot be read."""
+    state = threads = "unreadable"
+    try:
+        with open("/proc/%d/status" % int(pid)) as f:
+            for line in f:
+                if line.startswith("State:"):
+                    state = (line.split(":", 1)[1].split() or ["unreadable"])[0]
+                elif line.startswith("Threads:"):
+                    threads = line.split(":", 1)[1].strip() or "unreadable"
+    except (OSError, TypeError, ValueError):
+        pass
+    return state, threads
+
+
+def registry_snapshot(apps, reads, pid=None, cap=12):
+    """What the registry listed when the wait ended: apps = [(name, pid or None)], reads = how many times the
+    registry was read. Text suffix for missing_reason (names and pids only)."""
+    shown = ", ".join("%s(%s)" % (n or "?", "?" if p is None or p < 0 else p) for n, p in apps[:cap])
+    more = " +%d more" % (len(apps) - cap) if len(apps) > cap else ""
+    out = "; registry listed %d apps%s%s" % (len(apps), ": " if apps else "", shown + more)
+    if pid:
+        state, threads = proc_state(pid)
+        out += "; pid state=%s threads=%s" % (state, threads)
+    return out + "; reads=%d" % reads
+
+
+def missing_reason(pid, app_name, waited, snapshot=None):
     """Why no application was found: names what was looked for and, for a pid, whether that process still runs
-    (a dead process is an app crash, a live one an app the registry does not list)."""
+    (a dead process is an app crash, a live one an app the registry does not list). snapshot: the
+    registry_snapshot suffix of what the registry did list, appended when the app is not a dead process."""
+    snap = snapshot or ""
     if app_name:
-        return "no accessibility application named /%s/ (waited %.1f s)" % (app_name, waited)
+        return "no accessibility application named /%s/ (waited %.1f s)%s" % (app_name, waited, snap)
     if pid:
         alive = pid_alive(pid)
         if alive is False:
             return "no accessibility application pid %s: the process is not running (the app exited or crashed)" % pid
-        return "no accessibility application pid %s: the process runs but the registry does not list it (waited %.1f s)" % (pid, waited)
-    return "no accessibility application barechat (waited %.1f s)" % waited
+        return "no accessibility application pid %s: the process runs but the registry does not list it (waited %.1f s)%s" % (pid, waited, snap)
+    return "no accessibility application barechat (waited %.1f s)%s" % (waited, snap)
 
 
 def collect(pid=None, atspi=None, rects=False, match=None, app_name=None, wait=None, sleep=None, clock=None, full=False):
@@ -302,7 +331,9 @@ def collect(pid=None, atspi=None, rects=False, match=None, app_name=None, wait=N
         except ValueError:
             wait = 2.0
     t0 = clock()
+    reads = 0
     while True:
+        reads += 1
         cands, names = [], []
         for i in range(count):
             try:
@@ -336,7 +367,8 @@ def collect(pid=None, atspi=None, rects=False, match=None, app_name=None, wait=N
         except Exception as e:
             raise Unavailable("no accessibility bus: %s" % e)
     if not apps:
-        raise Unavailable(missing_reason(pid, app_name, clock() - t0))
+        listed = [(names[i], pid_of(i)) for i in range(len(names))]
+        raise Unavailable(missing_reason(pid, app_name, clock() - t0, registry_snapshot(listed, reads, pid)))
     # Pruning is opt-in (WL_SEMANTICS_PRUNE=1): with it on by default every Linux run from 05.12 10:47Z
     # missed the login form at start_a (3 of 3, the run before it passed), so a hidden branch that still
     # held the content was cut while a named node above it kept the "read again" check from firing.

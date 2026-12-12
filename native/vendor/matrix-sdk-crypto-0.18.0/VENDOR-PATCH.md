@@ -11,8 +11,8 @@ crate exposes no public accessor for that fact.
 - Vendored from the local cargo registry cache
   (`~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/matrix-sdk-crypto-0.18.0`),
   offline; no network involved.
-- Only `src/store/mod.rs`, `src/machine/mod.rs` and
-  `src/session_manager/sessions.rs` differ from the registry copy; every other file is byte-identical.
+- Only `src/store/mod.rs`, `src/machine/mod.rs`,
+  `src/session_manager/sessions.rs` and `src/backups/mod.rs` differ from the registry copy; every other file is byte-identical.
 
 ## Why an upgrade is not an option
 
@@ -108,3 +108,34 @@ without a one-time key (overwritten by every response, set in
 removes exactly those devices from `failed_devices`, so the next
 `get_missing_sessions` claims them again instead of skipping them for the
 back-off period. The matrix-sdk `preshare_room_key` retry loop is the only caller.
+
+## Lock order in sign_backup (first sync of a fresh login)
+
+`BackupMachine::sign_backup` (`src/backups/mod.rs`) now takes the device
+signature first, under the store cache and the account, releases both, and only
+then locks the private cross-signing identity. Upstream locks the identity
+first and the account second.
+
+Why: everywhere else in the crate the order is store cache, then account, then
+private identity. `OlmMachine::outgoing_requests` and `upload_device_keys` hold
+the account while `keys_for_upload` locks the identity to sign device keys that
+are not uploaded yet, which is the state of every fresh login and only then.
+Upstream's own comment in `OlmMachine::bootstrap_cross_signing` names the same
+class ("we will deadlock in `upload_device_keys()` which locks private identity
+again"); `sign_backup` was the one place that still inverted it. With a
+history-backup creation (`backups().create()` from `Recovery::enable`) running
+at the same moment as the crypto flusher's first outgoing-requests pass, each
+side held what the other waited for. The sync round's store transaction (a
+write lock on the store cache) queues behind the flusher's read of the cache,
+so the first `/sync` of the login never finished: the first-sync stall of fresh
+logins, seen as ~60 s round timeouts with an idle runtime and a server that
+answered in 1 ms.
+
+Signing order of the signatures is unchanged (master key first, then device);
+only the locks are taken in a different order, so the signed `auth_data` is
+identical. Regression test: `native/barechat_core/src/tests_crypto_lock_order.rs`
+(two tasks on one fresh in-memory `OlmMachine`, `outgoing_requests` against
+`sign_backup`; froze for 60 s before the patch, finishes at once after).
+
+Removing this override: delete this section together with the patch once an
+upstream release locks in the crate's order in `sign_backup`.

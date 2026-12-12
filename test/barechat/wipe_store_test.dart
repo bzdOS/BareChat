@@ -8,8 +8,7 @@
 /// "expected @u1 got @u2" error matrix-rust-sdk returns when a fresh
 /// login on an install that already has a store tries to open a
 /// different account's on-disk crypto identity (every shared-device
-/// relogin test on this project hit it; see ORCHESTRATOR-SEED.md
-/// 2026-08-30 18:20).
+/// relogin test on this project hit it).
 import 'dart:io';
 
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
