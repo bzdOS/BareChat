@@ -138,7 +138,7 @@ dependencies:
   path_provider: ^2.1.6
   provider: ^6.0.2
   receive_sharing_intent: ^1.9.0
-  record: ^7.1.1
+  record: ^7.2.0
   shared_preferences: ^2.5.5
   super_clipboard: ^0.9.1
   unifiedpush: ^6.2.0
