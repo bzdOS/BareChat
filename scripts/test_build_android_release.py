@@ -152,6 +152,56 @@ class ReleaseTest(TreeCase):
         with open(os.path.join(self.root, '.buildlogs', 'android-stages.log')) as fh:
             self.assertIn('stage=check_apk_core', fh.read())
 
+    def test_apk_without_dart_snapshot_stops_before_delivery(self):
+        # 12.12, 29de3697: the APKs of two ABIs left Gradle with the core but without
+        # lib/<abi>/libapp.so; the build log said "Built", the app died at start
+        self.commit()
+        r = self.run_script(env_extra=self.env(FAKE_NO_APP='1'))
+        self.assertEqual(r.returncode, 6, r.stderr)
+        self.assertIn('MISSING', r.stderr)
+        self.assertIn('app-x86_64-release.apk lib/x86_64/libapp.so', r.stderr)
+        self.assertFalse(os.path.exists(self.store))
+
+    def marker_path(self):
+        return os.path.join(self.root, 'build', 'app', 'intermediates', 'flutter', 'release',
+                            '.last_build_id')
+
+    def test_build_id_marker_of_an_earlier_build_is_dropped_before_the_build(self):
+        # The tree had been built under another spelling of its path (one directory
+        # reached through a bind mount). Flutter then deletes the snapshot it has
+        # just written (the fake does the same when it meets the marker).
+        self.commit()
+        os.makedirs(os.path.dirname(self.marker_path()))
+        open(self.marker_path(), 'w').write('0123456789abcdef0123456789abcdef')
+        r = self.run_script(env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = self.flutter_calls()
+        self.assertIn('marker_at_apk=0', calls)
+        self.assertNotIn('marker_at_apk=1', calls)
+        self.assertIn('1 Flutter build-id marker(s) dropped before the build', r.stderr)
+
+    def test_every_build_leaves_a_marker_and_the_next_one_does_not_meet_it(self):
+        self.commit()
+        for _ in range(2):
+            r = self.run_script(env_extra=self.env())
+            self.assertEqual(r.returncode, 0, r.stderr)
+        calls = self.flutter_calls()
+        self.assertEqual(calls.count('marker_at_apk=0'), 2, calls)
+        self.assertNotIn('marker_at_apk=1', calls)
+        self.assertTrue(os.path.exists(self.marker_path()), 'the build itself writes its marker')
+
+    def test_with_aab_neither_build_meets_a_marker(self):
+        self.commit()
+        os.makedirs(os.path.dirname(self.marker_path()))
+        open(self.marker_path(), 'w').write('0123456789abcdef0123456789abcdef')
+        r = self.run_script('--with-aab', env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = self.flutter_calls()
+        self.assertIn('marker_at_aab=0', calls)
+        self.assertIn('marker_at_apk=0', calls)
+        self.assertNotIn('marker_at_aab=1', calls)
+        self.assertNotIn('marker_at_apk=1', calls)
+
     def test_apks_with_core_are_delivered(self):
         self.commit()
         r = self.run_script(env_extra=self.env())

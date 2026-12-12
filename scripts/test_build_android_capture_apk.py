@@ -41,28 +41,40 @@ import unittest
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(SCRIPTS, 'build-android-capture-apk.sh')
 
+# The fake behaves like real Flutter in the one respect that cost a tag run on
+# 12.12 (29de3697): a build that finds .last_build_id in the output directory
+# loses the Dart snapshot (libapp.so) it has just written, because the tree was
+# reached under another spelling of its path (marker_at_*=1 in the call log
+# says the marker was there); every build leaves its own marker behind.
 FAKE_FLUTTER = r'''#!/bin/sh
 echo "$@" >> "$FAKE_CALLS"
 H=.dart_tool/hooks_runner/shared/webcrypto/build/poison
+M=build/app/intermediates/flutter/release/.last_build_id
 case "$*" in
   *"build apk --debug"*)
     mkdir -p build/app/outputs/apk/debug build/app/outputs/flutter-apk
     echo "debug-$BARECHAT_BUILD_ID" > build/app/outputs/apk/debug/app-debug.apk
     cp build/app/outputs/apk/debug/app-debug.apk build/app/outputs/flutter-apk/app-debug.apk ;;
   *"build appbundle"*)
-    mkdir -p build/app/outputs/bundle/release
+    if [ -e "$M" ]; then echo "marker_at_aab=1" >> "$FAKE_CALLS"; else echo "marker_at_aab=0" >> "$FAKE_CALLS"; fi
+    mkdir -p build/app/outputs/bundle/release "$(dirname "$M")"
     echo "aab-$BARECHAT_BUILD_ID" > build/app/outputs/bundle/release/app-release.aab
+    echo "fake-build-id-aab" > "$M"
     mkdir -p "$H/install" ;;
   *"build apk --release"*)
     if [ -d "$H" ]; then echo "staging_at_apk=1" >> "$FAKE_CALLS"; else echo "staging_at_apk=0" >> "$FAKE_CALLS"; fi
-    mkdir -p build/app/outputs/apk/release build/app/outputs/flutter-apk
+    no_snapshot="${FAKE_NO_APP:-}"
+    if [ -e "$M" ]; then echo "marker_at_apk=1" >> "$FAKE_CALLS"; no_snapshot=1; else echo "marker_at_apk=0" >> "$FAKE_CALLS"; fi
+    mkdir -p build/app/outputs/apk/release build/app/outputs/flutter-apk "$(dirname "$M")"
     for abi in arm64-v8a x86_64; do
       python3 -c 'import sys,zipfile
 z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("id.txt",sys.argv[2])
-if not sys.argv[4]: z.writestr("lib/%s/libbarechat_core.so"%sys.argv[3],"core")' \
-        build/app/outputs/apk/release/app-$abi-release.apk "rel-$abi-$BARECHAT_BUILD_ID" "$abi" "${FAKE_NO_CORE:-}"
+if not sys.argv[4]: z.writestr("lib/%s/libbarechat_core.so"%sys.argv[3],"core")
+if not sys.argv[5]: z.writestr("lib/%s/libapp.so"%sys.argv[3],"snapshot")' \
+        build/app/outputs/apk/release/app-$abi-release.apk "rel-$abi-$BARECHAT_BUILD_ID" "$abi" "${FAKE_NO_CORE:-}" "$no_snapshot"
       cp build/app/outputs/apk/release/app-$abi-release.apk build/app/outputs/flutter-apk/
-    done ;;
+    done
+    echo "fake-build-id-apk" > "$M" ;;
 esac
 exit 0
 '''
@@ -287,6 +299,26 @@ class GuardTest(TreeCase):
         self.assertTrue(os.path.isdir(rec), r.stderr)
         self.assertFalse(os.path.exists(bad_so))
         self.assertFalse(os.path.exists(bad_rec), r.stderr)
+
+    def test_flutter_build_markers_of_every_mode_are_dropped_before_the_build(self):
+        # Flutter deletes the last build's outputs by path string when it meets another
+        # build id (12.12, 29de3697: the release snapshot); the debug build is exposed too
+        self.commit()
+        marks = []
+        for mode in ('debug', 'release'):
+            d = os.path.join(self.root, 'build', 'app', 'intermediates', 'flutter', mode)
+            os.makedirs(d)
+            m = os.path.join(d, '.last_build_id')
+            open(m, 'w').write('0123456789abcdef0123456789abcdef')
+            marks.append(m)
+        keep = os.path.join(self.root, 'build', 'app', 'intermediates', 'flutter', 'release', 'app.so')
+        open(keep, 'w').write('x')
+        r = self.run_script(env_extra={'BARECHAT_BUILD_ID': 'test'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for m in marks:
+            self.assertFalse(os.path.exists(m), m)
+        self.assertTrue(os.path.exists(keep), 'only the marker goes, never an output')
+        self.assertIn('2 Flutter build-id marker(s) dropped before the build', r.stderr)
 
     def test_stage_journal_has_one_line_per_stage(self):
         self.commit()

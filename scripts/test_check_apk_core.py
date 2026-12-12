@@ -35,21 +35,61 @@ class CheckApkCoreTest(unittest.TestCase):
     def run_check(self, *apks):
         return subprocess.run([sys.executable, SCRIPT, *apks], capture_output=True, text=True)
 
-    def test_apk_with_core_is_ok(self):
-        a = self.apk('app-x86_64-release.apk', ['classes.dex', 'lib/x86_64/libbarechat_core.so'])
+    def test_apk_with_core_and_snapshot_is_ok(self):
+        a = self.apk('app-x86_64-release.apk',
+                     ['classes.dex', 'lib/x86_64/libbarechat_core.so', 'lib/x86_64/libapp.so'])
         r = self.run_check(a)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('OK ' + a, r.stdout)
+        self.assertIn('OK ' + a + ' lib/x86_64/libbarechat_core.so', r.stdout)
+        self.assertIn('OK ' + a + ' lib/x86_64/libapp.so', r.stdout)
 
     def test_apk_without_core_fails_and_is_named(self):
-        a = self.apk('app-x86_64-release.apk', ['classes.dex', 'lib/x86_64/libflutter.so'])
+        a = self.apk('app-x86_64-release.apk',
+                     ['classes.dex', 'lib/x86_64/libflutter.so', 'lib/x86_64/libapp.so'])
         r = self.run_check(a)
         self.assertEqual(r.returncode, 1)
-        self.assertIn('MISSING ' + a, r.stdout)
-        self.assertIn('lib/x86_64/libbarechat_core.so', r.stdout)
+        self.assertIn('MISSING ' + a + ' lib/x86_64/libbarechat_core.so', r.stdout)
+
+    def test_apk_without_dart_snapshot_fails_and_is_named(self):
+        # 12.12, 29de3697: Gradle said "Built", the APK carried the core but not libapp.so,
+        # and the app died at start with "VM snapshot invalid"
+        a = self.apk('app-arm64-v8a-release.apk',
+                     ['classes.dex', 'lib/arm64-v8a/libflutter.so', 'lib/arm64-v8a/libbarechat_core.so'])
+        r = self.run_check(a)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn('MISSING ' + a + ' lib/arm64-v8a/libapp.so', r.stdout)
+        self.assertIn('OK ' + a + ' lib/arm64-v8a/libbarechat_core.so', r.stdout)
+
+    def test_snapshot_of_another_abi_does_not_count(self):
+        a = self.apk('app-arm64-v8a-release.apk',
+                     ['lib/arm64-v8a/libbarechat_core.so', 'lib/x86_64/libapp.so'])
+        r = self.run_check(a)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('MISSING ' + a + ' lib/arm64-v8a/libapp.so', r.stdout)
+
+    def test_unsplit_release_apk_needs_core_and_snapshot_in_some_abi(self):
+        ok = self.apk('app-release.apk',
+                      ['lib/arm64-v8a/libbarechat_core.so', 'lib/arm64-v8a/libapp.so'])
+        self.assertEqual(self.run_check(ok).returncode, 0)
+        sub = os.path.join(self.d, 'u')
+        os.makedirs(sub)
+        bad = os.path.join(sub, 'app-release.apk')
+        with zipfile.ZipFile(bad, 'w') as z:
+            z.writestr('lib/arm64-v8a/libbarechat_core.so', b'x')
+        r = self.run_check(bad)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('MISSING ' + bad + ' lib/<abi>/libapp.so', r.stdout)
+
+    def test_debug_apk_is_not_asked_for_the_snapshot(self):
+        # a debug build runs from a kernel blob in assets, it has no libapp.so
+        a = self.apk('app-debug.apk', ['lib/x86_64/libbarechat_core.so'])
+        r = self.run_check(a)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn('libapp.so', r.stdout)
 
     def test_arm64_needs_its_own_abi_dir(self):
-        good = self.apk('app-arm64-v8a-release.apk', ['lib/arm64-v8a/libbarechat_core.so'])
+        good = self.apk('app-arm64-v8a-release.apk',
+                        ['lib/arm64-v8a/libbarechat_core.so', 'lib/arm64-v8a/libapp.so'])
         wrong = self.apk('app-arm64-v8a-release2.apk', [])  # name not split-style: needs any core
         self.assertEqual(self.run_check(good).returncode, 0)
         other = os.path.join(self.d, 'sub')
@@ -63,7 +103,8 @@ class CheckApkCoreTest(unittest.TestCase):
         self.assertEqual(self.run_check(wrong).returncode, 1)
 
     def test_one_bad_among_good_fails_and_lists_all(self):
-        g = self.apk('app-x86_64-release.apk', ['lib/x86_64/libbarechat_core.so'])
+        g = self.apk('app-x86_64-release.apk',
+                     ['lib/x86_64/libbarechat_core.so', 'lib/x86_64/libapp.so'])
         sub = os.path.join(self.d, 's')
         os.makedirs(sub)
         b = os.path.join(sub, 'app-arm64-v8a-release.apk')

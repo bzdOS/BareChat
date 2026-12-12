@@ -111,6 +111,8 @@ prepare_core() {
   prune_build_targets
   repaired="$(guard_hook_install_dirs)"
   log "guard: ${repaired:-0} stale target(s) invalidated before the build"
+  dropped="$(drop_flutter_build_markers)"
+  log "guard: ${dropped:-0} Flutter build-id marker(s) dropped before the build"
 }
 stage_run core_prepare prepare_core
 

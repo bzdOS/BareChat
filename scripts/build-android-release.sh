@@ -29,8 +29,13 @@
 # recipe too.
 #
 # check_apk_core.py: every APK built here must contain lib/<abi>/libbarechat_core.so
-# (always checked, also with BARECHAT_CORE_BUILD_FROM_SOURCE=1); a core-less APK
-# stops the recipe with exit 6 before delivery.
+# (always checked, also with BARECHAT_CORE_BUILD_FROM_SOURCE=1) and
+# lib/<abi>/libapp.so, the Dart snapshot of the release build; an APK without
+# either stops the recipe with exit 6 before delivery. A release APK without the
+# snapshot starts and dies at once ("VM snapshot invalid"): Flutter deletes the
+# snapshot of a build that follows a build of the same tree under another path
+# spelling, which drop_flutter_build_markers (scripts/lib/android_build_common.sh)
+# prevents before every flutter build here.
 #
 # Signing: with android/key.properties present the build is signed with the
 # release key, without it the build falls back to the DEBUG key. BASE.txt says
@@ -76,6 +81,8 @@ prepare_core() {
   prune_build_targets
   repaired="$(guard_hook_install_dirs)"
   log "guard: ${repaired:-0} stale target(s) invalidated before ${1:-the build}"
+  dropped="$(drop_flutter_build_markers)"
+  log "guard: ${dropped:-0} Flutter build-id marker(s) dropped before ${1:-the build}"
 }
 stage_run core_prepare prepare_core
 
@@ -149,9 +156,9 @@ check_16kb() {
 stage_run check_16kb check_16kb || exit 5
 
 check_apk_core() {
-  log "checking that every APK carries libbarechat_core.so"
+  log "checking that every APK carries libbarechat_core.so and libapp.so"
   if ! python3 scripts/check_apk_core.py "${produced_apks[@]}" >&2; then
-    log "APK core check FAILED: an APK above lacks lib/<abi>/libbarechat_core.so (MISSING line names it); such an APK starts with 'libbarechat_core.so not available' and is never delivered"
+    log "APK core check FAILED: an APK above lacks lib/<abi>/libbarechat_core.so or lib/<abi>/libapp.so (the MISSING line names it); the first starts with 'libbarechat_core.so not available', the second dies at start with 'VM snapshot invalid', and neither is ever delivered"
     return 6
   fi
 }

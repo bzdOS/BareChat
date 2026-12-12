@@ -10,6 +10,9 @@
 # What lives here, and why it is shared rather than copied:
 #
 #  * the hook-cache guard (see the long note in build-android-capture-apk.sh)
+#  * dropping Flutter's build-id markers before a build (a build under another
+#    spelling of the tree's path would delete its own outputs, see
+#    drop_flutter_build_markers)
 #  * refusing to build in a task worktree: every worktree that builds grows its
 #    own build/ (tens of GB). One tree per platform builds, incrementally.
 #  * a free-space check before the build starts
@@ -128,6 +131,38 @@ guard_hook_install_dirs() {
   # behind that point into it.
   sweep_hook_records >/dev/null
   printf '%s' "$repaired"
+}
+
+# ---- Flutter build-id markers ----------------------------------------------
+
+# Flutter keeps one marker per output directory:
+# build/app/intermediates/flutter/<mode>/.last_build_id names the build
+# configuration that wrote the directory last. When a build starts under a
+# different id, Flutter deletes, at the end, every file that the LAST build
+# listed in its outputs.json and the current build does not list. The two
+# lists are compared as path STRINGS. The autobuild host reaches this tree
+# under two spellings (a check tick builds through one path, a tag run through
+# another: a bind mount, one directory with one device and inode), so a build
+# that follows a build under the other spelling finds all of the last build's
+# outputs "not listed" and deletes the files it has just written. 12.12 tag run
+# of 29de3697: the arm64
+# and x86_64 APKs left Gradle without lib/<abi>/libapp.so (the Dart snapshot)
+# while the log said "Built ..."; the app died at start with "VM snapshot
+# invalid and could not be inferred from settings" and the Android scenario
+# failed at login, 2 of 68 steps. Without the marker Flutter treats the
+# directory as clean and deletes nothing. What the marker protects (outputs of
+# another ABI set lingering in the directory) does not matter here: every build
+# is split per ABI and an ABI that is not built is not packed.
+# Prints the number of markers it removed.
+drop_flutter_build_markers() {
+  local f n=0
+  shopt -s nullglob
+  for f in build/app/intermediates/flutter/*/.last_build_id; do
+    rm -f "${f:?}"
+    n=$((n + 1))
+  done
+  shopt -u nullglob
+  printf '%s' "$n"
 }
 
 # ---- worktree refusal ------------------------------------------------------

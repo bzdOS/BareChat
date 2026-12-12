@@ -98,6 +98,11 @@ for abi in armeabi-v7a arm64-v8a x86_64; do
   [ "$m" = tag ] || die "APK $a has build mode '${m:-unknown}', not tag: not a release build"
   APKS+=("$a")
 done
+# An APK that the build called "Built" can still lack lib/<abi>/libapp.so (the Dart snapshot) or the
+# Rust core: it installs, starts and dies at once ("VM snapshot invalid"). 12.12: the arm64 and
+# x86_64 APKs of a tag run were such, and signing would have made them look like a release.
+python3 "$REPO_ROOT/scripts/check_apk_core.py" "${APKS[@]}" >&2 ||
+  die "a release APK lacks lib/<abi>/libbarechat_core.so or lib/<abi>/libapp.so (MISSING line above): not a startable build"
 if [ -z "$WINZIP" ]; then
   shopt -s nullglob; wz=("$RUN"/windows/release/*.zip); shopt -u nullglob
   [ "${#wz[@]}" -eq 1 ] || die "Windows zip missing: no single $RUN/windows/release/*.zip (pass --windows-zip)"

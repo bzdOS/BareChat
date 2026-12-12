@@ -40,11 +40,22 @@ S_V7="$(git -C "$G" rev-parse HEAD)"
 
 # --- autobuild state fixture ---------------------------------------------------
 ST="$WORK/state"
+mkapk() { # file abi [lib-to-leave-out]: a zip shaped like the APK, the Rust core and the Dart snapshot of its ABI
+  python3 -I - "$1" "$2" "${3:-}" <<'PY'
+import sys, zipfile
+path, abi, skip = sys.argv[1:4]
+with zipfile.ZipFile(path, "w") as z:
+    z.writestr("AndroidManifest.xml", "x")
+    for lib in ("libbarechat_core.so", "libapp.so"):
+        if lib != skip:
+            z.writestr("lib/%s/%s" % (abi, lib), "x")
+PY
+}
 mkrun() { # sha -> run dir with every artifact
   local d="$ST/run-${1:0:12}"; mkdir -p "$d/linux-bundle" "$d/windows/release"
   printf '#!/bin/sh\n' > "$d/linux-bundle/barechat"; chmod +x "$d/linux-bundle/barechat"
   for abi in armeabi-v7a arm64-v8a x86_64; do
-    echo "apk-$abi" > "$d/app-$abi-release.apk"; echo tag > "$d/app-$abi-release.apk.mode"
+    mkapk "$d/app-$abi-release.apk" "$abi"; echo tag > "$d/app-$abi-release.apk.mode"
   done
   echo zip > "$d/windows/release/barechat-windows-x64-0.6.0.zip"
 }
@@ -149,6 +160,16 @@ done
 echo check > "$ST/run-${S_OK:0:12}/app-x86_64-release.apk.mode"
 run check_mode_apk 1 "not tag" --version 0.6.0 --sha "$S_OK" --out "$WORK/o8"
 echo tag > "$ST/run-${S_OK:0:12}/app-x86_64-release.apk.mode"
+# an APK the build called "Built" but without the Dart snapshot or the Rust core never reaches signing
+# (12.12: the arm64 and x86_64 APKs of the tag run of 29de3697 had no libapp.so and died at start)
+for what in "libapp.so:lib/arm64-v8a/libapp.so" "libbarechat_core.so:lib/arm64-v8a/libbarechat_core.so"; do
+  lib="${what%%:*}"; entry="${what#*:}"
+  mkapk "$ST/run-${S_OK:0:12}/app-arm64-v8a-release.apk" arm64-v8a "$lib"; : > "$LOG"
+  run "apk_without_$lib" 1 "MISSING .*$entry" --version 0.6.0 --sha "$S_OK" --out "$WORK/o8-$lib"
+  [ ! -e "$WORK/o8-$lib/SHA256SUMS" ] || fail "apk_without_$lib: assets were produced from an unstartable APK"
+  grep -q '^apksigner sign' "$LOG" && fail "apk_without_$lib: an APK without $lib reached signing"
+  mkapk "$ST/run-${S_OK:0:12}/app-arm64-v8a-release.apk" arm64-v8a
+done
 
 # key handling
 KS="" run no_ks_env 1 "BARECHAT_ANDROID_KEYSTORE is not set" --version 0.6.0 --sha "$S_OK" --out "$WORK/o9"
