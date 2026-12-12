@@ -60,7 +60,7 @@ class BuildCore(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.repo = self.tmp / "work" / "repo"
         for rel in ("scripts/build-core.sh", "scripts/build_guard.sh", "scripts/core-rustc-version", "scripts/core-ndk-version",
-                    "native/core_source_id.cmake"):
+                    "scripts/core_remap_flags.sh", "native/core_source_id.cmake"):
             d = self.repo / rel
             d.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, d)
@@ -79,7 +79,7 @@ class BuildCore(unittest.TestCase):
         git(self.repo, "commit", "-qm", "init")
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        for name, body in (("cargo", STUB_CARGO), ("rustc", f"#!/bin/sh\necho '{PINNED}'\n")):
+        for name, body in (("cargo", STUB_CARGO), ("rustc", f"#!/bin/sh\n[ \"$1 $2\" = '--print sysroot' ] && echo /stub/sysroot || echo '{PINNED}'\n")):
             (self.bin / name).write_text(body)
             (self.bin / name).chmod(0o755)
         self.store = self.tmp / "store"
@@ -283,7 +283,9 @@ class BuildCore(unittest.TestCase):
         rf = Path(str(self.log) + ".rf").read_text()
         tgt = (self.tmp / "tgt").resolve()
         # no NDK major and no repo-relative spelling in the cache key
-        self.assertEqual(rf, f"-L {tgt}/cargokit/libgcc_workaround/unwind")
+        # the shared helper's three remap pairs first, then the NDK -L, nothing else
+        self.assertEqual(rf, f"--remap-path-prefix={Path.home()}/.cargo=/cargo --remap-path-prefix=/stub/sysroot=/rustc "
+                             f"--remap-path-prefix={self.repo.resolve()}=/barechat -L {tgt}/cargokit/libgcc_workaround/unwind")
         self.assertEqual(Path(str(self.log) + ".dir").read_text().strip(),
                          f"{tgt}/by-target/aarch64-linux-android")
 

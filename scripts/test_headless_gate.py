@@ -40,7 +40,7 @@ def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None):
     fl, py, bd = tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild"
     logs = {"flutter": fake(fl, *flutter), "python": fake(py, *python),
             "build": fake_build(bd, **(build or {})), "target": str(tmp_path / "target")}
-    e = {"PATH": os.environ["PATH"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
+    e = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
          "HG_CORE_BUILD_CMD": str(bd), "HG_CORE_TARGET_DIR": logs["target"],
          "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
     e.update(env or {})

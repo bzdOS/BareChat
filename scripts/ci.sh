@@ -54,6 +54,9 @@ step "2b/30" "semantic markup (sema): every START_X has its END_X in the same fi
 python3 scripts/test_sema_check.py
 tools/sema-check.sh .
 
+step "2d/30" "release builds of the Rust core carry no host path: the flag helper (cargo home, sysroot, work tree remapped) is tested; the slow real-build proof is scripts/test_core_release_paths.py"
+python3 scripts/test_core_remap_flags.py
+
 step "2c/30" "every license-identifier tag names a file in LICENSES/ (fast stand-in for reuse lint; its own tests run first)"
 python3 scripts/test_check_spdx_ids.py
 python3 scripts/check_spdx_ids.py

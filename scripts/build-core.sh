@@ -165,6 +165,11 @@ esac
 # `ndkVersion = flutter.ndkVersion` there = Flutter SDK's FlutterExtension.kt.
 # No 16 KB flags are set: cargokit sets none and build.gradle.kts has none for
 # the Rust library (its 16 KB comment concerns libwebcrypto.so only).
+# Release builds must not carry host paths (cargo home, sysroot, work tree):
+# the one shared recipe appends the --remap-path-prefix flags, every target.
+# shellcheck source=scripts/core_remap_flags.sh
+. "$ROOT/scripts/core_remap_flags.sh"
+core_remap_apply "$ROOT" || die "не удалось собрать флаги --remap-path-prefix"
 ENVV=()
 if [[ "$TARGET" == *-linux-android* ]]; then
   case "$TARGET" in

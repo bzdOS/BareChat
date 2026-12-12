@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'dart:io';
+
 import 'package:collection/collection.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
@@ -8,6 +10,7 @@ import 'android_environment.dart';
 import 'cargo.dart';
 import 'environment.dart';
 import 'options.dart';
+import 'remap_flags.dart';
 import 'rustup.dart';
 import 'target.dart';
 import 'util.dart';
@@ -167,6 +170,20 @@ class RustBuilder {
   Future<String> build() async {
     final extraArgs = _buildOptions?.flags ?? [];
     final manifestPath = path.join(environment.manifestDir, 'Cargo.toml');
+    final buildEnv = await _buildEnvironment();
+    if (!environment.configuration.isDebug) {
+      // A release library must not carry the host's cargo home, rustc sysroot
+      // or work tree path (panic locations, file!(), debug info).
+      final sysroot = runCommand(
+        'rustup',
+        ['run', _toolchain, 'rustc', '--print', 'sysroot'],
+      ).stdout.toString().trim();
+      buildEnv['CARGO_ENCODED_RUSTFLAGS'] = remapFlagsFor(
+        base: {...Platform.environment, ...buildEnv},
+        sysroot: sysroot,
+        repoRoot: path.normalize(path.join(environment.manifestDir, '..', '..')),
+      );
+    }
     runCommand(
       'rustup',
       [
@@ -190,7 +207,7 @@ class RustBuilder {
         '--target-dir',
         environment.targetTempDir,
       ],
-      environment: await _buildEnvironment(),
+      environment: buildEnv,
     );
     return path.join(
       environment.targetTempDir,

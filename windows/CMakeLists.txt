@@ -127,8 +127,12 @@ if("$ENV{BARECHAT_CORE_BUILD_FROM_SOURCE}" STREQUAL "1")
   # output file for the build system to compare timestamps against) — cargo's
   # own incremental build cache is what actually makes repeat builds fast, the
   # same way `cargo build` behaves when invoked directly on Linux/CI.
+  # No host path (cargo home, sysroot, work tree) may end up in the DLL.
+  include("${CMAKE_SOURCE_DIR}/../native/core_remap_flags.cmake")
+  core_remap_rustflags(BARECHAT_CORE_REMAP_RUSTFLAGS "${CMAKE_SOURCE_DIR}/..")
   add_custom_target(barechat_core_rust ALL
-    COMMAND cargo build ${BARECHAT_CORE_CARGO_RELEASE_FLAG} --manifest-path "${BARECHAT_CORE_DIR}/Cargo.toml"
+    COMMAND ${CMAKE_COMMAND} -E env "CARGO_ENCODED_RUSTFLAGS=${BARECHAT_CORE_REMAP_RUSTFLAGS}"
+            cargo build ${BARECHAT_CORE_CARGO_RELEASE_FLAG} --manifest-path "${BARECHAT_CORE_DIR}/Cargo.toml"
     WORKING_DIRECTORY "${BARECHAT_CORE_DIR}"
     COMMENT "cargo build: barechat_core (Rust Matrix backend, Windows)"
     VERBATIM

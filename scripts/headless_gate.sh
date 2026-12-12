@@ -79,7 +79,8 @@ build_core_lib() {
   CORE_LIB_ERR=""
   local lib="$HG_CORE_TARGET_DIR/release/libbarechat_core.so" rc
   # shellcheck disable=SC2086
-  (cd "$ROOT/native/barechat_core" && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
+  (cd "$ROOT/native/barechat_core" && . "$ROOT/scripts/core_remap_flags.sh" && core_remap_apply "$ROOT" \
+    && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
     CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" $HG_CORE_BUILD_CMD) \
     >"$OUT/core-lib-build.log" 2>&1
   rc=$?
