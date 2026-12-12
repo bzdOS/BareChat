@@ -1592,7 +1592,7 @@
     "loginForgotPasswordStep0Description": "Введіть ел. пошту вашого облікового запису. Ваш домашній сервер надішле посилання для скидання пароля.",
     "loginForgotPasswordStep1Description": "Натисніть посилання в надісланому листі, а потім встановіть новий пароль нижче.",
     "loginForgotPasswordTitle": "Забули пароль?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Домашній сервер",
     "loginImportButton": "Імпортувати",
     "loginImportSessionFile": "Імпортувати файл сеансу",

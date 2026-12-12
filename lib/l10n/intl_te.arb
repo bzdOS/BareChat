@@ -1562,7 +1562,7 @@
     "loginForgotPasswordStep0Description": "మీ ఖాతా ఇమెయిల్‌ను నమోదు చేయండి. మీ హోమ్‌సర్వర్ మీ పాస్‌వర్డ్‌ను రీసెట్ చేయడానికి ఒక లింక్‌ను పంపుతుంది.",
     "loginForgotPasswordStep1Description": "మీకు పంపిన ఇమెయిల్‌లోని లింక్‌పై క్లిక్ చేసి, తర్వాత క్రింద కొత్త పాస్‌వర్డ్‌ను సెట్ చేయండి.",
     "loginForgotPasswordTitle": "పాస్‌వర్డ్ మర్చిపోయారా?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "హోమ్‌సర్వర్",
     "loginImportButton": "దిగుమతి చేయండి",
     "loginImportSessionFile": "సెషన్ ఫైల్‌ను దిగుమతి చేయండి",

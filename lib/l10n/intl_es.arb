@@ -1528,7 +1528,7 @@
     "loginForgotPasswordStep0Description": "Introduce el correo electrónico de tu cuenta. Tu homeserver enviará un enlace para restablecer tu contraseña.",
     "loginForgotPasswordStep1Description": "Haz clic en el enlace del correo que te enviamos y luego establece una nueva contraseña abajo.",
     "loginForgotPasswordTitle": "¿Olvidaste tu contraseña?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Importar",
     "loginImportSessionFile": "Importar archivo de sesión",

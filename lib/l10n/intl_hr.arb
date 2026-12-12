@@ -1516,7 +1516,7 @@
     "loginForgotPasswordStep0Description": "Unesi e-mail svog računa. Tvoj matični poslužitelj poslat će poveznicu za resetiranje lozinke.",
     "loginForgotPasswordStep1Description": "Klikni na poveznicu u poslanom e-mailu, zatim postavi novu lozinku ispod.",
     "loginForgotPasswordTitle": "Zaboravljena lozinka?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Matični poslužitelj",
     "loginImportButton": "Uvezi",
     "loginImportSessionFile": "Uvezi datoteku sesije",

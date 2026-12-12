@@ -1541,7 +1541,7 @@
     "loginForgotPasswordStep0Description": "Cuir isteach ríomhphost do chuntais. Seolfaidh do fhrithchóras dúchais nasc chun do phasfhocal a athshocrú.",
     "loginForgotPasswordStep1Description": "Cliceáil ar an nasc sa ríomhphost a seoladh chugat, agus ansin socraigh pasfhocal nua thíos.",
     "loginForgotPasswordTitle": "Dearmad pasfhocal?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Frithchóras dúchais",
     "loginImportButton": "Iompórtáil",
     "loginImportSessionFile": "Iompórtáil comhad seisiúin",

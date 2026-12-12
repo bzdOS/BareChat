@@ -1512,7 +1512,7 @@
     "loginForgotPasswordStep0Description": "உங்கள் கணக்கு மின்னஞ்சலை உள்ளிடவும். உங்கள் ஹோம்சேர்வர் உங்கள் கடவுச்சொல்லை மீட்டமைக்க ஒரு இணைப்பை அனுப்பும்.",
     "loginForgotPasswordStep1Description": "உங்களுக்கு அனுப்பப்பட்ட மின்னஞ்சலில் உள்ள இணைப்பைக் கிளிக் செய்யவும், பின்னர் கீழே ஒரு புதிய கடவுச்சொல்லை அமைக்கவும்.",
     "loginForgotPasswordTitle": "கடவுச்சொல் மறந்துவிட்டதா?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "ஹோம்சேர்வர்",
     "loginImportButton": "இறக்குமதி",
     "loginImportSessionFile": "அமர்வு கோப்பை இறக்குமதி செய்யவும்",

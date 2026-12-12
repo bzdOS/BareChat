@@ -1543,7 +1543,7 @@
     "loginForgotPasswordStep0Description": "输入你账户的邮箱。你的主服务器会发送一个重置密码的链接。",
     "loginForgotPasswordStep1Description": "点击你收到的邮件中的链接，然后在下方设置新密码。",
     "loginForgotPasswordTitle": "忘记密码？",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "主服务器",
     "loginImportButton": "导入",
     "loginImportSessionFile": "导入会话文件",

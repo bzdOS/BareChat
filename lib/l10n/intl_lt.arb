@@ -1502,7 +1502,7 @@
     "loginForgotPasswordStep0Description": "Įveskite savo paskyros el. paštą. Jūsų pagrindinis serveris atsiųs nuorodą slaptažodžiui atstatyti.",
     "loginForgotPasswordStep1Description": "Spustelėkite nuorodą jums atsiųstame el. laiške, tada nustatykite naują slaptažodį žemiau.",
     "loginForgotPasswordTitle": "Pamiršote slaptažodį?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Pagrindinis serveris",
     "loginImportButton": "Importuoti",
     "loginImportSessionFile": "Importuoti sesijos failą",

@@ -1426,7 +1426,7 @@
     "loginForgotPasswordStep0Description": "打你Account嘅Email。你Homeserver會送個連結畀你重設密碼。",
     "loginForgotPasswordStep1Description": "撳送咗畀你嘅Email入面個連結，然後喺下面設個新密碼。",
     "loginForgotPasswordTitle": "唔記得咗密碼？",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "匯入",
     "loginImportSessionFile": "匯入Session檔案",

@@ -1525,7 +1525,7 @@
     "loginForgotPasswordStep0Description": "ایمیل حساب خود را وارد کنید. سرور میزبان شما پیوندی برای بازنشانی گذرواژه‌تان می‌فرستد.",
     "loginForgotPasswordStep1Description": "روی پیوند در ایمیلی که برایتان فرستاده شد کلیک کنید، سپس گذرواژه جدیدی در زیر تنظیم کنید.",
     "loginForgotPasswordTitle": "گذرواژه را فراموش کرده‌اید؟",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "سرور میزبان",
     "loginImportButton": "درون‌ریزی",
     "loginImportSessionFile": "درون‌ریزی فایل نشست",

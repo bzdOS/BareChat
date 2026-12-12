@@ -1478,7 +1478,7 @@
   "loginForgotPasswordStep0Description": "Digita o e-mail da tua conta. O teu servidor doméstico enviará uma ligação para redefinires a tua palavra-passe.",
   "loginForgotPasswordStep1Description": "Clica na ligação no e-mail que recebeste, depois define uma nova palavra-passe abaixo.",
   "loginForgotPasswordTitle": "Esqueceste a palavra-passe?",
-  "loginHomeserverExampleHint": "https://example.org",
+  "loginHomeserverExampleHint": "https://matrix.example.org",
   "loginHomeserverFieldLabel": "Servidor doméstico",
   "loginImportButton": "Importar",
   "loginImportSessionFile": "Importar ficheiro de sessão",

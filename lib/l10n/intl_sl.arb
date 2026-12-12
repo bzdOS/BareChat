@@ -1424,7 +1424,7 @@
     "loginForgotPasswordStep0Description": "Vnesi e-pošto svojega računa. Tvoj domači strežnik bo poslal povezavo za ponastavitev gesla.",
     "loginForgotPasswordStep1Description": "Klikni povezavo v poslani e-pošti, nato spodaj nastavi novo geslo.",
     "loginForgotPasswordTitle": "Pozabljeno geslo?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Domači strežnik",
     "loginImportButton": "Uvozi",
     "loginImportSessionFile": "Uvozi datoteko seje",

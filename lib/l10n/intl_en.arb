@@ -2717,7 +2717,7 @@
     "loginForgotPasswordStep0Description": "Enter your account email. Your homeserver will send a link to reset your password.",
     "loginForgotPasswordStep1Description": "Click the link in the email you were sent, then set a new password below.",
     "loginForgotPasswordTitle": "Forgot password?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Import",
     "loginImportSessionFile": "Import session file",

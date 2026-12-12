@@ -1567,7 +1567,7 @@
     "loginForgotPasswordStep0Description": "Entra le e-mail de tu conto. Tu servitor domo inviara un ligamine pro reinitialisar tu contrasigno.",
     "loginForgotPasswordStep1Description": "Clicca sur le ligamine in le e-mail que tu recipeva, pois fixa un nove contrasigno a basso.",
     "loginForgotPasswordTitle": "Oblidava le contrasigno?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Servitor domo",
     "loginImportButton": "Importar",
     "loginImportSessionFile": "Importar file de session",

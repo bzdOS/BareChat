@@ -1494,7 +1494,7 @@
     "loginForgotPasswordStep0Description": "Sekcem imayl n umiḍan-ik·im. Aqeddac-ik·im agejdan ad ak·am-yazen aseɣwen i usbadu n wawal uffir-ik·im.",
     "loginForgotPasswordStep1Description": "Sit ɣef useɣwen deg imayl i ak·am-d-yettwazen, sakin sbadu awal uffir amaynut dadda.",
     "loginForgotPasswordTitle": "Tettuḍ awal uffir?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Aqeddac agejdan",
     "loginImportButton": "Kter",
     "loginImportSessionFile": "Kter afaylu n tɣimit",

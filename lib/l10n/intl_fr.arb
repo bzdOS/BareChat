@@ -1543,7 +1543,7 @@
     "loginForgotPasswordStep0Description": "Entrez le courriel de votre compte. Votre serveur d'accueil enverra un lien pour réinitialiser votre mot de passe.",
     "loginForgotPasswordStep1Description": "Cliquez sur le lien dans le courriel qui vous a été envoyé, puis définissez un nouveau mot de passe ci-dessous.",
     "loginForgotPasswordTitle": "Mot de passe oublié ?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Serveur d'accueil",
     "loginImportButton": "Importer",
     "loginImportSessionFile": "Importer un fichier de session",

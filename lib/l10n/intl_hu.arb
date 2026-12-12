@@ -1510,7 +1510,7 @@
     "loginForgotPasswordStep0Description": "Adja meg fiókja e-mail címét. Matrixkiszolgálója küld egy hivatkozást jelszava visszaállításához.",
     "loginForgotPasswordStep1Description": "Kattintson a kapott e-mailben lévő hivatkozásra, majd állítson be egy új jelszót alább.",
     "loginForgotPasswordTitle": "Elfelejtett jelszó?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Matrixkiszolgáló",
     "loginImportButton": "Importálás",
     "loginImportSessionFile": "Munkamenetfájl importálása",

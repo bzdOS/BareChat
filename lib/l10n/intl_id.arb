@@ -1537,7 +1537,7 @@
     "loginForgotPasswordStep0Description": "Masukkan email akun kamu. Homeserver kamu akan mengirim tautan untuk mengatur ulang kata sandi kamu.",
     "loginForgotPasswordStep1Description": "Klik tautan di email yang dikirim kepada kamu, lalu atur kata sandi baru di bawah.",
     "loginForgotPasswordTitle": "Lupa kata sandi?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Impor",
     "loginImportSessionFile": "Impor file sesi",

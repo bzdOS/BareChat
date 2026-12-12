@@ -1525,7 +1525,7 @@
     "loginForgotPasswordStep0Description": "Skriv inn e-posten for kontoen din. Hjemmeserveren din vil sende en lenke for å tilbakestille passordet ditt.",
     "loginForgotPasswordStep1Description": "Klikk på lenken i e-posten du fikk, angi deretter et nytt passord nedenfor.",
     "loginForgotPasswordTitle": "Glemt passord?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Hjemmeserver",
     "loginImportButton": "Importer",
     "loginImportSessionFile": "Importer øktfil",

@@ -1507,7 +1507,7 @@
     "loginForgotPasswordStep0Description": "계정 이메일을 입력하세요. 홈서버가 비밀번호 재설정 링크를 보내드려요.",
     "loginForgotPasswordStep1Description": "받은 이메일의 링크를 클릭한 후 아래에서 새 비밀번호를 설정하세요.",
     "loginForgotPasswordTitle": "비밀번호를 잊으셨나요?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "홈서버",
     "loginImportButton": "가져오기",
     "loginImportSessionFile": "세션 파일 가져오기",

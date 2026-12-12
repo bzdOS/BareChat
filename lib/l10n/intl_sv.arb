@@ -1515,7 +1515,7 @@
     "loginForgotPasswordStep0Description": "Ange kontots e-post. Din hemserver skickar en länk för att återställa ditt lösenord.",
     "loginForgotPasswordStep1Description": "Klicka på länken i e-postmeddelandet du fick, ange sedan ett nytt lösenord nedan.",
     "loginForgotPasswordTitle": "Glömt lösenord?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Hemserver",
     "loginImportButton": "Importera",
     "loginImportSessionFile": "Importera sessionsfil",

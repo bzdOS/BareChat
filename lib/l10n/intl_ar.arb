@@ -1506,7 +1506,7 @@
     "loginForgotPasswordStep0Description": "أدخل بريد حسابك الإلكتروني. سيرسل خادمك المضيف رابطًا لإعادة تعيين كلمة مرورك.",
     "loginForgotPasswordStep1Description": "اضغط الرابط في البريد الإلكتروني الذي أُرسل إليك، ثم عيّن كلمة مرور جديدة أدناه.",
     "loginForgotPasswordTitle": "نسيت كلمة المرور؟",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "الخادم المضيف",
     "loginImportButton": "استيراد",
     "loginImportSessionFile": "استيراد ملف الجلسة",

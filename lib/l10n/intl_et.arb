@@ -1543,7 +1543,7 @@
     "loginForgotPasswordStep0Description": "Sisesta oma konto e-post. Su koduserver saadab lingi parooli lähtestamiseks.",
     "loginForgotPasswordStep1Description": "Klõpsa lingil e-kirjas, mis sulle saadeti, ja seejärel sea allpool uus parool.",
     "loginForgotPasswordTitle": "Unustasid parooli?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Koduserver",
     "loginImportButton": "Impordi",
     "loginImportSessionFile": "Impordi seansi fail",

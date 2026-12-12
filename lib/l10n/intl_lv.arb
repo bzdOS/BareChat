@@ -1526,7 +1526,7 @@
     "loginForgotPasswordStep0Description": "Ievadi sava konta e-pastu. Tavs mājas serveris nosūtīs saiti Tavas paroles atiestatīšanai.",
     "loginForgotPasswordStep1Description": "Noklikšķini uz saites e-pastā, kas Tev tika nosūtīts, tad iestati jaunu paroli zemāk.",
     "loginForgotPasswordTitle": "Aizmirsi paroli?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Mājas serveris",
     "loginImportButton": "Importēt",
     "loginImportSessionFile": "Importēt sesijas failu",

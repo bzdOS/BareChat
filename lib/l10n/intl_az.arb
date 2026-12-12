@@ -1039,7 +1039,7 @@
     "loginForgotPasswordStep0Description": "Hesabınızın e-poçtunu daxil edin. Ev serveriniz şifrənizi sıfırlamaq üçün keçid göndərəcək.",
     "loginForgotPasswordStep1Description": "Sizə göndərilən e-poçtdakı keçidə basın, sonra aşağıda yeni şifrə təyin edin.",
     "loginForgotPasswordTitle": "Şifrəni unutmusunuz?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Ev serveri",
     "loginImportButton": "İdxal et",
     "loginImportSessionFile": "Sessiya faylını idxal et",

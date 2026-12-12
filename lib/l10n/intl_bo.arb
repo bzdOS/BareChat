@@ -1622,7 +1622,7 @@
     "loginFillAllFields": "ས་སྟོང་ཡོངས་བཀང་།",
     "loginForgotPasswordStep0Description": "ཁྱེད་ཀྱི་ཞིབ་ཡིག་གློག་འཕྲིན་འབྲི། ཁྱེད་ཀྱི་ཁྱིམ་ཡུལ་ཞབས་ཞུ་བྱེད་མཁན་གྱིས་གསང་ཨང་བསྐྱར་སྒྲིག་སྦྲེལ་མཐུད་གཏོང་ངེས།",
     "loginForgotPasswordStep1Description": "ཁྱེད་ལ་གཏོང་བའི་གློག་འཕྲིན་ནང་གི་སྦྲེལ་མཐུད་ལ་མནན, དེ་ནས་འོག་ཏུ་གསང་ཨང་གསར་པ་སྒྲིག།",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "ཁྱིམ་ཡུལ་ཞབས་ཞུ་བྱེད་མཁན།",
     "loginImportButton": "འདྲེན་སྤྱོད།",
     "loginImportSessionFile": "ལས་ཐིག་ཡིག་ཆ་འདྲེན་སྤྱོད།",

@@ -1481,7 +1481,7 @@
     "loginForgotPasswordStep0Description": "Scri vor conto-e-mail. Vor hemi-servitor va inviar un ligament por reinicialisar vor contrasigne.",
     "loginForgotPasswordStep1Description": "Clicca li ligament in li e-mail que vu recivet, alor fixa un nov contrasigne infra.",
     "loginForgotPasswordTitle": "Obliviat contrasigne?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Hemi-servitor",
     "loginImportButton": "Importar",
     "loginImportSessionFile": "Importar session-file",

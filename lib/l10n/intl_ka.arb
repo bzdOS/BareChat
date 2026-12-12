@@ -1423,7 +1423,7 @@
     "loginForgotPasswordStep0Description": "შეიყვანეთ თქვენი ანგარიშის ელფოსტა. თქვენი ჰომსერვერი გამოგიგზავნით ბმულს პაროლის აღსადგენად.",
     "loginForgotPasswordStep1Description": "დააჭირეთ ბმულს, რომელიც გამოგეგზავნათ ელფოსტით, შემდეგ დააყენეთ ახალი პაროლი ქვემოთ.",
     "loginForgotPasswordTitle": "პაროლი დაგავიწყდათ?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "ჰომსერვერი",
     "loginImportButton": "იმპორტი",
     "loginImportSessionFile": "სესიის ფაილის იმპორტი",

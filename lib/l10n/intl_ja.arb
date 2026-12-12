@@ -1477,7 +1477,7 @@
     "loginForgotPasswordStep0Description": "アカウントのメールアドレスを入力してください。ホームサーバーがパスワードをリセットするリンクを送信します。",
     "loginForgotPasswordStep1Description": "送信されたメール内のリンクをクリックし、下で新しいパスワードを設定してください。",
     "loginForgotPasswordTitle": "パスワードをお忘れですか？",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "ホームサーバー",
     "loginImportButton": "インポート",
     "loginImportSessionFile": "セッションファイルをインポート",

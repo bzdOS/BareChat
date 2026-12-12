@@ -1452,7 +1452,7 @@
     "loginForgotPasswordStep0Description": "הזן את האימייל של חשבונך. שרת הבית שלך ישלח קישור לאיפוס הסיסמה שלך.",
     "loginForgotPasswordStep1Description": "לחץ על הקישור באימייל שנשלח אליך, ואז הגדר סיסמה חדשה למטה.",
     "loginForgotPasswordTitle": "שכחת סיסמה?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "שרת בית",
     "loginImportButton": "ייבא",
     "loginImportSessionFile": "ייבא קובץ סשן",

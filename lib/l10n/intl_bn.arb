@@ -1426,7 +1426,7 @@
     "loginForgotPasswordStep0Description": "তোমার অ্যাকাউন্টের ইমেইল লেখো। তোমার হোমসার্ভার পাসওয়ার্ড রিসেট করার জন্য একটি লিংক পাঠাবে।",
     "loginForgotPasswordStep1Description": "তোমাকে পাঠানো ইমেইলের লিংকে ক্লিক করো, তারপর নিচে একটি নতুন পাসওয়ার্ড সেট করো।",
     "loginForgotPasswordTitle": "পাসওয়ার্ড ভুলে গেছো?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "হোমসার্ভার",
     "loginImportButton": "ইমপোর্ট করো",
     "loginImportSessionFile": "সেশন ফাইল ইমপোর্ট করো",

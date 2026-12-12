@@ -1561,7 +1561,7 @@
     "loginForgotPasswordStep0Description": "Shkruaj emailin e llogarisë tënde. Serveri yt amë do të dërgojë një lidhje për të rivendosur fjalëkalimin tënd.",
     "loginForgotPasswordStep1Description": "Kliko lidhjen në emailin që të u dërgua, pastaj vendos një fjalëkalim të ri më poshtë.",
     "loginForgotPasswordTitle": "Harrove fjalëkalimin?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Serveri amë",
     "loginImportButton": "Importo",
     "loginImportSessionFile": "Importo skedarin e sesionit",

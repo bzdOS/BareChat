@@ -1421,7 +1421,7 @@
     "loginForgotPasswordStep0Description": "अपना अकाउंट ईमेल दर्ज करें। आपका होमसर्वर आपका पासवर्ड रीसेट करने के लिए एक लिंक भेजेगा।",
     "loginForgotPasswordStep1Description": "आपको भेजे गए ईमेल में लिंक पर क्लिक करें, फिर नीचे एक नया पासवर्ड सेट करें।",
     "loginForgotPasswordTitle": "पासवर्ड भूल गए?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "होमसर्वर",
     "loginImportButton": "आयात करें",
     "loginImportSessionFile": "सेशन फ़ाइल आयात करें",

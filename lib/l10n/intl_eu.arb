@@ -1533,7 +1533,7 @@
     "loginForgotPasswordStep0Description": "Sartu zure kontuaren posta elektronikoa. Zure ostalari-zerbitzariak esteka bat bidaliko du pasahitza berrezartzeko.",
     "loginForgotPasswordStep1Description": "Klikatu bidali dizuten postan dagoen estekan, ondoren ezarri pasahitz berri bat behean.",
     "loginForgotPasswordTitle": "Pasahitza ahaztu duzu?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Ostalari-zerbitzaria",
     "loginImportButton": "Inportatu",
     "loginImportSessionFile": "Inportatu saio-fitxategia",

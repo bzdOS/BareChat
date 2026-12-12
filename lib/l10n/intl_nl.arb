@@ -1542,7 +1542,7 @@
     "loginForgotPasswordStep0Description": "Voer je accounte-mail in. Je homeserver stuurt een link om je wachtwoord te resetten.",
     "loginForgotPasswordStep1Description": "Klik op de link in de e-mail die je hebt ontvangen en stel hieronder een nieuw wachtwoord in.",
     "loginForgotPasswordTitle": "Wachtwoord vergeten?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Importeren",
     "loginImportSessionFile": "Sessiebestand importeren",

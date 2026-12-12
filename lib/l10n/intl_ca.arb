@@ -1525,7 +1525,7 @@
     "loginForgotPasswordStep0Description": "Introdueix el correu electrònic del teu compte. El teu servidor domèstic enviarà un enllaç per restablir la teva contrasenya.",
     "loginForgotPasswordStep1Description": "Fes clic a l'enllaç del correu que t'han enviat, i després estableix una contrasenya nova a sota.",
     "loginForgotPasswordTitle": "Has oblidat la contrasenya?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Servidor domèstic",
     "loginImportButton": "Importa",
     "loginImportSessionFile": "Importa un fitxer de sessió",

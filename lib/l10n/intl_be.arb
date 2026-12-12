@@ -1569,7 +1569,7 @@
     "loginForgotPasswordStep0Description": "Увядзіце пошту вашага ўліковага запісу. Ваш хатні сервер дашле спасылку для скідвання пароля.",
     "loginForgotPasswordStep1Description": "Націсніце на спасылку ў дасланым лісце, потым усталюйце новы пароль ніжэй.",
     "loginForgotPasswordTitle": "Забылі пароль?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Хатні сервер",
     "loginImportButton": "Імпартаваць",
     "loginImportSessionFile": "Імпартаваць файл сесіі",

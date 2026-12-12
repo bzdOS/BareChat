@@ -1512,7 +1512,7 @@
     "loginForgotPasswordStep0Description": "Anna tilisi sähköposti. Kotipalvelimesi lähettää linkin salasanan nollaamiseksi.",
     "loginForgotPasswordStep1Description": "Klikkaa lähetetyssä sähköpostissa olevaa linkkiä ja aseta sitten uusi salasana alle.",
     "loginForgotPasswordTitle": "Unohtuiko salasana?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Kotipalvelin",
     "loginImportButton": "Tuo",
     "loginImportSessionFile": "Tuo istuntotiedosto",

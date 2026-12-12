@@ -1509,7 +1509,7 @@
     "loginForgotPasswordStep0Description": "輸入您的帳號電子郵件，您的 Homeserver 將傳送重設密碼的連結。",
     "loginForgotPasswordStep1Description": "點選收到的電子郵件中的連結，然後於下方設定新密碼。",
     "loginForgotPasswordTitle": "忘記密碼？",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "匯入",
     "loginImportSessionFile": "匯入工作階段檔案",

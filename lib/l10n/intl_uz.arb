@@ -1495,7 +1495,7 @@
     "loginForgotPasswordStep0Description": "Akkount elektron pochtangizni kiriting. Homeserveringiz parolingizni tiklash uchun havola yuboradi.",
     "loginForgotPasswordStep1Description": "Sizga yuborilgan elektron pochtadagi havolani bosing, so'ng pastda yangi parol o'rnating.",
     "loginForgotPasswordTitle": "Parolingiz esimdan chiqdimi?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Import qilish",
     "loginImportSessionFile": "Seans faylini import qilish",

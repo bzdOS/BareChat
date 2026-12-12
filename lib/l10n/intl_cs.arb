@@ -1514,7 +1514,7 @@
     "loginForgotPasswordStep0Description": "Zadejte e-mail svého účtu. Váš domovský server pošle odkaz pro obnovení hesla.",
     "loginForgotPasswordStep1Description": "Klikněte na odkaz v e-mailu, který jste dostali, poté níže nastavte nové heslo.",
     "loginForgotPasswordTitle": "Zapomenuté heslo?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Domovský server",
     "loginImportButton": "Importovat",
     "loginImportSessionFile": "Importovat soubor relace",

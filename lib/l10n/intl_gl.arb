@@ -1543,7 +1543,7 @@
     "loginForgotPasswordStep0Description": "Introduce o correo da túa conta. O teu servidor de orixe enviará unha ligazón para restablecer o teu contrasinal.",
     "loginForgotPasswordStep1Description": "Fai clic na ligazón do correo que che enviaron, despois establece un novo contrasinal abaixo.",
     "loginForgotPasswordTitle": "Esqueciches o contrasinal?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Servidor de orixe",
     "loginImportButton": "Importar",
     "loginImportSessionFile": "Importar ficheiro de sesión",

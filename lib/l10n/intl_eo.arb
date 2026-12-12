@@ -1477,7 +1477,7 @@
     "loginForgotPasswordStep0Description": "Enigu la retpoŝton de via konto. Via gastigservilo sendos ligilon por restarigi vian pasvorton.",
     "loginForgotPasswordStep1Description": "Alklaku la ligilon en la retpoŝto sendita al vi, kaj poste agordu novan pasvorton sube.",
     "loginForgotPasswordTitle": "Ĉu vi forgesis pasvorton?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Gastigservilo",
     "loginImportButton": "Enporti",
     "loginImportSessionFile": "Enporti seancan dosieron",

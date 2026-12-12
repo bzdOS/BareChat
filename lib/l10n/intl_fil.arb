@@ -1425,7 +1425,7 @@
     "loginForgotPasswordStep0Description": "Ilagay ang email ng account mo. Magpapadala ang homeserver mo ng link para i-reset ang password mo.",
     "loginForgotPasswordStep1Description": "I-click ang link sa email na ipinadala sa iyo, pagkatapos ay magtakda ng bagong password sa baba.",
     "loginForgotPasswordTitle": "Nakalimutan ang password?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Mag-import",
     "loginImportSessionFile": "Mag-import ng session file",

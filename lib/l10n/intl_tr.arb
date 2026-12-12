@@ -1505,7 +1505,7 @@
     "loginForgotPasswordStep0Description": "Hesap e-postanızı girin. Ev sunucunuz, parolanızı sıfırlamak için bir bağlantı gönderecek.",
     "loginForgotPasswordStep1Description": "Size gönderilen e-postadaki bağlantıya tıklayın, ardından aşağıda yeni bir parola belirleyin.",
     "loginForgotPasswordTitle": "Parolanızı mı unuttunuz?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Ev sunucusu",
     "loginImportButton": "İçe Aktar",
     "loginImportSessionFile": "Oturum dosyasını içe aktar",

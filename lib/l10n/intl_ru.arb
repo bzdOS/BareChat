@@ -1808,7 +1808,7 @@
     "loginForgotPasswordStep0Description": "Введите почту, привязанную к аккаунту. Ваш домашний сервер отправит ссылку для сброса пароля.",
     "loginForgotPasswordStep1Description": "Перейдите по ссылке из отправленного письма, затем задайте новый пароль ниже.",
     "loginForgotPasswordTitle": "Забыли пароль?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Домашний сервер",
     "loginImportButton": "Импортировать",
     "loginImportSessionFile": "Импортировать файл сессии",

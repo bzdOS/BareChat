@@ -1425,7 +1425,7 @@
     "loginForgotPasswordStep0Description": "Εισήγαγε το email του λογαριασμού σου. Ο διακομιστής σου θα στείλει έναν σύνδεσμο για να επαναφέρεις τον κωδικό πρόσβασής σου.",
     "loginForgotPasswordStep1Description": "Πάτησε τον σύνδεσμο στο email που σου στάλθηκε, και μετά όρισε νέο κωδικό πρόσβασης παρακάτω.",
     "loginForgotPasswordTitle": "Ξέχασες τον κωδικό πρόσβασης;",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Διακομιστής",
     "loginImportButton": "Εισαγωγή",
     "loginImportSessionFile": "Εισαγωγή αρχείου συνεδρίας",

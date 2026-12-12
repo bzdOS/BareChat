@@ -1421,7 +1421,7 @@
     "loginForgotPasswordStep0Description": "Indtast din kontos e-mail. Din hjemmeserver sender et link til at nulstille din adgangskode.",
     "loginForgotPasswordStep1Description": "Klik på linket i den e-mail, du fik tilsendt, og angiv derefter en ny adgangskode nedenfor.",
     "loginForgotPasswordTitle": "Glemt adgangskode?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Hjemmeserver",
     "loginImportButton": "Importér",
     "loginImportSessionFile": "Importér sessionsfil",

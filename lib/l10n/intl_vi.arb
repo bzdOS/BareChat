@@ -1434,7 +1434,7 @@
     "loginForgotPasswordStep0Description": "Nhập email tài khoản của bạn. Homeserver của bạn sẽ gửi liên kết để đặt lại mật khẩu của bạn.",
     "loginForgotPasswordStep1Description": "Nhấn vào liên kết trong email đã gửi cho bạn, sau đó đặt mật khẩu mới bên dưới.",
     "loginForgotPasswordTitle": "Quên mật khẩu?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Nhập",
     "loginImportSessionFile": "Nhập tệp phiên",

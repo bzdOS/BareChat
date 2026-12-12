@@ -1474,7 +1474,7 @@
     "loginForgotPasswordStep0Description": "Унеси имејл свог налога. Твој сервер ће послати везу за ресетовање лозинке.",
     "loginForgotPasswordStep1Description": "Кликни на везу у имејлу који си примио/ла, затим постави нову лозинку испод.",
     "loginForgotPasswordTitle": "Заборављена лозинка?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Сервер",
     "loginImportButton": "Увези",
     "loginImportSessionFile": "Увези фајл сесије",

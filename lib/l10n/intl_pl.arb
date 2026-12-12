@@ -1543,7 +1543,7 @@
     "loginForgotPasswordStep0Description": "Wprowadź e-mail swojego konta. Twój homeserver wyśle link do zresetowania hasła.",
     "loginForgotPasswordStep1Description": "Kliknij link w wysłanym e-mailu, a następnie ustaw nowe hasło poniżej.",
     "loginForgotPasswordTitle": "Zapomniałeś hasła?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Importuj",
     "loginImportSessionFile": "Importuj plik sesji",

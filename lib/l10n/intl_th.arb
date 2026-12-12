@@ -1429,7 +1429,7 @@
     "loginForgotPasswordStep0Description": "ป้อนอีเมลบัญชีของคุณ โฮมเซิร์ฟเวอร์ของคุณจะส่งลิงก์เพื่อรีเซ็ตรหัสผ่านของคุณ",
     "loginForgotPasswordStep1Description": "คลิกลิงก์ในอีเมลที่ส่งถึงคุณ แล้วตั้งรหัสผ่านใหม่ด้านล่าง",
     "loginForgotPasswordTitle": "ลืมรหัสผ่าน?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "โฮมเซิร์ฟเวอร์",
     "loginImportButton": "นำเข้า",
     "loginImportSessionFile": "นำเข้าไฟล์เซสชัน",

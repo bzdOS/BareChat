@@ -1512,7 +1512,7 @@
     "loginForgotPasswordStep0Description": "Inserisci l'email del tuo account. Il tuo homeserver invierà un link per reimpostare la password.",
     "loginForgotPasswordStep1Description": "Clicca sul link nell'email che ti è stata inviata, poi imposta una nuova password qui sotto.",
     "loginForgotPasswordTitle": "Password dimenticata?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Importa",
     "loginImportSessionFile": "Importa file di sessione",

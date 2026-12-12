@@ -1574,7 +1574,7 @@
     "loginForgotPasswordStep0Description": "Introduz o e-mail da tua conta. O teu servidor principal enviará uma hiperligação para reporeres a tua senha.",
     "loginForgotPasswordStep1Description": "Clica na hiperligação do e-mail que te foi enviado e depois define uma nova senha abaixo.",
     "loginForgotPasswordTitle": "Esqueceste-te da senha?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Servidor principal",
     "loginImportButton": "Importar",
     "loginImportSessionFile": "Importar ficheiro de sessão",

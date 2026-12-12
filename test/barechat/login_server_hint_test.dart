@@ -59,7 +59,7 @@ void main() {
   }
 
   for (final code in ['en', 'ru']) {
-    testWidgets('empty server field hint does not name matrix.org ($code)', (
+    testWidgets('empty server field hint is the neutral matrix.example.org ($code)', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -67,9 +67,7 @@ void main() {
       final tf = tester.widget<TextField>(hsField);
       expect(tf.controller!.text, isEmpty);
       final hint = tf.decoration!.hintText;
-      expect(hint, isNotNull);
-      expect(hint!, isNotEmpty);
-      expect(hint.toLowerCase(), isNot(contains('matrix.org')));
+      expect(hint, 'https://matrix.example.org');
     });
   }
 

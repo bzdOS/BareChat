@@ -1511,7 +1511,7 @@
     "loginForgotPasswordStep0Description": "Digite o e-mail da sua conta. Seu servidor doméstico enviará um link para redefinir sua senha.",
     "loginForgotPasswordStep1Description": "Clique no link no e-mail que você recebeu, depois defina uma nova senha abaixo.",
     "loginForgotPasswordTitle": "Esqueceu a senha?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Servidor doméstico",
     "loginImportButton": "Importar",
     "loginImportSessionFile": "Importar arquivo de sessão",

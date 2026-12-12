@@ -1490,7 +1490,7 @@
     "loginForgotPasswordStep0Description": "Introduceți e-mailul contului vostru. Homeserver-ul vostru va trimite o legătură pentru a reseta parola.",
     "loginForgotPasswordStep1Description": "Apăsați pe legătura din e-mailul care v-a fost trimis, apoi setați o parolă nouă mai jos.",
     "loginForgotPasswordTitle": "Ați uitat parola?",
-    "loginHomeserverExampleHint": "https://example.org",
+    "loginHomeserverExampleHint": "https://matrix.example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginImportButton": "Importați",
     "loginImportSessionFile": "Importați fișierul de sesiune",
