@@ -96,6 +96,15 @@ class Plain(Base):
         self.assertIn("refused", msg)
         self.assertTrue(os.path.exists(os.path.join(outside, "keep")))
 
+    def test_4d_agent_session_dir_protected(self):
+        # an agent session's scratch directory (claude-<uid>) is never a stale tree
+        session = "claude-" + "%d"
+        for p in (os.path.join(self.root, session % 0),
+                  os.path.join(self.root, session % 1000, "coder1")):
+            self.assertEqual(keep_one.protected_reason(p), "protected", p)
+        self.assertEqual(keep_one.protected_reason(os.path.join(self.root, "claude-notes")), "")
+        self.assertEqual(keep_one.protected_reason(os.path.join(self.root, "coder1")), "")
+
     def test_4c_no_rights_keeps(self):
         a = self.mk("coder1", 1000)
         self.mk("coder2", 2000)

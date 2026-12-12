@@ -61,7 +61,10 @@ import sys
 import time
 
 PROTECTED_MARK = "android-eb956ffa-release"
-PROTECTED_PARTS = ("/tmp/agent-0", "/mnt/storage")
+PROTECTED_PARTS = ("/mnt/storage",)
+# An agent session's own scratch directory (claude-<uid>, e.g. claude-0 of root):
+# a live session writes there, so nothing inside it is ever a stale checkout.
+PROTECTED_SESSION_DIR = re.compile(r"(^|/)claude-\d+(/|$)")
 DEFAULT_FRESH_MINUTES = 60
 NO_RIGHTS = "держу: нет прав"
 
@@ -109,6 +112,8 @@ def protected_reason(path):
         for p in PROTECTED_PARTS:
             if p in c:
                 return "protected"
+        if PROTECTED_SESSION_DIR.search(c):
+            return "protected"
     if os.path.isdir(path) and not os.path.islink(path):
         for dp, dns, fns in os.walk(path, followlinks=False):
             for n in dns + fns:
