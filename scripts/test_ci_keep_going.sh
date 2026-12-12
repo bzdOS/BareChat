@@ -26,7 +26,7 @@ run() { CALLS="$T/calls.$1"; : > "$CALLS"; export CALLS
 run kg --keep-going; run plain ""
 fail=""
 grep -q check_theme_contrast "$T/calls.kg" || fail="$fail kg-did-not-continue"
-[ "$(tail -n1 "$T/out.kg")" = "CI: FAIL red=2/32" ] || fail="$fail kg-summary($(tail -n1 "$T/out.kg"))"
+[ "$(tail -n1 "$T/out.kg")" = "CI: FAIL red=2/30" ] || fail="$fail kg-summary($(tail -n1 "$T/out.kg"))"
 [ "$(cat "$T/rc.kg")" != 0 ] || fail="$fail kg-rc0"
 grep -q check_theme_contrast "$T/calls.plain" && fail="$fail plain-continued"
 [ "$(cat "$T/rc.plain")" != 0 ] || fail="$fail plain-rc0"

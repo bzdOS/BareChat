@@ -26,7 +26,7 @@ case "$last" in
   *) fail="$fail last=[$last]" ;;
 esac
 # must stop before step 4 (no cargo commands ran)
-if grep -q '^==> 4/32' "$T/out"; then fail="$fail reached-step4"; fi
+if grep -q '^==> 4/30' "$T/out"; then fail="$fail reached-step4"; fi
 
 # The other branch: cargo is absent from PATH but lives in $HOME/.cargo/bin, so
 # ci.sh must prepend that directory and hand step 4 a working cargo instead of
@@ -38,8 +38,8 @@ chmod +x "$T/home-cargo/.cargo/bin/cargo"
 (cd "$R" && env -u CARGO_HOME HOME="$T/home-cargo" PATH="$T/bin:/usr/bin:/bin" \
   bash scripts/ci.sh > "$T/out-pos" 2>&1); rc=$?
 [ "$rc" -eq 0 ] || fail="$fail pos-rc=$rc"
-grep -q '^==> 4/32' "$T/out-pos" || fail="$fail pos-no-step4"
-grep -q '^==> 5/32' "$T/out-pos" || fail="$fail pos-no-step5"
+grep -q '^==> 4/30' "$T/out-pos" || fail="$fail pos-no-step4"
+grep -q '^==> 5/30' "$T/out-pos" || fail="$fail pos-no-step5"
 if grep -q 'cargo: command not found' "$T/out-pos"; then fail="$fail pos-cargo-not-on-path"; fi
 first_call="$(head -n1 "$T/cargo-calls" 2>/dev/null)"
 [ "$first_call" = "$T/home-cargo/.cargo/bin/cargo" ] || fail="$fail pos-cargo-not-invoked=[$first_call]"

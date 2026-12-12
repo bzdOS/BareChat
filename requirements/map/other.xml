@@ -281,8 +281,8 @@
        asked to "spot-check several entries" of the FULL, generated 328-entry
        What's New sheet — a genuinely different, much larger claim than "the
        mechanism to fix this exists and works". That larger pass built the
-       mechanism (an optional <user_summary> tag + scripts/regen_features.py
-       preferring it) and migrated 8 requirements as a proof sample, per this
+       mechanism (an optional <user_summary> tag whose text is used
+       for the feature entry instead of the QA goal) and migrated 8 requirements as a proof sample, per this
        task's own explicit instruction not to silently absorb a 328-string
        rewrite into one pass. Narrowing this entry's <verify> to what was
        actually proven, and splitting the genuinely unproven remainder — most
@@ -293,7 +293,7 @@
     <actor>Any user who opens the What's New sheet after a real version upgrade</actor>
     <action>Reads a feature entry's description text</action>
     <goal>A requirement can carry a genuinely user-facing description, distinct from its QA-acceptance &lt;goal&gt;/&lt;action&gt;, and What's New actually renders it when present</goal>
-    <verify>Confirm requirements/map/*.xml supports an optional &lt;user_summary&gt; child tag; confirm scripts/regen_features.py prefers it over polish(&lt;goal&gt; or &lt;action&gt;) when present, falling back unchanged when absent; confirm at least one requirement carrying &lt;user_summary&gt; renders that text (not its &lt;goal&gt;) in the generated lib/barechat/generated/features.g.dart that lib/barechat/features/whats_new.dart reads. Confirm the fallback path is unaffected for requirements without &lt;user_summary&gt; (regression check, not just the positive case).</verify>
+    <verify>Confirm requirements/map/*.xml supports an optional &lt;user_summary&gt; child tag; confirm the matching &lt;feature&gt; in requirements/features.xml carries that text (not the requirement's &lt;goal&gt;) and that it reaches the generated lib/barechat/generated/features.g.dart that lib/barechat/features/whats_new.dart reads. Confirm an entry for a requirement without &lt;user_summary&gt; still renders (regression check, not just the positive case).</verify>
     <issues>BareChat</issues>
   <user_summary>Read What's New entries written as features for people, not internal test notes.</user_summary></whats_new_feature_copy_is_user_facing_req>
   <!-- REQ-MISC-033 split out of REQ-MISC-031 (2026-09-09): the mechanism
@@ -312,7 +312,7 @@
     <actor>Any user who opens the What's New sheet after a real version upgrade</actor>
     <action>Reads a feature entry's description text, for one of the ~320 (of 328) requirements that do not yet carry a &lt;user_summary&gt;</action>
     <goal>The description reads as a short, plain-language statement of what the feature lets the user do, not as an internal requirements-document acceptance/goal clause written for engineers and QA</goal>
-    <verify>Open What's New after a real version bump and spot-check a broad sample of entries' description text (not just the 8 REQ-MISC-031 migrated). Confirm each reads as a feature announcement, not as a `&lt;goal&gt;`/`&lt;verify&gt;`-shaped acceptance clause lifted verbatim from requirements/map/*.xml. Run `grep -c user_summary requirements/map/*.xml` and confirm the count of requirements carrying one has grown meaningfully beyond 8/328, then re-run `python3 scripts/regen_features.py --write` and `dart run tool/gen.dart` to actually ship the newly-authored copy.</verify>
+    <verify>Open What's New after a real version bump and spot-check a broad sample of entries' description text (not just the 8 REQ-MISC-031 migrated). Confirm each reads as a feature announcement, not as a `&lt;goal&gt;`/`&lt;verify&gt;`-shaped acceptance clause lifted verbatim from requirements/map/*.xml. Run `grep -c user_summary requirements/map/*.xml` and confirm the count of requirements carrying one has grown meaningfully beyond 8/328, then update the matching entries in requirements/features.xml and re-run `dart run tool/gen.dart` to actually ship the newly-authored copy.</verify>
     <issues>BareChat</issues>
   </whats_new_backfill_user_facing_copy_req>
   <settings_display_name_fetch_failure_visible_to_user_req ID="REQ-MISC-030" ISSUES="0" OPEN="0">

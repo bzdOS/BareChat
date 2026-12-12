@@ -165,7 +165,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # Generated files. Annotated here rather than carrying an inline header,
 # because the generator that produces them would drop that header on its next
-# run — scripts/regen_features.py for requirements/features.xml, tool/gen.dart
+# run — tool/gen.dart
 # for lib/barechat/generated/**, scripts/ffi_autogen.py for autogen.rs, and
 # (REQ-PLAT-062) flatpak/vendor/generate.sh's own generators — a JSON source
 # list has no comment syntax to carry a header in, and the Cargo.lock snapshot
@@ -194,19 +194,6 @@ path = [
     "scripts/authtest/synapse-email/**",
     "scripts/authtest/synapse-oidc/**",
     "scripts/emojitiming/synapse/**"
-]
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
-SPDX-License-Identifier = "AGPL-3.0-or-later"
-
-# Reconciliation reports, one per requirement, written by workers. Annotated
-# here rather than requiring each
-# report to carry a header: they are generated output, and a fleet producing
-# hundreds of them would otherwise silently break this repository's REUSE
-# compliance one file at a time.
-[[annotations]]
-path = [
-    "requirements/reconcile/**"
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
@@ -271,7 +258,6 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 # unannotated file still fails `reuse lint` instead of being swallowed.
 [[annotations]]
 path = [
-    "requirements/audit/e2ee-phaseA/**",
     "scripts/testdata/**",
     "tool/linux/**",
     "tool/windows/testdata/**",

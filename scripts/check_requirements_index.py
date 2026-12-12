@@ -4,37 +4,17 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Verify that the requirements indexes still describe the area files they index.
+"""Verify that the requirements map index still describes the area files it indexes.
 
-`requirements/map/index.xml` and `requirements/audit/index.xml` are the only
-files anyone reads to learn the SHAPE of this project's requirements — how many
-there are, how many are done. That is exactly what makes them the part most able
-to stop being true: nothing breaks when an area file grows and its index row does
-not, so nothing ever said so.
+`requirements/map/index.xml` is the only file anyone reads to learn the SHAPE of
+this project's requirements -- how many there are, how many still have an open
+upstream issue. That is exactly what makes it the part most able to stop being
+true: nothing breaks when an area file grows and its index row does not, so
+nothing ever said so. It had been wrong for weeks (a row claiming 39 REQ-PLAT
+requirements against a file holding 53) before this checker existed.
 
-Found on 2026-08-28, and it had been wrong for weeks:
-
-  * the audit index claimed "111 implemented, 145 partial, 85 missing, 9 unclear"
-    about a tree with ZERO requirements in a `partial` verdict — the project's
-    "no partial as a resting state" rule had been driven to completion and the
-    summary still described the state before it;
-  * the map index claimed 39 REQ-PLAT requirements against a file holding 53;
-  * every other row was frozen at the same 2026-08-09 audit;
-  * a fifth verdict, `closed`, had been introduced and the index schema had no
-    attribute able to express it, so those requirements were silently absent from
-    the totals rather than visibly uncounted;
-  * both indexes name a regeneration command in their own header comment
-    (`scripts/promote_requirements.py`, `scripts/promote_audit.py`) and NEITHER
-    script exists, which is the mechanical reason the drift never got corrected.
-
-`scripts/reconcile_check.py` printed OK throughout. It was not wrong — it checks
-`requirements/reconcile/*.md` SUMMARY lines against their tables — but it reads
-as a verdict on the requirements documentation as a whole, and the indexes lay
-outside anything it looks at. An instrument that cannot see a class of drift must
-not be the reason anyone believes that class is absent.
-
-So this checker treats the area files as ground truth and each index row as a
-claim about them, the same way reconcile_check treats a report's tables:
+This checker treats the area files as ground truth and each index row as a claim
+about them:
 
     python3 scripts/check_requirements_index.py         # verify, exit 1 on drift
     python3 scripts/check_requirements_index.py --fix   # rewrite from the areas
@@ -49,17 +29,9 @@ import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP_INDEX = os.path.join(ROOT, 'requirements', 'map', 'index.xml')
-AUDIT_INDEX = os.path.join(ROOT, 'requirements', 'audit', 'index.xml')
-
-# Every verdict the audit is allowed to carry. `closed` is the fifth, added when
-# the project settled that some requirements are permanently decided rather than
-# outstanding; `partial` remains listed because a file may still contain one and
-# this checker's job is to REPORT that, not to pretend the value is unspeakable.
-VERDICTS = ('implemented', 'partial', 'missing', 'unclear', 'closed')
-
 
 def area_files(kind):
-    """Area files for `map` or `audit`, index.xml excluded."""
+    """Area files under requirements/<kind>/, index.xml excluded."""
     out = []
     for p in sorted(glob.glob(os.path.join(ROOT, 'requirements', kind, '*.xml'))):
         if os.path.basename(p) != 'index.xml':
@@ -87,22 +59,6 @@ def measure_map(path):
     }
 
 
-def measure_audit(path):
-    root = ET.parse(path).getroot()
-    reqs = [c for c in root if c.get('ID')]
-    counts = {v: 0 for v in VERDICTS}
-    unknown = []
-    for c in reqs:
-        v = (c.get('VERDICT') or '').strip().lower()
-        if v in counts:
-            counts[v] += 1
-        else:
-            unknown.append((c.get('ID'), c.get('VERDICT')))
-    out = {'REQUIREMENTS': len(reqs)}
-    out.update({v.upper(): counts[v] for v in VERDICTS})
-    return out, unknown
-
-
 def index_rows(path):
     """FILE attribute -> (element, its declared numbers)."""
     root = ET.parse(path).getroot()
@@ -117,7 +73,6 @@ def index_rows(path):
 def check(index_path, kind, measure, keys, fix):
     """Compare one index against its area files. Returns (problems, changed)."""
     problems = []
-    unknown_verdicts = []
     try:
         root, rows = index_rows(index_path)
     except (ET.ParseError, OSError) as err:
@@ -131,11 +86,7 @@ def check(index_path, kind, measure, keys, fix):
 
     on_disk = {}
     for path in area_files(kind):
-        if kind == 'audit':
-            got, unknown = measure(path)
-            unknown_verdicts += [(rel(path), i, v) for i, v in unknown]
-        else:
-            got = measure(path)
+        got = measure(path)
         on_disk[rel(path)] = got
         for k in keys:
             totals[k] += got.get(k, 0)
@@ -167,7 +118,7 @@ def check(index_path, kind, measure, keys, fix):
                     el.set(k, str(want))
                     changed = True
 
-    return problems, unknown_verdicts, totals, n_areas, root, changed
+    return problems, totals, n_areas, root, changed
 
 
 def rewrite_attributes(index_path, root):
@@ -221,9 +172,8 @@ def split_sentences(body, n):
 def fix_annotation(index_path, sentences, n):
     """Replace only the leading generated sentences of <annotation>.
 
-    The prose after them is history a human wrote ("Re-audited 2026-08-09 against
-    Wave 1 ... see the audit notes") and is still true as history. Regenerating the
-    whole element would delete it, which is how a mechanical fix quietly destroys
+    Any prose after them was written by a human and is still true as history.
+    Regenerating the whole element would delete it, which is how a mechanical fix quietly destroys
     the part of a document that machines cannot reproduce.
     """
     with open(index_path, encoding='utf-8') as fh:
@@ -250,80 +200,41 @@ def annotation_head(path, n):
 
 def main(argv):
     fix = '--fix' in argv
-    all_problems = []
 
-    map_problems, _, map_totals, map_areas, map_root, _ = check(
+    map_problems, map_totals, map_areas, map_root, _ = check(
         MAP_INDEX, 'map', measure_map,
         ('REQUIREMENTS', 'WITH_OPEN_ISSUES', 'NOISE'), fix)
-    audit_keys = ('REQUIREMENTS',) + tuple(v.upper() for v in VERDICTS)
-    audit_problems, unknown, audit_totals, audit_areas, audit_root, _ = check(
-        AUDIT_INDEX, 'audit', measure_audit, audit_keys, fix)
 
     # --- the annotation sentences, which are what a human actually reads -------
     want_map = (f'{map_totals["REQUIREMENTS"]} requirements across {map_areas} '
                 f'areas, derived from 1453 upstream issues. '
                 f'{map_totals["WITH_OPEN_ISSUES"]} requirements still have at '
                 f'least one open issue')
-    parts = ', '.join(f'{audit_totals[v.upper()]} {v}' for v in VERDICTS
-                      if audit_totals[v.upper()] or v != 'partial')
-    want_audit = (f'{audit_totals["REQUIREMENTS"]} requirements audited against '
-                  f'the codebase: {parts}')
 
-    # The map's generated text is two sentences, the audit's is one.
+    # The map's generated text is two sentences.
     got_map = annotation_head(MAP_INDEX, 2)
-    got_audit = annotation_head(AUDIT_INDEX, 1)
     if got_map != want_map:
         map_problems.append(f'annotation says "{got_map}"\n'
                             f'          the files say "{want_map}"')
-    if got_audit != want_audit:
-        audit_problems.append(f'annotation says "{got_audit}"\n'
-                              f'          the files say "{want_audit}"')
-
-    if unknown:
-        for f, rid, v in unknown:
-            all_problems.append(f'{f}: {rid} has VERDICT="{v}", which is not one '
-                                f'of {", ".join(VERDICTS)} — it is counted '
-                                f'nowhere')
 
     if fix:
         rewrite_attributes(MAP_INDEX, map_root)
-        rewrite_attributes(AUDIT_INDEX, audit_root)
         fix_annotation(MAP_INDEX, want_map, 2)
-        fix_annotation(AUDIT_INDEX, want_audit, 1)
-        print(f'check_requirements_index: rewrote {rel(MAP_INDEX)} and '
-              f'{rel(AUDIT_INDEX)} from the area files.')
-        if unknown:
-            print('\nNOT fixed — an unrecognised VERDICT cannot be counted for '
-                  'you, because guessing which bucket it belongs in is the '
-                  'error this checker exists to prevent:')
-            for f, rid, v in unknown:
-                print(f'  {f}: {rid} VERDICT="{v}"')
-            return 1
+        print(f'check_requirements_index: rewrote {rel(MAP_INDEX)} from the '
+              f'area files.')
         return 0
 
     print(f'check_requirements_index: map {map_totals["REQUIREMENTS"]} '
-          f'requirement(s) in {map_areas} area(s); audit '
-          f'{audit_totals["REQUIREMENTS"]} audited — '
-          + ', '.join(f'{audit_totals[v.upper()]} {v}' for v in VERDICTS))
+          f'requirement(s) in {map_areas} area(s)')
 
     if map_problems:
         print(f'\nDRIFT in {rel(MAP_INDEX)}:')
         for p in map_problems:
             print(f'  {p}')
-    if audit_problems:
-        print(f'\nDRIFT in {rel(AUDIT_INDEX)}:')
-        for p in audit_problems:
-            print(f'  {p}')
-    for p in all_problems:
-        print(f'  {p}')
-
-    if map_problems or audit_problems or all_problems:
-        print('\nRun with --fix to regenerate the indexes from the area files. '
-              '(The header comments name promote_requirements.py / '
-              'promote_audit.py; neither exists — this is the replacement.)')
+        print('\nRun with --fix to regenerate the index from the area files.')
         return 1
 
-    print('\nOK: both indexes match the area files they index')
+    print('\nOK: the index matches the area files it indexes')
     return 0
 
 

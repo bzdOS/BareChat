@@ -2,11 +2,11 @@
 <!--
   BareChat module requirements: features (What's New / feature list).
 
-  GENERATED from requirements/map/ + requirements/audit/ by
-  scripts/regen_features.py — one <feature> per requirement the code
-  audit verified as actually implemented (not merely mapped, and not
-  partial/missing). Do not hand-edit; edit the requirement in
-  requirements/map/<area>.xml and re-audit instead.
+  One <feature> per capability that actually ships (not merely mapped,
+  and not half done), each citing the requirement in requirements/map/
+  it comes from. Maintained by hand: add an entry when a requirement
+  becomes true, and keep its text a plain sentence a user would read as
+  a feature announcement.
 
   tool/gen.dart turns this into lib/barechat/generated/features.g.dart,
   which powers the What's New sheet.

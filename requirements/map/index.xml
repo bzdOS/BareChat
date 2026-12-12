@@ -7,7 +7,7 @@
   Index of the BareChat requirements map. One file per area; this file
   is only the map of the map. Details live in the area files.
 
-  Regenerate area ids/counts: python3 scripts/promote_requirements.py
+  Regenerate the counts with scripts/check_requirements_index.py (fix mode)
 -->
 <barechat_requirements_index>
   <annotation>529 requirements across 16 areas, derived from 1453 upstream issues. 207 requirements still have at least one open issue.</annotation>

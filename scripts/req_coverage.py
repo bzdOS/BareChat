@@ -27,8 +27,6 @@ with the test it belongs to.
     python3 scripts/req_coverage.py              # summary + the holes
     python3 scripts/req_coverage.py REQ-CHAT-056 # one requirement in detail
     python3 scripts/req_coverage.py --orphans    # test files with no annotation
-    python3 scripts/req_coverage.py --strict     # exit 1 if an implemented
-                                                 # requirement has no test
 """
 
 import collections
@@ -47,14 +45,7 @@ TEST_GLOBS = ('test/**/*.dart', 'integration_test/**/*.dart', 'native/barechat_c
 
 
 def requirements():
-    """{req_id: (area, verdict)} for every requirement that has an audit entry."""
-    verdicts = {}
-    for path in sorted(glob.glob('requirements/audit/*.xml')):
-        if path.endswith('index.xml'):
-            continue
-        for el in ET.parse(path).getroot():
-            if el.get('ID'):
-                verdicts[el.get('ID')] = el.get('VERDICT') or '(none)'
+    """{req_id: area} for every requirement in requirements/map/."""
     out = {}
     for path in sorted(glob.glob('requirements/map/*.xml')):
         if path.endswith('index.xml'):
@@ -63,7 +54,7 @@ def requirements():
         for el in ET.parse(path).getroot():
             rid = el.get('ID')
             if rid:
-                out[rid] = (area, verdicts.get(rid, '(no audit entry)'))
+                out[rid] = area
     return out
 
 
@@ -94,8 +85,7 @@ def show_one(req_id, reqs, graph):
     if req_id not in reqs:
         print(f'NOT FOUND: {req_id}')
         return 1
-    area, verdict = reqs[req_id]
-    print(f'{req_id}  [{verdict}]  {area}')
+    print(f'{req_id}  {reqs[req_id]}')
     hits = graph.get(req_id, [])
     if not hits:
         print('  covered by: NOTHING')
@@ -135,34 +125,13 @@ def main(argv):
         print(f'\n{n} file(s) declare tests but map to no requirement')
         return 0
 
-    by_verdict = collections.Counter()
-    uncovered = collections.defaultdict(list)
-    for rid, (area, verdict) in sorted(reqs.items()):
-        covered = rid in graph
-        by_verdict[(verdict, covered)] += 1
-        if not covered:
-            uncovered[verdict].append(rid)
+    uncovered = sorted(rid for rid in reqs if rid not in graph)
 
     print(f'annotated test files: {files_annotated} of {files_seen}')
     print(f'test declarations:    {declared}')
     print(f'requirements:         {len(reqs)}')
-    print(f'mapped requirements:  {len(graph)}\n')
-
-    print(f'{"verdict":14s} {"covered":>8s} {"uncovered":>10s}')
-    for verdict in sorted({verdict for _, verdict in reqs.values()}):
-        c = by_verdict[(verdict, True)]
-        u = by_verdict[(verdict, False)]
-        print(f'{verdict:14s} {c:8d} {u:10d}')
-
-    holes = uncovered.get('implemented', [])
-    if holes:
-        print(f'\nimplemented but mapped to no test ({len(holes)}):')
-        for rid in holes:
-            print(f'  {rid}')
-
-    if '--strict' in argv and holes:
-        print(f'\nFAIL: {len(holes)} implemented requirement(s) have no covering test')
-        return 1
+    print(f'mapped requirements:  {len(graph)}')
+    print(f'without a test:       {len(uncovered)}')
     return 0
 
 

@@ -29,7 +29,7 @@ The codebase already had every one of these classes present, in real
 numbers (see BASELINE below), before this checker existed. Setting the
 threshold to zero would make CI red on the day this script lands, for
 defects nobody has agreed to fix yet, on a codebase this project's own
-history (see the wave-by-wave requirement audits in requirements/audit/) treats as
+history (wave-by-wave remediation of the requirements in requirements/map/) treats as
 mid-remediation, not broken. A baseline that can only go DOWN keeps CI green
 today, still catches every *new* regression the moment it lands, and turns
 existing debt into a visible, dated number instead of an invisible one.
