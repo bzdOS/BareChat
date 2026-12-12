@@ -1601,6 +1601,11 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   PB_HOMESERVER, the Android stage's address), must not be a host-loopback address (127.x, localhost,
 #   ::1: unreachable from the guest), else step=homeserver, before any guest work. Order after that: the guest must answer guest-ping (else step=guest, with the
 #   reason in the line; nothing is retried and the guest is never rebooted, reset or powered off);
+#   then the guest agent service QEMU-GA is restarted (tool/push_build/guest_agent_restart.py: the
+#   agent process is ended and the guest's service manager starts it again by its own failure
+#   action), so no file handle an earlier, killed run left open in the agent survives into this
+#   stage (12.12: a core DLL held by such a handle for four runs made every prune FAIL); a failed
+#   restart is step=agent-restart and nothing else runs on the guest;
 #   the guest's own old build directories are pruned by tool/windows/guest_retention.py --apply
 #   (exact paths, only C:\bc-* and Temp\bc-guest\input*, plus old per-source-id cores under
 #   C:\bc-store\core\<target> (newest 3 per target stay); bc-gb/bc-store and the other permanent dirs
@@ -1614,7 +1619,7 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   verdict, the journal or the Linux line; the function always returns 0.
 # context: BC_GUEST_DOMAIN must be in the environment (see guest_agent.py), else step=guest.
 #   PB_WIN_HOMESERVER: homeserver URL as the guest reaches it (STAND_HOMESERVER of the Windows scenario).
-#   Test seams: PB_WIN_PING_CMD, PB_WIN_RETENTION_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD (each runs in the build tree),
+#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD (each runs in the build tree),
 #   PB_WIN_TIMEOUT (build seconds, default 6000). Logs in <branch dir>/windows/, line in windows.line.
 #   STAND-SLOW: on a failed sign-in (step=login/login_a) PB_WIN_HOMESERVER is probed from this
 #   host (/_matrix/client/versions x3, no proxy); the measurement rides in the line and any slow
@@ -1664,6 +1669,8 @@ windows_step() { # sha branch dir task
     step=homeserver; reason="Windows homeserver is a host-loopback address, unreachable from the guest; set PB_WIN_HOMESERVER"
   elif ! ( cd "$WT" && win_ping ) > "$wd/ping.log" 2>&1; then
     step=guest; reason="guest did not answer guest-ping ($(tail -1 "$wd/ping.log" | tr -d '\n\t' | cutc 120)); not rebooted"
+  elif ! ( cd "$WT" && ${PB_WIN_AGENT_RESTART_CMD:-timeout 300 python3 tool/push_build/guest_agent_restart.py} ) > "$wd/agent-restart.log" 2>&1; then
+    step=agent-restart; reason="$(grep -E '^(OK|FAIL) guest_agent_restart' "$wd/agent-restart.log" | tail -1 | tr -d '\n\t' | cutc 160)"; reason="${reason:-agent restart failed, see agent-restart.log}"
   else
     if [ -n "${REUSE_windows:-}" ]; then
       reused=" build=reused:${REUSE_windows:0:12}"

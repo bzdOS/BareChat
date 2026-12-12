@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# START_TEST_GUEST_AGENT_RESTART
+# purpose: Check guest_agent_restart.restart_agent with a fake guest: no guest is touched.
+# intent: Covers: the agent is ended only when the service has a restart failure action
+#   (English and Russian sc output); OK needs a new service process id, an answer of the
+#   old agent is not taken for the new one; a process id that never changes is FAIL with
+#   the old id; no process id before the restart is FAIL and nothing is ended.
+# context: Usage: python3 tool/push_build/test_guest_agent_restart.py; one summary line.
+# END_TEST_GUEST_AGENT_RESTART
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+os.environ.setdefault("BC_GUEST_DOMAIN", "test-domain-never-used")
+import guest_agent_restart as M  # noqa: E402
+
+FAILURE_EN = "SERVICE_NAME: QEMU-GA\n FAILURE_ACTIONS : RESTART -- Delay = 5000 milliseconds.\n"
+FAILURE_RU = "Имя_службы: QEMU-GA\n Действия_при_сбое : перезапуск -- задержка = 5000 мс.\n"
+FAILURE_NONE = "SERVICE_NAME: QEMU-GA\n RESET_PERIOD (in seconds) : 0\n"
+
+
+class Guest:
+    """Fake run_encoded_ps: answers the pid query from a list, records the kill."""
+
+    def __init__(self, pids, failure):
+        self.pids = list(pids)
+        self.failure = failure
+        self.calls = []
+
+    def run(self, script, powershell, timeout, agent_fn=None, **kw):
+        if script == M.PID_PS:
+            self.calls.append("pid")
+            p = self.pids.pop(0) if self.pids else None
+            if p is None:
+                raise M.G.GuestError("guest agent is not connected")
+            return 0, "%d\r\n" % p
+        if script == M.FAILURE_PS:
+            self.calls.append("qfailure")
+            return 0, self.failure
+        if script == M.KILL_PS:
+            self.calls.append("kill")
+            raise M.G.GuestError("guest agent is not connected")
+        raise AssertionError("unexpected script: " + script)
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def now(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+fails = []
+total = 0
+
+
+def chk(name, got, want):
+    global total
+    total += 1
+    if got != want:
+        fails.append(name)
+        print("FAIL %s: want [%r] got [%r]" % (name, want, got), file=sys.stderr)
+
+
+def run(pids, failure, wait=20):
+    g = Guest(pids, failure)
+    M.G.run_encoded_ps = g.run
+    c = Clock()
+    ok, text = M.restart_agent(wait=wait, clock=c.now, sleep=c.sleep)
+    return ok, text, g.calls
+
+
+ok, text, calls = run([10, 10, None, 11], FAILURE_EN)
+chk("en: restarted", ok, True)
+chk("en: old answer not taken, pid changed", text.startswith("pid 10 -> 11"), True)
+chk("en: kill after the failure-action check", calls[:3], ["pid", "qfailure", "kill"])
+
+ok, text, _ = run([20, 21], FAILURE_RU)
+chk("ru: restart action recognised", ok, True)
+
+ok, text, calls = run([30], FAILURE_NONE)
+chk("no restart action: FAIL", ok, False)
+chk("no restart action: agent never ended", "kill" in calls, False)
+chk("no restart action: reason", "no restart failure action" in text, True)
+
+ok, text, _ = run([40] * 50, FAILURE_EN, wait=10)
+chk("pid unchanged: FAIL", ok, False)
+chk("pid unchanged: reason names the old pid", "pid 40 unchanged" in text, True)
+
+ok, text, calls = run([None], FAILURE_EN)
+chk("no pid before: FAIL", ok, False)
+chk("no pid before: nothing ended", calls, ["pid"])
+
+chk("restart check: English and Russian", (M.has_restart_action(FAILURE_EN), M.has_restart_action(FAILURE_RU), M.has_restart_action(FAILURE_NONE)), (True, True, False))
+
+if fails:
+    print("TEST: FAIL %d of %d: %s" % (len(fails), total, ", ".join(fails)))
+    sys.exit(1)
+print("TEST: OK %d/%d" % (total, total))

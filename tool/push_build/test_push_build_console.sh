@@ -125,7 +125,7 @@ printf 'echo "${BC_CONSOLE_BIN:-<unset>}" >> "%s/lane_win"\necho "SCENARIO: OK s
 printf 'echo "${BC_CONSOLE_BIN:-<unset>}" >> "%s/lane_head"\n' "$T" > "$T/headcmd.sh"
 printf 'exit 0\n' > "$T/okcmd.sh"; printf 'x\n' > "$T/stand.acc2"
 export PB_LINUX=1 PB_SPARE_CMD="bash $T/fed2.sh" PB_WINDOWS=1 PB_HEADLESS=1 PB_HEADLESS_CMD="bash $T/headcmd.sh"
-export PB_WIN_PING_CMD="bash $T/okcmd.sh" PB_WIN_RETENTION_CMD="bash $T/okcmd.sh" PB_WIN_BUILD_CMD="bash $T/okcmd.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
+export PB_WIN_PING_CMD="bash $T/okcmd.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/okcmd.sh" PB_WIN_BUILD_CMD="bash $T/okcmd.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
 export STAND_ACCOUNTS_FILE="$T/stand.acc2" PB_WIN_HOMESERVER=http://win-hs.invalid
 export PB_WIN_BUNDLE_WAIT=0
 lastof() { tail -1 "$T/$1" 2>/dev/null || echo "<none>"; }
