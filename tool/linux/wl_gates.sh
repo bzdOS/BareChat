@@ -133,29 +133,14 @@ r_room_of() {
   else hr_txt="$1"; g_room_listed "$1" "$room" && hr="$room" || hr="another room"; fi
 }
 # purpose: What the current side's accessibility tree shows. output: global login_st = form, ready (chat list or a
-# chat screen), syncing (signed in, header «Чаты (N)» and the first-sync spinner, no list yet), recovery
-# (post-login "your recovery key" dialog covering the list) or other. A frame is taken on every call as evidence only;
-# a tree that cannot be read fails the step ($2) with the reason.
+# chat screen), syncing (signed in, header «Чаты (N)» and the first-sync spinner, no list yet) or other. A frame is
+# taken on every call as evidence only; a tree that cannot be read fails the step ($2) with the reason.
 login_state() {
   shot "$1" "$2"; tree_read "$2"
   if has_all "$tree_txt" "$(login_form_re)"; then login_st=form
   elif has_all "$tree_txt" "$(list_needle)|$(l10n_re chatInputMessageHint)"; then login_st=ready
   elif chats_syncing "$tree_txt"; then login_st=syncing
-  elif has_all "$tree_txt" "$(l10n_re backupYourRecoveryKeyTitle historyBackupCreatedMessage)"; then login_st=recovery
   else login_st=other; fi
-}
-# purpose: Dismiss the post-login "your recovery key" dialog: the overlay of the class the login oracle
-#   must not trip on. input: $1 frame name, $2 step name. Tries the dialog's identified Close action,
-#   then the plain close id, then Escape.
-dismiss_login_recovery() {
-  say "login: recovery-key dialog shown, dismissing with Close"
-  shot "${1:-login-recovery}" "${2:-login}"
-  local pid
-  pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
-  timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --id dialog.recovery-close ${pid:+--pid "$pid"} >/dev/null 2>&1 \
-    || timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --id dialog.close ${pid:+--pid "$pid"} >/dev/null 2>&1 \
-    || wl_input key Escape
-  sleep 2
 }
 # purpose: Sign in through the form on the current side. input: $1 user, $2 step name.
 # Nothing is typed unless a fresh tree read shows the login form: a blind retry after a successful
@@ -177,7 +162,6 @@ ui_login() {
   for try in 1 2 3; do
     login_state "$2-form$try" "$2"; st="$login_st"
     [ "$st" = ready ] && return 0
-    [ "$st" = recovery ] && { dismiss_login_recovery "$2-recovery$try" "$2"; continue; }
     [ "$st" = syncing ] && { ui_login_sync_wait "$2" && return 0; return 1; }
     [ "$st" = form ] || return 1
     [ "$try" -gt 1 ] && { wl_input key shift+Tab; wl_input key shift+Tab; }
@@ -189,10 +173,8 @@ ui_login() {
       sleep 3
       login_state "$2-wait$try" "$2"; st="$login_st"
       [ "$st" = ready ] && break
-      [ "$st" = recovery ] && { dismiss_login_recovery "$2-wait$try-r" "$2"; login_state "$2-wait$try-r" "$2"; st="$login_st"; [ "$st" = ready ] && break; }
     done
     [ "$st" = ready ] && return 0
-    [ "$st" = recovery ] && { dismiss_login_recovery "$2-recovery$try" "$2"; continue; }
     [ "$st" = syncing ] && { ui_login_sync_wait "$2" && return 0; return 1; }
     [ "$st" = form ] || return 1
   done
