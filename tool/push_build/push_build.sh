@@ -288,6 +288,36 @@ kill_tree() {
     sleep 0.1
   done
 }
+# A killed/timed-out Windows run can leave qemu-ga file handles open in the guest
+# (host process died between guest-file-open and guest-file-close; per-process
+# bookkeeping died with it). The lane is exclusive, so right after the stage tree
+# is dead the leaked handles are the newest ids in the agent counter: drain a
+# bounded window while no other Windows work runs. One id = one virsh call; the
+# window is capped (PB_WIN_STALE_WINDOW, default 4096). Best-effort: a drain
+# failure is logged and never masks the run's real outcome.
+win_reclaim_stale() { # [logfile]
+  [ "${PB_WINDOWS:-0}" = 1 ] || return 0
+  local log="${1:-}" w rc=0 out
+  w="${PB_WIN_STALE_WINDOW:-4096}"
+  if [ -n "${PB_WIN_RECLAIM_CMD:-}" ]; then
+    out=$($PB_WIN_RECLAIM_CMD "$w" 2>&1); rc=$?
+  else
+    [ -n "${BC_GUEST_DOMAIN:-}" ] || return 0
+    out=$(cd "$WT" && timeout "${PB_WIN_RECLAIM_TIMEOUT:-300}" python3 - "$w" <<'PY'
+import sys
+sys.path.insert(0, 'tool/windows')
+import guest_agent as G
+closed = G.reclaim_stale_handles(window=int(sys.argv[1]))
+print('closed=%s' % len(closed))
+PY
+    ); rc=$?
+  fi
+  if [ -n "$log" ]; then
+    printf 'win_reclaim_stale window=%s rc=%s %s\n' "$w" "$rc" "$(printf '%s' "$out" | tr '\n' ' ' | cutc 200)" >> "$log"
+  fi
+  [ "$rc" = 0 ] || say "windows: stale-handle reclaim rc=$rc window=$w $(printf '%s' "$out" | tr '\n' ' ' | cutc 120)"
+  return 0
+}
 # supersede_stage <platform> [logfile]: at a check point of a stage. rc 0 = give up: the stage line goes to the
 # log (stdout when none), $RUN_DIR/superseded gets the tip, and the caller returns 76.
 supersede_stage() {
@@ -1677,7 +1707,8 @@ windows_step() { # sha branch dir task
       echo "build reused from ${REUSE_windows:0:12} (tool/ only changed)" > "$wd/build.log"
     fi
     # A reused app build still needs the guest's input* leftovers from earlier runs removed.
-    ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
+    win_reclaim_stale "$wd/lane.log"
+  ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
     case $rc in 0) ;; 2) prune=SKIPPED ;; *) prune=FAIL ;; esac
     if [ -z "${REUSE_windows:-}" ]; then
       if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
@@ -1723,6 +1754,7 @@ windows_step() { # sha branch dir task
   fi
   # END_STAND_PROBE_WINDOWS
   printf 'WINDOWS %s step=%s prune=%s scenario=%s %s%s\n' "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$reused" > "$dir/windows.line"
+  win_reclaim_stale "$wd/lane.log"
   lane_release windows-guest
   say "WINDOWS $v ${sha:0:12} step=${step:--} prune=$prune"
   printf 'NOTE: #%s push_build windows %s: %s (step: %s, prune: %s, scenario: %s) %s. Log: %s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$shown" | hub_say
@@ -1873,7 +1905,7 @@ process() { # sha branch
   [ -z "${PB_PIPELINE_CMD:-}" ] || REUSE_android=""   # a stubbed pipeline builds nothing here
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
-  trap 'kill_tree "$ppid" $lpid $wpid >/dev/null 2>&1; kill $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
+  trap 'kill_tree "$ppid" $lpid $wpid >/dev/null 2>&1; win_reclaim_stale "$run/windows/lane.log" >/dev/null 2>&1; kill $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
   while [ ! -e "$run/cores.done" ] && [ ! -e "$run/superseded" ] && kill -0 "$ppid" 2>/dev/null; do sleep "${PB_POLL:-1}" 9>&-; done
   # The desktop stages build from the cores of this run's prepare. A pipeline that ended without cores.done
   # and not with rc 0 (prepare, source-id, schema or core build failed) has nothing to give them: they do
@@ -1908,6 +1940,7 @@ process() { # sha branch
     fi
     wait "$ppid" 2>/dev/null; [ -z "$lpid" ] || wait "$lpid" 2>/dev/null; [ -z "$wpid" ] || wait "$wpid" 2>/dev/null
     rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}
+    win_reclaim_stale "$run/windows/lane.log"
     trap - TERM INT HUP
     stand_watch_stop
     say "SUPERSEDED $br ${sha:0:12} -> ${stip:0:12}: master moved before a long step, the run starts again from the tip"
