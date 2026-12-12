@@ -264,15 +264,17 @@ def test_sigterm_ends_a_stub_that_inherited_sigterm_as_ignored(tmp_path):
     assert _wait_exit(p, 2), "stub ignored SIGTERM"
 
 
-def test_stub_exits_when_its_parent_is_killed(tmp_path):
-    """A test run killed with SIGKILL cannot run its teardown; the stub must not outlive it."""
+@pytest.mark.parametrize("flags", [["--exit-with-parent"], []], ids=["old-flag", "no-flag"])
+def test_stub_exits_when_its_parent_is_killed(tmp_path, flags):
+    """A run killed with SIGKILL cannot run its teardown; the stub must not outlive it, with or without the old flag
+    (the Android harness never passed it, and a stub of a killed run stayed for four days)."""
     import signal
     import time
     kf = tmp_path / "key"
     kf.write_text(KEY)
-    code = ("import subprocess,sys;p=subprocess.Popen([sys.executable,%r,'--port','0','--key-file',%r,'--log',%r,"
-            "'--exit-with-parent'],stdout=subprocess.PIPE,text=True);print(p.pid,p.stdout.readline().strip(),flush=True);"
-            "import time;time.sleep(60)" % (os.path.join(HERE, "agent_stub.py"), str(kf), str(tmp_path / "log")))
+    code = ("import subprocess,sys;p=subprocess.Popen([sys.executable,%r,'--port','0','--key-file',%r,'--log',%r]+%r,"
+            "stdout=subprocess.PIPE,text=True);print(p.pid,p.stdout.readline().strip(),flush=True);"
+            "import time;time.sleep(60)" % (os.path.join(HERE, "agent_stub.py"), str(kf), str(tmp_path / "log"), flags))
     mid = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
     pid = int(mid.stdout.readline().split()[0])
     try:
