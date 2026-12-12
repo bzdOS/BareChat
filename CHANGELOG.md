@@ -7,6 +7,23 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Changelog
 
+## 0.6.1 (unreleased)
+
+The agents no longer wait for a Matrix account: the app without one is the same
+chat app as with one.
+
+### Changed
+
+- **Without a Matrix account the app opens into the same chat shell as with
+  one.** The login screen has a labelled "Continue without an account" button
+  (remembered across starts) in place of the small robot icon. After it the app
+  shows the chat list with the tabs Chats, Discover and Settings, and on wide
+  windows the rail and the open chat beside the list. The agent's conversations
+  are rows drawn like the rows of rooms, an open conversation has the header of
+  a chat (back, avatar, name, model), and "Add account" is one more action, in
+  the list, in Settings and in Discover; signing in keeps the agent
+  conversations. This replaces the separate agent home page of 0.6.0.
+
 ## 0.6.0 (unreleased)
 
 The first BareChat version. BareChat forked from

@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <url type="bugtracker">https://github.com/bzdOS/BareChat/issues</url>
   <url type="vcs-browser">https://github.com/bzdOS/BareChat</url>
   <releases>
-    <release version="0.6.0" date="2026-08-01" type="stable">
+    <release version="0.6.1" date="2026-08-01" type="stable">
       <description>
         <p>Current release.</p>
       </description>

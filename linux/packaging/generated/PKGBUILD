@@ -2,8 +2,8 @@
 # and the pubspec.yaml version. Do not edit; edit the schema and regenerate.
 # Maintainer: BareChat contributors
 pkgname=barechat
-pkgver=0.6.0
-pkgrel=2
+pkgver=0.6.1
+pkgrel=3
 pkgdesc='A secure, decentralized Matrix chat client'
 arch=(x86_64 aarch64)
 url='https://github.com/bzdOS/BareChat'

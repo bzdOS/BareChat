@@ -15,8 +15,8 @@
 %global __requires_exclude ^(libjvm\.so)
 
 Name:           barechat
-Version:        0.6.0
-Release:        2%{?pkg_dist}
+Version:        0.6.1
+Release:        3%{?pkg_dist}
 Summary:        A secure, decentralized Matrix chat client
 License:        AGPL-3.0-or-later
 URL:            https://github.com/bzdOS/BareChat
