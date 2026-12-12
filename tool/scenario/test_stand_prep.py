@@ -179,6 +179,15 @@ class PruneCli(Prep):
         self.assertIn("ensure-backup account1: failed rc=3 no", lines)
         self.assertTrue(any(l.startswith("peer prune account1") for l in lines))
 
+    def test_existing_backup_without_the_key_is_not_called_a_failure(self):
+        def run(cmd, **kw):
+            if cmd[1] == "ensure-backup":
+                return R(0, '{"ok":false,"error":"needs_recovery_key"}\n')
+            return R(0, '{"ok":true,"deleted":1,"listed":2}\n')
+        lines = stand_prep.prune_cli_lines(["u1"], self.env, run)
+        self.assertIn("ensure-backup account1: ok, a backup exists and the console holds no key", lines)
+        self.assertFalse(any(l.startswith("ensure-backup") and "failed" in l for l in lines))
+
     def test_no_console_means_one_skip_note_and_no_backup_try(self):
         lines = stand_prep.prune_cli_lines(["u1"], {"STAND_ACCOUNTS_FILE": self.acc}, self._run([]))
         self.assertEqual(len(lines), 1)

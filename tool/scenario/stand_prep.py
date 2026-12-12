@@ -385,6 +385,14 @@ def ensure_backup_accounts(users, labels=None, environ=None, run=subprocess.run)
     return good, lines
 
 
+# purpose: Name the console's `needs_recovery_key` answer for what it is: the account already has a backup whose key
+#   this throw-away console does not hold, which is the state the app's login wants (no dialog), not a failure.
+# input: line: one note of ensure_backup_accounts. output: the line, or its honest wording for that answer.
+def backup_note(line):
+    tail = "failed rc=0 needs_recovery_key"
+    return line[:-len(tail)] + "ok, a backup exists and the console holds no key" if line.endswith(tail) else line
+
+
 # purpose: The lines of the CLI `prune`: the prune notes, then (unless STAND_ENSURE_BACKUP=0 or there is no console) the
 #   ensure-backup notes for the same accounts, so the app's first login finds a backup and shows no blocking dialog.
 # input: users: full user names; environ: variables (default os.environ); run: subprocess.run stand-in.
@@ -397,7 +405,7 @@ def prune_cli_lines(users, environ=None, run=subprocess.run):
     lines = prune_accounts(users, labels, environ, run)
     if environ.get("STAND_ENSURE_BACKUP", "1") != "0" and console_binary(environ):
         try:
-            lines += ensure_backup_accounts(users, labels, environ, run)[1]
+            lines += [backup_note(x) for x in ensure_backup_accounts(users, labels, environ, run)[1]]
         except Exception as ex:  # noqa: BLE001
             lines.append("ensure-backup: failed rc=- %s" % type(ex).__name__)
     return lines
