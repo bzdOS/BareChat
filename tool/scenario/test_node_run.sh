@@ -14,7 +14,8 @@
 #   leaves the server answering after the run, and the old `--scope` launch does leave the daemon (the control that
 #   proves the check can fail). Prints `TEST: OK n/n` or `TEST: FAIL k of n: names`.
 # context: FED_MUTATE=scope launches run_unit.sh's command in a scope again (the leak): the real part must turn red.
-#   FED_MUTATE=nouid drops --uid (a service started by a user would run as root): the offline part must turn red.
+#   FED_MUTATE=system drops --user (the service would go to the system manager, which needs a polkit rule that
+#   lets it become root): the offline part must turn red.
 # END_TEST_NODE_RUN
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -34,7 +35,7 @@ alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null && echo y || echo n; }
 C="$T/copy"; mkdir -p "$C"; cp "$here"/run_unit.sh "$here"/node_run.sh "$here"/node_cmd.sh "$C/"
 case "${FED_MUTATE:-}" in
   scope) sed -i 's|^"\${FR_SYSTEMD_RUN:-systemd-run}" "\${opts\[@\]}"|"${FR_SYSTEMD_RUN:-systemd-run}" --scope --quiet|' "$C/run_unit.sh" ;;
-  nouid) sed -i 's| --uid="\$user" --gid="\$(id -g "\$user")"||' "$C/run_unit.sh" ;;
+  system) sed -i 's|opts+=(--user --working-directory|opts+=(--working-directory|' "$C/run_unit.sh" ;;
 esac
 
 # ---- offline: systemd-run is a stub that records its arguments and starts the command in a clean environment, as a service does
@@ -45,14 +46,17 @@ while [ "$1" != bash ]; do shift; done
 exec env -i PATH=/usr/bin:/bin "$@"
 EOS
 chmod +x "$T/sdrun"
-export SD_ARGS="$T/sd.args" TMPDIR="$T"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "${LINGER:-yes}"' > "$T/lctl"; chmod +x "$T/lctl"
+export SD_ARGS="$T/sd.args" TMPDIR="$T" FR_LOGINCTL="$T/lctl"
 RU="bash $C/run_unit.sh"
 out="$(ZZ_VALUE='a b"c' FR_SYSTEMD_RUN="$T/sdrun" $RU -- bash -c 'echo "[$ZZ_VALUE]"')"
 chk "run_unit carries the caller's environment into the service" "$out" '[a b"c]'
 args="$(cat "$SD_ARGS")"
 chk "run_unit starts a service and waits for it" "$(case " $args " in *"--wait"*"--pipe"*) echo y;; *) echo n;; esac)" y
 chk "run_unit does not use a scope" "$(case "$args" in *--scope*) echo y;; *) echo n;; esac)" n
-chk "run_unit runs the service as the caller, not as root by default" "$(case "$args" in *"--uid=$(id -un) "*) echo y;; *) echo n;; esac)" y
+chk "run_unit puts the service in the caller's own user manager" "$(case " $args " in *" --user "*) echo y;; *) echo n;; esac)" y
+chk "run_unit names no other user: the service runs as the caller" "$(case "$args" in *--uid*|*--gid*) echo y;; *) echo n;; esac)" n
+chk "run_unit starts in the caller's directory" "$(case "$args" in *"--working-directory=$PWD "*) echo y;; *) echo n;; esac)" y
 chk "run_unit sets the fleet limits" "$(case "$args" in *"MemoryMax=6G"*"Nice=19"*) echo y;; *) echo n;; esac)" y
 chk "run_unit collects the unit afterwards" "$(case "$args" in *--collect*) echo y;; *) echo n;; esac)" y
 chk "run_unit leaves no environment file behind" "$(ls "$T" | grep -c '^run_unit-env')" 0
@@ -62,6 +66,14 @@ FR_SYSTEMD_RUN="$T/sdrun" $RU --unit barechat-x -- true 2>/dev/null; chk "run_un
 args="$(cat "$SD_ARGS")"
 chk "a detached unit does not wait" "$(case "$args" in *--wait*) echo y;; *) echo n;; esac)" n
 chk "a detached unit has its name and limit" "$(case "$args" in *"MemoryMax=2G"*"--unit=run-x"*) echo y;; *) echo n;; esac)" y
+: > "$SD_ARGS"; LINGER=no FR_SYSTEMD_RUN="$T/sdrun" $RU --unit run-x --detach -- true 2>/dev/null; chk "a detached user service is refused where the user has no lingering" "$?" 1
+chk "...and nothing was started" "$(wc -c < "$SD_ARGS" | tr -d ' ')" 0
+if [ "$(id -u)" = 0 ]; then
+  : > "$SD_ARGS"; FR_SYSTEMD_RUN="$T/sdrun" $RU --as nobody -- true; args="$(cat "$SD_ARGS")"
+  chk "root's --as goes to the system manager as that user" "$(case " $args " in *" --user "*) echo n;; *"--uid=nobody --gid="*) echo y;; *) echo n;; esac)" y
+else
+  FR_SYSTEMD_RUN="$T/sdrun" $RU --as root -- true 2>/dev/null; chk "run_unit refuses --as for anybody but root" "$?" 2
+fi
 
 # ---- offline: node_run.sh on a fake node
 node="$T/node"; s8=0123abcd
@@ -107,17 +119,21 @@ rm -rf "$node/store/$n8"; bash "$R/tool/scenario/node_cmd.sh" run "$full" >/dev/
 bash "$R/tool/scenario/node_cmd.sh" bogus >/dev/null 2>&1; chk "node_cmd refuses an unknown verb" "$?" 2
 
 # ---- real systemd
-unset FR_SYSTEMD_RUN
+unset FR_SYSTEMD_RUN FR_LOGINCTL
 sdok=n; sdwhy="systemd-run is not there"
 if command -v systemd-run >/dev/null 2>&1; then
-  sdwhy="systemd-run cannot start a service for $(id -un) without a prompt"
-  timeout 30 systemd-run --wait --collect --pipe --quiet --uid="$(id -un)" true >/dev/null 2>&1 && sdok=y
+  sdwhy="$(id -un) has no systemd user manager to start a service in"
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+  timeout 30 systemd-run --user --wait --collect --pipe --quiet true >/dev/null 2>&1 && sdok=y
+  [ "$("${FR_LOGINCTL:-loginctl}" show-user "$(id -u)" -p Linger --value 2>/dev/null)" = yes ] || { sdok=n; sdwhy="$(id -un) has no lingering (loginctl enable-linger), a detached service would die with the login"; }
 fi
 if [ "$sdok" = y ]; then
   # a step that leaves a daemon behind (as gvfs leaves wsdd)
   daemon='setsid sleep 600 </dev/null >/dev/null 2>&1 & echo $! > "$1"'
   bash "$C/run_unit.sh" -- bash -c "$daemon" _ "$T/orphan.pid"; chk "real: a step's service ends rc" "$?" 0
   chk "real: the daemon a step left behind is dead when the step ends" "$(alive "$(cat "$T/orphan.pid")")" n
+  chk "real: the step runs as the caller, not as root" "$(bash "$C/run_unit.sh" -- id -un)" "$(id -un)"
+  chk "real: the step is held to 6 GB" "$(bash "$C/run_unit.sh" -- bash -c 'cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.max')" 6442450944
   # the control: the old scope launch leaves it, so the check above can fail
   systemd-run --scope --quiet bash -c "$daemon" _ "$T/orphan2.pid" 2>/dev/null
   o2="$(cat "$T/orphan2.pid" 2>/dev/null)"
@@ -145,7 +161,7 @@ EOS
   chk "real: node_run green rc" "$rc" 0
   chk "real: the daemon of the scenario's step is dead after the run" "$(alive "$(cat "$T/orphan.pid" 2>/dev/null)")" n
   chk "real: the shared server answers after the run" "$(curl -sf --noproxy '*' "$WL_HS_URL/_matrix/client/versions" >/dev/null && echo y || echo n)" y
-  chk "real: the shared server is a unit of its own" "$(systemctl is-active "$hsunit.service" 2>/dev/null)" active
+  chk "real: the shared server is a unit of its own" "$(systemctl $([ "$(id -u)" = 0 ] || echo --user) is-active "$hsunit.service" 2>/dev/null)" active
   [ "$(grep -c "does not answer" "$T/real.err")" = 0 ] || sed "s/^/node_run: /" "$T/real.err" >&2
   chk "real: the run left no failure text" "$(grep -c 'does not answer' "$T/real.err")" 0
 else

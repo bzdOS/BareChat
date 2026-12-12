@@ -71,8 +71,13 @@ hs_up() { curl -sf --noproxy '*' --max-time 5 "$WL_HS_URL/_matrix/client/version
 hs_ensure() {
   [ -n "${WL_HS_URL:-}" ] && [ -n "${WL_HS_DIR:-}" ] && [ -n "${TESTHS_BIN:-}" ] || return 0
   hs_up && return 0
-  local as=""; [ "$(id -u)" != 0 ] || as="${WL_HS_USER:-agent}"
-  ${FR_SYSTEMCTL:-systemctl} stop "${FR_HS_UNIT:-run-barechat-hs}.service" 2>/dev/null
+  # root starts the server in the system manager as the run user; anybody else in their own user manager
+  local as="" sc="${FR_SYSTEMCTL:-systemctl}"
+  if [ "$(id -u)" = 0 ]; then as="${WL_HS_USER:-agent}"; else
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+    sc="$sc --user"
+  fi
+  $sc stop "${FR_HS_UNIT:-run-barechat-hs}.service" 2>/dev/null
   # the supervising shell reads the token secret (a file the env file names), starts the server and stays until it ends
   bash "$here/run_unit.sh" --unit "${FR_HS_UNIT:-run-barechat-hs}" ${as:+--as "$as"} --detach --mem 2G --nice 0 -- bash -c '
     [ -z "${WL_HS_TOKEN_SECRET_FILE:-}" ] || export MATRIX_HS_TOKEN_SECRET="$(cat "$WL_HS_TOKEN_SECRET_FILE")"
