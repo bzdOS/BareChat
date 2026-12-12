@@ -6,7 +6,7 @@
 // formatting, HTML messages, and code blocks; confirm monospaced font is
 // used for code blocks."
 //
-// A prior static-code audit pass (requirements/audit/ui_theme.xml) found the
+// A prior static-code audit pass found the
 // consistent-font-size and monospace-code-block parts already true, but
 // found no explicit Roboto fontFamily anywhere: `FluffyThemes.buildTheme`'s
 // `ThemeData(...)` never set one, there was no google_fonts dependency, and

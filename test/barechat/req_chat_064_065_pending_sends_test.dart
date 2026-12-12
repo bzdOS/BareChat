@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// REQ-CHAT-064/065 (requirements/audit/chat_timeline.xml): regression tests
+// REQ-CHAT-064/065: regression tests
 // for the silent-message-loss defects a live audit found against the real
 // mrgd homeserver (2026-08-27) — see native/barechat_core/src/lib.rs's
 // `chat_064_065_repro` test module for the live, real-server proof of the

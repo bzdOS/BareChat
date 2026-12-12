@@ -18,8 +18,7 @@
 /// merely assumed) by test/barechat/rtl_framework_defaults_test.dart, which
 /// measures the actual on-screen position of a pushed route under both
 /// TargetPlatform.iOS (mirrors correctly) and TargetPlatform.android
-/// (identical position under LTR and RTL — the bug); see this ID's entry in
-/// requirements/audit/localization.xml for the full history.
+/// (identical position under LTR and RTL — the bug); see REQ-L10N-002 for the full history.
 /// [RtlAwarePageTransitionsBuilder] reimplements
 /// `FadeForwardsPageTransitionsBuilder`'s look for the normal push/pop case
 /// — identical tween shapes, curve and duration, all copied straight from

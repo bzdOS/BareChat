@@ -220,9 +220,9 @@ Neither script has a message-revoke step today: the existing "revoke" in `tool/l
 
 ## Mapping to requirements
 
-Searched `requirements/map/` and `requirements/audit/` for redact, delete and edit.
+Searched `requirements/map/` for redact, delete and edit.
 
-- REQ-CHAT-005 (`requirements/map/chat_timeline.xml:50`, user summary: «Delete a message and have it disappear from the conversation right away for everyone»). Reworded to the scheme (own deletion erases on my side; the other side keeps it with a red cross unless allowErase is on), so no longer in conflict with D1, D2, D5. Its reconcile note `requirements/reconcile/REQ-CHAT-005.md` still carries the old C1/C2 wording.
+- REQ-CHAT-005 (`requirements/map/chat_timeline.xml:50`, user summary: «Delete a message and have it disappear from the conversation right away for everyone»). Reworded to the scheme (own deletion erases on my side; the other side keeps it with a red cross unless allowErase is on), so no longer in conflict with D1, D2, D5.
 - REQ-MOD-003 (`requirements/map/moderation.xml:25`, "Delete a message in a room ... observe that removed messages are no longer visible"). CONFLICTS with D1 when a moderator redacts someone else's message. OPEN OWNER DECISION, not decided here (see risks): whether a moderator's redaction is an exception to D1.
 - REQ-CHAT-042 (`chat_timeline.xml:405`, "Edits are saved and propagate to all clients"). Compatible and extended: edits propagate, and the history is kept; add a clause for the version history.
 - REQ-MEDIA-044 (`requirements/map/media_files.xml:346`, caption edit keeps the attachment). Compatible; step 4 extends it to keeping earlier attachments.

@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// REQ-E2EE-020 (requirements/map/e2ee_crypto.xml,
-// requirements/audit/e2ee_crypto.xml, hub e2ee-claims): "The app never
+// REQ-E2EE-020 (requirements/map/e2ee_crypto.xml, hub e2ee-claims): "The app never
 // claims encryption a room does not have, and never denies encryption a
 // room does have."
 //

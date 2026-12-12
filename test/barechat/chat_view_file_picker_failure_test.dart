@@ -22,7 +22,7 @@
 // What IS this app's to fix, and what this file pins, is what happens once
 // the app's own code CAN observe a failure as a failure — e.g. after the
 // third-phase fix teaches `_pickFile` to distinguish outcomes some other
-// way (per requirements/audit/media_files.xml's gap for this ID), or simply
+// way (per REQ-MEDIA-051), or simply
 // what happens today if `FilePicker.platform.pickFiles` throws instead of
 // silently returning null. `FilePicker.platform` is a settable
 // PlatformInterface (see chat_view_pending_files_test.dart's

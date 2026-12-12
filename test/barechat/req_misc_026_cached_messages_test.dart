@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-MISC-026: live-verified against the real mrgd homeserver
-// (requirements/audit/other.xml) — a room with cached history shows
+// — a room with cached history shows
 // "Couldn't load messages" instead of its already-cached content when
 // opened offline. native/barechat_core/src/lib.rs's `barechat_get_messages`
 // now falls back to matrix-sdk's `RoomEventCache` when the live call fails

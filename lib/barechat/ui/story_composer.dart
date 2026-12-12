@@ -197,8 +197,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
       _bytes != null && _mimeType != null && _filename != null;
 
   /// REQ-MEDIA-052: on a desktop platform with no registered camera
-  /// delegate (real Linux/Windows builds — see requirements/audit/
-  /// media_files.xml's entry for this ID), `ImagePicker().pickImage(source:
+  /// delegate (real Linux/Windows builds), `ImagePicker().pickImage(source:
   /// ImageSource.camera)` is guaranteed to throw a `StateError`, not just
   /// possibly fail. Checked here (not through [_pickImage]/
   /// [widget.pickImageOverride], which tests replace with a fake that
@@ -430,8 +429,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
           // handling (which only ever calls a plain `onTap` with no
           // position), and no single fixed target to make Tab-focusable —
           // the whole point is that any point in this whole preview area
-          // is a valid drop target. See requirements/audit/ui_theme.xml's
-          // REQ-THEME-019 entry.
+          // is a valid drop target. See REQ-THEME-019.
           child: withSemanticsId(StoryComposerIds.storyPreviewGesture, GestureDetector(
             key: StoryComposerKeys.storyPreviewGesture,
             onPanUpdate: (details) =>

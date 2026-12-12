@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// REQ-ROOM-042 (requirements/map/spaces_rooms.xml,
-// requirements/audit/spaces_rooms.xml, hub ux-spaces): "the app never shows
+// REQ-ROOM-042 (requirements/map/spaces_rooms.xml, hub ux-spaces): "the app never shows
 // 'Empty Room' for a room that is not empty."
 //
 // Root cause lives entirely on the Rust side: native/barechat_core/src/

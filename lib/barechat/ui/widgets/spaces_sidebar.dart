@@ -9,11 +9,9 @@
 /// spaces sidebar containing sub-spaces") and that neither the "Spaces"
 /// filter chip inside the flat chat list (chat_list.dart) nor the
 /// full-screen lib/barechat/ui/space_browser.dart (a push-navigation drill,
-/// one space at a time) actually provide — see this requirement's audit
-/// entry (requirements/audit/spaces_rooms.xml) for the exact gap this fills.
+/// one space at a time) actually provide — the spaces sidebar fills exactly that gap.
 ///
-/// v1 scope, stated honestly (see this requirement's audit entry for the
-/// full account of what's still missing):
+/// v1 scope, stated honestly (what is still missing is listed below):
 ///  - Shows top-level joined spaces (a space not itself listed as a child
 ///    of any other joined space; the core's chat list state decides which
 ///    these are and their order, `top_level_spaces`) as the sidebar's root

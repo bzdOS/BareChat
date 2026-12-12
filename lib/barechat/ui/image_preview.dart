@@ -383,8 +383,7 @@ class _BCImagePreviewState extends State<BCImagePreview>
           // documented exception — wrapping it in InkWell risks disturbing
           // that arbitration for no behavioral gain, since the one truly
           // load-bearing keyboard path (closing the viewer) already exists
-          // via the back button. See requirements/audit/ui_theme.xml's
-          // REQ-THEME-019 entry.
+          // via the back button. See REQ-THEME-019.
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => Navigator.of(context).maybePop(),

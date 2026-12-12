@@ -5,8 +5,7 @@
 use super::*;
 
 // REQ-CHAT-064/065: regression tests for the silent-message-loss defects
-// found by the 2026-08-27 data-loss/security audit (requirements/audit/
-// chat_timeline.xml). Both were live-verified against the real mrgd
+// found by the 2026-08-27 data-loss/security audit. Both were live-verified against the real mrgd
 // homeserver at 127.0.0.1:8449; these tests reproduce the exact same two
 // scenarios against the same real server, using the exact same production
 // FFI entry points (barechat_init/barechat_send_message), so they can be run

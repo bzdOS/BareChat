@@ -333,7 +333,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
         // "current cell" (the arrow-key `_gridIndex` highlight vs. the
         // OS's own Tab focus ring). Left as a bare, mouse/touch-only
         // GestureDetector for a reason, not an oversight. See
-        // requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
+        // REQ-THEME-019.
         return GestureDetector(
           onTap: () => _pick(emojis[i]),
           child: Container(

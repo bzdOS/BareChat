@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-MEDIA-052: on a desktop platform with no registered camera delegate
-// (real Linux/Windows builds — see requirements/audit/media_files.xml's gap
-// for this ID), the "Camera" attachment option must never be a capability
+// (real Linux/Windows builds), the "Camera" attachment option must never be a capability
 // the app offers and then crashes on. Two acceptable resolutions, tested
 // together here: either the option is not offered at all (the
 // `ShareIntentHandler.isSupported`/`GalleryIntegration.isSupported`

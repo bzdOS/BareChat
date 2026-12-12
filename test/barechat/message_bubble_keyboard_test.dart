@@ -21,8 +21,7 @@
 // old GestureDetector.
 //
 // Four spots were deliberately NOT converted this pass; see the code
-// comments at each (message_bubble.dart) and requirements/audit/
-// ui_theme.xml's REQ-THEME-019 entry for why: the header/reply-quote
+// comments at each (message_bubble.dart) and REQ-THEME-019 for why: the header/reply-quote
 // sender-name "long-press to copy" actions (onLongPress-only — InkWell's
 // keyboard activation only ever fires `onTap`), the image's long-press "save
 // image" sheet (same reason, plus it wraps another InkWell), and the audio

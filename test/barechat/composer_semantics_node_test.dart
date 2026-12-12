@@ -9,7 +9,7 @@
 // ============================================================================
 // WHAT THIS TEST DOES AND DOES NOT PROVE — READ BEFORE TRUSTING IT
 // ============================================================================
-// requirements/audit/platform.xml's REQ-PLAT-056 entry settled this defect on
+// REQ-PLAT-056 settled this defect on
 // REAL hardware with TalkBack actually running: `uiautomator dump` over the
 // composer's own coordinate range shows NO node of any kind — no EditText, no
 // View with a content-desc, nothing. TalkBack cannot focus a control that
@@ -133,7 +133,7 @@
 // On-device confirmation that TalkBack can now reach the composer remains
 // someone else's job (this project's standing convention: code that looks
 // correct on the host is not `implemented` until confirmed on real
-// hardware). See requirements/audit/platform.xml's REQ-PLAT-056 entry.
+// hardware). See REQ-PLAT-056.
 
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';

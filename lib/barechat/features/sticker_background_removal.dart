@@ -18,8 +18,7 @@
 /// app ships (including in `flutter test`, unlike a native/platform-
 /// channel ML plugin would).
 ///
-/// See the REQ-EMOJI-004 audit entry (requirements/audit/emoji_stickers.xml)
-/// for why a real on-device ML alternative (image_background_remover +
+/// See REQ-EMOJI-004 for why a real on-device ML alternative (image_background_remover +
 /// flutter_onnxruntime on pub.dev) was investigated but not wired in
 /// instead of/alongside this heuristic at the time.
 ///

@@ -4,7 +4,7 @@
 // REQ-THEME-018 (issue #2785): "Text input field remains fully usable and
 // not clipped or cut off" when Android's font size AND display size are
 // both set to maximum. A prior audit pass left this VERDICT="unclear"
-// (requirements/audit/ui_theme.xml) because it's a rendering question that
+// because it's a rendering question that
 // needs to actually run the composer under an aggressive text scale, which
 // static reading can't settle.
 //

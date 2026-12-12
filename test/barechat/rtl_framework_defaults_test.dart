@@ -3,7 +3,7 @@
 //
 // REQ-L10N-002 (support_rtl_text_rendering): this file closes the two
 // specific "believed correct but never independently tested" claims named
-// in that requirement's audit gap (requirements/audit/localization.xml) —
+// in that requirement's audit gap —
 // that the AppBar back button's arrow mirrors under RTL, and that a pushed
 // route's slide-in transition mirrors under RTL. Both were previously only
 // argued from "no app code overrides Flutter's framework default, so the

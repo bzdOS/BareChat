@@ -38,8 +38,7 @@ class BCAvatar extends StatelessWidget {
   /// animating (that's inherent to `DecorationImage` supporting multi-frame
   /// `ImageProvider`s, not something to special-case away here) — it only
   /// cuts the cost of each frame, so it's a real, contributing mitigation,
-  /// not a full fix for every referenced perf issue (still `partial`; see
-  /// requirements/audit/other.xml).
+  /// not a full fix for every referenced perf issue (the performance requirements it cites stay open).
   static ImageProvider _resized(
     String url,
     double radius,

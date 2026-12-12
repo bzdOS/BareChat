@@ -8,7 +8,7 @@
 // cleanly without crashes or error widgets, and the selected account view
 // persists after rotation."
 //
-// A prior static-code audit pass (requirements/audit/ui_theme.xml)
+// A prior static-code audit pass
 // established the code-reading half of this: AccountManager
 // (lib/barechat/app/account_manager.dart) is an app-level ChangeNotifier
 // singleton (`factory AccountManager() => _instance`) whose `_activeIndex`

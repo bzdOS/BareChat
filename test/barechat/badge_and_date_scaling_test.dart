@@ -6,7 +6,7 @@
 // large desktop monitors]... verify unread badge sizing is consistent and
 // readable across all display sizes."
 //
-// A prior static-code audit pass (requirements/audit/ui_theme.xml) found
+// A prior static-code audit pass found
 // the message-density ("compact mode") half of this requirement already
 // implemented, but found the unread badge (chat_list_item.dart's
 // `_UnreadBadge`) and the day-divider pill (chat_view.dart's `_dayDivider`,

@@ -60,9 +60,7 @@
 // falling back to the original HEIC bytes, completely unchanged. A HEIC
 // file picked *on* one of those platforms (e.g. a Linux user forwarding a
 // `.heic` file they obtained some other way, rather than one straight off
-// an iPhone camera) is the one real gap this pass doesn't close — see
-// requirements/audit/chat_timeline.xml's REQ-CHAT-040 entry for the
-// up-to-date, honest scope of what remains.
+// an iPhone camera) is the one real gap this pass doesn't close — see REQ-CHAT-040 for the up-to-date, honest scope of what remains.
 import 'dart:typed_data';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';

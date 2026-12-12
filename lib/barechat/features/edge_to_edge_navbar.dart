@@ -44,9 +44,7 @@
 /// color/contrast half this requirement already shipped is itself inert
 /// specifically on Android 16 devices, though it remains functional on
 /// Android 15 and below (which this app's minSdk 24 still spans, i.e. the
-/// large majority of devices in the field as of this writing). See this
-/// requirement's audit entry (requirements/audit/ui_theme.xml,
-/// REQ-THEME-028) for the full citation.
+/// large majority of devices in the field as of this writing). See REQ-THEME-028 for the full citation.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 

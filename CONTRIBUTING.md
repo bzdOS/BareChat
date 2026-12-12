@@ -40,22 +40,21 @@ unreviewed hand-written code, just easier to produce by accident.
 ## Claims and evidence
 
 BareChat tracks what it actually does in [`requirements/`](requirements):
-`map/*.xml` states requirements as Actor–Action–Goal–Verify, `audit/*.xml` gives
-each a verdict with quoted evidence.
+`map/*.xml` states requirements as Actor–Action–Goal–Verify.
 
-If your change makes a requirement true, update its audit entry in the same pull
-request and regenerate:
+If your change makes a requirement true, add a test that covers it (a
+`// covers: REQ-XXX-NNN` comment above the test) and, when users should hear
+about it, add a `<feature>` to `requirements/features.xml`, then regenerate:
 
 ```bash
-python3 scripts/regen_features.py --write
 dart run tool/gen.dart
 ```
 
 Two rules matter here:
 
-- **`implemented` means verified, not merely written.** Correct-looking code with
-  no evidence it works stays `missing`.
-- **There is no `partial` verdict.** If half a requirement holds and half does
+- **Done means verified, not merely written.** Correct-looking code with no
+  evidence it works is not done.
+- **No half-done requirements.** If half a requirement holds and half does
   not, split it into two requirements and answer each decisively.
 
 ## Code style

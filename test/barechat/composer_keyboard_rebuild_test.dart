@@ -3,7 +3,7 @@
 //
 // REQ-THEME-014 (issue #1569): "No lag or visual stuttering occurs when
 // keyboard shows or hides." A prior audit pass left this VERDICT="unclear"
-// (requirements/audit/ui_theme.xml) because actual dropped frames/jank is a
+// because actual dropped frames/jank is a
 // frame-timing question a widget test's frame pacing can't reproduce — it
 // found no custom keyboard-avoid code at all, "obviously" introducing or
 // fixing jank. This test goes further: it checks whether the composer does

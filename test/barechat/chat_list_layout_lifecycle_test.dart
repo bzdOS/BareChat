@@ -4,7 +4,7 @@
 // REQ-ROOM-018 (issue #229): "The chat window returns to its normal size and
 // layout after backgrounding — not collapsed, oversized, or distorted —
 // regardless of the orientation at the time." A prior static-code audit pass
-// left this VERDICT="unclear" (requirements/audit/spaces_rooms.xml) because
+// left this VERDICT="unclear" because
 // it's a runtime/rendering question: it found that chat_list.dart's
 // size-dependent widgets read `MediaQuery.of(context).size` live inside
 // build() (the correct reactive pattern, not itself a bug) but nothing had

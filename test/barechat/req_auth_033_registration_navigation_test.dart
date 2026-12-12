@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// REQ-AUTH-033 (requirements/map/auth_login.xml,
-// requirements/audit/auth_login.xml, hub reg-timeout): "The app reliably
+// REQ-AUTH-033 (requirements/map/auth_login.xml, hub reg-timeout): "The app reliably
 // lands on the main chat interface after a successful registration, on the
 // first attempt — not only after killing and relaunching the app."
 //

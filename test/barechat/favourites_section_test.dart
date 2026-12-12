@@ -5,7 +5,7 @@
 // and polished visual styling, supporting collapsible favorites and sidebar
 // resizing... verify favorites section can be collapsed."
 //
-// A prior static-code audit pass (requirements/audit/ui_theme.xml) found the
+// A prior static-code audit pass found the
 // room list already had favourite-aware sorting and a "fav" filter chip, but
 // no collapsible favourites *section* — collapsing only ever meant switching
 // away from the whole list via a filter, not hiding just the favourites

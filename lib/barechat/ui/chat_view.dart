@@ -1800,8 +1800,7 @@ mixin ChatMediaSender on BCChatViewState {
       // REQ-MEDIA-051: pickFilesOrShowError (ui/utils.dart) reports a genuine
       // picker/portal failure (the call throwing) with a visible SnackBar,
       // while a plain cancel (null/empty result — including every portal
-      // failure this file_picker version collapses onto that same null, see
-      // requirements/audit/media_files.xml) stays exactly as silent as
+      // failure this file_picker version collapses onto that same null, see REQ-MEDIA-051) stays exactly as silent as
       // before.
       final result = await pickFilesOrShowError(
         context,

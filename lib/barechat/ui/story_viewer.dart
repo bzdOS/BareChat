@@ -549,8 +549,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     // keyboard equivalent at all, which is a real, remaining gap this pass
     // does not attempt to close (it would need actual new UI — e.g.
     // dedicated next/previous buttons — not just a GestureDetector-to-
-    // InkWell swap). See requirements/audit/ui_theme.xml's REQ-THEME-019
-    // entry.
+    // InkWell swap). See REQ-THEME-019.
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (details) {

@@ -4,7 +4,7 @@
 // REQ-THEME-019 (issue #3120): part of the broader "web app can be fully
 // operated using only the keyboard" sweep. This pass's own scope: 10 named
 // files re-audited fresh for bare `GestureDetector` call sites (13 total —
-// see requirements/audit/ui_theme.xml's REQ-THEME-019 entry for the full
+// see REQ-THEME-019 for the full
 // breakdown). Only 4 of the 13 were genuine tap-to-activate controls that
 // could be safely converted to the established `Semantics(button: true)` >
 // `Material` > `InkWell` pattern without changing real behavior; the other

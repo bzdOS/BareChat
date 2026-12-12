@@ -7,8 +7,7 @@
 ///   "Threading"), with its own composer to reply within the thread.
 ///
 /// Scope (this is the partial-but-genuine subset of full Matrix threading —
-/// see the gap note in requirements/audit/chat_timeline.xml for what's
-/// still missing): replies here are real `m.thread`-related events sent via
+/// the rest of threading is not implemented): replies here are real `m.thread`-related events sent via
 /// [ChatController.sendThreadReply], so any other Matrix client renders
 /// them as proper thread replies too. The screen asks the server for the
 /// thread's own replies (`getThreadRelations`, paged with the `from` token,

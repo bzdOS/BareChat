@@ -17,8 +17,7 @@ pub extern "C" fn barechat_get_access_token(handle: *mut BareChatClient) -> *mut
 
 // ──────────────── session export/reimport (REQ-ROOM-025) ────────────────
 //
-// Scope decision (see requirements/audit/spaces_rooms.xml's REQ-ROOM-025
-// entry): "session" here means exactly what session.json already stores —
+// Scope decision (see REQ-ROOM-025): "session" here means exactly what session.json already stores —
 // homeserver + MatrixSession (user_id, device_id, access_token,
 // refresh_token; see save_session/load_session above) — NOT a full
 // account-data/message-history export, and NOT MSC4108 QR-code/rendezvous

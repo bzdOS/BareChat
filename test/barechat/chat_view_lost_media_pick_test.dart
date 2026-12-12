@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-MEDIA-039 (attach-a-file "Photos & Videos" flow silently drops a
-// picked file on a device with no dedicated Android Photo Picker, real
-// on-device repro in requirements/audit/media_files.xml): root-caused to
+// picked file on a device with no dedicated Android Photo Picker, real on-device repro): root-caused to
 // BareChat never calling image_picker's `retrieveLostData()`. Android's
 // image_picker_android plugin persists a picked file's path to its own
 // on-disk cache whenever the Dart-side call that launched the pick is no

@@ -215,7 +215,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
       // accessibility tree consumed by screen readers, never the separate
       // Focus-node tree that physical keyboard Tab traversal walks), so
       // nothing about their own reachability changes. See
-      // requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
+      // REQ-THEME-019.
       //
       // REQ-THEME-019 (focus visibility, WCAG 2.1 SC 2.4.7): explicit
       // `focusColor` added below. Without it, `InkWell` falls back to

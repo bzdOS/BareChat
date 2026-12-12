@@ -39,7 +39,7 @@
 //
 // Sample covered (a deliberate, representative sample across 5 files this
 // requirement's prior passes converted — not an exhaustive app-wide sweep,
-// see requirements/audit/ui_theme.xml's REQ-THEME-019 gap for the honest
+// see REQ-THEME-019 for the honest
 // scope statement): message_bubble.dart's sender avatar, footer timestamp,
 // copy-message-ID icon, retry-on-error icon, spoiler-reveal toggle, and
 // "+N more" reactions chip (Wave 7); stories_bar.dart's add-your-story slot

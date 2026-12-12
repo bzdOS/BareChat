@@ -43,8 +43,7 @@ class BCMediaSheet extends StatelessWidget {
   final bool showLocation;
 
   /// REQ-MEDIA-052: the running `image_picker` backend has no camera
-  /// delegate registered (real Linux/Windows desktop builds — see
-  /// requirements/audit/media_files.xml's entry for this ID) can't
+  /// delegate registered (real Linux/Windows desktop builds) can't
   /// possibly complete a camera capture; a `StateError` is guaranteed, not
   /// just possible. Rather than offer a capability known in advance to
   /// fail, the caller passes `false` here (computed from

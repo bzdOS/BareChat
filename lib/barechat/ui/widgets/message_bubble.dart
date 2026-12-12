@@ -718,8 +718,7 @@ class BCMessageBubble extends StatelessWidget {
                             // gesture region — stops falling through to the
                             // ancestor's tap handling, a real behavior
                             // change too risky to make without deeper
-                            // testing. See requirements/audit/ui_theme.xml's
-                            // REQ-THEME-019 entry.
+                            // testing. See REQ-THEME-019.
                             excludeFromSemantics: true,
                             message:
                                 l10n?.messageBubbleCopySenderIdTooltip(
@@ -6841,8 +6840,7 @@ class BCMessageBubble extends StatelessWidget {
                     // tap-to-select gesture region — no longer falls through
                     // to the ancestor's tap handling, a real behavior change
                     // this pass isn't confident enough to make without
-                    // deeper testing. See requirements/audit/ui_theme.xml's
-                    // REQ-THEME-019 entry.
+                    // deeper testing. See REQ-THEME-019.
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 160),
                       child: Tooltip(
@@ -8405,8 +8403,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
                 // genuinely keyboard-accessible would mean a real slider
                 // widget/semantics (increase/decrease actions, a value
                 // label) — a bigger, separate redesign, not a mechanical
-                // GestureDetector->InkWell swap. See requirements/audit/
-                // ui_theme.xml's REQ-THEME-019 entry.
+                // GestureDetector->InkWell swap. See REQ-THEME-019.
                 Tooltip(
                   message: '${_fmtMmSs(_position)} / ${_fmtMmSs(_total!)}',
                   child: GestureDetector(
@@ -9132,7 +9129,7 @@ class _ImageContentState extends State<_ImageContent> {
     // image. The inner GestureDetector (tap → fullscreen, double-tap →
     // zoom) is fixed instead — see its own comment below — which is the
     // actually-load-bearing, single most-used action here anyway. See
-    // requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
+    // REQ-THEME-019.
     //
     // REQ-THEME-037: that "not converted" decision was about keyboard Tab
     // stops, a separate axis from this — this GestureDetector's own default

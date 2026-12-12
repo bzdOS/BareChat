@@ -6,7 +6,7 @@
 // interactive elements, and the page markup meets WCAG accessibility
 // criteria."
 //
-// A prior static-code audit pass (requirements/audit/ui_theme.xml) found the
+// A prior static-code audit pass found the
 // accent-color and chat-background swatches in theme_settings.dart had a
 // screen-reader label (`Semantics(button: true, label: ...)`) but were built
 // from a bare `GestureDetector`, which Flutter's default focus traversal

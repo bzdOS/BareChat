@@ -2,8 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// REQ-FIND-016 (requirements/map/search_filter.xml,
-// requirements/audit/search_filter.xml): "a user in a chat room with more
+// REQ-FIND-016 (requirements/map/search_filter.xml): "a user in a chat room with more
 // history than is currently loaded searches for a word that appears only in
 // an older message the timeline has not paged in yet, and the message is
 // found without the user first having to scroll the room's history back to

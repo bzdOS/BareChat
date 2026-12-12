@@ -239,7 +239,7 @@ class _CropView extends StatelessWidget {
                   // that a mouse/touch drag reports incrementally via
                   // `DragUpdateDetails.delta`. Same reasoning as the four
                   // corner-resize handles in `_cornerHandle` below. See
-                  // requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
+                  // REQ-THEME-019.
                   child: GestureDetector(
                     onPanUpdate: (d) {
                       final maxLeft = image.width - rect.width;
@@ -299,7 +299,7 @@ class _CropView extends StatelessWidget {
       // crop-rectangle drag surface above: a raw `onPanUpdate`-only resize
       // handle with no `onTap`, so there is no discrete activation for
       // InkWell's Enter/Space handling to invoke. See
-      // requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
+      // REQ-THEME-019.
       child: GestureDetector(
         onPanUpdate: (d) => _dragCorner(corner, d, scale),
         child: Container(

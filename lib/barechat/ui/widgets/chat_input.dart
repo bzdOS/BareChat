@@ -1024,8 +1024,7 @@ class _BCInputBarState extends State<BCInputBar> {
                           // the kind of framework-tree oddity most likely to confuse a
                           // platform accessibility bridge's virtual-node bookkeeping;
                           // this cannot be proven as THE fix without on-device TalkBack
-                          // confirmation (see requirements/audit/platform.xml's
-                          // REQ-PLAT-056 entry), but it removes a genuine, unnecessary
+                          // confirmation (see REQ-PLAT-056), but it removes a genuine, unnecessary
                           // structural irregularity in this file rather than a
                           // best-effort guess with no basis.
                           key: ChatKeys.chatComposerField,

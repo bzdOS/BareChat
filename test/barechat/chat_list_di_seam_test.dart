@@ -13,7 +13,7 @@
 // widget, because `BCChatList.initState` early-returns to `/bc/login`
 // whenever `BareChatBackend().isLoggedIn` is false, and the real backend has
 // no in-memory fake/demo-login seam (see that file's own doc comment, and
-// this requirement's audit gap in requirements/audit/spaces_rooms.xml).
+// this requirement's earlier audit gap).
 //
 // chat_list.dart now exposes a DI seam for exactly this: `BCChatList(rooms:
 // ..., isLoggedIn: ...)` (same shape as spaces_sidebar.dart's `BCSpacesSidebar
@@ -423,8 +423,7 @@ void main() {
     // `CustomScrollView` of slivers — see the
     // "REQ-ROOM-018: short-landscape-height header+list overflow" group
     // below, which pins the fix directly at the exact 800x400/640x360 sizes
-    // that used to overflow, and requirements/audit/spaces_rooms.xml's
-    // REQ-ROOM-018 entry for the full account.)
+    // that used to overflow, and REQ-ROOM-018 for the full account.)
     const landscapeSize = Size(900, 550);
 
     testWidgets(
@@ -516,8 +515,7 @@ void main() {
     // already taller than the viewport on its own at these heights, so the
     // outer Column overflowed regardless of whether the room list was empty
     // or populated — confirmed at 800x400 (8px overflow) and 640x360 (48px
-    // overflow); see requirements/audit/spaces_rooms.xml's prior
-    // REQ-ROOM-018 gap for the full account. Restructuring BCChatList's body
+    // overflow); see REQ-ROOM-018 for the full account. Restructuring BCChatList's body
     // into a CustomScrollView of slivers (header chrome + list sharing one
     // scroll position, instead of a fixed-header Column with a bounded
     // Expanded list) means the whole page scrolls on a short viewport

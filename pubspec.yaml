@@ -102,8 +102,8 @@ dependencies:
   http: ^1.6.0
   # REQ-EMOJI-021 ("busy"/photographic sticker background removal): real,
   # offline, no-API-key ONNX-based subject segmentation (see
-  # requirements/audit/emoji_stickers.xml's REQ-EMOJI-004/REQ-EMOJI-021
-  # entries for the pub.dev evaluation this pass builds on). Declares plugin
+  # REQ-EMOJI-004/REQ-EMOJI-021 in
+  # requirements/map/emoji_stickers.xml, which this pass builds on). Declares plugin
   # support for all 6 platforms this app ships, but see
   # lib/barechat/features/sticker_background_removal.dart for which of those
   # this pass actually build-verified before wiring the call in for real —

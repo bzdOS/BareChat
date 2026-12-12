@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-THEME-036: "Every interactive control carries a semantics LABEL, not
-// only a tooltip." requirements/audit/ui_theme.xml's own entry (measured
+// only a tooltip." REQ-THEME-036's own audit (measured
 // 2026-08-27) splits the 25 controls it found into two DIFFERENT defects,
 // and this file keeps that split rather than treating them as one:
 //

@@ -129,8 +129,7 @@ abstract class FluffyThemes {
       // FadeForwardsPageTransitionsBuilder for a normal push/pop) never
       // mirrors its slide offset under a right-to-left Directionality — see
       // lib/barechat/features/rtl_page_transitions.dart's header comment
-      // for the full explanation and requirements/audit/localization.xml's
-      // REQ-L10N-002 entry for how this was proven. Every other platform's
+      // for the full explanation and REQ-L10N-002 for how this was proven. Every other platform's
       // builder is Flutter's own unmodified default (iOS/macOS's
       // CupertinoPageTransitionsBuilder already mirrors correctly;
       // Windows/Linux's ZoomPageTransitionsBuilder has no horizontal slide
@@ -276,8 +275,7 @@ extension BubbleColorTheme on ThemeData {
   // rather than wired up, since the widget's direct paint is the only thing
   // ~50 call sites across an 8000-line file could plausibly all agree with
   // today, and removing the second, unread answer is what stops a future
-  // reader (human or instrument) from trusting the wrong one again. See
-  // requirements/audit/ui_theme.xml REQ-THEME-039 for the full history.
+  // reader (human or instrument) from trusting the wrong one again. See REQ-THEME-039 for the full history.
   Color get secondaryBubbleColor => HSLColor.fromColor(
     brightness == Brightness.light
         ? colorScheme.tertiary

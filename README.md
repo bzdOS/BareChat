@@ -364,26 +364,20 @@ completion, so no Rust code ever runs on Dart's main isolate and no Dart
 callback is ever invoked from a Rust thread. New native behaviour is
 added as a job that Dart starts and polls, not as a callback.
 
-## Requirements audit
+## Requirements
 
-`requirements/map/*.xml` states each requirement as Actor–Action–Goal–Verify.
-`requirements/audit/*.xml` gives each one a verdict — `implemented`, `missing`,
-`closed`, or `unclear` — with quoted code evidence and, where relevant, an
-explicit gap. A requirement is only `implemented` when there is evidence it
-actually works, not merely that plausible-looking code exists; anything
-unverified stays `missing`. There is no `partial` verdict: every requirement is
-split until each half can be answered decisively.
+`requirements/map/*.xml` states each requirement as Actor–Action–Goal–Verify,
+with a `<verify>` text that says how to see the requirement hold. A requirement
+counts as done only when there is a test or a recorded check that shows it
+working, not merely code that looks plausible; anything unverified stays open.
+Every requirement is split until each half can be answered decisively.
 
 Current state, as printed by `python3 scripts/check_requirements_index.py`:
-**529 requirements in the map; 487 of them audited — 401 implemented, 58 missing,
-13 closed, 15 unclear, 0 partial.** The other 42 have no audit entry yet.
+529 requirements in 16 areas.
 
-The `implemented` set is what generates the in-app "What's New" feature list:
-
-```bash
-python3 scripts/regen_features.py --write   # audit -> requirements/features.xml
-dart run tool/gen.dart                      # features.xml -> Dart
-```
+The in-app "What's New" feature list is `requirements/features.xml`, one
+`<feature>` per shipped capability, written by hand; `dart run tool/gen.dart`
+turns it into Dart.
 
 ## Tests
 

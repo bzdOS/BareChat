@@ -280,7 +280,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
                 // already gives a Tab-reachable, Enter/Space-activatable way to
                 // remove the sidebar entirely, so no keyboard user is ever
                 // stuck unable to reach the chat pane because of this handle.
-                // See requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
+                // See REQ-THEME-019.
                 child: withSemanticsId(AdaptiveShellIds.sidebarResizeHandle, GestureDetector(
                   key: AdaptiveShellKeys.sidebarResizeHandle,
                   behavior: HitTestBehavior.translucent,

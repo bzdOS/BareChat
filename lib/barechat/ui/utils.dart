@@ -1306,8 +1306,7 @@ Future<String?> pickAndUploadImage(BuildContext context) async {
 /// missing/crashed/misconfigured/denied. The plugin has already discarded
 /// that distinction by the time either case reaches this app as `null`, so
 /// nothing on this side of the boundary can tell them apart from a `null`
-/// return alone (see requirements/audit/media_files.xml's REQ-MEDIA-051
-/// entry). What this app CAN still observe and must react to is the picker
+/// return alone (see REQ-MEDIA-051). What this app CAN still observe and must react to is the picker
 /// call itself throwing (a real cancel/portal-null never throws) — treat
 /// that as the "reportable failure" half of this requirement, distinct from
 /// the "stay silent" half a plain null result gets.
