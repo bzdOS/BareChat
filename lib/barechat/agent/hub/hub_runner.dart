@@ -63,6 +63,15 @@ class HubConfig {
   /// The git remote mesh-sync tries first (a carrier such as the mrgd helper);
   /// origin stays in the run. Null leaves the sync as it was: origin alone.
   final String? syncVia;
+  // START_MRGD_CARRIER_ENV
+  // purpose: Env contract passed to hub git/mesh-sync so the mrgd:// helper
+  // can talk to the device homeserver transport room. Null leaves each unset.
+  final String? mrgdGitHs;
+  final String? mrgdGitToken;
+  final String? mrgdGitRoom;
+  final String? mrgdGitUser;
+  final String? mrgdGitSelf;
+  // END_MRGD_CARRIER_ENV
   final String author;
   const HubConfig({
     required this.hubDir,
@@ -72,10 +81,15 @@ class HubConfig {
     this.bashBin,
     this.syncScript,
     this.syncVia,
+    this.mrgdGitHs,
+    this.mrgdGitToken,
+    this.mrgdGitRoom,
+    this.mrgdGitUser,
+    this.mrgdGitSelf,
     this.author = 'barechat',
   });
 
-  HubConfig copyWith({String? hubDir, String? node, String? hubBin, String? gitBin, String? bashBin, String? syncScript, String? syncVia}) =>
+  HubConfig copyWith({String? hubDir, String? node, String? hubBin, String? gitBin, String? bashBin, String? syncScript, String? syncVia, String? mrgdGitHs, String? mrgdGitToken, String? mrgdGitRoom, String? mrgdGitUser, String? mrgdGitSelf}) =>
       HubConfig(
         hubDir: hubDir ?? this.hubDir,
         node: node ?? this.node,
@@ -84,6 +98,11 @@ class HubConfig {
         bashBin: bashBin ?? this.bashBin,
         syncScript: syncScript ?? this.syncScript,
         syncVia: syncVia ?? this.syncVia,
+        mrgdGitHs: mrgdGitHs ?? this.mrgdGitHs,
+        mrgdGitToken: mrgdGitToken ?? this.mrgdGitToken,
+        mrgdGitRoom: mrgdGitRoom ?? this.mrgdGitRoom,
+        mrgdGitUser: mrgdGitUser ?? this.mrgdGitUser,
+        mrgdGitSelf: mrgdGitSelf ?? this.mrgdGitSelf,
         author: author,
       );
 
@@ -102,6 +121,11 @@ class HubConfig {
         'HUBD_NODE': node,
         'HUBD_AGENT': author,
         'HUBD_SYNC_VIA': ?syncVia,
+        'MRGD_GIT_HS': ?mrgdGitHs,
+        'MRGD_GIT_TOKEN': ?mrgdGitToken,
+        'MRGD_GIT_ROOM': ?mrgdGitRoom,
+        'MRGD_GIT_USER': ?mrgdGitUser,
+        'MRGD_GIT_SELF': ?mrgdGitSelf,
       };
 
   /// Looks for the tools in PATH and the usual install folders.
@@ -252,12 +276,16 @@ class HubRunner {
   /// Points the carrier remote at [url] (idempotent: add, else set-url), so
   /// mesh-sync's HUBD_SYNC_VIA can fetch through it. Origin, when there is
   /// one, is left as it is: the carrier only goes first.
+  /// START_MRGD_CARRIER_REMOTE
+  /// purpose: Sets the carrier remote (e.g. mrgd://) for device hub git sync.
+  /// Idempotent: adds the remote if absent, otherwise updates its URL.
   Future<HubResult<void>> setCarrierRemote(String name, String url) async {
     if (config.gitBin == null) return HubResult.err(HubErrorKind.notFound, 'git');
     final add = _guard<void>(await _git(['remote', 'add', name, url]));
     if (add == null) return const HubResult.ok(null);
     return _guard<void>(await _git(['remote', 'set-url', name, url])) ?? const HubResult.ok(null);
   }
+  /// END_MRGD_CARRIER_REMOTE
 
   Future<HubResult<List<HubTask>>> openTasks() async => _json(
         await _hub(['task', 'list', '--status', 'open', '--json']),

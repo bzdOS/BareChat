@@ -141,6 +141,46 @@ void main() {
     expect((await r2.setCarrierRemote('mrgd', 'mrgd://other/hub')).isOk, isTrue);
     expect(calls2.map((c) => c.args.skip(2).join(' ')).toList(),
         ['remote add mrgd mrgd://other/hub', 'remote set-url mrgd mrgd://other/hub']);
+    // origin is never touched
+    expect(calls2.every((c) => !c.args.contains('origin')), isTrue);
+  });
+
+  test('mrgd env contract is passed to hub git calls only when set', () async {
+    final plain = <Call>[];
+    final r0 = fake(plain, (_) => const ProcResult(0, '', ''));
+    await r0.sync();
+    expect(plain.single.env.containsKey('MRGD_GIT_HS'), isFalse);
+    expect(plain.single.env.containsKey('MRGD_GIT_TOKEN'), isFalse);
+
+    final calls = <Call>[];
+    final r = HubRunner(
+      const HubConfig(
+        hubDir: '/h',
+        node: 'n1',
+        hubBin: '/b/hub',
+        gitBin: '/b/git',
+        bashBin: '/b/bash',
+        syncScript: '/p/mesh-sync.sh',
+        syncVia: 'mrgd',
+        mrgdGitHs: 'http://127.0.0.1:8448',
+        mrgdGitToken: 'tok',
+        mrgdGitRoom: 'mrgd-git-transport-n1',
+        mrgdGitUser: '@u:hs',
+        mrgdGitSelf: 'n1',
+      ),
+      run: (exe, args, {required env, required cwd, required timeout}) async {
+        calls.add(Call(exe, args, env, cwd));
+        return const ProcResult(0, '', '');
+      },
+    );
+    await r.sync();
+    final env = calls.single.env;
+    expect(env['HUBD_SYNC_VIA'], 'mrgd');
+    expect(env['MRGD_GIT_HS'], 'http://127.0.0.1:8448');
+    expect(env['MRGD_GIT_TOKEN'], 'tok');
+    expect(env['MRGD_GIT_ROOM'], 'mrgd-git-transport-n1');
+    expect(env['MRGD_GIT_USER'], '@u:hs');
+    expect(env['MRGD_GIT_SELF'], 'n1');
   });
 }
 
