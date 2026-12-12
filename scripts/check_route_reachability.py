@@ -85,6 +85,22 @@ ALLOWED = {
     '/': "the redirect-only bootstrap route (redirects to /bc/rooms or "
          "/bc/login) — go_router resolves it on app start, never via an "
          "explicit context.go/push call anywhere in the app.",
+    '/bc/local': "the shell of the app without a Matrix account. Opened by "
+                 "context.go(localHomeRoute) from the login screen's 'Continue "
+                 "without an account' button and from the signed-in list's "
+                 "guard when there is no account, and by a chat page's back "
+                 "when nothing is under it; the path is the constant in "
+                 "lib/barechat/ui/local_location.dart, not a string literal "
+                 "this matcher can see. test/barechat/local_home_test.dart "
+                 "opens it through the real route table.",
+    '/bc/local/:conv': "one conversation of that shell. Opened by "
+                       "context.push(localChatRoute(id)) in local_chat_list.dart "
+                       "and local_home.dart and by the shell's own pane carry "
+                       "when the window narrows; localChatRoute() builds the "
+                       "path, so there is no literal here for this matcher (the "
+                       "same blind spot as /bc/rooms/:roomid). "
+                       "test/barechat/local_home_test.dart opens it through the "
+                       "real route table.",
 }
 
 PATH_RE = re.compile(r"^( *)path: '([^']*)'")

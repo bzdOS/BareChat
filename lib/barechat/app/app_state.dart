@@ -215,6 +215,19 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// The user chose "Continue without an account" on the sign-in form: with no
+  /// Matrix session the next start opens the chat shell (the agent's chats,
+  /// settings, "Add account") instead of the sign-in form. A sign-in clears it,
+  /// so after a later logout the form is what shows again.
+  bool _localMode = false;
+  bool get localMode => _localMode;
+  Future<void> setLocalMode(bool value) async {
+    if (_localMode == value) return;
+    _localMode = value;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool(PrefKeys.localMode, value);
+  }
+
   /// "Do not show again" for the push-not-available dialog (#2320/#2374).
   bool _pushUnavailableDialogDismissed = false;
   bool get pushUnavailableDialogDismissed => _pushUnavailableDialogDismissed;
@@ -580,6 +593,7 @@ class AppState extends ChangeNotifier {
     _locale = p.getString(PrefKeys.appLocale) ?? '';
     _wallpaperPath = p.getString(PrefKeys.wallpaperPath);
     _appLockEnabled = p.getBool('app_lock_enabled') ?? false;
+    _localMode = p.getBool(PrefKeys.localMode) ?? false;
     _appLockBiometricEnabled = p.getBool('app_lock_biometric_enabled') ?? false;
     _notificationSound = p.getString('notification_sound') ?? 'default';
     _pushUnavailableDialogDismissed =

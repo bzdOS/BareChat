@@ -4683,8 +4683,7 @@
     "agentMcpDeny": "Deny",
     "agentMcpDeclined": "Declined. Nothing was sent.",
     "agentName": "AI agent",
-    "loginOpenAgentTooltip": "AI agent: no sign-in needed",
-    "agentHomeSignedOutNote": "You are not signed in to Matrix. The agent works, but it cannot see your chats or write to them until you sign in.",
+    "agentSignedOutNote": "You are not signed in to Matrix. The agent works, but it cannot see your chats or write to them until you sign in.",
     "agentListEntryPrompt": "Add an API key to chat with the agent",
     "agentMessageHint": "Message the agent",
     "agentEmptyChat": "Say hello to your agent.",
@@ -5040,5 +5039,15 @@
   "agentRenameChatTitle": "Rename this chat",
   "@agentRenameChatTitle": {"description": "Title of the dialog that renames one conversation with the agent"},
   "agentRenameChatHint": "Name (empty: the first message)",
-  "@agentRenameChatHint": {"description": "Hint of the name field of that dialog: leaving it empty goes back to the first message"}
+  "@agentRenameChatHint": {"description": "Hint of the name field of that dialog: leaving it empty goes back to the first message"},
+  "loginContinueWithoutAccount": "Continue without an account",
+  "@loginContinueWithoutAccount": {"description": "Button on the sign-in screen: open the app without a Matrix account (the AI agent works without one); an account can be added later"},
+  "loginContinueWithoutAccountHint": "The AI agent works without signing in. You can add an account later.",
+  "@loginContinueWithoutAccountHint": {"description": "Line under the button that opens the app without an account"},
+  "loginLocalChatsStayNote": "Your chats with the AI agent stay on this device and are there after you sign in.",
+  "@loginLocalChatsStayNote": {"description": "Note on the sign-in screen opened from the app that has no account yet (Add account): what happens to the conversations with the agent"},
+  "localHomeAddAccountHint": "Chats with people, groups and rooms on Matrix",
+  "@localHomeAddAccountHint": {"description": "Second line of the Add account row in the chat list of the app without an account: what an account gives"},
+  "localDirectoryNote": "Public rooms are found through a Matrix account. Add one to browse them.",
+  "@localDirectoryNote": {"description": "Text of the Discover tab of the app without an account, above the Add account button"}
 }

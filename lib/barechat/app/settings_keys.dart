@@ -17,4 +17,7 @@ abstract final class PrefKeys {
   static const String themeMode = 'theme_mode';
   static const String roomListFilter = 'room_list_filter';
   static const String unreadRooms = 'unread_rooms';
+
+  /// "Continue without an account" was chosen on the sign-in form.
+  static const String localMode = 'local_mode';
 }

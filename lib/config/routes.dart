@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
@@ -18,6 +19,7 @@ import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/devices_page.dart';
 import 'package:barechat/barechat/ui/download_history_page.dart';
 import 'package:barechat/barechat/ui/image_preview.dart';
+import 'package:barechat/barechat/ui/local_home.dart';
 import 'package:barechat/barechat/ui/login.dart';
 import 'package:barechat/barechat/ui/media_library.dart';
 import 'package:barechat/barechat/ui/media_settings.dart';
@@ -122,10 +124,17 @@ String? ignoreForeignUriRedirect(Uri target, String? currentLocation) {
   return currentLocation ?? '/';
 }
 
-/// purpose: the route `/` leads to. Signed out is logged, so a relaunch that
-/// shows the sign-in form always leaves a restore line behind.
-String startupRoute(bool isLoggedIn) {
+/// purpose: the route `/` leads to. Signed in: the chat list. Signed out: the
+/// chat shell without an account when the user chose to continue without one
+/// ([localMode]), else the sign-in form. Both signed-out starts are logged, so a
+/// relaunch that does not restore a session always leaves a restore line
+/// behind.
+String startupRoute(bool isLoggedIn, {bool localMode = false}) {
   if (isLoggedIn) return '/bc/rooms';
+  if (localMode) {
+    restoreLog(restoreLocalModeShownLine);
+    return '/bc/local';
+  }
   restoreLog(restoreSignInShownLine);
   return '/bc/login';
 }
@@ -137,8 +146,27 @@ abstract class AppRoutes {
     GoRoute(
       path: '/',
       redirect: (context, state) {
-        return startupRoute(BareChatBackend().isLoggedIn);
+        return startupRoute(
+          BareChatBackend().isLoggedIn,
+          localMode: AppState().localMode,
+        );
       },
+    ),
+    // The chat shell without a Matrix account: the same frame as `/bc/rooms`
+    // (tabs on a phone, rail + list + open chat when wide) holding the agent's
+    // conversations. `/bc/local/:conv` is one conversation open: on a phone it
+    // is the whole screen, on a wide window it fills the shell's right pane.
+    GoRoute(
+      path: '/bc/local',
+      pageBuilder: (context, state) => const MaterialPage(child: BCLocalHome()),
+      routes: [
+        GoRoute(
+          path: ':conv',
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCLocalHome(conversationId: state.pathParameters['conv']),
+          ),
+        ),
+      ],
     ),
     GoRoute(
       path: '/bc/login',

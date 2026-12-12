@@ -14,6 +14,7 @@
 // scenario without a fixture, and a step whose widget or text is missing all
 // FAIL the test with the step id in the message; nothing is skipped silently.
 // All values in the tables are fake; no stand login is used.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -685,14 +686,21 @@ class _AgentCoreBackend extends RustSdkBackend {
 
 /// The agent's rows in the chat list (an API key is saved): the real list
 /// entry opens the real agent chat. The agent store is the app's singleton,
-/// rebuilt on a restart over the same preferences and key storage.
-Fixture _agentFixture({Widget Function()? home}) {
+/// rebuilt on a restart over the same preferences and key storage. With
+/// [router] the app starts from that route table (the real one: a start with
+/// no session shows the sign-in form, and "continue without an account" opens
+/// the shell the agent's rows are in).
+Fixture _agentFixture({Widget Function()? home, GoRouter Function()? router}) {
   final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
   final calls = <String>[];
   final backend = _AgentCoreBackend(calls);
   final savedStore = AgentStore.instance;
   Future<void> start(WidgetTester tester) async {
     AgentStore.instance = AgentStore(secure: secure);
+    if (router != null) {
+      await _pumpRouter(tester, router());
+      return;
+    }
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
@@ -716,7 +724,11 @@ Fixture _agentFixture({Widget Function()? home}) {
     BareChatBackend.injectTestBackend(backend);
     await start(tester);
   }, _settle,
-      finish: () => AgentStore.instance = savedStore,
+      finish: () {
+        AgentStore.instance = savedStore;
+        // the "continue without an account" choice is the app's, not the test's
+        unawaited(AppState().setLocalMode(false));
+      },
       calls: () => calls,
       restart: (tester) async {
         // the whole tree goes away, then the app starts on what was stored
@@ -821,8 +833,11 @@ final Map<String, Fixture> fixtures = {
   // the agent's rows in the chat list; the model request goes to a scripted core
   'agent-model-switch': _agentFixture(),
   'agent-conversation-kept': _agentFixture(),
-  // no account: the login screen, its agent button, the agent's own screen
-  'agent-without-login': _agentFixture(home: () => const BCLogin()),
+  // no account: the real start-up shows the sign-in form; its "continue without an
+  // account" button opens the shell with the agent's rows
+  'agent-without-login': _agentFixture(
+    router: () => GoRouter(routes: AppRoutes.routes),
+  ),
 };
 
 Finder _find(Step s, String sid) {

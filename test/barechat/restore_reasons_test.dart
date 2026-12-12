@@ -206,6 +206,15 @@ void main() {
     expect(lines, isEmpty);
   });
 
+  test('signed out start-up after "continue without an account": the shell, and the line says why', () {
+    expect(startupRoute(false, localMode: true), '/bc/local');
+    expect(lines, [restoreLocalModeShownLine]);
+    lines.clear();
+    // A session wins: the choice is spent once an account is signed in.
+    expect(startupRoute(true, localMode: true), '/bc/rooms');
+    expect(lines, isEmpty);
+  });
+
   test('no line carries a secret', () async {
     BareChatBackend().storeKeys = _Keys(() async => throw StateError('SECRETKEY123'));
     await initWith(_Backend(encrypted: true)).catchError((_) {});

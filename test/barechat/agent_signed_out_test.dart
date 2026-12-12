@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// The agent without a Matrix account: reachable from the login screen, its
-// conversations and reminders work, the tools that need an account are not
-// offered, and the room list says why the Matrix chats are missing instead of
-// looking like the user has none.
+// The agent without a Matrix account: the login screen has a labelled button
+// that continues without one, its conversations and reminders work, the tools
+// that need an account are not offered, the chat says what the agent cannot do,
+// and the room list says why the Matrix chats are missing instead of looking
+// like the user has none.
 import 'dart:convert';
 
 import 'package:barechat/barechat/agent/agent_chat_sources.dart';
@@ -16,17 +17,19 @@ import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/agent/domain/room_access.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
-import 'package:barechat/barechat/agent/ui/agent_home_page.dart';
-import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/settings_keys.dart' show PrefKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
-    show AgentChatKeys, AgentHomeKeys, AgentListEntryKeys, LoginKeys;
+    show AgentChatKeys, LoginKeys;
 import 'package:barechat/barechat/ui/login.dart';
+import 'package:barechat/barechat/ui/local_location.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -201,62 +204,98 @@ void main() {
     });
   });
 
-  group('the agent on its own screen', () {
-    Future<void> openHome(WidgetTester t, AgentStore store) async {
-      t.view.physicalSize = const Size(800, 1600);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      await t.pumpWidget(_app(AgentHomePage(store: store)));
+  group('the note in the agent chat', () {
+    Future<void> openChat(WidgetTester t) async {
+      await t.pumpWidget(_app(AgentChatView(
+        client: AgentClient(
+          fakeCore(MockClient((r) async => http.Response('{}', 200))),
+          provider: AgentProvider.openCodeGo,
+          model: 'm',
+        ),
+        store: _keyed(),
+      )));
       await t.pumpAndSettle();
     }
 
-    testWidgets('says what it cannot do without an account, and offers the agent rows', (t) async {
-      await openHome(t, AgentStore(secure: _MemSecure()));
-      expect(find.byKey(AgentHomeKeys.agentHomeNote), findsOneWidget);
+    testWidgets('signed out: a new chat says what the agent cannot do without an account', (t) async {
+      await openChat(t);
+      expect(find.byKey(AgentChatKeys.agentSignedOutNote), findsOneWidget);
       expect(find.textContaining('not signed in to Matrix'), findsOneWidget);
-      expect(find.byKey(AgentListEntryKeys.agentListEntrySetup), findsOneWidget);
     });
 
-    testWidgets('the note is gone once an account is signed in', (t) async {
+    testWidgets('signed in: no such note', (t) async {
       mock.fakeLogin('anna', 'https://x.org');
-      await openHome(t, AgentStore(secure: _MemSecure()));
-      expect(find.byKey(AgentHomeKeys.agentHomeNote), findsNothing);
-    });
-
-    testWidgets('with a key: a new chat opens, and the settings are one tap away', (t) async {
-      // The list entry looks for the key of the selected provider: Anthropic by default.
-      await openHome(t, AgentStore(secure: _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake'));
-      await t.tap(find.byKey(AgentListEntryKeys.agentListEntry));
-      await t.pumpAndSettle();
-      expect(find.byKey(AgentChatKeys.agentInput), findsOneWidget);
-      await t.pageBack();
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(AgentHomeKeys.agentHomeSettings));
-      await t.pumpAndSettle();
-      expect(find.byType(AgentSettingsPage), findsOneWidget);
+      await openChat(t);
+      expect(find.text('Say hello to your agent.'), findsOneWidget);
+      expect(find.byKey(AgentChatKeys.agentSignedOutNote), findsNothing);
     });
   });
 
   group('the login screen', () {
+    // The sign-in form and the shell it leads to, in a router as in the app;
+    // the shell is a stub here (its own tests are in local_home_test.dart).
+    late GoRouter router;
     Future<void> openLogin(WidgetTester t, {bool addAccount = false}) async {
       t.view.physicalSize = const Size(800, 1600);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      await t.pumpWidget(_app(BCLogin(addAccount: addAccount)));
+      router = GoRouter(
+        initialLocation: '/bc/login',
+        routes: [
+          GoRoute(path: '/bc/login', builder: (context, state) => BCLogin(addAccount: addAccount)),
+          GoRoute(path: localHomeRoute, builder: (context, state) => const Text('the shell')),
+        ],
+      );
+      await t.pumpWidget(MaterialApp.router(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        routerConfig: router,
+      ));
       await t.pumpAndSettle();
     }
 
-    testWidgets('has a way to the agent, and it opens the agent screen', (t) async {
+    String where() => router.routeInformationProvider.value.uri.path;
+
+    tearDown(() async => AppState().setLocalMode(false));
+
+    testWidgets('has a button with a name that goes on without an account: the shell opens and the choice is kept', (t) async {
       await openLogin(t);
-      await t.tap(find.byKey(LoginKeys.openAgent));
+      expect(find.text('Continue without an account'), findsOneWidget);
+      expect(find.text('The AI agent works without signing in. You can add an account later.'), findsOneWidget);
+      expect(AppState().localMode, isFalse);
+      await t.tap(find.byKey(LoginKeys.continueWithoutAccount));
       await t.pumpAndSettle();
-      expect(find.byType(AgentHomePage), findsOneWidget);
-      expect(events.where((e) => e['ev'] == 'opened' && e['area'] == 'AgentHomePage'), hasLength(1));
+      expect(where(), localHomeRoute);
+      expect(find.text('the shell'), findsOneWidget);
+      expect(AppState().localMode, isTrue);
+      expect(
+        (await SharedPreferences.getInstance()).getBool(PrefKeys.localMode),
+        isTrue,
+        reason: 'the next start must open the shell, not the form',
+      );
+      expect(
+        events.where((e) => e['area'] == 'BCLogin' && e['ev'] == 'continue_without_account'),
+        hasLength(1),
+      );
     });
 
-    testWidgets('not when adding an account: the user is signed in and has the chat list', (t) async {
+    testWidgets('not when adding an account: the user is in the app already', (t) async {
       await openLogin(t, addAccount: true);
-      expect(find.byKey(LoginKeys.openAgent), findsNothing);
+      expect(find.byKey(LoginKeys.continueWithoutAccount), findsNothing);
+    });
+
+    testWidgets('adding an account while nobody is signed in: the note is about the conversations with the agent', (t) async {
+      await openLogin(t, addAccount: true);
+      expect(find.byKey(LoginKeys.addAccountNote), findsOneWidget);
+      expect(find.textContaining('chats with the AI agent stay on this device'), findsOneWidget);
+      expect(find.textContaining('current account stays signed in'), findsNothing);
+    });
+
+    testWidgets('adding an account while signed in: the current account stays, as before', (t) async {
+      mock.fakeLogin('anna', 'https://x.org');
+      await openLogin(t, addAccount: true);
+      expect(find.textContaining('current account stays signed in'), findsOneWidget);
+      expect(find.textContaining('chats with the AI agent stay on this device'), findsNothing);
     });
   });
 }

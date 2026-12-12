@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/ui/local_location.dart' show localHomeRoute;
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/ui/add_account.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
@@ -925,7 +926,11 @@ class BCChatListController extends BCChatListState
     }).catchError((_) {});
     if (!(widget.isLoggedIn ?? _backend.isLoggedIn)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go('/bc/login');
+        // Without a session: the shell of the user who chose to go on without
+        // an account, else the sign-in form.
+        if (mounted) {
+          context.go(AppState().localMode ? localHomeRoute : '/bc/login');
+        }
       });
       return;
     }

@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="error" kind="text" semantics-id="login.error"/>
     <widget id="logo" kind="image" semantics-id="login.logo" key="login_logo"/>
     <widget id="add-account-close" kind="button" semantics-id="login.add-account-close" key="login_add_account_close" l10n-key="close"/>
-    <widget id="open-agent" kind="button" semantics-id="login.open-agent" key="login_open_agent" l10n-key="loginOpenAgentTooltip"/>
+    <widget id="continue-without-account" kind="button" semantics-id="login.continue-without-account" key="login_continue_without_account" l10n-key="loginContinueWithoutAccount"/>
     <widget id="add-account-note" kind="text" semantics-id="login.add-account-note" key="login_add_account_note" l10n-key="loginAddAccountStaysNote"/>
     <widget id="sign-in-focus-ring" kind="button" semantics-id="login.sign-in-focus-ring" key="login_sign_in_focus_ring"/>
     <widget id="connection-note" kind="text" semantics-id="login.connection-note" key="login_connection_note"/>
@@ -348,14 +348,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-core-asked-picked-model-once" action="expect-backend-call" value="count:agent-model:claude-haiku-5-5=1" platforms="headless"/>
   </scenario>
 
-  <!-- Headless agent scenario without an account: the login screen has a button to the agent; the
-       agent's own screen says the Matrix chats are not available, its row opens a conversation, and
-       a question is answered by the model (the scripted core). Run by the generic widget test. -->
+  <!-- Headless agent scenario without an account: a fresh start shows the login screen with a
+       button "Continue without an account"; it opens the same shell as the signed-in app (the chat
+       list with the add-account row), the agent's row opens a conversation, and a question is
+       answered by the model (the scripted core). Run by the generic widget test. -->
   <scenario id="agent-without-login">
     <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
-    <step id="open-agent" action="tap" semantics-id="login.open-agent" platforms="headless"/>
-    <step id="expect-signed-out-note" action="expect-present" semantics-id="agent-home.agent-home-note" platforms="headless"/>
+    <step id="continue-without-account" action="tap" semantics-id="login.continue-without-account" platforms="headless"/>
+    <step id="expect-add-account-row" action="expect-present" semantics-id="local-home.local-add-account" platforms="headless"/>
     <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless"/>
+    <step id="expect-signed-out-note" action="expect-present" semantics-id="agent-chat.agent-signed-out-note" platforms="headless"/>
     <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="what is the time" platforms="headless"/>
     <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
     <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
@@ -577,6 +579,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-effort-option-xhigh" kind="list" semantics-id="agent-chat.agent-effort-option-xhigh" key="agent_effort_option_xhigh"/>
     <widget id="agent-effort-option-max" kind="list" semantics-id="agent-chat.agent-effort-option-max" key="agent_effort_option_max"/>
     <widget id="agent-empty-chat" kind="text" semantics-id="agent-chat.agent-empty-chat" key="agent_empty_chat"/>
+    <widget id="agent-back" kind="button" semantics-id="agent-chat.agent-back" key="agent_back" l10n-key="back"/>
+    <widget id="agent-signed-out-note" kind="text" semantics-id="agent-chat.agent-signed-out-note" key="agent_signed_out_note" l10n-key="agentSignedOutNote"/>
     <widget id="agent-reply" kind="text" semantics-id="agent-chat.agent-reply" key="agent_reply"/>
     <widget id="agent-error" kind="text" semantics-id="agent-chat.agent-error" key="agent_error"/>
   </screen>
@@ -595,9 +599,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="mcp-tool" kind="list" semantics-id="agent-mcp.mcp-tool" key="mcp_tool_" param="toolName"/>
   </screen>
 
-  <screen id="agent-home">
-    <widget id="agent-home-settings" kind="button" semantics-id="agent-home.agent-home-settings" key="agent_home_settings" l10n-key="agentSettingsTitle"/>
-    <widget id="agent-home-note" kind="text" semantics-id="agent-home.agent-home-note" key="agent_home_note" l10n-key="agentHomeSignedOutNote"/>
+  <!-- The shell without a Matrix account: the chat list, discover and settings tabs the signed-in
+       app has, holding the conversations with the agent and the ways to add an account. -->
+  <screen id="local-home">
+    <widget id="local-search" kind="text-field" semantics-id="local-home.local-search" key="local_search" l10n-key="chatListSearchChatsSemantics"/>
+    <widget id="local-add-account" kind="list" semantics-id="local-home.local-add-account" key="local_add_account"/>
+    <widget id="local-add-account-action" kind="button" semantics-id="local-home.local-add-account-action" key="local_add_account_action" l10n-key="addAccount"/>
+    <widget id="local-directory-note" kind="text" semantics-id="local-home.local-directory-note" key="local_directory_note" l10n-key="localDirectoryNote"/>
+    <widget id="local-directory-add-account" kind="button" semantics-id="local-home.local-directory-add-account" key="local_directory_add_account" l10n-key="addAccount"/>
+    <widget id="local-settings-add-account" kind="list" semantics-id="local-home.local-settings-add-account" key="local_settings_add_account"/>
+    <widget id="local-settings-agent" kind="list" semantics-id="local-home.local-settings-agent" key="local_settings_agent" l10n-key="agentSettingsTitle"/>
+    <widget id="local-settings-app" kind="list" semantics-id="local-home.local-settings-app" key="local_settings_app" l10n-key="appSettingsTitle"/>
+    <widget id="local-settings-about" kind="list" semantics-id="local-home.local-settings-about" key="local_settings_about" l10n-key="about"/>
   </screen>
 
   <screen id="agent-list-entry">

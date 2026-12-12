@@ -57,6 +57,12 @@ class ShellFrame extends StatefulWidget {
   /// Rail "new chat" button. Null uses the chat list's new-DM flow.
   final VoidCallback? onNewChat;
 
+  /// The route a pane's chat takes when the window narrows and the phone
+  /// layout (no pane) must show it as a page of its own. Defaults to the
+  /// room's route; a shell that holds other chats (the agent's, without an
+  /// account) names its own.
+  final String Function(String roomId)? routeFor;
+
   const ShellFrame({
     super.key,
     required this.chats,
@@ -68,6 +74,7 @@ class ShellFrame extends StatefulWidget {
     this.paneBuilder,
     this.controller,
     this.onNewChat,
+    this.routeFor,
   });
 
   @override
@@ -138,7 +145,7 @@ class _ShellFrameState extends State<ShellFrame> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ctl.roomId.value != id) return;
       ctl.roomId.value = null;
-      context.go(roomLocation(id));
+      context.go((widget.routeFor ?? roomLocation)(id));
     });
   }
 

@@ -8,8 +8,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:barechat/barechat/agent/ui/agent_home_page.dart';
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginIds, LoginKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
@@ -17,6 +18,7 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/history_backup_prompt.dart';
+import 'package:barechat/barechat/ui/local_location.dart' show localHomeRoute;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -749,6 +751,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     // overlay context outlives it and is what the history-backup dialog needs.
     final rootContext = Navigator.of(context, rootNavigator: true).overlay?.context;
     context.go('/bc/rooms');
+    // With an account the app starts on its chat list; the "continue without
+    // one" choice (if it was made) is spent.
+    unawaited(AppState().setLocalMode(false));
     // History backup for a later device: not through _runBestEffort, whose
     // timeout would cut off the wait on the user; it never throws.
     if (rootContext != null) {
@@ -778,6 +783,16 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         await prefs.setString(_lastHsKey, stripTrailingSlashes(hs));
       }),
     );
+  }
+
+  /// "Continue without an account": opens the shell that holds the
+  /// conversations with the agent. The choice is kept, so the next start opens
+  /// the shell and not this screen; signing in later puts the account on top.
+  Future<void> _continueWithoutAccount() async {
+    AgentLog.event('BCLogin', 'continue_without_account');
+    await AppState().setLocalMode(true);
+    if (!mounted) return;
+    context.go(localHomeRoute);
   }
 
   /// REQ-AUTH-033: runs [step] bounded by [_authTailStepBudget]; a timeout
@@ -1600,25 +1615,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 : L10n.of(context).loginAppBarTitle,
           ),
         ),
-        // The AI agent needs no Matrix account (it talks to the provider with
-        // the user's own key), but the chat list that holds its rows needs
-        // one: this is how it is reached before signing in. Not in add-account
-        // mode, where the user is signed in and has the chat list.
-        actions: [
-          if (!widget.addAccount)
-            withSemanticsIdAndTooltip(
-              LoginIds.openAgent,
-              L10n.of(context).loginOpenAgentTooltip,
-              IconButton(
-                key: LoginKeys.openAgent,
-                tooltip: L10n.of(context).loginOpenAgentTooltip,
-                icon: const Icon(Icons.smart_toy_outlined),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AgentHomePage()),
-                ),
-              ),
-            ),
-        ],
       ),
       // REQ-PLAT-030: confirmed live on a real Android 16 (API 36) device
       // that this screen's own bottom-most content (the "What's a
@@ -1687,7 +1683,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   withSemanticsId(
                     LoginIds.addAccountNote,
                     Text(
-                      L10n.of(context).loginAddAccountStaysNote,
+                      // "Your current account stays signed in" is true only
+                      // when there is one; from the shell without an account
+                      // the conversations with the agent are what stays.
+                      BareChatBackend().isLoggedIn
+                          ? L10n.of(context).loginAddAccountStaysNote
+                          : L10n.of(context).loginLocalChatsStayNote,
                       key: LoginKeys.addAccountNote,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
@@ -2283,6 +2284,38 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       ),
                     ],
                   ],
+                ],
+                // The AI agent talks to its provider with the user's own key
+                // and needs no Matrix account: the user may go on without one,
+                // into the app's own shell, and add an account from there. Not
+                // offered when an account is being added (the user is in the
+                // app already, or came from the shell that has no account).
+                if (!widget.addAccount) ...[
+                  const SizedBox(height: 16),
+                  withSemanticsId(
+                    LoginIds.continueWithoutAccount,
+                    OutlinedButton.icon(
+                      key: LoginKeys.continueWithoutAccount,
+                      onPressed: _loading ? null : _continueWithoutAccount,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.smart_toy_outlined, size: 18),
+                      label: Text(
+                        L10n.of(context).loginContinueWithoutAccount,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      L10n.of(context).loginContinueWithoutAccountHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 8),
                 // ux-login: the login screen used to present every

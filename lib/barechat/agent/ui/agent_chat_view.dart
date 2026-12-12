@@ -59,6 +59,15 @@ class AgentChatView extends StatefulWidget {
   /// The conversation to open. Null is a new one: it exists in the chat list
   /// from its first message on, not before.
   final String? conversationId;
+
+  /// Set by a host that shows this chat in a pane or as a page of its own (the
+  /// shell without an account): the back arrow calls it. Null leaves the
+  /// navigator's own back arrow, as for a chat pushed over the list.
+  final VoidCallback? onClose;
+
+  /// Set by the same hosts: opens a new conversation where this one is shown.
+  /// Null replaces this page with a new chat.
+  final VoidCallback? onNewChat;
   static const extraToolsTimeout = Duration(seconds: 5);
   const AgentChatView({
     super.key,
@@ -68,6 +77,8 @@ class AgentChatView extends StatefulWidget {
     this.extraTools,
     this.hubViewEnabled = kHubViewEnabled,
     this.conversationId,
+    this.onClose,
+    this.onNewChat,
   });
 
   @override
@@ -486,6 +497,11 @@ class _AgentChatViewState extends State<AgentChatView> {
 
   /// A new chat in place of this one; this one stays in the chat list.
   void _newChat() {
+    final host = widget.onNewChat;
+    if (host != null) {
+      host();
+      return;
+    }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => AgentChatView(
@@ -519,18 +535,51 @@ class _AgentChatViewState extends State<AgentChatView> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.agentName),
-            withSemanticsId(AgentChatIds.agentModelChip, InkWell(
-              key: AgentChatKeys.agentModelChip,
-              onTap: _pickModel,
-              child: Text(
-                '${_client.provider.title} · ${_client.model.isEmpty ? l10n.agentModelNotSet : _client.model}',
-                style: theme.textTheme.bodySmall,
+        leading: widget.onClose == null
+            ? null
+            : withSemanticsIdAndTooltip(
+                AgentChatIds.agentBack,
+                l10n.back,
+                IconButton(
+                  key: AgentChatKeys.agentBack,
+                  tooltip: l10n.back,
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: widget.onClose,
+                ),
               ),
-            )),
+        // The header of a room: the avatar, the name, and under it the line
+        // that says more (here the model, which a tap changes).
+        title: Row(
+          children: [
+            const CircleAvatar(
+              radius: 18,
+              child: Icon(Icons.smart_toy_outlined, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.agentName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  withSemanticsId(AgentChatIds.agentModelChip, InkWell(
+                    key: AgentChatKeys.agentModelChip,
+                    onTap: _pickModel,
+                    child: Text(
+                      '${_client.provider.title} · ${_client.model.isEmpty ? l10n.agentModelNotSet : _client.model}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  )),
+                ],
+              ),
+            ),
           ],
         ),
         actions: [
@@ -571,7 +620,33 @@ class _AgentChatViewState extends State<AgentChatView> {
         children: [
           Expanded(
             child: _messages.isEmpty
-                ? Center(child: withSemanticsId(AgentChatIds.agentEmptyChat, Text(l10n.agentEmptyChat)))
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          withSemanticsId(AgentChatIds.agentEmptyChat, Text(l10n.agentEmptyChat)),
+                          // Without an account the chats of Matrix are out of the
+                          // agent's reach; said once, where a new chat begins.
+                          if (!BareChatBackend().isLoggedIn) ...[
+                            const SizedBox(height: 12),
+                            withSemanticsId(
+                              AgentChatIds.agentSignedOutNote,
+                              Text(
+                                l10n.agentSignedOutNote,
+                                key: AgentChatKeys.agentSignedOutNote,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
                 : ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.all(12),

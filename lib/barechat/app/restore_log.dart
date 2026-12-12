@@ -91,6 +91,11 @@ String restoreKeptOfflineLine(String syncError) =>
 const String restoreSignInShownLine =
     'restore: sign-in form shown, the core holds no restored session';
 
+/// Start-up routed to the chat shell without an account: the core holds no
+/// session and the user had chosen to continue without one.
+const String restoreLocalModeShownLine =
+    'restore: chat shell without an account shown, the user chose to continue without one';
+
 /// The core's own restore failure line, mirrored: the core logs to stderr and
 /// an in-memory ring only, which a Windows GUI process never shows.
 String? restoreCoreLine(String ringText) {

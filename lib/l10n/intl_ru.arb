@@ -3095,8 +3095,7 @@
     "agentMcpDeny": "Отклонить",
     "agentMcpDeclined": "Отклонено. Ничего не отправлено.",
     "agentName": "ИИ-агент",
-    "loginOpenAgentTooltip": "ИИ-агент: вход не нужен",
-    "agentHomeSignedOutNote": "Вы не вошли в Matrix. Агент работает, но не видит ваши чаты и не пишет в них, пока вы не войдёте.",
+    "agentSignedOutNote": "Вы не вошли в Matrix. Агент работает, но не видит ваши чаты и не пишет в них, пока вы не войдёте.",
     "agentListEntryPrompt": "Добавьте API-ключ, чтобы поговорить с агентом",
     "agentMessageHint": "Сообщение агенту",
     "agentEmptyChat": "Поздоровайтесь с агентом.",
@@ -3398,5 +3397,10 @@
   "@agentAccessRevoke": {"placeholders": {"room": {"type": "String"}}},
   "agentRenameChat": "Переименовать",
   "agentRenameChatTitle": "Переименовать чат",
-  "agentRenameChatHint": "Название (пусто: первое сообщение)"
+  "agentRenameChatHint": "Название (пусто: первое сообщение)",
+  "loginContinueWithoutAccount": "Продолжить без аккаунта",
+  "loginContinueWithoutAccountHint": "ИИ-агент работает без входа. Аккаунт можно добавить позже.",
+  "loginLocalChatsStayNote": "Ваши чаты с ИИ-агентом остаются на этом устройстве и будут на месте после входа.",
+  "localHomeAddAccountHint": "Чаты с людьми, группами и комнатами Matrix",
+  "localDirectoryNote": "Публичные комнаты ищутся через учётную запись Matrix. Добавьте её, чтобы их смотреть."
 }

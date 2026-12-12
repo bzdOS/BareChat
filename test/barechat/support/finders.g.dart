@@ -28,8 +28,10 @@ abstract final class LoginFinders {
       find.bySemanticsIdentifier(LoginIds.addAccountClose);
   static Finder get addAccountCloseByKey =>
       find.byKey(LoginKeys.addAccountClose);
-  static Finder get openAgent => find.bySemanticsIdentifier(LoginIds.openAgent);
-  static Finder get openAgentByKey => find.byKey(LoginKeys.openAgent);
+  static Finder get continueWithoutAccount =>
+      find.bySemanticsIdentifier(LoginIds.continueWithoutAccount);
+  static Finder get continueWithoutAccountByKey =>
+      find.byKey(LoginKeys.continueWithoutAccount);
   static Finder get addAccountNote =>
       find.bySemanticsIdentifier(LoginIds.addAccountNote);
   static Finder get addAccountNoteByKey => find.byKey(LoginKeys.addAccountNote);
@@ -578,6 +580,13 @@ abstract final class AgentChatFinders {
       find.bySemanticsIdentifier(AgentChatIds.agentEmptyChat);
   static Finder get agentEmptyChatByKey =>
       find.byKey(AgentChatKeys.agentEmptyChat);
+  static Finder get agentBack =>
+      find.bySemanticsIdentifier(AgentChatIds.agentBack);
+  static Finder get agentBackByKey => find.byKey(AgentChatKeys.agentBack);
+  static Finder get agentSignedOutNote =>
+      find.bySemanticsIdentifier(AgentChatIds.agentSignedOutNote);
+  static Finder get agentSignedOutNoteByKey =>
+      find.byKey(AgentChatKeys.agentSignedOutNote);
   static Finder get agentReply =>
       find.bySemanticsIdentifier(AgentChatIds.agentReply);
   static Finder get agentReplyByKey => find.byKey(AgentChatKeys.agentReply);
@@ -623,15 +632,42 @@ abstract final class AgentMcpFinders {
       find.byKey(AgentMcpKeys.mcpTool(toolName));
 }
 
-abstract final class AgentHomeFinders {
-  static Finder get agentHomeSettings =>
-      find.bySemanticsIdentifier(AgentHomeIds.agentHomeSettings);
-  static Finder get agentHomeSettingsByKey =>
-      find.byKey(AgentHomeKeys.agentHomeSettings);
-  static Finder get agentHomeNote =>
-      find.bySemanticsIdentifier(AgentHomeIds.agentHomeNote);
-  static Finder get agentHomeNoteByKey =>
-      find.byKey(AgentHomeKeys.agentHomeNote);
+abstract final class LocalHomeFinders {
+  static Finder get localSearch =>
+      find.bySemanticsIdentifier(LocalHomeIds.localSearch);
+  static Finder get localSearchByKey => find.byKey(LocalHomeKeys.localSearch);
+  static Finder get localAddAccount =>
+      find.bySemanticsIdentifier(LocalHomeIds.localAddAccount);
+  static Finder get localAddAccountByKey =>
+      find.byKey(LocalHomeKeys.localAddAccount);
+  static Finder get localAddAccountAction =>
+      find.bySemanticsIdentifier(LocalHomeIds.localAddAccountAction);
+  static Finder get localAddAccountActionByKey =>
+      find.byKey(LocalHomeKeys.localAddAccountAction);
+  static Finder get localDirectoryNote =>
+      find.bySemanticsIdentifier(LocalHomeIds.localDirectoryNote);
+  static Finder get localDirectoryNoteByKey =>
+      find.byKey(LocalHomeKeys.localDirectoryNote);
+  static Finder get localDirectoryAddAccount =>
+      find.bySemanticsIdentifier(LocalHomeIds.localDirectoryAddAccount);
+  static Finder get localDirectoryAddAccountByKey =>
+      find.byKey(LocalHomeKeys.localDirectoryAddAccount);
+  static Finder get localSettingsAddAccount =>
+      find.bySemanticsIdentifier(LocalHomeIds.localSettingsAddAccount);
+  static Finder get localSettingsAddAccountByKey =>
+      find.byKey(LocalHomeKeys.localSettingsAddAccount);
+  static Finder get localSettingsAgent =>
+      find.bySemanticsIdentifier(LocalHomeIds.localSettingsAgent);
+  static Finder get localSettingsAgentByKey =>
+      find.byKey(LocalHomeKeys.localSettingsAgent);
+  static Finder get localSettingsApp =>
+      find.bySemanticsIdentifier(LocalHomeIds.localSettingsApp);
+  static Finder get localSettingsAppByKey =>
+      find.byKey(LocalHomeKeys.localSettingsApp);
+  static Finder get localSettingsAbout =>
+      find.bySemanticsIdentifier(LocalHomeIds.localSettingsAbout);
+  static Finder get localSettingsAboutByKey =>
+      find.byKey(LocalHomeKeys.localSettingsAbout);
 }
 
 abstract final class AgentListEntryFinders {
@@ -826,7 +862,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   LoginIds.signIn: LoginKeys.signIn,
   LoginIds.logo: LoginKeys.logo,
   LoginIds.addAccountClose: LoginKeys.addAccountClose,
-  LoginIds.openAgent: LoginKeys.openAgent,
+  LoginIds.continueWithoutAccount: LoginKeys.continueWithoutAccount,
   LoginIds.addAccountNote: LoginKeys.addAccountNote,
   LoginIds.signInFocusRing: LoginKeys.signInFocusRing,
   LoginIds.connectionNote: LoginKeys.connectionNote,
@@ -927,6 +963,8 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentEffortOptionXhigh: AgentChatKeys.agentEffortOptionXhigh,
   AgentChatIds.agentEffortOptionMax: AgentChatKeys.agentEffortOptionMax,
   AgentChatIds.agentEmptyChat: AgentChatKeys.agentEmptyChat,
+  AgentChatIds.agentBack: AgentChatKeys.agentBack,
+  AgentChatIds.agentSignedOutNote: AgentChatKeys.agentSignedOutNote,
   AgentChatIds.agentReply: AgentChatKeys.agentReply,
   AgentChatIds.agentError: AgentChatKeys.agentError,
   AgentMcpIds.mcpCommand: AgentMcpKeys.mcpCommand,
@@ -939,8 +977,15 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentMcpIds.mcpConfirmNo: AgentMcpKeys.mcpConfirmNo,
   AgentMcpIds.mcpArgsInput: AgentMcpKeys.mcpArgsInput,
   AgentMcpIds.mcpArgsOk: AgentMcpKeys.mcpArgsOk,
-  AgentHomeIds.agentHomeSettings: AgentHomeKeys.agentHomeSettings,
-  AgentHomeIds.agentHomeNote: AgentHomeKeys.agentHomeNote,
+  LocalHomeIds.localSearch: LocalHomeKeys.localSearch,
+  LocalHomeIds.localAddAccount: LocalHomeKeys.localAddAccount,
+  LocalHomeIds.localAddAccountAction: LocalHomeKeys.localAddAccountAction,
+  LocalHomeIds.localDirectoryNote: LocalHomeKeys.localDirectoryNote,
+  LocalHomeIds.localDirectoryAddAccount: LocalHomeKeys.localDirectoryAddAccount,
+  LocalHomeIds.localSettingsAddAccount: LocalHomeKeys.localSettingsAddAccount,
+  LocalHomeIds.localSettingsAgent: LocalHomeKeys.localSettingsAgent,
+  LocalHomeIds.localSettingsApp: LocalHomeKeys.localSettingsApp,
+  LocalHomeIds.localSettingsAbout: LocalHomeKeys.localSettingsAbout,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
   AgentListEntryIds.agentListNewChat: AgentListEntryKeys.agentListNewChat,

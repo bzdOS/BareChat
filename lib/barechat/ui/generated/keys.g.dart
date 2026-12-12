@@ -16,7 +16,7 @@ abstract final class LoginIds {
   static const error = 'login.error';
   static const logo = 'login.logo';
   static const addAccountClose = 'login.add-account-close';
-  static const openAgent = 'login.open-agent';
+  static const continueWithoutAccount = 'login.continue-without-account';
   static const addAccountNote = 'login.add-account-note';
   static const signInFocusRing = 'login.sign-in-focus-ring';
   static const connectionNote = 'login.connection-note';
@@ -31,7 +31,8 @@ abstract final class LoginKeys {
   static const signIn = ValueKey<String>('login_sign_in_button');
   static const logo = ValueKey<String>('login_logo');
   static const addAccountClose = ValueKey<String>('login_add_account_close');
-  static const openAgent = ValueKey<String>('login_open_agent');
+  static const continueWithoutAccount =
+      ValueKey<String>('login_continue_without_account');
   static const addAccountNote = ValueKey<String>('login_add_account_note');
   static const signInFocusRing = ValueKey<String>('login_sign_in_focus_ring');
   static const connectionNote = ValueKey<String>('login_connection_note');
@@ -385,6 +386,8 @@ abstract final class AgentChatIds {
   static const agentEffortOptionXhigh = 'agent-chat.agent-effort-option-xhigh';
   static const agentEffortOptionMax = 'agent-chat.agent-effort-option-max';
   static const agentEmptyChat = 'agent-chat.agent-empty-chat';
+  static const agentBack = 'agent-chat.agent-back';
+  static const agentSignedOutNote = 'agent-chat.agent-signed-out-note';
   static const agentReply = 'agent-chat.agent-reply';
   static const agentError = 'agent-chat.agent-error';
 }
@@ -425,6 +428,8 @@ abstract final class AgentChatKeys {
   static const agentEffortOptionMax =
       ValueKey<String>('agent_effort_option_max');
   static const agentEmptyChat = ValueKey<String>('agent_empty_chat');
+  static const agentBack = ValueKey<String>('agent_back');
+  static const agentSignedOutNote = ValueKey<String>('agent_signed_out_note');
   static const agentReply = ValueKey<String>('agent_reply');
   static const agentError = ValueKey<String>('agent_error');
 }
@@ -458,14 +463,33 @@ abstract final class AgentMcpKeys {
       ValueKey<String>('mcp_tool_$toolName');
 }
 
-abstract final class AgentHomeIds {
-  static const agentHomeSettings = 'agent-home.agent-home-settings';
-  static const agentHomeNote = 'agent-home.agent-home-note';
+abstract final class LocalHomeIds {
+  static const localSearch = 'local-home.local-search';
+  static const localAddAccount = 'local-home.local-add-account';
+  static const localAddAccountAction = 'local-home.local-add-account-action';
+  static const localDirectoryNote = 'local-home.local-directory-note';
+  static const localDirectoryAddAccount =
+      'local-home.local-directory-add-account';
+  static const localSettingsAddAccount =
+      'local-home.local-settings-add-account';
+  static const localSettingsAgent = 'local-home.local-settings-agent';
+  static const localSettingsApp = 'local-home.local-settings-app';
+  static const localSettingsAbout = 'local-home.local-settings-about';
 }
 
-abstract final class AgentHomeKeys {
-  static const agentHomeSettings = ValueKey<String>('agent_home_settings');
-  static const agentHomeNote = ValueKey<String>('agent_home_note');
+abstract final class LocalHomeKeys {
+  static const localSearch = ValueKey<String>('local_search');
+  static const localAddAccount = ValueKey<String>('local_add_account');
+  static const localAddAccountAction =
+      ValueKey<String>('local_add_account_action');
+  static const localDirectoryNote = ValueKey<String>('local_directory_note');
+  static const localDirectoryAddAccount =
+      ValueKey<String>('local_directory_add_account');
+  static const localSettingsAddAccount =
+      ValueKey<String>('local_settings_add_account');
+  static const localSettingsAgent = ValueKey<String>('local_settings_agent');
+  static const localSettingsApp = ValueKey<String>('local_settings_app');
+  static const localSettingsAbout = ValueKey<String>('local_settings_about');
 }
 
 abstract final class AgentListEntryIds {

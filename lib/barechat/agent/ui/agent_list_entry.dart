@@ -5,6 +5,7 @@
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/ui/agent_chat_row.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -15,14 +16,31 @@ import 'package:barechat/barechat/ui/utils.dart' show withSemanticsId;
 
 enum _RowAction { rename, delete }
 
-/// Chat-list rows of the agent. Always visible: with a key there is one row per
-/// conversation (a long press renames or deletes one) and a row that starts a
-/// new one; before the first message a single row opens a new chat. Without a
-/// key the row invites the user to add one and opens the key page. Rebuilds
-/// when the key or the conversations change.
+/// Chat-list rows of the agent, drawn as the rows of rooms are ([AgentChatRow]).
+/// Always visible: with a key there is one row per conversation (a long press
+/// renames or deletes one) and a row that starts a new one; before the first
+/// message a single row opens a new chat. Without a key the row invites the
+/// user to add one and opens the key page. Rebuilds when the key or the
+/// conversations change.
+///
+/// A tap opens the conversation with [onOpen] when the host gives one (the
+/// shell without an account opens it in its pane or as its own page);
+/// otherwise the chat is pushed over the list. [onOpen] gets null for a new
+/// conversation. [query] narrows the rows to the conversations whose title or
+/// last message contains it; [selectedId] is the conversation open beside the
+/// list.
 class AgentListEntry extends StatefulWidget {
   final AgentStore? store;
-  const AgentListEntry({super.key, this.store});
+  final void Function(String? conversationId)? onOpen;
+  final String query;
+  final String? selectedId;
+  const AgentListEntry({
+    super.key,
+    this.store,
+    this.onOpen,
+    this.query = '',
+    this.selectedId,
+  });
 
   @override
   State<AgentListEntry> createState() => _AgentListEntryState();
@@ -54,7 +72,8 @@ class _AgentListEntryState extends State<AgentListEntry> {
     for (var i = 0; i < a.length; i++) {
       if (a[i].id != b[i].id ||
           a[i].title != b[i].title ||
-          a[i].preview != b[i].preview) {
+          a[i].preview != b[i].preview ||
+          a[i].updatedAt != b[i].updatedAt) {
         return false;
       }
     }
@@ -96,6 +115,11 @@ class _AgentListEntryState extends State<AgentListEntry> {
       title.isEmpty ? agentName : '$agentName: $title';
 
   void _open(String? conversationId) {
+    final onOpen = widget.onOpen;
+    if (onOpen != null) {
+      onOpen(conversationId);
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
@@ -175,61 +199,61 @@ class _AgentListEntryState extends State<AgentListEntry> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     if (!_loaded) return const SizedBox.shrink();
+    final query = widget.query.trim().toLowerCase();
     if (!_has) {
-      return ListTile(
+      // Searching narrows conversations; this row is not one.
+      if (query.isNotEmpty) return const SizedBox.shrink();
+      return AgentChatRow(
         key: AgentListEntryKeys.agentListEntrySetup,
-        leading: const CircleAvatar(child: Icon(Icons.smart_toy_outlined)),
-        title: Text(l10n.agentName),
-        subtitle: Text(l10n.agentListEntryPrompt),
+        title: l10n.agentName,
+        preview: l10n.agentListEntryPrompt,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => AgentSettingsPage(store: _store)),
         ),
       );
     }
     if (_chats.isEmpty) {
+      if (query.isNotEmpty) return const SizedBox.shrink();
       return withSemanticsId(
         AgentListEntryIds.agentListEntry,
-        ListTile(
+        AgentChatRow(
           key: AgentListEntryKeys.agentListEntry,
-          leading: const CircleAvatar(child: Icon(Icons.smart_toy_outlined)),
-          title: Text(l10n.agentName),
+          title: l10n.agentName,
           onTap: () => _open(null),
         ),
       );
     }
+    final shown = [
+      for (final c in _chats)
+        if (query.isEmpty ||
+            rowTitle(l10n.agentName, c.title).toLowerCase().contains(query) ||
+            c.preview.toLowerCase().contains(query))
+          c,
+    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final c in _chats)
+        for (final c in shown)
           withSemanticsId(
             AgentListEntryIds.agentListChat,
-            ListTile(
+            AgentChatRow(
               key: AgentListEntryKeys.agentListChat(c.id),
-              leading: const CircleAvatar(
-                child: Icon(Icons.smart_toy_outlined),
-              ),
-              title: Text(
-                rowTitle(l10n.agentName, c.title),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: c.preview.isEmpty
-                  ? null
-                  : Text(
-                      c.preview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              title: rowTitle(l10n.agentName, c.title),
+              preview: c.preview,
+              updatedAt: c.updatedAt,
+              selected: c.id == widget.selectedId,
               onTap: () => _open(c.id),
               onLongPress: () => _menu(c),
             ),
           ),
-        ListTile(
-          key: AgentListEntryKeys.agentListNewChat,
-          leading: const CircleAvatar(child: Icon(Icons.add_comment_outlined)),
-          title: Text(l10n.agentNewChat),
-          onTap: () => _open(null),
-        ),
+        if (query.isEmpty)
+          AgentChatRow(
+            key: AgentListEntryKeys.agentListNewChat,
+            title: l10n.agentNewChat,
+            icon: Icons.add_comment_outlined,
+            accent: true,
+            onTap: () => _open(null),
+          ),
       ],
     );
   }
