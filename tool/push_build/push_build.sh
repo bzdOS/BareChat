@@ -182,6 +182,13 @@ BASE="$STATE/build-base"                       # frozen copy of the warm tree: l
 BASE_FORMAT=3   # 3: also no .dart_tool/hooks_runner/ (2: build/ holds only build/rust_builder/; a base of format 1 carries gradle/cmake outputs)
 POLL_SEC="${PB_POLL_SEC:-15}"; case "$POLL_SEC" in ''|*[!0-9]*|0) POLL_SEC=15 ;; esac
 RETRY_SEC="${PB_RETRY_SEC:-60}"; case "$RETRY_SEC" in ''|*[!0-9]*) RETRY_SEC=60 ;; esac
+# WATCH: PB_WATCH_REF not set => refs/heads/master and master/verdict3 (byte-for-byte old behavior)
+WATCH_REF="${PB_WATCH_REF:-refs/heads/master}"
+case "$WATCH_REF" in
+  ''|refs/heads/master) WATCH_REF='refs/heads/master'; WATCH_BASE='master' ;;
+  refs/heads/integration/trunk) WATCH_BASE='trunk' ;;
+  *) WATCH_BASE="$(printf '%s' "$WATCH_REF" | sed 's#^refs/heads/##; s#[^A-Za-z0-9._-]#_#g')" ;;
+esac
 declare -A LANE_PID=() SLOTUSED=() SLOTDEAD=() SLOTWARN=()
 LANE_WAITED=0; FREE_SLOT=""
 SELF="$(readlink -f "$0")"
@@ -241,7 +248,7 @@ already_done() {
 superseded() { # sha
   [ "${PB_SUPERSEDE:-1}" != 0 ] || return 1
   local sha="$1" tip n max="${PB_SUPERSEDE_MAX:-3}"
-  tip="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || return 1
+  tip="$(git -C "$CANON" rev-parse -q --verify "$WATCH_REF" 2>/dev/null)" || return 1
   [ -n "$tip" ] && [ -n "$sha" ] && [ "$tip" != "$sha" ] || return 1
   git -C "$CANON" merge-base --is-ancestor "$sha" "$tip" 2>/dev/null || return 1
   n="$(cat "$STATE/superseded-streak" 2>/dev/null)"; case "$n" in ''|*[!0-9]*) n=0 ;; esac
@@ -376,7 +383,7 @@ prune_state() {
   # slot trees; they are not named run-*.
   local keep="${PB_RUN_KEEP:-6}" kept=0 pub rd rn
   case "$keep" in ''|*[!0-9]*) keep=6 ;; esac
-  pub="$(cat "$STATE/master/SHA" 2>/dev/null)"
+  pub="$(cat "$STATE/$WATCH_BASE/SHA" 2>/dev/null)"
   for rd in $(ls -dt "$STATE"/run-* 2>/dev/null); do
     [ -d "$rd" ] && [ ! -L "$rd" ] || continue
     rn="${rd##*/}"; case "$rn" in run-????????????) ;; *) continue ;; esac
@@ -506,7 +513,7 @@ scn_pin_lift() { # plat sha — the platform's first OK lifts its pins; saved ru
 }
 scn_pin_step() { # dir br sha av — pin the FAIL evidence of a platform row, lift the pins at its first OK
   local dir="$1" br="$2" sha="$3" av="$4" w
-  [ "$br" = master ] || return 0
+  [ "$br" = "$WATCH_BASE" ] || return 0
   scn_pin_gc
   w="$(cat "$dir/windows.line" 2>/dev/null)"
   case "$w" in
@@ -594,7 +601,7 @@ branch_rule() { # branch sha ; prints the reason; rc 0 = the branch may be delet
 }
 
 branch_snapshot() { # one snapshot of master, the task/* refs and the checked-out branches for a whole decision
-  BR_MASTER="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || return 1
+  BR_MASTER="$(git -C "$CANON" rev-parse -q --verify "$WATCH_REF" 2>/dev/null)" || return 1
   BR_SNAP="$(git -C "$CANON" for-each-ref --format='%(objectname) %(refname)' 'refs/heads/task/*')"
   BR_CHECKED="$(git -C "$CANON" worktree list --porcelain 2>/dev/null | awk '$1=="branch" {print $2}')"
 }
@@ -1268,8 +1275,8 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
 # when that is this sha (or has no SHA file: written by an older script). Prints nothing when none has them.
 reuse_dir() {
   local d
-  for d in "$STATE/run-${1:0:12}" "$STATE/master"; do
-    [ "$d" != "$STATE/master" ] || { [ -z "$(cat "$d/SHA" 2>/dev/null)" ] || [ "$(cat "$d/SHA")" = "$1" ] || continue; }
+  for d in "$STATE/run-${1:0:12}" "$STATE/$WATCH_BASE"; do
+    [ "$d" != "$STATE/$WATCH_BASE" ] || { [ -z "$(cat "$d/SHA" 2>/dev/null)" ] || [ "$(cat "$d/SHA")" = "$1" ] || continue; }
     if [ -f "$d/app-x86_64-release.apk" ] && [ -f "$d/app-arm64-v8a-release.apk" ]; then printf '%s' "$d"; return 0; fi
   done
   return 1
@@ -1787,13 +1794,13 @@ verdict3() { # sha dir task android_verdict rc failed_step
   VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3")"
 }
 
-# Publish a finished run as the "last verdict" ($STATE/master): a hard-link copy of the run directory with
-# its own paths rewritten to the master path, swapped in under publish.lock, and only when no newer sha
-# is published already (the published sha is in master/SHA). rc 0 = published, 1 = not (an older run that
+# Publish a finished run as the "last verdict" ($STATE/$WATCH_BASE): a hard-link copy of the run directory with
+# its own paths rewritten to the published path, swapped in under publish.lock, and only when no newer sha
+# is published already (the published sha is in $WATCH_BASE/SHA). rc 0 = published, 1 = not (an older run that
 # finished after a newer one). A run that is not published keeps its evidence in its own run-<sha12>/.
 publish_run() { # sha rundir
-  local sha="$1" w="$2" m="$STATE/master" tmp old rc
-  tmp="$STATE/.publish.$$.${sha:0:12}"; old="$STATE/.master-old.$$"
+  local sha="$1" w="$2" m="$STATE/$WATCH_BASE" tmp old rc
+  tmp="$STATE/.publish.$$.${sha:0:12}"; old="$STATE/.${WATCH_BASE}-old.$$"
   printf '%s\n' "$sha" > "$w/SHA"
   rm -rf "$tmp"; cp -al "$w" "$tmp" 2>/dev/null || { rm -rf "$tmp"; cp -a "$w" "$tmp"; } || return 1
   # every text file of the run that names its own directory now names the published one (sed -i writes a
@@ -1965,18 +1972,19 @@ publish_step() { # DRY(0|1)
   local m dest apk tmp apk64 extra=""
   PUB_DRY="$1"
   [ -n "${PB_PUBLISH_ROOT:-}" ] || { pub_say "off"; return 0; }
+  [ "$WATCH_BASE" = master ] || { pub_say "off (publish follows master only; watch base is $WATCH_BASE)"; return 0; }
   [ -d "$PB_PUBLISH_ROOT" ] || { pub_say "root $PB_PUBLISH_ROOT is not a directory, nothing published"; return 0; }
-  m="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || { pub_say "cannot read master of the canon, nothing published"; return 0; }
+  m="$(git -C "$CANON" rev-parse -q --verify "$WATCH_REF" 2>/dev/null)" || { pub_say "cannot read $WATCH_BASE of the canon, nothing published"; return 0; }
   dest="$PB_PUBLISH_ROOT/android-${m:0:8}-release"
   [ ! -e "$dest" ] || { pub_say "android-${m:0:8}-release is already there, nothing to do"; return 0; }
   { [ -f "$JOURNAL" ] && awk -F'\t' -v s="$m" '$2==s && $4=="OK" {f=1} END {exit f?0:1}' "$JOURNAL"; } \
-    || { pub_say "no OK for master ${m:0:12} in the journal, nothing published"; return 0; }
+    || { pub_say "no OK for $WATCH_BASE ${m:0:12} in the journal, nothing published"; return 0; }
   if ! apk="$(pub_find_apk "$m")"; then
-    if already_done "$m" master; then pub_say "master ${m:0:12} has a run of its own without an APK, not queued again"; return 0; fi
-    if [ "$PUB_DRY" = 1 ]; then pub_say "would queue ${m:0:12} for a build as branch master, then put it out as android-${m:0:8}-release"; return 0; fi
-    pub_say "no APK of ${m:0:12} left, building it as branch master"
-    run_foreground "$m" master tag   # a published build is always a tag (release profile) build; runs in a slot of its own shell
-    apk="$(pub_find_apk "$m")" || { pub_say "master ${m:0:12} has no APK after its build, nothing published"; return 0; }
+    if already_done "$m" "$WATCH_BASE"; then pub_say "$WATCH_BASE ${m:0:12} has a run of its own without an APK, not queued again"; return 0; fi
+    if [ "$PUB_DRY" = 1 ]; then pub_say "would queue ${m:0:12} for a build as branch $WATCH_BASE, then put it out as android-${m:0:8}-release"; return 0; fi
+    pub_say "no APK of ${m:0:12} left, building it as branch $WATCH_BASE"
+    run_foreground "$m" "$WATCH_BASE" tag   # a published build is always a tag (release profile) build; runs in a slot of its own shell
+    apk="$(pub_find_apk "$m")" || { pub_say "$WATCH_BASE ${m:0:12} has no APK after its build, nothing published"; return 0; }
   fi
   if [ "$PUB_DRY" = 1 ]; then pub_say "would put out android-${m:0:8}-release from $apk"; return 0; fi
   tmp="$(mktemp -d "$PB_PUBLISH_ROOT/.publish.XXXXXX")" || { pub_say "cannot make a temporary directory in the root"; return 0; }
@@ -2076,9 +2084,9 @@ dispatch() {
     if [ "$reaped" = 1 ] || [ $((SECONDS - last)) -ge "$POLL_SEC" ]; then
       last=$SECONDS
       # not ls-remote: upload-pack refuses a linked worktree whose admin directory has another owner
-      tip="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || tip=""
+      tip="$(git -C "$CANON" rev-parse -q --verify "$WATCH_REF" 2>/dev/null)" || tip=""
       cand=""
-      # code behind master: no new run, drain the running ones, exit; the timer restarts on the new code
+      # code behind master: no new run, drain the running ones, exit; the timer restarts on the new code (master only)
       # not at the first poll: a tree that differs from master at start is today's behaviour (builds), only drift
       # while the dispatcher lives means it is stale
       if [ -n "$mycode" ] && [ -n "$polled" ]; then
@@ -2088,19 +2096,23 @@ dispatch() {
           # the runs in flight. Returns only when it did not work: then drain as before. With no tip waiting
           # nothing is stalled: no exec, today's behaviour (the timer starts the new code once the runs are over).
           # (waiting = it would start now: a deferred tip is retried only after RETRY_SEC while other runs go)
-          if [ -n "$tip" ] && ! already_done "$tip" master && [ ! -e "$STATE/running/$tip" ] && [ "$hotried" != "$newcode" ] \
+          if [ "$WATCH_BASE" = master ] && [ -n "$tip" ] && ! already_done "$tip" "$WATCH_BASE" && [ ! -e "$STATE/running/$tip" ] && [ "$hotried" != "$newcode" ] \
              && { [ -z "${DEFERAT[$tip]:-}" ] || { [ $((${#CHSHA[@]} + ${#ADOPT[@]})) -gt 0 ] && [ $((SECONDS - ${DEFERAT[$tip]})) -ge "$RETRY_SEC" ]; }; }; then
             hotried="$newcode"; handover_exec "$mycode" "$newcode"
           fi
           if [ -z "$behind" ]; then
             behind=1
-            say "dispatcher code is behind master (${mycode:0:12} -> ${newcode:0:12}): draining, the timer restarts it on the new code"
+            if [ "$WATCH_BASE" = master ]; then
+              say "dispatcher code is behind master (${mycode:0:12} -> ${newcode:0:12}): draining, the timer restarts it on the new code"
+            else
+              say "dispatcher code differs from master (${mycode:0:12} -> ${newcode:0:12}) but watch base is $WATCH_BASE: no handover"
+            fi
           fi
           tip=""
         else behind=""; fi
       fi
       polled=1
-      if [ -n "$tip" ] && ! already_done "$tip" master && [ ! -e "$STATE/running/$tip" ]; then
+      if [ -n "$tip" ] && ! already_done "$tip" "$WATCH_BASE" && [ ! -e "$STATE/running/$tip" ]; then
         d="${DEFERAT[$tip]:-}"
         # a deferred tip is retried while other runs are going; with none the dispatcher ends and the timer retries
         if [ -z "$d" ] || { [ $((${#CHSHA[@]} + ${#ADOPT[@]})) -gt 0 ] && [ $((SECONDS - d)) -ge "$RETRY_SEC" ]; }; then cand="$tip"; fi
@@ -2108,7 +2120,7 @@ dispatch() {
       # a tip that is not done only because its earlier runs were red with the stand down: start it
       # once the stand has answered 200 for PB_STAND_UP_SEC (at most one probe per PB_STAND_WATCH_SEC);
       # a new commit is not gated
-      if [ -n "$cand" ] && [ "$(stand_down_rows "$cand" master)" -gt 0 ]; then
+      if [ -n "$cand" ] && [ "$(stand_down_rows "$cand" "$WATCH_BASE")" -gt 0 ]; then
         if [ $((SECONDS - sgate_last)) -ge "${PB_STAND_WATCH_SEC:-30}" ]; then
           sgate_last=$SECONDS
           sgate_ok=""; sgate_why="stand down"
@@ -2153,7 +2165,7 @@ tick() {
     flock -n 9 || exit 0
   fi
   local sha n0 nok
-  sha="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || sha=""
+  sha="$(git -C "$CANON" rev-parse -q --verify "$WATCH_REF" 2>/dev/null)" || sha=""
   # First tick ever: the tip that exists now is baseline, nothing is built.
   if [ ! -f "$JOURNAL" ]; then
     [ -z "$sha" ] || record "$sha" master BASELINE 0 - "first tick"
