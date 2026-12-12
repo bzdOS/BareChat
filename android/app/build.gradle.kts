@@ -185,11 +185,11 @@ android {
                 // extinct, only stale emulator images use it, and this project's
                 // own native core (native/barechat_core, built via cargokit) is
                 // only ever built for the ABIs passed to `flutter build
-                // ... --target-platform` in .github/workflows/main_deploy.yaml
-                // and release.yaml — those must list exactly these three, or the
+                // ... --target-platform` in scripts/build-android-release.sh —
+                // that list must hold exactly these three, or the
                 // AAB/APK ends up with an ABI split whose libbarechat_core.so is
-                // simply missing and crashes at load on that device. See
-                // ROADMAP.md / commit history for the 2026-08-28 measurement
+                // simply missing and crashes at load on that device. See the
+                // commit history for the 2026-08-28 measurement
                 // that found the release build shipping fewer ABIs of
                 // libbarechat_core.so than the debug build for exactly this
                 // reason (the flag and this list had drifted apart).

@@ -402,44 +402,8 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
-# Binary archives vendored for the offline Flatpak build. Each keeps the
+# Binary archive vendored for the offline Flatpak build; it keeps the
 # upstream licence found inside the archive (see flatpak/im.barechat.BareChat.yml).
-# Rust toolchain components: LICENSE-APACHE and LICENSE-MIT in the archive
-# (the toolchain also bundles third-party components listed in its
-# LICENSE-THIRD-PARTY, which travels inside the archives).
-[[annotations]]
-path = [
-    "flatpak/vendor/cargo-1.98.0-x86_64-unknown-linux-gnu.tar.xz",
-    "flatpak/vendor/rustc-1.98.0-x86_64-unknown-linux-gnu.tar.xz",
-    "flatpak/vendor/rust-std-1.98.0-x86_64-unknown-linux-gnu.tar.xz"
-]
-precedence = "aggregate"
-SPDX-FileCopyrightText = "The Rust Project Developers"
-SPDX-License-Identifier = "MIT OR Apache-2.0"
-
-# libsecret 0.20.5: COPYING in the tarball is the LGPL-2.1; source headers say
-# "version 2.1 of the licence or (at your option) any later version".
-[[annotations]]
-path = "flatpak/vendor/libsecret-0.20.5.tar.xz"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "Red Hat Inc. and the libsecret contributors"
-SPDX-License-Identifier = "LGPL-2.1-or-later"
-
-# libwebrtc prebuilt for flutter_webrtc: the zip's own LICENSE is MIT (wrapper);
-# the WebRTC code it is built from is BSD-3-Clause upstream.
-[[annotations]]
-path = "flatpak/vendor/libwebrtc-linux-x64-release.zip"
-precedence = "aggregate"
-SPDX-FileCopyrightText = ["2019 Hubei Jiezhiyun Technology Co., Ltd (flutter-webrtc libwebrtc prebuilt)", "The WebRTC project authors"]
-SPDX-License-Identifier = "MIT AND BSD-3-Clause"
-
-# ONNX Runtime 1.22.0 prebuilt: the tarball's LICENSE is the MIT licence.
-[[annotations]]
-path = "flatpak/vendor/onnxruntime-linux-x64-1.22.0.tgz"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "Microsoft Corporation"
-SPDX-License-Identifier = "MIT"
-
 # super_native_extensions 0.9.1 precompiled library and its signature
 # (pub package licence: MIT, Superlist / Matej Knopp).
 [[annotations]]

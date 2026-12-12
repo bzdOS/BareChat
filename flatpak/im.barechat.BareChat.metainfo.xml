@@ -29,8 +29,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <category>InstantMessaging</category>
   </categories>
   <!-- These resolve once bzdOS/BareChat is made public; it is private today, and
-       a release cannot be cut before then anyway because the workflows publish
-       there. The app's User-Agent still cites the FluffyChat fork origin
+       release pages and issues live there. The app's User-Agent still cites the FluffyChat fork origin
        (native/barechat_core/src/lib.rs) as upstream attribution, which is a
        different claim from owning a URL and is why this was left unset until a
        repository of our own existed. -->

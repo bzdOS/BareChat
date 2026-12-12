@@ -117,7 +117,7 @@ git-ignored (`/third_party/flutter_webrtc/third_party/downloads/` and
 | Platform | Asset | Where it is placed |
 | --- | --- | --- |
 | Windows (offline guest) | `libwebrtc-win-x64-release.zip` | `tool/windows/build.ps1` copies it from the pub cache, `hosted\pub.dev\flutter_webrtc-<version from this pubspec>\third_party\downloads`, into the fork's `third_party\downloads` before `flutter build`, logs the copy, and stops with an explicit error if neither the fork nor the pub cache has it. No download. |
-| Flatpak (offline sandbox) | `libwebrtc-linux-x64-release.zip` | `flatpak/im.barechat.BareChat.yml` stages `flatpak/vendor/libwebrtc-linux-x64-release.zip` into `third_party/flutter_webrtc/third_party/downloads` (and into a pub-cache `flutter_webrtc-*` directory if one ever exists again); the `staged=1` check still fails the build loudly if no directory matched. `flatpak/vendor/pubspec-sources.json` was regenerated from `pubspec.lock` with `pubspec_to_flatpak_sources.py`: the only change is that the two `flutter_webrtc-1.6.0` entries (hosted archive and its hash) are gone, because a `path` dependency is not fetched from pub.dev (the same way `flutter_onnxruntime` and `receive_sharing_intent` already are not). The fork itself reaches the sandbox with the source tree (`path: ..`). |
+| Flatpak (offline sandbox) | `libwebrtc-linux-x64-release.zip` | `flatpak/im.barechat.BareChat.yml` fetches the upstream `libwebrtc-linux-x64-release.zip` (sha256-pinned) into `flatpak/vendor/` and stages it into `third_party/flutter_webrtc/third_party/downloads` (and into a pub-cache `flutter_webrtc-*` directory if one ever exists again); the `staged=1` check still fails the build loudly if no directory matched. `flatpak/vendor/pubspec-sources.json` was regenerated from `pubspec.lock` with `pubspec_to_flatpak_sources.py`: the only change is that the two `flutter_webrtc-1.6.0` entries (hosted archive and its hash) are gone, because a `path` dependency is not fetched from pub.dev (the same way `flutter_onnxruntime` and `receive_sharing_intent` already are not). The fork itself reaches the sandbox with the source tree (`path: ..`). |
 | Linux (host or CI with network) | `libwebrtc-linux-x64-release.zip` | Downloaded by the fork's CMake into `third_party/flutter_webrtc/third_party/downloads` on first configure. `tool/linux/build.sh` was not changed by this patch; it looks for the plugin under `linux/flutter/ephemeral/.plugin_symlinks/flutter_webrtc`, which now resolves to this directory. |
 | Android | none | The plugin's Android part is Gradle/Kotlin and is unchanged. |
 | iOS | out of scope | `ios/Assets` is empty in the original 1.6.0 package too (git does not track an empty directory, so it is absent in the fork). The fork was verified for Windows only; nothing was changed in the iOS part. |
@@ -151,8 +151,8 @@ files stay MIT: the edits are small additions to MIT files.
    with `flatpak/vendor/pubspec_to_flatpak_sources.py` from the new lock.
 4. Check the libwebrtc zips: the version in
    `third_party/libwebrtc_version.ini` may have changed, so the Windows zip in
-   the guest pub cache and `flatpak/vendor/libwebrtc-linux-x64-release.zip`
-   must match it; the Windows step in `tool/windows/build.ps1` looks the zip up
+   the guest pub cache and the libwebrtc URL and sha256 in
+   `flatpak/im.barechat.BareChat.yml` must match it; the Windows step in `tool/windows/build.ps1` looks the zip up
    by this pubspec's version.
 5. Re-check `REUSE.toml` (new files with their own license headers) with
    `reuse lint --lines`: no line for `third_party/flutter_webrtc/`.

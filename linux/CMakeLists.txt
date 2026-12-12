@@ -92,7 +92,7 @@ pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
 # (linux/my_application.cc's create_tray_indicator). Deliberately NOT
 # REQUIRED, unlike GTK above: not every toolchain that builds this app has
 # libayatana-appindicator3-dev installed yet (this pass added it to
-# .github/workflows/{integrate,release}.yaml and snap/snapcraft.yaml, but not
+# snap/snapcraft.yaml, but not
 # to flatpak/im.barechat.BareChat.yml's freedesktop SDK-based build — see
 # that fix's own gap text), and a missing tray-icon library must degrade to
 # "no tray icon" rather than fail the whole Linux build. my_application.cc

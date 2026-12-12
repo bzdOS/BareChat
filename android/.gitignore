@@ -18,3 +18,6 @@ key.properties
 # <abi>-linux-android` (see native/barechat_core/.cargo/config.toml) rather
 # than committing the binary.
 app/src/main/jniLibs/
+
+# Output of every fastlane run, not source.
+fastlane/report.xml
