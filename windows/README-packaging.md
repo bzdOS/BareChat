@@ -142,13 +142,10 @@ until the CI job below exists and has published at least one GitHub release.
 
 ## CI
 
-**There is no Windows job.** [`../.github/workflows/release.yaml`](../.github/workflows/release.yaml)
-defines `build_apk`, `build_linux`, and `deploy_playstore`;
-[`../.github/workflows/build.yml`](../.github/workflows/build.yml) runs on
-`ubuntu-latest` only. Windows builds have so far been produced by hand on a
-Windows VM.
+**There is no hosted Windows build job.** BareChat does not build on GitHub;
+Windows builds are produced on a Windows machine with `tool/windows/build.ps1`.
 
-A `build_windows` job needs, in order:
+A hosted Windows job, if one is ever added, would need, in order:
 
 1. `runs-on: windows-latest`
 2. `subosito/flutter-action@v2` with `flutter-version-file: .tool_versions.yaml`

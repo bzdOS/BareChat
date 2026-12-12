@@ -31,7 +31,7 @@
 /// see it — unlike the previous behaviour, which opted out by default and told
 /// nobody.
 ///
-/// CI is unaffected: `.github/workflows/build.yml` runs
+/// The build pipeline is unaffected: it runs
 /// `cargo build --manifest-path native/barechat_core/Cargo.toml` before the suite,
 /// so the library is there. This guard is for everywhere else — fresh worktrees,
 /// spawned agents, a clean clone — which is precisely where the false green

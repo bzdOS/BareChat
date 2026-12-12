@@ -128,7 +128,7 @@ void main() {
     await expectLater(
       find.byType(AppBar),
       matchesGoldenFile(
-        '../../.artifacts/chat-header-slim/header_desktop_1280x800.png',
+        'goldens/chat_header_slim_desktop_1280x800.png',
       ),
     );
   });
@@ -244,7 +244,7 @@ void main() {
     await expectLater(
       find.byType(AppBar),
       matchesGoldenFile(
-        '../../.artifacts/chat-header-slim/header_phone_360x800.png',
+        'goldens/chat_header_slim_phone_360x800.png',
       ),
     );
   });

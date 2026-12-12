@@ -213,10 +213,10 @@ RESERVED_IPV4 = re.compile(
 # input format for a defect again.
 VERSION_CTX = re.compile(r'(?i)version|build|sdk|ndk|agp|gradle|\+\d')
 
-# A path inside a container image or a CI runner definition is not a path on
+# A path inside a container image is not a path on
 # anyone's machine: `/root/.cargo` in a Dockerfile is the IMAGE's cargo home, and
 # rewriting it broke PATH in the image the first time this gate was run here.
-IMAGE_FILE = re.compile(r'(?:^|/)(?:Dockerfile[^/]*|.*\.dockerfile)$|^\.github/')
+IMAGE_FILE = re.compile(r'(?:^|/)(?:Dockerfile[^/]*|.*\.dockerfile)$')
 
 
 def scan_text_hits(f, t, ext=()):

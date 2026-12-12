@@ -19,7 +19,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import yaml  # PyYAML; scripts/check_ffi_symbols.py needs it too
 
 REPO = Path(__file__).resolve().parent.parent
 TARGET = "x86_64-unknown-linux-gnu"
@@ -224,92 +223,14 @@ class IncludeMode(Base):
         self.assertIn("no prebuilt core for source_id", r.stdout + r.stderr)
 
 
-def strings(node):
-    if isinstance(node, str):
-        yield node
-    elif isinstance(node, dict):
-        for v in node.values():
-            yield from strings(v)
-    elif isinstance(node, list):
-        for v in node:
-            yield from strings(v)
-
-
-class CiEnv(unittest.TestCase):
-    """Every CI job that runs a Flutter build/drive/integration test must see
-    BARECHAT_CORE_BUILD_FROM_SOURCE=1: CI has no shared core store. Parsed with
-    yaml, looking at the job's steps text, not at job names."""
-
-    FILES = ("build.yml", "release.yaml", "integrate.yaml")
-    # `tool/linux/build.sh` is the release Linux recipe: it calls `flutter build linux`
-    # itself, so a job that runs it is a Flutter build too.
-    USES_FLUTTER = re.compile(r"flutter\S*\s+(build|drive)\b|integration_test|tool/linux/build\.sh")
-
-    def jobs(self):
-        for f in self.FILES:
-            doc = yaml.safe_load((REPO / ".github/workflows" / f).read_text())
-            wf_env = doc.get("env") or {}
-            for name, job in doc["jobs"].items():
-                text = "\n".join(strings(job.get("steps", [])))
-                yield f, name, bool(self.USES_FLUTTER.search(text)), {**wf_env, **(job.get("env") or {})}
-
-    def test_flutter_jobs_build_core_from_source(self):
-        flutter_jobs = []
-        for f, name, uses, env in self.jobs():
-            if uses:
-                flutter_jobs.append((f, name))
-                with self.subTest(job=f"{f}:{name}"):
-                    self.assertEqual(str(env.get("BARECHAT_CORE_BUILD_FROM_SOURCE")), "1")
-        # not vacuous: the detector must actually find the known jobs
-        names = {n for _, n in flutter_jobs}
-        for known in ("build", "build_apk", "build_linux", "build_windows", "deploy_playstore",
-                      "build_debug_apk", "build_debug_linux", "integration_test"):
-            self.assertIn(known, names)
-
-
-def step_order(steps):
-    """Indexes of the three steps that matter in a Windows release job: the
-    Flutter build, the VC++ runtime copy, the packaging. None when absent."""
-    def find(pattern):
-        for i, step in enumerate(steps):
-            if re.search(pattern, step.get("run", "") or ""):
-                return i
-        return None
-    return (find(r"flutter\s+build\s+windows"),
-            find(r"copy-vc-runtime\.ps1"),
-            find(r"package\.ps1|Compress-Archive"))
-
-
-def runtime_copied_between(steps):
-    build, copy, package = step_order(steps)
-    return None not in (build, copy, package) and build < copy < package
-
-
 class WindowsRuntimeBundle(unittest.TestCase):
-    """The Windows zip must carry the VC++ runtime: the copy has to sit after
-    `flutter build windows` (it needs the Release directory) and before the
-    packaging step (or the zip is made without it). Text-level, like CiEnv."""
-
-    def steps(self):
-        doc = yaml.safe_load((REPO / ".github/workflows/release.yaml").read_text())
-        return doc["jobs"]["build_windows"]["steps"]
-
-    def test_copy_step_between_build_and_packaging(self):
-        self.assertTrue(runtime_copied_between(self.steps()))
-
-    def test_detector_rejects_wrong_orders(self):
-        # falsify the check itself, both ways it can be wrong
-        steps = self.steps()
-        build, copy, package = step_order(steps)
-        swapped = list(steps)
-        swapped[copy], swapped[package] = swapped[package], swapped[copy]
-        self.assertFalse(runtime_copied_between(swapped))
-        without = [s for i, s in enumerate(steps) if i != copy]
-        self.assertFalse(runtime_copied_between(without))
+    """The Windows build recipe copies the VC++ runtime for Release only.
+    Text-level, like the rest of this file."""
 
     def test_build_recipe_copies_runtime_for_release_only(self):
         text = (REPO / "tool/windows/build.ps1").read_text()
         self.assertRegex(text, r'if \(\$Configuration -eq "Release"\) \{\s+\$copyRuntime = .*copy-vc-runtime\.ps1')
+
 
 
 if __name__ == "__main__":

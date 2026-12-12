@@ -62,7 +62,7 @@ include(flutter/generated_plugins.cmake)
 # lib/barechat/backend/rust_sdk_backend.dart's `_tryLoadLibrary`), not linked
 # against this executable at compile time. On Linux, CI runs
 # `cargo build --manifest-path native/barechat_core/Cargo.toml` as its own
-# separate step (.github/workflows/build.yml) and the Dart loader finds the
+# separate step and the Dart loader finds the
 # resulting .so via a relative `native/barechat_core/target/{debug,release}`
 # path — there is no equivalent step or CI job for Windows yet, so the cargo
 # build is invoked directly from this CMake file instead, and the resulting

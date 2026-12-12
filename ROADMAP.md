@@ -57,7 +57,7 @@ matrix-rust-sdk через FFI, E2EE, медиа, звонки, push через 
    пока он красный).
 2. Упаковка: Android — `android/fastlane/metadata/`, Flatpak —
    `flatpak/im.barechat.BareChat.*`, Windows — `windows/README-packaging.md`;
-   CI-задача `build_windows` есть в `.github/workflows/release.yaml`
+   сборка Windows делается скриптом `tool/windows/build.ps1`
    (источник: REQ-PLAT-049 — остальные каналы распространения не закрыты).
 3. Публикация — только по слову владельца (источник: раздел
    «Решения владельца» ниже).

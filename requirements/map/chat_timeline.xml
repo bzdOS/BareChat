@@ -193,7 +193,7 @@
   </play_voice_messages_from_timeline_req>
   <!-- Split off from REQ-CHAT-020 (2026-08-19): real GStreamer/MediaPlayer
        verification proved Android+Linux (the only 2 platforms this app
-       actually ships and releases per .github/workflows/release.yaml)
+       actually ships and releases)
        genuinely play bridged Ogg/Opus voice messages; iOS (built/CI-checked
        but not App-Store-released from this pipeline) is a real, permanently
        separate case — Apple's AVFoundation/Core Audio has no Ogg-container
