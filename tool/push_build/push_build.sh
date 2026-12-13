@@ -2368,7 +2368,14 @@ fi
 
 case "${1:-}" in
   --phase-build) shift; phase_build "$@"; exit $? ;;
-  --full-rerun) export PB_REUSE_BUILD=0; FULL_RERUN=1; BRANCHES_DONE=1; tick ;;
+  --full-rerun)
+    # a rerun writes a verdict, so it needs the service's environment (stand accounts, pinned
+    # archives); a hand run without it records a false red (accounts, preflight). systemd sets
+    # INVOCATION_ID for the service; the service takes an order from $STATE/full_rerun.request.
+    if [ -z "${INVOCATION_ID:-}" ] && [ "${PB_HAND_RERUN:-0}" != 1 ]; then
+      echo "push_build: --full-rerun runs only inside the service; order it: echo refs/heads/<line> > $STATE/full_rerun.request" >&2; exit 2
+    fi
+    export PB_REUSE_BUILD=0; FULL_RERUN=1; BRANCHES_DONE=1; tick ;;
   "") tick ;;
   *) echo "usage: push_build.sh" >&2; exit 2 ;;
 esac

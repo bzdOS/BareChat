@@ -67,6 +67,15 @@ chk "(1) normal tick on a done sha: no process" "$(wc -l < "$T/procs")" 0
 chk "control: a normal tick with no build runs keep-one" "$(wc -l < "$T/keepone" 2>/dev/null || echo 0)" 1
 
 # (2)+(3) full rerun on the same sha: one run, journal row, no publish/branches/keep-one
+# (0) a hand run outside the service (no INVOCATION_ID) refuses and records nothing
+: > "$T/procs"; rows0="$(wc -l < "$J")"
+env -u INVOCATION_ID -u PB_HAND_RERUN bash "$SCRIPT" --full-rerun 2> "$T/hand.err"; rc=$?
+chk "(0) hand full rerun outside the service: exit" "$rc" 2
+chk "(0) hand full rerun: no process" "$(wc -l < "$T/procs")" 0
+chk "(0) hand full rerun: no journal row" "$(wc -l < "$J")" "$rows0"
+chk "(0) hand full rerun: says how to order it" "$(grep -c 'full_rerun.request' "$T/hand.err")" 1
+export INVOCATION_ID=test-service
+
 G update-ref refs/heads/task/merged2 "$(git -C "$C" rev-parse "$M1^")"
 : > "$T/keepone"; rm -f "$S/tick.log"; rows0="$(wc -l < "$J")"
 bash "$SCRIPT" --full-rerun; rc=$?
