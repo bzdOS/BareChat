@@ -2198,7 +2198,7 @@ dispatch() {
       pid="$(cat "$STATE/running/$sha" 2>/dev/null)"
       if [ -n "$pid" ] && pid_live "$pid"; then continue; fi
       rm -f "$STATE/running/$sha"; unset 'ADOPT[$sha]'
-      already_done "$sha" master || DEFERAT[$sha]=$SECONDS
+      already_done "$sha" "$WATCH_BASE" || DEFERAT[$sha]=$SECONDS
       reaped=1
     done
     for pid in "${!CHSHA[@]}"; do
@@ -2208,7 +2208,7 @@ dispatch() {
       unset 'CHSHA[$pid]' 'CHSLOT[$pid]' 'SLOTUSED[$k]'
       rm -f "$STATE/running/$sha"
       if [ "$rc" = 3 ] && [ "$k" -ge 2 ]; then SLOTDEAD[$k]=1      # slot unavailable: use the others
-      elif ! already_done "$sha" master; then DEFERAT[$sha]=$SECONDS; fi
+      elif ! already_done "$sha" "$WATCH_BASE"; then DEFERAT[$sha]=$SECONDS; fi
       reaped=1
     done
     if [ "$reaped" = 1 ] || [ $((SECONDS - last)) -ge "$POLL_SEC" ]; then
@@ -2271,8 +2271,10 @@ dispatch() {
       if [ -n "$cand" ]; then
         if pick_slot; then
           k="$FREE_SLOT"; warned=""
+          # the run is labelled with its line (WATCH_BASE): journal rows, hub notes and already_done all
+          # read that label; a fixed "master" made a trunk run a master row and its own line never saw it
           printf '%s\n' "$$" > "$STATE/running/$cand"
-          ( run_child "$cand" master "$k" ) 9>&- &   # fd 9 = the dispatcher lock: a run must not hold it (it outlives an exec handover)
+          ( run_child "$cand" "$WATCH_BASE" "$k" ) 9>&- &   # fd 9 = the dispatcher lock: a run must not hold it (it outlives an exec handover)
           pid=$!; CHSHA[$pid]="$cand"; CHSLOT[$pid]="$k"; SLOTUSED[$k]="$pid"; RAN_BRANCH=1
           unset 'DEFERAT[$cand]'
         elif [ "$warned" != "$cand" ]; then warned="$cand"; say "tip ${cand:0:12} waits: no free build slot"; fi
@@ -2309,7 +2311,7 @@ tick() {
   prune_state 0 > /dev/null 2>&1 || true
   if [ "${FULL_RERUN:-0}" = 1 ]; then
     # one-shot measurement: the tip is run again whatever the journal says, nothing else of a tick
-    if [ -n "$sha" ]; then say "full rerun of master ${sha:0:12}: reuse off, already_done ignored"; run_foreground "$sha" master; fi
+    if [ -n "$sha" ]; then say "full rerun of $WATCH_BASE ${sha:0:12}: reuse off, already_done ignored"; run_foreground "$sha" "$WATCH_BASE"; fi
     return 0
   fi
   n0="${PB_HANDOVER_N0:-$(wc -l < "$JOURNAL")}"; unset PB_HANDOVER_N0   # kept across an exec handover: verdicts of the whole dispatcher
