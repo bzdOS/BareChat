@@ -33,6 +33,7 @@ chk "service has user" "$(grep -c '^User=svcuser$' "$S")" 1
 chk "service has env file" "$(grep -c '^EnvironmentFile=/x/e.env$' "$S")" 1
 chk "service has exec from tree" "$(grep -c '^ExecStart=/x/tree/tool/push_build/push_build.sh$' "$S")" 1
 chk "service has checkout in tree" "$(grep -c -- '-C /x/tree checkout' "$S")" 1
+chk "service unmounts portals its runs left" "$(grep -c '^ExecStopPost=-/x/tree/tool/push_build/portal_teardown.sh$' "$S")" 1
 chk "service Nice" "$(grep -c '^Nice=19$' "$S")" 1
 chk "service idle IO" "$(grep -c '^IOSchedulingClass=idle$' "$S")" 1
 chk "no placeholder left" "$(grep -c '@[A-Z]*@' "$S")" 0

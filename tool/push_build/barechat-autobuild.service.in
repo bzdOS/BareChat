@@ -11,6 +11,9 @@ EnvironmentFile=@ENVFILE@
 # itself when missing. A canon master without the script fails in ExecStart, loudly.
 ExecStartPre=/usr/bin/git -C @TREE@ checkout -q -f --detach master
 ExecStart=@TREE@/tool/push_build/push_build.sh
+# A run killed by a signal leaves its xdg-document-portal FUSE mount behind, and the dead mount pins
+# the run directory forever; the service unmounts what its runs left when it stops ("-": never fails the unit).
+ExecStopPost=-@TREE@/tool/push_build/portal_teardown.sh
 Nice=19
 IOSchedulingClass=idle
 TimeoutStartSec=infinity
