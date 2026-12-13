@@ -403,3 +403,17 @@ mod media_guard {
         assert!(crate::outbox::held_media_load(&db, Some(&[8u8; 32]), f.room.room_id().as_str(), &txn).is_none(), "wrong key opens nothing");
     }
 }
+
+#[cfg(test)]
+mod console_send_budget {
+    use std::time::Duration;
+
+    /// The console media budget is the load-absorbing seam: confirmation landing
+    /// past the 20s outbox default reported confirmed sends as queued twice on the
+    /// same code, and an explicit --wait must still win.
+    #[test]
+    fn defaults_absorb_load_and_explicit_wait_wins() {
+        assert_eq!(crate::console_media::send_wait_budget(Some(5)), Duration::from_secs(5));
+        assert!(crate::console_media::send_wait_budget(None) >= Duration::from_secs(60));
+    }
+}

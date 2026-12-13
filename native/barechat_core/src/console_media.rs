@@ -19,6 +19,17 @@ pub const VIDEO_NOTE_KEY: &str = "org.barechat.video_note";
 /// MSC3245 voice message marker.
 pub const VOICE_KEY: &str = "org.matrix.msc3245.voice";
 
+/// Confirmed-delivery budget for interactive console media sends. The outbox keeps
+/// MEDIA_SEND_WAIT (its queueing default); the console waits longer so a confirmed
+/// delivery is not reported as queued while the host is under load.
+pub(crate) const CONSOLE_SEND_WAIT: Duration = Duration::from_secs(60);
+
+/// One seam for the media send budget: an explicit --wait wins, otherwise the
+/// load-absorbing console default.
+pub(crate) fn send_wait_budget(explicit_wait_secs: Option<u64>) -> Duration {
+    Duration::from_secs(explicit_wait_secs.unwrap_or(CONSOLE_SEND_WAIT.as_secs()))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConsoleMediaKind { File, Image, Video, Audio, Voice, VideoNote, Sticker }
 
@@ -321,7 +332,7 @@ pub async fn console_send_file(
             let info = app_info_json(kind, dims, opts.duration_ms);
             let args = prepare_media_send(name.clone(), mime, opts.caption.clone(), String::new(),
                 info, thumb_mime, data.clone(), thumb)?;
-            let wait = Duration::from_secs(opts.wait_secs.unwrap_or(MEDIA_SEND_WAIT.as_secs()));
+            let wait = send_wait_budget(opts.wait_secs);
             let started = std::time::Instant::now();
             let queue_room = room.clone();
             match run_media_send(acct, room, args, wait, Duration::ZERO).await? {
