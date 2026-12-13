@@ -58,20 +58,6 @@ class HubConfig {
   final String? hubBin;
   final String? gitBin;
   final String? bashBin;
-  final String? syncScript;
-
-  /// The git remote mesh-sync tries first (a carrier such as the mrgd helper);
-  /// origin stays in the run. Null leaves the sync as it was: origin alone.
-  final String? syncVia;
-  // START_MRGD_CARRIER_ENV
-  // purpose: Env contract passed to hub git/mesh-sync so the mrgd:// helper
-  // can talk to the device homeserver transport room. Null leaves each unset.
-  final String? mrgdGitHs;
-  final String? mrgdGitToken;
-  final String? mrgdGitRoom;
-  final String? mrgdGitUser;
-  final String? mrgdGitSelf;
-  // END_MRGD_CARRIER_ENV
   final String author;
   const HubConfig({
     required this.hubDir,
@@ -79,30 +65,16 @@ class HubConfig {
     this.hubBin,
     this.gitBin,
     this.bashBin,
-    this.syncScript,
-    this.syncVia,
-    this.mrgdGitHs,
-    this.mrgdGitToken,
-    this.mrgdGitRoom,
-    this.mrgdGitUser,
-    this.mrgdGitSelf,
     this.author = 'barechat',
   });
 
-  HubConfig copyWith({String? hubDir, String? node, String? hubBin, String? gitBin, String? bashBin, String? syncScript, String? syncVia, String? mrgdGitHs, String? mrgdGitToken, String? mrgdGitRoom, String? mrgdGitUser, String? mrgdGitSelf}) =>
+  HubConfig copyWith({String? hubDir, String? node, String? hubBin, String? gitBin, String? bashBin}) =>
       HubConfig(
         hubDir: hubDir ?? this.hubDir,
         node: node ?? this.node,
         hubBin: hubBin ?? this.hubBin,
         gitBin: gitBin ?? this.gitBin,
         bashBin: bashBin ?? this.bashBin,
-        syncScript: syncScript ?? this.syncScript,
-        syncVia: syncVia ?? this.syncVia,
-        mrgdGitHs: mrgdGitHs ?? this.mrgdGitHs,
-        mrgdGitToken: mrgdGitToken ?? this.mrgdGitToken,
-        mrgdGitRoom: mrgdGitRoom ?? this.mrgdGitRoom,
-        mrgdGitUser: mrgdGitUser ?? this.mrgdGitUser,
-        mrgdGitSelf: mrgdGitSelf ?? this.mrgdGitSelf,
         author: author,
       );
 
@@ -112,20 +84,12 @@ class HubConfig {
         if (gitBin == null) 'git',
       ];
 
-  /// The three state variables, always all passed explicitly. The carrier is
-  /// passed only when one is set: mesh-sync goes through it first and falls
-  /// back to origin, and direct git is never switched off (rule 30.11).
+  /// The three state variables, always all passed explicitly.
   Map<String, String> get env => {
         'HUBD_DIR': hubDir,
         'HUBD_TEAM_DIR': hubDir,
         'HUBD_NODE': node,
         'HUBD_AGENT': author,
-        'HUBD_SYNC_VIA': ?syncVia,
-        'MRGD_GIT_HS': ?mrgdGitHs,
-        'MRGD_GIT_TOKEN': ?mrgdGitToken,
-        'MRGD_GIT_ROOM': ?mrgdGitRoom,
-        'MRGD_GIT_USER': ?mrgdGitUser,
-        'MRGD_GIT_SELF': ?mrgdGitSelf,
       };
 
   /// Looks for the tools in PATH and the usual install folders.
@@ -146,24 +110,6 @@ class HubConfig {
     return null;
   }
 
-  /// The package's own script, found next to the installed package.
-  static String? locateSyncScript({String? hubBin, bool Function(String)? exists, Map<String, String>? environment}) {
-    final ex = exists ?? (p) => File(p).existsSync();
-    final env = environment ?? Platform.environment;
-    final prefixes = <String>[
-      if (hubBin != null) hubBin.replaceFirst(RegExp(r'/bin/[^/]+$'), ''),
-      '/usr/local',
-      if (env['HOMEBREW_PREFIX'] != null) env['HOMEBREW_PREFIX']!,
-      '/usr',
-      if (env['HOME'] != null) '${env['HOME']}/.npm-global',
-    ];
-    for (final p in prefixes) {
-      final s = '$p/lib/node_modules/@bzdos/hubd/scripts/mesh-sync.sh';
-      if (ex(s)) return s;
-    }
-    return null;
-  }
-
   static HubConfig detect({required String hubDir, required String node, Map<String, String>? environment, bool Function(String)? exists}) {
     final hub = locate('hub', environment: environment, exists: exists);
     return HubConfig(
@@ -172,7 +118,6 @@ class HubConfig {
       hubBin: hub,
       gitBin: locate('git', environment: environment, exists: exists),
       bashBin: locate('bash', environment: environment, exists: exists),
-      syncScript: locateSyncScript(hubBin: hub, exists: exists, environment: environment),
     );
   }
 }
@@ -273,20 +218,6 @@ class HubRunner {
     return const HubResult.ok(null);
   }
 
-  /// Points the carrier remote at [url] (idempotent: add, else set-url), so
-  /// mesh-sync's HUBD_SYNC_VIA can fetch through it. Origin, when there is
-  /// one, is left as it is: the carrier only goes first.
-  /// START_MRGD_CARRIER_REMOTE
-  /// purpose: Sets the carrier remote (e.g. mrgd://) for device hub git sync.
-  /// Idempotent: adds the remote if absent, otherwise updates its URL.
-  Future<HubResult<void>> setCarrierRemote(String name, String url) async {
-    if (config.gitBin == null) return HubResult.err(HubErrorKind.notFound, 'git');
-    final add = _guard<void>(await _git(['remote', 'add', name, url]));
-    if (add == null) return const HubResult.ok(null);
-    return _guard<void>(await _git(['remote', 'set-url', name, url])) ?? const HubResult.ok(null);
-  }
-  /// END_MRGD_CARRIER_REMOTE
-
   Future<HubResult<List<HubTask>>> openTasks() async => _json(
         await _hub(['task', 'list', '--status', 'open', '--json']),
         (j) => [
@@ -314,15 +245,7 @@ class HubRunner {
         ],
       );
 
-  /// Runs the package's mesh-sync.sh with bash; git sync is never disabled.
   Future<HubSyncOutcome> sync() async {
-    final script = config.syncScript, bash = config.bashBin;
-    if (script == null || bash == null) {
-      return HubSyncOutcome(HubSyncKind.error, 127, 'mesh-sync.sh');
-    }
-    final r = await run(bash, [script], env: config.env, cwd: config.hubDir, timeout: const Duration(minutes: 2));
-    if (r.timedOut) return const HubSyncOutcome(HubSyncKind.error, -1, 'timeout');
-    final text = r.stderr.trim().isEmpty ? r.stdout.trim() : r.stderr.trim();
-    return HubSyncOutcome(HubSyncOutcome.classify(r.exitCode), r.exitCode, text);
+    return HubSyncOutcome(HubSyncKind.error, 127, 'git sync disabled');
   }
 }

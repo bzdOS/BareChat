@@ -32,7 +32,6 @@ import 'package:barechat/barechat/app/push_usecase.dart'
     show resolveBackgroundDbPath;
 import 'package:barechat/barechat/app/background_account_session.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
-import 'package:barechat/barechat/agent/hub/hub_config_store.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/foundation.dart';
@@ -325,7 +324,6 @@ class AccountManager extends ChangeNotifier {
         unawaited(AppState().calls.init());
         unawaited(AppState().push.registerAccountInstance(userId));
       } catch (_) {}
-      unawaited(_ensureHubCarrierForCurrentLogin());
       notifyListeners();
       return;
     }
@@ -344,7 +342,6 @@ class AccountManager extends ChangeNotifier {
     // why this can't just wait for the next cold start (this account is
     // signed in NOW, and could be killed-and-pushed-to before that happens).
     unawaited(AppState().push.registerAccountInstance(userId));
-    unawaited(_ensureHubCarrierForCurrentLogin());
     notifyListeners();
   }
 
@@ -520,29 +517,6 @@ class AccountManager extends ChangeNotifier {
     required String dbPath,
   })
   backgroundSessionStarter = BackgroundAccountSession.start;
-
-  // START_MRGD_CARRIER_FIRST_CONNECT
-  // purpose: After first successful device-to-server connect, configure the hub
-  // mrgd carrier remote next to origin and persist env contract for git sync.
-  // Idempotent; best-effort (never breaks login).
-  Future<void> _ensureHubCarrierForCurrentLogin() async {
-    try {
-      final backend = BareChatBackend();
-      final userId = backend.userId;
-      final homeserver = backend.homeserver;
-      if (userId == null || homeserver == null || homeserver.isEmpty) return;
-      final token = await backend.getAccessToken();
-      if (token == null || token.isEmpty) return;
-      await HubConfigStore.ensureCarrierRemote(
-        homeserver: homeserver,
-        token: token,
-        userId: userId,
-      );
-    } catch (_) {
-      // best-effort: carrier setup must not fail login
-    }
-  }
-  // END_MRGD_CARRIER_FIRST_CONNECT
 
   Future<void> _startBackgroundSessionForUserId(String userId) async {
     if (_background.containsKey(userId)) return; // already running
