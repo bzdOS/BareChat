@@ -1290,6 +1290,8 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
     #   glob above copies alphabetically, arm64 first, so equalize the mtimes after the loop.
     [ -f "$dir/app-x86_64-release.apk" ] && [ -f "$dir/app-arm64-v8a-release.apk" ] && \
       touch -r "$dir/app-x86_64-release.apk" "$dir/app-arm64-v8a-release.apk"
+    # intent: run dir carries BASE.txt naming the sha it serves, same as a fresh publish
+    [ -f "$dir/SHA" ] && cat "$dir/SHA" > "$dir/BASE.txt"
     # END_ANDROID_REUSE
     : > "$dir/cores.done"
     echo "STAGE android REUSED build of ${REUSE_android:0:12} (tool/ only changed) apk_sha256=$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)"
