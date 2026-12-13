@@ -516,7 +516,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.redAccent,
+                  color: BCPalette.of(context).red,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(

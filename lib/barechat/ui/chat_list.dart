@@ -18,6 +18,7 @@ import 'package:barechat/barechat/domain/chat_list_state.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_disambiguation.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -2745,10 +2746,10 @@ class BCChatListController extends BCChatListState
                     const SizedBox(width: 8),
                     Tooltip(
                       message: _syncError,
-                      child: const Icon(
+                      child: Icon(
                         Icons.cloud_off,
                         size: 16,
-                        color: Colors.orange,
+                        color: BCPalette.of(context).amberHi,
                       ),
                     ),
                   ],

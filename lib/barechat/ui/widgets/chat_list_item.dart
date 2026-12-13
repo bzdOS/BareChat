@@ -556,7 +556,7 @@ class BCChatListItem extends StatelessWidget {
                                       child: Icon(
                                         Icons.star,
                                         size: 14,
-                                        color: Colors.amber,
+                                        color: BCPalette.of(context).amberHi,
                                       ),
                                     ),
                                     const SizedBox(width: 2),
@@ -682,7 +682,7 @@ class BCChatListItem extends StatelessWidget {
                                     vertical: 1,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.green.withValues(alpha: 0.15),
+                                    color: BCPalette.of(context).acc.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Row(
@@ -691,7 +691,7 @@ class BCChatListItem extends StatelessWidget {
                                       Icon(
                                         Icons.alternate_email,
                                         size: 12,
-                                        color: Colors.green,
+                                        color: BCPalette.of(context).acc,
                                       ),
                                       const SizedBox(width: 2),
                                       Text(
@@ -699,7 +699,7 @@ class BCChatListItem extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w600,
-                                          color: Colors.green,
+                                          color: BCPalette.of(context).acc,
                                         ),
                                       ),
                                     ],
@@ -785,7 +785,7 @@ class BCChatListItem extends StatelessWidget {
                                     child: Icon(
                                       Icons.notifications_off,
                                       size: 12,
-                                      color: Colors.grey,
+                                      color: BCPalette.of(context).slate,
                                     ),
                                   ),
                                 ),
