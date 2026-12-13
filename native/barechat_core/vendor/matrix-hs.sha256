@@ -9,7 +9,6 @@ crate matrix-hs mrgd
 source .
 commit 75b9a2e87d4b5a579e816caaf7ed87930ff307e0
 file c25f56b1d83d1847e246da7a22d2d176ede5d93f0b61ea3289026680bd01e1ff  .env.example
-file 4f6e543ab64b3ecb13e58e662ab05f0e95d4203f07dd1bbe658d1d0048946143  Cargo.lock
 file f4046ba4b74f0c8334a52ee4c8ef84d01a8106dfdade1e93a9baebdfa239dc4d  Cargo.toml
 file d708e168c8e495fd526dc23326f5d8599c686f4498a98d7e37970029b2cae82e  LICENSE
 file 10206fbe801c98684fac004901450c57ca5fc6e04b003d017c9f5f9413795e20  VENDOR-PATCH.md
@@ -163,7 +162,6 @@ file c7cc362b6718d59c2669ea849c2fcad1d71ccb5381fd534da715f8e798eea585  src/wake.
 file c8f1289967db6e0fed913432baebc7c54ed51778526700647109fed2a3724733  src/wake_e0.rs
 file a80555b3574a584776ccdc9aa516fccdabe0d3009e92a1f4d2a7bbd80f135dda  src/zenoh_session.rs
 file 271b24dfd4a0c2f6a2b6aa922b141d88c01fe9a2941f339848bee6170af6e6c5  vendor/zenoh-link-commons-patched/.cargo_vcs_info.json
-file 4c88b5101ea3370c60136d3994b5da32eb4612dd0de1b31328e18e5c82e1a5e7  vendor/zenoh-link-commons-patched/Cargo.lock
 file fe3cf45ea1195ff0d84b194c1fdd73493b2fa7e76986b79a13908fda021e1fd2  vendor/zenoh-link-commons-patched/Cargo.toml
 file d41a9abcd7c2e09b0d224d658b02d80672b156867c7432c02345309e776c150b  vendor/zenoh-link-commons-patched/README.md
 file 76356c96a2f6b78b9ddd18dd03ac1bc00f0d790c53fe7d0573163135c2f4f783  vendor/zenoh-link-commons-patched/src/dscp.rs

@@ -34,7 +34,11 @@ for dp, _, fns in os.walk(base):
 # keep only the vendored unit
 keep_prefixes = ("src/", "crates/bus/", "crates/hub-rooms/", "crates/runtime/", "vendor/")
 keep_exact = {"Cargo.toml", "Cargo.lock", ".env.example", "LICENSE", "VENDOR-PATCH.md"}
-files = [f for f in files if f in keep_exact or any(f.startswith(p) for p in keep_prefixes)]
+# Cargo.lock is a build artifact (cargo resolves from scratch and reaches for
+# the network without it); .gitignore keeps *.lock out of the vendor tree with
+# a single exception for native/barechat_core/Cargo.lock itself. Lock files are
+# therefore not part of the pinned vendored unit.
+files = [f for f in files if not f.endswith("Cargo.lock") and (f in keep_exact or any(f.startswith(p) for p in keep_prefixes))]
 files.sort()
 print("# Pin of vendored matrix-hs (git-remote-mrgd helper) source against upstream mrgd.")
 print("# Checked by scripts/check_vendor_matrix_hs.py. Regenerate with tools/pin_vendor_matrix_hs.py.")
