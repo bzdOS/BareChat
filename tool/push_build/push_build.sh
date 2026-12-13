@@ -1066,6 +1066,10 @@ phase_build() {
   [ "${PB_LINUX:-0}" = 1 ] && CORE_TARGETS="$CORE_TARGETS x86_64-unknown-linux-gnu"
   [ "${PB_WINDOWS:-0}" = 1 ] && CORE_TARGETS="$CORE_TARGETS x86_64-pc-windows-gnu"
   cd "$WT" || return 90
+  # build-core.sh and the Android build refuse a tree without this marker (scripts/build_guard.sh);
+  # $WT is the platform build tree by contract, so it is marked before the first build, not after
+  # the cores: a fresh tree (a new slot, a --full-rerun tree) otherwise fails every core stage.
+  touch "$WT/.barechat-build-tree"
   cap_dart_tool
   bash scripts/prepare_tree.sh "$WT" || { echo "STAGE prepare FAIL"; return 99; }
   schema_checks || return $?
@@ -1104,7 +1108,6 @@ phase_build() {
   echo "STAGE cores OK"
   : > "$dir/cores.done"   # the Linux and Windows stages of process() start on this
   local why; why="$(mem_ok)" || { echo "STAGE android DEFER-MEM $why"; return 75; }
-  touch "$WT/.barechat-build-tree"
   local bstore="${BARECHAT_BUNDLE_STORE:-$dir/bundle-store}"; mkdir -p "$bstore"
   # the stand installs and tests only the x86_64 APK; the tick also ships the real-phone arm64 APK
   # of the same commit. PB_ANDROID_ABIS (a flutter --target-platform list) overrides the set

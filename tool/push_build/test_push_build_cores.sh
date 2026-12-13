@@ -25,6 +25,7 @@ printf '#!/bin/sh\npwd > "%s/bwd"\nmkdir -p build/app/outputs/flutter-apk\necho 
 cat > "$WT/scripts/build-core.sh" <<EOF
 #!/bin/sh
 echo "\$1" >> "$T/built"
+[ -f .barechat-build-tree ] || echo "\$1" >> "$T/nomarker"
 mkdir -p "\$BARECHAT_CORE_STORE/core/\$1/$ID"; : > "\$BARECHAT_CORE_STORE/core/\$1/$ID/MANIFEST"
 EOF
 chmod +x "$WT/scripts/"*.sh
@@ -33,7 +34,7 @@ printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 mkcore() { mkdir -p "$1/core/$2/$ID"; : > "$1/core/$2/$ID/MANIFEST"; }
 ANDROID="aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"
 
-phase() { rm -rf "$ST" "$T/built"; mkdir -p "$ST/core-store"
+phase() { rm -rf "$ST" "$T/built" "$T/nomarker" "$WT/.barechat-build-tree"; mkdir -p "$ST/core-store"
   for t in $ANDROID; do mkcore "$ST/core-store" "$t"; done
   env -u PB_LINUX -u PB_WINDOWS PB_MODE=tag PB_STATE="$ST" PB_CANON=x PB_DEFAULT_TASK=t PB_HUB_CMD=x PB_PIPELINE_CMD=x PB_BUILD_TREE="$WT" \
   PB_MEMINFO="$T/mem.ok" PB_EXTRA_PATH="$T/fb" ANDROID_HOME=x FLUTTER_ROOT=x PB_SELF_COPY=1 "$@" \
@@ -51,6 +52,7 @@ chk "windows on: windows core built" "$(built)" "x86_64-pc-windows-gnu "
 phase PB_LINUX=1 PB_WINDOWS=1 >/dev/null
 chk "pins: desktop targets pinned too" "$(cat "$ST"/core-store/core/x86_64-pc-windows-gnu/pins/run-deadbeef "$ST"/core-store/core/x86_64-unknown-linux-gnu/pins/run-deadbeef 2>/dev/null | sort -u)" "$ID"
 chk "both on: both built" "$(built)" "x86_64-pc-windows-gnu x86_64-unknown-linux-gnu "
+chk "marker: a fresh tree is marked before its cores build" "$(cat "$T/nomarker" 2>/dev/null)" ""
 rm -rf "$SH"; mkcore "$SH" x86_64-unknown-linux-gnu; mkcore "$SH" x86_64-pc-windows-gnu
 out="$(phase PB_LINUX=1 PB_WINDOWS=1 PB_SHARED_STORE="$SH")"
 chk "shared store: nothing built" "$(built)" ""
