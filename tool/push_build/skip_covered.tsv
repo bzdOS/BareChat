@@ -1,0 +1,5 @@
+# Skipped platform scenario steps that a shared headless schema scenario covers (push_build skip_uncovered).
+# A step counts as checked only when that scenario ran and passed in the same run.
+# platform	step	schema scenario
+android	register_accounts	register
+android	media_send_video_note	send-video-note

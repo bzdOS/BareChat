@@ -223,7 +223,43 @@ enabled_set() {
 }
 # Platforms a master run must pass: PB_REQUIRED_PLATFORMS, default android,linux,windows.
 # A required platform that is off makes the run FAIL (step off/disabled).
-required_set() { printf '%s' "${PB_REQUIRED_PLATFORMS:-android,linux,windows}"; }
+required_set() { printf '%s' "${PB_REQUIRED_PLATFORMS:-android,linux,windows,headless}"; }
+
+# START_SCN_SKIPS
+# purpose: The names of the skipped steps of one scenario log ("SKIP <step> <why>" lines), joined by "+".
+# intent: A skipped step is a feature nobody checked, so it is never part of a green run (verdict3).
+# END_SCN_SKIPS
+scn_skips() { # scenario log
+  [ -f "$1" ] || return 0
+  grep -E '^SKIP [^ ]+' "$1" 2>/dev/null | awk '{print $2}' | awk '!s[$0]++' | paste -sd+ -
+}
+
+# START_SKIP_UNCOVERED
+# purpose: Of the "+"-joined skipped steps of one platform, print those no shared headless scenario
+#   checked in this run (the rest are covered), "+"-joined.
+# intent: The platform scenarios are frozen (only deleting files there is allowed), so a step they
+#   always skip (the Android stand never registers; the emulator camera app crashes before a video
+#   note is recorded) cannot be fixed there. The feature counts as checked only when a shared schema
+#   scenario covers it: the cover list (skip_covered.tsv of the judged tree, rows
+#   "<platform> TAB <step> TAB <schema scenario>") names one, the headless gate's app part passed
+#   (HEADLESS OK ... app=ok), and its log shows that scenario ran and did not fail. Anything else
+#   stays a hole and fails the run.
+# input: $1 platform, $2 skipped steps, $3 the HEADLESS row, $4 the headless gate log dir.
+# END_SKIP_UNCOVERED
+skip_uncovered() { # platform skips headless_row headless_dir
+  local p="$1" s="$2" h="$3" hd="$4" out="" st scn cov="${PB_SKIP_COVERED:-$WT/tool/push_build/skip_covered.tsv}"
+  [ -n "$s" ] || return 0
+  for st in ${s//+/ }; do
+    scn="$(awk -F'\t' -v p="$p" -v s="$st" '$1==p && $2==s {print $3; exit}' "$cov" 2>/dev/null)"
+    if [ -n "$scn" ] && case "$h" in "HEADLESS OK "*app=ok*) true ;; *) false ;; esac \
+      && grep -qE ": schema scenario $scn\$" "$hd/app.log" 2>/dev/null \
+      && ! grep -qF "schema scenario $scn [E]" "$hd/app.log" 2>/dev/null; then
+      continue
+    fi
+    out="${out:+$out+}$st"
+  done
+  printf '%s' "$out"
+}
 
 # rc 0 when this (sha, branch) already has a verdict in the journal for the CURRENT platform set.
 # A row whose platforms= field differs does not count, so switching platforms on or off gives a new
@@ -1826,7 +1862,9 @@ headless_step() { # dir
 # purpose: One verdict per sha with three platform rows, in <branch dir>/verdict3 and one hub NOTE.
 # intent: Rows ANDROID, LINUX, WINDOWS, each with its reason (failed step, rc, the platform's own
 #   line). A platform whose step is off (PB_LINUX / PB_WINDOWS not 1) shows `off`, never OK, so a
-#   missing platform cannot read as a pass. Reads only what the steps wrote; changes no verdict.
+#   missing platform cannot read as a pass. Reads only what the steps wrote. Sets the run status
+#   RUN_V/RUN_ST: a required platform (headless included) that failed, is off or ran only in part,
+#   and a skipped step no shared headless scenario covered (skip_uncovered), make it FAIL.
 # END_VERDICT3
 verdict3() { # sha dir task android_verdict rc failed_step
   local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h
@@ -1835,7 +1873,13 @@ verdict3() { # sha dir task android_verdict rc failed_step
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
-  printf '%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" > "$dir/verdict3"   # HEADLESS is informational: never read below
+  # a skipped scenario step is an unchecked feature: the row names it and the run below is not green
+  local ska skl skw
+  ska="$(scn_skips "$dir/scenario.log")"; skl="$(scn_skips "$dir/linux/run.out")"; skw="$(scn_skips "$dir/windows/scenario.log")"
+  [ -z "$ska" ] || a="$a skipped=$ska"
+  [ -z "$skl" ] || l="$l skipped=$skl"
+  [ -z "$skw" ] || w="$w skipped=$skw"
+  printf '%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" > "$dir/verdict3"
   # The run status: OK only when every platform is OK. A FAIL fails the run; an `off` platform
   # that is required (required_set) fails it with step off/disabled. RUN_ST names platform and step.
   RUN_V=OK; RUN_ST=""; local busy=""
@@ -1851,6 +1895,27 @@ verdict3() { # sha dir task android_verdict rc failed_step
       *) case ",$(required_set)," in *",$p,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:off/disabled";; esac ;;
     esac
   done
+  # Skipped steps fail the run unless a shared headless scenario checked the same feature in this
+  # run (skip_uncovered): green means every feature was checked and passed.
+  local uca ucl ucw
+  uca="$(skip_uncovered android "$ska" "$h" "$dir/headless")"
+  ucl="$(skip_uncovered linux "$skl" "$h" "$dir/headless")"
+  ucw="$(skip_uncovered windows "$skw" "$h" "$dir/headless")"
+  [ -z "$uca" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}android:skip-$uca"; }
+  [ -z "$ucl" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}linux:skip-$ucl"; }
+  [ -z "$ucw" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}windows:skip-$ucw"; }
+  # HEADLESS counts like a platform when it is required (default): FAIL, off, or a part of the gate
+  # that did not run (app=skip, core=...:skip) fails the run. It used to be informational, and every
+  # run read OK with core=skip: the console part never ran and nobody saw it.
+  case ",$(required_set)," in
+    *",headless,"*)
+      case "$h" in
+        "HEADLESS OK "*app=skip*|"HEADLESS OK "*core=skip*|"HEADLESS OK "*:skip*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}headless:part-skipped" ;;
+        "HEADLESS OK "*) ;;
+        "HEADLESS FAIL"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}headless:fail" ;;
+        *) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}headless:off/disabled" ;;
+      esac ;;
+  esac
   # A platform not run because its screen was busy: YELLOW - not green (unchecked), not red (nothing
   # broke); a FAIL elsewhere keeps the run FAIL. A YELLOW row does not count in already_done: retried.
   if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi

@@ -4,8 +4,11 @@
 # START_PUSH_BUILD_HEADLESS_TEST
 # purpose: Check the fourth, informational HEADLESS row of the push_build verdict (<branch dir>/verdict3).
 # intent: gate exit 0 gives HEADLESS OK as row 4; exit 1 gives HEADLESS FAIL while the run verdict and
-#   the three platform rows stay as the platforms say; PB_HEADLESS=0 gives HEADLESS off and the gate is
-#   never called; a missing headless.line (no gate, no switch) gives HEADLESS off; a timeout is FAIL.
+#   the run FAIL (headless is a required part by default); a gate OK with a part that did not run
+#   (core=skip) fails the run; PB_HEADLESS=0 gives HEADLESS off and the gate is never called, and off
+#   fails the run too; a missing headless.line gives HEADLESS off; a timeout is FAIL. Only with headless
+#   left out of PB_REQUIRED_PLATFORMS does the row stay informational. A SKIP step in the Android
+#   scenario log names the step in the row and fails the run.
 # context: Usage: tool/push_build/test_push_build_headless.sh [script]. The gate is a stub
 #   (PB_HEADLESS_CMD); no flutter, no device, no node is touched.
 # END_PUSH_BUILD_HEADLESS_TEST
@@ -50,7 +53,11 @@ echo "HG_OUT=\$HG_OUT" > "$T/gate_env"
 echo "args=\$*" > "$T/gate_args"
 echo "some progress"
 case "\$(cat "$T/gate_mode" 2>/dev/null || echo ok)" in
-  ok) echo "HEADLESS GATE: OK app=ok core=skip"; exit 0;;
+  ok) printf '00:01 +1: schema scenario register\n00:02 +2: schema scenario send-video-note\n' > "\$HG_OUT/app.log"
+      echo "HEADLESS GATE: OK app=ok core=console:ok"; exit 0;;
+  nonote) printf '00:01 +1: schema scenario register\n' > "\$HG_OUT/app.log"
+      echo "HEADLESS GATE: OK app=ok core=console:ok"; exit 0;;
+  partial) echo "HEADLESS GATE: OK app=ok core=skip:skip"; exit 0;;
   fail) echo "HEADLESS GATE: app FAIL Some tests failed"; exit 1;;
   usage) echo "headless_gate: bad usage" >&2; exit 2;;
   slow) sleep 5; exit 0;;
@@ -76,12 +83,12 @@ chk "a: HG_OUT is the branch dir headless" "$(cat "$T/gate_env")" "HG_OUT=$S/run
 chk "a: hub note has the row" "$(grep 'push_build verdict' "$T/hub" | grep -c ' | HEADLESS OK')" 1
 chk "a: first rows unchanged" "$(row 1)|$(row 2)|$(row 3)" "ANDROID OK|LINUX OK|WINDOWS OK"
 
-# (b) gate exit 1: HEADLESS FAIL, run verdict stays OK
+# (b) gate exit 1: HEADLESS FAIL fails the run
 reset; echo fail > "$T/gate_mode"; newm >/dev/null; bash "$SCRIPT"
 chk "b: fourth row" "$(row4)" "HEADLESS FAIL"
 chk "b: reason" "$(sed -n 4p "$V" | grep -c 'Some tests failed')" 1
-chk "b: tick result still OK" "$(tickres)" "OK"
-chk "b: no failure in the hub run note" "$(grep -c 'push_build master .*: FAIL' "$T/hub")" 0
+chk "b: tick result FAIL" "$(tickres)" "FAIL"
+chk "b: the hub run note names headless" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -c 'headless:fail')" 1
 # the platform rows still decide: android red with headless OK stays FAIL
 reset; echo 7 > "$T/android_rc"; newm >/dev/null; bash "$SCRIPT"
 chk "b2: android red is FAIL with headless ok" "$(sed -n 1p "$V" | cut -d' ' -f1,2)|$(row4)" "ANDROID FAIL|HEADLESS OK"
@@ -90,6 +97,7 @@ chk "b2: tick says FAIL" "$(tickres)" "FAIL"
 # gate exit 2: off, not FAIL
 reset; echo usage > "$T/gate_mode"; newm >/dev/null; bash "$SCRIPT"
 chk "exit2: off" "$(row4)" "HEADLESS off"
+chk "exit2: off fails the run" "$(tickres)" "FAIL"
 
 # timeout: FAIL with the word timeout
 reset; echo slow > "$T/gate_mode"; export PB_HEADLESS_TIMEOUT=1; newm >/dev/null; bash "$SCRIPT"
@@ -102,6 +110,7 @@ reset; export PB_HEADLESS=0; newm >/dev/null; bash "$SCRIPT"
 chk "c: row off" "$(row4)" "HEADLESS off"
 chk "c: gate never called" "$(ls "$T/gate_called" 2>/dev/null | wc -l)" 0
 chk "c: four rows" "$(wc -l < "$V")" 4
+chk "c: off fails the run" "$(tickres)" "FAIL"
 unset PB_HEADLESS
 
 # (d) no headless.line (no stub, the build tree has no gate script): HEADLESS off
@@ -121,6 +130,44 @@ chk "e: fourth row" "$(row4)" "HEADLESS OK"
 reset; rm -f "$T/gate_args"; newm >/dev/null
 ( export PB_HEADLESS_CMD="sh $T/gate.sh" BC_CONSOLE_BIN="$T/con" PB_CONSOLE_FROM_SHA=0 BARECHAT_HS=http://hs.example WL_USER_A=a WL_USER_B=b; bash "$SCRIPT" )
 chk "f: gate args with stand env" "$(cat "$T/gate_args")" "args=--core console --app run"
+
+# (g) gate OK but its console part skipped (core=skip:skip): the run is not green
+export PB_HEADLESS_CMD="sh $T/gate.sh"   # (d) unset it
+reset; echo partial > "$T/gate_mode"; newm >/dev/null; bash "$SCRIPT"
+chk "g: row OK as the gate says" "$(row4)" "HEADLESS OK"
+chk "g: partial gate fails the run" "$(tickres)" "FAIL"
+chk "g: the hub run note names it" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -c 'headless:part-skipped')" 1
+
+# (h) headless left out of the required set: the row is informational again
+reset; echo fail > "$T/gate_mode"; newm >/dev/null; ( export PB_REQUIRED_PLATFORMS=android,linux,windows; bash "$SCRIPT" )
+chk "h: row FAIL" "$(row4)" "HEADLESS FAIL"
+chk "h: not required, the run stays OK" "$(tickres)" "OK"
+
+# (i) a SKIP step in the Android scenario log: the row names it, the run fails
+reset; newm >/dev/null
+printf '#!/bin/sh\necho "STAGE stub $1"\nprintf "SKIP media_send_video_note camera unusable\\nSKIP register_accounts existing\\nSCENARIO: OK steps=9/9 skipped=2\\n" > "$3/scenario.log"\nexit 0\n' > "$T/pipe.sh"
+bash "$SCRIPT"
+chk "i: android row names the skipped steps" "$(sed -n 1p "$V" | grep -o 'skipped=[^ ]*')" "skipped=media_send_video_note+register_accounts"
+chk "i: skipped steps fail the run" "$(tickres)" "FAIL"
+chk "i: the hub run note names them" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -c 'android:skip-media_send_video_note+register_accounts')" 1
+
+# (j) the same skipped steps, each covered by a shared headless scenario that ran and passed in this
+# run (cover list: platform, step, schema scenario): the row still names them, the run is green
+printf 'android\tregister_accounts\tregister\nandroid\tmedia_send_video_note\tsend-video-note\n' > "$T/cover.tsv"
+export PB_SKIP_COVERED="$T/cover.tsv"
+reset; newm >/dev/null; bash "$SCRIPT"
+chk "j: android row still names the skipped steps" "$(sed -n 1p "$V" | grep -o 'skipped=[^ ]*')" "skipped=media_send_video_note+register_accounts"
+chk "j: steps covered by passing headless scenarios keep the run green" "$(tickres)" "OK"
+
+# (k) the cover scenario of one step did not run (absent from the app log): that step fails the run
+reset; newm >/dev/null; echo nonote > "$T/gate_mode"; bash "$SCRIPT"
+chk "k: an uncovered step fails the run" "$(tickres)" "FAIL"
+chk "k: the note names only the uncovered step" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -o 'android:skip-[^ ,.]*' | tail -1)" "android:skip-media_send_video_note"
+
+# (l) a covered step with no step in the cover list for it (empty list): the run fails as in (i)
+: > "$T/cover.tsv"; reset; newm >/dev/null; bash "$SCRIPT"
+chk "l: empty cover list, skipped steps fail the run" "$(tickres)" "FAIL"
+unset PB_SKIP_COVERED
 
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $fail of $total:$names"; exit 1

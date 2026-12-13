@@ -35,6 +35,8 @@ newm() {
 printf '#!/bin/sh\nexit 0\n' > "$T/pipe.sh"
 printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
+# headless gate stub: both parts ran and passed (headless is required by default)
+printf 'echo "HEADLESS GATE: OK app=ok core=console:ok"\n' > "$T/hl.sh"; export PB_HEADLESS_CMD="sh $T/hl.sh"
 # probe stub: prints the file's content and marks that it ran
 printf 'touch "%s/probe_called"\ncat "%s/probe_out" 2>/dev/null || printf "200 0.01\\n"\n' "$T" "$T" > "$T/probe.sh"
 # spare stub: push/pull ok; run prints the GATE line of its mode and fails
