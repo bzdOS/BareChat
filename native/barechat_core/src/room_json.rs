@@ -81,7 +81,12 @@ pub(crate) fn room_to_json(room: &Room) -> serde_json::Value {
     // `m.invited_member_count`): people asked in who have not answered yet.
     let invited_member_count = room.invited_members_count();
 
-    serde_json::json!({
+    let hub_room = crate::hub_rooms::hub_room_view(
+        canonical_alias.as_deref(),
+        room_id,
+        None,
+    );
+    let mut obj = serde_json::json!({
         "id": room_id,
         "name": name,
         "topic": topic,
@@ -118,7 +123,16 @@ pub(crate) fn room_to_json(room: &Room) -> serde_json::Value {
         "latest_event_time": last_ts,
         "member_count": member_count,
         "invited_member_count": invited_member_count,
-    })
+    });
+    if let Some(v) = hub_room {
+        if let Some(m) = obj.as_object_mut() {
+            m.insert(
+                "hub_room".to_owned(),
+                serde_json::to_value(v).unwrap_or(serde_json::Value::Null),
+            );
+        }
+    }
+    obj
 }
 
 /// The chat-list `latest_event` object for the SDK's stored latest-event value.
