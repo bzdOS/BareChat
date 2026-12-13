@@ -1799,11 +1799,15 @@ headless_step() { # dir
     printf 'HEADLESS off step=- gate script missing\n' > "$dir/headless.line"; return 0
   fi
   console_for_sha "$hd"
-  # --core console needs the console env too (scripts/headless_gate.sh check_console_env): without it the gate stays core=skip
-  if [ -n "${BC_CONSOLE_BIN:-}" ] && [ -x "${BC_CONSOLE_BIN}" ] && [ -n "${BARECHAT_HS:-}" ] && [ -n "${WL_USER_A:-}" ] && [ -n "${WL_USER_B:-}" ]; then
-    args=(--core console)
+  # --core console is self-contained (scripts/headless_gate.sh run_console_selfcontained): it raises
+  # its own matrix-hs on 127.0.0.1 and registers two fresh users, so it needs only the console binary.
+  # It used to need the stand env (BARECHAT_HS, WL_USER_A/B) as well; without that env every run gave
+  # core=skip and the console part never ran. --app run keeps the app part, which --core console
+  # alone turns off.
+  if [ -n "${BC_CONSOLE_BIN:-}" ] && [ -x "${BC_CONSOLE_BIN}" ]; then
+    args=(--core console --app run)
   fi
-  # the gate uses the fixed stand accounts: one gate at a time over all runs (wait is outside its timeout)
+  # one gate at a time over all runs (wait is outside its timeout)
   lane_acquire headless "$STATE/headless.lock" ""
   echo "STAGE headless waited ${LANE_WAITED}s for headless" > "$hd/lane.log"
   ( cd "$WT" && HG_OUT="$hd" flutter_lock timeout "${PB_HEADLESS_TIMEOUT:-1800}" $gate "${args[@]}" ) > "$hd/gate.out" 2> "$hd/gate.err" < /dev/null; rc=$?

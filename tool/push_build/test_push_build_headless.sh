@@ -111,16 +111,16 @@ chk "d: four rows" "$(wc -l < "$V")" 4
 chk "d: gate never called" "$(ls "$T/gate_called" 2>/dev/null | wc -l)" 0
 rm -f "$S/master/headless.line"; chk "d: line removed" "$(ls "$S/master/headless.line" 2>/dev/null | wc -l)" 0
 
-# (e) an executable console without the console env: the gate is called without --core (core=skip), not with a usage error
+# (e) an executable console without the stand env: the self-contained console part runs (--core console), with the app part
 printf '#!/bin/sh\nexit 0\n' > "$T/con"; chmod +x "$T/con"
 reset; rm -f "$T/gate_args"; newm >/dev/null
 ( export PB_HEADLESS_CMD="sh $T/gate.sh" BC_CONSOLE_BIN="$T/con" PB_CONSOLE_FROM_SHA=0; unset BARECHAT_HS WL_USER_A WL_USER_B; bash "$SCRIPT" )
-chk "e: gate args without console env" "$(cat "$T/gate_args")" "args="
+chk "e: gate args without stand env" "$(cat "$T/gate_args")" "args=--core console --app run"
 chk "e: fourth row" "$(row4)" "HEADLESS OK"
-# (f) console plus its env: --core console
+# (f) console plus the stand env: the same, the env changes nothing
 reset; rm -f "$T/gate_args"; newm >/dev/null
 ( export PB_HEADLESS_CMD="sh $T/gate.sh" BC_CONSOLE_BIN="$T/con" PB_CONSOLE_FROM_SHA=0 BARECHAT_HS=http://hs.example WL_USER_A=a WL_USER_B=b; bash "$SCRIPT" )
-chk "f: gate args with console env" "$(cat "$T/gate_args")" "args=--core console"
+chk "f: gate args with stand env" "$(cat "$T/gate_args")" "args=--core console --app run"
 
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $fail of $total:$names"; exit 1
