@@ -208,7 +208,8 @@ def model_for(rows):
 # Verbs the console driver may run. `register` is deliberately absent: a run
 # never creates an account, and _call refuses any verb outside this set.
 CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "timeline", "sync",
-                           "react", "redact", "create-room", "invite", "join", "send-file"))
+                           "react", "redact", "create-room", "invite", "join", "send-file",
+                           "leave", "room-info", "edit", "thread"))
 # TODO(console-verbs): leave / forget / room-info exist in bc_console; map room_cleanup
 # and encryption checks here (add the verb to CONSOLE_VERBS and a branch in ConsoleDriver.do).
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py

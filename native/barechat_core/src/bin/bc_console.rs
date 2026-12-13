@@ -275,6 +275,48 @@ async fn cmd_send_reply(hs: &str, user: &str, pass: &str, device_id: Option<&str
     Ok(())
 }
 
+async fn cmd_edit(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, event_id: &str, body: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    first_sync(&client).await?;
+    barechat_core::refill_own_one_time_keys(&client).await;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
+    let acct = barechat_core::AccountState::shared();
+    barechat_core::ensure_recipient_devices_fresh(&acct, &room).await;
+    let content = RoomMessageEventContent::text_plain(body);
+    let new_content = serde_json::to_value(&content).unwrap_or(serde_json::json!({}));
+    let mut val = new_content.clone();
+    val["m.relates_to"] = serde_json::json!({"rel_type": "m.replace", "event_id": event_id});
+    val["m.new_content"] = new_content;
+    let result = barechat_core::send_text_message_checked_with_outbox(&acct, db_path().as_deref().map(|p| p.to_str().unwrap()), store_key().as_ref(), &room, val).await.map_err(|e| e.to_string())?;
+    match result {
+        barechat_core::SendOutcome::Sent(eid) => out(&serde_json::json!({"ok": true, "op": "edit", "event_id": eid})),
+        barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "edit", "queued": true, "local_id": txn_id})),
+        barechat_core::SendOutcome::Failed(txn_id, e) => out(&serde_json::json!({"ok": false, "op": "edit", "failed": true, "local_id": txn_id, "error": e})),
+    }
+    Ok(())
+}
+
+async fn cmd_thread(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, root_event_id: &str, body: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    first_sync(&client).await?;
+    barechat_core::refill_own_one_time_keys(&client).await;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
+    let acct = barechat_core::AccountState::shared();
+    barechat_core::ensure_recipient_devices_fresh(&acct, &room).await;
+    let content = RoomMessageEventContent::text_plain(body);
+    let mut val = serde_json::to_value(&content).unwrap_or(serde_json::json!({}));
+    val["m.relates_to"] = serde_json::json!({"rel_type": "m.thread", "event_id": root_event_id});
+    let result = barechat_core::send_text_message_checked_with_outbox(&acct, db_path().as_deref().map(|p| p.to_str().unwrap()), store_key().as_ref(), &room, val).await.map_err(|e| e.to_string())?;
+    match result {
+        barechat_core::SendOutcome::Sent(eid) => out(&serde_json::json!({"ok": true, "op": "thread", "event_id": eid})),
+        barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "thread", "queued": true, "local_id": txn_id})),
+        barechat_core::SendOutcome::Failed(txn_id, e) => out(&serde_json::json!({"ok": false, "op": "thread", "failed": true, "local_id": txn_id, "error": e})),
+    }
+    Ok(())
+}
+
 async fn cmd_react(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, event_id: &str, key: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     first_sync(&client).await?;
@@ -1619,6 +1661,8 @@ async fn real_main() {
         "invite" => cmd_invite(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "user-id")).await,
         "join" => cmd_join(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
         "redact" => cmd_redact(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), pos.get(4).copied()).await,
+        "edit" => cmd_edit(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), get(4, "body")).await,
+        "thread" => cmd_thread(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "root-event-id"), get(4, "body")).await,
         "leave" => cmd_leave(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
         "forget" => cmd_forget(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
         "room-info" => cmd_room_info(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
