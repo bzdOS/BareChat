@@ -209,6 +209,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-wrong-password" action="expect-text" semantics-id="login.error" l10n-key="loginErrorWrongPassword" platforms="headless"/>
   </scenario>
 
+  <!-- Headless registration scenario: the sign-in form switched to "no account? register", a
+       homeserver, user name and password, submit: the backend gets one register call for that
+       homeserver and user, and the form gives way to the chat list. -->
+  <scenario id="register">
+    <step id="tap-register-toggle" action="tap" semantics-id="login.register" platforms="headless"/>
+    <step id="enter-homeserver" action="enter-text" semantics-id="login.homeserver" value="https://example.org" platforms="headless"/>
+    <step id="enter-username" action="enter-text" semantics-id="login.username" value="newuser" platforms="headless"/>
+    <step id="enter-password" action="enter-text" semantics-id="login.password" value="s3cret-pass" platforms="headless"/>
+    <step id="tap-submit" action="tap" semantics-id="login.sign-in" platforms="headless"/>
+    <step id="expect-one-register" action="expect-backend-call" value="count:register:=1" platforms="headless"/>
+    <step id="expect-register-call" action="expect-backend-call" value="register:https://example.org|newuser" platforms="headless"/>
+    <step id="expect-form-gone" action="expect-absent" semantics-id="login.sign-in" platforms="headless"/>
+    <step id="expect-chat-list-page" action="expect-text" value="rooms page" platforms="headless"/>
+  </scenario>
+
   <!-- Headless logout scenario: open the chat list's more menu, choose Logout, the confirmation
        dialog asks the question, confirm, and the login screen is shown. -->
   <scenario id="logout">
@@ -425,6 +440,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-backend-got-second" action="expect-backend-call" value="sendMedia:photo2.jpg|695|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade" platforms="headless"/>
     <step id="expect-first-mime" action="expect-backend-call" value="sendMedia-mime:photo1.jpg|image/jpeg" platforms="headless"/>
     <step id="expect-second-mime" action="expect-backend-call" value="sendMedia-mime:photo2.jpg|image/jpeg" platforms="headless"/>
+  </scenario>
+  <!-- send-video-note: the attach sheet's video-note tile records from the (fake) front camera;
+       the recording goes out as one upload named video-note.mp4, type video/mp4, with the video-note
+       flag, bytes unchanged (size and sha256 computed by python3 hashlib from the fixture bytes). -->
+  <scenario id="send-video-note">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="arm-front-camera" action="arm-picker" value="camera:note.mp4" platforms="headless"/>
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
+    <step id="tap-video-note-tile" action="tap" semantics-id="chat.attach-video-note" by="key" platforms="headless"/>
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless"/>
+    <step id="expect-backend-got-note" action="expect-backend-call" value="sendMedia:video-note.mp4|2072|9cea438ad29d0ecc082410067833da2ad13e3e7d9d1a76423a49e977dc64b902" platforms="headless"/>
+    <step id="expect-note-mime" action="expect-backend-call" value="sendMedia-mime:video-note.mp4|video/mp4" platforms="headless"/>
+    <step id="expect-note-flag" action="expect-backend-call" value="sendMedia-flags:video-note.mp4|voice=false|videoNote=true" platforms="headless"/>
   </scenario>
   <scenario id="receive-file">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>

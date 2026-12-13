@@ -57,11 +57,19 @@ final Uint8List reportBytes = Uint8List.fromList([
   ...utf8.encode('%%EOF\n'),
 ]);
 
+/// A recording from the front camera (the video note): an mp4 `ftyp` box and
+/// 2 KiB of all byte values.
+final Uint8List videoNoteBytes = Uint8List.fromList([
+  0, 0, 0, 0x18, ...ascii.encode('ftypisom'), 0, 0, 2, 0, ...ascii.encode('isomiso2'),
+  for (var i = 0; i < 8; i++) ...List<int>.generate(256, (j) => j),
+]);
+
 /// What the fake pickers can hand over, by file name.
 final Map<String, Uint8List> pickableFiles = {
   'отчёт 2026.pdf': reportBytes,
   'photo1.jpg': photo1Bytes,
   'photo2.jpg': photo2Bytes,
+  'note.mp4': videoNoteBytes,
 };
 
 String sha256Hex(List<int> bytes) => crypto.sha256.convert(bytes).toString();
@@ -70,6 +78,9 @@ String sha256Hex(List<int> bytes) => crypto.sha256.convert(bytes).toString();
 class PickerArm {
   List<String> files = const [];
   List<String> media = const [];
+
+  /// What the camera records next (a video note); empty = the user cancelled.
+  List<String> camera = const [];
 }
 
 Uint8List _bytesOf(String name) {
@@ -115,6 +126,22 @@ class ArmedImagePicker extends ImagePickerPlatform {
   Future<List<XFile>> getMedia({required MediaOptions options}) async => [
     for (final n in arm.media) _NamedXFile(_bytesOf(n), n),
   ];
+
+  /// The camera: a video recorded from the front camera is the armed file;
+  /// a request for the rear camera or the gallery fails the scenario.
+  @override
+  Future<XFile?> getVideo({
+    required ImageSource source,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    Duration? maxDuration,
+  }) async {
+    if (source != ImageSource.camera || preferredCameraDevice != CameraDevice.front) {
+      throw StateError('getVideo: want the front camera, got $source $preferredCameraDevice');
+    }
+    if (arm.camera.isEmpty) return null;
+    final n = arm.camera.first;
+    return _NamedXFile(_bytesOf(n), n);
+  }
 }
 
 /// `XFile.fromData` ignores `name` on dart:io (cross_file 0.3.5), which would

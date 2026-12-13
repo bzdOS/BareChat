@@ -612,6 +612,8 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
                   armed.files = names;
                 case 'media':
                   armed.media = names;
+                case 'camera':
+                  armed.camera = names;
                 default:
                   throw StateError('arm-picker: unknown picker in "$spec"');
               }
@@ -619,6 +621,40 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
           : null,
       calls: () => backend.calls,
       sync: (tester) => _driveUntil(tester, () => backend.synced));
+}
+
+// The sign-in form on a router whose chat list route is a plain page: the
+// registration success navigates there. The stub backend records the register
+// call (homeserver and user name) and accepts it.
+Fixture _registerFixture() {
+  final calls = <String>[];
+  return Fixture((tester) async {
+    _bigView(tester, const Size(400, 1400));
+    final mock = MockMatrixBackend();
+    when(() => mock.discoverHomeserver(any()))
+        .thenAnswer((_) async => 'https://example.org');
+    when(() => mock.register(any(), any(), any(),
+        displayName: any(named: 'displayName'))).thenAnswer((inv) async {
+      calls.add('register:${inv.positionalArguments[0]}|${inv.positionalArguments[1]}');
+    });
+    BareChatBackend.injectTestBackend(mock);
+    await _pumpRouter(
+      tester,
+      GoRouter(routes: [
+        GoRoute(path: '/', builder: (context, state) => const BCLogin()),
+        GoRoute(
+          path: '/bc/rooms',
+          builder: (context, state) => const Scaffold(body: Text('rooms page')),
+        ),
+      ]),
+    );
+  }, (tester) async {
+    // the submit button runs a spinner: bounded pumps, not pumpAndSettle; past the
+    // 5 s budget of the post-sign-in bookkeeping, whose timer must not outlive the test
+    for (var i = 0; i < 7; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+  }, finish: () => BareChatBackend().stopSync(), calls: () => calls);
 }
 
 // The app's own route table with a saved session: `/` redirects by the
@@ -779,6 +815,9 @@ final Map<String, Fixture> fixtures = {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
   }),
+  // a new account: the sign-in form switched to registration; the stub backend
+  // records the register call, and success opens the chat list route
+  'register': _registerFixture(),
   'logout': Fixture((tester) async {
     _bigView(tester, const Size(800, 1600));
     // a stub backend: the scenario must not load the native core
@@ -817,6 +856,9 @@ final Map<String, Fixture> fixtures = {
   // backend records bytes and name. Received media: emitted with a sync answer.
   'send-file': _chatListToRoomFixture(pickers: true),
   'send-image': _chatListToRoomFixture(pickers: true),
+  // a video note recorded through the fake front camera and sent: the backend records
+  // bytes, name and the video-note flag
+  'send-video-note': _chatListToRoomFixture(pickers: true),
   // the sticker manager imports a pack from a .zip made of the user's own photo; the picked
   // sticker is sent: the stub sees the upload bytes and the m.sticker event
   'send-sticker-own-photo': _chatListToRoomFixture(pickers: true, honorWithData: true),

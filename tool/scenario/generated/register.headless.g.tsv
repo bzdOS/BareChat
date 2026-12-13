@@ -1,0 +1,11 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-register-toggle	tap	login.register	-	-	-	-	-	yes
+enter-homeserver	enter-text	login.homeserver	-	-	-	https://example.org	-	yes
+enter-username	enter-text	login.username	-	-	-	newuser	-	yes
+enter-password	enter-text	login.password	-	-	-	s3cret-pass	-	yes
+tap-submit	tap	login.sign-in	-	-	-	-	-	yes
+expect-one-register	expect-backend-call	-	-	-	-	count:register:=1	-	yes
+expect-register-call	expect-backend-call	-	-	-	-	register:https://example.org|newuser	-	yes
+expect-form-gone	expect-absent	login.sign-in	-	-	-	-	-	yes
+expect-chat-list-page	expect-text	-	-	-	-	rooms page	-	yes
