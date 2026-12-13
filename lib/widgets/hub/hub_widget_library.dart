@@ -1,0 +1,207 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_HUB_WIDGET_LIBRARY
+/// purpose: rfw LocalWidgetLibrary registration for hub widget vocabulary (step 1).
+/// contract: library "ui.widgets", widget_set_version semver 1.0.0 (num 10000).
+/// input: rfw DataSource args; events via source.handler.
+/// output: LocalWidgetLibrary consumed by rfw Runtime.
+/// usedBy: [rfw host integration (later), tests]
+/// END_HUB_WIDGET_LIBRARY
+
+import 'package:flutter/widgets.dart';
+import 'package:rfw/rfw.dart';
+
+import 'hub_widgets.dart';
+
+/// Semver version of the hub widget vocabulary. Single source of truth.
+const String hubWidgetSetVersion = '1.0.0';
+
+/// Derived numeric version (major*10000 + minor*100 + patch). Must match semver.
+const int hubWidgetSetVersionNum = 10000;
+
+/// rfw library name for hub widgets.
+const String hubWidgetLibraryName = 'ui.widgets';
+
+List<String> _stringList(DataSource source, List<Object> key) {
+  final n = source.length(key);
+  final out = <String>[];
+  for (var i = 0; i < n; i++) {
+    final v = source.v<String>([...key, i]);
+    if (v != null) out.add(v);
+  }
+  return out;
+}
+
+List<double> _numList(DataSource source, List<Object> key) {
+  final n = source.length(key);
+  final out = <double>[];
+  for (var i = 0; i < n; i++) {
+    final d = source.v<double>([...key, i]);
+    if (d != null) {
+      out.add(d);
+      continue;
+    }
+    final v = source.v<int>([...key, i]);
+    if (v != null) out.add(v.toDouble());
+  }
+  return out;
+}
+
+List<Map<String, Object?>> _mapList(DataSource source, List<Object> key) {
+  final n = source.length(key);
+  final out = <Map<String, Object?>>[];
+  for (var i = 0; i < n; i++) {
+    final base = <Object>[...key, i];
+    // Read known presence fields; absent = missing (no null contract).
+    final name = source.v<String>([...base, 'name']);
+    final state = source.v<String>([...base, 'state']);
+    final kind = source.v<String>([...base, 'kind']);
+    final hue = source.v<String>([...base, 'hue']);
+    final note = source.v<String>([...base, 'note']);
+    out.add({
+      'name': ?name,
+      'state': ?state,
+      'kind': ?kind,
+      'hue': ?hue,
+      'note': ?note,
+    });
+  }
+  return out;
+}
+
+/// Builds the hub LocalWidgetLibrary (`ui.widgets`).
+LocalWidgetLibrary createHubWidgetLibrary() {
+  return LocalWidgetLibrary(<String, LocalWidgetBuilder>{
+    // TaskCard / kanbanCard
+    'TaskCard': (BuildContext context, DataSource source) {
+      final id = source.v<String>(['id']) ?? '';
+      return HubTaskCard(
+        id: id,
+        title: source.v<String>(['title']) ?? '',
+        priority: source.v<String>(['priority']) ?? 'normal',
+        assignee: source.v<String>(['assignee']),
+        dep: source.v<String>(['dep']),
+        live: source.v<bool>(['live']) ?? false,
+        onOpen: source.voidHandler(['onOpen'], <String, Object>{'id': id}),
+      );
+    },
+    'kanbanCard': (BuildContext context, DataSource source) {
+      final id = source.v<String>(['id']) ?? '';
+      return HubTaskCard(
+        id: id,
+        title: source.v<String>(['title']) ?? '',
+        priority: source.v<String>(['priority']) ?? 'normal',
+        assignee: source.v<String>(['assignee']),
+        dep: source.v<String>(['dep']),
+        live: source.v<bool>(['live']) ?? false,
+        onOpen: source.voidHandler(['onOpen'], <String, Object>{'id': id}),
+      );
+    },
+
+    // StatusChip / attemptChip
+    'StatusChip': (BuildContext context, DataSource source) {
+      return HubStatusChip(
+        kind: source.v<String>(['kind']) ?? 'info',
+        title: source.v<String>(['title']) ?? '',
+        body: source.v<String>(['body']),
+        time: source.v<String>(['time']),
+        onOpen: source.voidHandler(['onOpen']),
+      );
+    },
+    'attemptChip': (BuildContext context, DataSource source) {
+      return HubStatusChip(
+        kind: source.v<String>(['kind']) ?? 'info',
+        title: source.v<String>(['title']) ?? '',
+        body: source.v<String>(['body']),
+        time: source.v<String>(['time']),
+        onOpen: source.voidHandler(['onOpen']),
+      );
+    },
+
+    'JournalRow': (BuildContext context, DataSource source) {
+      return HubJournalRow(
+        kind: source.v<String>(['kind']) ?? '',
+        text: source.v<String>(['text']) ?? '',
+        time: source.v<String>(['time']),
+        tone: source.v<String>(['tone']),
+        onTap: source.voidHandler(['onTap']),
+      );
+    },
+
+    'PresenceStrip': (BuildContext context, DataSource source) {
+      return HubPresenceStrip(
+        people: _mapList(source, ['people']),
+        onSelect: source.handler<void Function(String)>(['onSelect'], (HandlerTrigger trigger) {
+          return (String name) => trigger(<String, Object>{'name': name});
+        }),
+      );
+    },
+    'PresencePill': (BuildContext context, DataSource source) {
+      final name = source.v<String>(['name']) ?? '';
+      return HubPresencePill(
+        name: name,
+        state: source.v<String>(['state']) ?? 'gone',
+        kind: source.v<String>(['kind']) ?? 'agent',
+        onTap: source.voidHandler(['onTap'], <String, Object>{'name': name}),
+      );
+    },
+
+    'SyncChip': (BuildContext context, DataSource source) {
+      return HubSyncChip(
+        mode: source.v<String>(['mode']) ?? 'offline',
+        text: source.v<String>(['text']),
+        onTap: source.voidHandler(['onTap']),
+      );
+    },
+
+    'LawsCard': (BuildContext context, DataSource source) {
+      return HubLawsCard(
+        laws: _stringList(source, ['laws']),
+        onOpen: source.voidHandler(['onOpen']),
+      );
+    },
+
+    'MetricSpark': (BuildContext context, DataSource source) {
+      return HubMetricSpark(
+        values: _numList(source, ['values']),
+        label: source.v<String>(['label']),
+        tone: source.v<String>(['tone']),
+      );
+    },
+
+    'TaskStepper': (BuildContext context, DataSource source) {
+      return HubTaskStepper(
+        steps: _stringList(source, ['steps']),
+        currentIndex: source.v<int>(['currentIndex']) ?? 0,
+      );
+    },
+
+    // Containers
+    'HubColumn': (BuildContext context, DataSource source) {
+      return HubColumn(
+        gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
+        children: source.childList(['children']),
+      );
+    },
+    'HubRow': (BuildContext context, DataSource source) {
+      return HubRowWrap(
+        gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
+        children: source.childList(['children']),
+      );
+    },
+    'HubGrid': (BuildContext context, DataSource source) {
+      return HubGrid(
+        columns: source.v<int>(['columns']) ?? 2,
+        gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
+        children: source.childList(['children']),
+      );
+    },
+    'HubList': (BuildContext context, DataSource source) {
+      return HubList(
+        gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
+        children: source.childList(['children']),
+      );
+    },
+  });
+}

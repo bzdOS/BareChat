@@ -1,0 +1,34 @@
+# Hub widget contract (0.7 L2 / widget-vocab-09)
+
+- Library: `ui.widgets` (rfw `LocalWidgetLibrary` name)
+- `widget_set_version` (semver, authoritative): `1.0.0`
+- `widget_set_version_num` (derived, = major*10000 + minor*100 + patch): `10000`
+  - single source is the semver field; client compares semver only (ADR §3.1).
+- Source of truth: this file + `lib/widgets/hub/hub_widget_library.dart`.
+- Design tokens: `schema/design_tokens.xml` / `lib/barechat/generated/design_tokens.g.dart` (host theme; never hardcode palette).
+
+## Rules
+- Pure render widgets: arguments in, `onEvent`/callbacks out. No hub data/logic inside.
+- Missing value = field absent (no `null` in data docs / rfw DynamicContent contract).
+- SyncChip is native (used in chat list by host) but registered under its stable name.
+
+## Widgets (step 1)
+
+| Widget name | Kind | Args (data) | Event(s) | Notes |
+|---|---|---|---|---|
+| `TaskCard` / `kanbanCard` | pure | `id:String`, `title:String`, `priority:high\|med\|low`, `assignee:String?`, `dep:String?`, `live:bool` | `onOpen` `{id}` | kanban card; no drag |
+| `StatusChip` / `attemptChip` | pure | `kind:String` (dead/lead/...), `title:String`, `body:String?`, `time:String?` | `onOpen` `{}` | attempt/status chip |
+| `JournalRow` | pure | `kind:String` (решение/факт/урок/сделано), `text:String`, `time:String?`, `tone:String?` | `onTap` `{}` | journal line |
+| `PresenceStrip` | pure | `people:List<{name,state,kind,hue?,note?}>` | `onSelect` `{name}` | presence row |
+| `PresencePill` | pure | `name:String`, `state:working\|waiting\|gone`, `kind:agent\|role` | `onTap` `{name}` | one presence pill |
+| `SyncChip` | pure/native | `mode:direct\|relay\|offline`, `text:String?` | `onTap` `{}` | native in chat list; registered name |
+| `LawsCard` | pure | `laws:List<String>` | `onOpen` `{}` | project laws |
+| `MetricSpark` | pure | `values:List<num>`, `label:String?`, `tone:String?` | — | sparkline metric |
+| `TaskStepper` | pure | `steps:List<String>`, `currentIndex:int` | — | task state stepper |
+| `HubColumn` | container | `children:List<Widget>`, `gap:num?` | — | column container |
+| `HubRow` | container | `children:List<Widget>`, `gap:num?` | — | row container |
+| `HubGrid` | container | `children:List<Widget>`, `columns:int`, `gap:num?` | — | grid container |
+| `HubList` | container | `children:List<Widget>`, `gap:num?` | — | list container |
+
+## Not in this step (next order)
+KanbanColumn, Thread/AttemptList, GraphView (local canvas), Gates/Market placeholders.
