@@ -158,3 +158,39 @@ def test_j_missing_env_stderr_exit0(env):
     r = run(env, SHA1, L_AND)
     assert "VERDICT_TASK_OWNER" in r.stderr
     assert not calls(env, "add")
+
+
+def test_k_trunk_line_owns_its_tasks(env):
+    """Красный integration/trunk: в тексте имя линии, метки с ярлыком trunk; задача master не его."""
+    env["PB_WATCH_REF"] = "refs/heads/integration/trunk"
+    set_tasks(env, [task(7, "windows", "agent_no_network")])
+    run(env, SHA1, L_WIN)
+    adds = calls(env, "add")
+    assert len(adds) == 1 and not calls(env, "update")
+    assert "АВТОСБОРКА integration/trunk КРАСНАЯ" in adds[0][2] and "master" not in adds[0][2]
+    assert set(tag_of(adds[0])) == {"verdict-red-trunk-windows", "defect",
+                                    "verdict-step-trunk-windows-agent_no_network"}
+
+
+def test_l_line_by_ancestry_beats_tick_ref(env, tmp_path):
+    """Коммит master, чей вердикт пришёл в тик trunk, — задача master."""
+    repo = str(tmp_path / "r")
+    g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "init", "-q", "-b", "master", repo], check=True)
+    g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "a")
+    sha = g("rev-parse", "HEAD")
+    env["VERDICT_TASK_GIT_DIRS"] = repo
+    env["PB_WATCH_REF"] = "refs/heads/integration/trunk"
+    run(env, sha, L_AND)
+    adds = calls(env, "add")
+    assert "АВТОСБОРКА master КРАСНАЯ" in adds[0][2]
+    assert "verdict-red-android" in tag_of(adds[0])
+
+
+def test_m_step_tag_as_hub_stores_it(env):
+    """Хаб хранит ключ шага с «-» вместо «_»: повторный красный того же шага дописывает, а не заводит."""
+    set_tasks(env, [{"id": 9, "tags": ["verdict-red-windows", "defect",
+                                       "verdict-step-windows-agent-no-network"], "text": "x"}])
+    run(env, SHA2, L_WIN)
+    assert not calls(env, "add")
+    assert len(calls(env, "update")) == 1

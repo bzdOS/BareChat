@@ -20,6 +20,12 @@ VERDICT_TASK_PROJECT (обязательные; без любой — строк
 два зелёных подряд задачу НЕ закрывают — в задачу идёт строка «зелёный ×2 на <sha>: закрывает
 ведущая основанием по закону о классе (класс, места, рефакторинг кода, рефакторинг тестов, страж)».
 Зелёный вердикт — условие, не закрытие; закрывает ведущая.
+13.12, две линии в одной автосборке (master — 0.6.x, integration/trunk — 0.7.0, чередует
+ops/autobuild-line.sh): линия коммита — первая из PB_WATCH_LINES, предком вершины которой он является;
+не доказано — PB_WATCH_REF тика; нет и его — master. У master метки и файлы состояния прежние; у другой
+линии к ним добавлен её ярлык (verdict-red-trunk-windows, verdict-green.trunk-windows), и в тексте задачи
+стоит имя линии. До этого красный integration/trunk заводил задачу «АВТОСБОРКА master КРАСНАЯ», а
+зелёные master шли в счёт её закрытия.
 Читает строку вердикта со stdin. Ошибка здесь не должна ронять автосборку: выход всегда 0.
 """
 import json, os, re, subprocess, sys, time
@@ -31,6 +37,7 @@ OWNER = os.environ.get("VERDICT_TASK_OWNER", "")
 PROJECT = os.environ.get("VERDICT_TASK_PROJECT", "")
 CLOSE_MARK = "зелёный ×2 на "
 GIT_DIRS = [p for p in os.environ.get("VERDICT_TASK_GIT_DIRS", "").split(",") if p]
+LINES = os.environ.get("PB_WATCH_LINES", "refs/heads/master refs/heads/integration/trunk").split()
 
 
 def hub(*a):
@@ -55,6 +62,20 @@ def is_ancestor(a, b):
     return False
 
 
+def line_of(sha):
+    """Линия коммита: (имя, ярлык). Ярлык пуст у master — его метки и файлы прежние."""
+    name = ""
+    for ref in LINES:
+        if is_ancestor(sha, ref):
+            name = ref
+            break
+    name = name or os.environ.get("PB_WATCH_REF", "") or "refs/heads/master"
+    name = re.sub(r"^refs/heads/", "", name)
+    if name == "master":
+        return name, ""
+    return name, re.sub(r"[^a-z0-9]+", "-", name.split("/")[-1].lower()).strip("-") + "-"
+
+
 def step_key(part):
     """Ключ шага части вердикта платформы: ПОСЛЕДНИЙ step=<x>, где x не run и не «-»; иначе первый
     step=; иначе «-». Только [a-z0-9_-], не длиннее 60."""
@@ -65,20 +86,31 @@ def step_key(part):
     return key[:60]
 
 
-def find_step_task(tasks, plat, key):
+def tag_norm(t):
+    """Метка так, как её хранит хаб: «_» в ключе шага там становится «-» (13.12: шаг
+    media_offline_send лёг меткой verdict-step-windows-media-offline-send, и поиск по ключу с «_»
+    её не находил — повторный красный того же шага завёл бы вторую задачу)."""
+    return re.sub(r"[^a-z0-9]+", "-", str(t).lower().lstrip("#")).strip("-")
+
+
+def has_tag(x, tag):
+    return tag_norm(tag) in {tag_norm(t) for t in (x.get("tags") or [])}
+
+
+def find_step_task(tasks, plat, key, lab=""):
     """Открытая задача этого шага и платформы: по метке verdict-step-<плат>-<ключ>; иначе старая
     (verdict-red-<плат> без verdict-step-*), в тексте которой есть step=<ключ>."""
-    stag = "verdict-step-%s-%s" % (plat.lower(), key)
+    stag = "verdict-step-%s%s-%s" % (lab, plat.lower(), key)
     for x in tasks:
-        if stag in (x.get("tags") or []):
+        if has_tag(x, stag):
             return x
     if key == "-":
         return None
-    rtag = "verdict-red-" + plat.lower()
+    rtag = "verdict-red-" + lab + plat.lower()
     pat = re.compile(r"step=" + re.escape(key) + r"(?![A-Za-z0-9_-])", re.I)
     for x in tasks:
         tg = x.get("tags") or []
-        if rtag in tg and not any(t.startswith("verdict-step-") for t in tg) \
+        if has_tag(x, rtag) and not any(tag_norm(t).startswith("verdict-step-") for t in tg) \
                 and pat.search(x.get("text") or ""):
             return x
     return None
@@ -123,6 +155,7 @@ def main():
     if not m:
         return
     sha, body = m.group(1), m.group(2)
+    line, lab = line_of(sha)
     r = hub("task", "list", "-p", PROJECT, "--status", "open", "--json")
     try:
         d = json.loads(r.stdout)
@@ -143,13 +176,13 @@ def main():
             out.append("%s busy %s: yellow, no task change" % (plat, sha))
             continue
         hist_add(sha, plat, st)
-        tag = "verdict-red-" + plat.lower()
-        mine = [x for x in tasks if tag in (x.get("tags") or [])]
+        tag = "verdict-red-" + lab + plat.lower()
+        mine = [x for x in tasks if has_tag(x, tag)]
         # Один зелёный после серии красных — не починка (плавающий отказ Android 21.11 закрыл задачу
         # одним проходом). Основание для закрытия — после двух зелёных вердиктов подряд на разных
         # коммитах; саму задачу не закрывает никто, кроме ведущей (поправка 08.12 12:13).
-        sf = os.path.join(LOGDIR, "verdict-green.%s" % plat.lower())
-        mf = os.path.join(LOGDIR, "verdict-greenx2.%s" % plat.lower())
+        sf = os.path.join(LOGDIR, "verdict-green.%s%s" % (lab, plat.lower()))
+        mf = os.path.join(LOGDIR, "verdict-greenx2.%s%s" % (lab, plat.lower()))
         if st != "OK":
             try: os.remove(sf)
             except OSError: pass
@@ -188,7 +221,7 @@ def main():
                 out.append("%s red %s: late red on ancestor, verified descendant %s green %s — journal line only, no task" % (plat, sha, late, plat))
                 continue
             key = step_key(part)
-            target = find_step_task(tasks, plat, key)
+            target = find_step_task(tasks, plat, key, lab)
             if target:
                 txt = (target.get("text") or "").rstrip()
                 if sha[:12] in txt:
@@ -200,14 +233,13 @@ def main():
                 c = hub("task", "update", str(target["id"]), "--text", new, "--by", "autobuild")
                 out.append("%s red %s: step %s line appended to %s rc=%s %s" % (plat, sha, key, target["id"], c.returncode, (c.stderr or c.stdout).strip()[:200]))
                 continue
-            line = part.strip()[:500]
-            text = ("АВТОСБОРКА master КРАСНАЯ, платформа %s, шаг %s (коммит %s): %s. Задачу завёл сам вердикт автосборки. "
+            text = ("АВТОСБОРКА %s КРАСНАЯ, платформа %s, шаг %s (коммит %s): %s. Задачу завёл сам вердикт автосборки. "
                     "Зелёный вердикт — условие, не закрытие: закрывает ведущая основанием по закону о классе "
-                    "(класс, места, рефакторинг кода, рефакторинг тестов, страж) после двух зелёных подряд на master. "
+                    "(класс, места, рефакторинг кода, рефакторинг тестов, страж) после двух зелёных подряд на %s. "
                     "Хозяин — ведущая сессия: причина замером (код или среда), правка, следующий вердикт. "
-                    "Журнал — рядом с журналом автосборки." % (plat, key, sha, line))
+                    "Журнал — рядом с журналом автосборки." % (line, plat, key, sha, part.strip()[:500], line))
             c = hub("task", "add", text, "-p", PROJECT, "-i", "high", "--cat", "technical",
-                    "--tag", "%s,defect,verdict-step-%s-%s" % (tag, plat.lower(), key),
+                    "--tag", "%s,defect,verdict-step-%s%s-%s" % (tag, lab, plat.lower(), key),
                     "--assignee", OWNER, "--by", "autobuild")
             out.append("%s red %s: add step %s rc=%s %s" % (plat, sha, key, c.returncode, (c.stdout or c.stderr).strip()[:120]))
     with open(LOG, "a") as f:
