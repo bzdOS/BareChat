@@ -1765,7 +1765,10 @@ windows_step() { # sha branch dir task
     step=homeserver; reason="Windows homeserver is a host-loopback address, unreachable from the guest; set PB_WIN_HOMESERVER"
   elif ! ( cd "$WT" && win_ping ) > "$wd/ping.log" 2>&1; then
     step=guest; reason="guest did not answer guest-ping ($(tail -1 "$wd/ping.log" | tr -d '\n\t' | cutc 120)); not rebooted"
-  elif ! ( cd "$WT" && ${PB_WIN_AGENT_RESTART_CMD:-timeout 300 python3 tool/push_build/guest_agent_restart.py} ) > "$wd/agent-restart.log" 2>&1; then
+  # The agent restart is host harness, not part of the commit under test: it runs from this
+  # script's own checkout. The tree under test may predate the helper (a master rerun with a
+  # newer harness), and a missing file there failed every Windows stage at agent-restart.
+  elif ! ( cd "$WT" && ${PB_WIN_AGENT_RESTART_CMD:-timeout 300 python3 "${SELF%/*}/guest_agent_restart.py"} ) > "$wd/agent-restart.log" 2>&1; then
     step=agent-restart; reason="$(grep -E '^(OK|FAIL) guest_agent_restart' "$wd/agent-restart.log" | tail -1 | tr -d '\n\t' | cutc 160)"; reason="${reason:-agent restart failed, see agent-restart.log}"
   else
     if [ -n "${REUSE_windows:-}" ]; then
@@ -2353,6 +2356,11 @@ if [ -z "${PB_SELF_COPY:-}" ]; then
     echo "push_build: PB_BUILD_TREE is the tree this script runs from; it must be a separate worktree" >&2; exit 2
   fi
   export PB_SRC_DIR="$(dirname "$SELF")"
+  # intent: the state-dir copy of this script (run.$$.sh) sits next to no helper, and its own
+  #   readlink -f turns SELF%/* into the state dir (a symlinked path), so the agent-restart
+  #   default below misses the file there. Resolve the seam once here, while SELF still names
+  #   the checkout the script came from; an operator-set PB_WIN_AGENT_RESTART_CMD wins.
+  export PB_WIN_AGENT_RESTART_CMD="${PB_WIN_AGENT_RESTART_CMD:-${SELF%/*}/guest_agent_restart.py}"
   mkdir -p "$STATE"; cp "$SELF" "$STATE/run.$$.sh" && chmod +x "$STATE/run.$$.sh"
   # the dispatcher may exec into later copies (run.$$.h<n>.sh, handover); this shell stays as the parent
   PB_DISPATCH_ID=$$ PB_SELF_COPY=1 "$STATE/run.$$.sh" "$@"; rc=$?; rm -f "$STATE/run.$$.sh" "$STATE"/run.$$.h[0-9]*.sh; exit "$rc"

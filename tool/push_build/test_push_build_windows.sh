@@ -282,6 +282,26 @@ chk "side-B both copies fail: scenario falls back to the slot-tree path" "$(cat 
 chk "side-B both copies fail: windows scenario still ran" "$(nb "$T/winlog" scenario)" 1
 unset PB_WIN_BUNDLE_POLL PB_WIN_BUNDLE_WAIT
 
+# the agent restart helper comes from the harness checkout, not from the tree under test
+chk "agent restart helper is not looked up in the tree under test" "$(grep -v '^ *#' "$SCRIPT" | grep -c 'python3 tool/push_build/guest_agent_restart.py')" 0
+chk "agent restart helper runs from the script's own directory" "$(grep -v '^ *#' "$SCRIPT" | grep -cF 'python3 "${SELF%/*}/guest_agent_restart.py"')" 1
+# the dispatcher resolves the seam before copying itself into the state dir: the copy sits
+# next to no helper, and the state path is symlinked, so the copy's own SELF%/* misses the file
+chk "agent restart seam resolved in the dispatcher before the state-dir copy" "$(grep -v '^ *#' "$SCRIPT" | grep -cF 'export PB_WIN_AGENT_RESTART_CMD="${PB_WIN_AGENT_RESTART_CMD:-${SELF%/*}/guest_agent_restart.py}"')" 1
+
+# behaviorally: a checkout copy of the script runs its agent-restart default against the
+# helper of the checkout it was copied from, although the executed copy (state dir) has none
+rreset; rm -f "$T/lbuild_fail"; mkdir -p "$T/harness/tool/push_build"
+cp "$SCRIPT" "$T/harness/tool/push_build/push_build.sh"
+printf '#!/bin/sh\necho agent-default >> "%s/winlog"\necho "OK guest_agent_restart: pid 1 -> 2 in 9s"\n' "$T" > "$T/harness/tool/push_build/guest_agent_restart.py"
+chmod +x "$T/harness/tool/push_build/guest_agent_restart.py"
+MD="$(newm)"
+env -u PB_WIN_AGENT_RESTART_CMD bash "$T/harness/tool/push_build/push_build.sh"
+chk "copy without a helper next to it still restarts the agent from the checkout" "$(winlog)" "ping agent-default retention build scenario "
+chk "copy without a helper next to it: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
+chk "copy without a helper next to it: verdict intact" "$(verdict "$MD")" OK
+rm -rf "$T/harness"
+
 # the script never touches the guest's power
 chk "no reboot/reset/destroy/shutdown of the guest in code" "$(grep -v '^ *#' "$SCRIPT" | grep -cE 'virsh.*(reset|destroy|shutdown|reboot)|[^t]reboot ')" 0
 
