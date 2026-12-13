@@ -472,6 +472,19 @@ chk "fixtures drop: the device is the run's" "$(head -2 "$T/adb5.log" | tr '\n' 
 chk "fixtures drop: exactly the pushed names, quoted" "$(grep -c "^'/sdcard/Download/send-1-media-large.bin'$\|^'/sdcard/Download/send-1-отчёт тест.pdf'$" "$T/adb5.log")" 2
 chk "fixtures drop: nothing else is removed" "$(grep -c '^./sdcard/' "$T/adb5.log")" 2
 chk "fixtures drop: the run says so" "$(grep -c '^STAGE scenario fixtures dropped 2 from /sdcard/Download (rc 0)$' "$R5")" 1
+# the reuse source disappears after the run was planned (13.12: a concurrent run's PRUNE removed it and
+# the master run copied no APK): the run builds instead of running the scenario on a missing APK.
+# The tree's own selectors lint runs inside the reuse branch before the copy, so it removes the source.
+printf 'import shutil, sys\nshutil.rmtree("%s/run-%s", ignore_errors=True)\nprint("SEL last line rc=0")\nsys.exit(0)\n' "$S5D" "${B5:0:12}" > "$W5/tool/check_selectors.py"
+printf '#!/bin/sh\necho "SLOT BUILD CALLED"\nprintf apk > "$3/app-x86_64-release.apk"; printf apk > "$3/app-arm64-v8a-release.apk"\nexit 0\n' > "$T/slotbuild5b.sh"; chmod +x "$T/slotbuild5b.sh"
+g5 add -A; g5 commit -q -m toolgone; g5 push -q "$C5" HEAD:refs/heads/master
+run5 PB_ANDROID_BUILD_CMD="$T/slotbuild5b.sh"
+R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
+chk "reuse gone: the run says the source is gone" "$(grep -c '^STAGE android reuse source of .* is gone: building$' "$R5")" 1
+chk "reuse gone: no REUSED line" "$(grep -c '^STAGE android REUSED build' "$R5")" 0
+chk "reuse gone: the run builds" "$(grep -c 'SLOT BUILD CALLED' "$R5")" 1
+chk "reuse gone: the built APK reaches the scenario" "$(grep -c 'PHASE_SCENARIO CALLED' "$R5")" 1
+chk "reuse gone: the verdict does not claim a reused build" "$(grep '^ANDROID ' "$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/verdict3" 2>/dev/null | grep -c 'build=reused')" 0
 printf 'import sys\nprint("SEL last line rc=1")\nsys.exit(1)\n' > "$W5/tool/check_selectors.py"
 g5 add -A; g5 commit -q -m toolred; g5 push -q "$C5" HEAD:refs/heads/master
 run5

@@ -1318,24 +1318,33 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
     reuse_chk="$( cd "$WT" && schema_checks 2>&1 )"; reuse_rc=$?
     printf '%s\n' "$reuse_chk"
     [ "$reuse_rc" = 0 ] || return "$reuse_rc"
-    prev="$(reuse_dir "$REUSE_android")"
-    for apkf in "$prev"/app-*-release.apk; do
-      [ -f "$apkf" ] || continue
-      cp "$apkf" "$dir/${apkf##*/}" || { echo "STAGE android FAIL: cannot reuse ${apkf##*/}"; return 94; }
-      cp "$apkf.mode" "$dir/${apkf##*/}.mode" 2>/dev/null || true
-    done
-    # intent: the real-phone arm64 APK must not carry an older mtime than the stand's x86_64 APK —
-    #   the goal check reads a newer x86_64 as "not the same build" and red-flags the tick. The
-    #   glob above copies alphabetically, arm64 first, so equalize the mtimes after the loop.
-    [ -f "$dir/app-x86_64-release.apk" ] && [ -f "$dir/app-arm64-v8a-release.apk" ] && \
-      touch -r "$dir/app-x86_64-release.apk" "$dir/app-arm64-v8a-release.apk"
-    # intent: run dir carries BASE.txt naming the sha it serves, same as a fresh publish
-    [ -f "$dir/SHA" ] && cat "$dir/SHA" > "$dir/BASE.txt"
-    # END_ANDROID_REUSE
-    : > "$dir/cores.done"
-    echo "STAGE android REUSED build of ${REUSE_android:0:12} (tool/ only changed) apk_sha256=$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)"
-    phase_scenario "$dir"
-    return $?
+    # intent: reuse_sha saw the source APKs when the run was planned; a concurrent run's PRUNE or a
+    #   new build of this line can remove them before this point (13.12: a master run copied no APK
+    #   and its scenario failed on the missing file). A gone source makes this run build instead.
+    if prev="$(reuse_dir "$REUSE_android")"; then
+      for apkf in "$prev"/app-*-release.apk; do
+        [ -f "$apkf" ] || continue
+        cp "$apkf" "$dir/${apkf##*/}" || { echo "STAGE android FAIL: cannot reuse ${apkf##*/}"; return 94; }
+        cp "$apkf.mode" "$dir/${apkf##*/}.mode" 2>/dev/null || true
+      done
+    fi
+    if [ ! -f "$dir/app-x86_64-release.apk" ] || [ ! -f "$dir/app-arm64-v8a-release.apk" ]; then
+      echo "STAGE android reuse source of ${REUSE_android:0:12} is gone: building"
+      REUSE_android=""
+    else
+      # intent: the real-phone arm64 APK must not carry an older mtime than the stand's x86_64 APK —
+      #   the goal check reads a newer x86_64 as "not the same build" and red-flags the tick. The
+      #   glob above copies alphabetically, arm64 first, so equalize the mtimes after the loop.
+      [ -f "$dir/app-x86_64-release.apk" ] && [ -f "$dir/app-arm64-v8a-release.apk" ] && \
+        touch -r "$dir/app-x86_64-release.apk" "$dir/app-arm64-v8a-release.apk"
+      # intent: run dir carries BASE.txt naming the sha it serves, same as a fresh publish
+      [ -f "$dir/SHA" ] && cat "$dir/SHA" > "$dir/BASE.txt"
+      # END_ANDROID_REUSE
+      : > "$dir/cores.done"
+      echo "STAGE android REUSED build of ${REUSE_android:0:12} (tool/ only changed) apk_sha256=$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)"
+      phase_scenario "$dir"
+      return $?
+    fi
   fi
   local rc
   if [ -n "${PB_ANDROID_BUILD_CMD:-}" ]; then   # test seam: replaces the slot build
@@ -1869,7 +1878,8 @@ headless_step() { # dir
 verdict3() { # sha dir task android_verdict rc failed_step
   local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h
   a="ANDROID $av step=${ast:--} rc=$arc"
-  [ -z "${REUSE_android:-}" ] || a="$a build=reused:${REUSE_android:0:12}"
+  # the pipeline runs in a subshell: a reuse that fell back to a build (source gone) is read from its log
+  [ -z "${REUSE_android:-}" ] || ! grep -q '^STAGE android REUSED build' "$dir/run.log" 2>/dev/null || a="$a build=reused:${REUSE_android:0:12}"
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
