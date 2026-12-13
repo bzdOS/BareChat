@@ -379,6 +379,22 @@ bt_clean() { # $1 = branch (named in the journal line)
     "build/ removed: tree ${bt}kB > ceiling ${BT_CEILING_KB}kB" | jappend 2>/dev/null || :
 }
 
+# START_PRUNE_SAID
+# purpose: Log what rm actually did: "removed" only when the directory is gone. A directory that
+#   outlives rm -rf (a FUSE mount left inside it by a killed run) is logged as "PRUNE failed" with
+#   the first mount point under it, never as removed: the false "removed" repeated every tick for
+#   days and hid that the disk was not freed.
+# input: $1 path, $2 name, $3 the "removed" line.
+# sideEffects: one tick.log line.
+prune_said() {
+  local mnt real
+  if [ ! -e "$1" ]; then say "$3"; return 0; fi
+  real="$(readlink -f -- "$1" 2>/dev/null)"; real="${real:-$1}"
+  mnt="$(awk -v p="$real/" 'index($2, p) == 1 { print $2; exit }' /proc/self/mounts 2>/dev/null)"
+  say "PRUNE failed $2: still present after rm${mnt:+ (mount inside: $mnt)}"
+}
+# END_PRUNE_SAID
+
 # Pruning: after a tick, remove every $STATE/task_<x> directory. Only the master tip is
 # built, so a task_* directory is a leftover of the time task/* branches were built; the
 # master directory is named master and is never a candidate. Never: anything not named
@@ -406,7 +422,7 @@ prune_state() {
     fi
     sz="$(du -sh -- "$rp" 2>/dev/null | cut -f1)"
     if [ "$dry" = 1 ]; then printf 'would remove %s\t%s\n' "$rp" "${sz:-?}"
-    else rm -rf -- "$rp"; say "PRUNE removed $name ($sz): task/* branches are not built"; fi
+    else rm -rf -- "$rp" 2>/dev/null; prune_said "$rp" "$name" "PRUNE removed $name ($sz): task/* branches are not built"; fi
   done
   # run-<sha12> directories: the newest PB_RUN_KEEP stay; one with a running marker or the published
   # one is never removed. Never touched here: build-base, slot-*/ (upper/work of a mounted slot) and the
@@ -421,7 +437,7 @@ prune_state() {
       kept=$((kept + 1)); continue
     fi
     if [ "$dry" = 1 ]; then printf 'would remove %s\t%s\n' "$rd" "$(du -sh -- "$rd" 2>/dev/null | cut -f1)"
-    else rm -rf -- "$rd"; say "PRUNE removed $rn: older than the newest $keep runs"; fi
+    else rm -rf -- "$rd" 2>/dev/null; prune_said "$rd" "$rn" "PRUNE removed $rn: older than the newest $keep runs"; fi
   done
 }
 

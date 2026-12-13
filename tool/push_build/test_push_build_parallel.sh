@@ -288,6 +288,13 @@ chk "e: run dir with a running marker is not pruned (the builder is alive)" "$(l
 chk "e: older run dir without marker is pruned" "$(ls -d "$S/run-bbbbbbbbbbbb" 2>/dev/null | wc -l)" 0
 chk "e: build-base is not pruned" "$(cat "$S/build-base/warm.txt")" warm
 chk "e: the tick built the tip too" "$(ls -d "$S"/run-[0-9a-f]*/ 2>/dev/null | wc -l)" 2
+# a run dir that outlives rm -rf (a mount left inside by a killed run) is "PRUNE failed", never "removed"
+mkdir -p "$S/run-dddddddddddd"; echo x > "$S/run-dddddddddddd/f"; touch -d '2001-01-01' "$S/run-dddddddddddd"
+printf '#!/bin/sh\ncase "$*" in *run-dddddddddddd*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v rm)" > "$T/stubs/rm"; chmod +x "$T/stubs/rm"
+newc > /dev/null; PB_RUN_KEEP=0 PATH="$STUBPATH" bash "$SCRIPT" > /dev/null 2>&1
+rm -f "$T/stubs/rm"
+chk "e: undeletable run dir is logged as failed" "$(grep -c 'PRUNE failed run-dddddddddddd: still present' "$S/tick.log")" 1
+chk "e: undeletable run dir is never logged as removed" "$(grep -c 'PRUNE removed run-dddddddddddd' "$S/tick.log")" 0
 
 # ================= g, h, i: build-base refreshed inside the slot-1 run ==========================
 # pipeline that also records the android build like the real one does (that is what asks for a refresh)
