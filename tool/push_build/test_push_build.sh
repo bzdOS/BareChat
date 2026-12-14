@@ -451,7 +451,20 @@ run5() { env -u PB_PIPELINE_CMD PB_CANON="$C5" PB_STATE="$S5D" PB_BUILD_TREE="$W
 printf '#!/bin/sh\necho "SLOT BUILD CALLED"\nexit 0\n' > "$T/slotbuild5.sh"; chmod +x "$T/slotbuild5.sh"
 # the scenario stub leaves two pushed fixtures, as media_fixtures.py does under <run dir>/scn/run-*/media-fixtures
 printf '#!/bin/sh\necho "PHASE_SCENARIO CALLED"\nmkdir -p "$1/scn/run-1/media-fixtures"\n: > "$1/scn/run-1/media-fixtures/send-1-media-large.bin"\n: > "$1/scn/run-1/media-fixtures/send-1-отчёт тест.pdf"\nexit 0\n' > "$T/scn5.sh"; chmod +x "$T/scn5.sh"
-printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> "%s/adb5.log"\n' "$T" > "$T/adb5.sh"; chmod +x "$T/adb5.sh"
+# the adb stub logs its arguments; with $T/adb5.forced present its screen is forced (as the stand was on 13.12)
+# until `wm size reset` / `wm density reset`
+cat > "$T/adb5.sh" <<EOS
+#!/bin/sh
+printf '%s\\n' "\$@" >> "$T/adb5.log"
+case "\$*" in
+  *"shell wm size reset") rm -f "$T/adb5.forced" ;;
+  *"shell wm density reset") rm -f "$T/adb5.forced.d" ;;
+  *"shell wm size") echo "Physical size: 400x898"; [ -e "$T/adb5.forced" ] && echo "Override size: 1280x800" ;;
+  *"shell wm density") echo "Physical density: 156"; [ -e "$T/adb5.forced.d" ] && echo "Override density: 160" ;;
+esac
+exit 0
+EOS
+chmod +x "$T/adb5.sh"
 run5   # baseline: the tip is recorded, nothing is built
 B5="$(git -C "$C5" rev-parse refs/heads/master)"
 printf '%s\n' "$B5" > "$S5D/built.android"; mkdir -p "$S5D/run-${B5:0:12}"
@@ -469,9 +482,23 @@ chk "reuse gate: green lint does not rebuild" "$(grep -c 'SLOT BUILD CALLED' "$R
 # the scenario's fixtures leave the device's Download after the run, by exact name (12.12: 5 GB of past large files)
 chk "fixtures drop: one rm on the device" "$(grep -c '^rm$' "$T/adb5.log" 2>/dev/null)" 1
 chk "fixtures drop: the device is the run's" "$(head -2 "$T/adb5.log" | tr '\n' ' ')" "-s x "
+chk "display: an unforced screen is left alone" "$(grep -c '^reset$' "$T/adb5.log")" 0
+chk "display: and the run says nothing about it" "$(grep -c '^STAGE scenario display reset' "$R5")" 0
 chk "fixtures drop: exactly the pushed names, quoted" "$(grep -c "^'/sdcard/Download/send-1-media-large.bin'$\|^'/sdcard/Download/send-1-отчёт тест.pdf'$" "$T/adb5.log")" 2
 chk "fixtures drop: nothing else is removed" "$(grep -c '^./sdcard/' "$T/adb5.log")" 2
 chk "fixtures drop: the run says so" "$(grep -c '^STAGE scenario fixtures dropped 2 from /sdcard/Download (rc 0)$' "$R5")" 1
+# a screen forced from outside the run goes back to the device's own before the scenario (13.12: 1280x800 left
+# on the stand hid Delete below the message menu's visible part, delete_message_both_sides red on every run)
+: > "$T/adb5.log"; : > "$T/adb5.forced"; : > "$T/adb5.forced.d"
+printf '%s\n' "$B5" > "$S5D/built.android"
+printf 'import sys\nprint("SEL last line rc=0")\nsys.exit(0)\n' > "$W5/tool/check_selectors.py"; echo 1 > "$W5/tool/forced"
+g5 add -A; g5 commit -q -m forced; g5 push -q "$C5" HEAD:refs/heads/master
+run5
+R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
+chk "display: the forced size is reset before the scenario" "$(awk '/^reset$/{r=NR} END{print r?"y":"n"}' "$T/adb5.log"):$([ -e "$T/adb5.forced" ] && echo n || echo y)" y:y
+chk "display: the forced density is reset too" "$([ -e "$T/adb5.forced.d" ] && echo n || echo y)" y
+chk "display: the run names what was forced and what it is now" "$(grep -c '^STAGE scenario display reset: forced size 1280x800, density 160; now Physical size: 400x898$' "$R5")" 1
+chk "display: the reset comes before the scenario" "$(awk '/^STAGE scenario display reset/{a=NR} /PHASE_SCENARIO CALLED/{b=NR} END{print (a && b && a < b) ? "y" : "n"}' "$R5")" y
 # the reuse source disappears after the run was planned (13.12: a concurrent run's PRUNE removed it and
 # the master run copied no APK): the run builds instead of running the scenario on a missing APK.
 # The tree's own selectors lint runs inside the reuse branch before the copy, so it removes the source.

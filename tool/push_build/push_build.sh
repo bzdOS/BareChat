@@ -1293,6 +1293,34 @@ device_fixtures_drop() {
   return 0
 }
 
+# START_DEVICE_DISPLAY_RESET
+# purpose: Put the device's screen back to its own size and density before the scenario. The scenario's
+#   steps were measured on the phone screen of the device (400x898); a size forced from outside the run
+#   (13.12 evening: `wm size` override 1280x800 left on the stand) turns the message menu into a short
+#   landscape sheet whose lower items (Delete) are off its visible part, and delete_message_both_sides
+#   went red on every run with no change in the app.
+# input: DEVICE; PB_ADB replaces adb (test seam). No DEVICE: nothing to do.
+# output: one "STAGE scenario display reset" line when something was forced; never fails the run.
+# sideEffects: [adb shell wm size reset / wm density reset on $DEVICE, only when an override is set]
+# tags: [io]
+# END_DEVICE_DISPLAY_RESET
+device_display_reset() {
+  local adb="${PB_ADB:-adb}" size dens was="" now
+  [ -n "$DEVICE" ] || return 0
+  size="$(timeout 30 $adb -s "$DEVICE" shell wm size 2>/dev/null | tr -d '\r')"
+  dens="$(timeout 30 $adb -s "$DEVICE" shell wm density 2>/dev/null | tr -d '\r')"
+  case "$size" in *"Override size:"*)
+    was="size ${size##*Override size: }"; timeout 30 $adb -s "$DEVICE" shell wm size reset >/dev/null 2>&1 ;;
+  esac
+  case "$dens" in *"Override density:"*)
+    was="${was:+$was, }density ${dens##*Override density: }"; timeout 30 $adb -s "$DEVICE" shell wm density reset >/dev/null 2>&1 ;;
+  esac
+  [ -n "$was" ] || return 0
+  now="$(timeout 30 $adb -s "$DEVICE" shell wm size 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+  echo "STAGE scenario display reset: forced $was; now ${now% }"
+  return 0
+}
+
 phase_scenario() {
   local dir="$1" rc
   SCN_DEVICE_LOCK="$DEVICE_LOCK"
@@ -1306,6 +1334,7 @@ phase_scenario() {
       echo "STAGE scenario FAIL: device busy: lock $DEVICE_LOCK still held after ${LOCK_WAIT}s"; return 75
     fi
   fi
+  device_display_reset   # under the device lock, before the scenario sees the screen
   phase_scenario_body "$dir"; rc=$?
   device_fixtures_drop "$dir"   # still under the device lock: no other run's scenario is on the device
   lane_release android-device
