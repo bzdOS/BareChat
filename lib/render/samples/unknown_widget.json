@@ -1,0 +1,6 @@
+{
+  "widgets": [
+    {"type": "Text", "data": "известный виджет"},
+    {"type": "UnknownWidget", "data": "заведомо незнакомый виджет"}
+  ]
+}
