@@ -1967,6 +1967,7 @@ windows_step() { # sha branch dir task
     if [ -n "${REUSE_windows:-}" ]; then
       reused=" build=reused:${REUSE_windows:0:12}"
       echo "build reused from ${REUSE_windows:0:12} (tool/ only changed)" > "$wd/build.log"
+<<<<<<< HEAD
     fi
     # A reused app build still needs the guest's input* leftovers from earlier runs removed.
     win_reclaim_stale "$wd/lane.log"
@@ -1996,9 +1997,24 @@ windows_step() { # sha branch dir task
         printf '%s\n' "$sha" > "$STATE/built.windows"
       else
         step=build; reason="$(tail -1 "$wd/build.log" | tr -d '\n\t' | cutc 160)"
+=======
+      # When reusing, skip retention that would delete the guest exe;
+      # the reuse marker is invalidated so next tick builds fresh.
+      last=""
+    else
+      # A reused app build still needs the guest's input* leftovers from earlier runs removed.
+      ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
+      case $rc in 0) ;; 2) prune=SKIPPED ;; *) prune=FAIL ;; esac
+      if [ -z "${REUSE_windows:-}" ]; then
+        if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
+          printf '%s\n' "$sha" > "$STATE/built.windows"
+        else
+          step=build; reason="$(tail -1 "$wd/build.log" | tr -d '\n\t' | cutc 160)"
+        fi
+>>>>>>> 6d801f5b (fix: skip retention on reuse×wipe Windows build; REUSE_windows sets last=)
       fi
+      last="$(tail -1 "$wd/build.log" 2>/dev/null | tr -d '\n\t' | cutc 160)"
     fi
-    last="$(tail -1 "$wd/build.log" 2>/dev/null | tr -d '\n\t' | cutc 160)"
   fi
   scn=none
   if [ -z "$step" ]; then
