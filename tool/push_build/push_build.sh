@@ -1727,7 +1727,7 @@ win_ping() {
   timeout 60 python3 -c "import sys; sys.path.insert(0, 'tool/windows'); import guest_agent as G; G.agent({'execute': 'guest-ping'}, timeout=30)"
 }
 windows_step() { # sha branch dir task
-  local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok last="" v=OK rc=0 reused=""
+  local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok wipe=ok last="" v=OK rc=0 reused=""
   local bsrc bw=0
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
   # side B joins as this sha's Linux bundle: this run's own copy when the Linux
@@ -1779,6 +1779,12 @@ windows_step() { # sha branch dir task
     win_reclaim_stale "$wd/lane.log"
   ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
     case $rc in 0) ;; 2) prune=SKIPPED ;; *) prune=FAIL ;; esac
+    # wipe the guest's half-built bundle (build\\windows + .dart_tool\\flutter_build) before
+    # the guest flutter_build, so an incremental run cannot reuse a stale app.so (half-built
+    # bundle: barechat.exe relinked but data\\app.so untouched). Non-fatal: a failed wipe is
+    # named (wipe=FAIL) but the build still runs.
+    ( cd "$WT" && ${PB_WIN_WIPE_CMD:-python3 -c "import sys; sys.path.insert(0,'tool/windows'); import guest_agent as G; G.guest_ps(r'''\\$root='E:\\bc-gb'; foreach ($rel in @('build\\windows','.dart_tool\\flutter_build')) { \\$d=Join-Path \\$root \\$rel; if (Test-Path -LiteralPath \\$d) { Remove-Item -LiteralPath \\$d -Recurse -Force } }''', 300)"} ) > "$wd/wipe.log" 2>&1; rc=$?
+    case $rc in 0) ;; *) wipe=FAIL ;; esac
     if [ -z "${REUSE_windows:-}" ]; then
       if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
         printf '%s\n' "$sha" > "$STATE/built.windows"
@@ -1804,6 +1810,9 @@ windows_step() { # sha branch dir task
   if [ -z "$step" ] && [ "$prune" = FAIL ]; then
     step=prune; reason="$(grep -E '^FAIL' "$wd/retention.log" | tail -1 | tr -d '\n\t' | cutc 160)"; reason="${reason:-prune failed, see retention.log}"
   fi
+  if [ -z "$step" ] && [ "$wipe" = FAIL ]; then
+    step=wipe; reason="$(tail -1 "$wd/wipe.log" | tr -d '\n\t' | cutc 160)"; reason="${reason:-wipe failed, see wipe.log}"
+  fi
   [ -z "$step" ] || v=FAIL
   # START_STAND_PROBE_WINDOWS
   local probe="" ; local -a pc=()
@@ -1822,10 +1831,10 @@ windows_step() { # sha branch dir task
     reason="$reason $probe"
   fi
   # END_STAND_PROBE_WINDOWS
-  printf 'WINDOWS %s step=%s prune=%s scenario=%s %s%s\n' "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$reused" > "$dir/windows.line"
+  printf 'WINDOWS %s step=%s prune=%s wipe=%s scenario=%s %s%s\n' "$v" "${step:--}" "$prune" "$wipe" "$scn" "${reason:-$last}" "$reused" > "$dir/windows.line"
   win_reclaim_stale "$wd/lane.log"
   lane_release windows-guest
-  say "WINDOWS $v ${sha:0:12} step=${step:--} prune=$prune"
+  say "WINDOWS $v ${sha:0:12} step=${step:--} prune=$prune wipe=$wipe"
   printf 'NOTE: #%s push_build windows %s: %s (step: %s, prune: %s, scenario: %s) %s. Log: %s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$shown" | hub_say
   return 0
 }
@@ -2019,7 +2028,7 @@ process() { # sha branch
     elif [ "$rc" != 0 ]; then
       local pst; pst="$(failed_step "$run")"; pst="$(clean_step "$pst")"
       [ "${PB_LINUX:-0}" != 1 ] || printf 'LINUX FAIL step=%s not started: the run failed before the cores were ready (rc=%s)\n' "${pst:--}" "$rc" > "$run/linux.line"
-      [ "${PB_WINDOWS:-0}" != 1 ] || printf 'WINDOWS FAIL step=%s prune=skipped scenario=- not started: the run failed before the cores were ready (rc=%s)\n' "${pst:--}" "$rc" > "$run/windows.line"
+      [ "${PB_WINDOWS:-0}" != 1 ] || printf 'WINDOWS FAIL step=%s prune=skipped wipe=skipped scenario=- not started: the run failed before the cores were ready (rc=%s)\n' "${pst:--}" "$rc" > "$run/windows.line"
       desktop_skip=1
     fi
   fi

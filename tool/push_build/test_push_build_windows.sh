@@ -42,6 +42,7 @@ printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
 printf 'echo ping >> "%s/winlog"\nif [ -f "%s/ping_fail" ]; then echo "virsh: timed out"; exit 1; fi\n' "$T" "$T" > "$T/ping.sh"
 printf 'echo agent >> "%s/winlog"\nif [ -f "%s/agent_fail" ]; then echo "FAIL guest_agent_restart: QEMU-GA pid 4588 unchanged after 120s"; exit 1; fi\necho "OK guest_agent_restart: pid 1 -> 2 in 9s"\n' "$T" "$T" > "$T/agent.sh"
 printf 'echo retention >> "%s/winlog"\n[ ! -f "%s/prune_fail" ]\n' "$T" "$T" > "$T/ret.sh"
+printf 'echo wipe >> "%s/winlog"\n[ ! -f "%s/wipe_fail" ]\n' "$T" "$T" > "$T/wipe.sh"
 printf 'echo build >> "%s/winlog"\nif [ -f "%s/build_fail" ]; then echo "FAIL guest_release: build.ps1 exited 1"; exit 1; fi\necho "OK guest_release: sha=abc zip=z sha256=00"\n' "$T" "$T" > "$T/winbuild.sh"
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in; content is never read by the stubs
 export STAND_ACCOUNTS_FILE="$T/stand.acc"
@@ -49,7 +50,7 @@ printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_REQUIRED_PLATFORMS=android   # these checks look at the Windows step alone; the run status is in test_push_build_gate3.sh
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
-export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD="bash $T/agent.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
+export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD="bash $T/agent.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD="bash $T/wipe.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
 J="$S/journal.tsv"
 # the Android row of the run's verdict3 (the journal status now covers all platforms)
 verdict() { sed -n 1p "$S/master/verdict3" | cut -d' ' -f2; }
@@ -69,7 +70,7 @@ export PB_WINDOWS=1
 reset; M2="$(newm)"
 bash "$SCRIPT"
 chk "on: Android verdict" "$(verdict "$M2")" OK
-chk "on: ping, agent restart, prune, build, then scenario" "$(winlog)" "ping agent retention build scenario "
+chk "on: ping, agent restart, prune, wipe, build, then scenario" "$(winlog)" "ping agent retention wipe build scenario "
 chk "on: windows line" "$(wline)" "WINDOWS OK step=- prune=ok"
 chk "on: line carries the scenario result" "$(grep -c 'scenario=OK steps=7/7' "$S/master/windows.line")" 1
 chk "on: verdict3 row carries it" "$(sed -n 3p "$S/master/verdict3" | grep -c 'scenario=OK steps=7/7')" 1
@@ -111,7 +112,7 @@ PB_HOMESERVER=http://hs.example:8449 PB_WIN_HOMESERVER=http://localhost:1 bash "
 chk "loopback PB_WIN_HOMESERVER refused even with good PB_HOMESERVER" "$(cut -d' ' -f2,3 "$S/master/windows.line")" "FAIL step=homeserver"
 reset; newm >/dev/null
 PB_HOMESERVER=http://127.0.0.1:18449 PB_WIN_HOMESERVER=http://hs.example:8008 bash "$SCRIPT"
-chk "loopback PB_HOMESERVER ok when PB_WIN_HOMESERVER is set" "$(winlog)" "ping agent retention build scenario "
+chk "loopback PB_HOMESERVER ok when PB_WIN_HOMESERVER is set" "$(winlog)" "ping agent retention wipe build scenario "
 
 # a silent guest: red line with the reason, nothing else touched
 reset; : > "$T/ping_fail"; M3="$(newm)"
@@ -149,19 +150,19 @@ chk "no SCENARIO line: FAIL step=scenario-noline" "$(wline)" "WINDOWS FAIL step=
 reset; echo rcfail > "$T/scn_mode"; newm >/dev/null; bash "$SCRIPT"
 chk "OK line but nonzero rc: FAIL" "$(wline)" "WINDOWS FAIL step=scenario-rc prune=ok"
 reset; : > "$T/build_fail"; newm >/dev/null; bash "$SCRIPT"
-chk "build fail: scenario not run" "$(winlog)" "ping agent retention build "
+chk "build fail: scenario not run" "$(winlog)" "ping agent retention wipe build "
 
 # a failed prune does not stop the build and is named
 reset; : > "$T/prune_fail"; M5="$(newm)"
 bash "$SCRIPT"
-chk "prune fail: build still ran" "$(winlog)" "ping agent retention build scenario "
+chk "prune fail: build still ran" "$(winlog)" "ping agent retention wipe build scenario "
 chk "prune fail: the line is FAIL step=prune" "$(wline)" "WINDOWS FAIL step=prune prune=FAIL"
 
 # Android red does not stop Windows
 reset; echo 1 > "$T/android_rc"; M6="$(newm)"
 bash "$SCRIPT"
 chk "android red: verdict FAIL" "$(verdict "$M6")" FAIL
-chk "android red: Windows ran" "$(winlog)" "ping agent retention build scenario "
+chk "android red: Windows ran" "$(winlog)" "ping agent retention wipe build scenario "
 
 # ---- build reuse (tool/ only) and Linux + Windows side by side --------------------------------
 # a commit that adds one file at the given path on top of master's tree
@@ -296,7 +297,7 @@ cp "$SCRIPT" "$T/harness/tool/push_build/push_build.sh"
 printf '#!/bin/sh\necho agent-default >> "%s/winlog"\necho "OK guest_agent_restart: pid 1 -> 2 in 9s"\n' "$T" > "$T/harness/tool/push_build/guest_agent_restart.py"
 chmod +x "$T/harness/tool/push_build/guest_agent_restart.py"
 MD="$(newm)"
-env -u PB_WIN_AGENT_RESTART_CMD bash "$T/harness/tool/push_build/push_build.sh"
+env -u PB_WIN_AGENT_RESTART_CMD PB_WIN_WIPE_CMD="true" bash "$T/harness/tool/push_build/push_build.sh"
 chk "copy without a helper next to it still restarts the agent from the checkout" "$(winlog)" "ping agent-default retention build scenario "
 chk "copy without a helper next to it: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
 chk "copy without a helper next to it: verdict intact" "$(verdict "$MD")" OK
