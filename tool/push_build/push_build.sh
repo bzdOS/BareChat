@@ -2057,6 +2057,21 @@ publish_run() { # sha rundir
   tmp="$STATE/.publish.$$.${sha:0:12}"; old="$STATE/.${WATCH_BASE}-old.$$"
   printf '%s\n' "$sha" > "$w/SHA"
   rm -rf "$tmp"; cp -al "$w" "$tmp" 2>/dev/null || { rm -rf "$tmp"; cp -a "$w" "$tmp"; } || return 1
+  # a run that failed before producing APKs (prepare/build fail) must not erase APKs that a previous
+  # successful build of another sha already published: carry them forward with their provenance so the
+  # published dir still offers both ABIs of one build (same sha in APK_SHA), while SHA/verdict stay this run's
+  if [ ! -f "$tmp/app-x86_64-release.apk" ] && [ -f "$m/app-x86_64-release.apk" ]; then
+    local _apk _prev_sha
+    _prev_sha="$(cat "$m/APK_SHA" 2>/dev/null)"; [ -n "$_prev_sha" ] || _prev_sha="$(cat "$m/SHA" 2>/dev/null)"
+    for _apk in "$m"/app-*-release.apk "$m"/app-*-release.apk.mode; do
+      [ -f "$_apk" ] || continue
+      cp -al "$_apk" "$tmp/${_apk##*/}" 2>/dev/null || cp "$_apk" "$tmp/${_apk##*/}" || true
+    done
+    [ -z "$_prev_sha" ] || printf '%s\n' "$_prev_sha" > "$tmp/APK_SHA"
+    say "PUBLISH carry-forward APKs from previous publish (${_prev_sha:0:12}) into ${sha:0:12} (run produced no APKs)"
+  elif [ -f "$tmp/app-x86_64-release.apk" ]; then
+    printf '%s\n' "$sha" > "$tmp/APK_SHA"
+  fi
   # every text file of the run that names its own directory now names the published one (sed -i writes a
   # new file, so the hard link to the run directory's copy is broken and that one stays as it was)
   grep -rIlF -- "$w/" "$tmp" 2>/dev/null | while IFS= read -r f; do sed -i "s#$w/#$m/#g" "$f"; done
