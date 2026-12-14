@@ -380,11 +380,34 @@ class ConsoleDriver(Driver):
                     pass
         if r.returncode != 0:
             err = v.get("error") if isinstance(v, dict) else None
-            raise RuntimeError("%s exit %s%s" % (verb, r.returncode, ": " + self._scrub(str(err), (acc_pw,)) if err else ""))
+            detail = ": " + self._scrub(str(err), (acc_pw,)) if err else ""
+            # keep the raw console output for send-file so the cause (queued / refused) is
+            # readable in the step log instead of only the parsed error field
+            if verb == "send-file":
+                raw = self._scrub((r.stdout or "").strip(), (acc_pw,))[:500]
+                raw_err = self._scrub((r.stderr or "").strip(), (acc_pw,))[:500]
+                if raw:
+                    detail += " | stdout: " + raw
+                if raw_err:
+                    detail += " | stderr: " + raw_err
+                if isinstance(v, dict) and v.get("js.error"):
+                    detail += " | js.error: " + self._scrub(str(v.get("js.error")), (acc_pw,))
+            raise RuntimeError("%s exit %s%s" % (verb, r.returncode, detail))
         if not isinstance(v, dict):
             raise RuntimeError("%s: no JSON in output" % verb)
         if v.get("ok") is False:
-            raise RuntimeError("%s: %s" % (verb, self._scrub(str(v.get("error", "ok=false")), (acc_pw,))))
+            reason = self._scrub(str(v.get("error", "ok=false")), (acc_pw,))
+            # instrument send-file failures the same way as the rc != 0 path
+            if verb == "send-file":
+                raw = self._scrub((r.stdout or "").strip(), (acc_pw,))[:500]
+                raw_err = self._scrub((r.stderr or "").strip(), (acc_pw,))[:500]
+                if raw:
+                    reason += " | stdout: " + raw
+                if raw_err:
+                    reason += " | stderr: " + raw_err
+                if v.get("js.error"):
+                    reason += " | js.error: " + self._scrub(str(v.get("js.error")), (acc_pw,))
+            raise RuntimeError("%s: %s" % (verb, reason))
         return v
 
     def seed(self, label):

@@ -213,11 +213,13 @@ def run_console(binary, args, password, env=None, timeout=180, runner=None):
     return r.returncode, r.stdout, r.stderr
 
 
-def send_file_verdict(rc, stdout_json_text):
+def send_file_verdict(rc, stdout_json_text, stderr_text=None):
     """The verdict of one console `send-file` call -> (ok, reason). ok only for rc 0 with "ok": true. A failure's
     reason carries the console's own `error` (why the send stayed queued or was refused) and the queued flag; output
-    that holds no JSON object gives the first 300 characters of the raw text instead."""
+    that holds no JSON object gives the first 300 characters of the raw text instead. Raw stdout and stderr are
+    included in the reason so the cause can be read from the step log."""
     raw = stdout_json_text or ""
+    err = stderr_text or ""
     js = None
     for line in reversed(raw.strip().splitlines()):
         line = line.strip()
@@ -230,12 +232,17 @@ def send_file_verdict(rc, stdout_json_text):
                 js = v
                 break
     if js is None:
-        return False, "send-file rc=%s, unrecognised output: %s" % (rc, raw[:300])
+        reason = "send-file rc=%s, unrecognised output: %s" % (rc, raw[:300])
+        if err.strip():
+            reason += " | stderr: %s" % err.strip()[:300]
+        return False, reason
     if rc == 0 and js.get("ok") is True:
         return True, ""
     reason = "send-file rc=%s ok=%s queued=%s" % (rc, js.get("ok"), js.get("queued"))
     if js.get("error"):
         reason += " error: %s" % js["error"]
+    if err.strip():
+        reason += " | stderr: %s" % err.strip()[:300]
     return False, reason
 
 
