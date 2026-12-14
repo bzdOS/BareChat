@@ -164,6 +164,11 @@
    "platform": "windows",
    "step": "media_saved_file_sha",
    "reason": "Android-only check: the long-press 'Save file' entry copies into public Downloads, read back with adb shell sha256; not implemented in the Windows harness yet"
+  },
+  {
+   "platform": "android",
+   "step": "media_send_video_note",
+   "reason": "Android stand camera app has no stable shutter control on the LineageOS emulator image, so the send step cannot be completed on stand; receiving is media_recv_video_note and headless covers the send flow"
   }
  ],
  "platform_order": {
@@ -186,7 +191,6 @@
    "media_send_images_multi",
    "media_send_video",
    "media_send_voice",
-   "media_send_video_note",
    "media_send_sticker",
    "media_recv_file_large",
    "media_send_file_large",
