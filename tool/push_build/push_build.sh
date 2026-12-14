@@ -1889,6 +1889,7 @@ windows_step() { # sha branch dir task
     ( cd "$WT" && STAND_HOMESERVER="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" STAND_ACCOUNTS_FILE="$STAND_ACCOUNTS_FILE" STAND_OUT="$wd/scn" \
         STAND_LINUX_BUNDLE="$bsrc" BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-$CONSOLE_BIN}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-E:\bc-gb\build\windows\x64\runner\Release}" \
         SCENARIO_ROOM_PRECHECK="${SCENARIO_ROOM_PRECHECK:-1}" \
+        WL_SEMANTICS_REGISTRY_WAIT="${WL_SEMANTICS_REGISTRY_WAIT:-10}" \
         timeout 2400 ${PB_WIN_SCENARIO_CMD:-python3 tool/windows/stand_scenario.py} ) > "$wd/scenario.log" 2>&1; rc=$?
     sline="$(grep -E '^SCENARIO:' "$wd/scenario.log" | tail -1)"
     case "$sline" in
