@@ -9,9 +9,10 @@
 #   the step ends everything it started (the desktop session's bus, gvfs, wsdd) is killed with it; the old
 #   `systemd-run --scope` left them running for days. The step runs inside a11y_bus.sh, which gives each D-Bus
 #   session of it (each app instance) an accessibility bus of its own (the stock one cannot start its registry inside a
-#   user unit). The test matrix server is shared by all runs and must
-#   outlive a step, so it never lives in a step's unit: before and after a run this script starts it as its
-#   own service (run-barechat-hs) when it does not answer. Refuses (rc 2) while another run holds the node's
+#   user unit). Each run gets a test matrix server of its own (START_FRESH_STAND): empty data, accounts registered
+#   for the run, removed after it. With WL_FRESH_HS=0 the old shared server is used: it must outlive a step, so it
+#   never lives in a step's unit: before and after a run this script starts it as its own service (run-barechat-hs)
+#   when it does not answer. Refuses (rc 2) while another run holds the node's
 #   run lock ($RUNS/.run.lock), while the power canary file exists or the package temperature is above
 #   FR_MAX_TEMP (80). A sampler writes load, MemAvailable and temperature to sampler.tsv in the run directory
 #   every FR_SAMPLE seconds and is stopped on any exit. On a green scenario the build name is written to GREEN
@@ -101,9 +102,63 @@ hs_ensure() {
   local i; for i in $(seq $((2 * ${WL_HS_WAIT:-60} + 30))); do hs_up && return 0; sleep 0.5; done
   return 1
 }
-hs_ensure || echo "node_run: the shared test server does not answer before the run; the scenario starts it" >&2
+# START_FRESH_STAND
+# purpose: Give this run a matrix server of its own: an empty data directory, a free port, two accounts registered
+#   just now with a one-time registration token (fresh_accounts.py). The run's scenario is pointed at it through the
+#   same names it already reads (WL_HS_DIR with the in-repo tool/linux/tesths start.sh/stop.sh, WL_HS_URL, WL_HS_LOG,
+#   WL_ACCOUNTS, WL_USER_A, WL_USER_B), and the server and its directory are removed when the run ends.
+# intent: One long-lived server shared by all runs kept everything every run left on it: after a week the two
+#   accounts of the stand had 56 and 100 devices with keys, a room key went to each of them and the console's file
+#   send outlasted its 20 s (media_recv_file red for a week). An integration run must start from nothing; a server
+#   of its own makes stand cleanup (prune) unnecessary instead of trying to undo the previous runs.
+# input: WL_FRESH_HS (1 by default; 0 keeps the shared server of the env file), TESTHS_BIN (the server binary of the
+#   env file; without it no server is configured and nothing is started), WL_SERVER_NAME, WL_HS_TOKEN_SECRET_FILE,
+#   WL_HS_WAIT, WL_FRESH_ROOT (where the run's directory is made, default /var/tmp).
+# output: fresh_up rc 0 with the names above exported; fresh_down [run dir] stops the server, copies its log into the
+#   run directory and removes the server's directory.
+# sideEffects: one server process and one directory per run, both gone after it.
+# END_FRESH_STAND
+fresh=""
+fresh_start() {
+  ( [ -z "${WL_HS_TOKEN_SECRET_FILE:-}" ] || export MATRIX_HS_TOKEN_SECRET="$(cat "$WL_HS_TOKEN_SECRET_FILE")"
+    exec "$WL_HS_DIR/start.sh" 9>&- ) >/dev/null
+}
+fresh_up() {
+  local tesths="$SRC_ROOT/wl-scn-src-$s8/tool/linux/tesths" port sfx
+  [ -x "$tesths/start.sh" ] && [ -x "$tesths/stop.sh" ] || { echo "node_run: $tesths/start.sh or stop.sh missing" >&2; return 1; }
+  fresh="$(mktemp -d "${WL_FRESH_ROOT:-/var/tmp}/bc-run-hs.XXXXXX")" || return 1
+  port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')" || return 1
+  export TESTHS_DATA="$fresh/data" TESTHS_ADDR="127.0.0.1:$port" TESTHS_NAME="${WL_SERVER_NAME:-localhost}" \
+    TESTHS_WAIT="${WL_HS_WAIT:-60}" MATRIX_HS_REGISTRATION_TOKEN_FILE="$fresh/registration.tok"
+  export WL_HS_DIR="$tesths" WL_HS_URL="http://$TESTHS_ADDR" WL_HS_LOG="$fresh/data/hs.log" WL_ACCOUNTS="$fresh/accounts.env"
+  fresh_start || { echo "node_run: the run's own server did not start: $(tail -3 "$WL_HS_LOG" 2>/dev/null | tr '\n' ' ')" >&2; return 1; }
+  sfx="$(python3 "$here/fresh_accounts.py" --hs "$WL_HS_URL" --token-file "$MATRIX_HS_REGISTRATION_TOKEN_FILE" \
+    --accounts "$WL_ACCOUNTS" --prefix bc_lin_ --count 2)" || return 1
+  set -- $sfx; [ $# = 2 ] || { echo "node_run: no accounts registered" >&2; return 1; }
+  export WL_USER_A="$1" WL_USER_B="$2"
+  echo "node_run: the run's own server $WL_HS_URL in $fresh, accounts bc_lin_$1 bc_lin_$2" >&2
+}
+fresh_down() {
+  [ -n "$fresh" ] || return 0
+  "$WL_HS_DIR/stop.sh" >/dev/null 2>&1
+  [ -z "${1:-}" ] || [ ! -d "$1" ] || cp "$WL_HS_LOG" "$1/hs.log" 2>/dev/null
+  rm -rf "$fresh"; fresh=""
+}
+# the server answers between the parts of a run (a step may have stopped it and its unit took the restart down)
+stand_ensure() {
+  if [ -n "$fresh" ]; then hs_up || fresh_start; else hs_ensure; fi
+}
+if [ "${WL_FRESH_HS:-1}" = 1 ] && [ -n "${TESTHS_BIN:-}" ]; then
+  if ! fresh_up; then
+    fresh_down
+    echo "GATE=${WL_GATES:-0} REPEAT=${WL_R_N:-20} SCENARIO=FAIL step=fresh_stand the run's own test server or its accounts could not be set up"
+    exit 1
+  fi
+else
+  hs_ensure || echo "node_run: the shared test server does not answer before the run; the scenario starts it" >&2
+fi
 log="$(mktemp)"; sampler=""
-cleanup() { [ -z "$sampler" ] || kill "$sampler" 2>/dev/null; rm -f "$log"; }
+cleanup() { [ -z "$sampler" ] || kill "$sampler" 2>/dev/null; rm -f "$log"; fresh_down; }
 trap cleanup EXIT
 sampler_file="$RUNS/.sampler-$s8.tsv"; : > "$sampler_file"
 ( while :; do
@@ -123,8 +178,10 @@ if [ "$mode" = lite ]; then
   part_ok() { grep -q "^LITE $1: OK" "$log" && echo ok || echo FAIL; }
   scoped "$scn"
   g="$(grep '^SCENARIO:' "$log" | tail -1)"; g="${g:-SCENARIO: none}"
+  stand_ensure
   scoped "$lite" console
   c="$(part_ok console)"
+  stand_ensure
   scoped "$lite" showcase
   s="$(part_ok showcase)"
   gs=FAIL; case "$g" in "SCENARIO: OK"*) gs=ok ;; esac
@@ -138,11 +195,13 @@ else
   scoped "$scn"
 fi
 # whatever the steps left of the shared server went down with the last step's unit: bring it back for the next run
-hs_ensure || echo "node_run: the shared test server does not answer after the run" >&2
+[ -n "$fresh" ] || hs_ensure || echo "node_run: the shared test server does not answer after the run" >&2
 last="$(grep '^SCENARIO:' "$log" | tail -1)"; last="${last:-SCENARIO: none}"
 case "$last" in "SCENARIO: OK"*) printf '%s\n' "$s8" > "$STORE/GREEN" ;; esac
 d="$(printf '%s' "$last" | sed -n 's/.*table=\(.*\)\/steps.tsv.*/\1/p')"
 [ -z "$d" ] || [ ! -d "$d" ] || cp "$sampler_file" "$d/sampler.tsv"
+# the run's own server goes with the run; its log stays with the run's evidence
+fresh_down "$d"
 rm -f "$sampler_file"
 # keep the newest SPARE_KEEP_RUNS runs on the node (the same 5 the pulled copies keep): nothing else ever removed them,
 # and a full run (~160M, media databases included) filled the node's disk at about 3G a day. The run that just ended

@@ -22,7 +22,8 @@
 #   FED_MUTATE=system drops --user (the service would go to the system manager, which needs a polkit rule that
 #   lets it become root): the offline part must turn red. FED_MUTATE=noa11y runs a step without a11y_bus.sh: the
 #   offline part must turn red. FED_MUTATE=shared exports one accessibility bus for the whole step again (every app
-#   instance and portal on one registry): the offline part must turn red. FED_MUTATE=pidfile finds the server by TESTHS_DATA/hs.pid again: the real part must
+#   instance and portal on one registry): the offline part must turn red. FED_MUTATE=fresh runs on the shared server
+#   again (no server of the run's own): the offline part must turn red. FED_MUTATE=pidfile finds the server by TESTHS_DATA/hs.pid again: the real part must
 #   turn red.
 # END_TEST_NODE_RUN
 set -uo pipefail
@@ -40,12 +41,13 @@ chk() { total=$((total+1)); [ "$2" = "$3" ] || fails="$fails ${1// /_}"; [ "$2" 
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null && echo y || echo n; }
 
 # the copy under test, with the deliberate defect of FED_MUTATE applied
-C="$T/copy"; mkdir -p "$C"; cp "$here"/run_unit.sh "$here"/node_run.sh "$here"/node_cmd.sh "$here"/a11y_bus.sh "$here"/a11y_session_bus.py "$C/"
+C="$T/copy"; mkdir -p "$C"; cp "$here"/run_unit.sh "$here"/node_run.sh "$here"/node_cmd.sh "$here"/a11y_bus.sh "$here"/a11y_session_bus.py "$here"/fresh_accounts.py "$C/"
 case "${FED_MUTATE:-}" in
   scope) sed -i 's|^"\${FR_SYSTEMD_RUN:-systemd-run}" "\${opts\[@\]}"|"${FR_SYSTEMD_RUN:-systemd-run}" --scope --quiet|' "$C/run_unit.sh" ;;
   system) sed -i 's|opts+=(--user --working-directory|opts+=(--working-directory|' "$C/run_unit.sh" ;;
   noa11y) sed -i 's| -- bash "\$here/a11y_bus.sh" bash "\$@"| -- bash "$@"|' "$C/node_run.sh" ;;
   shared) sed -i 's|^"\$@"$|export AT_SPI_BUS_ADDRESS="unix:path=$d/one"; "$@"|' "$C/a11y_bus.sh" ;;
+  fresh) sed -i 's|"\${WL_FRESH_HS:-1}" = 1|"${WL_FRESH_HS:-0}" = 1|' "$C/node_run.sh" ;;
   pidfile) sed -i 's|^      pid="\$(ss -Hltnp.*|      pid="$(cat "$TESTHS_DATA/hs.pid" 2>/dev/null)"|' "$C/node_run.sh" ;;
 esac
 # the offline part needs no AT-SPI on the test host: the plain session bus configuration stands in (the real one is
@@ -139,6 +141,70 @@ SPARE_KEEP_RUNS=3 SPARE_PIN_FILE="$T/pins" $NR $s8 >/dev/null 2>&1
 chk "node_run keeps only the newest SPARE_KEEP_RUNS runs on the node" "$(ls -1 "$node/runs" | grep '^scn-' | tr '\n' ' ')" \
   "scn-20200101-000001 scn-20200101-000006 scn-20200101-000007 scn-fake "
 
+# ---- offline: each run gets a server of its own (START_FRESH_STAND of node_run.sh)
+# the fake server: a symlink to python3 (so stop.sh's exe check holds) that sitecustomize turns into a server with the
+# registration-token gate of matrix-hs (401 + session, then the token read from the file at request time, truncated)
+mkdir -p "$T/fakesite"; ln -s "$(readlink -f "$(command -v python3)")" "$T/fakehs"
+cat > "$T/fakesite/sitecustomize.py" <<'EOS'
+import os, sys
+if os.path.basename(sys.executable) == "fakehs":
+    import json, http.server
+    host, port = os.environ["MATRIX_HS_LISTEN"].rsplit(":", 1)
+    data = os.environ["MATRIX_HS_DATA_DIR"]; tokf = os.environ.get("MATRIX_HS_REGISTRATION_TOKEN_FILE", "")
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def reply(self, code, obj):
+            b = json.dumps(obj).encode(); self.send_response(code)
+            self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
+            self.end_headers(); self.wfile.write(b)
+        def do_GET(self):
+            self.reply(200, {"versions": ["v1.1"]}) if self.path == "/_matrix/client/versions" else self.reply(404, {})
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            auth = body.get("auth")
+            if not auth: return self.reply(401, {"session": "s1", "flows": [{"stages": ["m.login.registration_token"]}]})
+            tok = open(tokf).read().strip() if tokf and os.path.exists(tokf) else ""
+            if auth.get("type") != "m.login.registration_token" or not tok or auth.get("token") != tok:
+                return self.reply(403, {"errcode": "M_FORBIDDEN"})
+            open(tokf, "w").close()
+            with open(os.path.join(data, "users.txt"), "a") as f: f.write(body["username"] + "\n")
+            self.reply(200, {"user_id": "@" + body["username"] + ":localhost"})
+    print("fake matrix-hs listening", flush=True)
+    http.server.HTTPServer((host, int(port)), H).serve_forever()
+EOS
+f8=f00dcafe
+mkdir -p "$node/store/$f8" "$node/src/wl-scn-src-$f8/tool/linux/tesths"
+cp "$here/../linux/tesths/start.sh" "$here/../linux/tesths/stop.sh" "$node/src/wl-scn-src-$f8/tool/linux/tesths/"
+# the fake scenario records what it was given: the server, the accounts, the server's own registrations
+cat > "$node/src/wl-scn-src-$f8/tool/linux/wl_scenario.sh" <<'EOS'
+#!/usr/bin/env bash
+d="$WL_OUT/scn-fresh-$WL_USER_A"; mkdir -p "$d"; : > "$d/steps.tsv"
+curl -sf --noproxy '*' "$WL_HS_URL/_matrix/client/versions" >/dev/null && echo y > "$d/hs.ok"
+echo "$WL_HS_URL" > "$d/url"; echo "$TESTHS_DATA" > "$d/data"; echo "$WL_USER_A $WL_USER_B" > "$d/users"
+grep -c '^bc_lin_[0-9a-f]*=.' "$WL_ACCOUNTS" > "$d/acc.n"; cut -d= -f2- "$WL_ACCOUNTS" > "$d/pw"; grep -c . "$TESTHS_DATA/users.txt" > "$d/reg.n"
+echo "SCENARIO: OK table=$d/steps.tsv"
+EOS
+fresh_run() { WL_FRESH_ROOT="$T" PYTHONPATH="$T/fakesite" TESTHS_BIN="$T/fakehs" WL_SERVER_NAME=localhost WL_HS_WAIT=10 WL_HS_URL=http://127.0.0.1:9 \
+  WL_HS_DIR="$T/no-shared" FR_HS_UNIT="$hsunit" $NR $f8 2>"$T/fresh.err"; }
+out="$(fresh_run)"; rc=$?
+[ "$rc" = 0 ] || sed 's/^/fresh: /' "$T/fresh.err" >&2
+chk "fresh: node_run green rc" "$rc" 0
+r1="$(ls -d "$node"/runs/scn-fresh-* 2>/dev/null | head -1)"
+chk "fresh: the scenario's server answers during the run" "$(cat "$r1/hs.ok" 2>/dev/null)" y
+chk "fresh: it is not the shared server of the env file" "$(case "$(cat "$r1/url" 2>/dev/null)" in http://127.0.0.1:9|'') echo n;; *) echo y;; esac)" y
+chk "fresh: two accounts in the run's credentials file" "$(cat "$r1/acc.n" 2>/dev/null)" 2
+chk "fresh: both registered on the run's server through the token gate" "$(cat "$r1/reg.n" 2>/dev/null)" 2
+chk "fresh: the run's server is down after the run" "$(curl -sf --noproxy '*' "$(cat "$r1/url" 2>/dev/null)/_matrix/client/versions" >/dev/null 2>&1 && echo y || echo n)" n
+chk "fresh: the run's server directory is gone after the run" "$([ -n "$(cat "$r1/data" 2>/dev/null)" ] && [ ! -e "$(cat "$r1/data")" ] && echo y || echo n)" y
+chk "fresh: the server's log stays with the run" "$(grep -c 'fake matrix-hs listening' "$r1/hs.log" 2>/dev/null)" 1
+chk "fresh: no password reaches the output" "$(printf '%s\n' "$out" | cat - "$T/fresh.err" | grep -cFf "$r1/pw")" 0
+rm -f "$node/runs/.run.lock"; fresh_run >/dev/null; r2="$(ls -d "$node"/runs/scn-fresh-* | grep -v "^$r1\$" | head -1)"
+chk "fresh: the next run starts from nothing (new accounts, one registration each)" "$([ -n "$r2" ] && [ "$(cat "$r2/users")" != "$(cat "$r1/users")" ] && cat "$r2/reg.n")" 2
+printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "$T/badhs"; chmod +x "$T/badhs"
+out="$(WL_FRESH_ROOT="$T" TESTHS_BIN="$T/badhs" WL_HS_WAIT=2 $NR $f8 2>/dev/null)"; rc=$?
+chk "fresh: a server that cannot start fails the run by name" "$rc:$(case "$out" in *"SCENARIO=FAIL step=fresh_stand"*) echo y;; *) echo n;; esac)" 1:y
+chk "fresh: and leaves no server directory" "$(ls -d "$T"/bc-run-hs.* 2>/dev/null | wc -l)" 0
+
 # ---- offline: node_cmd.sh run over a fake ssh
 R="$T/repo"; mkdir -p "$R/tool/scenario"; cp "$C"/*.sh "$R/tool/scenario/"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
@@ -194,7 +260,7 @@ EOS
     'kill "$(cat "$WL_HS_DIR/run/hs.pid")"; sleep 1; "$WL_HS_DIR/start.sh"; sleep 4   # a net_down step and its restart' \
     'setsid sleep 600 </dev/null >/dev/null 2>&1 & echo $! > "$ORPHAN_FILE"' \
     'echo "SCENARIO: OK table=$d/steps.tsv"' > "$node/src/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
-  export WL_HS_URL="http://127.0.0.1:$port" WL_HS_DIR="$T/hs" TESTHS_BIN=/usr/bin/python3 TESTHS_DATA="$T/hs/data" WL_HS_USER="$(id -un)" FR_HS_UNIT="$hsunit" ORPHAN_FILE="$T/orphan.pid" WL_HS_WAIT=5
+  export WL_FRESH_HS=0 WL_HS_URL="http://127.0.0.1:$port" WL_HS_DIR="$T/hs" TESTHS_BIN=/usr/bin/python3 TESTHS_DATA="$T/hs/data" WL_HS_USER="$(id -un)" FR_HS_UNIT="$hsunit" ORPHAN_FILE="$T/orphan.pid" WL_HS_WAIT=5
   rm -f "$T/orphan.pid"
   out="$(timeout 120 bash "$C/node_run.sh" $s8 2>"$T/real.err")"; rc=$?
   [ "$rc" = 0 ] || sed 's/^/node_run: /' "$T/real.err" >&2
