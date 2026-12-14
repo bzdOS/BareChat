@@ -44,7 +44,7 @@ printf 'echo "OK guest_release: sha=abc"\n' > "$T/winbuild.sh"
 printf 'echo "SCENARIO: OK steps=7/7"\n' > "$T/winscn.sh"
 export PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" PB_SPARE_CMD="bash $T/fed.sh" PB_LINUX=1 PB_WINDOWS=1
 printf 'x\n' > "$T/stand.acc"; export STAND_ACCOUNTS_FILE="$T/stand.acc"
-export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
+export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
 # stub gate: marks the call, prints a verdict line, exits with the chosen code
 cat > "$T/gate.sh" <<EOG
 #!/bin/sh

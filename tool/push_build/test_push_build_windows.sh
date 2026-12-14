@@ -212,6 +212,7 @@ chk "reuse: tool only: all three rows name the reused sha" "$(v3 | grep -c "buil
 chk "reuse: tool only: guest retention still runs on the reused build" "$(nb "$T/winlog" retention)" 1
 chk "reuse: tool only: windows.line says prune=ok, not SKIPPED" "$(grep -c "prune=ok" "$S/master/windows.line"):$(grep -c "prune=SKIPPED" "$S/master/windows.line")" 1:0
 chk "reuse: tool only: verdict OK" "$(verdict)" OK
+chk "reuse: tool only: the reused guest build is not wiped" "$(nb "$T/winlog" wipe)" 0
 
 # a second tool-only change still reports the sha of the last REAL build
 rreset; newc tool/y.sh >/dev/null; bash "$SCRIPT"
@@ -226,6 +227,19 @@ rreset; rm -f "$S/built.android"; newc tool/w.sh >/dev/null; bash "$SCRIPT"
 chk "reuse: no previous android artefact: android builds, others reuse" "$(nb "$T/alog" abuild):$(nb "$T/llog" lbuild):$(nb "$T/winlog" build)" 1:0:0
 rreset; rm -f "$S"/built.*; newc tool/v.sh >/dev/null; bash "$SCRIPT"
 chk "reuse: no previous builds at all: everything builds" "$(nb "$T/alog" abuild):$(nb "$T/llog" lbuild):$(nb "$T/winlog" build)" 1:1:1
+
+# a red Windows build leaves no reusable build in the guest: the next tool-only commit builds again
+# (the red build is forced past reuse, as a build of another line on the same guest is)
+rreset; : > "$T/build_fail"; newc tool/wf1.sh >/dev/null; PB_REUSE_BUILD=0 bash "$SCRIPT"
+rreset; newc tool/wf2.sh >/dev/null; bash "$SCRIPT"
+chk "reuse: after a red windows build a tool-only commit builds windows again" "$(nb "$T/winlog" wipe):$(nb "$T/winlog" build):$(v3 | sed -n 3p | grep -c 'build=reused')" 1:1:0
+
+# the default wipe command reaches the guest with the PowerShell text intact (no shell expansion)
+WG="$T/wipeguest"; mkdir -p "$WG/tool/windows"
+printf 'def guest_ps(script, timeout=1800):\n    open(\047%s\047, "w").write(script)\n    return 0, "ok"\n' "$WG/ps.txt" > "$WG/tool/windows/guest_agent.py"
+( set -u; eval "$(sed -n '/^win_wipe_guest() {$/,/^}$/p' "$SCRIPT")"; cd "$WG" && win_wipe_guest ) > "$WG/out" 2>&1; wrc=$?
+chk "wipe default: runs under set -u and exits 0" "$wrc" 0
+chk "wipe default: guest script names the tree and both dirs" "$(grep -c "^\$root='E:\\\\bc-gb'\$" "$WG/ps.txt" 2>/dev/null):$(grep -c "'build\\\\windows','.dart_tool\\\\flutter_build'" "$WG/ps.txt" 2>/dev/null)" 1:1
 
 # Linux and Windows run side by side: 3 s each would take 6 s or more one after the other
 rreset; echo 3 > "$T/lsleep"; echo 3 > "$T/wsleep"; newc lib/c.dart >/dev/null

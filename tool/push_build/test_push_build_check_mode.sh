@@ -82,7 +82,7 @@ printf '#!/bin/sh\necho "SCENARIO: OK steps=1/1"\n' > "$T/wscn.sh"
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in for the Windows step
 tick() { env PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$T/state2" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok" \
   PB_LINUX=1 PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_SPARE_CMD="bash $T/fed.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" \
-  STAND_ACCOUNTS_FILE="$T/stand.acc" PB_LINUX_BUNDLE="$T/bundle" PB_WINDOWS=1 PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/wscn.sh" \
+  STAND_ACCOUNTS_FILE="$T/stand.acc" PB_LINUX_BUNDLE="$T/bundle" PB_WINDOWS=1 PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/wscn.sh" \
   "$@" bash "$SCRIPT" >/dev/null 2>&1; }
 tick; newc            # first tick is the baseline
 rm -f "$T"/*.started "$T/barrier"

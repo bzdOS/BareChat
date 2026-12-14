@@ -331,6 +331,27 @@ kill_tree() {
 # bounded window while no other Windows work runs. One id = one virsh call; the
 # window is capped (PB_WIN_STALE_WINDOW, default 4096). Best-effort: a drain
 # failure is logged and never masks the run's real outcome.
+# START_WIN_WIPE_GUEST
+# purpose: remove the guest's build\windows and .dart_tool\flutter_build under E:\bc-gb.
+# intent: the PowerShell text sits in a quoted heredoc, so the shell expands nothing in it
+#   (an inline default expanded $root under set -u and died before reaching the guest).
+#   Runs from the tree root (tool/windows on sys.path); the exit code is the guest script's.
+win_wipe_guest() {
+  python3 - <<'PY'
+import sys
+sys.path.insert(0, 'tool/windows')
+import guest_agent as G
+rc, out = G.guest_ps(r"""$root='E:\bc-gb'
+foreach ($rel in @('build\windows','.dart_tool\flutter_build')) {
+  $d = Join-Path $root $rel
+  if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
+}""", 300)
+print(out)
+sys.exit(1 if rc else 0)
+PY
+}
+# END_WIN_WIPE_GUEST
+
 win_reclaim_stale() { # [logfile]
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
   local log="${1:-}" w rc=0 out
@@ -677,6 +698,14 @@ branch_rule() { # branch sha ; prints the reason; rc 0 = the branch may be delet
   local ch
   ch="$(git -C "$CANON" cherry "$BR_MASTER" "$sha" 2>/dev/null)" || { echo "not in master"; return 1; }
   if [ -n "$ch" ] && ! grep -q '^+' <<< "$ch"; then
+    # an empty commit has the empty patch, which `git cherry` matches to any empty commit of
+    # master: it is not proof the branch's work is there, so such a branch is kept
+    local c
+    for c in $(awk '{print $2}' <<< "$ch"); do
+      if git -C "$CANON" diff-tree --quiet --root -r "$c" -- >/dev/null 2>&1; then
+        echo "not in master (empty commit ${c:0:12} matches no patch)"; return 1
+      fi
+    done
     echo "every commit of ${sha:0:12} is in master as the same patch ($(grep -c . <<< "$ch") carried over)"; return 0
   fi
   echo "not in master"; return 1
@@ -1779,13 +1808,16 @@ windows_step() { # sha branch dir task
     win_reclaim_stale "$wd/lane.log"
   ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
     case $rc in 0) ;; 2) prune=SKIPPED ;; *) prune=FAIL ;; esac
-    # wipe the guest's half-built bundle (build\\windows + .dart_tool\\flutter_build) before
-    # the guest flutter_build, so an incremental run cannot reuse a stale app.so (half-built
-    # bundle: barechat.exe relinked but data\\app.so untouched). Non-fatal: a failed wipe is
-    # named (wipe=FAIL) but the build still runs.
-    ( cd "$WT" && ${PB_WIN_WIPE_CMD:-python3 -c "import sys; sys.path.insert(0,'tool/windows'); import guest_agent as G; G.guest_ps(r'''\\$root='E:\\bc-gb'; foreach ($rel in @('build\\windows','.dart_tool\\flutter_build')) { \\$d=Join-Path \\$root \\$rel; if (Test-Path -LiteralPath \\$d) { Remove-Item -LiteralPath \\$d -Recurse -Force } }''', 300)"} ) > "$wd/wipe.log" 2>&1; rc=$?
-    case $rc in 0) ;; *) wipe=FAIL ;; esac
     if [ -z "${REUSE_windows:-}" ]; then
+      # A build rewrites the guest's E:\bc-gb, so until it succeeds there is no reusable build
+      # there: a red build (of any line) leaves a half-built bundle, and a later tool/-only
+      # commit must not reuse it (13.12: barechat.exe "does not exist in the guest").
+      rm -f "$STATE/built.windows"
+      # Wipe the half-built bundle before the guest flutter_build, so an incremental build cannot
+      # reuse a stale app.so. Only when building: a reused build IS that bundle. Non-fatal: a
+      # failed wipe is named (wipe=FAIL) but the build still runs.
+      ( cd "$WT" && ${PB_WIN_WIPE_CMD:-win_wipe_guest} ) > "$wd/wipe.log" 2>&1; rc=$?
+      case $rc in 0) ;; *) wipe=FAIL ;; esac
       if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
         printf '%s\n' "$sha" > "$STATE/built.windows"
       else
