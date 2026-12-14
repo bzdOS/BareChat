@@ -15,7 +15,8 @@
 #   run lock ($RUNS/.run.lock), while the power canary file exists or the package temperature is above
 #   FR_MAX_TEMP (80). A sampler writes load, MemAvailable and temperature to sampler.tsv in the run directory
 #   every FR_SAMPLE seconds and is stopped on any exit. On a green scenario the build name is written to GREEN
-#   in the store, which spare_node.sh's retention keeps.
+#   in the store, which spare_node.sh's retention keeps. After the run only the newest SPARE_KEEP_RUNS (5) run
+#   directories stay in $RUNS: the one just ended always, plus runs named in SPARE_PIN_FILE.
 # context: Usage: bash node_run.sh <sha8>, from the scenario sources the push shipped to the node
 #   ($SPARE_SRC_ROOT/wl-scn-src-<sha8>/tool/scenario/), started by node_cmd.sh run.
 #   Full mode (default; what push_build passes) defaults WL_GATES=1 and WL_R_N=20 when unset or empty.
@@ -26,7 +27,7 @@
 #   account. Default full.
 #   WL_CONSOLE_BIN: when $SPARE_STORE/<sha8>/bc_console exists it is exported as that file (over the env file and caller)
 #   unless WL_CONSOLE_BIN_FORCE=1; the chosen console and its sha256 prefix go to stderr.
-#   Env: SPARE_MODE, SPARE_STORE, SPARE_SRC_ROOT, SPARE_RUNS, FR_ENV_FILE (sourced: the WL_* settings of
+#   Env: SPARE_MODE, SPARE_STORE, SPARE_SRC_ROOT, SPARE_RUNS, SPARE_KEEP_RUNS, SPARE_PIN_FILE, FR_ENV_FILE (sourced: the WL_* settings of
 #   the node; this script reads no credentials itself), FR_CANARY (/run/ups-guard.canary),
 #   FR_TEMP_CMD (prints degrees C; tests), FR_SYSTEMD_RUN (systemd-run binary; tests, read by run_unit.sh), FR_SYSTEMCTL, FR_HS_UNIT (tests).
 # END_NODE_RUN
@@ -143,5 +144,17 @@ case "$last" in "SCENARIO: OK"*) printf '%s\n' "$s8" > "$STORE/GREEN" ;; esac
 d="$(printf '%s' "$last" | sed -n 's/.*table=\(.*\)\/steps.tsv.*/\1/p')"
 [ -z "$d" ] || [ ! -d "$d" ] || cp "$sampler_file" "$d/sampler.tsv"
 rm -f "$sampler_file"
+# keep the newest SPARE_KEEP_RUNS runs on the node (the same 5 the pulled copies keep): nothing else ever removed them,
+# and a full run (~160M, media databases included) filled the node's disk at about 3G a day. The run that just ended
+# is never removed (node_cmd.sh pull fetches it next), nor a run named in SPARE_PIN_FILE. Run under the run lock, so
+# no other run is writing.
+keep="${SPARE_KEEP_RUNS:-5}"; [[ "$keep" =~ ^[1-9][0-9]*$ ]] || keep=5
+pin="${SPARE_PIN_FILE:-/var/lib/fleet/state/pinned-runs.txt}"; n=0
+for r in $(ls -1 "$RUNS" 2>/dev/null | grep '^scn-' | sort -r); do
+  [ "$RUNS/$r" != "$d" ] || continue
+  n=$((n+1)); [ "$n" -ge "$keep" ] || continue
+  grep -qxF -- "$r" "$pin" 2>/dev/null && continue
+  rm -rf -- "${RUNS:?}/$r"
+done
 echo "GATE=${WL_GATES:-0} REPEAT=${WL_R_N:-20} SCENARIO=${last#SCENARIO: }"
 case "$last" in "SCENARIO: OK"*) exit 0;; *) exit 1;; esac

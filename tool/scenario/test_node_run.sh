@@ -7,7 +7,8 @@
 #   server stays up. Offline part (always): run_unit.sh starts a service, not a scope, as the caller's user, with the
 #   fleet's limits, carries the caller's environment into a clean service environment, deletes the environment file and
 #   returns the command's exit status; node_run.sh keeps the old contract (refuses on the canary, on heat and under a
-#   held run lock, writes GREEN only for a green scenario, ends with the GATE/REPEAT/SCENARIO line); node_cmd.sh run
+#   held run lock, writes GREEN only for a green scenario, ends with the GATE/REPEAT/SCENARIO line, keeps only the
+#   newest SPARE_KEEP_RUNS runs on the node plus the pinned ones); node_cmd.sh run
 #   starts it over SPARE_SSH and relays the GATE line; every D-Bus session of a step finds an accessibility bus of its
 #   own through its session bus (two sessions of one step, as app instances A and B, never share one), served while the
 #   session runs and gone after the step, and a bus the caller set is kept. Real part (needs `systemd-run` to start services for this user
@@ -104,7 +105,7 @@ done
 if [ -f "$FAKE_RED" ]; then echo "SCENARIO: FAIL step=x table=$d/steps.tsv"; exit 1; fi
 echo "SCENARIO: OK table=$d/steps.tsv"
 EOS
-export SPARE_STORE="$node/store" SPARE_SRC_ROOT="$node/src" SPARE_RUNS="$node/runs" FR_SYSTEMD_RUN="$T/sdrun" \
+export SPARE_STORE="$node/store" SPARE_SRC_ROOT="$node/src" SPARE_RUNS="$node/runs" SPARE_PIN_FILE="$T/no-pins" FR_SYSTEMD_RUN="$T/sdrun" \
   FR_SAMPLE=1 FR_CANARY="$T/no-canary" FR_TEMP_CMD="echo 40" FAKE_RED="$T/red" WL_GATES=1 WL_R_N=3
 NR="bash $C/node_run.sh"
 out="$($NR $s8 2>/dev/null)"; rc=$?
@@ -130,6 +131,13 @@ exec 8>"$node/runs/.run.lock"; flock -n 8
 $NR $s8 >/dev/null 2>&1; chk "node_run refuses under a held run lock" "$?" 2
 exec 8>&-
 $NR 1234 >/dev/null 2>&1; chk "node_run refuses a bad sha8" "$?" 2
+# retention: seven old runs (one pinned) and the run that ends now; SPARE_KEEP_RUNS=3 leaves the current run, the two
+# newest old ones and the pinned one
+for i in 1 2 3 4 5 6 7; do mkdir -p "$node/runs/scn-20200101-00000$i"; done
+printf 'scn-20200101-000001\n' > "$T/pins"
+SPARE_KEEP_RUNS=3 SPARE_PIN_FILE="$T/pins" $NR $s8 >/dev/null 2>&1
+chk "node_run keeps only the newest SPARE_KEEP_RUNS runs on the node" "$(ls -1 "$node/runs" | grep '^scn-' | tr '\n' ' ')" \
+  "scn-20200101-000001 scn-20200101-000006 scn-20200101-000007 scn-fake "
 
 # ---- offline: node_cmd.sh run over a fake ssh
 R="$T/repo"; mkdir -p "$R/tool/scenario"; cp "$C"/*.sh "$R/tool/scenario/"
