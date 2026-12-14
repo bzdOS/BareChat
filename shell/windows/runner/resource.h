@@ -2,6 +2,11 @@
 // Microsoft Visual C++ generated include file.
 // Used by Runner.rc
 //
+// START_SHELL_WINDOWS_RESOURCE_IDS
+/// purpose: Resource ids shared by Runner.rc and the runner code.
+/// intent: One definition per id, so the resource script and the code cannot
+///   drift apart.
+// END_SHELL_WINDOWS_RESOURCE_IDS
 #define IDI_APP_ICON                    101
 
 // Next default values for new objects

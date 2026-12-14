@@ -5,6 +5,12 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
+// START_SHELL_WINDOWS_FLUTTER_WINDOW_IMPL
+/// purpose: Implements FlutterWindow: creates the engine and view on attach
+///   and forwards messages to Flutter and its plugins first.
+/// intent: No message is interpreted here beyond what Win32Window already
+///   handles.
+// END_SHELL_WINDOWS_FLUTTER_WINDOW_IMPL
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 

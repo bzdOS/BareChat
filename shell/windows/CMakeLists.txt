@@ -162,7 +162,7 @@ else()
   include("${CMAKE_SOURCE_DIR}/../../native/core_prebuilt.cmake")
   set(BARECHAT_CORE_PREBUILT_DIR "${CMAKE_BINARY_DIR}/barechat_core_prebuilt")
   barechat_core_prebuilt(barechat_core_rust
-    ROOT "${CMAKE_SOURCE_DIR}/.."
+    ROOT "${CMAKE_SOURCE_DIR}/../.."
     STORE "${BARECHAT_CORE_STORE}"
     RUST_TARGET "${BARECHAT_CORE_WINDOWS_TARGET}"
     DEST "${BARECHAT_CORE_PREBUILT_DIR}")

@@ -8,6 +8,12 @@
 #include "resource.h"
 #include "utils.h"
 
+// START_SHELL_WINDOWS_WIN32_WINDOW_IMPL
+/// purpose: Implements Win32Window and the registration of its window class.
+/// intent: The registrar owns the class registration, never a window; each
+///   window owns its own handle.
+// END_SHELL_WINDOWS_WIN32_WINDOW_IMPL
+
 // Declared in win32_window.h so other translation units can find this app's
 // own top-level window by class name (e.g. main.cpp's single-instance guard).
 extern const wchar_t kWin32WindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";

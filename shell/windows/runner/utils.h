@@ -4,6 +4,10 @@
 #include <string>
 #include <vector>
 
+// START_SHELL_WINDOWS_UTILS
+/// purpose: Declares the Windows runner's shared helpers: console attach,
+///   UTF conversion, command line and launch log.
+/// intent: Process-wide shell plumbing only; none of it touches client state.
 // Creates a console for the process, and redirects stdout and stderr to
 // it for both the runner and the Flutter library.
 void CreateAndAttachConsole();
@@ -18,5 +22,6 @@ std::vector<std::string> GetCommandLineArguments();
 
 // Appends "[HH:MM:SS] <stage>" to %TEMP%\barechat-launch.log. Never throws.
 void LaunchLog(const std::string& stage);
+// END_SHELL_WINDOWS_UTILS
 
 #endif  // RUNNER_UTILS_H_

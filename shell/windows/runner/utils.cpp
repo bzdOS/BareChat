@@ -10,6 +10,11 @@
 #include <fstream>
 #include <iostream>
 
+// START_SHELL_WINDOWS_UTILS_IMPL
+/// purpose: Implements the runner helpers declared in utils.h.
+/// intent: Every helper is process-wide plumbing and must not throw into the
+///   window procedures that call it.
+// END_SHELL_WINDOWS_UTILS_IMPL
 void CreateAndAttachConsole() {
   if (::AllocConsole()) {
     FILE *unused;

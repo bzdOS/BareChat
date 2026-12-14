@@ -10,6 +10,11 @@
 #include <memory>
 #include <string>
 
+// START_SHELL_WINDOWS_WIN32_WINDOW_TYPE
+/// purpose: Declares Win32Window, the DPI-aware top-level window that
+///   FlutterWindow specializes, and the window class name it registers.
+/// intent: The class owns OS window resources only; subclasses add rendering
+///   and input handling.
 // The Win32 window class name registered for every top-level window created
 // via Win32Window::CreateAndShow (see the definition in win32_window.cpp for
 // the actual string). Exposed here, rather than kept file-local, so other
@@ -105,5 +110,6 @@ class Win32Window {
   // window handle for hosted content.
   HWND child_content_ = nullptr;
 };
+// END_SHELL_WINDOWS_WIN32_WINDOW_TYPE
 
 #endif  // RUNNER_WIN32_WINDOW_H_

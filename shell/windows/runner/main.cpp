@@ -66,6 +66,12 @@ constexpr const wchar_t kMainWindowTitle[] = L"BareChat";
 // declines to actually raise focus, this function's caller has already
 // guaranteed the one property REQ-PLAT-006 requires above all: no second
 // window gets created.
+// START_SHELL_WINDOWS_FOCUS_EXISTING_INSTANCE
+/// purpose: Brings an already-running instance's main window to the
+///   foreground.
+/// intent: Best effort only: the OS may still decline focus, but no second
+///   window is ever created.
+// END_SHELL_WINDOWS_FOCUS_EXISTING_INSTANCE
 void FocusExistingInstance(HWND existing_window) {
   if (::IsIconic(existing_window)) {
     ::ShowWindow(existing_window, SW_RESTORE);
@@ -83,6 +89,11 @@ void FocusExistingInstance(HWND existing_window) {
 
 }  // namespace
 
+// START_SHELL_WINDOWS_RUNNER_MAIN
+/// purpose: Process entrypoint of the Windows shell: keeps a single
+///   instance, creates the FlutterWindow and runs the message loop.
+/// intent: The shell starts the shared client; it contains no client logic.
+// END_SHELL_WINDOWS_RUNNER_MAIN
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                        _In_ wchar_t *command_line, _In_ int show_command) {
   LaunchLog("WinMain enter");
