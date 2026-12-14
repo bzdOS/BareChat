@@ -56,24 +56,21 @@ class HubConfig {
   final String hubDir;
   final String node;
   final String? hubBin;
-  final String? gitBin;
   final String? bashBin;
   final String author;
   const HubConfig({
     required this.hubDir,
     required this.node,
     this.hubBin,
-    this.gitBin,
     this.bashBin,
     this.author = 'barechat',
   });
 
-  HubConfig copyWith({String? hubDir, String? node, String? hubBin, String? gitBin, String? bashBin}) =>
+  HubConfig copyWith({String? hubDir, String? node, String? hubBin, String? bashBin}) =>
       HubConfig(
         hubDir: hubDir ?? this.hubDir,
         node: node ?? this.node,
         hubBin: hubBin ?? this.hubBin,
-        gitBin: gitBin ?? this.gitBin,
         bashBin: bashBin ?? this.bashBin,
         author: author,
       );
@@ -81,7 +78,6 @@ class HubConfig {
   /// Names of the tools that are missing (empty when all are known).
   List<String> get missing => [
         if (hubBin == null) 'hub',
-        if (gitBin == null) 'git',
       ];
 
   /// The three state variables, always all passed explicitly.
@@ -116,7 +112,6 @@ class HubConfig {
       hubDir: hubDir,
       node: node,
       hubBin: hub,
-      gitBin: locate('git', environment: environment, exists: exists),
       bashBin: locate('bash', environment: environment, exists: exists),
     );
   }
@@ -175,9 +170,6 @@ class HubRunner {
   Future<ProcResult> _hub(List<String> args, {Duration? t}) =>
       run(config.hubBin!, args, env: config.env, cwd: config.hubDir, timeout: t ?? timeout);
 
-  Future<ProcResult> _git(List<String> args) =>
-      run(config.gitBin!, ['-C', config.hubDir, ...args], env: config.env, cwd: config.hubDir, timeout: timeout);
-
   HubResult<T>? _guard<T>(ProcResult r) {
     if (r.timedOut) return HubResult.err(HubErrorKind.timeout, 'timeout');
     if (r.exitCode == 127) return HubResult.err(HubErrorKind.notFound, r.stderr);
@@ -197,7 +189,7 @@ class HubRunner {
 
   bool get hubExists => Directory('${config.hubDir}/.git').existsSync();
 
-  /// hub init, then git init / add / commit, in that order; stops at the first failure.
+  /// hub init; stops at the first failure.
   Future<HubResult<void>> init() async {
     if (config.missing.isNotEmpty) return HubResult.err(HubErrorKind.notFound, config.missing.join(', '));
     try {
@@ -207,9 +199,6 @@ class HubRunner {
     }
     final steps = <Future<ProcResult> Function()>[
       () => _hub(['init', config.hubDir]),
-      () => _git(['init', '-b', 'main']),
-      () => _git(['add', '-A']),
-      () => _git(['commit', '-m', 'hub']),
     ];
     for (final s in steps) {
       final g = _guard<void>(await s());

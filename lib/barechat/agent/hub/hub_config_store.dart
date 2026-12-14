@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Auto-detected defaults with user overrides kept in preferences.
 class HubConfigStore {
-  static const _k = ['agent_hub_dir', 'agent_hub_node', 'agent_hub_bin', 'agent_hub_git'];
+  static const _k = ['agent_hub_dir', 'agent_hub_node', 'agent_hub_bin'];
 
   static String defaultNode() {
     final h = Platform.localHostname.toLowerCase().replaceAll(RegExp(r'[^a-z0-9-]'), '-');
@@ -26,15 +26,14 @@ class HubConfigStore {
       hubDir: dir,
       node: base.node,
       hubBin: hub,
-      gitBin: p.getString(_k[3]) ?? base.gitBin,
       bashBin: base.bashBin,
     );
   }
 
-  static Future<void> save({String? dir, String? node, String? hubBin, String? gitBin}) async {
+  static Future<void> save({String? dir, String? node, String? hubBin}) async {
     final p = await SharedPreferences.getInstance();
-    final v = [dir, node, hubBin, gitBin];
-    for (var i = 0; i < 4; i++) {
+    final v = [dir, node, hubBin];
+    for (var i = 0; i < 3; i++) {
       final s = v[i]?.trim();
       if (s == null || s.isEmpty) {
         await p.remove(_k[i]);

@@ -20,7 +20,7 @@ class Call {
 }
 
 HubRunner fake(List<Call> calls, ProcResult Function(Call) reply) => HubRunner(
-      const HubConfig(hubDir: '/h', node: 'n1', hubBin: '/b/hub', gitBin: '/b/git', bashBin: '/b/bash'),
+      const HubConfig(hubDir: '/h', node: 'n1', hubBin: '/b/hub', bashBin: '/b/bash'),
       run: (exe, args, {required env, required cwd, required timeout}) async {
         final c = Call(exe, args, env, cwd);
         calls.add(c);
@@ -67,7 +67,7 @@ void main() {
     expect((await fake([], (_) => const ProcResult(0, 'not json', '')).openTasks()).errorKind, HubErrorKind.badOutput);
   });
 
-  test('init runs hub init then git init, add, commit in order', () async {
+  test('init runs hub init', () async {
     final calls = <Call>[];
     final r = fake(calls, (_) => const ProcResult(0, '', ''));
     final res = await HubRunner(
@@ -79,7 +79,7 @@ void main() {
     ).init();
     expect(res.isOk, isTrue);
     expect(calls.map((c) => '${c.exe.split('/').last} ${c.args.where((a) => !a.startsWith('/')).join(' ')}').toList(),
-        ['hub init', 'git -C init -b main', 'git -C add -A', 'git -C commit -m hub']);
+        ['hub init']);
   });
 
   test('init stops at first failure', () async {
@@ -92,8 +92,8 @@ void main() {
 
   test('missing tools are reported', () {
     final c = HubConfig.detect(hubDir: '/h', node: 'n', environment: {'PATH': ''}, exists: (_) => false);
-    expect(c.missing, ['hub', 'git']);
-    final d = HubConfig.detect(hubDir: '/h', node: 'n', environment: {'PATH': '/x'}, exists: (p) => p == '/x/hub' || p == '/x/git');
+    expect(c.missing, ['hub']);
+    final d = HubConfig.detect(hubDir: '/h', node: 'n', environment: {'PATH': '/x'}, exists: (p) => p == '/x/hub');
     expect(d.missing, isEmpty);
   });
 }
