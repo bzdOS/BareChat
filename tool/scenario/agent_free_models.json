@@ -1,1 +1,4 @@
-[]
+[
+  {"provider": "opencode", "title": "OpenCode Zen", "model": "nemotron-3.5-lightning-free", "env": "OPENCODE_ZEN_KEY"},
+  {"provider": "custom", "title": "Custom (OpenAI-compatible)", "model": "gpt-4o-mini-free", "env": "CUSTOM_FREE_KEY"}
+]
