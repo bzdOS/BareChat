@@ -89,13 +89,17 @@ def run_steps(steps, plan, call, skip, reset=None, recover=None, reset_needs=(),
     broken = None      # the recover step that failed: later recover steps are skipped
     last_bad = ""      # last step that failed or was skipped since a reset
     unsettled = False  # such a step exists: the screen is not known
+    room_ready = False # a room-open step passed or a reset re-opened the room
+    # env seam (push_build / manual): force a room reset before every room-requiring step
+    # so a lost-room state cannot reach the step body ("not in room" fail-fast via reset).
+    force_room_precheck = os.environ.get("SCENARIO_ROOM_PRECHECK", "") == "1"
     sched = {n for n, _ in steps} if ignore_unscheduled else None   # None: a need never scheduled counts as unmet
 
     def passed():
         return {n for n, st in status.items() if st == "ok"}
 
     def do_reset(after):
-        nonlocal dead, unsettled
+        nonlocal dead, unsettled, room_ready
         if reset is None or any(n not in passed() for n in reset_needs):
             return
         try:
@@ -106,6 +110,7 @@ def run_steps(steps, plan, call, skip, reset=None, recover=None, reset_needs=(),
                     (str(exc) or type(exc).__name__).split())[:120]
                 return
         unsettled = False
+        room_ready = True
 
     for name, fn in steps:
         ent = plan.get(name, {})
@@ -121,23 +126,40 @@ def run_steps(steps, plan, call, skip, reset=None, recover=None, reset_needs=(),
         else:
             root = unmet(ent, status, sched)
             reason = dead or (skip_text.format(root=root) if root else "")
-        if not reason and ent.get("room") and unsettled and not dead:
-            do_reset(last_bad)
+        chat_ok = any(n in passed() for n in ("chat_open", "open_encrypted_chat", "open_room"))
+        room_need = ent.get("room") and not dead and reset is not None
+        # Precondition: a room-requiring step runs only after a known room-open state.
+        # Unsettled screen: reset (existing contract). Forced precheck (env seam,
+        # default on for Windows push_build): when chat_open already passed, reset before
+        # the room step so a lost "in room" state becomes a fail-fast reset error
+        # ("not in room" precondition) instead of driving the step on a wrong screen.
+        force = force_room_precheck and chat_ok and not room_ready
+        if not reason and room_need and (unsettled or force):
+            do_reset(last_bad or name)
             reason = dead
+            if reason and force and not unsettled:
+                reason = f"not in room (precondition before {name}): " + reason
         if reason:
             status[name] = ("skip", root or name)
             skip(name, reason)
             if not always:
                 last_bad, unsettled = name, True
+                room_ready = False
             continue
         ok, why = call(name, fn)
         if ok:
             status[name] = "ok"
             out.done += 1
+            if name in ("chat_open", "open_encrypted_chat", "open_room"):
+                room_ready = True
+            elif ent.get("room") and force_room_precheck:
+                # forced precheck mode: do not trust the room to survive a room-step
+                room_ready = False
             continue
         status[name] = "fail"
         out.fails.append((name, why))
         last_bad, unsettled = name, True
+        room_ready = False
         if ent.get("recover") and recover:
             try:
                 if not recover(name):
