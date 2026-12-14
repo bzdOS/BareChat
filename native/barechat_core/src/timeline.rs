@@ -925,6 +925,22 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
         },
     };
 
+    // START_DISABLED_QUEUE_IS_QUEUED
+    // purpose: A request enqueued into a send queue the SDK disabled after a
+    //   recoverable error is reported queued at once, not after the wait.
+    // intent: The disabled queue processes nothing until the sync loop
+    //   re-enables it, so the bounded wait below could only run out its
+    //   deadline; meanwhile the request is durable and the pending list
+    //   already carries it, so the caller's bubble can show "waiting to send"
+    //   at once instead of 20 s later (measured on a Windows offline send:
+    //   wait_deadline landed just past the 20 s scenario poll).
+    // context: Same durable-queue contract as the media send, which wakes the
+    //   queue before enqueueing; this path leaves the wake to the sync loop.
+    if !queue.is_enabled() {
+        return SendFinish::new(SendExit::WaitRecoverable, Ok(Some(SendOutcome::Queued(txn_id.to_string()))));
+    }
+    // END_DISABLED_QUEUE_IS_QUEUED
+
     // Bounded wait for the queued request to resolve, so a healthy
     // network still gets a real event id back synchronously, same as
     // before this fix.

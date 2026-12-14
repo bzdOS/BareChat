@@ -212,4 +212,71 @@ mod offline_pending_echo {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn encrypted_room_cache_opened_chat_shows_pending_file_while_server_refuses() { run(CUT, "encc", true).await; }
+
+    /// A text send into a queue the SDK disabled (a recoverable error parked
+    /// it) comes back as queued at once: a disabled queue processes nothing
+    /// until the sync loop re-enables it, so waiting for the outcome could only
+    /// run out the 20 s deadline. The request is durable and in the pending
+    /// list under the same transaction id, which is what the bubble renders.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn text_send_into_disabled_queue_reports_queued_at_once() {
+        init_logging();
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let hs_url = format!("http://{}", listener.local_addr().unwrap());
+        let mode = Arc::new(AtomicU8::new(UP));
+        let server = tokio::spawn(serve(listener, mode.clone(), false));
+        let store = std::env::temp_dir().join(format!("bc_offecho_dq_{}",
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&store).unwrap();
+        let store = store.to_str().unwrap().to_owned();
+        save_session(&store, &hs_url, &MatrixSession {
+            meta: SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: "OFFECHODEV".into() },
+            tokens: SessionTokens { access_token: "tok_off".to_owned(), refresh_token: None },
+        }, None);
+        let s = store.clone();
+        let h = tokio::task::spawn_blocking(move || {
+            let db = CString::new(s).unwrap();
+            barechat_init(db.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        assert!(h != 0, "init");
+        tokio::task::spawn_blocking(move || {
+            let bc = unsafe { &mut *(h as *mut BareChatClient) };
+            let c = bc.client.clone().unwrap();
+            bc.rt.block_on(async {
+                c.sync_once(SyncSettings::default().timeout(Duration::from_secs(1))).await.expect("sync");
+                // The state the SDK leaves after a recoverable send error.
+                let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+                room.send_queue().set_enabled(false);
+            });
+        }).await.unwrap();
+
+        let started = std::time::Instant::now();
+        let rc = tokio::task::spawn_blocking(move || {
+            let r = CString::new(ROOM).unwrap();
+            let j = CString::new(r#"{"msgtype":"m.text","body":"queued text"}"#).unwrap();
+            let o = CString::new("send_text:dq").unwrap();
+            barechat_send_message_start(h as *mut BareChatClient, r.as_ptr(), j.as_ptr(), o.as_ptr())
+        }).await.unwrap();
+        assert_eq!(rc, 0);
+
+        let mut got = Value::Null;
+        while started.elapsed() < Duration::from_secs(5) {
+            got = tokio::task::spawn_blocking(move || {
+                let o = CString::new("send_text:dq").unwrap();
+                serde_json::from_str::<Value>(&ffi_str(barechat_job_poll(h as *mut BareChatClient, o.as_ptr())))
+                    .unwrap_or(Value::Null)
+            }).await.unwrap();
+            if got.get("queued") == Some(&Value::Bool(true)) { break; }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let txn = got["local_id"].as_str().unwrap_or_default().to_string();
+        let list = pending(h).await;
+        let _ = tokio::task::spawn_blocking(move || barechat_destroy(h as *mut BareChatClient)).await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+        assert_eq!(got["queued"], Value::Bool(true),
+            "a send into a disabled queue must report queued within 5 s, not at the 20 s deadline: {got}");
+        assert!(list.iter().any(|e| e["transaction_id"] == txn.as_str() && e["body"] == "queued text"),
+            "the queued text is in the pending list under {txn}: {list:?}");
+    }
 }
