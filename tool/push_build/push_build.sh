@@ -2429,7 +2429,9 @@ if [ -z "${PB_SELF_COPY:-}" ]; then
   #   readlink -f turns SELF%/* into the state dir (a symlinked path), so the agent-restart
   #   default below misses the file there. Resolve the seam once here, while SELF still names
   #   the checkout the script came from; an operator-set PB_WIN_AGENT_RESTART_CMD wins.
-  export PB_WIN_AGENT_RESTART_CMD="${PB_WIN_AGENT_RESTART_CMD:-${SELF%/*}/guest_agent_restart.py}"
+  #   The helper is a plain file (git mode 100644, no exec bit): it runs through python3 under the
+  #   same 300 s bound as the in-script default; naming the path alone failed with "Permission denied".
+  export PB_WIN_AGENT_RESTART_CMD="${PB_WIN_AGENT_RESTART_CMD:-timeout 300 python3 ${SELF%/*}/guest_agent_restart.py}"
   mkdir -p "$STATE"; cp "$SELF" "$STATE/run.$$.sh" && chmod +x "$STATE/run.$$.sh"
   # the dispatcher may exec into later copies (run.$$.h<n>.sh, handover); this shell stays as the parent
   PB_DISPATCH_ID=$$ PB_SELF_COPY=1 "$STATE/run.$$.sh" "$@"; rc=$?; rm -f "$STATE/run.$$.sh" "$STATE"/run.$$.h[0-9]*.sh; exit "$rc"
