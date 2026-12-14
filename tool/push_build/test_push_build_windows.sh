@@ -195,6 +195,15 @@ rreset() { reset; rm -f "$T/alog" "$T/llog" "$T/lsleep" "$T/wsleep" "$T/lrc"; }
 nb() { grep -c "^$2\$" "$1" 2>/dev/null || true; }
 v3() { cat "$S/master/verdict3"; }
 
+# pub-cache seed (14.12): with its own seam it runs after the wipe and before the build; with the
+# build seam alone (every other check here) it never runs, so no test reaches a real guest
+printf 'echo pubseed >> "%s/winlog"\necho "OK guest_pub_seed: seeded 1: rfw-2.0.0"\n' "$T" > "$T/pubseed.sh"
+reset; MPS="$(newm)"
+PB_WIN_PUBSEED_CMD="bash $T/pubseed.sh" bash "$SCRIPT"
+chk "pubseed seam: after the wipe, before the build" "$(winlog)" "ping agent retention wipe pubseed build scenario "
+chk "pubseed seam: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
+chk "pubseed: helper path resolved in the dispatcher before the state-dir copy" "$(grep -v '^ *#' "$SCRIPT" | grep -cF 'export PB_PUBSEED_HELPER="${PB_PUBSEED_HELPER:-${SELF%/*}/guest_pub_seed.py}"')" 1
+
 # a non-tool change builds all three platforms
 rreset; R1="$(newc lib/a.dart)"; bash "$SCRIPT"
 chk "reuse: non-tool change: android build called" "$(nb "$T/alog" abuild)" 1

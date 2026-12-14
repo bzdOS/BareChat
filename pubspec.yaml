@@ -152,7 +152,6 @@ dependencies:
   # dev_dependency, because it's referenced from lib/, even though its own
   # effect compiles out of release builds.
   accessibility_tools: ^2.8.0
-  rfw: ^2.0.0
 dev_dependencies:
   # Used directly by sync tests that advance time with fakeAsync.
   fake_async: ^1.3.3

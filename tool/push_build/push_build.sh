@@ -1790,13 +1790,15 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   named in the line (prune=FAIL; exit 2 = only sharing violations, prune=SKIPPED) and a FAIL
 #   makes the line FAIL step=prune once build and scenario passed (the guest's leftovers then pile
 #   up run after run: 3.8 k files in its tmp by 12.12 while every line said OK); then
+#   tool/push_build/guest_pub_seed.py sends the guest the hosted packages of pubspec.lock it lacks (log
+#   pubseed.log, non-fatal; only on a real guest build or with PB_WIN_PUBSEED_CMD), then
 #   tool/windows/guest_release.py builds, packages and verifies the zip. After an OK build the guest
 #   scenario (tool/windows/stand_scenario.py, seam PB_WIN_SCENARIO_CMD) runs; its SCENARIO line goes into
 #   the line (scenario=OK steps=N/M; FAIL names its step; no SCENARIO line = step=scenario-noline). A failure never changes the Android
 #   verdict, the journal or the Linux line; the function always returns 0.
 # context: BC_GUEST_DOMAIN must be in the environment (see guest_agent.py), else step=guest.
 #   PB_WIN_HOMESERVER: homeserver URL as the guest reaches it (STAND_HOMESERVER of the Windows scenario).
-#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD (each runs in the build tree),
+#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_PUBSEED_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD (each runs in the build tree),
 #   PB_WIN_TIMEOUT (build seconds, default 6000). Logs in <branch dir>/windows/, line in windows.line.
 #   STAND-SLOW: on a failed sign-in (step=login/login_a) PB_WIN_HOMESERVER is probed from this
 #   host (/_matrix/client/versions x3, no proxy); the measurement rides in the line and any slow
@@ -1875,6 +1877,16 @@ windows_step() { # sha branch dir task
       # failed wipe is named (wipe=FAIL) but the build still runs.
       ( cd "$WT" && ${PB_WIN_WIPE_CMD:-win_wipe_guest} ) > "$wd/wipe.log" 2>&1; rc=$?
       case $rc in 0) ;; *) wipe=FAIL ;; esac
+      # The guest has no network and resolves with `pub get --offline`: a package the lock gained
+      # since the last guest build is sent from the host pub cache first (guest_pub_seed.py), or
+      # every Windows build fails in seconds with "could not find package ... in cache" (14.12,
+      # rfw). Host harness like the agent restart: it runs from this script's checkout. Only on a
+      # real guest build (PB_WIN_BUILD_CMD unset) or with its own seam, so tests never reach a guest.
+      # Non-fatal: a FAIL is logged and the build then names the package itself.
+      if [ -n "${PB_WIN_PUBSEED_CMD:-}" ] || [ -z "${PB_WIN_BUILD_CMD:-}" ]; then
+        ( cd "$WT" && ${PB_WIN_PUBSEED_CMD:-timeout 900 python3 ${PB_PUBSEED_HELPER:-${SELF%/*}/guest_pub_seed.py} --lock pubspec.lock} ) > "$wd/pubseed.log" 2>&1
+        say "WINDOWS pubseed: $(tail -1 "$wd/pubseed.log" | tr -d '\n\t' | cutc 160)"
+      fi
       if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
         printf '%s\n' "$sha" > "$STATE/built.windows"
       else
@@ -2463,6 +2475,8 @@ if [ -z "${PB_SELF_COPY:-}" ]; then
   #   The helper is a plain file (git mode 100644, no exec bit): it runs through python3 under the
   #   same 300 s bound as the in-script default; naming the path alone failed with "Permission denied".
   export PB_WIN_AGENT_RESTART_CMD="${PB_WIN_AGENT_RESTART_CMD:-timeout 300 python3 ${SELF%/*}/guest_agent_restart.py}"
+  # the same for the guest pub-cache seed helper (windows_step), resolved while SELF names the checkout
+  export PB_PUBSEED_HELPER="${PB_PUBSEED_HELPER:-${SELF%/*}/guest_pub_seed.py}"
   mkdir -p "$STATE"; cp "$SELF" "$STATE/run.$$.sh" && chmod +x "$STATE/run.$$.sh"
   # the dispatcher may exec into later copies (run.$$.h<n>.sh, handover); this shell stays as the parent
   PB_DISPATCH_ID=$$ PB_SELF_COPY=1 "$STATE/run.$$.sh" "$@"; rc=$?; rm -f "$STATE/run.$$.sh" "$STATE"/run.$$.h[0-9]*.sh; exit "$rc"
