@@ -50,7 +50,7 @@ printf 'x\n' > "$T/stand.acc"; export STAND_ACCOUNTS_FILE="$T/stand.acc"
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
 export PB_LINUX=1 PB_WINDOWS=1
 export PB_LINUX_GUARD_CMD="bash $T/noop_guard.sh" PB_LINUX_BUILD_CMD="bash $T/noop_build.sh" PB_SPARE_CMD="bash $T/spare.sh"
-export PB_WIN_PING_CMD="true" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
+export PB_WIN_PING_CMD="true" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
 printf '#!/bin/sh\nexit 0\n' > "$T/noop_guard.sh"; printf '#!/bin/sh\nexit 0\n' > "$T/noop_build.sh"
 unset SPARE_SSH FR_ENV_FILE PB_LINUX_PROBE_CMD PB_WIN_PROBE_CMD || true
 export PB_PIN_FILE="$T/pinned-runs.txt"   # never the live pin list

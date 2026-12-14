@@ -386,7 +386,7 @@ printf 'echo "OK guest_release: sha=abc zip=z sha256=00"\n' > "$T/winbuild.sh"
 lane_stub "$T/winscn.sh" win - 'echo "SCENARIO: OK steps=7/7"'
 printf 'echo apk > "$3/app-x86_64-release.apk"\necho apk > "$3/app-arm64-v8a-release.apk"\n' > "$T/abuild.sh"
 lane_stub "$T/ascn.sh" scn - 'true'
-export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh" PB_ANDROID_BUILD_CMD="bash $T/abuild.sh" PB_SCENARIO_CMD="bash $T/ascn.sh"
+export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh" PB_ANDROID_BUILD_CMD="bash $T/abuild.sh" PB_SCENARIO_CMD="bash $T/ascn.sh"
 printf 'echo "$1 $2" >> /dev/null\n' > /dev/null
 setup lanes base; rm -f "$T/viol" "$T"/release.*
 # lane_waiters <lock file>: lane_acquire's holder helper is one `bash -c` that carries the lock file path in its

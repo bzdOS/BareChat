@@ -352,6 +352,29 @@ PY
 }
 # END_WIN_WIPE_GUEST
 
+# START_WIN_BUNDLE_PRESENT
+# purpose: tell whether the guest still holds a runnable bundle (barechat.exe and data\app.so
+#   under E:\bc-gb\build\windows\x64\runner\Release); exit 0 = present.
+# intent: $STATE/built.windows only records which commit was built last; the guest tree can lose
+#   the bundle afterwards (a wipe by an older harness, a manual clean). 14.12 a tool/-only commit
+#   reused a build whose exe was gone and failed login with "barechat.exe does not exist in the
+#   guest". Reuse is decided on the guest's content, not on the marker alone. Quoted heredoc: the
+#   shell expands nothing in the PowerShell text.
+win_bundle_present() {
+  python3 - <<'PY'
+import sys
+sys.path.insert(0, 'tool/windows')
+import guest_agent as G
+rc, out = G.guest_ps(r"""$r='E:\bc-gb\build\windows\x64\runner\Release'
+$miss = @('barechat.exe','data\app.so') | Where-Object { -not (Test-Path -LiteralPath (Join-Path $r $_)) }
+if ($miss) { Write-Output ('missing: ' + ($miss -join ', ')); exit 3 }
+Write-Output 'present'""", 120)
+print(out)
+sys.exit(1 if rc else 0)
+PY
+}
+# END_WIN_BUNDLE_PRESENT
+
 win_reclaim_stale() { # [logfile]
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
   local log="${1:-}" w rc=0 out
@@ -1800,6 +1823,11 @@ windows_step() { # sha branch dir task
   elif ! ( cd "$WT" && ${PB_WIN_AGENT_RESTART_CMD:-timeout 300 python3 "${SELF%/*}/guest_agent_restart.py"} ) > "$wd/agent-restart.log" 2>&1; then
     step=agent-restart; reason="$(grep -E '^(OK|FAIL) guest_agent_restart' "$wd/agent-restart.log" | tail -1 | tr -d '\n\t' | cutc 160)"; reason="${reason:-agent restart failed, see agent-restart.log}"
   else
+    # The marker says which commit was built; the guest must still hold that bundle to reuse it.
+    if [ -n "${REUSE_windows:-}" ] && ! ( cd "$WT" && ${PB_WIN_BUNDLE_CHECK_CMD:-win_bundle_present} ) > "$wd/bundle.log" 2>&1; then
+      say "WINDOWS reuse of ${REUSE_windows:0:12} refused: bundle not in the guest ($(tail -1 "$wd/bundle.log" | tr -d '\n\t' | cutc 120))"
+      REUSE_windows=""
+    fi
     if [ -n "${REUSE_windows:-}" ]; then
       reused=" build=reused:${REUSE_windows:0:12}"
       echo "build reused from ${REUSE_windows:0:12} (tool/ only changed)" > "$wd/build.log"

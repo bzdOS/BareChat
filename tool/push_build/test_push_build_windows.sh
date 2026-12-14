@@ -43,6 +43,7 @@ printf 'echo ping >> "%s/winlog"\nif [ -f "%s/ping_fail" ]; then echo "virsh: ti
 printf 'echo agent >> "%s/winlog"\nif [ -f "%s/agent_fail" ]; then echo "FAIL guest_agent_restart: QEMU-GA pid 4588 unchanged after 120s"; exit 1; fi\necho "OK guest_agent_restart: pid 1 -> 2 in 9s"\n' "$T" "$T" > "$T/agent.sh"
 printf 'echo retention >> "%s/winlog"\n[ ! -f "%s/prune_fail" ]\n' "$T" "$T" > "$T/ret.sh"
 printf 'echo wipe >> "%s/winlog"\n[ ! -f "%s/wipe_fail" ]\n' "$T" "$T" > "$T/wipe.sh"
+printf 'echo bundle >> "%s/winlog"\nif [ -f "%s/bundle_gone" ]; then echo "missing: barechat.exe"; exit 1; fi\necho present\n' "$T" "$T" > "$T/bundle.sh"
 printf 'echo build >> "%s/winlog"\nif [ -f "%s/build_fail" ]; then echo "FAIL guest_release: build.ps1 exited 1"; exit 1; fi\necho "OK guest_release: sha=abc zip=z sha256=00"\n' "$T" "$T" > "$T/winbuild.sh"
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in; content is never read by the stubs
 export STAND_ACCOUNTS_FILE="$T/stand.acc"
@@ -50,7 +51,7 @@ printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_REQUIRED_PLATFORMS=android   # these checks look at the Windows step alone; the run status is in test_push_build_gate3.sh
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
-export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD="bash $T/agent.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD="bash $T/wipe.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
+export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD="bash $T/agent.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD="bash $T/wipe.sh" PB_WIN_BUNDLE_CHECK_CMD="bash $T/bundle.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
 J="$S/journal.tsv"
 # the Android row of the run's verdict3 (the journal status now covers all platforms)
 verdict() { sed -n 1p "$S/master/verdict3" | cut -d' ' -f2; }
@@ -233,6 +234,22 @@ chk "reuse: no previous builds at all: everything builds" "$(nb "$T/alog" abuild
 rreset; : > "$T/build_fail"; newc tool/wf1.sh >/dev/null; PB_REUSE_BUILD=0 bash "$SCRIPT"
 rreset; newc tool/wf2.sh >/dev/null; bash "$SCRIPT"
 chk "reuse: after a red windows build a tool-only commit builds windows again" "$(nb "$T/winlog" wipe):$(nb "$T/winlog" build):$(v3 | sed -n 3p | grep -c 'build=reused')" 1:1:0
+
+# the marker names a build the guest no longer holds (14.12: wiped by an older harness): a
+# tool-only commit builds again instead of failing login on a missing exe
+rreset; newc lib/bg0.dart >/dev/null; bash "$SCRIPT"
+rreset; : > "$T/bundle_gone"; newc tool/bg1.sh >/dev/null; bash "$SCRIPT"; rm -f "$T/bundle_gone"
+chk "reuse: bundle gone from the guest: checked, wiped, built, not reused" "$(nb "$T/winlog" bundle):$(nb "$T/winlog" wipe):$(nb "$T/winlog" build):$(v3 | sed -n 3p | grep -c 'build=reused')" 1:1:1:0
+rreset; newc tool/bg2.sh >/dev/null; bash "$SCRIPT"
+chk "reuse: bundle present: checked and reused, no wipe, no build" "$(nb "$T/winlog" bundle):$(nb "$T/winlog" wipe):$(nb "$T/winlog" build):$(v3 | sed -n 3p | grep -c 'build=reused')" 1:0:0:1
+
+# the default bundle check reaches the guest with the PowerShell text intact and passes its exit code
+BG="$T/bundleguest"; mkdir -p "$BG/tool/windows"
+printf 'import os\ndef guest_ps(script, timeout=1800):\n    open(\047%s\047, "w").write(script)\n    return int(os.environ.get("BG_RC", "0")), "x"\n' "$BG/ps.txt" > "$BG/tool/windows/guest_agent.py"
+( set -u; eval "$(sed -n '/^win_bundle_present() {$/,/^}$/p' "$SCRIPT")"; cd "$BG" && win_bundle_present ) > "$BG/out" 2>&1; brc=$?
+( set -u; eval "$(sed -n '/^win_bundle_present() {$/,/^}$/p' "$SCRIPT")"; cd "$BG" && BG_RC=3 win_bundle_present ) > "$BG/out2" 2>&1; brc2=$?
+chk "bundle default: present -> 0, missing -> non-zero" "$brc:$([ "$brc2" -ne 0 ] && echo nz || echo 0)" 0:nz
+chk "bundle default: guest script names the Release dir and both files" "$(grep -c "^\$r='E:\\\\bc-gb\\\\build\\\\windows\\\\x64\\\\runner\\\\Release'\$" "$BG/ps.txt" 2>/dev/null):$(grep -c "'barechat.exe','data\\\\app.so'" "$BG/ps.txt" 2>/dev/null)" 1:1
 
 # the default wipe command reaches the guest with the PowerShell text intact (no shell expansion)
 WG="$T/wipeguest"; mkdir -p "$WG/tool/windows"

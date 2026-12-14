@@ -95,7 +95,7 @@ printf "x\n" > "$T/stand.acc"
 # disk or a PB_CEILING_KB would defer the build, and no lane command would run at all.
 lane() { env -u PB_HOMESERVER -u PB_CEILING_KB -u PB_MIN_DISK_KB PB_DF_OVERRIDE_KB=999999999999 PB_WIN_HOMESERVER=http://guest.example:8008 STAND_ACCOUNTS_FILE="$T/stand.acc" PB_MODE=tag PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S2" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok" \
   PB_LINUX=1 PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_SPARE_CMD="bash $T/fed.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" \
-  PB_WINDOWS=1 PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" \
+  PB_WINDOWS=1 PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" \
   bash "$SCRIPT" >/dev/null 2>&1; }
 lane; newc; lane
 chk "linux build sees the private store" "$(head -1 "$T/lseen" 2>/dev/null)" "store=$S2/core-store"
