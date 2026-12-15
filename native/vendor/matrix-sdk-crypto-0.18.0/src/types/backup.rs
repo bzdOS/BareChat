@@ -14,12 +14,18 @@
 
 use std::collections::BTreeMap;
 
-use ruma::serde::JsonCastable;
+use ruma::serde::{Base64, JsonCastable};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use vodozemac::Curve25519PublicKey;
 
 use super::{Signatures, deserialize_curve_key, serialize_curve_key};
+
+/// The BareChat-only hybrid backup algorithm: the recovery key feeds both
+/// X25519 and ML-KEM-768, so a recorded blob stays closed while either one
+/// holds. Not readable by Element or older BareChat builds, by design.
+pub const BARECHAT_HYBRID_BACKUP_ALGORITHM: &str =
+    "m.megolm_backup.v2.barechat.x25519-mlkem768-aes-sha2";
 
 /// Auth data for the `m.megolm_backup.v1.curve25519-aes-sha2` backup algorithm
 /// as defined in the [spec].
@@ -45,6 +51,30 @@ impl MegolmV1AuthData {
     }
 }
 
+/// Auth data for the BareChat-only hybrid backup algorithm: the X25519 public
+/// key (the same one a v1 backup publishes) next to the ML-KEM-768
+/// encapsulation key.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HybridAuthData {
+    /// The Curve25519 public key used to encrypt the backups.
+    #[serde(deserialize_with = "deserialize_curve_key", serialize_with = "serialize_curve_key")]
+    pub public_key: Curve25519PublicKey,
+    /// The ML-KEM-768 encapsulation key (1184 bytes), base64.
+    pub ml_kem_768: Base64,
+    /// *Optional.* Signatures of the auth_data, as Signed JSON.
+    #[serde(default)]
+    pub signatures: Signatures,
+    #[serde(flatten)]
+    extra: BTreeMap<String, Value>,
+}
+
+impl HybridAuthData {
+    /// Create new auth data from the two public keys.
+    pub(crate) fn new(public_key: Curve25519PublicKey, ml_kem_768: Base64) -> Self {
+        Self { public_key, ml_kem_768, signatures: Default::default(), extra: Default::default() }
+    }
+}
+
 /// Information pertaining to a room key backup. Can be used to upload a new
 /// backup version as defined in the [spec].
 ///
@@ -54,6 +84,8 @@ impl MegolmV1AuthData {
 pub enum RoomKeyBackupInfo {
     /// The `m.megolm_backup.v1.curve25519-aes-sha2` variant of a backup.
     MegolmBackupV1Curve25519AesSha2(MegolmV1AuthData),
+    /// The BareChat-only hybrid X25519 + ML-KEM-768 variant of a backup.
+    BareChatHybridV2(HybridAuthData),
     /// Any other unknown backup variant.
     Other {
         /// The algorithm of the unknown backup variant.
@@ -82,6 +114,10 @@ impl TryFrom<BackupInfoHelper> for RoomKeyBackupInfo {
                 let data: MegolmV1AuthData = serde_json::from_value(value.auth_data)?;
                 RoomKeyBackupInfo::MegolmBackupV1Curve25519AesSha2(data)
             }
+            BARECHAT_HYBRID_BACKUP_ALGORITHM => {
+                let data: HybridAuthData = serde_json::from_value(value.auth_data)?;
+                RoomKeyBackupInfo::BareChatHybridV2(data)
+            }
             _ => RoomKeyBackupInfo::Other {
                 algorithm: value.algorithm,
                 auth_data: serde_json::from_value(value.auth_data)?,
@@ -98,6 +134,10 @@ impl Serialize for RoomKeyBackupInfo {
         let helper = match self {
             RoomKeyBackupInfo::MegolmBackupV1Curve25519AesSha2(d) => BackupInfoHelper {
                 algorithm: "m.megolm_backup.v1.curve25519-aes-sha2".to_owned(),
+                auth_data: serde_json::to_value(d).map_err(serde::ser::Error::custom)?,
+            },
+            RoomKeyBackupInfo::BareChatHybridV2(d) => BackupInfoHelper {
+                algorithm: BARECHAT_HYBRID_BACKUP_ALGORITHM.to_owned(),
                 auth_data: serde_json::to_value(d).map_err(serde::ser::Error::custom)?,
             },
             RoomKeyBackupInfo::Other { algorithm, auth_data } => BackupInfoHelper {

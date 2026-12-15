@@ -116,3 +116,93 @@ fn an_old_v1_backup_blob_still_decrypts_with_the_hybrid_recovery_key() {
         .unwrap();
     assert_eq!(opened.as_bytes(), plaintext);
 }
+
+/// The BackupMachine seals with the key of the version it is switched to: a
+/// room key already backed up under version A gets a new request after the
+/// switch to B, sealed under B, and each blob opens only with its own key.
+#[tokio::test]
+async fn a_hybrid_backup_version_switch_reseals_the_room_key() {
+    use matrix_sdk_crypto::{
+        OlmMachine,
+        olm::{InboundGroupSession, SenderData},
+        store::types::BackupDecryptionKey,
+        types::EventEncryptionAlgorithm,
+        vodozemac::{
+            Curve25519PublicKey, Curve25519SecretKey, Ed25519SecretKey,
+            megolm::{GroupSession, SessionConfig},
+        },
+    };
+    use ruma::{device_id, room_id, user_id};
+
+    let machine = OlmMachine::new(user_id!("@alice:example.org"), device_id!("DEVICE")).await;
+    let backup_machine = machine.backup_machine();
+
+    let room_id = room_id!("!switch:localhost");
+    let session = InboundGroupSession::new(
+        Curve25519PublicKey::from(&Curve25519SecretKey::new()),
+        Ed25519SecretKey::new().public_key(),
+        room_id,
+        &GroupSession::new(SessionConfig::version_1()).session_key(),
+        SenderData::unknown(),
+        None,
+        EventEncryptionAlgorithm::MegolmV1AesSha2,
+        None,
+        false,
+    )
+    .expect("inbound group session");
+
+    // The room key is already backed up under version "A": the machine has
+    // nothing to do for A, but must hand it out again after the switch to "B".
+    let exported = session.export().await;
+    let expected_session_key = exported.session_key.to_base64();
+    machine
+        .store()
+        .import_room_keys(vec![exported], Some("A"), |_, _| {})
+        .await
+        .expect("import the room key as backed up under A");
+
+    let key_a = BackupDecryptionKey::new();
+    let public_a = key_a.hybrid_public_key();
+    public_a.set_version("A".to_owned());
+    backup_machine.enable_backup_v1(public_a).await.expect("enable A");
+    assert_eq!(backup_machine.backup_version().await.as_deref(), Some("A"));
+    assert!(
+        backup_machine.backup().await.expect("backup under A").is_none(),
+        "a room key already backed up under A needs no request"
+    );
+
+    let key_b = BackupDecryptionKey::new();
+    let public_b = key_b.hybrid_public_key();
+    public_b.set_version("B".to_owned());
+    backup_machine.enable_backup_v1(public_b).await.expect("enable B");
+    assert_eq!(backup_machine.backup_version().await.as_deref(), Some("B"));
+
+    let (_, request) =
+        backup_machine.backup().await.expect("backup under B").expect("a request under B");
+    assert_eq!(request.version, "B", "the request goes to the version the machine switched to");
+
+    let data = request
+        .rooms
+        .get(room_id)
+        .and_then(|room| room.sessions.values().next())
+        .expect("the room key in the request")
+        .deserialize()
+        .expect("valid key backup data");
+
+    let opened = key_b
+        .decrypt_session_data(data.session_data.clone())
+        .expect("B opens what the machine sealed after the switch");
+    assert_eq!(opened.session_key.to_base64(), expected_session_key);
+    assert!(
+        key_a.decrypt_session_data(data.session_data).is_err(),
+        "the old key must not open the blob sealed after the switch"
+    );
+
+    // The hybrid auth data is what this recovery key signs and trusts.
+    let mut info = key_b.to_hybrid_backup_info();
+    assert!(key_b.backup_key_matches(&info));
+    assert!(!key_a.backup_key_matches(&info));
+    backup_machine.sign_backup(&mut info).await.expect("sign the hybrid backup info");
+    let verification = backup_machine.verify_backup(info, false).await.expect("verify");
+    assert!(verification.device_signature.trusted(), "our own device signed it");
+}

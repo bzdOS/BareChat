@@ -42,15 +42,16 @@ use crate::{
         Store,
         types::{BackupDecryptionKey, BackupKeys, Changes, RoomKeyCounts},
     },
-    types::{MegolmV1AuthData, RoomKeyBackupInfo, Signatures, requests::KeysBackupRequest},
+    types::{RoomKeyBackupInfo, Signatures, requests::KeysBackupRequest},
 };
 
 mod keys;
 
-pub use keys::{DecodeError, DecryptionError, MegolmV1BackupKey};
+pub use keys::{BackupEncryptionError, DecodeError, DecryptionError, MegolmV1BackupKey};
 pub use keys::{
     HYBRID_EPHEMERAL_LEN, HybridError, HybridSealed, MLKEM768_CT_LEN, MLKEM768_EK_LEN, is_hybrid,
-    mlkem_decapsulation_key, mlkem_encapsulation_key, mlkem_seed, open, seal, x25519_public_key,
+    mlkem_decapsulation_key, mlkem_encapsulation_key, mlkem_seed, open, seal, seal_with_public_key,
+    x25519_public_key,
 };
 
 /// A state machine that handles backing up room keys.
@@ -277,9 +278,9 @@ impl BackupMachine {
         }
     }
 
-    async fn verify_auth_data_v1(
+    async fn verify_auth_data<T: SignedJsonObject>(
         &self,
-        auth_data: MegolmV1AuthData,
+        auth_data: &T,
         compute_all_signatures: bool,
     ) -> Result<SignatureVerification, CryptoStoreError> {
         let serialized_auth_data = match auth_data.to_canonical_json() {
@@ -289,25 +290,21 @@ impl BackupMachine {
                 return Ok(Default::default());
             }
         };
+        let signatures = auth_data.signatures();
 
         // Check if there's a signature from our own device.
-        let device_signature =
-            self.check_own_device_signature(&auth_data.signatures, &serialized_auth_data);
+        let device_signature = self.check_own_device_signature(signatures, &serialized_auth_data);
         // Check if there's a signature from our own user identity.
         let user_identity_signature =
-            self.check_own_identity_signature(&auth_data.signatures, &serialized_auth_data).await?;
+            self.check_own_identity_signature(signatures, &serialized_auth_data).await?;
 
         // Collect all the other signatures if there isn't already a valid one,
         // or if we're told to collect all of them anyways.
         let other_signatures = if !(device_signature.trusted() || user_identity_signature.trusted())
             || compute_all_signatures
         {
-            self.test_device_signatures(
-                &auth_data.signatures,
-                &serialized_auth_data,
-                compute_all_signatures,
-            )
-            .await?
+            self.test_device_signatures(signatures, &serialized_auth_data, compute_all_signatures)
+                .await?
         } else {
             Default::default()
         };
@@ -336,10 +333,14 @@ impl BackupMachine {
     ) -> Result<SignatureVerification, CryptoStoreError> {
         trace!(?backup_info, "Verifying backup auth data");
 
-        if let RoomKeyBackupInfo::MegolmBackupV1Curve25519AesSha2(data) = backup_info {
-            self.verify_auth_data_v1(data, compute_all_signatures).await
-        } else {
-            Ok(Default::default())
+        match backup_info {
+            RoomKeyBackupInfo::MegolmBackupV1Curve25519AesSha2(data) => {
+                self.verify_auth_data(&data, compute_all_signatures).await
+            }
+            RoomKeyBackupInfo::BareChatHybridV2(data) => {
+                self.verify_auth_data(&data, compute_all_signatures).await
+            }
+            RoomKeyBackupInfo::Other { .. } => Ok(Default::default()),
         }
     }
 
@@ -355,46 +356,54 @@ impl BackupMachine {
         &self,
         backup_info: &mut RoomKeyBackupInfo,
     ) -> Result<(), SignatureError> {
-        if let RoomKeyBackupInfo::MegolmBackupV1Curve25519AesSha2(data) = backup_info {
-            let canonical_json = data.to_canonical_json()?;
-
-            // BareChat patch (VENDOR-PATCH.md, "Lock order in sign_backup"):
-            // the device signature is taken FIRST, under the store cache and
-            // the account, and both are released before the private identity
-            // is locked. Everywhere else in this crate the order is store
-            // cache, then account, then private identity:
-            // `OlmMachine::outgoing_requests` and `upload_device_keys` lock
-            // the identity while they hold the account, to sign device keys
-            // that are not uploaded yet. Locking the identity first and the
-            // account second, as upstream does, is a lock inversion: with an
-            // outgoing-requests pass running at the same moment (every fresh
-            // login) the two wait for each other forever, and everything
-            // queued behind the store cache, the first sync, waits with them.
-            let (device_key_id, device_signature) = {
-                let cache = self.store.cache().await?;
-                let account = cache.account().await?;
-                (account.signing_key_id(), account.sign(&canonical_json))
-            };
-
-            let private_identity = self.store.private_identity();
-            let identity = private_identity.lock().await;
-
-            if let Some(key_id) = identity.master_key_id().await
-                && let Ok(signature) = identity.sign(&canonical_json).await
-            {
-                data.signatures.add_signature(self.store.user_id().to_owned(), key_id, signature);
+        match backup_info {
+            RoomKeyBackupInfo::MegolmBackupV1Curve25519AesSha2(data) => {
+                let canonical_json = data.to_canonical_json()?;
+                self.sign_auth_data(canonical_json, &mut data.signatures).await
             }
-
-            data.signatures.add_signature(
-                self.store.user_id().to_owned(),
-                device_key_id,
-                device_signature,
-            );
-
-            Ok(())
-        } else {
-            Err(SignatureError::UnsupportedAlgorithm)
+            RoomKeyBackupInfo::BareChatHybridV2(data) => {
+                let canonical_json = data.to_canonical_json()?;
+                self.sign_auth_data(canonical_json, &mut data.signatures).await
+            }
+            RoomKeyBackupInfo::Other { .. } => Err(SignatureError::UnsupportedAlgorithm),
         }
+    }
+
+    async fn sign_auth_data(
+        &self,
+        canonical_json: String,
+        signatures: &mut Signatures,
+    ) -> Result<(), SignatureError> {
+        // BareChat patch (VENDOR-PATCH.md, "Lock order in sign_backup"):
+        // the device signature is taken FIRST, under the store cache and
+        // the account, and both are released before the private identity
+        // is locked. Everywhere else in this crate the order is store
+        // cache, then account, then private identity:
+        // `OlmMachine::outgoing_requests` and `upload_device_keys` lock
+        // the identity while they hold the account, to sign device keys
+        // that are not uploaded yet. Locking the identity first and the
+        // account second, as upstream does, is a lock inversion: with an
+        // outgoing-requests pass running at the same moment (every fresh
+        // login) the two wait for each other forever, and everything
+        // queued behind the store cache, the first sync, waits with them.
+        let (device_key_id, device_signature) = {
+            let cache = self.store.cache().await?;
+            let account = cache.account().await?;
+            (account.signing_key_id(), account.sign(&canonical_json))
+        };
+
+        let private_identity = self.store.private_identity();
+        let identity = private_identity.lock().await;
+
+        if let Some(key_id) = identity.master_key_id().await
+            && let Ok(signature) = identity.sign(&canonical_json).await
+        {
+            signatures.add_signature(self.store.user_id().to_owned(), key_id, signature);
+        }
+
+        signatures.add_signature(self.store.user_id().to_owned(), device_key_id, device_signature);
+
+        Ok(())
     }
 
     /// Activate the given backup key to be used to encrypt and backup room
@@ -407,7 +416,18 @@ impl BackupMachine {
     /// https://spec.matrix.org/unstable/client-server-api/#backup-algorithm-mmegolm_backupv1curve25519-aes-sha2
     pub async fn enable_backup_v1(&self, key: MegolmV1BackupKey) -> Result<(), CryptoStoreError> {
         if key.backup_version().is_some() {
-            *self.backup_key.write().await = Some(key.clone());
+            // A pending request belongs to the key that produced it: switching
+            // to another backup version must drop it, or `backup()` would keep
+            // handing out the old version's request. Locks are taken in the
+            // same order as `backup()` (pending, then key).
+            let mut pending = self.pending_backup.write().await;
+            let mut current = self.backup_key.write().await;
+            if current.as_ref().and_then(|k| k.backup_version()) != key.backup_version() {
+                *pending = None;
+            }
+            *current = Some(key.clone());
+            drop(current);
+            drop(pending);
             info!(backup_key = ?key, "Activated a backup");
         } else {
             warn!(backup_key = ?key, "Tried to activate a backup without having the backup key uploaded");
@@ -583,7 +603,7 @@ impl BackupMachine {
             BTreeMap<OwnedRoomId, RoomKeyBackup>,
             BTreeMap<OwnedRoomId, BTreeMap<SenderKey, BTreeSet<SessionId>>>,
         ),
-        vodozemac::pk_encryption::Error,
+        BackupEncryptionError,
     > {
         let mut backup: BTreeMap<OwnedRoomId, RoomKeyBackup> = BTreeMap::new();
         let mut session_record: BTreeMap<OwnedRoomId, BTreeMap<SenderKey, BTreeSet<SessionId>>> =

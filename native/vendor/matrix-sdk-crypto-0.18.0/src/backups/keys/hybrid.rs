@@ -41,7 +41,7 @@ use aes::Aes256;
 use ctr::cipher::{KeyIvInit, StreamCipher};
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
-use ml_kem::{Decapsulate, Encapsulate, KeyExport, MlKem768};
+use ml_kem::{Decapsulate, Encapsulate, KeyExport, MlKem768, TryKeyInit};
 use sha2::Sha256;
 use vodozemac::{Curve25519PublicKey, Curve25519SecretKey};
 
@@ -149,20 +149,23 @@ fn tag(mac_key: &[u8], ephemeral: &[u8], ciphertext: &[u8]) -> Vec<u8> {
     mac.finalize().into_bytes().to_vec()
 }
 
-/// Seal `plaintext` for the holder of `recovery`.
-pub fn seal(
-    recovery: &[u8; X25519_KEY_LEN],
+/// Seal `plaintext` to a recipient's public material: the X25519 public key
+/// and the 1184-byte ML-KEM-768 encapsulation key. Only public data is needed,
+/// which is what a backup machine holds.
+pub fn seal_with_public_key(
+    recipient_x25519: &Curve25519PublicKey,
+    recipient_mlkem: &[u8],
     plaintext: &[u8],
 ) -> Result<HybridSealed, HybridError> {
     let ephemeral_secret = Curve25519SecretKey::new();
     let ephemeral_public = Curve25519PublicKey::from(&ephemeral_secret);
-    let recipient_public = x25519_public_key(recovery);
     let ecdh = ephemeral_secret
-        .diffie_hellman(&recipient_public)
+        .diffie_hellman(recipient_x25519)
         .ok_or(HybridError::X25519)?;
 
-    let decapsulation = mlkem_decapsulation_key(recovery);
-    let (mlkem_ct, mlkem_ss) = decapsulation.encapsulation_key().encapsulate();
+    let encapsulation = ml_kem::EncapsulationKey::<MlKem768>::new_from_slice(recipient_mlkem)
+        .map_err(|_| HybridError::Key)?;
+    let (mlkem_ct, mlkem_ss) = encapsulation.encapsulate();
 
     let mut ephemeral = Vec::with_capacity(HYBRID_EPHEMERAL_LEN);
     ephemeral.extend_from_slice(&ephemeral_public.to_bytes());
@@ -179,6 +182,19 @@ pub fn seal(
         ciphertext,
         mac,
     })
+}
+
+/// Seal `plaintext` for the holder of `recovery`: the public path above with
+/// both public keys derived from the recovery key.
+pub fn seal(
+    recovery: &[u8; X25519_KEY_LEN],
+    plaintext: &[u8],
+) -> Result<HybridSealed, HybridError> {
+    seal_with_public_key(
+        &x25519_public_key(recovery),
+        &mlkem_encapsulation_key(recovery),
+        plaintext,
+    )
 }
 
 /// Open a hybrid blob sealed to `recovery`.

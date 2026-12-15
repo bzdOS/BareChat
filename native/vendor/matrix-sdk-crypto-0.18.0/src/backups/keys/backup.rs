@@ -22,12 +22,30 @@ use ruma::{
 use vodozemac::{Curve25519PublicKey, pk_encryption::PkEncryption};
 use zeroize::Zeroizing;
 
-use super::decryption::DecodeError;
-use crate::{olm::InboundGroupSession, types::Signatures};
+use super::{decryption::DecodeError, hybrid::{HybridError, seal_with_public_key}};
+use crate::{
+    olm::InboundGroupSession,
+    types::{BARECHAT_HYBRID_BACKUP_ALGORITHM, Signatures},
+};
+
+/// Error of encrypting a room key for a backup version.
+#[derive(Debug, thiserror::Error)]
+pub enum BackupEncryptionError {
+    /// The classic `PkEncryption` path failed.
+    #[error(transparent)]
+    V1(#[from] vodozemac::pk_encryption::Error),
+    /// The hybrid X25519 + ML-KEM-768 path failed.
+    #[error(transparent)]
+    Hybrid(#[from] HybridError),
+}
 
 #[derive(Debug)]
 struct InnerBackupKey {
     key: Curve25519PublicKey,
+    /// The ML-KEM-768 encapsulation key, when this is a hybrid backup. Its
+    /// presence is what makes the key seal with the hybrid algorithm instead
+    /// of `PkEncryption`.
+    mlkem_encapsulation_key: Option<Vec<u8>>,
     signatures: Signatures,
     version: Mutex<Option<String>>,
 }
@@ -54,6 +72,27 @@ impl MegolmV1BackupKey {
         Self {
             inner: InnerBackupKey {
                 key,
+                mlkem_encapsulation_key: None,
+                signatures: Default::default(),
+                version: Mutex::new(version),
+            }
+            .into(),
+        }
+    }
+
+    /// A backup key that also seals with ML-KEM-768: the hybrid
+    /// BareChat-only algorithm. `mlkem_encapsulation_key` is the 1184-byte
+    /// FIPS 203 encapsulation key published in the auth data next to the
+    /// X25519 public key.
+    pub(super) fn new_hybrid(
+        key: Curve25519PublicKey,
+        mlkem_encapsulation_key: Vec<u8>,
+        version: Option<String>,
+    ) -> Self {
+        Self {
+            inner: InnerBackupKey {
+                key,
+                mlkem_encapsulation_key: Some(mlkem_encapsulation_key),
                 signatures: Default::default(),
                 version: Mutex::new(version),
             }
@@ -63,7 +102,17 @@ impl MegolmV1BackupKey {
 
     /// Get the full name of the backup algorithm this backup key supports.
     pub fn backup_algorithm(&self) -> &str {
-        "m.megolm_backup.v1.curve25519-aes-sha2"
+        if self.inner.mlkem_encapsulation_key.is_some() {
+            BARECHAT_HYBRID_BACKUP_ALGORITHM
+        } else {
+            "m.megolm_backup.v1.curve25519-aes-sha2"
+        }
+    }
+
+    /// The ML-KEM-768 encapsulation key of a hybrid backup, if this key has
+    /// one.
+    pub fn mlkem_encapsulation_key(&self) -> Option<&[u8]> {
+        self.inner.mlkem_encapsulation_key.as_deref()
     }
 
     /// Get all the signatures of this `MegolmV1BackupKey`.
@@ -75,8 +124,12 @@ impl MegolmV1BackupKey {
     pub fn from_base64(public_key: &str) -> Result<Self, DecodeError> {
         let key = Curve25519PublicKey::from_base64(public_key)?;
 
-        let inner =
-            InnerBackupKey { key, signatures: Default::default(), version: Mutex::new(None) };
+        let inner = InnerBackupKey {
+            key,
+            mlkem_encapsulation_key: None,
+            signatures: Default::default(),
+            version: Mutex::new(None),
+        };
 
         Ok(MegolmV1BackupKey { inner: inner.into() })
     }
@@ -104,9 +157,7 @@ impl MegolmV1BackupKey {
     pub async fn encrypt(
         &self,
         session: InboundGroupSession,
-    ) -> Result<KeyBackupData, vodozemac::pk_encryption::Error> {
-        let pk = PkEncryption::from_key(self.inner.key);
-
+    ) -> Result<KeyBackupData, BackupEncryptionError> {
         // The forwarding chains don't mean much, we only care whether we received the
         // session directly from the creator of the session or not.
         let forwarded_count = (session.has_been_imported() as u8).into();
@@ -120,14 +171,24 @@ impl MegolmV1BackupKey {
         let key =
             Zeroizing::new(serde_json::to_vec(&key).expect("Can't serialize exported room key"));
 
-        let message = pk.encrypt(&key)?;
-
-        let session_data = EncryptedSessionDataInit {
-            ephemeral: Base64::new(message.ephemeral_key.to_vec()),
-            ciphertext: Base64::new(message.ciphertext),
-            mac: Base64::new(message.mac),
-        }
-        .into();
+        let session_data = if let Some(mlkem) = &self.inner.mlkem_encapsulation_key {
+            let sealed = seal_with_public_key(&self.inner.key, mlkem, &key)?;
+            EncryptedSessionDataInit {
+                ephemeral: Base64::new(sealed.ephemeral),
+                ciphertext: Base64::new(sealed.ciphertext),
+                mac: Base64::new(sealed.mac),
+            }
+            .into()
+        } else {
+            let pk = PkEncryption::from_key(self.inner.key);
+            let message = pk.encrypt(&key)?;
+            EncryptedSessionDataInit {
+                ephemeral: Base64::new(message.ephemeral_key.to_vec()),
+                ciphertext: Base64::new(message.ciphertext),
+                mac: Base64::new(message.mac),
+            }
+            .into()
+        };
 
         Ok(KeyBackupDataInit {
             first_message_index,

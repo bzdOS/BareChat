@@ -18,7 +18,7 @@ use ruma::{IdParseError, OwnedDeviceId, OwnedUserId};
 use serde_json::Error as SerdeError;
 use thiserror::Error;
 
-use crate::olm::SessionCreationError;
+use crate::{backups::BackupEncryptionError, olm::SessionCreationError};
 
 /// A `CryptoStore` specific result type.
 pub type Result<T, E = CryptoStoreError> = std::result::Result<T, E>;
@@ -58,7 +58,7 @@ pub enum CryptoStoreError {
 
     /// Backing up a room key has failed.
     #[error(transparent)]
-    Backup(#[from] vodozemac::pk_encryption::Error),
+    Backup(#[from] BackupEncryptionError),
 
     /// The received room key couldn't be converted into a valid Megolm session.
     #[error(transparent)]
