@@ -8,7 +8,9 @@
 ///   major·10000 + minor·100 + patch (minor, patch ≤ 99), производное от
 ///   semver; единственный источник числа — semver. Число, расходящееся с
 ///   производным от semver, — повреждение: рендер не начинается,
-///   текстовый фолбэк.
+///   текстовый фолбэк. Здесь же совместимость версий: клиент рисует
+///   описание, только если мажор набора тот же и версия клиента не старше
+///   требуемой указателем; иначе — текст из описания, не пустой экран.
 // END_SEMVER_RULE
 
 import 'dart:core';
@@ -30,6 +32,16 @@ class Semver {
   /// Числовое представление: major·10000 + minor·100 + patch.
   int get asNumber => major * 10000 + minor * 100 + patch;
 
+  /// Порядок версий: сначала major, затем minor, затем patch.
+  int compareTo(Semver other) {
+    if (major != other.major) return major.compareTo(other.major);
+    if (minor != other.minor) return minor.compareTo(other.minor);
+    return patch.compareTo(other.patch);
+  }
+
+  /// Версия [have] не старше [need].
+  bool atLeast(Semver need) => compareTo(need) >= 0;
+
   @override
   String toString() {
     var s = '$major.$minor.$patch';
@@ -45,7 +57,13 @@ class Semver {
     final minor = int.parse(match.group(2)!);
     final patch = int.parse(match.group(3)!);
     if (minor > 99 || patch > 99) return null;
-    return Semver(major, minor, patch, pre: match.group(4), build: match.group(5));
+    return Semver(
+      major,
+      minor,
+      patch,
+      pre: match.group(4),
+      build: match.group(5),
+    );
   }
 }
 
@@ -59,4 +77,13 @@ SemverCheck checkNumberVsSemver(String version, int? number) {
   if (semver == null) return SemverCheck.unparseable;
   if (number == null) return SemverCheck.ok;
   return number == semver.asNumber ? SemverCheck.ok : SemverCheck.divergence;
+}
+
+/// Хватает ли клиенту версии набора: мажор совпадает и версия клиента не
+/// ниже требуемой указателем. Неразборчивая версия — не хватает.
+bool widgetSetSupported({required String required, required String client}) {
+  final need = Semver.tryParse(required);
+  final have = Semver.tryParse(client);
+  if (need == null || have == null) return false;
+  return need.major == have.major && have.atLeast(need);
 }

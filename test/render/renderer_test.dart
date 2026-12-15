@@ -62,7 +62,7 @@ void main() {
       dataDoc: <String, dynamic>{'theme': 'light'},
     );
     expect(result.kind, RenderResultKind.rendered);
-    await tester.pumpWidget(MaterialApp(home: result.widget!));
+    await tester.pumpWidget(MaterialApp(home: result.widget));
     expect(find.text('Text: Добро пожаловать в чат'), findsOneWidget);
     expect(
       find.text('Text: Локальное описание вида, рfw-каркас'),
@@ -84,10 +84,9 @@ void main() {
     final data = loaded!;
     final pointer = data.pointer;
     final package = data.package;
-    final result = Renderer(pointer).render(
-      packageBytes: package,
-      dataDoc: <String, dynamic>{},
-    );
+    final result = Renderer(
+      pointer,
+    ).render(packageBytes: package, dataDoc: <String, dynamic>{});
     expect(result.kind, RenderResultKind.fallback);
     expect(result.fallbackText, 'Описание вида недоступно');
     await tester.pumpWidget(
@@ -108,27 +107,23 @@ void main() {
     final data = loaded!;
     final pointer = data.pointer;
     final package = data.package;
-    final result = Renderer(pointer).render(
-      packageBytes: package,
-      dataDoc: <String, dynamic>{'theme': null},
-    );
+    final result = Renderer(
+      pointer,
+    ).render(packageBytes: package, dataDoc: <String, dynamic>{'theme': null});
     expect(result.kind, RenderResultKind.fallback);
     expect(result.fallbackText, isNotEmpty);
   });
 
-  testWidgets('несовпадение sha256 пакета → текстовый фолбэк', (
-    tester,
-  ) async {
+  testWidgets('несовпадение sha256 пакета → текстовый фолбэк', (tester) async {
     // Реальный File I/O указателя — вне FakeAsync; байты пакета уже в памяти.
     final loaded = await tester.runAsync(() async {
       return await _pointer('pointer.json');
     });
     final pointer = loaded!;
     final package = utf8.encode(jsonEncode({'widgets': <dynamic>[]}));
-    final result = Renderer(pointer).render(
-      packageBytes: package,
-      dataDoc: <String, dynamic>{},
-    );
+    final result = Renderer(
+      pointer,
+    ).render(packageBytes: package, dataDoc: <String, dynamic>{});
     expect(result.kind, RenderResultKind.fallback);
     expect(result.fallbackText, isNotEmpty);
   });
@@ -150,5 +145,158 @@ void main() {
     );
     expect(result.kind, RenderResultKind.fallback);
     expect(result.fallbackText, 'Неизвестный набор виджетов');
+  });
+
+  test('версия набора у клиента: тот же мажор и не старше требуемой', () {
+    expect(widgetSetSupported(required: '1.0.0', client: '1.0.0'), isTrue);
+    expect(widgetSetSupported(required: '1.2.3', client: '1.3.0'), isTrue);
+    expect(widgetSetSupported(required: '1.3.0', client: '1.2.3'), isFalse);
+    expect(widgetSetSupported(required: '2.0.0', client: '1.9.9'), isFalse);
+    expect(widgetSetSupported(required: 'bad', client: '1.0.0'), isFalse);
+  });
+
+  test('глубина JSON считается до разбора', () {
+    expect(jsonMaxDepth(utf8.encode('{"a":{"b":[1]}}')), 3);
+    expect(jsonMaxDepth(utf8.encode('{"a":"[[[["}')), 1);
+    expect(jsonMaxDepth(utf8.encode('[1,[2,[3]]]')), 3);
+  });
+
+  test('чтение mxc-потока не превышает лимит', () async {
+    final bytes = await readAllLimited(
+      Stream.fromIterable(<List<int>>[
+        <int>[1, 2],
+        <int>[3],
+      ]),
+      maxSize: 3,
+    );
+    expect(bytes, <int>[1, 2, 3]);
+    await expectLater(
+      readAllLimited(
+        Stream.fromIterable(<List<int>>[
+          <int>[1, 2],
+          <int>[3, 4],
+        ]),
+        maxSize: 3,
+      ),
+      throwsA(isA<PackageLimitExceeded>()),
+    );
+  });
+
+  testWidgets('mxc-пакет с верным sha256 рендерится', (tester) async {
+    final package = utf8.encode(
+      jsonEncode(<String, dynamic>{
+        'widgets': <dynamic>[
+          <String, dynamic>{'type': 'Text', 'data': 'Из mxc'},
+        ],
+        'data': <String, dynamic>{},
+      }),
+    );
+    final pointer = VersionPointer(
+      designVersion: '0.9.0',
+      widgetSet: 'barechat',
+      widgetSetVersion: '1.0.0',
+      mxcUris: const <String>['mxc://server/package'],
+      sha256: packageSha256(package),
+      fallbackText: 'Описание вида недоступно',
+    );
+    final result = await Renderer(pointer).renderFromMxc(
+      mxcUri: 'mxc://server/package',
+      fetch: (_) async => Stream.fromIterable(<List<int>>[
+        package.sublist(0, 10),
+        package.sublist(10),
+      ]),
+      dataDoc: <String, dynamic>{},
+    );
+    expect(result.kind, RenderResultKind.rendered);
+    await tester.pumpWidget(MaterialApp(home: result.widget));
+    expect(find.text('Text: Из mxc'), findsOneWidget);
+  });
+
+  testWidgets('mxc-пакет сверх лимита размера → текстовый фолбэк', (
+    tester,
+  ) async {
+    final pointer = VersionPointer(
+      designVersion: '0.9.0',
+      widgetSet: 'barechat',
+      widgetSetVersion: '1.0.0',
+      mxcUris: const <String>['mxc://server/huge'],
+      sha256: 'deadbeef',
+      fallbackText: 'Описание вида недоступно',
+    );
+    final half = List<int>.filled(kMaxPackageSize ~/ 2 + 1, 0);
+    final result = await Renderer(pointer).renderFromMxc(
+      mxcUri: 'mxc://server/huge',
+      fetch: (_) async => Stream.fromIterable(<List<int>>[half, half]),
+      dataDoc: <String, dynamic>{},
+    );
+    expect(result.kind, RenderResultKind.fallback);
+    expect(result.fallbackText, 'Описание вида недоступно');
+  });
+
+  testWidgets('mxc-пакет с чужим sha256 → текстовый фолбэк', (tester) async {
+    final package = utf8.encode(
+      jsonEncode(<String, dynamic>{
+        'widgets': <dynamic>[],
+        'data': <String, dynamic>{},
+      }),
+    );
+    final pointer = VersionPointer(
+      designVersion: '0.9.0',
+      widgetSet: 'barechat',
+      widgetSetVersion: '1.0.0',
+      mxcUris: const <String>['mxc://server/bad'],
+      sha256: 'deadbeef',
+      fallbackText: 'Описание вида недоступно',
+    );
+    final result = await Renderer(pointer).renderFromMxc(
+      mxcUri: 'mxc://server/bad',
+      fetch: (_) async => Stream.fromIterable(<List<int>>[package]),
+      dataDoc: <String, dynamic>{},
+    );
+    expect(result.kind, RenderResultKind.fallback);
+    expect(result.fallbackText, isNotEmpty);
+  });
+
+  testWidgets('пакет глубже лимита → текстовый фолбэк', (tester) async {
+    final package = utf8.encode(
+      '${'[' * (kMaxPackageDepth + 1)}${']' * (kMaxPackageDepth + 1)}',
+    );
+    final pointer = VersionPointer(
+      designVersion: '0.9.0',
+      widgetSet: 'barechat',
+      widgetSetVersion: '1.0.0',
+      mxcUris: const <String>[],
+      sha256: packageSha256(package),
+      fallbackText: 'Описание вида недоступно',
+    );
+    final result = Renderer(
+      pointer,
+    ).render(packageBytes: package, dataDoc: <String, dynamic>{});
+    expect(result.kind, RenderResultKind.fallback);
+    expect(result.fallbackText, isNotEmpty);
+  });
+
+  testWidgets('клиенту не хватает версии набора → текст из описания', (
+    tester,
+  ) async {
+    final pointer = VersionPointer(
+      designVersion: '0.9.0',
+      widgetSet: 'barechat',
+      widgetSetVersion: '1.0.0',
+      mxcUris: const <String>[],
+      sha256: 'deadbeef',
+      fallbackText: 'Версия набора виджетов не поддерживается',
+    );
+    final result = Renderer(
+      pointer,
+      clientWidgetSetVersion: '0.9.0',
+    ).render(packageBytes: utf8.encode('{}'), dataDoc: <String, dynamic>{});
+    expect(result.kind, RenderResultKind.fallback);
+    expect(result.fallbackText, 'Версия набора виджетов не поддерживается');
+    await tester.pumpWidget(MaterialApp(home: Text(result.fallbackText)));
+    expect(
+      find.text('Версия набора виджетов не поддерживается'),
+      findsOneWidget,
+    );
   });
 }

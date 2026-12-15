@@ -10,20 +10,24 @@
 ///   носится в самом указателе — клиент читает его без пакета и без медиа,
 ///   поэтому при любой неудаче показывает текст, никогда пустой экран.
 // END_VERSION_POINTER
-import 'dart:convert';
 
 /// Указатель версии пакета вида (state-событие в комнате плагина, §3.1).
 class VersionPointer {
   /// Версия дизайн-системы (semver).
   final String designVersion;
+
   /// Имя набора виджетов дизайна.
   final String widgetSet;
+
   /// Версия набора виджетов (semver) — авторитетное поле сверки клиента.
   final String widgetSetVersion;
+
   /// URI медиа-вложений пакета (mxc).
   final List<String> mxcUris;
+
   /// sha256 пакета вида — сверяется ДО рендера.
   final String sha256;
+
   /// Текстовый фолбэк — никогда не пустой.
   final String fallbackText;
 
@@ -46,7 +50,7 @@ class VersionPointer {
         missing.add(key);
         return '';
       }
-      return value as String;
+      return value;
     }
 
     List<String> requireUris(dynamic value) {
@@ -54,10 +58,13 @@ class VersionPointer {
         missing.add('mxc_uris');
         return const <String>[];
       }
-      return (value as List).whereType<String>().toList();
+      return value.whereType<String>().toList();
     }
 
-    final designVersion = requireString('design_version', json['design_version']);
+    final designVersion = requireString(
+      'design_version',
+      json['design_version'],
+    );
     final widgetSet = requireString('widget_set', json['widget_set']);
     final widgetSetVersion = requireString(
       'widget_set_version',

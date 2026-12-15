@@ -4,10 +4,10 @@
 
 /// START_RENDERER
 /// purpose: Каркас рендерера rfw в клиенте: загрузка пакета вида из
-///   ЛОКАЛЬНОГО файла, сверка указателя-версии (§3.1), рендер локальными
-///   виджетами или текстовый фолбэк. Запись из интерфейса не делается:
-///   после события чтения из интерфейса кнопка уходит в ядро обычным
-///   читающим событием onEvent.
+///   ЛОКАЛЬНОГО файла или mxc-вложения (транспорт инжектится), сверка
+///   указателя-версии (§3.1), рендер локальными виджетами или текстовый
+///   фолбэк. Запись из интерфейса не делается: после события чтения из
+///   интерфейса кнопка уходит в ядро обычным читающим событием onEvent.
 // END_RENDERER
 import 'dart:convert';
 import 'dart:io';
@@ -35,10 +35,12 @@ class RfwDescription {
     final widgets = <WidgetDescriptor>[];
     for (final raw in (json['widgets'] as List? ?? const <dynamic>[])) {
       if (raw is Map<dynamic, dynamic>) {
-        widgets.add(WidgetDescriptor(
-          type: (raw['type'] as String? ?? ''),
-          data: raw['data'],
-        ));
+        widgets.add(
+          WidgetDescriptor(
+            type: (raw['type'] as String? ?? ''),
+            data: raw['data'],
+          ),
+        );
       }
     }
     return RfwDescription(widgets: widgets, data: json['data']);
@@ -62,17 +64,26 @@ class RenderResult {
 }
 
 /// Локально известные виджеты дизайна 0.9 (каркас; пополняется дорожкой L2).
-const Set<String> kKnownWidgetTypes = <String>{
-  'Text',
-  'Column',
-  'Row',
-};
+const Set<String> kKnownWidgetTypes = <String>{'Text', 'Column', 'Row'};
+
+/// Версия набора виджетов у клиента (semver): с ней сверяется указатель.
+const String kClientWidgetSetVersion = '1.0.0';
+
+/// Доставка байтов mxc-вложения: рендерер в сеть не ходит, транспорт
+/// инжектится вызывающим (после ADR шва).
+typedef MxcPackageFetcher = Future<Stream<List<int>>> Function(String mxcUri);
 
 /// Рендерер rfw. Все проверки §3.1 проходят до первого пикселя.
 class Renderer {
   final VersionPointer pointer;
 
-  Renderer(this.pointer);
+  /// Версия набора виджетов у клиента для сверки с указателем.
+  final String clientWidgetSetVersion;
+
+  Renderer(
+    this.pointer, {
+    this.clientWidgetSetVersion = kClientWidgetSetVersion,
+  });
 
   /// Указатель-версия из локального файла.
   static Future<VersionPointer> loadPointer(File file) async {
@@ -86,6 +97,24 @@ class Renderer {
   /// Пакет вида из локального файла (rfw-бандл): чтение байтов описания.
   /// Код описания не исполняется — только данные.
   static Future<List<int>> loadBundle(File file) async => loadPackage(file);
+
+  /// Пакет вида из mxc-вложения: байты читаются потоком с лимитом размера,
+  /// сверх лимита остаток потока не читается. Код описания не исполняется.
+  static Future<List<int>> loadPackageFromMxc(
+    String mxcUri, {
+    required MxcPackageFetcher fetch,
+    int maxSize = kMaxPackageSize,
+  }) async {
+    final stream = await fetch(mxcUri);
+    return readAllLimited(stream, maxSize: maxSize);
+  }
+
+  /// Пакет вида из mxc-вложения (rfw-бандл): те же байты и лимиты.
+  static Future<List<int>> loadBundleFromMxc(
+    String mxcUri, {
+    required MxcPackageFetcher fetch,
+    int maxSize = kMaxPackageSize,
+  }) => loadPackageFromMxc(mxcUri, fetch: fetch, maxSize: maxSize);
 
   /// Описание вида из локального файла: чтение + разбор JSON без исполнения кода.
   static Future<RfwDescription> fromFile(File file) async {
@@ -103,6 +132,13 @@ class Renderer {
     // (2.1) версия набора виджетов разбирается как semver.
     final semver = Semver.tryParse(pointer.widgetSetVersion);
     if (semver == null) {
+      return RenderResult.fallback(pointer.fallbackText);
+    }
+    // Версии набора у клиента хватает для этого описания?
+    if (!widgetSetSupported(
+      required: pointer.widgetSetVersion,
+      client: clientWidgetSetVersion,
+    )) {
       return RenderResult.fallback(pointer.fallbackText);
     }
     // «одно число ↔ semver»: число в данных не должно расходиться.
@@ -130,6 +166,25 @@ class Renderer {
       }
     }
     return RenderResult.rendered(_build(description, description.data));
+  }
+
+  /// Рендер пакета из mxc-вложения, объявленного указателем. Любая неудача
+  /// (не тот URI, лимит, sha256, глубина, версия, разбор) — текстовый
+  /// фолбэк из указателя, никогда пустой экран.
+  Future<RenderResult> renderFromMxc({
+    required String mxcUri,
+    required MxcPackageFetcher fetch,
+    required dynamic dataDoc,
+  }) async {
+    if (!pointer.mxcUris.contains(mxcUri)) {
+      return RenderResult.fallback(pointer.fallbackText);
+    }
+    try {
+      final bytes = await loadPackageFromMxc(mxcUri, fetch: fetch);
+      return render(packageBytes: bytes, dataDoc: dataDoc);
+    } on Exception {
+      return RenderResult.fallback(pointer.fallbackText);
+    }
   }
 
   /// Число версии набора, объявленное где-то в данных (если есть).
