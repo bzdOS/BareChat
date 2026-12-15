@@ -74,8 +74,58 @@ def test_already_shown_taps_nothing():
 
 
 def test_no_opener_on_screen_is_reported_not_tapped():
-    why, taps = drive(["chatlist.room-row"], [])
+    taps, reads = [], []
+
+    def read():
+        reads.append(1)
+        return ["chatlist.room-row"]
+
+    def settle(pred):
+        # opener missing: core waits for a known screen; it never appears
+        return ["chatlist.room-row"]
+
+    why = core.open_details(taps.append, read, settle)
     assert taps == [] and "opener not on screen" in why and "other|chatlist.room-row" in why
+
+
+def test_transitional_screen_then_chat_opens_details():
+    """After a heavy step the first read can miss the opener (settling/animation);
+    wait for a known screen, then tap once — no retry tap on an unknown screen."""
+    taps, reads = [], []
+
+    def read():
+        reads.append(1)
+        return ["other", "content"]  # transitional: no opener, no details, no chat ids
+
+    def settle(pred):
+        # first wait: until opener/details appears -> returns chat screen
+        # second wait: until details shown -> returns details
+        if pred is core.details_shown:
+            return DETAILS
+        # the "known screen" predicate
+        assert pred(["chat.chat-header-room-name"]) is True
+        assert pred(["room-settings.back"]) is True
+        assert pred(["other", "content"]) is False
+        return CHAT
+
+    why = core.open_details(taps.append, read, settle)
+    assert why == ""
+    assert taps == ["chat.chat-header-room-name"]
+    assert len(reads) == 1
+
+
+def test_transitional_screen_that_never_settles_is_reported():
+    taps = []
+
+    def read():
+        return ["other", "content"]
+
+    def settle(pred):
+        # both waits return the same unreadable/transitional screen
+        return ["other", "content"]
+
+    why = core.open_details(taps.append, read, settle)
+    assert taps == [] and "opener not on screen" in why and "other|content,other" in why
 
 
 # ---- the guard: every platform opens the details through the core --------------------------------------

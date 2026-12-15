@@ -49,7 +49,14 @@ def open_details(tap, read_ids, settle):
         return ""
     op = opener(ids)
     if op is None:
-        return "room details opener not on screen (screen: %s)" % screen_summary(ids)
+        # The screen can be transitional (animation / settling after a heavy step); wait for a
+        # known screen (opener or details) to appear, bounded by settle. No tap: only reading.
+        ids = settle(lambda x: details_shown(x) or opener(x) is not None)
+        if details_shown(ids):
+            return ""
+        op = opener(ids)
+        if op is None:
+            return "room details opener not on screen (screen: %s)" % screen_summary(ids)
     tap(op)
     ids = settle(details_shown)
     if details_shown(ids):
