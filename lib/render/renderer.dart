@@ -83,6 +83,18 @@ class Renderer {
   /// Пакет вида из локального файла.
   static Future<List<int>> loadPackage(File file) async => file.readAsBytes();
 
+  /// Пакет вида из локального файла (rfw-бандл): чтение байтов описания.
+  /// Код описания не исполняется — только данные.
+  static Future<List<int>> loadBundle(File file) async => loadPackage(file);
+
+  /// Описание вида из локального файла: чтение + разбор JSON без исполнения кода.
+  static Future<RfwDescription> fromFile(File file) async {
+    final bytes = await file.readAsBytes();
+    return RfwDescription.fromJson(
+      jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
+    );
+  }
+
   /// Рендер из байт пакета и данных. Все §3.1 проверки — до первого пикселя.
   RenderResult render({
     required List<int> packageBytes,
