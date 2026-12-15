@@ -27,7 +27,7 @@ use oauth2::VerificationUriComplete;
 use ruma::time::Instant;
 use url::Url;
 #[cfg(doc)]
-use vodozemac::ecies::CheckCode;
+use vodozemac::ecies::{CheckCode, DigitMode};
 
 use super::{
     LoginProtocolType, QrAuthMessage,
@@ -454,7 +454,7 @@ mod test {
 
         // Let Alice know about the checkcode so she can verify the channel.
         check_code_tx
-            .send(bob.check_code().to_digit())
+            .send(bob.check_code().to_digit(DigitMode::AllowLeadingZero))
             .expect("Bob should be able to send the checkcode");
 
         match behaviour {
@@ -1000,7 +1000,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                     }
                     GrantLoginProgress::WaitingForAuth { verification_uri } => {
@@ -1129,7 +1129,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                     }
                     GrantLoginProgress::WaitingForAuth { verification_uri } => {
@@ -1369,7 +1369,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                         break;
                     }
@@ -1619,7 +1619,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                     }
                     _ => {
@@ -1876,7 +1876,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                     }
                     GrantLoginProgress::WaitingForAuth { verification_uri } => {
@@ -2266,7 +2266,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                         break;
                     }
@@ -2531,7 +2531,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                     }
                     GrantLoginProgress::WaitingForAuth { verification_uri } => {
@@ -2805,7 +2805,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                     }
                     GrantLoginProgress::WaitingForAuth { verification_uri } => {
@@ -3045,7 +3045,7 @@ mod test {
                         checkcode_tx
                             .take()
                             .expect("The checkcode should only be forwarded once")
-                            .send(check_code.to_digit())
+                            .send(check_code.to_digit(DigitMode::AllowLeadingZero))
                             .expect("Alice should be able to forward the checkcode");
                         break;
                     }

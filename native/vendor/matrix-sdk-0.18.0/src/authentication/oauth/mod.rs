@@ -1426,7 +1426,7 @@ impl<'a> LoginWithQrCodeBuilder<'a> {
     ///         match state {
     ///             LoginProgress::Starting | LoginProgress::SyncingSecrets => (),
     ///             LoginProgress::EstablishingSecureChannel(QrProgress { check_code }) => {
-    ///                 let code = check_code.to_digit();
+    ///                 let code = check_code.to_digit(DigitMode::AllowLeadingZero);
     ///                 println!("Please enter the following code into the other device {code:02}");
     ///             },
     ///             LoginProgress::WaitingForToken { user_code } => {
