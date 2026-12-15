@@ -165,6 +165,10 @@ rusqlite = { version = "=0.37.0", features = ["bundled"] }
 matrix-sdk-sqlite = { version = "0.18.0", default-features = false, features = ["bundled"] }
 
 [dev-dependencies]
+# Hybrid backup sealing tests call the KEM traits (Encapsulate/Decapsulate)
+# directly; the library itself reaches ML-KEM only through the vendored crypto
+# crate, so this is test-only. Same version the vendored crate adds.
+ml-kem = { version = "0.3.8", features = ["getrandom"] }
 # Same SQLite build Android ships (bundled, secure_delete off by default), so
 # the outbox secure_delete test can fail on a host whose system SQLite differs.
 rusqlite = { version = "=0.37.0", features = ["bundled"] }

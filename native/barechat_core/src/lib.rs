@@ -165,6 +165,8 @@ mod media;
 mod account_flows;
 mod backup;
 #[cfg(test)]
+mod tests_hybrid_backup;
+#[cfg(test)]
 mod sync_flusher_tests;
 mod devices;
 mod state_events;

@@ -49,6 +49,12 @@
 
 mod backup;
 mod decryption;
+mod hybrid;
 
 pub use backup::MegolmV1BackupKey;
 pub use decryption::{DecodeError, DecryptionError};
+pub use hybrid::{
+    HYBRID_EPHEMERAL_LEN, HybridError, HybridSealed, MLKEM768_CT_LEN, MLKEM768_EK_LEN,
+    is_hybrid, mlkem_decapsulation_key, mlkem_encapsulation_key, mlkem_seed, open, seal,
+    x25519_public_key,
+};
