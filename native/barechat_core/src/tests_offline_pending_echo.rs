@@ -214,12 +214,12 @@ mod offline_pending_echo {
     async fn encrypted_room_cache_opened_chat_shows_pending_file_while_server_refuses() { run(CUT, "encc", true).await; }
 
     /// A text send into a queue the SDK disabled (a recoverable error parked
-    /// it) comes back as queued at once: a disabled queue processes nothing
-    /// until the sync loop re-enables it, so waiting for the outcome could only
-    /// run out the 20 s deadline. The request is durable and in the pending
-    /// list under the same transaction id, which is what the bubble renders.
+    /// it) must not stall: wake the queue before waiting (symmetric with the
+    /// media path) so the send is delivered after re-enable instead of sitting
+    /// until the sync loop happens to wake it. On a healthy network the send
+    /// resolves with an event id within the bounded wait.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn text_send_into_disabled_queue_reports_queued_at_once() {
+    async fn text_send_into_disabled_queue_is_delivered_after_reenable() {
         init_logging();
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let hs_url = format!("http://{}", listener.local_addr().unwrap());
@@ -250,7 +250,6 @@ mod offline_pending_echo {
             });
         }).await.unwrap();
 
-        let started = std::time::Instant::now();
         let rc = tokio::task::spawn_blocking(move || {
             let r = CString::new(ROOM).unwrap();
             let j = CString::new(r#"{"msgtype":"m.text","body":"queued text"}"#).unwrap();
@@ -260,23 +259,22 @@ mod offline_pending_echo {
         assert_eq!(rc, 0);
 
         let mut got = Value::Null;
-        while started.elapsed() < Duration::from_secs(5) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while std::time::Instant::now() < deadline {
             got = tokio::task::spawn_blocking(move || {
                 let o = CString::new("send_text:dq").unwrap();
                 serde_json::from_str::<Value>(&ffi_str(barechat_job_poll(h as *mut BareChatClient, o.as_ptr())))
                     .unwrap_or(Value::Null)
             }).await.unwrap();
-            if got.get("queued") == Some(&Value::Bool(true)) { break; }
+            if got.get("event_id").is_some() || got.get("queued").is_some() || got.get("error").map_or(false, |e| !e.is_null()) { break; }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        let txn = got["local_id"].as_str().unwrap_or_default().to_string();
-        let list = pending(h).await;
         let _ = tokio::task::spawn_blocking(move || barechat_destroy(h as *mut BareChatClient)).await;
         let _ = std::fs::remove_dir_all(&store);
         server.abort();
-        assert_eq!(got["queued"], Value::Bool(true),
-            "a send into a disabled queue must report queued within 5 s, not at the 20 s deadline: {got}");
-        assert!(list.iter().any(|e| e["transaction_id"] == txn.as_str() && e["body"] == "queued text"),
-            "the queued text is in the pending list under {txn}: {list:?}");
+        assert!(
+            got.get("event_id").is_some(),
+            "a text send into a disabled queue must be delivered after re-enable (not stuck/only queued): {got}"
+        );
     }
 }

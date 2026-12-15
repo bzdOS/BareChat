@@ -804,21 +804,21 @@ impl SendFinish {
 /// included. `stage` is the last step entered, `queued` whether the request had
 /// reached the SDK send queue (so its sending task could pick it up). Counts and
 /// names only: no room, user, device or event id, no content.
-pub(crate) struct SendTrace { stage: &'static str, queued: bool, done: bool }
+pub(crate) struct SendTrace { stage: &'static str, queued: bool, done: bool, kind: &'static str }
 
 impl SendTrace {
-    fn new() -> Self { Self { stage: "start", queued: false, done: false } }
+    fn new(kind: &'static str) -> Self { Self { stage: "start", queued: false, done: false, kind } }
     fn stage(&mut self, stage: &'static str) {
         self.stage = stage;
         tracing::info!("send_stage: {stage}");
     }
-    pub(crate) fn exit_line(reason: &str, stage: &str, queued: bool, ok: bool) -> String {
-        format!("send_exit: reason={reason} stage={stage} reached_queue={queued} ok={ok}")
+    pub(crate) fn exit_line(reason: &str, stage: &str, queued: bool, ok: bool, kind: &str) -> String {
+        format!("send_exit: reason={reason} stage={stage} reached_queue={queued} ok={ok} kind={kind}")
     }
     fn finish(&mut self, f: &SendFinish) {
         self.done = true;
         let ok = matches!(&f.result, Ok(Some(SendOutcome::Sent(_))) | Ok(Some(SendOutcome::Queued(_))));
-        let line = Self::exit_line(f.exit.as_str(), self.stage, self.queued, ok);
+        let line = Self::exit_line(f.exit.as_str(), self.stage, self.queued, ok, self.kind);
         if matches!(f.exit, SendExit::Sent) { tracing::info!("{line}"); } else { tracing::warn!("{line}"); }
     }
 }
@@ -826,9 +826,16 @@ impl SendTrace {
 impl Drop for SendTrace {
     fn drop(&mut self) {
         if !self.done {
-            tracing::warn!("{}", Self::exit_line("dropped", self.stage, self.queued, false));
+            tracing::warn!("{}", Self::exit_line("dropped", self.stage, self.queued, false, self.kind));
         }
     }
+}
+
+/// Wake a stopped send queue before waiting for an enqueued request. The SDK
+/// disables the queue on a recoverable send error and the sending task sleeps;
+/// this is the shared entry for both text and media send paths.
+pub(crate) async fn wake_send_queue_for_enqueue(state: &AccountState, room: &Room) {
+    crate::e2ee_guard::enable_send_queue(state, &room.client(), false).await;
 }
 
 /// [`send_text_message_cancellable`] for an event of [`event_type`] (a spec
@@ -837,7 +844,7 @@ impl Drop for SendTrace {
 /// type handed to the queue differs. Whatever way it ends, one `send_exit:`
 /// line records the reason (see [`SendTrace`]).
 pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, event_type: &str, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>, send_token: Option<&str>) -> Result<Option<SendOutcome>, String> {
-    let mut trace = SendTrace::new();
+    let mut trace = SendTrace::new("text");
     let finish = send_event_steps(state, room, event_type, val, txn_id, send_token, &mut trace).await;
     trace.finish(&finish);
     finish.result
@@ -925,25 +932,16 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
         },
     };
 
-    // START_DISABLED_QUEUE_IS_QUEUED
-    // purpose: A request enqueued into a send queue the SDK disabled after a
-    //   recoverable error is reported queued at once, not after the wait.
-    // intent: The disabled queue processes nothing until the sync loop
-    //   re-enables it, so the bounded wait below could only run out its
-    //   deadline; meanwhile the request is durable and the pending list
-    //   already carries it, so the caller's bubble can show "waiting to send"
-    //   at once instead of 20 s later (measured on a Windows offline send:
-    //   wait_deadline landed just past the 20 s scenario poll).
-    // context: Same durable-queue contract as the media send, which wakes the
-    //   queue before enqueueing; this path leaves the wake to the sync loop.
-    if !queue.is_enabled() {
-        return SendFinish::new(SendExit::WaitRecoverable, Ok(Some(SendOutcome::Queued(txn_id.to_string()))));
-    }
-    // END_DISABLED_QUEUE_IS_QUEUED
-
-    // Bounded wait for the queued request to resolve, so a healthy
-    // network still gets a real event id back synchronously, same as
-    // before this fix.
+    // The SDK disables the send queue on a recoverable send error and the
+    // text send path previously left the wake to the sync loop only. Wake the
+    // queue here so the bounded wait below can make progress instead of
+    // immediately reporting Queued when the queue is disabled. Same contract
+    // as the media send path.
+    wake_send_queue_for_enqueue(state, room).await;
+    tracing::info!("send_trace: kind=text txn={} queued wake sent", txn_id);
+    // Bounded wait for the queued request to resolve now that the queue is
+    // re-enabled. Same 20 s deadline as the healthy-path wait, so a working
+    // network still gets a real event id back synchronously.
     trace.stage("wait");
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     match wait_text_outcome(&mut updates, &txn_id, deadline).await {

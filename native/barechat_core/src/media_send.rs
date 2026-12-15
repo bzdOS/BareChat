@@ -474,7 +474,7 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
         // through the one legal entry — the same enable+resume the outbox/held
         // and console retries use (outbox held-media run); a running queue is
         // only re-asserted. clippy forbids set_enabled anywhere but e2ee_guard.
-        crate::e2ee_guard::enable_send_queue(state, &room.client(), false).await;
+        crate::timeline::wake_send_queue_for_enqueue(state, &room).await;
         // Upload progress is what keeps the idle bound of the wait alive.
         room.client().send_queue().enable_upload_progress(true);
         let queue = room.send_queue();
@@ -535,6 +535,7 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
                 }
             },
         };
+        tracing::info!("send_trace: kind=media txn={} queued wake sent", txn_id);
 
         // Now the queue transaction is known: a cancel that arrived before this
         // point only set a flag, so apply it here; later cancels find the txn.
