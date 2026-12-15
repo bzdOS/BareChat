@@ -323,17 +323,28 @@ chk "side-B both copies fail: scenario falls back to the slot-tree path" "$(cat 
 chk "side-B both copies fail: windows scenario still ran" "$(nb "$T/winlog" scenario)" 1
 unset PB_WIN_BUNDLE_POLL PB_WIN_BUNDLE_WAIT
 
-# a dead-run handle drain runs once the exclusive lane is held (before ping/retention/build)
-reset; printf 'echo drain >> "%s/winlog"\necho drain-note\n' "$T" > "$T/drain.sh"; M10="$(newm)"
-PB_WIN_DRAIN_HANDLES_CMD="bash $T/drain.sh" bash "$SCRIPT"
-chk "drain: runs after lane, before ping" "$(winlog)" "drain ping retention build scenario "
-chk "drain: note in lane log" "$(grep -c 'drain-note' "$S/master/windows/lane.log")" 1
-chk "drain: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
-# a failing drain is best-effort: the run continues
-reset; printf 'echo drain >> "%s/winlog"\nexit 7\n' "$T" > "$T/drain_fail.sh"; M11="$(newm)"
-PB_WIN_DRAIN_HANDLES_CMD="bash $T/drain_fail.sh" bash "$SCRIPT"
-chk "drain fail: run continues" "$(winlog)" "drain ping retention build scenario "
-chk "drain fail: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
+# the agent restart helper comes from the harness checkout, not from the tree under test
+chk "agent restart helper is not looked up in the tree under test" "$(grep -v '^ *#' "$SCRIPT" | grep -c 'python3 tool/push_build/guest_agent_restart.py')" 0
+chk "agent restart helper runs from the script's own directory" "$(grep -v '^ *#' "$SCRIPT" | grep -cF 'python3 "${SELF%/*}/guest_agent_restart.py"')" 1
+# the dispatcher resolves the seam before copying itself into the state dir: the copy sits
+# next to no helper, and the state path is symlinked, so the copy's own SELF%/* misses the file
+chk "agent restart seam resolved in the dispatcher before the state-dir copy" "$(grep -v '^ *#' "$SCRIPT" | grep -cF 'export PB_WIN_AGENT_RESTART_CMD="${PB_WIN_AGENT_RESTART_CMD:-timeout 300 python3 ${SELF%/*}/guest_agent_restart.py}"')" 1
+
+# behaviorally: a checkout copy of the script runs its agent-restart default against the
+# helper of the checkout it was copied from, although the executed copy (state dir) has none
+rreset; rm -f "$T/lbuild_fail"; mkdir -p "$T/harness/tool/push_build"
+cp "$SCRIPT" "$T/harness/tool/push_build/push_build.sh"
+# a python stub with the committed mode (no exec bit): the default must run it through python3
+printf 'open("%s/winlog", "a").write("agent-default ")
+print("OK guest_agent_restart: pid 1 -> 2 in 9s")
+' "$T" > "$T/harness/tool/push_build/guest_agent_restart.py"
+chmod 644 "$T/harness/tool/push_build/guest_agent_restart.py"
+MD="$(newm)"
+env -u PB_WIN_AGENT_RESTART_CMD PB_WIN_WIPE_CMD="true" bash "$T/harness/tool/push_build/push_build.sh"
+chk "copy without a helper next to it still restarts the agent from the checkout" "$(winlog)" "ping agent-default retention build scenario "
+chk "copy without a helper next to it: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
+chk "copy without a helper next to it: verdict intact" "$(verdict "$MD")" OK
+rm -rf "$T/harness"
 
 # the script never touches the guest's power
 chk "no reboot/reset/destroy/shutdown of the guest in code" "$(grep -v '^ *#' "$SCRIPT" | grep -cE 'virsh.*(reset|destroy|shutdown|reboot)|[^t]reboot ')" 0
