@@ -64,7 +64,16 @@ class RenderResult {
 }
 
 /// Локально известные виджеты дизайна 0.9 (каркас; пополняется дорожкой L2).
-const Set<String> kKnownWidgetTypes = <String>{'Text', 'Column', 'Row'};
+const Set<String> kKnownWidgetTypes = <String>{
+  'Text',
+  'Column',
+  'Row',
+  'TaskCard',
+  'PresenceStrip',
+  'LawsCard',
+  'JournalRow',
+  'HubFallback',
+};
 
 /// Версия набора виджетов у клиента (semver): с ней сверяется указатель.
 const String kClientWidgetSetVersion = '1.0.0';

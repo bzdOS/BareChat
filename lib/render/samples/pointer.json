@@ -1,8 +1,5 @@
 {
-  "design_version": "0.9.0",
-  "widget_set": "barechat",
-  "widget_set_version": "1.0.0",
-  "mxc_uris": [],
+  "widgetSetVersion": "1.0.0",
   "sha256": "aa4d195cd074f598060351501937f641ad8d5907391d0b73f82ccf3ba79afcda",
-  "fallback_text": "Описание вида недоступно"
+  "fallbackText": "Описание вида недоступно"
 }

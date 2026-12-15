@@ -3,26 +3,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /// START_VERSION_POINTER
-/// purpose: Указатель-события версии (§3.1 ADR шва): {
-///   design_version, widget_set, widget_set_version, mxc_uris[], sha256,
-///   fallback_text }. АВТОРИТЕТНОЕ поле сверки клиента —
-///   widget_set_version (semver); клиент сверяет только его. fallback_text
+/// purpose: Указатель-события версии (§3.1 ADR шва), контракт 14.12 08:00:
+///   { widgetSetVersion, sha256, fallbackText }, mxc_uris опционально
+///   (пустой список валиден). АВТОРИТЕТНОЕ поле сверки клиента —
+///   widgetSetVersion (semver); клиент сверяет только его. fallbackText
 ///   носится в самом указателе — клиент читает его без пакета и без медиа,
 ///   поэтому при любой неудаче показывает текст, никогда пустой экран.
 // END_VERSION_POINTER
 
 /// Указатель версии пакета вида (state-событие в комнате плагина, §3.1).
 class VersionPointer {
-  /// Версия дизайн-системы (semver).
-  final String designVersion;
-
-  /// Имя набора виджетов дизайна.
-  final String widgetSet;
-
   /// Версия набора виджетов (semver) — авторитетное поле сверки клиента.
   final String widgetSetVersion;
 
-  /// URI медиа-вложений пакета (mxc).
+  /// URI медиа-вложений пакета (mxc); опционально, по умолчанию пусто.
   final List<String> mxcUris;
 
   /// sha256 пакета вида — сверяется ДО рендера.
@@ -32,17 +26,16 @@ class VersionPointer {
   final String fallbackText;
 
   VersionPointer({
-    required this.designVersion,
-    required this.widgetSet,
     required this.widgetSetVersion,
-    required this.mxcUris,
+    this.mxcUris = const <String>[],
     required this.sha256,
     required this.fallbackText,
   });
 
-  /// Парсит указатель из JSON. null в данных запрещён (rfw
-  /// DynamicContent null не поддерживает): отсутствие значения — absence
-  /// поля, не null. Явное null любого обязательного поля — ошибка.
+  /// Парсит указатель из JSON по контракту 08:00. null в данных запрещён
+  /// (rfw DynamicContent null не поддерживает): отсутствие значения —
+  /// absence поля, не null. Явное null любого обязательного поля — ошибка;
+  /// mxc_uris опционален: отсутствие — пустой список, явное null — ошибка.
   factory VersionPointer.fromJson(Map<String, dynamic> json) {
     final missing = <String>[];
     String requireString(String key, dynamic value) {
@@ -53,26 +46,23 @@ class VersionPointer {
       return value;
     }
 
-    List<String> requireUris(dynamic value) {
-      if (value == null || value is! List) {
+    List<String> readUris(Map<String, dynamic> json) {
+      if (!json.containsKey('mxc_uris')) return const <String>[];
+      final value = json['mxc_uris'];
+      if (value is! List || value.any((uri) => uri is! String)) {
         missing.add('mxc_uris');
         return const <String>[];
       }
-      return value.whereType<String>().toList();
+      return value.cast<String>().toList();
     }
 
-    final designVersion = requireString(
-      'design_version',
-      json['design_version'],
-    );
-    final widgetSet = requireString('widget_set', json['widget_set']);
     final widgetSetVersion = requireString(
-      'widget_set_version',
-      json['widget_set_version'],
+      'widgetSetVersion',
+      json['widgetSetVersion'],
     );
-    final mxcUris = requireUris(json['mxc_uris']);
+    final mxcUris = readUris(json);
     final sha256 = requireString('sha256', json['sha256']);
-    final fallbackText = requireString('fallback_text', json['fallback_text']);
+    final fallbackText = requireString('fallbackText', json['fallbackText']);
 
     if (missing.isNotEmpty) {
       throw FormatException(
@@ -80,8 +70,6 @@ class VersionPointer {
       );
     }
     return VersionPointer(
-      designVersion: designVersion,
-      widgetSet: widgetSet,
       widgetSetVersion: widgetSetVersion,
       mxcUris: mxcUris,
       sha256: sha256,
@@ -90,11 +78,9 @@ class VersionPointer {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-    'design_version': designVersion,
-    'widget_set': widgetSet,
-    'widget_set_version': widgetSetVersion,
-    'mxc_uris': mxcUris,
+    'widgetSetVersion': widgetSetVersion,
+    if (mxcUris.isNotEmpty) 'mxc_uris': mxcUris,
     'sha256': sha256,
-    'fallback_text': fallbackText,
+    'fallbackText': fallbackText,
   };
 }

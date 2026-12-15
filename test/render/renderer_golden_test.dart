@@ -58,8 +58,6 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final pointer = VersionPointer(
-      designVersion: '0.9.0',
-      widgetSet: 'barechat',
       widgetSetVersion: '2.0.0',
       mxcUris: const <String>[],
       sha256: 'deadbeef',

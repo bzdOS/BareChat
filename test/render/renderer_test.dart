@@ -43,6 +43,72 @@ void main() {
     expect(checkNumberVsSemver('bad', 1), SemverCheck.unparseable);
   });
 
+  test('указатель по контракту 08:00: camelCase, mxc_uris опционален', () {
+    final pointer = VersionPointer.fromJson(<String, dynamic>{
+      'widgetSetVersion': '1.0.0',
+      'sha256': 'abc',
+      'fallbackText': 'Описание вида недоступно',
+    });
+    expect(pointer.widgetSetVersion, '1.0.0');
+    expect(pointer.mxcUris, isEmpty);
+    expect(pointer.toJson(), <String, dynamic>{
+      'widgetSetVersion': '1.0.0',
+      'sha256': 'abc',
+      'fallbackText': 'Описание вида недоступно',
+    });
+
+    final withUris = VersionPointer.fromJson(<String, dynamic>{
+      'widgetSetVersion': '1.0.0',
+      'mxc_uris': <String>['mxc://server/a'],
+      'sha256': 'abc',
+      'fallbackText': 'Описание вида недоступно',
+    });
+    expect(withUris.mxcUris, <String>['mxc://server/a']);
+    expect(withUris.toJson()['mxc_uris'], <String>['mxc://server/a']);
+    expect(
+      VersionPointer.fromJson(withUris.toJson()).mxcUris,
+      <String>['mxc://server/a'],
+    );
+    expect(
+      VersionPointer.fromJson(<String, dynamic>{
+        'widgetSetVersion': '1.0.0',
+        'mxc_uris': <String>[],
+        'sha256': 'abc',
+        'fallbackText': 'Описание вида недоступно',
+      }).mxcUris,
+      isEmpty,
+    );
+
+    expect(
+      () => VersionPointer.fromJson(<String, dynamic>{
+        'sha256': 'abc',
+        'fallbackText': 'x',
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => VersionPointer.fromJson(<String, dynamic>{
+        'widgetSetVersion': '1.0.0',
+        'mxc_uris': null,
+        'sha256': 'abc',
+        'fallbackText': 'x',
+      }),
+      throwsFormatException,
+    );
+  });
+
+  test('словарь первого пакета L2 известен рендереру', () {
+    for (final type in <String>[
+      'TaskCard',
+      'PresenceStrip',
+      'LawsCard',
+      'JournalRow',
+      'HubFallback',
+    ]) {
+      expect(kKnownWidgetTypes, contains(type), reason: type);
+    }
+  });
+
   testWidgets('указатель и пакет из локальных файлов рендерятся', (
     tester,
   ) async {
@@ -132,8 +198,6 @@ void main() {
     tester,
   ) async {
     final pointer = VersionPointer(
-      designVersion: '0.9.0',
-      widgetSet: 'barechat',
       widgetSetVersion: 'bad-version',
       mxcUris: const [],
       sha256: 'deadbeef',
@@ -192,8 +256,6 @@ void main() {
       }),
     );
     final pointer = VersionPointer(
-      designVersion: '0.9.0',
-      widgetSet: 'barechat',
       widgetSetVersion: '1.0.0',
       mxcUris: const <String>['mxc://server/package'],
       sha256: packageSha256(package),
@@ -216,8 +278,6 @@ void main() {
     tester,
   ) async {
     final pointer = VersionPointer(
-      designVersion: '0.9.0',
-      widgetSet: 'barechat',
       widgetSetVersion: '1.0.0',
       mxcUris: const <String>['mxc://server/huge'],
       sha256: 'deadbeef',
@@ -241,8 +301,6 @@ void main() {
       }),
     );
     final pointer = VersionPointer(
-      designVersion: '0.9.0',
-      widgetSet: 'barechat',
       widgetSetVersion: '1.0.0',
       mxcUris: const <String>['mxc://server/bad'],
       sha256: 'deadbeef',
@@ -262,8 +320,6 @@ void main() {
       '${'[' * (kMaxPackageDepth + 1)}${']' * (kMaxPackageDepth + 1)}',
     );
     final pointer = VersionPointer(
-      designVersion: '0.9.0',
-      widgetSet: 'barechat',
       widgetSetVersion: '1.0.0',
       mxcUris: const <String>[],
       sha256: packageSha256(package),
@@ -280,8 +336,6 @@ void main() {
     tester,
   ) async {
     final pointer = VersionPointer(
-      designVersion: '0.9.0',
-      widgetSet: 'barechat',
       widgetSetVersion: '1.0.0',
       mxcUris: const <String>[],
       sha256: 'deadbeef',
