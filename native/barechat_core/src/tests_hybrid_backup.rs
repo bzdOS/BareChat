@@ -44,7 +44,13 @@ fn hybrid_blob_round_trips() {
     let sealed = seal(&RECOVERY, plaintext).unwrap();
     assert_eq!(sealed.ephemeral.len(), HYBRID_EPHEMERAL_LEN);
     assert!(is_hybrid(sealed.ephemeral.len()));
-    let opened = open(&RECOVERY, &sealed.ephemeral, &sealed.ciphertext, &sealed.mac).unwrap();
+    let opened = open(
+        &RECOVERY,
+        &sealed.ephemeral,
+        &sealed.ciphertext,
+        &sealed.mac,
+    )
+    .unwrap();
     assert_eq!(opened, plaintext);
 }
 
@@ -76,4 +82,37 @@ fn x25519_public_key_matches_the_recovery_key() {
     let pk = x25519_public_key(&RECOVERY);
     assert_eq!(pk.to_bytes().len(), 32);
     assert_eq!(pk, x25519_public_key(&RECOVERY));
+}
+
+#[test]
+fn an_old_v1_backup_blob_still_decrypts_with_the_hybrid_recovery_key() {
+    use matrix_sdk_crypto::{
+        store::types::BackupDecryptionKey,
+        vodozemac::{base64_encode, pk_encryption::PkEncryption},
+    };
+
+    let decryption = BackupDecryptionKey::from_bytes(&RECOVERY);
+    // The hybrid X25519 public key IS the v1 backup key, so auth_data written
+    // by an old client still matches a recovery key that now also feeds ML-KEM.
+    assert_eq!(
+        decryption.megolm_v1_public_key().to_base64(),
+        x25519_public_key(&RECOVERY).to_base64()
+    );
+
+    let public = decryption.megolm_v1_public_key().to_base64();
+    let encryption = PkEncryption::from_key(
+        matrix_sdk_crypto::vodozemac::Curve25519PublicKey::from_base64(&public).unwrap(),
+    );
+    let plaintext =
+        br#"{"algorithm":"m.megolm.v1.aes-sha2","sender_key":"abc","session_key":"AQAAA..."}"#;
+    let message = encryption.encrypt(plaintext).unwrap();
+
+    let opened = decryption
+        .decrypt_v1(
+            &message.ephemeral_key.to_base64(),
+            &base64_encode(&message.mac),
+            &base64_encode(&message.ciphertext),
+        )
+        .unwrap();
+    assert_eq!(opened.as_bytes(), plaintext);
 }

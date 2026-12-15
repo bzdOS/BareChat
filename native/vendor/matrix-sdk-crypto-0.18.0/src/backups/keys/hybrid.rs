@@ -89,7 +89,9 @@ pub struct HybridSealed {
 }
 
 fn expand(ikm: &[u8], salt: Option<&[u8]>, info: &[u8], out: &mut [u8]) {
-    Hkdf::<Sha256>::new(salt, ikm).expand(info, out).expect("HKDF output length is valid");
+    Hkdf::<Sha256>::new(salt, ikm)
+        .expand(info, out)
+        .expect("HKDF output length is valid");
 }
 
 /// The 64-byte ML-KEM-768 seed derived from the 32-byte recovery key.
@@ -108,7 +110,11 @@ pub fn mlkem_decapsulation_key(
 
 /// The 1184-byte ML-KEM-768 encapsulation key matching a recovery key.
 pub fn mlkem_encapsulation_key(recovery: &[u8; X25519_KEY_LEN]) -> Vec<u8> {
-    mlkem_decapsulation_key(recovery).encapsulation_key().to_bytes().as_slice().to_vec()
+    mlkem_decapsulation_key(recovery)
+        .encapsulation_key()
+        .to_bytes()
+        .as_slice()
+        .to_vec()
 }
 
 /// The X25519 public key matching a recovery key.
@@ -162,14 +168,17 @@ pub fn seal(
     ephemeral.extend_from_slice(&ephemeral_public.to_bytes());
     ephemeral.extend_from_slice(mlkem_ct.as_slice());
 
-    let (nonce, enc_key, mac_key) =
-        message_keys(ecdh.as_bytes(), mlkem_ss.as_slice(), &ephemeral);
+    let (nonce, enc_key, mac_key) = message_keys(ecdh.as_bytes(), mlkem_ss.as_slice(), &ephemeral);
 
     let mut ciphertext = plaintext.to_vec();
     Aes256Ctr::new((&enc_key).into(), (&nonce).into()).apply_keystream(&mut ciphertext);
 
     let mac = tag(&mac_key, &ephemeral, &ciphertext);
-    Ok(HybridSealed { ephemeral, ciphertext, mac })
+    Ok(HybridSealed {
+        ephemeral,
+        ciphertext,
+        mac,
+    })
 }
 
 /// Open a hybrid blob sealed to `recovery`.
@@ -186,18 +195,18 @@ pub fn open(
     let ephemeral_public =
         Curve25519PublicKey::from_slice(ephemeral_public).map_err(|_| HybridError::Key)?;
     let secret = Curve25519SecretKey::from_slice(recovery);
-    let ecdh = secret.diffie_hellman(&ephemeral_public).ok_or(HybridError::X25519)?;
+    let ecdh = secret
+        .diffie_hellman(&ephemeral_public)
+        .ok_or(HybridError::X25519)?;
 
     let decapsulation = mlkem_decapsulation_key(recovery);
     let mlkem_ct = ml_kem::Ciphertext::<MlKem768>::try_from(mlkem_ct)
         .map_err(|_| HybridError::Ephemeral(ephemeral.len()))?;
     let mlkem_ss = decapsulation.decapsulate(&mlkem_ct);
 
-    let (nonce, enc_key, mac_key) =
-        message_keys(ecdh.as_bytes(), mlkem_ss.as_slice(), ephemeral);
+    let (nonce, enc_key, mac_key) = message_keys(ecdh.as_bytes(), mlkem_ss.as_slice(), ephemeral);
 
-    let mut verifier =
-        HmacSha256::new_from_slice(&mac_key).expect("HMAC takes any key length");
+    let mut verifier = HmacSha256::new_from_slice(&mac_key).expect("HMAC takes any key length");
     verifier.update(ephemeral);
     verifier.update(ciphertext);
     verifier.verify_slice(mac).map_err(|_| HybridError::Mac)?;
@@ -234,7 +243,13 @@ mod tests {
         let sealed = seal(&RECOVERY, plaintext).unwrap();
         assert_eq!(sealed.ephemeral.len(), HYBRID_EPHEMERAL_LEN);
         assert!(is_hybrid(sealed.ephemeral.len()));
-        let opened = open(&RECOVERY, &sealed.ephemeral, &sealed.ciphertext, &sealed.mac).unwrap();
+        let opened = open(
+            &RECOVERY,
+            &sealed.ephemeral,
+            &sealed.ciphertext,
+            &sealed.mac,
+        )
+        .unwrap();
         assert_eq!(opened, plaintext);
     }
 
@@ -251,7 +266,10 @@ mod tests {
         let sealed = seal(&RECOVERY, b"room key").unwrap();
         let mut ct = sealed.ciphertext.clone();
         ct[0] ^= 0x01;
-        matches!(open(&RECOVERY, &sealed.ephemeral, &ct, &sealed.mac), Err(HybridError::Mac));
+        matches!(
+            open(&RECOVERY, &sealed.ephemeral, &ct, &sealed.mac),
+            Err(HybridError::Mac)
+        );
     }
 
     #[test]
