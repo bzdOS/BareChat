@@ -80,6 +80,10 @@ class DesktopExitController {
   Future<void> _teardown() async {
     if (_tornDown) return;
     _tornDown = true;
+    // The line a red run's app.log needs: a window that disappears with this
+    // before it was closed by the platform, one that disappears without it
+    // died on its own (a crash keeps no exit code in this harness).
+    debugPrint('[BareChat] desktop exit teardown: exit request received');
     try {
       final override = teardownOverrideForTest;
       if (override != null) {
