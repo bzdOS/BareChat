@@ -1809,6 +1809,42 @@ win_ping() {
   [ -n "${BC_GUEST_DOMAIN:-}" ] || { echo "BC_GUEST_DOMAIN is not set"; return 1; }
   timeout 60 python3 -c "import sys; sys.path.insert(0, 'tool/windows'); import guest_agent as G; G.agent({'execute': 'guest-ping'}, timeout=30)"
 }
+
+# START_DRAIN_GUEST_HANDLES
+# purpose: Close qemu-ga guest-file handles leaked by a dead/superseded Windows run.
+# context: A run killed mid guest-file-open/close leaves handles open in the
+#   guest agent process; they keep guest files locked (0x80070020) across runs.
+#   The windows-guest lane is exclusive here, so sweeping a bounded recent handle
+#   window is safe (no other lane user). Best-effort: failure never blocks/fails
+#   the run (the real build/prune still reports its own result).
+# input: $1 log file to append a note to
+# output: prints a line when handles were closed; always rc 0
+drain_guest_handles() { # log
+  local log="${1:-}" n="" rc=0
+  [ -n "${PB_WIN_DRAIN_HANDLES_CMD:-}" ] && { eval "${PB_WIN_DRAIN_HANDLES_CMD}" >> "${log:-/dev/null}" 2>&1 || true; return 0; }
+  command -v python3 >/dev/null 2>&1 || return 0
+  [ -n "${BC_GUEST_DOMAIN:-}" ] || return 0
+  n="$(cd "$WT" && timeout 90 python3 -c "
+import sys
+sys.path.insert(0, 'tool/windows')
+try:
+    import guest_agent as G
+    closed = G.reclaim_stale_handles()
+    print(len(closed))
+except Exception as e:
+    print('err:' + str(e)[:120])
+    sys.exit(1)
+" 2>/dev/null)" || rc=$?
+  case "$n" in
+    ''|err:*) [ -n "$log" ] && printf 'guest-handle-drain: skipped (%s rc=%s)\n' "${n:-no-output}" "$rc" >> "$log"; return 0 ;;
+    0) return 0 ;;
+    *[!0-9]*) [ -n "$log" ] && printf 'guest-handle-drain: skipped (%s)\n' "$n" >> "$log"; return 0 ;;
+    *) [ -n "$log" ] && printf 'guest-handle-drain: closed %s stale guest-agent handles before run\n' "$n" >> "$log"
+       say "windows: drained $n stale guest-agent handle(s) before ${sha:0:12}" ;;
+  esac
+  return 0
+}
+# END_DRAIN_GUEST_HANDLES
 windows_step() { # sha branch dir task
   local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok wipe=ok last="" v=OK rc=0 reused=""
   local bsrc bw=0
@@ -1835,6 +1871,10 @@ windows_step() { # sha branch dir task
   supersede_stage windows "$wd/lane.log" && return 76
   lane_acquire windows-guest "$STATE/windows-guest.lock" ""
   echo "STAGE windows waited ${LANE_WAITED}s for windows-guest" > "$wd/lane.log"; say "LANE windows-guest: waited ${LANE_WAITED}s ${sha:0:12}"
+  # A killed or superseded previous Windows run can leave guest-agent file handles
+  # open (the process died between guest-file-open and close). The lane is exclusive
+  # here, so drain the leaked handle window before this run touches guest files.
+  drain_guest_handles "$wd/lane.log"
   if supersede_stage windows "$wd/lane.log"; then lane_release windows-guest; return 76; fi
   # the guest build of an earlier run may have replaced the one this run planned to reuse: decide again now
   REUSE_windows="$(reuse_sha windows "$sha" "$dir")"

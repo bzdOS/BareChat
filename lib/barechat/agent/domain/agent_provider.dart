@@ -40,7 +40,7 @@ enum AgentProvider {
     true,
   ),
   openCodeGo(
-    'opencode_go',
+    
     'OpenCode Go',
     AgentWire.openaiChat,
     'https://opencode.ai/inference/go/openai/v1',
