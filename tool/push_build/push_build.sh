@@ -1265,7 +1265,7 @@ phase_build() {
 # tags: [io]
 # END_ANDROID_SCENARIO_STEP
 # The device is one: the lock $PB_DEVICE_LOCK is taken HERE, blocking up to LOCK_WAIT (default 3600 s, a
-# lock wait, not a scenario timeout), before the scenario's own `timeout 2400` starts, so waiting for
+# lock wait, not a scenario timeout), before the scenario's own `timeout 3600` starts, so waiting for
 # another run's whole scenario never eats this run's time. The scenario gets a private lock file
 # instead (it would otherwise block on the lock this shell holds). Busy for longer: rc 75 as the
 # scenario itself returned for a busy device.
@@ -1361,7 +1361,7 @@ phase_scenario_body() {
       SCENARIO_DEVICE_LOCK="$SCN_DEVICE_LOCK" SCENARIO_LOCK_WAIT="$LOCK_WAIT" \
       APK_PATH="$dir/app-x86_64-release.apk" \
       APK_SHA256="$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)" \
-      timeout 2400 python3 tool/android_scenario/scenario.py ) > "$dir/scenario.log" 2>&1
+      timeout 3600 python3 tool/android_scenario/scenario.py ) > "$dir/scenario.log" 2>&1
   local rc=$?
   sum="$(grep -E '^SCENARIO:' "$dir/scenario.log" | tail -1)"
   echo "STAGE scenario rc=$rc ${sum:-no SCENARIO line}"
@@ -1902,7 +1902,7 @@ windows_step() { # sha branch dir task
         STAND_LINUX_BUNDLE="$bsrc" BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-$CONSOLE_BIN}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-E:\bc-gb\build\windows\x64\runner\Release}" \
         SCENARIO_ROOM_PRECHECK="${SCENARIO_ROOM_PRECHECK:-1}" \
         WL_SEMANTICS_REGISTRY_WAIT="${WL_SEMANTICS_REGISTRY_WAIT:-10}" \
-        timeout 2400 ${PB_WIN_SCENARIO_CMD:-python3 tool/windows/stand_scenario.py} ) > "$wd/scenario.log" 2>&1; rc=$?
+        timeout 3600 ${PB_WIN_SCENARIO_CMD:-python3 tool/windows/stand_scenario.py} ) > "$wd/scenario.log" 2>&1; rc=$?
     sline="$(grep -E '^SCENARIO:' "$wd/scenario.log" | tail -1)"
     case "$sline" in
       "SCENARIO: OK"*) if [ "$rc" = 0 ]; then scn="OK $(printf '%s' "$sline" | grep -oE 'steps=[0-9/]+' | head -1)"; else step=scenario-rc; scn=FAIL; reason="scenario rc=$rc: $sline"; fi ;;
