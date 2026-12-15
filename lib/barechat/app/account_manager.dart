@@ -538,15 +538,24 @@ class AccountManager extends ChangeNotifier {
     session?.dispose();
   }
 
-  /// Test-only: tears down every running background session and forgets
-  /// them, so a test that started real ones (against the real .so) doesn't
-  /// leak native handles into the next test in the same process.
-  @visibleForTesting
-  void disposeBackgroundSessionsForTest() {
+  /// Tears down every running background session and forgets them. This is
+  /// the desktop exit-lifecycle's share of the teardown (see
+  /// lib/barechat/features/desktop_exit.dart): each session owns its own
+  /// native client, and a leaked one keeps the process alive after the
+  /// window is gone.
+  void disposeBackgroundSessions() {
     for (final session in _background.values) {
       session.dispose();
     }
     _background.clear();
+  }
+
+  /// Test-only: same teardown, kept as its own name so a test that started
+  /// real ones (against the real .so) doesn't leak native handles into the
+  /// next test in the same process.
+  @visibleForTesting
+  void disposeBackgroundSessionsForTest() {
+    disposeBackgroundSessions();
   }
 
   /// REQ-AUTH-006: remove the account matching [userId], if one is

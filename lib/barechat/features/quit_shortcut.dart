@@ -14,16 +14,21 @@
 /// `KeyEventResult.ignored` for keys they don't handle, which is exactly
 /// what lets an ancestor `CallbackShortcuts` like this one still see the
 /// key event.
+import 'dart:async';
+
+import 'package:barechat/barechat/features/desktop_exit.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Quits the app via the standard `SystemNavigator.pop()` platform-channel
-/// call (`SystemChannels.platform`, method `SystemNavigator.pop`) — the
-/// same mechanism Flutter's desktop embedders (GTK on Linux, Win32, and
-/// AppKit on macOS) already wire up to close the app's window/process.
+/// Quits the app: the desktop exit-lifecycle teardown first (see
+/// desktop_exit.dart), then the standard `SystemNavigator.pop()`
+/// platform-channel call (`SystemChannels.platform`, method
+/// `SystemNavigator.pop`) that Flutter's desktop embedders (GTK on Linux,
+/// Win32, and AppKit on macOS) already wire up to close the app's
+/// window/process.
 void quitApp() {
-  SystemNavigator.pop();
+  unawaited(DesktopExitController().requestExit());
 }
 
 class QuitShortcuts extends StatelessWidget {

@@ -1303,10 +1303,16 @@ class BareChatBackend extends ChangeNotifier {
 
   @override
   void dispose() {
-    stopSync();
-    _sync.dispose();
+    // [_sync] is `late` and only assigned at the end of a successful [init];
+    // an exit request can arrive while start-up is still running or after it
+    // failed. Reading it through [_syncOrNull] keeps this teardown from
+    // throwing there and leaving the native client (and its runtime) alive.
+    final sync = _syncOrNull;
+    sync?.stop();
+    sync?.dispose();
     _backend?.dispose();
     _backend = null;
+    _hasSynced = false;
     super.dispose();
   }
 }

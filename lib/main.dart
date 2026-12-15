@@ -36,6 +36,7 @@ import 'package:barechat/barechat/features/focus_trace.dart';
 import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
 import 'package:barechat/barechat/features/call_ringtone.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
+import 'package:barechat/barechat/features/desktop_exit.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/barechat/features/dev_inspect_server.dart';
 import 'package:barechat/barechat/features/dev_test_login.dart';
@@ -152,6 +153,10 @@ void main(List<String> args) async {
   // this is a no-op and the stock binding is created below.
   SemanticsTrace.installBindingIfEnabled();
   WidgetsFlutterBinding.ensureInitialized();
+  // The desktop exit-lifecycle hook (see desktop_exit.dart): registered as
+  // early as the binding exists, so a window closed during start-up is torn
+  // down like one closed later. No-op off desktop.
+  DesktopExitController().init();
   // Ahead of the router's own observer: a content:/file: intent data uri is
   // never a route (see ForeignUriPushObserver).
   WidgetsBinding.instance.addObserver(ForeignUriPushObserver());
