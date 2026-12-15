@@ -1058,7 +1058,7 @@ class ChatController extends ChangeNotifier {
       };
       final eventId = await _backend.sendMessage(roomId, jsonEncode(content));
       if (eventId != null) {
-        final replaced = replaceOutgoing(
+        final shown = confirmOutgoing(
           events,
           outgoing,
           () => BCEvent(
@@ -1071,8 +1071,10 @@ class ChatController extends ChangeNotifier {
             originServerTs: DateTime.now().millisecondsSinceEpoch,
           ),
         );
-        if (replaced) notifyListeners();
+        if (shown) notifyListeners();
       } else {
+        // No event id: do not fabricate a confirmed bubble (unlike the
+        // success-miss path); the in-flight bubble is simply dropped.
         events = events.where((x) => x.id != outgoing.id).toList();
         notifyListeners();
       }
@@ -1502,9 +1504,11 @@ class ChatController extends ChangeNotifier {
             // null (or empty) means "unknown", never "empty room".
             if (_disposed || networkDone) return;
             if (cached == null || cached.events.isEmpty) return;
-            events = applyEdits(
-              _withLiveSince(_keepDeleted(cached.events), liveMark),
-              myUserId: _backend.userId,
+            events = _preserveInFlightSending(
+              applyEdits(
+                _withLiveSince(_keepDeleted(cached.events), liveMark),
+                myUserId: _backend.userId,
+              ),
             );
             loading = false;
             cachedShown = true;
@@ -1518,9 +1522,11 @@ class ChatController extends ChangeNotifier {
       cachedShown = false;
       if (_disposed) return;
       if (isInitialLoad) {
-        events = applyEdits(
-          _withLiveSince(_keepDeleted(result.events), liveMark),
-          myUserId: _backend.userId,
+        events = _preserveInFlightSending(
+          applyEdits(
+            _withLiveSince(_keepDeleted(result.events), liveMark),
+            myUserId: _backend.userId,
+          ),
         );
       } else {
         events = applyEdits(
@@ -1594,6 +1600,27 @@ class ChatController extends ChangeNotifier {
     );
   }
   // END_LIVE_DURING_LOAD
+
+  // START_PRESERVE_INFLIGHT_SENDING
+  // purpose: Keep an in-flight own send visible across a wholesale page swap.
+  // intent: The initial load replaces the whole list; an own temp bubble whose
+  //   send call has not returned yet is not in that page and would vanish until
+  //   the send resolves. Carry such a bubble over (by id, no duplicate) so the
+  //   sender keeps a local echo; the later confirm/reconcile replaces or drops
+  //   it. Only this user's own still-sending temp bubbles — not queued/error.
+  // END_PRESERVE_INFLIGHT_SENDING
+  List<BCEvent> _preserveInFlightSending(List<BCEvent> page) {
+    final mine = _backend.userId;
+    final carry = events.where(
+      (e) =>
+          e.status == BCEventStatus.sending &&
+          e.id.startsWith('temp-') &&
+          e.senderId == mine &&
+          !page.any((p) => p.id == e.id),
+    );
+    if (carry.isEmpty) return page;
+    return [...carry, ...page];
+  }
   // END_load_messages_cache_first
 
   // START_KEEP_DELETED
@@ -2180,7 +2207,7 @@ class ChatController extends ChangeNotifier {
         if (eventId == null) {
           throw StateError('reply returned no event id');
         }
-        final replaced = replaceOutgoing(
+        final shown = confirmOutgoing(
           events,
           outgoing,
           () => BCEvent(
@@ -2193,7 +2220,7 @@ class ChatController extends ChangeNotifier {
             content: localContent,
           ),
         );
-        if (replaced) notifyListeners();
+        if (shown) notifyListeners();
         _inFlightSends.remove(outgoing.id);
         sendDone.complete(eventId);
       } catch (e) {
@@ -2267,7 +2294,7 @@ class ChatController extends ChangeNotifier {
         throw StateError('send returned no event id');
       }
       {
-        final replaced = replaceOutgoing(
+        final shown = confirmOutgoing(
           events,
           outgoing,
           () => BCEvent(
@@ -2280,7 +2307,7 @@ class ChatController extends ChangeNotifier {
             content: selfDestructField,
           ),
         );
-        if (replaced) notifyListeners();
+        if (shown) notifyListeners();
       }
       _inFlightSends.remove(outgoing.id);
       sendDone.complete(eventId);
@@ -2662,7 +2689,7 @@ class ChatController extends ChangeNotifier {
       // wait for the next sync tick: mergeIncomingEvents never replaces an
       // event id already present in [events].
       final content = result?['content'] as Map<String, dynamic>?;
-      final replaced = replaceOutgoing(
+      final shown = confirmOutgoing(
         events,
         outgoing,
         () => BCEvent(
@@ -2674,7 +2701,7 @@ class ChatController extends ChangeNotifier {
           originServerTs: DateTime.now().millisecondsSinceEpoch,
         ),
       );
-      if (replaced) {
+      if (shown) {
         replyTo = null;
         notifyListeners();
       }
@@ -2809,7 +2836,7 @@ class ChatController extends ChangeNotifier {
         sentId = eventId;
         return;
       }
-      final replaced = replaceOutgoing(
+      final shown = confirmOutgoing(
         events,
         outgoing,
         () => BCEvent(
@@ -2822,7 +2849,7 @@ class ChatController extends ChangeNotifier {
         ),
       );
       sentId = eventId;
-      if (replaced) notifyListeners();
+      if (shown) notifyListeners();
     } catch (e) {
       if (_cancelledSends.remove(outgoing.id) || e is MessageCancelledException) {
         // Cancelled: the core aborted the send (nothing reached the room) or
@@ -4227,7 +4254,40 @@ bool replaceOutgoing(
   }
   events[idx] = next;
   return true;
+}
 
+/// START_ECHO_SUCCESS_MISS_REINSERT
+/// purpose: Confirm an own send even when its local bubble was lost mid-flight.
+/// intent: A first-page load replaces the whole list while a send is in flight,
+///   so the temp bubble is gone when the send resolves; dropping the confirmed
+///   copy then leaves the sender with no local echo (the real event is not in
+///   that fetched page either). Reinsert the confirmed event when the bubble is
+///   missing, but never duplicate it (sync may have delivered it already) and
+///   never override a delete stub (replaceOutgoing keeps the stub).
+/// END_ECHO_SUCCESS_MISS_REINSERT
+bool confirmOutgoing(
+  List<BCEvent> events,
+  BCEvent outgoing,
+  BCEvent Function() update,
+) {
+  final next = update();
+  final idx = events.indexOf(outgoing);
+  if (idx != -1) {
+    // A deleted-message stub owns this bubble; keep it (same guard as
+    // replaceOutgoing). The confirmed event must not resurrect the message.
+    if (events[idx].redacted && !outgoing.redacted) return true;
+    if (next.id != outgoing.id && events.any((e) => e.id == next.id)) {
+      events.removeAt(idx);
+      return true;
+    }
+    events[idx] = next;
+    return true;
+  }
+  // Bubble lost (wholesale load replaced the list mid-send): reinsert the
+  // confirmed event unless it already arrived by sync.
+  if (events.any((e) => e.id == next.id)) return false;
+  events.insert(0, next);
+  return true;
 }
 
 /// REQ-CHAT-057: `m.room.member`/`m.room.third_party_invite` state events

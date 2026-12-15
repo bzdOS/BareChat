@@ -187,4 +187,40 @@ void main() {
     await _settle();
     expect(ctrl.events, isEmpty);
   });
+
+  // covers: REQ-CHAT-025
+  test('in-flight sending temp survives wholesale loadMessages (both phases)',
+      () async {
+    final load = ctrl.loadMessages();
+    // Simulate an own send in flight while the initial load is pending.
+    ctrl.events = [
+      BCEvent(
+        'temp-1-100',
+        senderId: '@me:localhost',
+        body: 'hello',
+        messageType: 'm.text',
+        eventType: 'm.room.message',
+        status: BCEventStatus.sending,
+        originServerTs: 100,
+      ),
+    ];
+
+    // Cached page (wholesale replace) must not drop the in-flight bubble.
+    backend.cache.complete(_cached([r'$c2', r'$c1']));
+    await _settle();
+    expect(_ids(ctrl), contains('temp-1-100'),
+        reason: 'sending temp must survive cached wholesale replace');
+    expect(_ids(ctrl), contains(r'$c2'));
+    expect(ctrl.loading, isFalse);
+
+    // Network page (second wholesale replace) must not drop it either.
+    backend.network.complete(_net([r'$n2', r'$n1'], end: 'tok'));
+    await load;
+    expect(_ids(ctrl), contains('temp-1-100'),
+        reason: 'sending temp must survive network wholesale replace');
+    expect(_ids(ctrl), contains(r'$n2'));
+    expect(_ids(ctrl).where((id) => id == 'temp-1-100').length, 1,
+        reason: 'no duplicate of the in-flight temp');
+    ctrl.dispose();
+  });
 }

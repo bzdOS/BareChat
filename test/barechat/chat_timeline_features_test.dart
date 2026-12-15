@@ -284,6 +284,36 @@ void main() {
     });
   });
 
+  // covers: REQ-CHAT-025
+  group('confirmOutgoing (echo kept on success-miss)', () {
+    test('reinserts confirmed event when sending bubble was lost by a page swap', () {
+      final outgoing = msg('temp-0-100', body: 'hi');
+      // A wholesale load replaced the list: the sending bubble is gone.
+      final events = <BCEvent>[msg('\$other', body: 'older')];
+      final shown = confirmOutgoing(
+        events,
+        outgoing,
+        () => msg('\$real', body: 'hi', ts: 999),
+      );
+      expect(shown, isTrue);
+      expect(events.any((e) => e.id == '\$real'), isTrue,
+          reason: 'confirmed send must not vanish when its temp bubble is missing');
+      expect(events.where((e) => e.id == '\$real').length, 1);
+    });
+
+    test('does not duplicate when the confirmed event already arrived by sync', () {
+      final outgoing = msg('temp-0-100', body: 'hi');
+      final events = <BCEvent>[msg('\$real', body: 'hi', ts: 999)];
+      final shown = confirmOutgoing(
+        events,
+        outgoing,
+        () => msg('\$real', body: 'hi', ts: 999),
+      );
+      expect(shown, isFalse);
+      expect(events.where((e) => e.id == '\$real').length, 1);
+    });
+  });
+
   // The canRetrySend / voiceFailedPath groups lived here: the app no longer
   // decides whether a failed send can be resent (the core's can_retry does,
   // see failed_send_keep_test.dart and chat_retry_pending_test.dart), and keeps
