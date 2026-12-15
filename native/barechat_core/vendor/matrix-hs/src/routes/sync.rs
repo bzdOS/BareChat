@@ -341,9 +341,28 @@ fn build_join_rooms(
         .lock()
         .map_err(|e| HsError::Internal(e.to_string()))?;
 
+    // When the dropped-head count has to come from disk (RAM window AND timeline
+    // cap active), the rooms lock must not be held across that read: a disk read
+    // under it stalls every writer for its whole length. So in that one mode the
+    // room ids are snapshotted and the guard released; the loop tolerates a room
+    // disappearing between snapshot and use. Everywhere else the original lock
+    // order (rooms → room_state → room_timeline) is kept for the whole function:
+    // re-acquiring rooms while holding the timeline lock would invert it and
+    // could deadlock against a writer that holds rooms and waits for the timeline.
+    let disk_count = state.timeline_max_events > 0
+        && state.roomlog_ram_window > 0
+        && state.persist.data_dir.is_some();
+    let room_ids: Vec<String> = rooms_guard.keys().cloned().collect();
+    let rooms_guard = if disk_count {
+        drop(rooms_guard);
+        None
+    } else {
+        Some(rooms_guard)
+    };
+
     let mut join_rooms = serde_json::Map::new();
 
-    for room_id in rooms_guard.keys() {
+    for room_id in &room_ids {
         let state_events = room_state_guard
             .get(room_id.as_str())
             .map(|v| v.as_slice())
@@ -506,19 +525,27 @@ fn build_join_rooms(
             .first()
             .and_then(|ev| ev.get("event_id"))
             .and_then(|v| v.as_str());
-        // rooms_guard is ALREADY held for the whole of this function — re-locking
-        // state.rooms here would self-deadlock and hang /sync forever.
-        let dropped_head = if state.timeline_max_events > 0 {
-            rooms_guard
-                .get(room_id)
-                .map(|log| AppState::dropped_head_events_from(log, projection_first))
-                .unwrap_or_default()
+        // The count must be the length of the SAME dropped head /messages builds.
+        // With a RAM window active the in-memory log can undercount it (or report
+        // zero for a trimmed timeline), so in disk mode dropped_head_count reads
+        // the journal via off_executor without the rooms mutex. Otherwise the log
+        // is complete in RAM and rooms_guard is still held, so walk it directly.
+        let dropped_head_len = if state.timeline_max_events > 0 {
+            if disk_count {
+                state.dropped_head_count(room_id, projection_first)
+            } else {
+                rooms_guard
+                    .as_ref()
+                    .and_then(|rooms| rooms.get(room_id))
+                    .map(|log| AppState::dropped_head_events_from(log, projection_first).len())
+                    .unwrap_or(0)
+            }
         } else {
-            Vec::new()
+            0
         };
-        let trimmed = !dropped_head.is_empty();
+        let trimmed = dropped_head_len > 0;
         let prev_batch = if trimmed {
-            format!("t{}", dropped_head.len())
+            format!("t{dropped_head_len}")
         } else {
             String::new()
         };

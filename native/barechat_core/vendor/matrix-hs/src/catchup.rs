@@ -103,6 +103,29 @@ enum CatchupReplyOutcome {
     Unrecognised,
 }
 
+// state_events_from_plain:start
+//   purpose: Recognise every state payload a peer or the relay can hand us on one
+//            unsealed reply: the state queryable's full projection (StateCatchupMsg,
+//            {"events":[...]}) and the per-event state delta publish_state_event
+//            deposits into the relay mailbox (bare StateDeltaMsg). The relay branch
+//            used to know only the first shape, while the relay stores only the
+//            second: each deposited membership envelope unsealed and was then
+//            silently dropped, so a join never reached room_state from the relay.
+//   input:  plain — unsealed reply payload bytes
+//   output: the state events it carries (empty when it is neither shape)
+//   sideEffects: none
+// state_events_from_plain:end
+#[cfg(feature = "cluster")]
+fn state_events_from_plain(plain: &[u8]) -> Vec<crate::state::StateEvent> {
+    use crate::routes::room_state::StateCatchupMsg;
+    if let Ok(msg) = serde_json::from_slice::<StateCatchupMsg>(plain) {
+        return msg.into_events();
+    }
+    crate::routes::room_state::state_event_from_wire(plain)
+        .into_iter()
+        .collect()
+}
+
 #[cfg(feature = "cluster")]
 fn merge_catchup_reply(
     state: &std::sync::Arc<AppState>,
@@ -121,13 +144,30 @@ fn merge_catchup_reply(
     if crate::relay::looks_like_relay_catchup(bytes) {
         if let Some(secret) = state.cluster.as_ref().and_then(|c| c.room_secret(room_id)) {
             let mut pdus = Vec::new();
+            let mut state_events = Vec::new();
             for env in crate::relay::decode_relay_catchup(bytes) {
                 if let Ok(env_bytes) = env.encode() {
                     if let Ok(plain) = crate::relay::unseal(&secret, &env_bytes) {
                         if let Some(delta) = delta_from_bytes(&plain) {
                             pdus.extend(delta.pdus);
+                        } else {
+                            // A state delta sealed into the same relay mailbox: written
+                            // by publish_state_event exactly like a timeline delta, and
+                            // it is the only copy a member behind the relay gets.
+                            state_events.extend(state_events_from_plain(&plain));
                         }
                     }
+                }
+            }
+            if !state_events.is_empty() {
+                merge_state_catchup(state, room_id, StateCatchupMsg::from_events(state_events));
+                crate::sweep_alloc::add(
+                    crate::sweep_alloc::Site::ConvergedRoomId,
+                    room_id.len() as u64,
+                );
+                crate::sweep_alloc::count_room();
+                if pdus.is_empty() {
+                    return CatchupReplyOutcome::Merged;
                 }
             }
             if !pdus.is_empty() && crate::routes::room_state::selective_in_set(state, room_id) {
@@ -439,32 +479,23 @@ pub async fn catchup_pass(
                 if bytes.is_empty() {
                     continue;
                 }
-                match serde_json::from_slice::<crate::routes::room_state::StateCatchupMsg>(&bytes) {
-                    Ok(msg) => {
-                        let events = msg.into_events();
-                        if let Some(kh) = key_hash.as_deref() {
-                            if let Some(cluster) = state.cluster.as_ref() {
-                                if let Some(secret) = cluster.room_secret(&room_id) {
-                                    if let Some(bad_ev) = events.iter().find(|ev| {
-                                        crate::substrate::keyexpr::room_hash(&secret, &ev.room_id) != kh
-                                    }) {
-                                        cluster.note_hash_mismatch_drop(kh, &bad_ev.room_id);
-                                        continue;
-                                    }
-                                }
-                            }
-                        }
-                        merge_state_catchup(state, &room_id, crate::routes::room_state::StateCatchupMsg::from_events(events));
-                        crate::sweep_alloc::add(
-                    crate::sweep_alloc::Site::ConvergedRoomId,
-                    room_id.len() as u64,
-                );
-                crate::sweep_alloc::count_room();
-                converged.insert(room_id.to_string());
-                    }
-                    Err(e) => {
-                        eprintln!("[matrix-hs] {label} (state): parse for {room_id}: {e}")
-                    }
+                // One key, several reply kinds: decide by PAYLOAD, not by key, exactly
+                // as the history loop above does. Parsing every reply as a state
+                // projection turned the WIRE 7.1 empty sentinel (4 zero bytes, sent by
+                // a peer that does not know the room yet) into a per-pass loop:
+                // "(state): parse for <room>: expected value at line 1 column 1".
+                #[cfg(feature = "cluster")]
+                if let CatchupReplyOutcome::Merged = merge_catchup_reply(
+                    state,
+                    &room_id,
+                    key_hash.as_deref(),
+                    &bytes,
+                    data_dir,
+                    stats,
+                    &label,
+                    &reply_key,
+                ) {
+                    converged.insert(room_id.to_string());
                 }
             }
         }
@@ -565,7 +596,9 @@ pub async fn catchup_pass(
     }
     }
 
-    eprintln!("{}", crate::sweep_alloc::format_summary(&label));
+    if let Some(line) = crate::sweep_alloc::format_summary_if_worth_it(&label) {
+        eprintln!("{line}");
+    }
     converged
 }
 
@@ -835,16 +868,20 @@ pub fn merge_catchup_delta(
                     .is_some_and(|log| log.contains_event_id(&pdu.event_id))
             })
             .collect();
-        eprintln!(
-            "[matrix-hs] DBG merge {room_id}: pdus={} accepted={}",
-            delta.pdus.len(),
-            accepted.len()
-        );
-        for pdu in accepted {
+        if std::env::var("MATRIX_HS_DBG").is_ok() {
             eprintln!(
-                "[matrix-hs] DBG accepted pdu kind={} id={} ts={} sender={}",
-                pdu.kind, pdu.event_id, pdu.ts, pdu.sender
+                "[matrix-hs] DBG merge {room_id}: pdus={} accepted={}",
+                delta.pdus.len(),
+                accepted.len()
             );
+        }
+        for pdu in accepted {
+            if std::env::var("MATRIX_HS_DBG").is_ok() {
+                eprintln!(
+                    "[matrix-hs] DBG accepted pdu kind={} id={} ts={} sender={}",
+                    pdu.kind, pdu.event_id, pdu.ts, pdu.sender
+                );
+            }
             if pdu.kind != "m.room.member" {
                 continue;
             }
@@ -1160,11 +1197,23 @@ pub async fn serve_queryables(
                     let _ = query.reply(query.key_expr().as_str(), vec![0u8; 4]).await;
                 }
                 for room_id in wanted {
-                    let delta_bytes: Vec<u8> = state_clone
-                        .lock_rooms()
-                        .get(&room_id)
-                        .map(|log| delta_to_bytes(&log.delta_signed()))
-                        .unwrap_or_default();
+                    let room_id_for_disk = room_id.clone();
+                    let delta_bytes: Vec<u8> = if state_clone.roomlog_ram_window > 0 {
+                        if let Some(dir) = state_clone.persist.data_dir.clone() {
+                            crate::persist::off_executor(move || {
+                                let delta = crate::persist::read_room_journal_delta(&dir, &room_id_for_disk);
+                                delta_to_bytes(&delta)
+                            })
+                        } else {
+                            Vec::new()
+                        }
+                    } else {
+                        state_clone
+                            .lock_rooms()
+                            .get(&room_id)
+                            .map(|log| delta_to_bytes(&log.delta_signed()))
+                            .unwrap_or_default()
+                    };
                     // A known room with no events still replies, with an empty
                     // delta (0 PDUs = 4 zero bytes).
                     let payload = if delta_bytes.is_empty() {
@@ -1364,9 +1413,15 @@ pub async fn serve_queryables(
         {
             Ok(q) => q,
             Err(e) => {
+                if std::env::var("MATRIX_HS_DBG").is_ok() {
+                    eprintln!("[qable_catchup] REGISTER node key={catchup_wild} FAILED: {e}");
+                }
                 return (guard, Some(format!("declare_queryable({catchup_wild}): {e}")));
             }
         };
+        if std::env::var("MATRIX_HS_DBG").is_ok() {
+            eprintln!("[qable_catchup] REGISTER node key={catchup_wild} ok");
+        }
         let handler = qable_catchup.handler().clone();
         let state_weak = Arc::downgrade(state);
         let prefix_clone = prefix.clone();
@@ -1374,6 +1429,9 @@ pub async fn serve_queryables(
             while let Ok(query) = handler.recv_async().await {
                 let Some(state_clone) = state_weak.upgrade() else { return };
                 let qkey = query.key_expr().as_str().to_string();
+                if std::env::var("MATRIX_HS_DBG").is_ok() {
+                    eprintln!("[qable_catchup] NODE query key={qkey}");
+                }
                 let wanted: Vec<(String, String)> =
                     match crate::substrate::keyexpr::room_hash_from_any_r_key(&qkey, &prefix_clone)
                     {
@@ -1393,25 +1451,48 @@ pub async fn serve_queryables(
                             .unwrap_or_default(),
                     };
                 if wanted.is_empty() {
+                    if std::env::var("MATRIX_HS_DBG").is_ok() {
+                        eprintln!("[qable_catchup] NODE wanted=0 key={qkey} (sentinel reply)");
+                    }
                     let _ = query.reply(query.key_expr().as_str(), vec![0u8; 4]).await;
                 }
                 for (room_id, hash) in wanted {
                     if !crate::routes::room_state::selective_in_set(&state_clone, &room_id) {
+                        if std::env::var("MATRIX_HS_DBG").is_ok() {
+                            eprintln!("[qable_catchup] NODE skip out-of-set room={room_id} key={qkey}");
+                        }
                         continue;
                     }
                     let reply_key = format!("{prefix_clone}/r/{hash}/catchup");
-                    let delta: Vec<u8> = state_clone
-                        .lock_rooms()
-                        .get(&room_id)
-                        .map(|log| delta_to_bytes(&log.delta_signed()))
-                        .unwrap_or_default();
+                    if std::env::var("MATRIX_HS_DBG").is_ok() {
+                        eprintln!("[qable_catchup] NODE served key={qkey} room={room_id} hash={hash} (delta then state on this reply)");
+                    }
+                    let room_id_for_disk = room_id.clone();
+                    let delta: Vec<u8> = if state_clone.roomlog_ram_window > 0 {
+                        if let Some(dir) = state_clone.persist.data_dir.clone() {
+                            crate::persist::off_executor(move || {
+                                let delta = crate::persist::read_room_journal_delta(&dir, &room_id_for_disk);
+                                delta_to_bytes(&delta)
+                            })
+                        } else {
+                            Vec::new()
+                        }
+                    } else {
+                        state_clone
+                            .lock_rooms()
+                            .get(&room_id)
+                            .map(|log| delta_to_bytes(&log.delta_signed()))
+                            .unwrap_or_default()
+                    };
                     // A known room with no events still replies: the 4-byte zero delta
                     // sentinel (WIRE 7.1).
                     let payload = if delta.is_empty() { vec![0u8; 4] } else { delta };
-                    eprintln!(
-                        "[matrix-hs] DBG serve catchup {room_id}: delta={} state_pending",
-                        payload.len()
-                    );
+                    if std::env::var("MATRIX_HS_DBG").is_ok() {
+                        eprintln!(
+                            "[matrix-hs] DBG serve catchup {room_id}: delta={} state_pending",
+                            payload.len()
+                        );
+                    }
                     if let Some(marker) = catchup_oversized_refusal(&payload, max_response_bytes) {
                         eprintln!(
                             "[matrix-hs] catch-up history query for {room_id}: response {} bytes exceeds limit {max_response_bytes}, refusing with explicit marker",
@@ -1431,10 +1512,12 @@ pub async fn serve_queryables(
                             .unwrap_or_default(),
                         Err(_) => Vec::new(),
                     };
-                    eprintln!(
-                        "[matrix-hs] DBG serve catchup {room_id}: state={} bytes",
-                        state_bytes.len()
-                    );
+                    if std::env::var("MATRIX_HS_DBG").is_ok() {
+                        eprintln!(
+                            "[matrix-hs] DBG serve catchup {room_id}: state={} bytes",
+                            state_bytes.len()
+                        );
+                    }
                     if state_bytes.is_empty() {
                         continue;
                     }
@@ -1609,9 +1692,9 @@ pub async fn wait_for_mesh(
     //     stop waiting: there is nothing to catch up from.
     //     (MATRIX_HS_CATCHUP_PEER_WAIT_MS, default 3 s; 0 disables the wait.)
     //   - A peer whose key has not arrived yet is a slow start, not an absence.
-    //     Key announcements re-publish on a 5 s interval and we joined after the
-    //     peer's first publish, so this legitimately takes longer than one tick;
-    //     anything under ~10 s would time out every time.
+    //     A peer re-announces its key when it sees us join (or answers our announce),
+    //     and both sides poll the peer set on a 5 s tick, so this legitimately takes
+    //     longer than one tick; anything under ~10 s would time out every time.
     //     (MATRIX_HS_CATCHUP_KEY_WAIT_MS, default 12 s.)
     // An explicit CONNECT means a peer exists by configuration: a link that comes
     // up after 3 s is a slow link, and starting empty makes join answer 404 until
@@ -2084,6 +2167,9 @@ pub fn spawn_requery_loop(
     // One pass at a time: sweep_alloc counters are a single measurement window.
     let pass_lock = Arc::new(tokio::sync::Mutex::new(()));
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<FrontEvent>();
+    // Relay deposit announces, as room hashes: filled by the subscriber below, drained
+    // by the poll loop into dirty-room hints.
+    let (hint_tx, mut hint_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
     let own_zid = session.zid().to_string();
     let mut handles = Vec::new();
 
@@ -2180,10 +2266,46 @@ pub fn spawn_requery_loop(
         }));
     }
 
+    // catchup_announce_hints:start
+    //   purpose: The relay publishes an empty sample on <prefix>/r/<hash>/announce after
+    //            an accepted deposit. Map the opaque hash back to a room of this node's
+    //            set and hand it to the poll loop as a dirty hint, so the existing
+    //            targeted re-query drains the new state within one poll instead of
+    //            waiting for the periodic safety net. A hash this node cannot map is not
+    //            its room and is dropped.
+    //   input:  session, prefix
+    //   output: JoinHandle feeding hint_tx
+    //   sideEffects: declares one subscriber <prefix>/r/*/announce
+    // catchup_announce_hints:end
+    {
+        let (session, prefix, hint_tx) = (session.clone(), prefix.clone(), hint_tx.clone());
+        handles.push(tokio::spawn(async move {
+            let wild = format!("{prefix}/r/*/announce");
+            let sub = match session.declare_subscriber(&wild).await {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("[matrix-hs] announce subscriber declare failed: {e}; dirty hints off");
+                    return;
+                }
+            };
+            while let Ok(sample) = sub.recv_async().await {
+                let key = sample.key_expr().as_str();
+                let Some((hash, _tail)) =
+                    crate::substrate::keyexpr::room_hash_from_any_r_key(key, &prefix)
+                else {
+                    continue;
+                };
+                if hint_tx.send(hash.to_string()).is_err() {
+                    return;
+                }
+            }
+        }));
+    }
+
     // Fallback peer poll (older-build peers) and dirty-room passes.
     {
-        let (state_bg, session_bg, prefix_bg, dir_bg, server_name_bg) =
-            (state, session, prefix, data_dir, server_name);
+        let (state_bg, session_bg, prefix_bg, dir_bg, server_name_bg, mut hint_rx) =
+            (state, session, prefix, data_dir, server_name, hint_rx);
         handles.push(tokio::spawn(async move {
             let mut seen: std::collections::HashSet<String> = session_bg
                 .info()
@@ -2234,7 +2356,26 @@ pub fn spawn_requery_loop(
                 }
                 seen = now;
 
-                let dirty = dirty_tracker.update(room_fingerprints(&state_bg));
+                // Relay announce hints: rooms whose hash the relay just reported a
+                // deposit for. Mapped through the local hash->room table; a hash we
+                // cannot map is not ours. Merged with the fingerprint-dirty set so the
+                // planner's Targeted scope drains them in this same poll.
+                let mut announced: Vec<String> = Vec::new();
+                while let Ok(hash) = hint_rx.try_recv() {
+                    if let Some(room) = state_bg
+                        .cluster
+                        .as_ref()
+                        .and_then(|c| c.room_id_for_hash(&hash))
+                    {
+                        if !announced.contains(&room) {
+                            announced.push(room);
+                        }
+                    }
+                }
+                let dirty = crate::requery_backoff::merge_dirty_hints(
+                    dirty_tracker.update(room_fingerprints(&state_bg)),
+                    announced,
+                );
                 let plan = planner.plan(crate::requery_backoff::PollTick {
                     poll,
                     peer_grew: false,
@@ -2520,6 +2661,76 @@ mod front_tests {
                 && ev.state_key == "@bob:localhost"
                 && ev.content.get("membership").and_then(|m| m.as_str()) == Some("join")),
             "the join membership must be in room_state, got {got:?}"
+        );
+    }
+
+    // The relay mailbox carries a per-event state delta (publish_state_event seals a
+    // bare StateDeltaMsg), not a StateCatchupMsg wrapper. Only the wrapper was
+    // recognised on the relay branch, so an unsealed membership envelope was dropped
+    // as unparseable and the member stayed at invite. Pin the exact producer bytes.
+    #[test]
+    fn relay_state_delta_payload_is_recognised() {
+        use crate::state::StateEvent;
+
+        let room_id = "!relay-state:localhost";
+        let join = StateEvent {
+            event_type: "m.room.member".to_string(),
+            state_key: "@bob:localhost".to_string(),
+            sender: "@bob:localhost".to_string(),
+            content: serde_json::json!({"membership": "join"}),
+            event_id: "$join-relay-1".to_string(),
+            room_id: room_id.to_string(),
+            origin_server_ts: 5000,
+        };
+        let plain =
+            crate::routes::room_state::state_delta_wire(&join).expect("state delta wire");
+        assert!(
+            delta_from_bytes(&plain).is_none(),
+            "precondition: a state delta is not a history delta"
+        );
+
+        let events = state_events_from_plain(&plain);
+        assert_eq!(events.len(), 1, "one state delta is one event");
+        assert_eq!(events[0].event_type, "m.room.member");
+        assert_eq!(events[0].state_key, "@bob:localhost");
+        assert_eq!(
+            events[0].content.get("membership").and_then(|m| m.as_str()),
+            Some("join"),
+            "the join membership must survive the relay wire round trip"
+        );
+    }
+
+    // The WIRE 7.1 empty sentinel (4 zero bytes) is a recognised EMPTY reply, not a
+    // malformed state projection: the legacy state loop used to parse it directly and
+    // log "expected value at line 1 column 1" on every pass while a pending invite
+    // waited for the peer to learn the room.
+    #[test]
+    fn catchup_reply_empty_sentinel_is_empty_not_a_parse_error() {        let state = AppState::new();
+        let room_id = "!catchup-sentinel:localhost";
+        state.ensure_room_state(room_id);
+        let mut stats = CatchupStats::default();
+        let out = merge_catchup_reply(
+            &state,
+            room_id,
+            None,
+            &[0u8; 4],
+            None,
+            &mut stats,
+            "test",
+            &format!("{}/{room_id}/state", "p"),
+        );
+        assert!(
+            matches!(out, CatchupReplyOutcome::Empty),
+            "the 4-byte sentinel is an empty reply, not an unrecognised payload"
+        );
+        assert!(
+            state
+                .room_state
+                .lock()
+                .unwrap()
+                .get(room_id)
+                .map_or(true, |evs| evs.is_empty()),
+            "an empty sentinel must not add state"
         );
     }
 

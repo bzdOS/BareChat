@@ -1568,6 +1568,37 @@ impl From<StateDeltaMsg> for StateEvent {
     }
 }
 
+// state_delta_wire:start
+//   purpose: The ONE encoder of a state delta on the wire: publish_state_event sends
+//            these bytes on the room's live "state" key AND seals the same bytes into the
+//            relay mailbox. A second, differently-shaped encoder for the relay is how
+//            the two sides drifted apart before (the relay branch recognised only the
+//            StateCatchupMsg wrapper while every deposit is a bare StateDeltaMsg, so a
+//            deposited member join unsealed and was then dropped as unparseable).
+//   input:  ev — the StateEvent just written locally
+//   output: Result<Vec<u8>, serde_json::Error> — StateDeltaMsg JSON
+//   sideEffects: none
+// state_delta_wire:end
+#[cfg(feature = "cluster")]
+pub(crate) fn state_delta_wire(ev: &StateEvent) -> Result<Vec<u8>, serde_json::Error> {
+    serde_json::to_vec(&StateDeltaMsg::from(ev))
+}
+
+// state_event_from_wire:start
+//   purpose: Decode one state delta as deposited to the relay mailbox (bare
+//            StateDeltaMsg JSON, one event per envelope) back into a StateEvent.
+//            Consumer side of state_delta_wire: a relay catch-up reply carries these
+//            sealed, so recognising them is what lets a member recover a membership
+//            PDU (the join) from the relay when pub/sub missed it.
+//   input:  bytes — one unsealed relay envelope payload
+//   output: Some(StateEvent) when it is a state delta, None for any other payload
+//   sideEffects: none
+// state_event_from_wire:end
+#[cfg(feature = "cluster")]
+pub(crate) fn state_event_from_wire(bytes: &[u8]) -> Option<StateEvent> {
+    serde_json::from_slice::<StateDeltaMsg>(bytes).ok().map(Into::into)
+}
+
 // publish_state_event:start
 //   purpose: Publish one room-state event to its room's ZenohCrdtSink under the
 //            "state" routing key (state::ClusterState::state_crdt_key()). Best-effort:
@@ -1589,13 +1620,18 @@ pub(crate) async fn publish_state_event(
         None => return Ok(()), // single-node mode — local write already happened
     };
 
-    let msg: StateDeltaMsg = ev.into();
-    let bytes = serde_json::to_vec(&msg).map_err(|e| HsError::Internal(e.to_string()))?;
-
+    let bytes = state_delta_wire(ev).map_err(|e| HsError::Internal(e.to_string()))?;
     cluster
-        .dual_publish(&ev.room_id, crate::state::ClusterState::state_crdt_key(), bytes)
+        .dual_publish(&ev.room_id, crate::state::ClusterState::state_crdt_key(), bytes.clone())
         .await
         .map_err(HsError::Internal)?;
+
+    // Relay deposit of the STATE delta too: the relay store is the only catch-up
+    // source a member has when the mesh cannot route to it, and a membership PDU
+    // missing there is a member that catches up to an incomplete room.
+    if let Some(secret) = cluster.room_secret(&ev.room_id) {
+        crate::routes::send::deposit_to_relay(cluster, &ev.room_id, &secret, &bytes).await;
+    }
 
     Ok(())
 }
@@ -1780,8 +1816,19 @@ pub(crate) async fn drain_cluster_state(state: &Arc<AppState>) -> Result<(), HsE
             }
             // Subscribe first, query second, so nothing falls in the gap.
             if let Some(cluster) = state.cluster.as_ref() {
+                // drain_subscribe_quiet_no_secret:start
+                //   purpose: The no-secret refusal is known and actionable by nobody, yet it
+                //            printed one line per drain tick. Keep it off the log; every
+                //            OTHER Err from ensure_subscribed prints exactly as before.
+                //   input:  cluster, room_id
+                //   output: ()
+                //   sideEffects: may open a subscription (ensure_subscribed unchanged)
+                // drain_subscribe_quiet_no_secret:end
                 if let Err(e) = cluster.ensure_subscribed(room_id).await {
-                    eprintln!("[matrix-hs] drain subscribe {room_id}: {e}");
+                    let no_secret = e == format!("no room secret for {room_id}");
+                    if !no_secret {
+                        eprintln!("[matrix-hs] drain subscribe {room_id}: {e}");
+                    }
                 }
             }
             let session = cluster.session();

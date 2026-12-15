@@ -76,10 +76,11 @@ use std::{sync::Arc, time::Duration};
 #[cfg(target_os = "freebsd")]
 mod memprobe;
 
-// Not behind the cluster feature on purpose: the env decision has to be testable on a
-// build that does not carry the layer, which is the build that needs telling.
-mod carriers;
-mod cluster_env;
+// The env decision has to be testable on a build that does not carry the cluster layer,
+// which is the build that needs telling; the module lives in the library so the invite
+// receiver can map a carrier table it was handed.
+use mrgd::carriers;
+use mrgd::cluster_env;
 
 // ONE program (matrix-hs) instead of 21: the former bin programs are now
 // probe/admin/git-remote subcommands of this binary.
@@ -101,9 +102,7 @@ mod project_reply_probe;
 mod project_rooms_probe;
 
 #[cfg(feature = "cluster")]
-mod zenoh_session;
-#[cfg(feature = "cluster")]
-use zenoh_session::open_cluster_session;
+use mrgd::zenoh_session::open_cluster_session;
 
 // probe_tail:start
 //   purpose: Split probe argv into (probe_name, tail_args_after_name). Global env::args stays
@@ -190,7 +189,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         }
         #[cfg(feature = "cluster")]
         if name == "relay-e0" {
-            let _ = relay_e0::run().await;
+            relay_e0::run().await?;
             return Ok(());
         }
         #[cfg(feature = "cluster")]
@@ -212,14 +211,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         }
         #[cfg(all(feature = "cluster", feature = "http-client"))]
         if name == "wake-e0" {
-            let _ = wake_e0::run().await;
+            wake_e0::run().await?;
             return Ok(());
         }
         eprintln!("matrix-hs: unknown probe {name:?}");
         std::process::exit(1);
     }
     if args.len() >= 2 && args[1] == "admin" {
-        let _ = mrgd_admin::run();
+        // The admin CLI prints its own usage/error line. Its only non-success
+        // code is 2 (bad invocation), and ExitCode does not expose its value
+        // on stable, so carry that code out explicitly instead of dropping it.
+        let code = mrgd_admin::run();
+        if code != std::process::ExitCode::SUCCESS {
+            std::process::exit(2);
+        }
         return Ok(());
     }
     if let Some(prog) = args.first() {
@@ -308,6 +313,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // MATRIX_HS_HUBD_QUEUES_DIR is set — see src/hubd_bridge.rs.
     mrgd::hubd_bridge::spawn(state.clone());
 
+    // APNs push gateway: accept the Matrix Push Gateway POST and forward it to
+    // APNs (one .p8 key from config, privacy-filtered payload). No-op unless
+    // MATRIX_HS_APNS_GATEWAY_LISTEN is set, and it stays down without the key
+    // config — see src/apns_gateway.rs.
+    #[cfg(feature = "http-client")]
+    mrgd::apns_gateway::spawn(state.clone());
+
     // hub state replication: journals, task event logs and project cards ride
     // the mesh in place of git mesh-sync. The rules live in the runtime crate
     // (crates/runtime/src/hub.rs), the server effects behind HubState.
@@ -318,6 +330,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             runtime::hub::spawn(adapter).await;
         });
     }
+
+    // Hub catalog peer sync: the node keeps its catalog in line with the mesh
+    // peers named by the carrier table, and exposes only the three-value
+    // replication status (offline | synced | syncing). No-op unless
+    // MATRIX_HS_HUBD_HUB_DIR is set.
+    spawn_hub_sync();
 
     // The drain-cap watcher below is a separate `Send` task (the serve future is
     // not `Send`); give it its own Arc clone so the force-exit line can report
@@ -406,6 +424,68 @@ fn shutdown_drain_secs() -> u64 {
         .and_then(|s| s.trim().parse::<u64>().ok())
         .filter(|&n| n > 0)
         .unwrap_or(10)
+}
+
+// spawn_hub_sync:start
+//   purpose: Start the background hub-catalog sync when the node has a hub
+//            directory (MATRIX_HS_HUBD_HUB_DIR). Peers are the mesh carrier
+//            table's node ids except this node: each gets a catalog remote
+//            (mrgd://<node>) once, then HubSync runs in a loop. The task prints
+//            only the three-value replication status (offline | synced |
+//            syncing); the catalog, its remotes and the transport stay inside
+//            the node.
+//   input:  env MATRIX_HS_HUBD_HUB_DIR (on-switch), MATRIX_HS_CARRIERS (peer
+//           node ids), MRGD_NODE_ID / MATRIX_HS_NODE_ID (self), and
+//           MATRIX_HS_HUB_SYNC_MS (period, default 30000). The git transport
+//           helper reads MRGD_GIT_* from this process's environment, inherited
+//           by the git child.
+//   output: bool (true = task started)
+//   sideEffects: spawns a tokio task; runs git in the hub catalog
+// spawn_hub_sync:end
+fn spawn_hub_sync() -> bool {
+    let Some(hub_dir) = std::env::var("MATRIX_HS_HUBD_HUB_DIR")
+        .ok()
+        .map(|dir| dir.trim().to_string())
+        .filter(|dir| !dir.is_empty())
+    else {
+        return false;
+    };
+    let self_node = std::env::var("MRGD_NODE_ID")
+        .or_else(|_| std::env::var("MATRIX_HS_NODE_ID"))
+        .unwrap_or_default();
+    let mut peers: Vec<String> = Vec::new();
+    for entry in mrgd::carriers::carriers_from_lookup(|key| std::env::var(key).ok())
+        .unwrap_or_default()
+    {
+        if entry.node_id != self_node && !peers.contains(&entry.node_id) {
+            peers.push(entry.node_id);
+        }
+    }
+    let hub_path = std::path::PathBuf::from(hub_dir);
+    if runtime::hub_git::reconcile_peer_remotes(&hub_path, &peers).is_err() {
+        eprintln!("[matrix-hs] hub-sync: offline");
+        return false;
+    }
+    let period_ms = std::env::var("MATRIX_HS_HUB_SYNC_MS")
+        .ok()
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .filter(|&ms| ms > 0)
+        .unwrap_or(30_000);
+    let sync = std::sync::Arc::new(runtime::hub_sync::HubSync::new(hub_path));
+    tokio::spawn(async move {
+        loop {
+            eprintln!("[matrix-hs] hub-sync: syncing");
+            let worker = sync.clone();
+            let status = match tokio::task::spawn_blocking(move || worker.sync()).await {
+                Ok(Ok(status)) => status.state(),
+                // The reason stays inside the node; the outward word is offline.
+                Ok(Err(_)) | Err(_) => "offline",
+            };
+            eprintln!("[matrix-hs] hub-sync: {status}");
+            tokio::time::sleep(std::time::Duration::from_millis(period_ms)).await;
+        }
+    });
+    true
 }
 
 // relay_hints:start
@@ -672,12 +752,13 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
         // Replaceable carriers (E5): a carrier table, when present, is mapped to
         // zenoh endpoints and merged over CONNECT/LISTEN. Unset = the two env
         // lists pass through exactly as before (see carriers::merged_endpoints).
-        let carrier_map = match carriers::carriers_from_lookup(|k| std::env::var(k).ok()) {
+        let carrier_entries = carriers::carriers_from_lookup(|k| std::env::var(k).ok());
+        let carrier_map = match carrier_entries.as_ref() {
             None => None,
             Some(entries) => {
                 let psk = std::env::var("BSDOS_SCOUT_PSK").ok();
                 Some(
-                    carriers::map_carriers(&entries, &node_id, psk.as_deref())
+                    carriers::map_carriers(entries, &node_id, psk.as_deref())
                         .map_err(|e| format!("refusing to start: {e}"))?,
                 )
             }
@@ -715,10 +796,24 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
         .validate_transport_security()
         .map_err(|e| format!("refusing to start: {e}"))?;
         // Cluster mode has no clear-text key sink: a missing or empty PSK is refused
-        // before any session is opened.
+        // before any session is opened. The inline key wins; MATRIX_HS_KEYS_PSK_FILE is
+        // only named in the refusal, so a unit that points at a missing or loose file is
+        // told so instead of failing with a bare "PSK is not set".
+        let psk_inline = std::env::var("MATRIX_HS_KEYS_PSK")
+            .ok()
+            .filter(|v| !v.trim().is_empty());
+        let psk_file_note = if wants_cluster && psk_inline.is_none() {
+            std::env::var("MATRIX_HS_KEYS_PSK_FILE")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .map(|path| mrgd::cluster_psk_required::psk_file_note(&path))
+        } else {
+            None
+        };
         let keys_psk = mrgd::cluster_psk_required::keys_psk_or_refuse(
             wants_cluster,
-            std::env::var("MATRIX_HS_KEYS_PSK").ok().as_deref(),
+            psk_inline.as_deref(),
+            psk_file_note.as_deref(),
         )?;
         let listen_json5 = if merged_listen.is_empty() {
             "[]".to_string()
@@ -774,6 +869,7 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
         // not started.  Re-enable for OTK/alias barrier (Policy::Strict) in future.
         let barrier_key_prefix = std::env::var("MATRIX_HS_BARRIER_KEY")
             .unwrap_or_else(|_| "mrgd/coupling/barrier".to_string());
+        let barrier_key_prefix = mrgd::zenoh_prefix::scope_base(&barrier_key_prefix);
 
         let node_id = std::env::var("MATRIX_HS_NODE_ID")
             .unwrap_or_else(|_| format!("node-{}", std::process::id()));
@@ -875,6 +971,7 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
         // below (session.clone() is cheap — Arc<SessionInner> refcount bump).
         let keys_prefix = std::env::var("MATRIX_HS_KEYS_PREFIX")
             .unwrap_or_else(|_| "mrgd/matrix/keys".to_string());
+        let keys_prefix = mrgd::zenoh_prefix::scope_base(&keys_prefix);
         let keys_sink_base = Arc::new(
             ZenohCrdtSink::new(session.clone(), &keys_prefix)
                 .await
@@ -884,12 +981,17 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
         // With a PSK (always so in cluster mode) key announcements are encrypted: the
         // scope key is derived from the PSK. Single-node mode without one keeps the base sink.
         let keys_sink = mrgd::cluster_psk_required::keys_sink_for(keys_sink_base, keys_psk.as_deref());
+        // The announce task watches peers; keep the session handle before it moves into
+        // ClusterConfig below.
+        let keys_session = session.clone();
 
         // The catch-up timings and the connect flag are read here, once; the library
         // never reads the environment for them.
         let explicit_connect = connect.as_deref().is_some_and(|c| !c.trim().is_empty());
         let state = AppState::with_cluster(
             ClusterConfig::new(session, prefix.clone(), server_name.clone())
+                .with_node_id(node_id)
+                .with_carriers(carrier_entries.unwrap_or_default())
                 .with_data_dir(data_dir.clone())
                 .with_catchup(mrgd::catchup::CatchupConfig::from_env())
                 .with_explicit_connect(explicit_connect)
@@ -906,9 +1008,10 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
         }
 
         // Publish this node's own signed key announcement once immediately, then
-        // periodically re-publish (anti-entropy — Zenoh pub/sub has no replay, so a
-        // late-joining peer only learns our key from a re-publish after its subscriber
-        // comes up) AND drain incoming announcement frames, applying each through
+        // re-publish only when it is actually needed (anti-entropy — Zenoh pub/sub has
+        // no replay, so a late-joining peer only learns our key from a re-publish after
+        // its subscriber comes up; see announce_republish_gate below) AND drain incoming
+        // announcement frames, applying each through
         // state.key_store.apply_announcement (WIRE.md §5.5 v2: self-signed announce,
         // rotation signed by the old key, revocation signed by the key itself).
         // A v1 (unsigned) blob arriving on the wire is refused as malformed —
@@ -976,19 +1079,70 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
             let key_store_bg = state.key_store.clone();
             let announcement_bg = own_announcement.clone();
             let bg_task = tokio::spawn(async move {
+                // announce_republish_gate:start
+                //   purpose: Re-publish the key announcement only when a peer that could
+                //            need it appears, not on a wall-clock interval. Each round
+                //            re-encrypts the same announcement under a fresh nonce, so
+                //            the payload is never byte-identical: relay payload dedup
+                //            cannot catch it and every peer logs and applies it again,
+                //            forever (a two-node pair churned ~1 recv/s: the log grew
+                //            with wall time while memory stayed flat).
+                //            Zenoh pub/sub has no replay, so exactly two events make a
+                //            re-publish necessary:
+                //            - a new peer zid appears: it may have missed the startup
+                //              announce (covers peers of older builds that declare no
+                //              presence token, and a peer that restarted);
+                //            - a drained announcement whose outcome is Learned or
+                //              Rotated: that peer does not hold our key, so it cannot
+                //              verify our PDUs. Answering once is enough: the reply
+                //              finds our key Known on the peer and stops (no ping-pong).
+                //            A stable mesh publishes nothing after the startup announce.
+                //   input:  keys_session (peer set), keys_sink, key_store, own announcement
+                //   output: none
+                //   sideEffects: publishes "announce" at most once per appeared peer and
+                //                once per newly learned peer key; drains the announce inbox
+                // announce_republish_gate:end
+                let mut known_peers: std::collections::HashSet<String> =
+                    std::collections::HashSet::new();
+                for zid in keys_session.info().peers_zid().await {
+                    known_peers.insert(zid.to_string());
+                }
                 let mut interval = tokio::time::interval(Duration::from_secs(5));
                 loop {
                     interval.tick().await;
-                    if let Err(e) = keys_sink_bg.publish("announce", announcement_bg.clone()) {
-                        eprintln!("[matrix-hs] key announcement re-publish failed: {e}");
+                    let mut announce_needed = false;
+                    let mut present: std::collections::HashSet<String> =
+                        std::collections::HashSet::new();
+                    for zid in keys_session.info().peers_zid().await {
+                        let zid = zid.to_string();
+                        present.insert(zid.clone());
+                        if known_peers.insert(zid) {
+                            announce_needed = true;
+                        }
                     }
+                    // A departed peer is forgotten: if it comes back it is an audience
+                    // again and gets one fresh announce.
+                    known_peers.retain(|z| present.contains(z));
                     match keys_sink_bg.drain("announce") {
                         Ok(blobs) => {
                             for blob in blobs {
-                                key_store_bg.apply_announcement(&blob);
+                                match key_store_bg.apply_announcement(&blob) {
+                                    mrgd::substrate::node_auth::AnnOutcome::Learned
+                                    | mrgd::substrate::node_auth::AnnOutcome::Rotated => {
+                                        announce_needed = true;
+                                    }
+                                    _ => {}
+                                }
                             }
                         }
                         Err(e) => eprintln!("[matrix-hs] key announcement drain error: {e}"),
+                    }
+                    // At most one announce per tick: a fresh peer and a learned key in
+                    // the same tick need the same single publication.
+                    if announce_needed {
+                        if let Err(e) = keys_sink_bg.publish("announce", announcement_bg.clone()) {
+                            eprintln!("[matrix-hs] key announcement re-publish failed: {e}");
+                        }
                     }
                 }
             });

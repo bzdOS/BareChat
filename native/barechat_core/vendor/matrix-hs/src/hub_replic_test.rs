@@ -226,4 +226,234 @@ mod tests {
             "B's task/journal appends must reach A incrementally"
         );
     }
+
+    // test:hub_replic_concurrent_task_edits_converge:start
+    //   purpose: Two nodes edit ONE task (different fields/additions) almost
+    //            simultaneously; both task-event logs land on both sides; the
+    //            materialised task state is identical on A and B and keeps
+    //            BOTH edits; the reverse arrival order yields the same result.
+    //   input:  none
+    //   output: assertions (see inline reasons)
+    //   sideEffects: writes two temp hub dirs; spawns two replicators
+    // test:hub_replic_concurrent_task_edits_converge:end
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn hub_replic_concurrent_task_edits_converge() {
+        let _zg = crate::test_util::ZENOH_TEST_LOCK.acquire().await.unwrap();
+        let [sess_a, sess_b] = crate::test_util::open_mesh().await;
+        let shared_prefix = crate::test_util::unique_prefix("mrgd/matrix/room/hubreplic_task");
+        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone());
+        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix);
+
+        std::fs::create_dir_all(dir_a.join(".mxstate")).unwrap();
+        std::fs::create_dir_all(dir_a.join("projects")).unwrap();
+        std::fs::create_dir_all(dir_b.join("projects")).unwrap();
+
+        spawn_with(
+            Arc::new(HubState::new(state_a.clone())),
+            HubReplicConfig {
+                hub_dir: dir_a.clone(),
+                node: "poola".to_string(),
+                poll_ms: 250,
+                state_dir: dir_a.join(".mxstate"),
+                readonly: false,
+                per_project: false,
+                send_cmd: None,
+                owner_mxid: None,
+                owner_name: None,
+                notice_gap_ms: 60_000,
+                operators: Vec::new(),
+                keep: Default::default(),
+            },
+        );
+        spawn_with(
+            Arc::new(HubState::new(state_b.clone())),
+            HubReplicConfig {
+                hub_dir: dir_b.clone(),
+                node: "beta".to_string(),
+                poll_ms: 250,
+                state_dir: dir_b.join(".mxstate"),
+                readonly: false,
+                per_project: false,
+                send_cmd: None,
+                owner_mxid: None,
+                owner_name: None,
+                notice_gap_ms: 60_000,
+                operators: Vec::new(),
+                keep: Default::default(),
+            },
+        );
+
+        state_a.key_store.insert("beta", state_b.signer.verifying_key_bytes());
+        state_b.key_store.insert("poola", state_a.signer.verifying_key_bytes());
+
+        tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+
+        // warm-up: a task event written on A must reach B's disk.
+        let mut warm = false;
+        for i in 0..30 {
+            {
+                use std::io::Write;
+                let mut f = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(dir_a.join("tasks.poola.events.jsonl"))
+                    .unwrap();
+                writeln!(f, "{}", serde_json::json!({"ev":"add","id":"warm","text":format!("warm {i}")})).unwrap();
+            }
+            if wait_for(|| {
+                std::fs::read_to_string(dir_b.join("tasks.poola.events.jsonl"))
+                    .map(|s| s.contains(&format!("warm {i}")))
+                    .unwrap_or(false)
+            })
+            .await
+            {
+                warm = true;
+                break;
+            }
+        }
+        assert!(warm, "warm-up task event must reach node-b");
+
+        // Helper: combined, sorted task-event lines across all tasks.*.events.jsonl.
+        fn combined(dir: &std::path::Path) -> Vec<String> {
+            let mut lines = Vec::new();
+            if let Ok(rd) = std::fs::read_dir(dir) {
+                for e in rd.flatten() {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.starts_with("tasks.") && name.ends_with(".events.jsonl") {
+                        if let Ok(s) = std::fs::read_to_string(e.path()) {
+                            for l in s.lines() {
+                                if !l.trim().is_empty() {
+                                    lines.push(l.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            lines.sort();
+            lines
+        }
+
+        // Phase 1: seed a base task on A, let it reach B.
+        {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir_a.join("tasks.poola.events.jsonl"))
+                .unwrap();
+            writeln!(f, "{}", serde_json::json!({"ev":"add","id":"t-1","text":"base task"})).unwrap();
+        }
+        assert!(
+            wait_for(|| {
+                std::fs::read_to_string(dir_b.join("tasks.poola.events.jsonl"))
+                    .map(|s| s.contains("base task"))
+                    .unwrap_or(false)
+            })
+            .await,
+            "base task must reach node-b"
+        );
+
+        // Concurrent edits: A and B both update t-1 with different markers,
+        // almost simultaneously.
+        let marker_a = "EDIT-A-fieldX";
+        let marker_b = "EDIT-B-fieldY";
+        {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir_a.join("tasks.poola.events.jsonl"))
+                .unwrap();
+            writeln!(f, "{}", serde_json::json!({"ev":"update","id":"t-1","text":marker_a})).unwrap();
+        }
+        {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir_b.join("tasks.beta.events.jsonl"))
+                .unwrap();
+            writeln!(f, "{}", serde_json::json!({"ev":"update","id":"t-1","text":marker_b})).unwrap();
+        }
+
+        assert!(
+            wait_for(|| {
+                std::fs::read_to_string(dir_b.join("tasks.poola.events.jsonl"))
+                    .map(|s| s.contains(marker_a))
+                    .unwrap_or(false)
+            })
+            .await,
+            "A's edit must reach node-b"
+        );
+        assert!(
+            wait_for(|| {
+                std::fs::read_to_string(dir_a.join("tasks.beta.events.jsonl"))
+                    .map(|s| s.contains(marker_b))
+                    .unwrap_or(false)
+            })
+            .await,
+            "B's edit must reach node-a"
+        );
+
+        tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+
+        let ca = combined(&dir_a);
+        let cb = combined(&dir_b);
+        assert_eq!(ca, cb, "phase1: combined task events identical on both nodes");
+        let joined = ca.join("\n");
+        assert!(joined.contains(marker_a), "phase1: A's edit must survive");
+        assert!(joined.contains(marker_b), "phase1: B's edit must survive");
+
+        // Phase 2 (reverse run): B writes first, then A, with new markers.
+        let rmarker_b = "REDIT-B-first";
+        let rmarker_a = "REDIT-A-second";
+        {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir_b.join("tasks.beta.events.jsonl"))
+                .unwrap();
+            writeln!(f, "{}", serde_json::json!({"ev":"update","id":"t-2","text":rmarker_b})).unwrap();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir_a.join("tasks.poola.events.jsonl"))
+                .unwrap();
+            writeln!(f, "{}", serde_json::json!({"ev":"update","id":"t-2","text":rmarker_a})).unwrap();
+        }
+
+        assert!(
+            wait_for(|| {
+                std::fs::read_to_string(dir_a.join("tasks.beta.events.jsonl"))
+                    .map(|s| s.contains(rmarker_b))
+                    .unwrap_or(false)
+            })
+            .await,
+            "reverse: B's edit must reach node-a"
+        );
+        assert!(
+            wait_for(|| {
+                std::fs::read_to_string(dir_b.join("tasks.poola.events.jsonl"))
+                    .map(|s| s.contains(rmarker_a))
+                    .unwrap_or(false)
+            })
+            .await,
+            "reverse: A's edit must reach node-b"
+        );
+
+        tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+
+        let ca2 = combined(&dir_a);
+        let cb2 = combined(&dir_b);
+        assert_eq!(ca2, cb2, "phase2 (reverse): combined task events identical on both nodes");
+        let joined2 = ca2.join("\n");
+        assert!(joined2.contains(rmarker_a), "phase2: A's edit must survive");
+        assert!(joined2.contains(rmarker_b), "phase2: B's edit must survive");
+    }
 }

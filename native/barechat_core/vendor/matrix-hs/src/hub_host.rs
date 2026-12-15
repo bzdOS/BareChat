@@ -311,9 +311,20 @@ impl HubHost for HubState {
         if let Some(cluster) = self.state.cluster.as_ref() {
             let room = runtime::hub::hub_room_id();
             let cluster = cluster.clone();
+            let node = self.state.server_name.clone();
             tokio::spawn(async move {
-                if let Err(e) = cluster.sink_for(&room).await {
-                    eprintln!("[matrix-hs] hub-host: subscribe failed: {e}");
+                if std::env::var("MATRIX_HS_DBG").is_ok() {
+                    eprintln!("[matrix-hs] DBG subscribe_hub node={} room={} start", node, room);
+                }
+                match cluster.sink_for(&room).await {
+                    Ok(_) => {
+                        if std::env::var("MATRIX_HS_DBG").is_ok() {
+                            eprintln!("[matrix-hs] DBG subscribe_hub node={} room={} done (sink ready)", node, room);
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("[matrix-hs] hub-host: subscribe failed: {e}");
+                    }
                 }
             });
         }

@@ -10,11 +10,14 @@
 //          via --no-default-features); manifest parsing uses serde + toml, and
 //          the semver check is a small local validator (no semver crate).
 //          MCP plugin process host (ADR 2.2) behind `mcp` feature.
-// PUBLIC_API: scripting::Scripting (load_dir, on_room_visible);
+// PUBLIC_API: scripting::Scripting (load_dir, set_hub_dir, on_room_visible;
+//             Lua globals hub_rooms/hub_room_events/hub_journal_tail);
 //             manifest::{Manifest, ManifestError, parse_manifest, KNOWN_RIGHTS};
 //             sandbox::{run_sandboxed, run_sandboxed_with, SandboxLimits, SANDBOX_*};
 //             mcp::{McpHost, McpPlugin, McpError, MCP_HANDSHAKE_TIMEOUT,
-//                   MCP_MAX_MESSAGE_SIZE, MCP_MAX_PLUGINS}
+//                   MCP_MAX_MESSAGE_SIZE, MCP_MAX_PLUGINS};
+//             hub_sync::{HubSync, HubSyncStatus};
+//             hub_git::reconcile_peer_remotes
 // END_AI_HEADER
 
 //! Plugin runtime over the bus trait.
@@ -28,6 +31,11 @@
 //! spawns out-of-process plugins over stdio with JSON-RPC 2.0.
 
 pub mod hub;
+pub(crate) mod git_sync;
+pub mod hub_git;
+pub mod hub_sync;
+#[cfg(test)]
+mod hub_git_loopback_test;
 pub mod manifest;
 pub mod mcp;
 #[cfg(feature = "scripting")]

@@ -2338,12 +2338,15 @@ fn replay_room_key_data(state: &std::sync::Arc<AppState>, path: &Path) {
 //            each line is a full blob for one (user_id, device_id), and the
 //            LAST line per slot wins — the same last-write-wins rule the live
 //            map has. A "device_keys_deleted" line removes the slot, so a
-//            deleted device is not resurrected by an earlier blob. A malformed
+//            deleted device is not resurrected by an earlier blob. Every
+//            surviving slot is also put back into state.devices (the device
+//            list is not journalled), so GET /devices lists it and DELETE
+//            /devices can remove it after a restart. A malformed
 //            line is skipped with a stderr warning; a missing file is the
 //            caller's concern (it checks exists()).
 //   input:  state; path — e2ee_device_keys.jsonl path
 //   output: none
-//   sideEffects: populates state.e2ee.device_keys
+//   sideEffects: populates state.e2ee.device_keys and state.devices
 // replay_device_keys:end
 fn replay_device_keys(state: &std::sync::Arc<AppState>, path: &Path) {
     let text = match fs::read_to_string(path) {
@@ -2375,15 +2378,30 @@ fn replay_device_keys(state: &std::sync::Arc<AppState>, path: &Path) {
             continue;
         };
         let slot = (user_id.to_string(), device_id.to_string());
+        let mut present = None;
         if let Ok(mut guard) = state.e2ee.device_keys.lock() {
             match (rec.get("op").and_then(|v| v.as_str()), rec.get("keys")) {
                 (Some("device_keys_deleted"), _) => {
                     guard.remove(&slot);
+                    present = Some(false);
                 }
                 (_, Some(keys)) => {
                     guard.insert(slot, keys.clone());
+                    present = Some(true);
                 }
                 _ => {}
+            }
+        }
+        // The device list itself is not journalled: without this a restart left
+        // every older device's keys in keys/query while GET /devices listed none
+        // of them, so nothing could ever delete them and senders kept sharing
+        // room keys with hundreds of dead devices. A device with keys on disk is
+        // a device of the account until DELETE /devices or logout removes it.
+        if let (Some(p), Ok(mut devices)) = (present, state.devices.lock()) {
+            if p {
+                devices.entry(user_id.to_string()).or_default().insert(device_id.to_string());
+            } else if let Some(set) = devices.get_mut(user_id) {
+                set.remove(device_id);
             }
         }
     }
@@ -2723,6 +2741,189 @@ pub(crate) fn read_room_journal_messages_before(
 }
 // read_room_journal_messages_before:end
 
+// count_room_journal_messages_before:start
+//   purpose: Count the MESSAGE events before `stop_at_event_id` in a room's
+//            on-disk journal, with exactly the same walk and filters as
+//            read_room_journal_messages_before (stop is exclusive, state events
+//            are skipped, unparsable lines are skipped). /sync's prev_batch is a
+//            position in the very list /messages paginates over, so the count
+//            has to match that reader event for event; building the client-event
+//            JSON for every dropped event just to take its length would be waste.
+//            Used when a RAM window has trimmed older PDUs from the in-memory
+//            RoomLog. Runs on disk only; must NOT be called while holding the
+//            rooms mutex.
+//   input:  dir — data dir; room_id; stop_at_event_id — stop when this event_id is
+//           encountered (exclusive); None counts all message events.
+//   output: number of message events before the stop id
+//   sideEffects: reads <dir>/rooms/<sanitized>.jsonl
+pub(crate) fn count_room_journal_messages_before(
+    dir: &Path,
+    room_id: &str,
+    stop_at_event_id: Option<&str>,
+) -> usize {
+    let path = dir.join("rooms").join(format!("{}.jsonl", sanitize_filename(room_id)));
+    let file = match File::open(&path) {
+        Ok(f) => f,
+        Err(_) => return 0,
+    };
+    let reader = BufReader::new(file);
+    let mut count = 0usize;
+    for line_result in reader.lines() {
+        let line = match line_result {
+            Ok(l) => l,
+            Err(_) => continue,
+        };
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let ev: serde_json::Value = match serde_json::from_str(line) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let eid = ev.get("event_id").and_then(|v| v.as_str()).unwrap_or("");
+        if let Some(stop) = stop_at_event_id {
+            if eid == stop {
+                break;
+            }
+        }
+        // Skip state events (have state_key), same as the reader above.
+        if ev.get("state_key").is_some() {
+            continue;
+        }
+        count += 1;
+    }
+    count
+}
+// count_room_journal_messages_before:end
+
+// read_room_journal_delta:start
+//   purpose: Read a room's on-disk journal and pdumeta sidecar and return a
+//            RoomLogDelta with ALL signed PDUs (not just the RAM-window-resident
+//            subset). Used by the history/catchup queryables when a RAM window is
+//            active so that peers requesting history beyond the window receive the
+//            complete signed event set from disk. The CRDT set is logically complete
+//            on disk; the RAM window is a reversible in-memory trim only.
+//   input:  dir — data dir; room_id
+//   output: RoomLogDelta with all signed PDUs from the journal and the GC watermark
+//   sideEffects: reads <dir>/rooms/<sanitized>.jsonl and .pdumeta.jsonl; runs on
+//                disk only, must NOT be called while holding the rooms mutex
+pub(crate) fn read_room_journal_delta(
+    dir: &Path,
+    room_id: &str,
+) -> crate::substrate::matrix_events::RoomLogDelta {
+    use crate::substrate::matrix_events::{Pdu, RoomLogDelta};
+    let journal_path = dir.join("rooms").join(format!("{}.jsonl", sanitize_filename(room_id)));
+    let file = match File::open(&journal_path) {
+        Ok(f) => f,
+        Err(_) => return RoomLogDelta::default(),
+    };
+    let reader = BufReader::new(file);
+    let mut pdu_meta = load_pdu_meta(&journal_path);
+    let collected_depth = read_room_gc(dir, room_id);
+    let mut pdus = Vec::new();
+    for line_result in reader.lines() {
+        let line = match line_result {
+            Ok(l) => l,
+            Err(_) => continue,
+        };
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let ev: serde_json::Value = match serde_json::from_str(line) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let event_id = match ev.get("event_id").and_then(|v| v.as_str()) {
+            Some(id) => id.to_string(),
+            None => continue,
+        };
+        let room_id_ev = match ev.get("room_id").and_then(|v| v.as_str()) {
+            Some(id) => id.to_string(),
+            None => continue,
+        };
+        let event_type = ev
+            .get("type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let has_state_key = ev.get("state_key").is_some();
+        if has_state_key {
+            continue;
+        }
+        let sender = ev
+            .get("sender")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let ts = ev
+            .get("origin_server_ts")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        let pdu = match pdu_meta.remove(&event_id) {
+            Some(meta) => {
+                if meta.sig.is_empty() || meta.signer_node.is_empty() {
+                    continue;
+                }
+                Pdu {
+                    event_id: event_id.clone(),
+                    room_id: room_id_ev.clone(),
+                    sender: sender.clone(),
+                    kind: event_type.clone(),
+                    content: meta.content,
+                    prev_events: meta.prev_events,
+                    depth: meta.depth,
+                    ts,
+                    sig: meta.sig,
+                    signer_node: meta.signer_node,
+                }
+            }
+            None => continue,
+        };
+        pdus.push(pdu);
+    }
+    drop(pdu_meta);
+    RoomLogDelta { pdus, collected_depth }
+}
+// read_room_journal_delta:end
+
+// bounded_room_buffer:start
+//   purpose: Per-room bounded buffer used while replaying a room journal with a
+//            RAM window: it keeps only the newest `cap` PDUs per room and evicts
+//            the oldest on push, so the replay peak holds the window instead of
+//            the whole room. What is kept is exactly what the previous
+//            buffer-all-then-skip path kept, in the same journal order.
+//   input:  cap — window size (0 = keep everything, the unwindowed semantics)
+//   output: into_rooms() -> room_id -> PDUs in journal order
+//   sideEffects: none outside itself
+struct BoundedRoomBuffer {
+    cap: usize,
+    rooms: HashMap<String, std::collections::VecDeque<Pdu>>,
+}
+
+impl BoundedRoomBuffer {
+    fn new(cap: usize) -> Self {
+        Self {
+            cap,
+            rooms: HashMap::new(),
+        }
+    }
+
+    fn push(&mut self, room_id: String, pdu: Pdu) {
+        let queue = self.rooms.entry(room_id).or_default();
+        if self.cap > 0 && queue.len() >= self.cap {
+            queue.pop_front();
+        }
+        queue.push_back(pdu);
+    }
+
+    fn into_rooms(self) -> HashMap<String, std::collections::VecDeque<Pdu>> {
+        self.rooms
+    }
+}
+// bounded_room_buffer:end
+
 // replay_room_journal:start
 //   purpose: Read one room journal file and merge its events into AppState.
 //            Events are client-event JSON objects as written by persist_room_event.
@@ -2748,7 +2949,7 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
     // internal-task: load this room's signed-PDU metadata sidecar (event_id → sig/signer_node/
     // prev_events/depth), if present, so message Pdus below can be reconstructed as
     // VERIFIABLE instead of the unsigned synthetic fallback.
-    let pdu_meta = load_pdu_meta(path);
+    let mut pdu_meta = load_pdu_meta(path);
     // Which room this journal belongs to — needed after the loop to re-apply the GC
     // watermark. A journal file holds exactly one room, so the last line's room_id is
     // the file's room_id.
@@ -2771,8 +2972,8 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
         }
     };
     let ram_window = state.roomlog_ram_window;
-    let mut buffered: Option<HashMap<String, Vec<Pdu>>> =
-        if ram_window > 0 { Some(HashMap::new()) } else { None };
+    let mut buffered: Option<BoundedRoomBuffer> =
+        if ram_window > 0 { Some(BoundedRoomBuffer::new(ram_window)) } else { None };
 
     for (line_no, line_result) in reader.lines().enumerate() {
         let line = match line_result {
@@ -2879,55 +3080,64 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
                 .get("origin_server_ts")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(0);
-            let content = ev.get("content").cloned().unwrap_or(Value::Null);
-            let content_bytes = serde_json::to_vec(&content).unwrap_or_default();
-
-            // internal-task: if this event_id has a pdumeta.jsonl record, reconstruct the REAL
-            // sig/signer_node/prev_events/depth — this is what makes the replayed Pdu
-            // pass verify_sig / apply_delta_verified for a fresh peer catching up after
-            // this node restarts.  Otherwise (pre-internal-task journal, or an event that was
-            // never signed) fall back to the unsigned synthetic Pdu: prev_events=[],
-            // depth=0.  The RoomLog CRDT still accepts and orders these events correctly
-            // (events with no prev_events sit at depth 0 by ordered()); since we replay
-            // in journal order and event_id is content-addressed, convergence on THIS
-            // node is preserved either way — only cross-node verification differs.
-            //
-            // internal-task RETURN: the signed branch uses meta.content (the RAW bytes captured at
-            // signing time), NOT content_bytes (re-serialized from the client-event JSON).
-            // serde_json::Value's Map has no preserve_order here, so re-serializing silently
-            // reorders keys alphabetically — a byte-for-byte mismatch against what
-            // canonical_bytes hashed at signing time, which made verify_sig fail-closed on
-            // every real (non-alphabetical) message body after a restart. content_bytes is
-            // only used in the unsigned fallback below, where there is no signature to match.
-            let pdu = match pdu_meta.get(&event_id) {
+            // Compute the re-serialized content bytes lazily: they are only needed in the
+            // unsigned fallback branch (events without pdumeta). Computing them up front
+            // allocated a Vec for every signed event even though it was never used.
+            let content_ref = ev.get("content").unwrap_or(&Value::Null);
+ 
+                // internal-task: if this event_id has a pdumeta.jsonl record, reconstruct the REAL
+                // sig/signer_node/prev_events/depth — this is what makes the replayed Pdu
+                // pass verify_sig / apply_delta_verified for a fresh peer catching up after
+                // this node restarts.  Otherwise (pre-internal-task journal, or an event that was
+                // never signed) fall back to the unsigned synthetic Pdu: prev_events=[],
+                // depth=0.  The RoomLog CRDT still accepts and orders these events correctly
+                // (events with no prev_events sit at depth 0 by ordered()); since we replay
+                // in journal order and event_id is content-addressed, convergence on THIS
+                // node is preserved either way — only cross-node verification differs.
+                //
+                // internal-task RETURN: the signed branch uses meta.content (the RAW bytes captured at
+                // signing time), NOT content_bytes (re-serialized from the client-event JSON).
+                // serde_json::Value's Map has no preserve_order here, so re-serializing silently
+                // reorders keys alphabetically — a byte-for-byte mismatch against what
+                // canonical_bytes hashed at signing time, which made verify_sig fail-closed on
+                // every real (non-alphabetical) message body after a restart. content_bytes is
+                // only used in the unsigned fallback below, where there is no signature to match.
+                let pdu = match pdu_meta.remove(&event_id) {
                 Some(meta) => Pdu {
                     event_id: event_id.clone(),
                     room_id: room_id.clone(),
                     sender: sender.clone(),
                     kind: event_type.clone(),
-                    content: meta.content.clone(),
-                    prev_events: meta.prev_events.clone(),
+                    // Move (not clone) the large transient buffers out of the removed
+                    // pdumeta entry: meta is owned here, so its Vecs can be moved into
+                    // the Pdu without a second allocation, letting the allocator reuse
+                    // the freed extents instead of retaining both copies.
+                    content: meta.content,
+                    prev_events: meta.prev_events,
                     depth: meta.depth,
                     ts,
-                    sig: meta.sig.clone(),
-                    signer_node: meta.signer_node.clone(),
+                    sig: meta.sig,
+                    signer_node: meta.signer_node,
                 },
-                None => Pdu {
-                    event_id: event_id.clone(),
-                    room_id: room_id.clone(),
-                    sender: sender.clone(),
-                    kind: event_type.clone(),
-                    content: content_bytes,
-                    prev_events: vec![],
-                    depth: 0,
-                    ts,
-                    sig: Vec::new(),
-                    signer_node: String::new(),
-                },
+                None => {
+                    let content_bytes = serde_json::to_vec(content_ref).unwrap_or_default();
+                    Pdu {
+                        event_id: event_id.clone(),
+                        room_id: room_id.clone(),
+                        sender: sender.clone(),
+                        kind: event_type.clone(),
+                        content: content_bytes,
+                        prev_events: vec![],
+                        depth: 0,
+                        ts,
+                        sig: Vec::new(),
+                        signer_node: String::new(),
+                    }
+                }
             };
 
             if let Some(ref mut buf) = buffered {
-                buf.entry(room_id.clone()).or_default().push(pdu);
+                buf.push(room_id.clone(), pdu);
             } else {
                 let mut rooms = state.lock_rooms();
                 let log = rooms.entry(room_id.clone()).or_default();
@@ -2944,14 +3154,19 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
         journal_room = Some(room_id);
     }
 
+    // Drop the per-room transient buffers as soon as replay of this room's journal is done:
+    // pdu_meta is a HashMap one entry per signed event, seen_ids one entry per event;
+    // neither must outlive the loop, so the allocator can reuse their extents.
+    drop(pdu_meta);
+    drop(seen_ids);
+
     // RAM window: только новейшие N PDU комнаты остаются в RAM; старые
     // события остаются в on-disk журнале (без вотермарки, без удаления —
     // обратимая подрезка, не GC). CRDT-множество логически полно на диске.
     if let Some(buf) = buffered {
         let mut rooms = state.lock_rooms();
-        for (room_id, pdus) in buf {
-            let start = pdus.len().saturating_sub(ram_window);
-            for pdu in pdus.into_iter().skip(start) {
+        for (room_id, pdus) in buf.into_rooms() {
+            for pdu in pdus {
                 let log = rooms.entry(room_id.clone()).or_default();
                 log.set_ram_window(state.roomlog_ram_window);
                 log.add(pdu);
@@ -3250,6 +3465,117 @@ mod window_pagination_tests {
         let got = read_room_journal_messages_before(dir, room, Some("$e3"));
         let ids: Vec<&str> = got.iter().map(|v| v["event_id"].as_str().unwrap()).collect();
         assert_eq!(ids, vec!["$e0","$e1","$e2"], "must stop before stop_at and skip state events");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // test:bounded_replay_buffer:start
+    //   purpose: The bounded per-room replay buffer must keep exactly what the old
+    //            buffer-all-then-skip path kept: the newest N PDUs of the room in
+    //            journal order. Checked at N=0 and N=64 on the same PDU sequence,
+    //            both as the kept sequence and as the final RoomLog state
+    //            (ordered event ids and length).
+    //   input:  150 synthetic PDUs of one room with non-monotonic depth/ts
+    //   output: equal kept sequences and equal final RoomLog state for N=0 and N=64
+    //   sideEffects: none
+    // test:bounded_replay_buffer:end
+    #[test]
+    fn bounded_replay_buffer_matches_old_path_final_state() {
+        use crate::substrate::matrix_events::RoomLog;
+        let room = "!rb:s";
+        let pdus: Vec<Pdu> = (0..150u64)
+            .map(|i| {
+                let mut p = Pdu::new(
+                    room.to_string(),
+                    "@u:s".to_string(),
+                    "m.room.message".to_string(),
+                    format!("m{i}").into_bytes(),
+                    vec![],
+                    (i * 7) % 13,
+                    i,
+                );
+                p.event_id = format!("$e{i}");
+                p
+            })
+            .collect();
+        for n in [0usize, 64] {
+            // Old path: collect the whole room, then keep the last n.
+            let start = pdus.len().saturating_sub(n);
+            let old_seq: Vec<String> = pdus
+                .iter()
+                .skip(if n == 0 { 0 } else { start })
+                .map(|p| p.event_id.clone())
+                .collect();
+            // New path: evict the oldest on push while reading.
+            let mut buf = BoundedRoomBuffer::new(n);
+            for p in &pdus {
+                buf.push(room.to_string(), p.clone());
+            }
+            let new_seq: Vec<String> = buf
+                .into_rooms()
+                .remove(room)
+                .expect("room present in the bounded buffer")
+                .into_iter()
+                .map(|p| p.event_id)
+                .collect();
+            assert_eq!(old_seq, new_seq, "kept sequence differs at N={n}");
+
+            let by_id = |id: &str| pdus.iter().find(|p| p.event_id == id).unwrap().clone();
+            let mut old_log = RoomLog::new();
+            old_log.set_ram_window(n);
+            for id in &old_seq {
+                old_log.add(by_id(id));
+            }
+            let mut new_log = RoomLog::new();
+            new_log.set_ram_window(n);
+            for id in &new_seq {
+                new_log.add(by_id(id));
+            }
+            let ids = |l: &RoomLog| -> Vec<String> {
+                l.ordered().iter().map(|p| p.event_id.clone()).collect()
+            };
+            assert_eq!(ids(&old_log), ids(&new_log), "final RoomLog state differs at N={n}");
+            assert_eq!(old_log.len(), new_log.len(), "final RoomLog length differs at N={n}");
+        }
+    }
+
+    // test:bounded_replay_window_journal:start
+    //   purpose: End-to-end on a small journal: a windowed replay keeps the last N
+    //            journal-order PDUs per room (same final log as the old path:
+    //            replay everything, then trim to the window), and N=0 keeps all.
+    //   input:  one room journal with 150 message events
+    //   output: N=64 log == last 64 of the N=0 log (same ids, same order); len 64 vs 150
+    //   sideEffects: writes and replays a temp journal; cleaned up after test
+    // test:bounded_replay_window_journal:end
+    #[test]
+    fn journal_replay_window_matches_trimmed_full_replay() {
+        let dir = tmpdir("wbounded");
+        let dir = dir.as_path();
+        let room = "!r:s";
+        let events: Vec<serde_json::Value> = (0..150u64).map(msg).collect();
+        write_room_journal(dir, room, &events);
+        let path = dir.join("rooms").join(format!("{}.jsonl", sanitize_filename(room)));
+
+        let st64 = mk_state(dir, 64);
+        replay_room_journal(&st64, &path);
+        let got64: Vec<String> = {
+            let rooms = st64.lock_rooms();
+            let log = rooms.get(room).expect("room log after bounded replay");
+            assert_eq!(log.len(), 64, "window must bound the replayed RoomLog");
+            log.ordered().iter().map(|p| p.event_id.clone()).collect()
+        };
+
+        let st0 = mk_state(dir, 0);
+        replay_room_journal(&st0, &path);
+        let full: Vec<String> = {
+            let rooms = st0.lock_rooms();
+            let log = rooms.get(room).expect("room log after full replay");
+            assert_eq!(log.len(), 150, "N=0 keeps the whole room");
+            log.ordered().iter().map(|p| p.event_id.clone()).collect()
+        };
+        // The old path kept the last N journal-order PDUs; this journal is in
+        // (depth, ts) order, so that equals trimming the full log to the window.
+        let want: Vec<String> = full[full.len() - 64..].to_vec();
+        assert_eq!(got64, want, "bounded replay must match the old last-N path");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

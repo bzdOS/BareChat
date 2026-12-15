@@ -346,6 +346,27 @@ impl DirtyTracker {
     }
 }
 
+// merge_dirty_hints:start
+//   purpose: Merge externally announced rooms into the fingerprint-dirty set. A hint
+//            names a room the relay just stored a deposit for; it is dirty even when no
+//            local fingerprint moved. The result is sorted and deduplicated, the shape
+//            the planner's Targeted scope expects.
+//   input:  dirty — rooms whose fingerprint moved; hints — announced room ids
+//   output: one sorted list, each room once
+//   sideEffects: none
+// merge_dirty_hints:end
+pub fn merge_dirty_hints(dirty: Vec<String>, hints: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut out = dirty;
+    for room in hints {
+        if !out.contains(&room) {
+            out.push(room);
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
 /// Ceiling for the backoff, as a multiple of the configured base interval.
 pub const MAX_MULTIPLE: u64 = 8;
 
@@ -1172,6 +1193,36 @@ mod tests {
         assert_eq!(t.tracked(), 2);
         t.forget("!b:localhost");
         assert_eq!(t.tracked(), 1);
+    }
+
+    // merge_dirty_hints_dedups_and_sorts:start
+    //   purpose: An announced room joins the fingerprint-dirty set exactly once, and the
+    //            merged list stays sorted whatever order the two sources produced.
+    //   input:  none
+    //   output: ()
+    //   sideEffects: none
+    // merge_dirty_hints_dedups_and_sorts:end
+    #[test]
+    fn merge_dirty_hints_dedups_and_sorts() {
+        let merged = merge_dirty_hints(
+            vec!["!b:localhost".to_string(), "!d:localhost".to_string()],
+            vec!["!c:localhost".to_string(), "!b:localhost".to_string(), "!c:localhost".to_string()],
+        );
+        assert_eq!(
+            merged,
+            vec![
+                "!b:localhost".to_string(),
+                "!c:localhost".to_string(),
+                "!d:localhost".to_string()
+            ],
+            "announced rooms join once, sorted with the fingerprint-dirty ones"
+        );
+        assert_eq!(
+            merge_dirty_hints(Vec::new(), vec!["!a:localhost".to_string()]),
+            vec!["!a:localhost".to_string()],
+            "a hint alone is dirty even with no fingerprint movement"
+        );
+        assert!(merge_dirty_hints(Vec::new(), Vec::<String>::new()).is_empty());
     }
 
     // startup_waits_for_configured_peer_past_peer_wait:start

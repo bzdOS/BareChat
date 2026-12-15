@@ -1,5 +1,5 @@
-use crate::cluster_env;
 use crate::carriers;
+use crate::cluster_env;
 
 // open_cluster_session:start
 //   purpose: Open a sibling Zenoh session using the same MATRIX_HS_ZENOH_CONNECT /
@@ -11,7 +11,7 @@ use crate::carriers;
 //   sideEffects: opens a Zenoh session (caller is responsible for keeping it alive)
 // open_cluster_session:end
 #[cfg(feature = "cluster")]
-pub(crate) async fn open_cluster_session() -> Result<zenoh::Session, String> {
+pub async fn open_cluster_session() -> Result<zenoh::Session, String> {
     let to_json5 = |s: &str| -> String {
         let quoted: Vec<String> = s.split(',').map(|e| format!("\"{}\"", e.trim())).collect();
         format!("[{}]", quoted.join(","))
@@ -54,5 +54,40 @@ pub(crate) async fn open_cluster_session() -> Result<zenoh::Session, String> {
         cfg.insert_json5(k, &v)
             .map_err(|e| format!("zenoh scouting config {k}: {e}"))?;
     }
+    zenoh::open(cfg).await.map_err(|e| e.to_string())
+}
+
+// open_carrier_session:start
+//   purpose: Open a Zenoh session on exactly the endpoints a carrier map names — the
+//            ends an invitee derives from the inviter's carrier table with its own
+//            node_id — so a receiver that was handed a table can reach it without
+//            restarting on new CONNECT/LISTEN env. Scouting stays off: the map is the
+//            whole link list, and a discovered stranger would make a carrier test pass
+//            over a link it did not test.
+//   input:  map — already mapped by carriers::map_carriers (loopback/multicast guarded)
+//   output: Result<zenoh::Session, String>
+//   sideEffects: opens a Zenoh session; the caller owns its lifetime
+// open_carrier_session:end
+#[cfg(feature = "cluster")]
+pub async fn open_carrier_session(map: &carriers::CarrierMap) -> Result<zenoh::Session, String> {
+    let mut cfg = zenoh::Config::default();
+    if !map.connect.is_empty() {
+        cfg.insert_json5(
+            "connect/endpoints",
+            &cluster_env::to_json5_endpoints(&map.connect.join(",")),
+        )
+        .map_err(|e| format!("carrier connect config: {e}"))?;
+    }
+    let listen_json5 = if map.listen.is_empty() {
+        "[]".to_string()
+    } else {
+        cluster_env::to_json5_endpoints(&map.listen.join(","))
+    };
+    cfg.insert_json5("listen/endpoints", &listen_json5)
+        .map_err(|e| format!("carrier listen config: {e}"))?;
+    cfg.insert_json5("scouting/multicast/enabled", "false")
+        .map_err(|e| format!("carrier scouting config: {e}"))?;
+    cfg.insert_json5("scouting/gossip/enabled", "false")
+        .map_err(|e| format!("carrier scouting config: {e}"))?;
     zenoh::open(cfg).await.map_err(|e| e.to_string())
 }

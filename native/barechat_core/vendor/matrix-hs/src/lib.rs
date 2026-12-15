@@ -19,6 +19,8 @@
 // END_AI_HEADER
 
 pub mod auth;
+pub mod carriers;
+pub mod cluster_env;
 #[cfg(feature = "cluster")]
 pub mod catchup;
 pub mod catchup_policy;
@@ -28,6 +30,8 @@ pub mod node_invite;
 pub mod error;
 pub mod embed;
 pub mod hubd_bridge;
+#[cfg(feature = "http-client")]
+pub mod apns_gateway;
 pub mod hub_host;
 pub mod persist;
 pub mod requery_backoff;
@@ -40,6 +44,9 @@ pub mod substrate;
 pub mod startup_gate;
 pub mod state;
 pub mod sweep_alloc;
+#[cfg(feature = "cluster")]
+pub mod zenoh_session;
+pub mod zenoh_prefix;
 
 // matrix_hs_bin:start
 //   purpose: One test-only helper that resolves the matrix-hs binary path for
@@ -48,6 +55,7 @@ pub mod sweep_alloc;
 //            harness executable location (target/debug/deps/<name> -> target/debug/matrix-hs).
 //            Freshness guard: if binary mtime < newest src/**/*.rs mtime, panic to
 //            prevent tests running against a stale binary on shared CARGO_TARGET_DIR.
+//            The test binary (current_exe) is guarded the same way.
 //   input:  none
 //   output: PathBuf to an existing, fresh matrix-hs binary
 //   sideEffects: panics if the resolved path does not exist or is stale
@@ -90,6 +98,24 @@ pub(crate) fn matrix_hs_bin() -> std::path::PathBuf {
     }
     // END_MATRIX_HS_BIN_FRESHNESS
 
+    // START_MATRIX_HS_BIN_TEST_FRESHNESS
+    // Test-binary freshness: the running test executable (current_exe) must also
+    // be newer than the newest src mtime; a foreign test binary (e.g. deps/mrgd-<hash>
+    // built elsewhere on a shared CARGO_TARGET_DIR) is stale and must be refused.
+    fn check_test_freshness(exe: &std::path::Path) {
+        let exe_mtime = std::fs::metadata(exe)
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        let src_mtime = newest_src_mtime();
+        if exe_mtime < src_mtime {
+            panic!(
+                "stale/missing test binary: {}; rebuild: cargo test --no-run (same CARGO_TARGET_DIR)",
+                exe.display()
+            );
+        }
+    }
+    // END_MATRIX_HS_BIN_TEST_FRESHNESS
+
     if let Ok(v) = std::env::var("MATRIX_HS_BIN") {
         let p = std::path::PathBuf::from(v);
         assert!(p.exists(), "MATRIX_HS_BIN points to missing binary: {}", p.display());
@@ -99,6 +125,7 @@ pub(crate) fn matrix_hs_bin() -> std::path::PathBuf {
         return p;
     }
     let exe = std::env::current_exe().expect("current_exe");
+    check_test_freshness(&exe);
     let deps = exe.parent().expect("test exe parent (deps)");
     let debug = deps.parent().expect("deps parent (debug)");
     let bin = debug.join("matrix-hs");
@@ -382,6 +409,9 @@ mod private_rooms_test;
 mod hubd_readonly_test;
 #[cfg(all(test, feature = "cluster"))]
 mod hub_replic_test;
+#[cfg(all(test, feature = "cluster"))]
+mod hub_sync_loopback_test;
+mod hub_state_test;
 #[cfg(test)]
 mod hub_project_rooms_test;
 #[cfg(test)]
@@ -430,6 +460,8 @@ mod persist_test;
 mod gc_orphan_test;
 #[cfg(test)]
 mod timeline_limited_signal_test;
+#[cfg(all(test, feature = "http-client"))]
+mod apns_gateway_test;
 #[cfg(test)]
 mod push_test;
 #[cfg(test)]
@@ -565,6 +597,11 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/_matrix/client/versions",
             get(routes::versions::get_versions),
         )
+        // ── Hub state (read-only, Bearer) ─────────────────────────────────────
+        //   The semantic state of the hub: tasks, journal, queue, decisions.
+        //   The model lives in the hub-rooms crate; the handler only reads the
+        //   hub mirror and renders it.
+        .route("/_mrgd/hub_state", get(routes::hub_state::get_hub_state))
         // ── CS-API mounted under BOTH prefixes ────────────────────────────────
         //   v3 = current spec name (Element, modern clients).
         //   r0 = legacy spec name, still emitted by matrix-nio / matrix-commander

@@ -22,11 +22,14 @@
 // zenoh's own parser are stripped here). Unset or blank = no carriers, the
 // previous CONNECT/LISTEN behaviour is unchanged.
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CarrierEntry {
     pub kind: String,
     pub addr: String,
     pub node_id: String,
+    /// Wire name of the announcement public key (contract d'): carried verbatim, not
+    /// consulted by the mapper.
+    #[serde(rename = "pub")]
     pub pubkey: String,
 }
 
@@ -316,6 +319,24 @@ mod tests {
             vec!["scout/239.255.42.98:7447#scout_psk_base64=PSK;iface=127.0.0.1;bind=127.0.0.1:7447"]
         );
         assert_eq!(c.connect, vec!["tcp/127.0.0.1:7450"]);
+    }
+
+    // carriers_round_trip_as_invite_field:start
+    //   purpose: A carrier table survives serde unchanged (wire name "pub" for pubkey), so
+    //            it can ride an invite and be mapped by the receiver exactly as the sender
+    //            configured it.
+    // carriers_round_trip_as_invite_field:end
+    #[test]
+    fn carriers_round_trip_as_invite_field() {
+        let raw = r#"[
+          {"kind":"wifi-scout","addr":"239.255.42.98:7447","node_id":"node-a","pub":"AAA"},
+          {"kind":"stub","addr":"127.0.0.1:7450","node_id":"node-b","pub":"BBB"}
+        ]"#;
+        let entries = parse_carriers(raw).unwrap();
+        let encoded = serde_json::to_string(&entries).unwrap();
+        let decoded: Vec<CarrierEntry> = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, entries);
+        assert!(encoded.contains("\"pub\":\"AAA\""), "{encoded}");
     }
 
     // merge_keeps_the_old_vars_untouched_without_carriers:start

@@ -11,8 +11,21 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+
+/// Serializes process start-up in this module. The three tests run as parallel
+/// threads of one process; free_port() alone lets two of them pick the same
+/// ephemeral port before either server has bound it, so one test would talk to
+/// the other test's server. The lock is held for the whole test, which also
+/// keeps at most one matrix-hs alive at a time.
+static SERVER_LOCK: Mutex<()> = Mutex::new(());
+
+fn lock_server() -> MutexGuard<'static, ()> {
+    SERVER_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
@@ -97,15 +110,85 @@ fn register_user_token(port: u16, username: &str, token_value: &str) -> String {
     })
 }
 
-fn wait_up(child: &mut Child, port: u16) {
-    let t0 = Instant::now();
-    loop {
-        if get(port, "/_matrix/client/versions", None).is_some_and(|l| l.contains(" 200")) {
-            return;
+fn child_stderr(child: &mut Child) -> String {
+    match child.stderr.take() {
+        Some(mut se) => {
+            let mut err = String::new();
+            let _ = se.read_to_string(&mut err);
+            err
         }
-        assert!(child.try_wait().unwrap().is_none(), "process exited before serving");
-        assert!(t0.elapsed() < Duration::from_secs(30), "server did not start");
-        std::thread::sleep(Duration::from_millis(100));
+        None => String::new(),
+    }
+}
+
+// test_server:start
+//   purpose: One live matrix-hs for a process test, owning its temp data dir,
+//            its registration token file and the module-wide start-up lock;
+//            killed and reaped (and its files removed) on drop, panic included.
+//   input:  tag — temp dir suffix; token — one-time registration token written in-test.
+//   output: TestServer whose `.port` serves /_matrix/client/versions.
+//   sideEffects: spawns matrix-hs on loopback; serialized by SERVER_LOCK.
+// test_server:end
+struct TestServer {
+    port: u16,
+    child: Option<Child>,
+    dir: PathBuf,
+    tokfile: PathBuf,
+    _guard: MutexGuard<'static, ()>,
+}
+
+impl TestServer {
+    fn spawn(tag: &str, token: &str) -> TestServer {
+        let guard = lock_server();
+        let port = free_port();
+        let dir = std::env::temp_dir().join(format!("mrgd-sync-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tokfile = dir.join("registration.token");
+        std::fs::write(&tokfile, token).unwrap();
+        let mut c = Command::new(crate::matrix_hs_bin());
+        c.env_remove("MATRIX_HS_KEYS_PSK")
+            .env_remove("MATRIX_HS_ZENOH_CONNECT")
+            .env_remove("MATRIX_HS_ZENOH_LISTEN")
+            .env_remove("MATRIX_HS_ZENOH_SCOUTING")
+            .env_remove("MATRIX_HS_ZENOH_MODE")
+            .env("MATRIX_HS_LISTEN", format!("127.0.0.1:{port}"))
+            .env("MATRIX_HS_DATA_DIR", &dir)
+            .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", &tokfile)
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        let child = c.spawn().unwrap();
+        let mut server = TestServer { port, child: Some(child), dir, tokfile, _guard: guard };
+        server.wait_up();
+        server
+    }
+
+    fn wait_up(&mut self) {
+        let port = self.port;
+        let child = self.child.as_mut().unwrap();
+        let t0 = Instant::now();
+        loop {
+            if get(port, "/_matrix/client/versions", None).is_some_and(|l| l.contains(" 200")) {
+                return;
+            }
+            match child.try_wait() {
+                Ok(Some(_)) => panic!("process exited before serving; child stderr:\n{}", child_stderr(child)),
+                Ok(None) => {}
+                Err(e) => panic!("wait_up: try_wait failed: {e}"),
+            }
+            assert!(t0.elapsed() < Duration::from_secs(30), "server did not start");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+impl Drop for TestServer {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        let _ = std::fs::remove_file(&self.tokfile);
+        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
@@ -151,27 +234,17 @@ fn next_batch(resp_raw: &str) -> Option<String> {
         .map(String::from)
 }
 
+// sync_initial_respects_filter_limit:start
+//   purpose: initial /sync with room.timeline.limit=1 returns exactly one timeline event per joined room.
+//   input:  none (loopback matrix-hs on a free port; one-time registration token written in-test)
+//   output: timeline_event_count(sync response) == 1
+//   sideEffects: spawns matrix-hs on loopback; the child is killed and reaped before the temp dir is removed
+// sync_initial_respects_filter_limit:end
 /// TEST 1: initial sync with filter limit=1 returns exactly 1 message per room.
 #[test]
 fn sync_initial_respects_filter_limit() {
-    let port = free_port();
-    let dir = std::env::temp_dir().join(format!("mrgd-sync-filter-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let tokfile = dir.join("registration.token");
-    std::fs::write(&tokfile, "sync-filter-test-token").unwrap();
-    let mut c = Command::new(crate::matrix_hs_bin());
-    c.env_remove("MATRIX_HS_KEYS_PSK")
-        .env_remove("MATRIX_HS_ZENOH_CONNECT")
-        .env_remove("MATRIX_HS_ZENOH_LISTEN")
-        .env_remove("MATRIX_HS_ZENOH_SCOUTING")
-        .env_remove("MATRIX_HS_ZENOH_MODE")
-        .env("MATRIX_HS_LISTEN", format!("127.0.0.1:{port}"))
-        .env("MATRIX_HS_DATA_DIR", &dir)
-        .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", &tokfile)
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    let mut child = c.spawn().unwrap();
-    wait_up(&mut child, port);
+    let server = TestServer::spawn("filter", "sync-filter-test-token");
+    let port = server.port;
 
     // One-time-token registration.
     let token = register_user_token(port, "syncu", "sync-filter-test-token");
@@ -205,11 +278,6 @@ fn sync_initial_respects_filter_limit() {
     ).unwrap();
     let count_with_limit = timeline_event_count(&sync_filtered);
     assert_eq!(count_with_limit, 1, "with limit=1 expected 1 timeline event, got {count_with_limit}");
-
-    // Clean up.
-    drop(child);
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_file(&tokfile);
 }
 
 /// URL-encode a string (minimal subset for JSON filter params).
@@ -229,27 +297,17 @@ fn urlencoding_encode(s: &str) -> String {
     out
 }
 
+// sync_initial_no_filter_returns_full:start
+//   purpose: initial /sync without a filter returns the full snapshot of all message events.
+//   input:  none (loopback matrix-hs on a free port; one-time registration token written in-test)
+//   output: timeline_event_count(sync response) == 3 (all sent messages)
+//   sideEffects: spawns matrix-hs on loopback; the child is killed and reaped before the temp dir is removed
+// sync_initial_no_filter_returns_full:end
 /// TEST 2: initial sync WITHOUT filter returns all messages (full snapshot).
 #[test]
 fn sync_initial_no_filter_returns_full() {
-    let port = free_port();
-    let dir = std::env::temp_dir().join(format!("mrgd-sync-full-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let tokfile = dir.join("registration.token");
-    std::fs::write(&tokfile, "sync-full-test-token").unwrap();
-    let mut c = Command::new(crate::matrix_hs_bin());
-    c.env_remove("MATRIX_HS_KEYS_PSK")
-        .env_remove("MATRIX_HS_ZENOH_CONNECT")
-        .env_remove("MATRIX_HS_ZENOH_LISTEN")
-        .env_remove("MATRIX_HS_ZENOH_SCOUTING")
-        .env_remove("MATRIX_HS_ZENOH_MODE")
-        .env("MATRIX_HS_LISTEN", format!("127.0.0.1:{port}"))
-        .env("MATRIX_HS_DATA_DIR", &dir)
-        .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", &tokfile)
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    let mut child = c.spawn().unwrap();
-    wait_up(&mut child, port);
+    let server = TestServer::spawn("full", "sync-full-test-token");
+    let port = server.port;
 
     // One-time-token registration.
     let token = register_user_token(port, "fullu", "sync-full-test-token");
@@ -274,34 +332,19 @@ fn sync_initial_no_filter_returns_full() {
     ).unwrap();
     let count_without = timeline_event_count(&sync_no_filter);
     assert_eq!(count_without, 3, "without filter expected 3 timeline events, got {count_without}");
-
-    // Cleanup.
-    drop(child);
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_file(&tokfile);
 }
 
+// sync_incremental_no_duplicates:start
+//   purpose: incremental /sync with since returns only the new events, never duplicating ones already seen.
+//   input:  none (loopback matrix-hs on a free port; one-time registration token written in-test)
+//   output: timeline_event_count(incremental sync response) == 2 (the two messages sent after the since token)
+//   sideEffects: spawns matrix-hs on loopback; the child is killed and reaped before the temp dir is removed
+// sync_incremental_no_duplicates:end
 /// TEST 3: incremental sync (with since) does not duplicate events already seen.
 #[test]
 fn sync_incremental_no_duplicates() {
-    let port = free_port();
-    let dir = std::env::temp_dir().join(format!("mrgd-sync-incr-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let tokfile = dir.join("registration.token");
-    std::fs::write(&tokfile, "sync-incr-test-token").unwrap();
-    let mut c = Command::new(crate::matrix_hs_bin());
-    c.env_remove("MATRIX_HS_KEYS_PSK")
-        .env_remove("MATRIX_HS_ZENOH_CONNECT")
-        .env_remove("MATRIX_HS_ZENOH_LISTEN")
-        .env_remove("MATRIX_HS_ZENOH_SCOUTING")
-        .env_remove("MATRIX_HS_ZENOH_MODE")
-        .env("MATRIX_HS_LISTEN", format!("127.0.0.1:{port}"))
-        .env("MATRIX_HS_DATA_DIR", &dir)
-        .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", &tokfile)
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    let mut child = c.spawn().unwrap();
-    wait_up(&mut child, port);
+    let server = TestServer::spawn("incr", "sync-incr-test-token");
+    let port = server.port;
 
     // One-time-token registration.
     let token = register_user_token(port, "incru", "sync-incr-test-token");
@@ -334,9 +377,4 @@ fn sync_incremental_no_duplicates() {
     let count_incremental = timeline_event_count(&s1);
     // Incremental should only have the 2 NEW events, not the initial ones.
     assert_eq!(count_incremental, 2, "incremental expected 2 new timeline events, got {count_incremental}");
-
-    // Cleanup.
-    drop(child);
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_file(&tokfile);
 }

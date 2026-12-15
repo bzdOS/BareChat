@@ -12,6 +12,10 @@ scripting = ["dep:mlua"]
 # MCP plugin process host (ADR 2.2). When off, MCP code does not compile and
 # manifests with mcp_endpoint are rejected at validation.
 mcp = ["dep:jsonrpsee", "dep:thiserror"]
+# Cluster mesh driver hooks (hub-room subscribe + inbound drain). The runtime
+# stays zenoh-free: the host trait methods are no-op defaults, and the server
+# turns these call sites on by enabling runtime/cluster with its own cluster.
+cluster = []
 
 [dependencies]
 # `send` makes mlua types Send+Sync (the host is shared behind an Arc).

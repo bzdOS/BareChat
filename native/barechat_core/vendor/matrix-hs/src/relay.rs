@@ -1133,13 +1133,45 @@ pub async fn serve_relay_catchup(
         .allowed_origin(zenoh::sample::Locality::Remote)
         .await
         .map_err(|e| format!("declare_queryable({wild}): {e}"))?;
+    if std::env::var("MATRIX_HS_DBG").is_ok() {
+        eprintln!("[qable_catchup] REGISTER relay key={wild} ok");
+    }
     let handler = qable.handler().clone();
+    // relay_mesh_catchup_gate:start
+    //   purpose: In a co-located node-mesh zenoh-router leg the relay pdu-store
+    //            r/*/catchup queryable is a legacy duplicate of the matrix nodes'
+    //            selective catchup (serve_queryables). It answers from an incomplete
+    //            store (timeline envelopes, no member state) and its reply consolidates
+    //            away the node delta+state answer, leaving membership at invite.
+    //            MATRIX_HS_RELAY_CATCHUP=off makes this responder drop catchup queries in
+    //            that mesh-router role; zenoh routing, announce forward and the standalone
+    //            invite mailbox stay up. Default (unset/on) keeps the standalone relay /
+    //            barechat store-and-forward wire contract (r/<hash>/pdu + r/<hash>/catchup)
+    //            unchanged for the dedicated relay and its fetch clients.
+    //   input:  MATRIX_HS_RELAY_CATCHUP (default on; 0/off/false/no disables responses)
+    //   output: no relay-store r/<hash>/catchup reply when off
+    // sideEffects: catchup handler drops queries before ACL/store/reply; no key, wire,
+    //              deposit-subscriber or standalone-relay change
+    // relay_mesh_catchup_gate:end
+    let catchup_on = !matches!(
+        std::env::var("MATRIX_HS_RELAY_CATCHUP").ok().as_deref(),
+        Some("0") | Some("off") | Some("false") | Some("no")
+    );
+    if !catchup_on {
+        eprintln!("[relay] r/*/catchup store-and-forward responder DISABLED (node-mesh router-only, MATRIX_HS_RELAY_CATCHUP=off); zenoh routing + invite mailbox stay up");
+    }
     let task = tokio::spawn(async move {
         while let Ok(query) = handler.recv_async().await {
             let key = query.key_expr().as_str();
             let Some((hash, _tail)) = crate::substrate::keyexpr::room_hash_from_any_r_key(key, &prefix) else {
                 continue;
             };
+            if !catchup_on {
+                continue;
+            }
+            if std::env::var("MATRIX_HS_DBG").is_ok() {
+                eprintln!("[qable_catchup] RELAY query key={key} hash={hash}");
+            }
             // Same gate as the deposit path: the requester's transport-native zid
             // against the room allowlist, refused with the acl-denied reason code.
             let zid = query
@@ -1157,10 +1189,23 @@ pub async fn serve_relay_catchup(
                 }
             };
             if envs.is_empty() {
+                // Honest empty answer instead of silence: a room with no stored
+                // envelopes gets the 4-byte zero sentinel the node queryable and the
+                // history queryable already use (WIRE 7.1), so the requester stops
+                // polling a key that will never answer. An ACL refusal above still
+                // stays silent by design (a non-member learns nothing).
+                let reply_key = format!("{prefix}/r/{hash}/catchup");
+                if std::env::var("MATRIX_HS_DBG").is_ok() {
+                    eprintln!("[qable_catchup] RELAY branch=relay-store-empty key={key} hash={hash} envelopes=0");
+                }
+                let _ = query.reply(&reply_key, vec![0u8; 4]).await;
                 continue;
             }
             let payload = encode_relay_catchup(&envs);
             let reply_key = format!("{prefix}/r/{hash}/catchup");
+            if std::env::var("MATRIX_HS_DBG").is_ok() {
+                eprintln!("[qable_catchup] RELAY branch=relay-store-reply key={key} hash={hash} envelopes={} reply_bytes={}", envs.len(), payload.len());
+            }
             let _ = query.reply(&reply_key, payload).await;
         }
     });
@@ -1193,6 +1238,7 @@ pub async fn start_relay_deposit_subscriber(
     let wake_url = std::env::var("MATRIX_HS_WAKE_URL").ok();
     #[cfg(not(feature = "http-client"))]
     let wake_url: Option<String> = None;
+    let announce_session = session.clone();
     let task = tokio::spawn(async move {
         while let Ok(sample) = sub.recv_async().await {
             let key = sample.key_expr().as_str().to_string();
@@ -1212,6 +1258,22 @@ pub async fn start_relay_deposit_subscriber(
             match runtime.store.deposit_gated(&bytes, &zid, &runtime.acl) {
                 Ok(hash) => {
                     eprintln!("[relay] accepted deposit room_hash={hash} bytes={}", bytes.len());
+                    // relay_deposit_announce:start
+                    //   purpose: Tell subscribed members that this room got a new deposit.
+                    //            An empty sample on <prefix>/r/<hash>/announce; a member
+                    //            maps the opaque hash to its room, marks the room dirty and
+                    //            its existing re-query pass drains the new state at once
+                    //            instead of waiting for the periodic safety net. The
+                    //            payload stays empty: the hash is already visible on the
+                    //            deposit key <prefix>/r/<hash>/pdu, so nothing new leaks.
+                    //   input:  prefix, hash of an accepted deposit
+                    //   output: none; a failed announce is logged, never refuses the deposit
+                    //   sideEffects: one zenoh put per accepted deposit
+                    // relay_deposit_announce:end
+                    let announce_key = format!("{prefix}/r/{hash}/announce");
+                    if let Err(e) = announce_session.put(&announce_key, Vec::<u8>::new()).await {
+                        eprintln!("[relay] announce {announce_key} failed: {e}");
+                    }
                     #[cfg(feature = "http-client")]
                     if let Some(url) = &wake_url {
                         if let Err(e) = wake_push(url).await {
@@ -1316,6 +1378,7 @@ pub async fn run_relay(
     // relay_announce_forward:end
     let keys_prefix = std::env::var("MATRIX_HS_KEYS_PREFIX")
         .unwrap_or_else(|_| "mrgd/matrix/keys".to_string());
+    let keys_prefix = crate::zenoh_prefix::scope_base(&keys_prefix);
     let announce_sub_key = format!("{keys_prefix}/**");
     let session_ann = session.clone();
     let announce_task = tokio::spawn(async move {

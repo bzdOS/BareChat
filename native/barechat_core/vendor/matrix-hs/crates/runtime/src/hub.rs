@@ -296,6 +296,40 @@ pub fn hub_event_id(room_id: &str, event_type: &str, state_key: &str) -> String 
     format!("${}", URL_SAFE_NO_PAD.encode(h.finalize()))
 }
 
+// hub_update_event_id:start
+//   purpose: Event id for a reconcile UPDATE to an existing state slot. The
+//            seed id hub_event_id is stable per (room,type,state_key) so the
+//            byte-identical first seed converges across nodes; an update carries
+//            new content at a fresh hlc ts and must NOT reuse that seed id or the
+//            idempotent event store dedupes it as the same event and keeps the
+//            seeded bytes (room rename / topic / member avatar never supersede).
+//            The id is bound to the new content + origin ts: distinct per change,
+//            while an exact redelivery of the same update keeps one id.
+//   input:  room_id, event_type, state_key, wanted content, origin_server_ts
+//   output: "$" + base64url(sha256)
+//   sideEffects: none (pure hash)
+// hub_update_event_id:end
+fn hub_update_event_id(
+    room_id: &str,
+    event_type: &str,
+    state_key: &str,
+    content: &Value,
+    origin_server_ts: u64,
+) -> String {
+    let mut h = Sha256::new();
+    h.update(b"hubd-hub-host\0update\0");
+    h.update(event_type.as_bytes());
+    h.update([0u8]);
+    h.update(room_id.as_bytes());
+    h.update([0u8]);
+    h.update(state_key.as_bytes());
+    h.update([0u8]);
+    h.update(content.to_string().as_bytes());
+    h.update([0u8]);
+    h.update(origin_server_ts.to_string().as_bytes());
+    format!("${}", URL_SAFE_NO_PAD.encode(h.finalize()))
+}
+
 // hub_state_events:start
 //   purpose: The seed host burst for the hub room — byte-identical on every
 //            node (fixed sender, ts 0, sha256 ids, power 100 for HUB_USER)
@@ -379,8 +413,20 @@ pub fn ensure_hub_room(host: &dyn HubHost, operators: &[String]) -> String {
         }
         // selective_secret_persist for hub room: generate and store room secret
         let room_secret: Vec<u8> = (0..32).map(|_| rand::random::<u8>()).collect();
+        let secret_hash = {
+            use sha2::Digest as _;
+            let mut h = sha2::Sha256::new();
+            h.update(&room_secret);
+            h.update(room_id.as_bytes());
+            format!("{:x}", h.finalize())[..16].to_string()
+        };
+        if std::env::var("MATRIX_HS_DBG").is_ok() {
+            eprintln!("[matrix-hs] DBG ensure_hub_room node={} room={} created=true secret_hash={}", host.node_name(), room_id, secret_hash);
+        }
         host.persist_room_secret(&room_id, &room_secret);
         eprintln!("[matrix-hs] hub-replic: seeded hub room {room_id}");
+    } else if std::env::var("MATRIX_HS_DBG").is_ok() {
+        eprintln!("[matrix-hs] DBG ensure_hub_room node={} room={} created=false (already seeded)", host.node_name(), room_id);
     }
     // Same upgrade path as the queue rooms: private, idempotent.
     upsert_room_state_event(
@@ -1116,7 +1162,7 @@ pub use hub_rooms::{
 /// Content key of a journal-line event inside a project room (same vendor bag
 /// as the hub room, distinct `kind` so nothing can mistake it for a replica
 /// append/full payload).
-pub const PROJECT_CONTENT_KEY: &str = "net.hubd.hub";
+pub use hub_rooms::PROJECT_CONTENT_KEY;
 
 /// fleet_space_room_id:start
 ///   purpose: Deterministic room id of the fleet space room. The `!fleet-space`
@@ -1390,6 +1436,11 @@ pub(crate) fn room_avatar_mxc(host: &dyn HubHost, kind: &str, name: &str) -> Str
 //            an HUB_USER-authored event stamped with hlc_now — the LWW
 //            upsert shape the name/topic pass already used, generalised so
 //            avatar/alias/space links ride the same idempotent path.
+//            The first write of a slot keeps the stable seed id
+//            (hub_event_id over room/type/state_key); a later content
+//            change is an UPDATE minted with an id bound to the new
+//            content + hlc ts (hub_update_event_id) so it supersedes
+//            the seed instead of deduping as the same event.
 //   input:  host, room id, event type, host key, wanted content, warn label
 //   output: none
 //   sideEffects: may insert one host event
@@ -1410,14 +1461,25 @@ fn upsert_room_state_event(
     if cur.as_ref() == Some(content) {
         return;
     }
+    // First write of this state slot (no current event yet) keeps the stable
+    // seed id so the byte-identical seed converges; a real content change is an
+    // UPDATE and gets a content/ts-bound id, else it reuses the seed id and the
+    // idempotent event store dedupes the supersede (room name/topic/avatar).
+    let is_update = cur.is_some();
+    let ts = host.hlc_now();
+    let event_id = if is_update {
+        hub_update_event_id(room_id, ty, state_key, content, ts)
+    } else {
+        hub_event_id(room_id, ty, state_key)
+    };
     let ev = StateEvent {
         event_type: ty.to_string(),
         state_key: state_key.to_string(),
         sender: HUB_USER.to_string(),
         content: content.clone(),
-        event_id: hub_event_id(room_id, ty, state_key),
+        event_id,
         room_id: room_id.to_string(),
-        origin_server_ts: host.hlc_now(),
+        origin_server_ts: ts,
     };
     if let Err(e) = host.apply_state_event(ev) {
         eprintln!("[matrix-hs] hub-replic: {label} {ty} for {room_id}: {e}");
@@ -2159,10 +2221,13 @@ pub const BRIDGE_DISPLAY_NAME: &str = "hubd";
 // ensure_room_member:start
 //   purpose: Give a sender in a hub room its m.room.member(join) carrying the
 //            display profile, so clients group the timeline by author and show
-//            role names instead of raw mxids. Idempotent: written only when the
-//            room has no member host for that sender yet — a later card rename
-//            does NOT rewrite room history (the profile routes always answer
-//            the current card). Self-service membership: sender == state_key,
+//            role names instead of raw mxids. Idempotent: written only when
+//            the room has no member host for that sender yet; an existing
+//            member without avatar_url is a retrofit — minted with an
+//            update id (hub_update_event_id) so the new avatar/displayname
+//            supersedes the join seed. A later card rename does NOT rewrite
+//            room history (the profile routes always answer the current
+//            card). Self-service membership: sender == state_key,
 //            which may_set_state always allows. Seed-style event (ts 0,
 //            content-derived id, deterministic content from the card) stays
 //            byte-identical on every node, so replication converges without an
@@ -2181,21 +2246,33 @@ pub fn ensure_room_member(
     let Some((name, avatar)) = display else {
         return;
     };
-    let has_avatar = host
-        .member_state(room_id, sender)
-        .and_then(|c| c.get("avatar_url").and_then(|v| v.as_str()).map(|s| s.to_string()))
+    let existing = host.member_state(room_id, sender);
+    let has_avatar = existing
+        .as_ref()
+        .and_then(|c| c.get("avatar_url").and_then(|v| v.as_str()))
         .is_some();
     if has_avatar {
         return;
     }
+    // No member event yet: keep the stable seed id (byte-identical join seed).
+    // An existing member without an avatar is a RETROFIT profile update: mint an
+    // update id or the join-seed event_id dedupes the new avatar/displayname.
+    let is_retrofit = existing.is_some();
+    let content = json!({ "membership": "join", "displayname": name, "avatar_url": avatar });
+    let ts = host.hlc_now();
+    let event_id = if is_retrofit {
+        hub_update_event_id(room_id, "m.room.member", sender, &content, ts)
+    } else {
+        hub_event_id(room_id, "m.room.member", sender)
+    };
     let ev = StateEvent {
         event_type: "m.room.member".to_string(),
         state_key: sender.to_string(),
         sender: sender.to_string(),
-        content: json!({ "membership": "join", "displayname": name, "avatar_url": avatar }),
-        event_id: hub_event_id(room_id, "m.room.member", sender),
+        content,
+        event_id,
         room_id: room_id.to_string(),
-        origin_server_ts: host.hlc_now(),
+        origin_server_ts: ts,
     };
     if let Err(e) = host.apply_state_event(ev) {
         eprintln!("[matrix-hs] hub-replic: member seed for {sender} in {room_id}: {e}");
@@ -2276,15 +2353,16 @@ pub fn retrofit_member_localparts(host: &dyn HubHost) {
     }
 }
 // project_slug_from_room_id:start
-//   purpose: Inverse of project_room_id for rooms already in memory: the slug half
-//            of "!hub-<slug>:hubd". Exact only for slugs that needed no sanitising;
-//            callers treat a miss against the head map as "no delivery", never as a
-//            name to synthesise.
+//   purpose: Inverse of project_room_id for rooms already in memory and for the
+//            scripting read surface (hub_room_events/hub_journal_tail): the slug
+//            half of "!hub-<slug>:hubd". Exact only for slugs that needed no
+//            sanitising; callers treat a miss against the head map as "no
+//            delivery", never as a name to synthesise.
 //   input:  room_id
 //   output: Some(slug) for a project room, else None
 //   sideEffects: none
 // project_slug_from_room_id:end
-fn project_slug_from_room_id(room_id: &str) -> Option<&str> {
+pub fn project_slug_from_room_id(room_id: &str) -> Option<&str> {
     room_id
         .strip_prefix('!')?
         .strip_suffix(&format!(":{HUB_ROOM_DOMAIN}"))?
@@ -2683,7 +2761,18 @@ impl JournalCursors {
         let _ = std::fs::create_dir_all(state_dir);
         let file = JournalCursorsFile { v: 2, off: self.off.clone(), names: self.names.clone() };
         if let Ok(s) = serde_json::to_string(&file) {
-            let _ = std::fs::write(JournalCursors::path(state_dir), s);
+            // Atomic replace (tmp+rename): the file is rewritten every tick while
+            // dirty, and a concurrent reader (a test fixture, an operator's tail)
+            // must never see a truncated file. A plain write truncates in place,
+            // so a read between truncate and write sees an empty or partial file
+            // (the fixture's parse then fails); a crash mid-write also left a
+            // cursor file that loaded as the default and re-shipped the window.
+            let path = JournalCursors::path(state_dir);
+            let tmp = path.with_extension("tmp");
+            if let Err(e) = std::fs::write(&tmp, s).and_then(|()| std::fs::rename(&tmp, &path)) {
+                eprintln!("[matrix-hs] hub-replic: save journal cursors {}: {e}", path.display());
+                let _ = std::fs::remove_file(&tmp);
+            }
         }
         // dirty stays set: a failed write must retry next tick
     }
@@ -3714,9 +3803,7 @@ async fn publish_task_root(
                 "body": plain,
                 "format": "org.matrix.custom.html",
                 "formatted_body": html,
-                PROJECT_CONTENT_KEY: {
-                    "kind": "task-root", "project": slug, "task": task_id, "version": 0,
-                }
+                PROJECT_CONTENT_KEY: hub_rooms::task_root_key(slug, task_id, 0, None),
             }),
             mentions,
             owner_mxid,
@@ -3743,10 +3830,7 @@ async fn publish_task_root(
                 "format": "org.matrix.custom.html",
                 "formatted_body": html,
             },
-            PROJECT_CONTENT_KEY: {
-                "kind": "task-root", "project": slug, "task": task_id,
-                "version": 1, "root": event_id,
-            }
+            PROJECT_CONTENT_KEY: hub_rooms::task_root_key(slug, task_id, 1, Some(&event_id)),
         }),
         origin_server_ts,
     )
@@ -3807,10 +3891,7 @@ async fn publish_task_edit(
                 "formatted_body": html,
                 "m.relates_to": { "rel_type": "m.replace", "event_id": root },
                 "m.new_content": rendered,
-                PROJECT_CONTENT_KEY: {
-                    "kind": "task-root", "project": slug, "task": task_id,
-                    "version": version, "root": root,
-                }
+                PROJECT_CONTENT_KEY: hub_rooms::task_root_key(slug, task_id, version, Some(root)),
             }),
             mentions,
             owner_mxid,
@@ -5096,10 +5177,21 @@ pub fn spawn_with(host: Arc<dyn HubHost>, cfg: HubReplicConfig) -> bool {
         // event yet (quiet historical senders never reach the publication path).
         let host: &dyn HubHost = host.as_ref();
         retrofit_member_localparts(host);
+        let mut tick_n: u64 = 0;
         loop {
+            tick_n += 1;
+            if std::env::var("MATRIX_HS_DBG").is_ok() && tick_n <= 5 {
+                eprintln!("[matrix-hs] DBG hub-replic tick={} node={} start", tick_n, cfg.node);
+            }
             #[cfg(feature = "cluster")]
             host.drain_cluster().await;
+            if std::env::var("MATRIX_HS_DBG").is_ok() && tick_n <= 5 {
+                eprintln!("[matrix-hs] DBG hub-replic tick={} node={} after_drain_cluster", tick_n, cfg.node);
+            }
             let room = ensure_hub_room(host, &operators);
+            if std::env::var("MATRIX_HS_DBG").is_ok() && tick_n <= 5 {
+                eprintln!("[matrix-hs] DBG hub-replic tick={} node={} after_ensure_hub_room room={}", tick_n, cfg.node, room);
+            }
             if !cfg.readonly {
                 materialise(host, &cfg, &mut mem).await;
             }
@@ -5110,19 +5202,27 @@ pub fn spawn_with(host: Arc<dyn HubHost>, cfg: HubReplicConfig) -> bool {
                 // of its own and other nodes still materialise it).
                 let tasks_only = vec![format!("tasks.{}.events.jsonl", cfg.node)];
                 ingest_append_files(host, &room, &cfg, &tasks_only).await;
-                ingest_journal_per_project(
-                    host,
-                    &cfg,
-                    &roles,
-                    &displays,
-                    &operators,
-                    &mut svc_threads,
-                    &mut task_roots,
-                    &mut notice_rate,
-                    &mut notice_watermark,
-                )
-                .await;
-                task_roots_save(&task_roots, &cfg.state_dir);
+                // A read-only replica does not mirror hub journals into Matrix
+                // project rooms: the per-project tick seeds/ensures rooms, writes
+                // operator membership and publishes journal lines as room messages.
+                // On a read-only hub that copy is unwanted, so the mirror stays off
+                // and a membership prune is not undone by the next ensure tick. The
+                // Matrix -> hub operator-message return path below still runs.
+                if !cfg.readonly {
+                    ingest_journal_per_project(
+                        host,
+                        &cfg,
+                        &roles,
+                        &displays,
+                        &operators,
+                        &mut svc_threads,
+                        &mut task_roots,
+                        &mut notice_rate,
+                        &mut notice_watermark,
+                    )
+                    .await;
+                    task_roots_save(&task_roots, &cfg.state_dir);
+                }
                 if cfg.readonly {
                     send_project_messages(host, &cfg, &heads, &operators, &mut sent);
                 }
@@ -5372,6 +5472,7 @@ impl HubHost for TestHub {
             .insert(alias.to_string(), room_id.to_string());
     }
     fn set_lowpriority_tag(&self, _room_id: &str) {}
+    fn persist_room_secret(&self, _room_id: &str, _secret: &[u8]) {}
     fn ensure_room(&self, room_id: &str) {
         self.inner
             .lock()

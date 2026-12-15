@@ -305,6 +305,29 @@ pub struct UserRecord {
 //   sideEffects: reads users map under lock
 // is_observer:end
 impl AppState {
+    // AppState::hub_dir:start
+    //   purpose: The hub mirror root this node serves the hub state from.
+    //   input:  none
+    //   output: Option<PathBuf> (a copy; the lock is never held by the caller)
+    //   sideEffects: none
+    // AppState::hub_dir:end
+    pub fn hub_dir(&self) -> Option<PathBuf> {
+        self.hub_dir.lock().ok().and_then(|dir| dir.clone())
+    }
+
+    // AppState::set_hub_dir:start
+    //   purpose: Point this state at a hub mirror (tests, or a node that
+    //            discovered the directory after construction).
+    //   input:  dir
+    //   output: none
+    //   sideEffects: replaces the stored path
+    // AppState::set_hub_dir:end
+    pub fn set_hub_dir(&self, dir: Option<PathBuf>) {
+        if let Ok(mut slot) = self.hub_dir.lock() {
+            *slot = dir;
+        }
+    }
+
     pub fn is_observer(&self, user: &str) -> bool {
         let localpart = user
             .strip_prefix('@')
@@ -416,6 +439,14 @@ pub struct ClusterConfig {
     pub session: zenoh::Session,
     pub key_prefix: String,
     pub server_name: String,
+    /// This node's carrier-layer id (MATRIX_HS_NODE_ID): a received carrier table is
+    /// mapped with THIS id, so the node picks out its own ends. Defaults to
+    /// `server_name` when the caller does not set one.
+    pub node_id: String,
+    /// This node's carrier table as configured (MATRIX_HS_CARRIERS). Carried in a
+    /// delivered invite so the invitee can map the inviter's ends itself. Empty means
+    /// no carriers: an invite then arrives without a table and the old path is kept.
+    pub carrier_entries: Vec<crate::carriers::CarrierEntry>,
     /// Persistence / node-key directory. None = in-memory node. Set by the caller; the
     /// library never reads the environment for it.
     pub data_dir: Option<PathBuf>,
@@ -449,7 +480,9 @@ impl ClusterConfig {
         Self {
             session,
             key_prefix,
+            node_id: server_name.clone(),
             server_name,
+            carrier_entries: Vec::new(),
             data_dir: None,
             catchup: crate::catchup::CatchupConfig {
                 peer_wait: std::time::Duration::from_millis(3000),
@@ -475,6 +508,14 @@ impl ClusterConfig {
     }
     pub fn with_relays(mut self, relays: Vec<String>) -> Self {
         self.relays = relays;
+        self
+    }
+    pub fn with_node_id(mut self, node_id: String) -> Self {
+        self.node_id = node_id;
+        self
+    }
+    pub fn with_carriers(mut self, carriers: Vec<crate::carriers::CarrierEntry>) -> Self {
+        self.carrier_entries = carriers;
         self
     }
     pub fn with_data_dir(mut self, dir: Option<PathBuf>) -> Self {
@@ -542,6 +583,10 @@ pub struct ClusterState {
     /// The discovery task; aborted on drop.
     discovery_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     server_name: String,
+    /// Carrier-layer id this node maps a received carrier table with (own ends).
+    node_id: String,
+    /// This node's configured carrier table, carried in a delivered invite.
+    carrier_entries: Vec<crate::carriers::CarrierEntry>,
     data_dir: Option<PathBuf>,
     catchup: crate::catchup::CatchupConfig,
     discovery_delay_ms: u64,
@@ -655,6 +700,8 @@ impl ClusterState {
             discovery_task: Mutex::new(None),
             shutdown: tokio::sync::watch::channel(()).0,
             server_name: cfg.server_name,
+            node_id: cfg.node_id,
+            carrier_entries: cfg.carrier_entries,
             data_dir: cfg.data_dir,
             catchup: cfg.catchup,
             discovery_delay_ms: cfg.discovery_delay_ms,
@@ -684,6 +731,26 @@ impl ClusterState {
     // ClusterState::relays:end
     pub fn relays(&self) -> &[String] {
         &self.relays
+    }
+
+    // ClusterState::node_id:start
+    //   purpose: The carrier-layer id a received carrier table is mapped with.
+    //   input:  none
+    //   output: &str
+    //   sideEffects: none
+    // ClusterState::node_id:end
+    pub fn node_id(&self) -> &str {
+        &self.node_id
+    }
+
+    // ClusterState::carriers:start
+    //   purpose: This node's configured carrier table, put into a delivered invite.
+    //   input:  none
+    //   output: &[CarrierEntry]
+    //   sideEffects: none
+    // ClusterState::carriers:end
+    pub fn carriers(&self) -> &[crate::carriers::CarrierEntry] {
+        &self.carrier_entries
     }
 
     // ClusterState::set_reconcile_handle:start
@@ -1010,7 +1077,12 @@ impl ClusterState {
         let old = self.sink_for(room_id).await?;
         old.publish(key, bytes.clone()).map_err(|e| e.to_string())?;
 
-        if !Self::dual_write_enabled() || self.room_hash_for(room_id).is_none() {
+        let has_hash = self.room_hash_for(room_id).is_some();
+        if std::env::var("MATRIX_HS_DBG").is_ok() {
+            let hash = self.room_hash_for(room_id).unwrap_or_default();
+            eprintln!("[matrix-hs] DBG dual_publish node={} room={} key={} bytes={} old_layout=yes new_hash={} dual_write={}", self.server_name, room_id, key, bytes.len(), if has_hash { hash.as_str() } else { "none" }, Self::dual_write_enabled());
+        }
+        if !Self::dual_write_enabled() || !has_hash {
             return Ok(());
         }
         let new = match self.ensure_subscribed(room_id).await {
@@ -1130,6 +1202,9 @@ impl ClusterState {
             let Some(subscriber) = crate::catchup::DiscoveryReady::settle(&tx, declared) else {
                 return;
             };
+            // Coalescing accumulator for discovery crdt.recv: crdt_key -> (bucket_sec, count, distinct_ids).
+            let mut recv_acc: std::collections::HashMap<String, (u64, u64, Vec<String>)> =
+                std::collections::HashMap::new();
             while let Ok(sample) = subscriber.recv_async().await {
                 let full_key = sample.key_expr().as_str();
                 // Expected shape: "<key_prefix>/<room_id>/<crdt_key>".
@@ -1268,10 +1343,29 @@ impl ClusterState {
                     // Out-of-set rooms never get here: the gate above drops them first.
                     if crate::substrate::observ::enabled() {
                         let id = crate::substrate::observ::content_id(&bytes);
-                        crate::substrate::observ::emit(
-                            "crdt.recv",
-                            &[("key", full_key), ("id", &id), ("crdt_key", crdt_key)],
-                        );
+                        let bucket = crate::substrate::observ::wall_unix_secs();
+                        let stale: Vec<String> = recv_acc
+                            .iter()
+                            .filter(|(_, (b, _, _))| *b < bucket)
+                            .map(|(k, _)| k.clone())
+                            .collect();
+                        for k in stale {
+                            if let Some((_, n, ids)) = recv_acc.remove(&k) {
+                                let n_str = n.to_string();
+                                let ids_joined = ids.join(",");
+                                crate::substrate::observ::emit(
+                                    "crdt.recv",
+                                    &[("crdt_key", &k), ("n", &n_str), ("ids", &ids_joined)],
+                                );
+                            }
+                        }
+                        let entry = recv_acc
+                            .entry(crdt_key.to_string())
+                            .or_insert_with(|| (bucket, 0, Vec::new()));
+                        entry.1 += 1;
+                        if !entry.2.contains(&id) {
+                            entry.2.push(id);
+                        }
                     }
                     // Lazily create the per-room sink, then hand it the sample we just
                     // took delivery of — its own subscriber was declared too late to see it.
@@ -1279,6 +1373,17 @@ impl ClusterState {
                         Ok(sink) => sink.inject(crdt_key, bytes),
                         Err(e) => eprintln!("[matrix-hs] discovery sink_for({room_id}): {e}"),
                     }
+                }
+            }
+            // Flush any remaining coalesced discovery crdt.recv buckets on close.
+            if crate::substrate::observ::enabled() {
+                for (k, (_, n, ids)) in recv_acc.drain() {
+                    let n_str = n.to_string();
+                    let ids_joined = ids.join(",");
+                    crate::substrate::observ::emit(
+                        "crdt.recv",
+                        &[("crdt_key", &k), ("n", &n_str), ("ids", &ids_joined)],
+                    );
                 }
             }
             // Subscriber closed (session dropped) — task exits cleanly.
@@ -2417,6 +2522,11 @@ pub struct AppState {
     /// Default is empty (no hooks → fully spec-compliant). Populated at startup
     /// from MATRIX_HS_SCRIPTS_DIR by main.rs; hot-reloadable via load_dir.
     pub scripting: runtime::scripting::Scripting,
+    /// Hub mirror root (MATRIX_HS_HUBD_HUB_DIR) read by GET /_mrgd/hub_state:
+    /// the same directory the hubd bridge reads. None = the endpoint answers
+    /// with the empty state. Set explicitly by tests; default reads the env.
+    pub hub_dir: Mutex<Option<PathBuf>>,
+
 }
 
 // timeline_max_events_from_env:start
@@ -2435,6 +2545,21 @@ fn timeline_max_events_from_env() -> usize {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(0)
+}
+
+// hub_dir_from_env:start
+//   purpose: The hub mirror root the node was configured with: the same
+//            MATRIX_HS_HUBD_HUB_DIR the bridge reads. None when unset/blank.
+//   input:  none
+//   output: Option<PathBuf>
+//   sideEffects: reads an environment variable
+// hub_dir_from_env:end
+fn hub_dir_from_env() -> Option<PathBuf> {
+    std::env::var("MATRIX_HS_HUBD_HUB_DIR")
+        .ok()
+        .map(|dir| dir.trim().to_string())
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
 }
 
 
@@ -2534,6 +2659,7 @@ impl Default for AppState {
             push: PushState::default(),
             account_data: AccountData::default(),
             scripting: runtime::scripting::Scripting::default(),
+            hub_dir: Mutex::new(hub_dir_from_env()),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),
@@ -2643,6 +2769,7 @@ impl AppState {
             push: PushState::default(),
             account_data: AccountData::default(),
             scripting: runtime::scripting::Scripting::default(),
+            hub_dir: Mutex::new(None),
             timeline_max_events,
             roomlog_max_events,
             roomlog_ram_window,
@@ -2705,6 +2832,7 @@ impl AppState {
             push: PushState::default(),
             account_data: AccountData::default(),
             scripting: runtime::scripting::Scripting::default(),
+            hub_dir: Mutex::new(None),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),
@@ -2793,6 +2921,7 @@ impl AppState {
             push: PushState::default(),
             account_data: AccountData::default(),
             scripting: runtime::scripting::Scripting::default(),
+            hub_dir: Mutex::new(None),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),

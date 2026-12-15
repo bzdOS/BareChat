@@ -255,13 +255,49 @@ impl AppState {
         Self::dropped_head_events_from(log, stop_at_event_id)
     }
 
+    // AppState::dropped_head_count:start
+    //   purpose: How many message events the timeline cap has drained for a room
+    //            — the length of the dropped head that /messages prepends to the
+    //            projection. /sync's prev_batch is a position in that same list,
+    //            so it must use this count, not the RAM log's idea of it.
+    //
+    //            With a RAM window active the in-memory log no longer holds events
+    //            older than the window: walking it can undercount, and when the
+    //            projection's oldest event is still resident the walk stops at
+    //            once and reports ZERO dropped events for a trimmed timeline. The
+    //            on-disk journal still has the full history, so the count is read
+    //            from there via off_executor, WITHOUT the rooms mutex.
+    //   input:  room_id, stop_at_event_id — the projection's oldest event id (or
+    //            None when the projection is empty, i.e. everything is dropped)
+    //   output: number of message events before the stop id
+    //   sideEffects: reads disk when window > 0; otherwise locks rooms briefly
+    // AppState::dropped_head_count:end
+    pub fn dropped_head_count(&self, room_id: &str, stop_at_event_id: Option<&str>) -> usize {
+        if self.roomlog_ram_window > 0 {
+            if let Some(dir) = self.persist.data_dir.clone() {
+                return crate::persist::off_executor(|| {
+                    crate::persist::count_room_journal_messages_before(
+                        &dir,
+                        room_id,
+                        stop_at_event_id,
+                    )
+                });
+            }
+        }
+        let rooms = self.lock_rooms();
+        rooms
+            .get(room_id)
+            .map(|log| Self::dropped_head_events_from(log, stop_at_event_id).len())
+            .unwrap_or(0)
+    }
+
     // AppState::dropped_head_events_from:start
     //   purpose: The same walk, but over a RoomLog the caller ALREADY holds locked.
-    //            It exists because routes::sync::build_join_rooms keeps
-    //            `state.rooms` locked across the whole response: re-locking it
-    //            from there self-deadlocks (std::sync::Mutex is not reentrant),
-    //            and /sync then hangs forever instead of failing. So the locked
-    //            variant is for /messages, and this one for the sync path.
+    //            Re-locking state.rooms from a caller that holds it would self-deadlock
+    //            (std::sync::Mutex is not reentrant) and hang the request forever
+    //            instead of failing, so paths that already hold the guard use this
+    //            variant: /messages through dropped_head_events, and /sync through
+    //            dropped_head_count when no RAM window is active.
     //   input:  log — &RoomLog already under the caller's guard
     //            stop_at_event_id — walk stops at this event (the projection's oldest)
     //   output: Vec of client-event JSON values, chronological

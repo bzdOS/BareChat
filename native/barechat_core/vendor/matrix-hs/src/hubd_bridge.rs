@@ -2408,11 +2408,12 @@ pub(crate) async fn drain_cluster(state: &Arc<AppState>) {
     // first key can land before the second, and that peer's events still get rejected.
     // Catch-up remains the backstop for the rest — this only stops the case that
     // happens on every single startup.
-    let have_peer_key = state
-        .key_store
-        .snapshot()
-        .keys()
-        .any(|k| k.as_str() != state.server_name.as_str());
+    let snap = state.key_store.snapshot();
+    let peer_keys: Vec<_> = snap.keys().filter(|k| k.as_str() != state.server_name.as_str()).cloned().collect();
+    let have_peer_key = !peer_keys.is_empty();
+    if std::env::var("MATRIX_HS_DBG").is_ok() {
+        eprintln!("[matrix-hs] DBG drain_cluster node={} have_peer_key={} peers={:?}", state.server_name, have_peer_key, peer_keys);
+    }
     if !have_peer_key {
         return;
     }

@@ -381,15 +381,23 @@ mod project_rooms_tests {
         // end of the processing tick. No room may exist for the project-less
         // line (role_slug would synthesise a hash room for an empty project —
         // that must not happen).
+        // Wait for a COMPLETE cursor file, not merely its existence: the driver
+        // rewrites it every tick, and a metadata-only wait could read a file
+        // caught mid-write (the save is atomic now, but the fixture must not
+        // depend on that being true forever).
+        let read_cursors = || {
+            std::fs::read_to_string(dir.join(".mxstate/hubrep-journals.json"))
+                .ok()
+                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        };
         assert!(
-            wait_for(|| std::fs::metadata(dir.join(".mxstate/hubrep-journals.json")).is_ok())
-                .await,
-            "cursor file never persisted"
+            wait_for(|| read_cursors()
+                .and_then(|v| v["off"].as_object().map(|o| o.len()))
+                == Some(2))
+            .await,
+            "cursor file never persisted with both file cursors"
         );
-        let cursors: Value = serde_json::from_str(
-            &std::fs::read_to_string(dir.join(".mxstate/hubrep-journals.json")).unwrap(),
-        )
-        .unwrap();
+        let cursors = read_cursors().expect("cursor file parses");
         assert_eq!(
             cursors["off"].as_object().unwrap().len(),
             2,
@@ -1641,13 +1649,13 @@ mod project_rooms_tests {
         // Unit: the cut fires only at word starts, never inside words.
         let rfc1918_a = ip("192", "168", "15", "2");
         let rfc1918_b = ip("10", "77", "0", "1");
-        assert_eq!(redact_secrets("ip 10.1.2.3 end"), "ip [filtered] end");
+        assert_eq!(redact_secrets("ip 10.0.0.5 end"), "ip [filtered] end");
         assert_eq!(redact_secrets("tok bc_ABCDEFGHIJKL done"), "tok [filtered] done");
         assert_eq!(redact_secrets("be_00112233445566 here"), "[filtered] here");
         assert_eq!(redact_secrets("key sk_0123456789abc end"), "key [filtered] end");
         assert_eq!(redact_secrets("call Bearer AAAACCCDDD1234 now"), "call [filtered] now");
         assert_eq!(redact_secrets("abc_defghijkl stays"), "abc_defghijkl stays");
-        assert_eq!(redact_secrets("v10.1.2.3 stays"), "v10.1.2.3 stays");
+        assert_eq!(redact_secrets("v10.0.0.5 stays"), "v10.0.0.5 stays");
         assert_eq!(
             redact_secrets(&format!("host {rfc1918_a} up")),
             "host [filtered] up"
@@ -1676,7 +1684,7 @@ mod project_rooms_tests {
             "alpha",
             "agent-one",
             "decision",
-            "decide | relay at 10.1.2.3 with be_00112233445566",
+            "decide | relay at 10.0.0.5 with be_00112233445566",
         );
         journal_line(
             &dir,
@@ -1706,7 +1714,7 @@ mod project_rooms_tests {
             "AAAACCCDDD1234".to_string(),
             rfc1918_a,
             rfc1918_b,
-            "10.1.2.3".to_string(),
+            "10.0.0.5".to_string(),
             "be_00112233445566".to_string(),
             "bc_SECRET00ALIVE".to_string(),
         ];

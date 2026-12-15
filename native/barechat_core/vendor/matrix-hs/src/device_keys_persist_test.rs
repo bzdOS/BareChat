@@ -7,7 +7,7 @@
 //          rule of keys/query: an unknown user is OMITTED from the answer, never
 //          returned as an empty device map.
 // DEPENDENCIES: matrix-hs binary (crate::matrix_hs_bin()), serde_json, std
-// PUBLIC_API: device_keys_and_otks_survive_restart
+// PUBLIC_API: device_keys_and_otks_survive_restart, device_with_keys_listed_after_restart
 // END_AI_HEADER
 
 //! Loopback only; no cluster, no shared data dir, one test process at a time.
@@ -82,6 +82,20 @@ fn body_json(raw: &str) -> serde_json::Value {
     serde_json::from_str(body).unwrap_or(serde_json::Value::Null)
 }
 
+const REG_TOKEN: &str = "dk-persist-test-token";
+
+// reg_token_file:start
+//   purpose: The registration token file of a test node, inside its data dir.
+//   input:  dir — the node's data dir (created)
+//   output: path of the token file holding REG_TOKEN
+//   sideEffects: writes the file
+// reg_token_file:end
+fn reg_token_file(dir: &std::path::Path) -> std::path::PathBuf {
+    let f = dir.join("registration.tok");
+    std::fs::write(&f, REG_TOKEN).unwrap();
+    f
+}
+
 // spawn_node:start
 //   purpose: Start the real matrix-hs binary on a loopback port with a persistent data
 //            dir (the restart keeps it) and no cluster env, so a restart replays journals.
@@ -99,6 +113,10 @@ fn spawn_node(port: u16, dir: &std::path::Path) -> Child {
         .env_remove("MATRIX_HS_ZENOH_MODE")
         .env("MATRIX_HS_LISTEN", format!("127.0.0.1:{port}"))
         .env("MATRIX_HS_DATA_DIR", dir)
+        // Self-registration is closed by default (1eb05ebd, 26.11); the token file opens the
+        // one-time-token path register_user goes through. Without it every test here died on
+        // "registration is disabled" and none of the restart checks ran.
+        .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", reg_token_file(dir))
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     c.spawn().unwrap()
@@ -154,7 +172,7 @@ fn register_user(port: u16, username: &str) -> (String, String, String) {
     let ch = post(port, "/_matrix/client/v3/register", &step1, None).expect("register step1");
     let sess = body_json(&ch)["session"].as_str().expect("session").to_string();
     let step2 = format!(
-        r#"{{"username":"{username}","password":"pw","auth":{{"type":"m.login.dummy","session":"{sess}"}}}}"#
+        r#"{{"username":"{username}","password":"pw","auth":{{"type":"m.login.registration_token","token":"{REG_TOKEN}","session":"{sess}"}}}}"#
     );
     let reg = post(port, "/_matrix/client/v3/register", &step2, None).expect("register step2");
     let v = body_json(&reg);
@@ -405,6 +423,89 @@ fn deleted_device_vanishes_from_keys_query_inner(
         return Err(format!("deleted device resurrected by restart: {q3}"));
     }
 
+    stop_node(&mut child);
+    Ok(())
+}
+
+// device_with_keys_listed_after_restart:start
+//   purpose: A second device that uploaded keys must still be listed by GET /devices
+//            after a restart and be deletable there; before, the device list was not
+//            restored, its keys stayed in keys/query forever and senders shared room
+//            keys with every dead device of the account (BareChat media send timed out).
+//   input:  temp data dir
+//   output: all assertions pass
+//   sideEffects: spawns/stops nodes, writes journals in the temp dir, removes it at the end
+// device_with_keys_listed_after_restart:end
+#[test]
+fn device_with_keys_listed_after_restart() {
+    let port = free_port();
+    let dir = std::env::temp_dir().join(format!("e2ee-keys-listed-{}", std::process::id()));
+    let result = device_with_keys_listed_after_restart_inner(port, &dir);
+    if result.is_ok() {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    result.expect("device_with_keys_listed_after_restart failed");
+}
+
+fn device_with_keys_listed_after_restart_inner(
+    port: u16,
+    dir: &std::path::Path,
+) -> Result<(), String> {
+    let mut child = spawn_node(port, dir);
+    wait_up(&mut child, port);
+    let (user_id, _first, _t0) = register_user(port, "dklisted");
+    let ghost = "GHOSTDEV1";
+    let gtoken = login(port, "dklisted", ghost);
+    let dk_blob = serde_json::json!({
+        "user_id": &user_id,
+        "device_id": ghost,
+        "algorithms": ["m.olm.v1.curve25519-aes-sha2", "m.megolm.v1.aes-sha2"],
+        "keys": { format!("curve25519:{ghost}"): "curve_pub", format!("ed25519:{ghost}"): "ed_pub" },
+        "signatures": { &user_id: { format!("ed25519:{ghost}"): "sig" } }
+    });
+    post(port, "/_matrix/client/v3/keys/upload",
+         &serde_json::json!({ "device_keys": dk_blob }).to_string(), Some(&gtoken))
+        .ok_or("keys/upload: no response")?;
+
+    stop_node(&mut child);
+    child = spawn_node(port, dir);
+    wait_up(&mut child, port);
+    let token = login(port, "dklisted", "FRESHDEV1");
+
+    let devs = body_json(&get(port, "/_matrix/client/v3/devices", Some(&token))
+        .ok_or("GET /devices: no response")?);
+    let listed = |v: &serde_json::Value| v["devices"].as_array()
+        .map(|a| a.iter().any(|d| d["device_id"] == ghost)).unwrap_or(false);
+    if !listed(&devs) {
+        return Err(format!("device with keys on disk not listed after restart: {devs}"));
+    }
+
+    let path = format!("/_matrix/client/v3/devices/{ghost}");
+    let addr = format!("127.0.0.1:{port}");
+    let raw_delete = |body: &str| -> Option<String> {
+        let mut stream = std::net::TcpStream::connect(&addr).ok()?;
+        let req = format!(
+            "DELETE {path} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(req.as_bytes()).ok()?;
+        let mut buf = String::new();
+        stream.read_to_string(&mut buf).ok()?;
+        buf.split("\r\n\r\n").nth(1).map(|s| s.to_string())
+    };
+    let challenge = body_json(&raw_delete("{}").ok_or("DELETE devices: no response")?);
+    let session = challenge["session"].as_str().ok_or("DELETE devices: no UIA session")?.to_string();
+    let auth = serde_json::json!({
+        "auth": { "type": "m.login.password", "session": session, "password": "pw" }
+    });
+    raw_delete(&auth.to_string()).ok_or("DELETE devices (auth): no response")?;
+
+    let query_body = serde_json::json!({ "device_keys": { &user_id: [] } }).to_string();
+    let q = body_json(&post(port, "/_matrix/client/v3/keys/query", &query_body, Some(&token))
+        .ok_or("keys/query: no response")?);
+    if q["device_keys"][&user_id].get(ghost).is_some() {
+        return Err(format!("deleted restored device still in keys/query: {q}"));
+    }
     stop_node(&mut child);
     Ok(())
 }

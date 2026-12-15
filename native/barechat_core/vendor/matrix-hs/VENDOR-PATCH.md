@@ -1,4 +1,4 @@
-# Vendored patch: matrix-hs (mrgd) source, pin 75b9a2e87d4b
+# Vendored patch: matrix-hs (mrgd) source, pin 35af758beb
 
 BareChat vendors the matrix-hs source from the mrgd repository at the pinned
 commit (see `native/barechat_core/vendor/matrix-hs.sha256`) to build the
@@ -7,7 +7,7 @@ byte-identical to that commit except for the deviations recorded here.
 
 ## Origin
 
-- Upstream: mrgd repository, commit `75b9a2e87d4b5a579e816caaf7ed87930ff307e0`
+- Upstream: mrgd repository, commit `35af758beb1c7299a9e186ca9e5a5cd040d97b91`
 - Vendored unit: the matrix-hs source needed to build the helper (see the pin)
 
 ## Deviations from upstream
@@ -15,10 +15,11 @@ byte-identical to that commit except for the deviations recorded here.
 ### 1. zenoh-util-freebsd default lib search dir (privacy-hook compliance)
 
 - File: `vendor/zenoh-util-freebsd/src/lib_search_dirs.rs`
-- Lines (upstream): comment and default entry referenced the host package-manager
-  library directory the host Homebrew library directory (`/homebrew/lib` prefixed with its package-manager root).
-- Change: the host Homebrew library directory (`/homebrew/lib` prefixed with its package-manager root) -> `/homebrew/lib` (comment + one default path
-  entry).
+- Lines (upstream): the comment and the one default path entry name the
+  Homebrew library directory with its package-manager root prefix
+  (`<pm-root>/homebrew/lib`).
+- Change: the Homebrew library directory without the package-manager root
+  prefix (`/homebrew/lib`), in the comment and in that one default path entry.
 - Reason: the canonical repository pre-receive hook rejects added lines that
   contain internal host paths; this vendored upstream string tripped that rule.
 - Impact: none for BareChat. The helper is linked statically and does not use

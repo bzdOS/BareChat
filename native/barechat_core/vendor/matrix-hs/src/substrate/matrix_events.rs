@@ -2529,6 +2529,38 @@ mod ram_window_tests {
         depths.sort();
         assert_eq!(depths, vec![3, 4, 5], "trim keeps the newest three by depth");
     }
+
+    // ram_window:history_invariant:start
+    //   purpose: The HARD sizing invariant of the window design: resident set is
+    //            bounded by the window, not by history. Runs the SAME window over
+    //            histories of different lengths and asserts the resident count is
+    //            exactly the window for every history at or above it, i.e. 2x and
+    //            4x history keep the identical resident size (growth 0%, not just
+    //            under the 10% ceiling). Also pins that the delta still advertises
+    //            the windowed set, never the whole history.
+    //   input:  none
+    //   output: none (asserts)
+    //   sideEffects: builds throwaway RoomLogs
+    // ram_window:history_invariant:end
+    #[test]
+    fn ram_window_resident_is_independent_of_history_length() {
+        let window = 8usize;
+        let mut resident = Vec::new();
+        for n in [8usize, 16, 32] {
+            let mut log = RoomLog::new();
+            add_n(&mut log, n);
+            log.set_ram_window(window);
+            assert_eq!(
+                log.len(),
+                window,
+                "history {n}: resident must be exactly the window, got {}",
+                log.len()
+            );
+            assert_eq!(log.delta().pdus.len(), window, "history {n}: delta is windowed");
+            resident.push(log.len());
+        }
+        assert_eq!(resident, vec![window, window, window], "1x/2x/4x history: flat resident");
+    }
 }
 // roomlog:ram_window_trim_tests:end
 

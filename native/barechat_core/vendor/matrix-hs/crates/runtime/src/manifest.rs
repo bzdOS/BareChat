@@ -20,7 +20,7 @@
 //! trust, signatures, catalog and identity granting are deliberately not
 //! implemented here (ADR 2.5/2.6).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "mcp")]
 use crate::mcp::McpError;
@@ -85,6 +85,24 @@ pub struct DesignRef {
     pub state_event_type: String,
     /// State key of the version pointer (often the empty string).
     pub state_key: String,
+}
+
+/// Renderer pointer for a built widget package (L3 contract): the semver of
+/// the widget set the package targets, the sha256 of the exact JSON bytes and
+/// the fallback text the client shows for an unknown/unsupported widget. The
+/// runtime only produces these honestly; the client-side checks (semver
+/// parse, hash verify, size, depth and unknown-name fallback) stay in the
+/// renderer and are not duplicated here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pointer {
+    /// Semver of the target widget set (the manifest min_widget_set.version).
+    #[serde(rename = "widgetSetVersion")]
+    pub widget_set_version: String,
+    /// Lowercase hex sha256 of the exact package bytes.
+    pub sha256: String,
+    /// Text/token the renderer falls back to for an unsupported widget.
+    #[serde(rename = "fallbackText")]
+    pub fallback_text: String,
 }
 
 /// Plugin entry point (ADR 2.2): exactly one of a Lua module or an MCP

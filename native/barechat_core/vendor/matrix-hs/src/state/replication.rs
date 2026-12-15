@@ -211,6 +211,13 @@ impl AppState {
             // own join events for the same user/room both landed here, the
             // single maximum wins on every node regardless of insertion order;
             // retain() below then removes every loser, leaving exactly one.
+            // A's own stored duplicate of the incoming event, if any: an entry whose
+            // event_id matches incoming's. A re-delivery of an event A already holds
+            // is idempotent and never re-beats itself.
+            let duplicate = room_vec
+                .iter()
+                .find(|e| e.event_type == ev.event_type && e.state_key == ev.state_key && e.event_id == ev.event_id);
+
             let existing = room_vec
                 .iter()
                 .filter(|e| e.event_type == ev.event_type && e.state_key == ev.state_key)
@@ -218,21 +225,45 @@ impl AppState {
                     (a.origin_server_ts, &a.event_id).cmp(&(b.origin_server_ts, &b.event_id))
                 });
 
-            let beats = match existing {
-                None => true,
-                Some(cur) => {
-                    eprintln!(
-                        "[matrix-hs] DBG lww {}/{} room={}: new ts={} id={} vs cur ts={} id={}",
-                        ev.event_type,
-                        ev.state_key,
-                        ev.room_id,
-                        ev.origin_server_ts,
-                        ev.event_id,
-                        cur.origin_server_ts,
-                        cur.event_id
-                    );
-                    (ev.origin_server_ts, ev.event_id.as_str())
-                        > (cur.origin_server_ts, cur.event_id.as_str())
+            let beats = if duplicate.is_some() {
+                // Incoming is already stored on this node: re-delivery, no-op.
+                false
+            } else if ev.event_type == "m.room.member"
+                && existing.map_or(false, |cur| {
+                    cur.content
+                        .get("membership")
+                        .and_then(|m| m.as_str())
+                        == Some("invite")
+                })
+                && ev
+                    .content
+                    .get("membership")
+                    .and_then(|m| m.as_str())
+                    == Some("join")
+            {
+                // A join supersedes an invite for the same user even when the invite
+                // carries a (possibly inflated) higher timestamp, so a warm-restarted
+                // pair converges on the joining member instead of staying on invite.
+                true
+            } else {
+                match existing {
+                    None => true,
+                    Some(cur) => {
+                        if std::env::var("MATRIX_HS_DBG").is_ok() {
+                            eprintln!(
+                                "[matrix-hs] DBG lww {}/{} room={}: new ts={} id={} vs cur ts={} id={}",
+                                ev.event_type,
+                                ev.state_key,
+                                ev.room_id,
+                                ev.origin_server_ts,
+                                ev.event_id,
+                                cur.origin_server_ts,
+                                cur.event_id
+                            );
+                        }
+                        (ev.origin_server_ts, ev.event_id.as_str())
+                            > (cur.origin_server_ts, cur.event_id.as_str())
+                    }
                 }
             };
 

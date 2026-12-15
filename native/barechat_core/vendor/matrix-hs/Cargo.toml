@@ -54,6 +54,10 @@ image       = { version = "0.25.10", default-features = false, features = ["jpeg
 # Push Gateway API client (outbound POST to a pusher's data.url — see routes/push.rs).
 reqwest     = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
 
+# APNs gateway ES256 JWT (src/apns_gateway.rs): the .p8 in config is a PKCS#8 PEM
+# P-256 key; "pem" rides in p256's default features, "pkcs8" is named explicitly.
+p256        = { version = "0.13", features = ["ecdsa", "pkcs8"] }
+
 [dev-dependencies]
 axum-test   = "21"
 tokio       = { version = "1", features = ["test-util"] }
@@ -61,7 +65,7 @@ walkdir     = "2"
 
 [features]
 default  = ["scripting", "http-client"]
-cluster  = ["dep:zenoh"]
+cluster  = ["dep:zenoh", "runtime/cluster"]
 scripting   = ["runtime/scripting"]
 http-client = ["dep:reqwest"]
 

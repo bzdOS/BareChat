@@ -337,35 +337,61 @@ async fn publish_delta(
     // route to (docs/relay-mailbox.md): the relay stores it ACL-gated and replays
     // it to a member's catch-up GET. Best-effort by design — no relay, no route,
     // or an unsealable write must never turn a stored send into a failed one.
-    if let (Some(pdu_key), Some(secret)) = (cluster.selective_pdu_key(room_id), cluster.room_secret(room_id)) {
-        static RELAY_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        let seq = RELAY_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let ts = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        match crate::relay::seal(&secret, room_id, seq, ts, ts, &bytes) {
-            Ok(envelope) => {
-                let session = cluster.session();
-                let si = zenoh::sample::SourceInfo::new(session.id(), seq as u32);
-                let put = tokio::task::block_in_place(|| {
-                    tokio::runtime::Handle::current().block_on(async move {
-                        session
-                            .put(&pdu_key, envelope)
-                            .source_info(si)
-                            .congestion_control(zenoh::qos::CongestionControl::Block)
-                            .await
-                    })
-                });
-                if let Err(e) = put {
-                    eprintln!("[matrix-hs] relay deposit put for {room_id}: {e}");
-                }
-            }
-            Err(e) => eprintln!("[matrix-hs] relay deposit seal for {room_id}: {e}"),
-        }
+    if let Some(secret) = cluster.room_secret(room_id) {
+        deposit_to_relay(cluster, room_id, &secret, &bytes).await;
     }
 
     Ok(())
+}
+
+// deposit_to_relay:start
+//   purpose: Put one sealed envelope to the relay mailbox key <prefix>/r/<hash>/pdu, for
+//            both the timeline delta (key "pdu") and the room STATE delta (key "state"):
+//            a state PDU (m.room.member, m.room.name, ...) that never reaches the relay
+//            store leaves a member who catches up from the relay with an incomplete
+//            room (the join membership PDU missing, exactly the DISC mismatch
+//            measured in the win500 window). Sealing is per payload; the envelope
+//            carries no room_id and the relay cannot read it. Best-effort: every
+//            failure is logged and never turns a stored send into a failed one.
+//   input:  cluster, room_id, secret (room secret = sealing key source), payload bytes
+//   output: none
+//   sideEffects: one Zenoh put per call; appends to the relay store if a relay is up
+// deposit_to_relay:end
+#[cfg(feature = "cluster")]
+pub(crate) async fn deposit_to_relay(
+    cluster: &std::sync::Arc<crate::state::ClusterState>,
+    room_id: &str,
+    secret: &[u8],
+    bytes: &[u8],
+) {
+    let Some(pdu_key) = cluster.selective_pdu_key(room_id) else {
+        return;
+    };
+    static RELAY_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let seq = RELAY_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    match crate::relay::seal(secret, room_id, seq, ts, ts, bytes) {
+        Ok(envelope) => {
+            let session = cluster.session();
+            let si = zenoh::sample::SourceInfo::new(session.id(), seq as u32);
+            let put = tokio::task::block_in_place(|| {
+                tokio::runtime::Handle::current().block_on(async move {
+                    session
+                        .put(&pdu_key, envelope)
+                        .source_info(si)
+                        .congestion_control(zenoh::qos::CongestionControl::Block)
+                        .await
+                })
+            });
+            if let Err(e) = put {
+                eprintln!("[matrix-hs] relay deposit put for {room_id}: {e}");
+            }
+        }
+        Err(e) => eprintln!("[matrix-hs] relay deposit seal for {room_id}: {e}"),
+    }
 }
 
 

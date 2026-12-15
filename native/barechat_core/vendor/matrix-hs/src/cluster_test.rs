@@ -1438,6 +1438,168 @@ mod tests {
         );
     }
 
+    // cluster:invite_carriers_pull_delta_over_mapped_ends:start
+    //   purpose: An invite that CARRIES the inviter's carrier table is enough for the
+    //            invitee to reach the inviter: the table names the inviter's loopback
+    //            stub, the invitee maps it with its OWN node id (connect, since it is a
+    //            foreign id), opens that one session and pulls the room over it. The
+    //            invitee's master session is deliberately NOT linked to the inviter, so a
+    //            delta that arrives can only have come over the invite-carried carrier.
+    //   input:  none — two real Zenoh sessions on loopback (A listening on a stub, B with
+    //           no endpoints), one room/event on A, a hand-built signed invite
+    //   output: handle_invite_sample accepts the invite and the event lands in B's RoomLog
+    //   sideEffects: opens a second session on B (the mapped carrier ends), one catch-up
+    //                query, background sink tasks; loopback only
+    // cluster:invite_carriers_pull_delta_over_mapped_ends:end
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn invite_carriers_pull_delta_over_mapped_ends() {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+
+        let _zg = crate::test_util::ZENOH_TEST_LOCK.acquire().await.unwrap();
+
+        // A listens on a plain tcp/ stub; retry the bind because "free at the probe" is
+        // not "free at the bind".
+        let mut listener = None;
+        for _ in 0..5 {
+            let port = crate::test_util::free_loopback_port();
+            let mut cfg = zenoh::Config::default();
+            cfg.insert_json5("listen/endpoints", &format!("[\"tcp/127.0.0.1:{port}\"]"))
+                .unwrap();
+            cfg.insert_json5("scouting/multicast/enabled", "false").unwrap();
+            cfg.insert_json5("scouting/gossip/enabled", "false").unwrap();
+            match zenoh::open(cfg).await {
+                Ok(session) => {
+                    listener = Some((port, session));
+                    break;
+                }
+                Err(e) => eprintln!("stub listener: port {port} taken between probe and bind ({e})"),
+            }
+        }
+        let (stub_port, sess_a) = listener.expect("stub listener must open on some free port");
+
+        // B's master session has no endpoints at all: it cannot reach A.
+        let mut cfg_b = zenoh::Config::default();
+        cfg_b.insert_json5("listen/endpoints", "[]").unwrap();
+        cfg_b.insert_json5("scouting/multicast/enabled", "false").unwrap();
+        cfg_b.insert_json5("scouting/gossip/enabled", "false").unwrap();
+        let sess_b = zenoh::open(cfg_b).await.expect("isolated session opens");
+
+        let prefix = crate::test_util::unique_prefix("mrgd/matrix/room/invite-carriers-0");
+        let psk = Some("mrgd-test-psk-invite-carriers-0".to_string());
+
+        let state_a = AppState::with_cluster(
+            ClusterConfig::new(sess_a, prefix.to_string(), "node-a".to_string())
+                .with_node_id("node-a".to_string())
+                .with_cluster_psk(psk.clone()),
+        );
+        assert!(
+            state_a.cluster_serve().await.is_none(),
+            "node-a must serve the catch-up queryable the invite receipt asks"
+        );
+        let state_b = AppState::with_cluster(
+            ClusterConfig::new(sess_b, prefix.to_string(), "node-b".to_string())
+                .with_node_id("node-b".to_string())
+                .with_cluster_psk(psk.clone()),
+        );
+        state_a
+            .key_store
+            .insert("node-b", state_b.signer.verifying_key_bytes());
+        state_b
+            .key_store
+            .insert("node-a", state_a.signer.verifying_key_bytes());
+
+        let server_a = TestServer::new(router(state_a.clone()));
+        let server_b = TestServer::new(router(state_b.clone()));
+        let (auth_a_name, auth_a_val) = register_and_bearer(&server_a, "alice").await;
+        let _ = register_and_bearer(&server_b, "bob").await;
+
+        let create: Value = server_a
+            .post("/_matrix/client/v3/createRoom")
+            .add_header(auth_a_name.clone(), auth_a_val.clone())
+            .json(&json!({ "name": "invite-carriers-room" }))
+            .await
+            .json();
+        let room_id = create["room_id"]
+            .as_str()
+            .expect("room_id from createRoom")
+            .to_string();
+        let sent: Value = server_a
+            .put(&format!(
+                "/_matrix/client/v3/rooms/{room_id}/send/m.room.message/txn-invite-carriers-0"
+            ))
+            .add_header(auth_a_name.clone(), auth_a_val.clone())
+            .json(&json!({ "msgtype": "m.text", "body": "over the invite carrier" }))
+            .await
+            .json();
+        let event_id = sent["event_id"].as_str().expect("event_id").to_string();
+
+        let secret = state_a
+            .cluster
+            .as_ref()
+            .expect("node-a is clustered")
+            .room_secret(&room_id)
+            .expect("node-a holds the room secret");
+
+        // The inviter's carrier table: its stub listener, keyed by its own node id. The
+        // invitee (node-b) maps it and, since node-a is foreign, dials it.
+        let carriers = crate::carriers::parse_carriers(&format!(
+            r#"[{{"kind":"stub","addr":"127.0.0.1:{stub_port}","node_id":"node-a","pub":"AAA"}}]"#
+        ))
+        .expect("carrier table parses");
+        let body = crate::node_invite::InviteBody {
+            v: 1,
+            room_id: room_id.clone(),
+            relays: Vec::new(),
+            carriers,
+            room_secret: URL_SAFE_NO_PAD.encode(&secret),
+            invited_user: "@bob:node-b".to_string(),
+            inviter: "node-a".to_string(),
+            ts: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
+        };
+        let sig = URL_SAFE_NO_PAD.encode(
+            &state_a
+                .signer
+                .sign(&serde_json::to_vec(&body).expect("body serialises")),
+        );
+        let wire = serde_json::to_vec(&crate::node_invite::InviteEnvelope { body, sig })
+            .expect("envelope serialises");
+
+        let accepted = crate::node_invite::handle_invite_sample(
+            &state_b,
+            &prefix,
+            "test/invite-key",
+            wire,
+        )
+        .await;
+        assert!(
+            accepted,
+            "the invitee refused an invite carrying a usable carrier table"
+        );
+
+        let mut found = false;
+        for _ in 0..200 {
+            if state_b
+                .rooms
+                .lock()
+                .expect("rooms lock")
+                .get(&room_id)
+                .is_some_and(|log| log.ordered().iter().any(|p| p.event_id == event_id))
+            {
+                found = true;
+                break;
+            }
+            tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
+        }
+        assert!(
+            found,
+            "the invite-carried carrier did not deliver the delta: the mapped ends were \
+             not used for the targeted catch-up"
+        );
+    }
+
     // cluster:catchup_reregister_dropped_hash:start
     //   purpose: A targeted "<prefix>/r/<hash>/catchup" query is answered while the hash
     //            is registered; after the substrate drops the ClusterState secret/hash

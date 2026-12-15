@@ -52,8 +52,20 @@ fn request(method: &str, port: u16, path: &str, bearer: Option<&str>) -> (String
     (status, body)
 }
 
+fn child_stderr(child: &mut Child) -> String {
+    match child.stderr.take() {
+        Some(mut se) => {
+            let mut err = String::new();
+            let _ = se.read_to_string(&mut err);
+            err
+        }
+        None => String::new(),
+    }
+}
+
 // wait_up:start
-//   purpose: Poll /_matrix/client/versions until 200, failing if the child dies or 30s pass.
+//   purpose: Poll /_matrix/client/versions until 200, failing if the child dies or 30s pass;
+//            on a panic the child's piped stderr is drained and shown.
 //   input:  child — &mut Child; port
 //   output: none
 //   sideEffects: connects to the loopback port repeatedly
@@ -72,7 +84,11 @@ fn wait_up(child: &mut Child, port: u16) {
                 return;
             }
         }
-        assert!(child.try_wait().unwrap().is_none(), "server exited before serving");
+        match child.try_wait() {
+            Ok(Some(_)) => panic!("server exited before serving; child stderr:\n{}", child_stderr(child)),
+            Ok(None) => {}
+            Err(e) => panic!("wait_up: try_wait failed: {e}"),
+        }
         assert!(t0.elapsed() < Duration::from_secs(30), "server did not start");
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -154,7 +170,7 @@ fn admin_mints_observer_token_to_600_file_and_server_accepts_it() {
         .env("MATRIX_HS_TOKEN_SECRET", &secret)
         .env("MATRIX_HS_SERVER_NAME", "test.local")
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .expect("spawn matrix-hs");
     wait_up(&mut child, port);
@@ -176,4 +192,31 @@ fn admin_mints_observer_token_to_600_file_and_server_accepts_it() {
     unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
     let _ = child.wait();
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// admin_dispatch_usage_exit_code:start
+//   purpose: Spawn the matrix-hs bin with the admin subcommand and no further args;
+//            the dispatch must surface the admin CLI's usage exit code (2), not 0.
+//   input:  none
+//   output: exit code 2 for each spawn; stderr carries the admin usage/error line.
+//   sideEffects: spawns the matrix-hs bin with ["admin"] and ["admin", "observer"].
+// admin_dispatch_usage_exit_code:end
+#[test]
+fn admin_dispatch_usage_error_exits_2() {
+    for args in [&["admin"][..], &["admin", "observer"][..]] {
+        let out = Command::new(crate::matrix_hs_bin())
+            .args(args)
+            .output()
+            .expect("spawn matrix-hs with the admin subcommand");
+        let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "exit code must be 2; args {args:?}; stderr: {stderr}"
+        );
+        assert!(
+            !stderr.is_empty(),
+            "args {args:?} must print a usage/error line; stderr is empty"
+        );
+    }
 }
