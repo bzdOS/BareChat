@@ -1033,6 +1033,24 @@ cutc() { python3 -I -c 'import sys; n=int(sys.argv[1]); sys.stdout.buffer.write(
 # A step name is only [A-Za-z0-9_.-]: any other byte (a stray half of a multibyte letter) is dropped.
 clean_step() { printf '%s' "$1" | LC_ALL=C tr -cd 'A-Za-z0-9_.-'; }
 
+# START_SCENARIO_BUDGET_NOTE
+# purpose: Write how much of its step budget a finished scenario used into the scenario log, and
+#   warn when it came close to the timeout that guarded it.
+# input: log (the scenario log file), used (whole seconds the scenario ran), budget (the timeout
+#   in seconds that guarded it).
+# output: one "scenario <used>s of <budget>s budget" line in the log; above 80% of the budget also
+#   a "scenario WARNING:" line.
+# sideEffects: [appends to the scenario log]
+# tags: [io]
+# END_SCENARIO_BUDGET_NOTE
+scenario_budget_note() { # log used budget
+  local log="$1" used="$2" budget="$3"
+  printf 'scenario %ss of %ss budget\n' "$used" "$budget" >> "$log"
+  if [ "$used" -gt $(( budget * 8 / 10 )) ]; then
+    printf 'scenario WARNING: %ss used, over 80%% of the %ss budget\n' "$used" "$budget" >> "$log"
+  fi
+}
+
 hub_say() {
   $PB_HUB_CMD
 }
@@ -1356,6 +1374,7 @@ phase_scenario_body() {
     port="${HOMESERVER##*:}"; port="${port%%/*}"
     adb -s "$DEVICE" reverse "tcp:$port" "tcp:$port" >/dev/null 2>&1 || true;;
   esac
+  local t0=$SECONDS
   ( cd "$WT" && ANDROID_SERIAL="$DEVICE" STAND_HOMESERVER="$HOMESERVER" STAND_ACCOUNTS_FILE="$acc" \
       BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-$CONSOLE_BIN}" SCENARIO_OUT_DIR="$dir/scn" SCENARIO_MODE=release \
       SCENARIO_DEVICE_LOCK="$SCN_DEVICE_LOCK" SCENARIO_LOCK_WAIT="$LOCK_WAIT" \
@@ -1363,6 +1382,7 @@ phase_scenario_body() {
       APK_SHA256="$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)" \
       timeout 3600 python3 tool/android_scenario/scenario.py ) > "$dir/scenario.log" 2>&1
   local rc=$?
+  scenario_budget_note "$dir/scenario.log" $((SECONDS - t0)) 3600
   sum="$(grep -E '^SCENARIO:' "$dir/scenario.log" | tail -1)"
   echo "STAGE scenario rc=$rc ${sum:-no SCENARIO line}"
   return "$rc"
@@ -1898,11 +1918,13 @@ windows_step() { # sha branch dir task
   scn=none
   if [ -z "$step" ]; then
     # the scenario on the release just built, as Android's phase_scenario does: one SCENARIO line decides
+    local wt0=$SECONDS
     ( cd "$WT" && STAND_HOMESERVER="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" STAND_ACCOUNTS_FILE="$STAND_ACCOUNTS_FILE" STAND_OUT="$wd/scn" \
         STAND_LINUX_BUNDLE="$bsrc" BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-$CONSOLE_BIN}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-E:\bc-gb\build\windows\x64\runner\Release}" \
         SCENARIO_ROOM_PRECHECK="${SCENARIO_ROOM_PRECHECK:-1}" \
         WL_SEMANTICS_REGISTRY_WAIT="${WL_SEMANTICS_REGISTRY_WAIT:-10}" \
         timeout 3600 ${PB_WIN_SCENARIO_CMD:-python3 tool/windows/stand_scenario.py} ) > "$wd/scenario.log" 2>&1; rc=$?
+    scenario_budget_note "$wd/scenario.log" $((SECONDS - wt0)) 3600
     sline="$(grep -E '^SCENARIO:' "$wd/scenario.log" | tail -1)"
     case "$sline" in
       "SCENARIO: OK"*) if [ "$rc" = 0 ]; then scn="OK $(printf '%s' "$sline" | grep -oE 'steps=[0-9/]+' | head -1)"; else step=scenario-rc; scn=FAIL; reason="scenario rc=$rc: $sline"; fi ;;

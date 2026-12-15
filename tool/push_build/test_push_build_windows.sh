@@ -74,6 +74,7 @@ chk "on: Android verdict" "$(verdict "$M2")" OK
 chk "on: ping, agent restart, prune, wipe, build, then scenario" "$(winlog)" "ping agent retention wipe build scenario "
 chk "on: windows line" "$(wline)" "WINDOWS OK step=- prune=ok"
 chk "on: line carries the scenario result" "$(grep -c 'scenario=OK steps=7/7' "$S/master/windows.line")" 1
+chk "on: scenario log carries the step budget" "$(grep -cE '^scenario [0-9]+s of 3600s budget$' "$S/master/windows/scenario.log")" 1
 chk "on: verdict3 row carries it" "$(sed -n 3p "$S/master/verdict3" | grep -c 'scenario=OK steps=7/7')" 1
 chk "on: android row unchanged" "$(sed -n 1p "$S/master/verdict3" | cut -d' ' -f1,2)" "ANDROID OK"
 chk "on: no linux line" "$(ls "$S"/master/linux.line 2>/dev/null | wc -l)" 0
