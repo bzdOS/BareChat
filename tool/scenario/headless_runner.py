@@ -26,6 +26,10 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import join_state_core as J  # noqa: E402
+import peer_core as _pc  # noqa: E402
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
 from ids_g import SEMANTICS_IDS as _IDS  # noqa: E402
 
@@ -209,9 +213,7 @@ def model_for(rows):
 # never creates an account, and _call refuses any verb outside this set.
 CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "timeline", "sync",
                            "react", "redact", "create-room", "invite", "join", "send-file",
-                           "leave", "room-info", "edit", "thread"))
-# TODO(console-verbs): leave / forget / room-info exist in bc_console; map room_cleanup
-# and encryption checks here (add the verb to CONSOLE_VERBS and a branch in ConsoleDriver.do).
+                           "leave", "forget", "room-info", "edit", "thread"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
@@ -353,6 +355,14 @@ class ConsoleDriver(Driver):
                 raise RuntimeError("accounts script returned an empty user or password")
             self._accounts[suffix] = got
         return self._accounts[suffix]
+
+    def _token(self, suffix=None):
+        """Access token for server-side checks (never printed)."""
+        user, pw = self._account(suffix)
+        tok = _pc.mx_login(lambda m, p, t, body=None, timeout=30: _pc.http_call(self.hs, m, p, t, body, timeout), user, pw)
+        if not tok:
+            raise RuntimeError("login for server check failed")
+        return tok
 
     def _call(self, verb, *args, user=None, pw=None):
         """One bc_console call as one user; returns the parsed JSON dict or raises RuntimeError(reason)."""
@@ -652,6 +662,45 @@ class ConsoleDriver(Driver):
                 return True
         elif action == "wait-sync":
             self._call("sync")
+            return True
+        elif action == "room-cleanup":
+            if self.room_id is None:
+                raise RuntimeError("room-cleanup: no room is open")
+            self._call("leave", self.room_id)
+            self._call("forget", self.room_id)
+            return True
+        elif action == "join-encryption-state":
+            if self.room_id is None:
+                raise RuntimeError("join-encryption-state: no room is open")
+            # first-case path: core rows must not claim not-encrypted while the server
+            # holds the room encrypted (tool/scenario/join_state_core.py).
+            def _read_rows():
+                v = self._call("rooms")
+                rows = v.get("rooms")
+                out = []
+                for r in rows if isinstance(rows, list) else []:
+                    if not isinstance(r, dict):
+                        continue
+                    # normalise to the shape join_state_core expects
+                    row = {"id": r.get("room_id") or r.get("id")}
+                    if "is_encrypted" in r:
+                        row["is_encrypted"] = r["is_encrypted"]
+                    out.append(row)
+                # room-info gives the authoritative per-room flag when rooms lacks it
+                info = self._call("room-info", self.room_id)
+                if isinstance(info, dict):
+                    row = {"id": info.get("room_id") or self.room_id}
+                    if "encrypted" in info and info["encrypted"] is not None:
+                        row["is_encrypted"] = info["encrypted"]
+                    out.append(row)
+                return out
+            def _read_server_state():
+                tok = self._token()
+                if not tok:
+                    return []
+                st, js = _pc.mx_room_state(lambda m, p, t, body=None, timeout=30: _pc.http_call(self.hs, m, p, t, body, timeout), tok, self.room_id)
+                return js if st == 200 and isinstance(js, list) else []
+            J.check_join_encryption(_read_rows, _read_server_state, self.room_id)
             return True
         elif action == "expect-backend-call":
             kind, _, arg = (row.get("value") or "").partition(":")

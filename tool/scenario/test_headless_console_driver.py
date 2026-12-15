@@ -164,7 +164,8 @@ def test_no_register(stand):
     with pytest.raises(RuntimeError):
         drv._call("register")
     assert hr.CONSOLE_VERBS == frozenset(("login", "rooms", "open-room", "send", "timeline", "sync",
-                                          "react", "redact", "create-room", "invite", "join", "send-file"))
+                                          "react", "redact", "create-room", "invite", "join", "send-file",
+                                          "leave", "forget", "room-info", "edit", "thread"))
     for verb in ("register", "logout", "anything-else"):
         with pytest.raises(RuntimeError, match="not allowed"):
             drv._call(verb)
