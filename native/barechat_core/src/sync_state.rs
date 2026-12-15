@@ -109,6 +109,28 @@ impl SyncStatus {
     }
 }
 
+// START_NETWORK_SIGNAL
+/// purpose: The one shared answer to "is the network known to be down":
+///   written by the sync loop from its round outcomes, read by the text and
+///   media send waits so a durably queued send is answered Queued at once
+///   instead of waiting out its budget.
+/// input: none; the state is set with [NetworkSignal::set].
+/// output: [NetworkSignal::down] is true while the last measured round failed
+///   on the network and no round has succeeded since.
+/// sideEffects: none; one atomic flag, never held across an await.
+#[derive(Default)]
+pub(crate) struct NetworkSignal(std::sync::atomic::AtomicBool);
+
+impl NetworkSignal {
+    /// purpose: Whether the network is known to be down right now.
+    pub(crate) fn down(&self) -> bool { self.0.load(std::sync::atomic::Ordering::Relaxed) }
+
+    /// purpose: Records the latest round's verdict: a network failure sets it,
+    ///   any round the server answered (ok, server or auth error) clears it.
+    pub(crate) fn set(&self, down: bool) { self.0.store(down, std::sync::atomic::Ordering::Relaxed); }
+}
+// END_NETWORK_SIGNAL
+
 /// Classify a failed /sync round. `answered`: the server sent an API error.
 pub(crate) fn classify_sync_error(
     kind: Option<&matrix_sdk::ruma::api::error::ErrorKind>,

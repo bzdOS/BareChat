@@ -761,6 +761,8 @@ pub(crate) enum SendExit {
     WaitDeadline,
     /// The queue's update channel closed before an outcome.
     WaitChannelClosed,
+    /// The network was known to be down: answered Queued at once.
+    WaitOffline,
 }
 
 impl SendExit {
@@ -781,6 +783,7 @@ impl SendExit {
             SendExit::WaitRecoverable => "wait_recoverable",
             SendExit::WaitDeadline => "wait_deadline",
             SendExit::WaitChannelClosed => "wait_channel_closed",
+            SendExit::WaitOffline => "wait_offline",
         }
     }
 }
@@ -932,6 +935,19 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
         },
     };
 
+    // START_TEXT_SEND_OFFLINE_EARLY_EXIT
+    // purpose: While the network is known to be down (the sync loop measured
+    //   it), answer a text send Queued as soon as the queue holds it: the
+    //   pending mark must show now, and the device refresh behind a queue wake
+    //   would only hold this caller for its whole budget. The resume on the
+    //   next successful sync round wakes the queue instead.
+    // input: this account's measured network state.
+    // output: none; the step returns WaitOffline with a Queued outcome when down.
+    // sideEffects: none (skips the wake it would otherwise run).
+    // END_TEXT_SEND_OFFLINE_EARLY_EXIT
+    if state.network.down() {
+        return SendFinish::new(SendExit::WaitOffline, Ok(Some(SendOutcome::Queued(txn_id.to_string()))));
+    }
     // The SDK disables the send queue on a recoverable send error and the
     // text send path previously left the wake to the sync loop only. Wake the
     // queue here so the bounded wait below can make progress instead of
@@ -944,7 +960,7 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
     // network still gets a real event id back synchronously.
     trace.stage("wait");
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
-    match wait_text_outcome(&mut updates, &txn_id, deadline).await {
+    match wait_text_outcome(&mut updates, &txn_id, deadline, &state.network).await {
         TextWaitEnd::Sent(event_id) => {
             // REQ-E2EE-025: the event itself is confirmed sent, but that
             // is exactly the fact this requirement says is not enough —
@@ -984,14 +1000,16 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
         TextWaitEnd::Queued => SendFinish::new(SendExit::WaitDeadline, Ok(Some(SendOutcome::Queued(txn_id.to_string())))),
         TextWaitEnd::Recoverable => SendFinish::new(SendExit::WaitRecoverable, Ok(Some(SendOutcome::Queued(txn_id.to_string())))),
         TextWaitEnd::ChannelClosed => SendFinish::new(SendExit::WaitChannelClosed, Ok(Some(SendOutcome::Queued(txn_id.to_string())))),
+        TextWaitEnd::Offline => SendFinish::new(SendExit::WaitOffline, Ok(Some(SendOutcome::Queued(txn_id.to_string())))),
     }
 }
 
 /// How the bounded wait for one text send ended. `Queued` is the deadline
 /// running out with no answer from the queue's sending task; `Recoverable` a
 /// recoverable send error (parked, retried later); `ChannelClosed` the queue's
-/// update channel going away. All three are "durably queued" to the caller.
-pub(crate) enum TextWaitEnd { Sent(String), Cancelled, Failed(String), Queued, Recoverable, ChannelClosed }
+/// update channel going away; `Offline` the network measured down, answered at
+/// once. All four are "durably queued" to the caller.
+pub(crate) enum TextWaitEnd { Sent(String), Cancelled, Failed(String), Queued, Recoverable, ChannelClosed, Offline }
 
 /// The bounded wait for the outcome of a queued text send, until the fixed
 /// `deadline` (never extended). Other sends' updates are skipped. A lagged
@@ -1002,9 +1020,19 @@ pub(crate) async fn wait_text_outcome(
     updates: &mut tokio::sync::broadcast::Receiver<RoomSendQueueUpdate>,
     txn_id: &ruma_common::OwnedTransactionId,
     deadline: tokio::time::Instant,
+    network: &NetworkSignal,
 ) -> TextWaitEnd {
     use tokio::sync::broadcast::error::RecvError;
     loop {
+        // START_TEXT_WAIT_OFFLINE_EXIT
+        // purpose: The early answer shared with the media wait: while the
+        //   network is known to be down, no answer can come before the
+        //   deadline and the request is durably queued, so say Queued now.
+        // input: the account's measured network state.
+        // output: none; the wait returns TextWaitEnd::Offline when down.
+        // sideEffects: none.
+        // END_TEXT_WAIT_OFFLINE_EXIT
+        if network.down() { return TextWaitEnd::Offline; }
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
         if remaining.is_zero() { return TextWaitEnd::Queued; }
         match tokio::time::timeout(remaining, updates.recv()).await {

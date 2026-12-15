@@ -169,6 +169,10 @@ pub struct AccountState {
     /// The one source of this account's session state (route, sync header,
     /// end reason); fed through `session_event` (sync_state.rs).
     pub(crate) session: Mutex<crate::session_model::SessionModel>,
+    /// The network state the sync loop last measured (sync_state.rs's
+    /// NetworkSignal): the send waits read it to answer Queued at once while
+    /// the network is known to be down.
+    pub(crate) network: crate::sync_state::NetworkSignal,
 }
 
 impl AccountState {

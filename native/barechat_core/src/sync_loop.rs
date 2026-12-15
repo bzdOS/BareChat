@@ -1168,6 +1168,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     let now_ms = unix_ms_now();
                     session_event(&account, crate::session_model::SessionEvent::SyncOk { now_ms, rooms_count: resp.rooms.joined.len() as u32 });
                     sync_status_update(&state, |s| s.round_ok(now_ms));
+                    // The measured network state the send waits read: an
+                    // answered round proves the network is back.
+                    account.network.set(false);
                     startup_progress_update(&account, |p| { p.first_sync_done(); p.sync_round_ok(); });
                     // REQ-E2EE-003: keep the one-time-key pool refilled on
                     // every successful sync round (see refill_own_one_time_keys'
@@ -1319,6 +1322,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         st.error = Some(e.to_string());
                     }
                     let err_kind = classify_sync_error(e.client_api_error_kind(), server_answered);
+                    // Only a round the server never answered means the network
+                    // is down; a server or auth answer proves it is up. The send
+                    // waits read this to answer Queued at once while offline.
+                    account.network.set(err_kind == SyncErrorKind::Network);
                     round_error = sync_error_log_suffix(err_kind, &e.to_string());
                     // The session model decides whether the session is over
                     // (hard or soft unknown token): then the loop stops.
@@ -1362,6 +1369,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     round_error = sync_error_log_suffix(SyncErrorKind::Network, "sync round timed out; network unreachable");
                     session_event(&account, crate::session_model::SessionEvent::SyncError { now_ms: unix_ms_now(), failure: crate::session_model::SyncFailure::Timeout });
                     sync_status_update(&state, |s| s.round_failed(SyncErrorKind::Network));
+                    account.network.set(true);
                     was_offline = true;
                     startup_progress_update(&account, |p| p.sync_round_failed("sync round timed out; network unreachable"));
                 }

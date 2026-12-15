@@ -474,7 +474,17 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
         // through the one legal entry — the same enable+resume the outbox/held
         // and console retries use (outbox held-media run); a running queue is
         // only re-asserted. clippy forbids set_enabled anywhere but e2ee_guard.
-        crate::timeline::wake_send_queue_for_enqueue(state, &room).await;
+        // START_MEDIA_SEND_OFFLINE_EARLY_EXIT
+        // purpose: While the network is known to be down, skip the queue wake:
+        //   the resume on the next successful sync round does it, and its
+        //   device refresh would only hold this caller for the whole budget.
+        // input: this account's measured network state.
+        // output: none.
+        // sideEffects: none when down; otherwise wakes the send queue.
+        // END_MEDIA_SEND_OFFLINE_EARLY_EXIT
+        if !state.network.down() {
+            crate::timeline::wake_send_queue_for_enqueue(state, &room).await;
+        }
         // Upload progress is what keeps the idle bound of the wait alive.
         room.client().send_queue().enable_upload_progress(true);
         let queue = room.send_queue();
@@ -564,7 +574,7 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
         // matrix-sdk 0.18.0 crate's src/send_queue/upload.rs) and announces
         // it via `ReplacedLocalEvent` BEFORE the final `SentEvent` — captured
         // here so it can be handed back alongside the event id.
-        match wait_media_outcome(&mut updates, &txn_id, budget, note_content).await {
+        match wait_media_outcome(&mut updates, &txn_id, budget, note_content, &state.network).await {
             MediaWaitEnd::Sent(event_id, content) => {
                 // REQ-E2EE-025/026: confirmed sent is not enough; the room
                 // key must also have reached someone.
@@ -599,11 +609,21 @@ pub(crate) async fn wait_media_outcome(
     txn_id: &ruma_common::OwnedTransactionId,
     mut budget: MediaWaitBudget,
     mut latest_content: Option<serde_json::Value>,
+    network: &NetworkSignal,
 ) -> MediaWaitEnd {
     use tokio::sync::broadcast::error::RecvError;
     let mut last_progress: Option<(usize, usize)> = None;
     loop {
         let now = tokio::time::Instant::now();
+        // START_MEDIA_WAIT_OFFLINE_EXIT
+        // purpose: The early answer shared with the text wait: while the
+        //   network is known to be down, the send is durably queued and no
+        //   progress can come, so answer Queued now with the idle time spent.
+        // input: the account's measured network state.
+        // output: none; the wait returns Queued when down.
+        // sideEffects: none.
+        // END_MEDIA_WAIT_OFFLINE_EXIT
+        if network.down() { return MediaWaitEnd::Queued(budget.idle_for(now)); }
         let remaining = budget.remaining(now);
         // At zero the bound is spent, but what the queue already delivered is
         // still read once (a SentEvent waiting there is Sent, not Queued).

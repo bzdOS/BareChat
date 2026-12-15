@@ -44,7 +44,7 @@ async fn send_with_steady_progress_past_the_bound_is_sent() {
     });
     let started = Instant::now();
     let budget = MediaWaitBudget::start(started, Duration::from_secs(1));
-    let end = wait_media_outcome(&mut rx, &t, budget, None).await;
+    let end = wait_media_outcome(&mut rx, &t, budget, None, &NetworkSignal::default()).await;
     match end {
         MediaWaitEnd::Sent(id, _) => assert_eq!(id, "$ev:localhost"),
         MediaWaitEnd::Queued(idle) => panic!("queued after idle {idle:?}, total {:?}: progress was ignored", started.elapsed()),
@@ -75,7 +75,7 @@ async fn stalled_send_is_queued_after_the_idle_bound_with_idle_time() {
     });
     let started = Instant::now();
     let budget = MediaWaitBudget::start(started, Duration::from_secs(1));
-    let end = wait_media_outcome(&mut rx, &t, budget, None).await;
+    let end = wait_media_outcome(&mut rx, &t, budget, None, &NetworkSignal::default()).await;
     let total = started.elapsed();
     let MediaWaitEnd::Queued(idle) = end else { panic!("stalled send must end queued") };
     assert!(idle >= Duration::from_millis(950) && idle <= Duration::from_millis(1100), "idle {idle:?}");
@@ -89,7 +89,7 @@ async fn silent_send_is_queued_after_the_bound() {
     let t = txn("t3");
     let (_tx, mut rx) = broadcast::channel::<RoomSendQueueUpdate>(8);
     let budget = MediaWaitBudget::start(Instant::now(), Duration::from_secs(1));
-    let MediaWaitEnd::Queued(idle) = wait_media_outcome(&mut rx, &t, budget, None).await else { panic!("must be queued") };
+    let MediaWaitEnd::Queued(idle) = wait_media_outcome(&mut rx, &t, budget, None, &NetworkSignal::default()).await else { panic!("must be queued") };
     assert_eq!(idle, Duration::from_secs(1));
 }
 
@@ -106,6 +106,7 @@ fn budget_touch_restarts_and_idle_counts_from_last_progress() {
 
 // ---- text send wait: a lagged receiver is not a queued answer ----
 
+use crate::sync_state::NetworkSignal;
 use crate::timeline::{wait_text_outcome, TextWaitEnd};
 
 /// Channel of 32, a flood of 100 upload updates of another send, then our
@@ -118,7 +119,7 @@ async fn text_wait_survives_lag_from_upload_flood_and_is_sent() {
     for i in 0..100 { tx.send(upload(&other, i)).unwrap(); }
     tx.send(sent(&t)).unwrap();
     let deadline = Instant::now() + Duration::from_secs(2);
-    match wait_text_outcome(&mut rx, &t, deadline).await {
+    match wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default()).await {
         TextWaitEnd::Sent(id) => assert_eq!(id, "$ev:localhost"),
         _ => panic!("lagged receiver was answered as not sent"),
     }
@@ -133,7 +134,7 @@ async fn text_wait_lagged_then_silent_is_queued_at_the_bound() {
     for i in 0..100 { tx.send(upload(&other, i)).unwrap(); }
     let started = Instant::now();
     let deadline = started + Duration::from_secs(1);
-    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline).await, TextWaitEnd::Queued));
+    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default()).await, TextWaitEnd::Queued));
     let took = started.elapsed();
     assert!(took >= Duration::from_millis(950) && took < Duration::from_millis(1500), "took {took:?}");
     drop(tx);
@@ -147,7 +148,7 @@ async fn text_wait_closed_channel_is_told_apart_from_the_deadline() {
     let (tx, mut rx) = broadcast::channel(32);
     drop(tx);
     let deadline = Instant::now() + Duration::from_secs(5);
-    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline).await, TextWaitEnd::ChannelClosed));
+    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default()).await, TextWaitEnd::ChannelClosed));
 }
 
 
@@ -160,7 +161,7 @@ async fn spent_bound_still_honours_an_already_delivered_sent_event() {
     tx.send(sent(&t)).unwrap();
     let began = Instant::now();
     let budget = MediaWaitBudget::start(began - Duration::from_secs(5), Duration::from_secs(1));
-    match wait_media_outcome(&mut rx, &t, budget, None).await {
+    match wait_media_outcome(&mut rx, &t, budget, None, &NetworkSignal::default()).await {
         MediaWaitEnd::Sent(id, _) => assert_eq!(id, "$ev:localhost"),
         MediaWaitEnd::Queued(idle) => panic!("queued after idle {idle:?} though SentEvent was already delivered"),
         _ => panic!("unexpected end"),
@@ -174,7 +175,37 @@ async fn spent_bound_with_nothing_delivered_is_queued_at_once() {
     let (_tx, mut rx) = broadcast::channel::<RoomSendQueueUpdate>(64);
     let began = Instant::now();
     let budget = MediaWaitBudget::start(began - Duration::from_secs(5), Duration::from_secs(1));
-    let end = wait_media_outcome(&mut rx, &t, budget, None).await;
+    let end = wait_media_outcome(&mut rx, &t, budget, None, &NetworkSignal::default()).await;
     assert!(matches!(end, MediaWaitEnd::Queued(_)));
     assert!(began.elapsed() < Duration::from_millis(500));
+}
+
+// ---- known offline: both waits answer at once, not at their bound ----
+
+/// The network measured down: the text wait says Offline (queued to the
+/// caller) at once, instead of holding the caller for the whole deadline.
+#[tokio::test(flavor = "multi_thread")]
+async fn text_wait_offline_answers_queued_at_once() {
+    let t = txn("txt_off");
+    let (_tx, mut rx) = broadcast::channel::<RoomSendQueueUpdate>(8);
+    let net = NetworkSignal::default();
+    net.set(true);
+    let started = Instant::now();
+    let end = wait_text_outcome(&mut rx, &t, started + Duration::from_secs(5), &net).await;
+    assert!(matches!(end, TextWaitEnd::Offline), "known offline must end as Offline, not the deadline");
+    assert!(started.elapsed() < Duration::from_secs(1), "offline waited {:?}", started.elapsed());
+}
+
+/// The network measured down: the media wait answers Queued at once too.
+#[tokio::test(flavor = "multi_thread")]
+async fn media_wait_offline_answers_queued_at_once() {
+    let t = txn("med_off");
+    let (_tx, mut rx) = broadcast::channel::<RoomSendQueueUpdate>(8);
+    let net = NetworkSignal::default();
+    net.set(true);
+    let started = Instant::now();
+    let budget = MediaWaitBudget::start(started, Duration::from_secs(5));
+    let end = wait_media_outcome(&mut rx, &t, budget, None, &net).await;
+    assert!(matches!(end, MediaWaitEnd::Queued(_)), "known offline must answer Queued");
+    assert!(started.elapsed() < Duration::from_secs(1), "offline waited {:?}", started.elapsed());
 }
