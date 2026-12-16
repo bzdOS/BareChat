@@ -33,6 +33,85 @@ BCEvent? threadLastReplyOf(BCEvent root, List<BCEvent> loaded) {
   return best;
 }
 
+// START_THREAD_SHEET_ROOTS
+/// purpose: The one loaded-thread-reply relation shared by the room
+///   subtitle counter and the thread-list sheet: an event is a thread
+///   reply when its real `m.thread` relation names a root
+///   ([BCEvent.threadRelationRootId]) — the same predicate
+///   `groupThreadReplies` groups by. A plain quote reply
+///   (`m.in_reply_to` only) is not a thread reply and must not inflate
+///   either surface.
+/// input: events - the loaded timeline events.
+/// output: how many of them are thread replies.
+int loadedThreadReplyCount(List<BCEvent> events) =>
+    events.where((e) => e.threadRelationRootId != null).length;
+
+/// purpose: The thread roots the thread-list sheet shows, one per root:
+///   every root named by a loaded reply, plus every loaded event that is
+///   itself a thread root (loaded replies of it, or a bundled summary
+///   count) — including roots whose own event is not in the loaded
+///   timeline at all. Order is first appearance in [events] (the timeline
+///  order the sheet has always kept), so a root enters at its newest
+///   loaded reply when the root itself is older than the loaded window.
+/// input: events - the loaded timeline events; grouped - the same events
+///   grouped by thread root (see `groupThreadReplies`).
+/// output: root event ids, each once, in first-appearance order.
+List<String> threadSheetRootIds(
+  List<BCEvent> events,
+  Map<String, List<BCEvent>> grouped,
+) {
+  final seen = <String>{};
+  final ids = <String>[];
+  void consider(String? id) {
+    if (id != null && id.isNotEmpty && seen.add(id)) ids.add(id);
+  }
+
+  for (final e in events) {
+    consider(e.threadRelationRootId);
+    if ((grouped[e.id]?.isNotEmpty ?? false) ||
+        (e.threadSummaryCount ?? 0) > 0) {
+      consider(e.id);
+    }
+  }
+  return ids;
+}
+
+/// purpose: The root event a `getEvent` answer carries, for a root that
+///   is not in the loaded timeline. The core's get-event answer is the
+///   minimal `{event_id, body, sender}` shape (room_events.rs), not a
+///   full timeline event, so the root is built from those fields alone —
+///   enough to title the sheet row and head the thread view, whose
+///   replies are fetched by root id separately.
+/// input: json - the get-event answer, null on a failed fetch; rootId -
+///   the id the caller asked for.
+/// output: the root event, or null when there is no usable answer (no
+///   answer, an `error` answer, or undecodable JSON).
+BCEvent? threadRootFromGetEventJson(String? json, String rootId) {
+  if (json == null || json.isEmpty) return null;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(json);
+  } catch (_) {
+    return null;
+  }
+  if (decoded is! Map || decoded.containsKey('error')) return null;
+  final body = decoded['body']?.toString();
+  return BCEvent(
+    decoded['event_id']?.toString().isNotEmpty == true
+        ? decoded['event_id'].toString()
+        : rootId,
+    senderId: decoded['sender']?.toString() ?? decoded['sender_id']?.toString(),
+    body: body,
+    messageType: body != null && body.isNotEmpty ? 'm.text' : null,
+    eventType: 'm.room.message',
+    content: body != null && body.isNotEmpty
+        ? {'body': body, 'msgtype': 'm.text'}
+        : null,
+  );
+}
+
+// END_THREAD_SHEET_ROOTS
+
 /// purpose: Replies of one thread the user has not seen.
 /// input: total - [threadReplyCountOf]; seen - the reply count recorded when
 ///   the user last had the thread open, null when it never was; participated -

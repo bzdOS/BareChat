@@ -8,13 +8,26 @@ import 'package:barechat/barechat/domain/thread_unread.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-BCEvent _ev(String id, {int ts = 1, String? body}) => BCEvent(
+BCEvent _ev(
+  String id, {
+  int ts = 1,
+  String? body,
+  Map<String, dynamic>? content,
+}) => BCEvent(
   id,
   senderId: '@a:s',
   body: body ?? 'b-$id',
   messageType: 'm.text',
   eventType: 'm.room.message',
   originServerTs: ts,
+  content: content,
+);
+
+BCEvent _threadReply(String id, String rootId) => _ev(
+  id,
+  content: {
+    'm.relates_to': {'rel_type': 'm.thread', 'event_id': rootId},
+  },
 );
 
 Map<String, dynamic> _rootJson() => {
@@ -72,6 +85,46 @@ void main() {
     expect(threadUnreadCountOf(total: 7, seen: null, participated: true), 0);
     expect(threadUnreadCountOf(total: 7, seen: 5, participated: false), 2);
     expect(threadUnreadCountOf(total: 7, seen: 7, participated: false), 0);
+  });
+
+  test('the loaded reply count uses the m.thread relation only', () {
+    final events = [
+      _threadReply('r1', r'$root'),
+      _threadReply('r2', r'$root'),
+      _ev(
+        'plain-quote',
+        content: {
+          'm.relates_to': {
+            'm.in_reply_to': {'event_id': r'$root'},
+          },
+        },
+      ),
+      _ev(r'$root'),
+    ];
+    expect(loadedThreadReplyCount(events), 2);
+  });
+
+  test('sheet roots include a root named by loaded replies but not loaded', () {
+    final reply = _threadReply('r1', r'$hidden');
+    final summaryRoot = BCEvent.fromJson(_rootJson());
+    final events = [reply, summaryRoot];
+    final grouped = {
+      r'$hidden': [reply],
+    };
+    expect(threadSheetRootIds(events, grouped), [r'$hidden', r'$root']);
+  });
+
+  test('a get-event answer builds the unloaded root, an error does not', () {
+    final root = threadRootFromGetEventJson(
+      '{"event_id":"\$hidden","body":"hidden root","sender":"@a:s"}',
+      r'$hidden',
+    );
+    expect(root?.id, r'$hidden');
+    expect(root?.senderId, '@a:s');
+    expect(root?.body, 'hidden root');
+    expect(threadRootFromGetEventJson('{"error":"not found"}', r'$x'), isNull);
+    expect(threadRootFromGetEventJson(null, r'$x'), isNull);
+    expect(threadRootFromGetEventJson('not json', r'$x'), isNull);
   });
 
   test(

@@ -33,6 +33,18 @@ BCEvent _root(String id, {required int ts}) => BCEvent(
   },
 );
 
+BCEvent _threadReply(String id, String rootId, {required int ts}) => BCEvent(
+  id,
+  senderId: '@a:x',
+  body: 'reply $id',
+  messageType: 'm.text',
+  eventType: 'm.room.message',
+  originServerTs: ts,
+  content: {
+    'm.relates_to': {'rel_type': 'm.thread', 'event_id': rootId},
+  },
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -75,6 +87,57 @@ void main() {
     await t.pumpWidget(const SizedBox());
     ctrl.dispose();
   });
+
+  testWidgets(
+    'sheet lists a root that is not loaded and tap opens its thread',
+    (t) async {
+      final ctrl = ChatController('!r:x', BareChatBackend());
+      // Only the replies are loaded; the root event itself is not in events.
+      ctrl.events = [
+        _threadReply('reply2', 'hidden-root', ts: 20),
+        _threadReply('reply1', 'hidden-root', ts: 10),
+      ];
+      var resolveCalls = 0;
+      late BuildContext ctx;
+      await t.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Builder(
+            builder: (c) {
+              ctx = c;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      showThreadListSheet(
+        ctx,
+        roomId: '!r:x',
+        controller: ctrl,
+        resolveMxc: (s) => s,
+        currentUserId: '@me:x',
+        resolveRootEventJson: (id) async {
+          resolveCalls++;
+          expect(id, 'hidden-root');
+          return '{"event_id":"hidden-root","body":"hidden root text",'
+              '"sender":"@a:x"}';
+        },
+      );
+      await t.pumpAndSettle();
+      expect(find.byType(ListTile), findsOneWidget);
+      expect(find.text('hidden root text'), findsOneWidget);
+      await t.tap(find.byType(ListTile));
+      await t.pumpAndSettle();
+      expect(find.byType(BCThreadView), findsOneWidget);
+      expect(find.text('hidden root text'), findsOneWidget);
+      expect(find.text('reply reply1'), findsOneWidget);
+      expect(resolveCalls, 1);
+      await t.pumpWidget(const SizedBox());
+      ctrl.dispose();
+    },
+  );
 
   testWidgets('spaces sidebar lists children in the order the core gave', (
     t,

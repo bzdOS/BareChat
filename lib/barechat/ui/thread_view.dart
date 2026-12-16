@@ -439,8 +439,14 @@ class _BCThreadViewState extends State<BCThreadView>
 }
 
 /// REQ-CHAT-058: "Verify a feature to list all threads is accessible" — a
-/// bottom sheet listing every thread root currently loaded in [controller],
-/// with its reply count, tapping through to [BCThreadView].
+/// bottom sheet listing every thread root in [controller], with its reply
+/// count, tapping through to [BCThreadView]. A root whose own event is not
+/// in the loaded timeline still gets its row (its loaded replies name it);
+/// its title and sender are resolved through `getEvent` for the row, and a
+/// tap resolves it the same way before opening the thread.
+///
+/// [resolveRootEventJson] loads one root's get-event answer by event id;
+/// defaults to [BareChatBackend.getEvent] for this room.
 void showThreadListSheet(
   BuildContext context, {
   required String roomId,
@@ -449,113 +455,172 @@ void showThreadListSheet(
   required String? currentUserId,
   bool isDirectRoom = false,
   Map<String, String> memberNames = const {},
+  Future<String?> Function(String eventId)? resolveRootEventJson,
 }) {
+  final resolvedRoots = <String, BCEvent>{};
+  var resolveStarted = false;
+
+  Future<BCEvent?> resolveRoot(String rootId) async {
+    final known = resolvedRoots[rootId];
+    if (known != null) return known;
+    final fetch =
+        resolveRootEventJson ?? (id) => BareChatBackend().getEvent(roomId, id);
+    final String? json;
+    try {
+      json = await fetch(rootId);
+    } catch (_) {
+      return null;
+    }
+    final root = threadRootFromGetEventJson(json, rootId);
+    if (root != null) resolvedRoots[rootId] = root;
+    return root;
+  }
+
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) {
-      final l10n = L10n.of(ctx);
-      final grouped = controller.groupedThreadReplies();
-      // A root is a thread when replies of it are loaded or the server's
-      // bundled summary says it has some (replies older than the loaded
-      // window).
-      final roots = <BCEvent>[
-        for (final e in controller.events)
-          if ((grouped[e.id]?.isNotEmpty ?? false) ||
-              (e.threadSummaryCount ?? 0) > 0)
-            e,
-      ];
-      // controller.events is the timeline newest first: the sheet keeps it.
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.threadViewSheetTitle,
-                style: Theme.of(ctx).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              if (roots.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    l10n.threadViewNoThreadsYet,
-                    style: TextStyle(
-                      fontStyle: FontStyle.italic,
-                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheetState) {
+        final l10n = L10n.of(ctx);
+        final grouped = controller.groupedThreadReplies();
+        // One row per thread root — loaded replies name their root even
+        // when the root event itself is outside the loaded timeline.
+        final rootIds = threadSheetRootIds(controller.events, grouped);
+        final loadedById = {for (final e in controller.events) e.id: e};
+        // Title the not-yet-loaded roots from the local store up front so
+        // the rows read as their roots, not as placeholders; a failure
+        // leaves the fallback title and the tap resolves again.
+        if (!resolveStarted) {
+          resolveStarted = true;
+          final missing = [
+            for (final id in rootIds)
+              if (!loadedById.containsKey(id)) id,
+          ];
+          if (missing.isNotEmpty) {
+            unawaited(
+              Future.wait(missing.map(resolveRoot)).then((_) {
+                if (ctx.mounted) setSheetState(() {});
+              }),
+            );
+          }
+        }
+        // controller.events is the timeline newest first: the sheet keeps it.
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.threadViewSheetTitle,
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                if (rootIds.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      l10n.threadViewNoThreadsYet,
+                      style: TextStyle(
+                        fontStyle: FontStyle.italic,
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                )
-              else
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final root in roots)
-                        ListTile(
-                          leading: const Icon(Icons.forum_outlined),
-                          title: Text(
-                            root.body?.isNotEmpty == true
-                                ? root.body!
-                                : l10n.threadViewNoTextFallback,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            l10n.threadViewSheetSubtitle(
-                              displayNameFor(
-                                root.senderId,
-                                AppState().nicknames,
-                                memberNames,
-                              ),
-                              threadReplyCountOf(
-                                root,
-                                grouped[root.id] ?? const [],
-                              ),
-                            ),
-                          ),
-                          trailing: Builder(
-                            builder: (_) {
-                              final unread = threadUnreadCountOf(
-                                total: threadReplyCountOf(
-                                  root,
-                                  grouped[root.id] ?? const [],
+                  )
+                else
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final rootId in rootIds)
+                          Builder(
+                            builder: (rowCtx) {
+                              final root =
+                                  loadedById[rootId] ?? resolvedRoots[rootId];
+                              final replies = grouped[rootId] ?? const [];
+                              final count = root != null
+                                  ? threadReplyCountOf(root, replies)
+                                  : replies.length;
+                              final senderId =
+                                  root?.senderId ??
+                                  (replies.isNotEmpty
+                                      ? replies.last.senderId
+                                      : null);
+                              return ListTile(
+                                leading: const Icon(Icons.forum_outlined),
+                                title: Text(
+                                  root?.body?.isNotEmpty == true
+                                      ? root!.body!
+                                      : l10n.threadViewNoTextFallback,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                seen: ThreadSeen.seenCount(root.id),
-                                participated: root.threadSummaryParticipated,
+                                subtitle: Text(
+                                  l10n.threadViewSheetSubtitle(
+                                    senderId != null
+                                        ? displayNameFor(
+                                            senderId,
+                                            AppState().nicknames,
+                                            memberNames,
+                                          )
+                                        : '',
+                                    count,
+                                  ),
+                                ),
+                                trailing: Builder(
+                                  builder: (_) {
+                                    final unread = threadUnreadCountOf(
+                                      total: count,
+                                      seen: ThreadSeen.seenCount(rootId),
+                                      participated:
+                                          root?.threadSummaryParticipated ??
+                                          false,
+                                    );
+                                    return unread > 0
+                                        ? Text(l10n.threadSummaryUnread(unread))
+                                        : const SizedBox.shrink();
+                                  },
+                                ),
+                                onTap: () async {
+                                  // START_THREAD_SHEET_OPEN_ROOT
+                                  // purpose: open the tapped root's thread,
+                                  // resolving a not-loaded root through
+                                  // getEvent first; when even that fails,
+                                  // an id-only root still opens the thread,
+                                  // whose replies load by root id.
+                                  final rootEvent =
+                                      root ??
+                                      await resolveRoot(rootId) ??
+                                      BCEvent(rootId);
+                                  if (!context.mounted) return;
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => BCThreadView(
+                                        roomId: roomId,
+                                        rootEvent: rootEvent,
+                                        controller: controller,
+                                        resolveMxc: resolveMxc,
+                                        currentUserId: currentUserId,
+                                        memberNames: memberNames,
+                                        isDirectRoom: isDirectRoom,
+                                      ),
+                                    ),
+                                  );
+                                  // END_THREAD_SHEET_OPEN_ROOT
+                                },
                               );
-                              return unread > 0
-                                  ? Text(l10n.threadSummaryUnread(unread))
-                                  : const SizedBox.shrink();
                             },
                           ),
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => BCThreadView(
-                                  roomId: roomId,
-                                  rootEvent: root,
-                                  controller: controller,
-                                  resolveMxc: resolveMxc,
-                                  currentUserId: currentUserId,
-                                  memberNames: memberNames,
-                                  isDirectRoom: isDirectRoom,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }

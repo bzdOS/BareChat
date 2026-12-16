@@ -2821,10 +2821,12 @@ class BCChatViewController extends BCChatViewState
     return count;
   }
 
-  /// Number of loaded events that are thread replies (events with a thread
-  /// root). Used for the AppBar "new replies" indicator (#2874).
-  int get _threadReplyCount =>
-      _ctrl.events.where((e) => e.threadRoot != null).length;
+  /// Number of loaded events that are thread replies, by the same real
+  /// `m.thread` relation the thread-list sheet groups by
+  /// ([loadedThreadReplyCount]) — not by a plain quote reply's
+  /// `m.in_reply_to` target, which counted a different set than the
+  /// sheet next to it showed. Used for the AppBar subtitle (#2874).
+  int get _threadReplyCount => loadedThreadReplyCount(_ctrl.events);
 
   /// Fact-based participant count. The server's member_count was measured at
   /// 0 on a room the client is in — the stand's state is not trustworthy — so
@@ -5185,8 +5187,8 @@ class BCChatViewController extends BCChatViewState
     final reactions = _ctrl.groupedReactions();
     final events = _ctrl.filteredEvents;
     final c = _ctrl;
-    // REQ-CHAT-058: real m.thread groups (distinct from the legacy/
-    // mislabeled reply-count `_threadReplyCount` above) — computed once per
+    // REQ-CHAT-058: real m.thread groups — the same relation
+    // `_threadReplyCount` above counts for the subtitle — computed once per
     // build, not per row, since it scans every loaded event.
     final threadGroups = _ctrl.groupedThreadReplies();
     final showTs = AppState().boolOf(SettingKeys.showTimestamps);
