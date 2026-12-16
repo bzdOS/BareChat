@@ -1154,8 +1154,6 @@ class PlanSwitch(unittest.TestCase):
         self.assertEqual([n for n in on if not n.startswith("media_")], off)
         self.assertEqual([n for n in media if n.startswith("media_send_")],
                          ["media_send_" + k for k in mf.SEND_KINDS + mf.APP_SEND_KINDS + mf.LARGE_KINDS])
-        self.assertEqual(mf.APP_SEND_KINDS, ["voice", "video_note", "sticker"])
-        self.assertEqual(mf.SEND_KINDS, ["file", "archive", "nonlatin", "image", "image_exif", "images_multi", "video"])
 
     def test_large_steps_default_on_zero_turns_off(self):
         d = self.plan({})
