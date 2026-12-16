@@ -21,9 +21,27 @@ import sys
 
 CONFIGS = ("k1", "k2", "k3", "k4")
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
+from ids_g import SEMANTICS_IDS  # noqa: E402
+
+HUB_IDS = SEMANTICS_IDS["fleet-hub"]
+
 ARTIFACT_DIR = os.environ.get("BC_HUB_DIR", os.getcwd())
 TREE_DEFAULT = os.path.join(ARTIFACT_DIR, "tree-k3.txt")
 HUB_DEFAULT = os.path.join(ARTIFACT_DIR, "hub-k3.tsv")
+
+# The K1-K4 matrix of design-k1k4-1981.md (10.12 addendum) as the VERDICT knows it: the
+# scenario never names K, so applicability and the expected sync face are decided here.
+# (8 sync_status) K1 K2 synced, K3 offline, K4 offline->synced.
+SYNC_BY_CONFIG = {"k1": ("synced",), "k2": ("synced",), "k3": ("offline",),
+                  "k4": ("offline", "synced")}
+# Matrix N/A lines: a scenario that does not apply to a configuration is an explicit
+# line with its reason, never a green.
+N_A_BY_CONFIG = {
+    "k2": [("task_card_status", "write scenario is N/A on K2"),
+           ("reaction_decision", "write scenario is N/A on K2"),
+           ("role_reply", "write scenario is N/A on K2")],
+}
 
 
 def read_text(path):
@@ -44,8 +62,8 @@ def pair_diff(tree_text, hub_text):
 
     Returns None when they agree row by row, else one reason line.
     """
-    tree = [line.split("|") for line in tree_text.splitlines()]
-    hub = [line.split("\t") for line in hub_text.splitlines()]
+    tree = [line.split("|", 1) for line in tree_text.splitlines()]
+    hub = [line.split("\t", 1) for line in hub_text.splitlines()]
     if len(tree) != len(hub):
         only_tree = [r for r in tree if r not in hub]
         only_hub = [r for r in hub if r not in tree]
@@ -121,8 +139,42 @@ def verify_config(config, artifacts_dir):
         for name in missing:
             print(f"red: {config}: missing artefact {name} (reason: not produced)")
         return 1
-    return compare_pair(tree, hub)
+    rc = compare_pair(tree, hub)
+    if rc:
+        return rc
+    return matrix_check(config, tree)
 # END_VERIFY_CONFIG_PAIR
+
+
+# START_VERIFY_MATRIX
+# contract:
+#   input: config k1..k4 and the tree artefact path of a hub pair.
+#   output: 0 when the hub rows the scenario produced satisfy the K1-K4 matrix the
+#     verdict knows (the sync face per configuration); the N/A scenarios of the
+#     configuration are printed as explicit lines with their reason, never as green.
+#     A pair that carries no fleet-hub row is not a hub pair: the generic pairwise
+#     contract only, and the matrix is not applied.
+# sideEffects: none.
+def matrix_check(config, tree_path):
+    lines = read_lines(tree_path) or []
+    rows = [line.split("|", 1) for line in lines if "|" in line]
+    if not any(key.startswith("fleet-hub.") for key, _ in rows):
+        return 0
+    for scenario, reason in N_A_BY_CONFIG.get(config, []):
+        print(f"N/A {config} {scenario}: {reason}")
+    want = SYNC_BY_CONFIG.get(config)
+    if want is not None:
+        got = [value for key, value in rows if key == HUB_IDS["sync"]]
+        if not got:
+            print(f"red: {config}: no {HUB_IDS['sync']} row "
+                  "(reason: the sync scenario produced no artefact)")
+            return 1
+        bad = [v for v in got if v not in want]
+        if bad:
+            print(f"red: {config}: sync shows {bad!r}, the matrix expects {list(want)!r}")
+            return 1
+    return 0
+# END_VERIFY_MATRIX
 
 
 def compare_pair(tree_path, hub_path):

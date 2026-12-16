@@ -600,8 +600,16 @@ abstract final class AdaptiveShellKeys {
 
 abstract final class FleetHubIds {
   static const space = 'fleet-hub.space';
+  static const sync = 'fleet-hub.sync';
   static const projectRoom = 'fleet-hub.project-room';
   static const agentContact = 'fleet-hub.agent-contact';
+  static const taskCard = 'fleet-hub.task-card';
+  static const taskStatus = 'fleet-hub.task-status';
+  static const taskThread = 'fleet-hub.task-thread';
+  static const agentStep = 'fleet-hub.agent-step';
+  static const hubBoard = 'fleet-hub.hub-board';
+  static const hubTaskButton = 'fleet-hub.hub-task-button';
+  static const createScreen = 'fleet-hub.create-screen';
 }
 
 abstract final class FleetHubKeys {

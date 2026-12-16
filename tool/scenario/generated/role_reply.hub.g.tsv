@@ -1,0 +1,5 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+pick-role	tap	fleet-hub.agent-contact	-	-	-	fixture-role	-	yes
+owner-message	enter-text	fleet-hub.hub-board	-	-	-	hello from the owner	-	yes
+expect-reply-queued	expect-text	fleet-hub.agent-step	-	-	-	hello from the owner	-	yes

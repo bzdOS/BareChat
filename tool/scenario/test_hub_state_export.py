@@ -39,32 +39,64 @@ def test_store_rows_read_the_stored_tasks():
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         write_store(d, [
-            {"project": "p1", "assignee": "r1"},
-            {"project": "p1", "assignee": None},
+            {"id": "n-1", "text": "one", "importance": "high", "project": "p1", "assignee": "r1"},
+            {"id": "n-2", "text": "two", "importance": "normal", "project": "p1", "assignee": None},
             {"project": None, "assignee": "r2"},
         ])
         assert E.store_rows(d) == sorted([
             (IDS["project-room"], "p1"),
             (IDS["agent-contact"], "r1"),
             (IDS["agent-contact"], "r2"),
+            (IDS["task-card"], "n-1 one"),
+            (IDS["task-card"], "n-2 two"),
+            (IDS["task-status"], "n-1 high"),
+            (IDS["task-status"], "n-2 normal"),
+            (IDS["sync"], "offline"),
         ])
 
 
 def test_a_missing_store_is_an_empty_hub():
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        assert E.store_rows(d) == []
+        assert E.store_rows(d) == [(IDS["sync"], "offline")]
 
 
 def test_state_rows_carry_the_space_label():
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        write_store(d, [{"project": "p1", "assignee": "r1"}])
+        write_store(d, [{"id": "n-1", "text": "one", "project": "p1", "assignee": "r1"}])
         assert E.state_rows(d) == sorted([
             (IDS["space"], E.SPACE_NAME),
             (IDS["project-room"], "p1"),
             (IDS["agent-contact"], "r1"),
+            (IDS["task-card"], "n-1 one"),
+            (IDS["task-status"], "n-1 "),
+            (IDS["sync"], "offline"),
         ])
+
+
+def test_journal_and_queue_make_thread_board_and_steps():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        write_store(d, [{"id": "n-1", "text": "one", "importance": "normal"}])
+        with open(os.path.join(d, "journal.n.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write('{"kind": "task", "text": "+ task #n-1: one"}\n')
+            fh.write('{"kind": "decision", "text": "approved - go"}\n')
+        os.mkdir(os.path.join(d, "queues"))
+        with open(os.path.join(d, "queues/r.n.queue.md"), "w", encoding="utf-8") as fh:
+            fh.write("\n## 2026-01-01 00:00 . from owner\nhello\n")
+        rows = E.store_rows(d)
+        assert (IDS["task-thread"], "n-1 + task #n-1: one") in rows
+        assert (IDS["hub-board"], "approved - go") in rows
+        assert (IDS["agent-step"], "hello") in rows
+
+
+def test_a_sync_marker_is_the_sync_field():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, ".sync-status"), "w", encoding="utf-8") as fh:
+            fh.write("synced\n")
+        assert (IDS["sync"], "synced") in E.store_rows(d)
 
 
 def test_agreeing_producers_are_green_and_a_store_only_entry_is_red():

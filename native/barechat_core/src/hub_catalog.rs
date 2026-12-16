@@ -3,47 +3,80 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_HUB_CATALOG_CORE
-/// purpose: The client's view of one hubd catalog, read from the catalog's own registries and
-///   never from its tasks: the space name is the fleet space the shared `hub_rooms` policy fixes,
-///   every project room comes from the projects registry (`projects/<slug>.md`) and every agent
-///   contact from the roles registry (the queue files `queues/<role>.<node>.queue.md`). This is the
-///   one implementation of the view (no second one on Dart or Python), so an offline run can
-///   observe what the client shows without a homeserver, a token or a login.
-/// input: `dir` - the hub catalog folder (BC_HUB_DIR); its `projects/` and `queues/` subfolders.
-/// output: `HubCatalog { space, project_rooms, agent_contacts }` and `rows()` - the semantics rows
-///   `(fleet-hub.space | project-room | agent-contact, value)` whose ids come from the
-///   schema-generated `semantics_ids_g`. A missing registry folder is an empty registry, not an
-///   error; a path that is not a directory is.
-/// sideEffects: none - read-only directory listing, no hub writes, no network.
+/// purpose: The client's view of one hubd catalog, read from the catalog's own files and never
+///   from a second client: the space name is the fleet space the shared `hub_rooms` policy fixes,
+///   every project room comes from the projects registry (`projects/<slug>.md`), every agent
+///   contact from the roles registry (the queue files `queues/<role>.<node>.queue.md`), every task
+///   card and status from the stored tasks (`tasks.json`), every thread line and board decision
+///   from the journal (`journal.<node>.jsonl`), every agent step from the queue blocks, and the
+///   sync field from the hub's own sync marker (`.sync-status`, absent on a standalone offline
+///   hub). This is the one implementation of the view (no second one on Dart or Python), so an
+///   offline run can observe what the client shows without a homeserver, a token or a login.
+/// input: `dir` - the hub catalog folder (BC_HUB_DIR); its `projects/`, `queues/`, `tasks.json`,
+///   `journal*.jsonl` and `.sync-status`.
+/// output: `HubCatalog` and `rows()` - the semantics rows `(fleet-hub.<widget>, value)` whose ids
+///   come from the schema-generated `semantics_ids_g`. A missing file is an empty part of the
+///   catalog, not an error; a path that is not a directory is.
+/// sideEffects: none - read-only directory and file reads, no hub writes, no network.
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::semantics_ids_g::fleet_hub;
 
+/// One stored task, as the client's task card shows it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct TaskRow {
+    pub id: String,
+    pub text: String,
+    pub importance: String,
+}
+
+/// One journal line (thread line or board decision).
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JournalRow {
+    pub kind: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HubCatalog {
     /// The fleet space name the client shows for the hub.
     pub space: String,
+    /// The sync field: "synced" when the hub carries a sync marker, else "offline".
+    pub sync: String,
     /// Project room slugs, one per project card in the catalog's projects registry.
     pub project_rooms: Vec<String>,
     /// Agent contacts, one per role in the catalog's queues registry.
     pub agent_contacts: Vec<String>,
+    /// Task cards, `"<id> <text>"` per stored task.
+    pub task_cards: Vec<String>,
+    /// Task statuses, `"<id> <importance>"` per stored task.
+    pub task_statuses: Vec<String>,
+    /// Thread lines, `"<task id> <journal text>"` per journal line naming a task.
+    pub threads: Vec<String>,
+    /// Board lines: the journal's decision texts.
+    pub board: Vec<String>,
+    /// Agent steps: the queue block texts.
+    pub agent_steps: Vec<String>,
 }
 
 impl HubCatalog {
-    /// The semantics rows of the view, space first, then rooms and contacts in sorted order.
+    /// The semantics rows of the view. `rows()` is a flat list; the artefact writer sorts it.
     pub fn rows(&self) -> Vec<(String, String)> {
-        let mut rows = vec![(fleet_hub::SPACE.to_string(), self.space.clone())];
-        rows.extend(
-            self.project_rooms
-                .iter()
-                .map(|slug| (fleet_hub::PROJECT_ROOM.to_string(), slug.clone())),
-        );
-        rows.extend(
-            self.agent_contacts
-                .iter()
-                .map(|role| (fleet_hub::AGENT_CONTACT.to_string(), role.clone())),
-        );
+        let mut rows = vec![
+            (fleet_hub::SPACE.to_string(), self.space.clone()),
+            (fleet_hub::SYNC.to_string(), self.sync.clone()),
+        ];
+        let mut push = |id: &str, values: &[String]| {
+            rows.extend(values.iter().map(|v| (id.to_string(), v.clone())));
+        };
+        push(fleet_hub::PROJECT_ROOM, &self.project_rooms);
+        push(fleet_hub::AGENT_CONTACT, &self.agent_contacts);
+        push(fleet_hub::TASK_CARD, &self.task_cards);
+        push(fleet_hub::TASK_STATUS, &self.task_statuses);
+        push(fleet_hub::TASK_THREAD, &self.threads);
+        push(fleet_hub::HUB_BOARD, &self.board);
+        push(fleet_hub::AGENT_STEP, &self.agent_steps);
         rows
     }
 }
@@ -71,6 +104,155 @@ fn registry_keys(dir: &Path, key_of: impl Fn(&str) -> Option<String>) -> Vec<Str
 }
 // END_HUB_CATALOG_REGISTRY
 
+// START_HUB_CATALOG_STORE
+// contract:
+//   input: dir - the hub catalog folder.
+//   output: the stored parts of the catalog: tasks (tasks.json), journal rows
+//     (journal.<node>.jsonl, the local-only life journal skipped), queue block texts
+//     (queues/*.queue.md) and the sync field (.sync-status). Every part is independent
+//     and a missing or unreadable file is an empty part, not an error.
+// sideEffects: reads those files only.
+fn json_lines(path: &Path) -> Vec<serde_json::Value> {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .collect()
+}
+
+fn journal_files(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .filter(|name| {
+                    name.starts_with("journal") && name.ends_with(".jsonl") && name != "journal.life.jsonl"
+                })
+                .map(|name| dir.join(name))
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+fn stored_tasks(dir: &Path) -> Vec<TaskRow> {
+    let value = std::fs::read_to_string(dir.join("tasks.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let mut tasks = Vec::new();
+    {
+        let list = value.get("tasks").and_then(|t| t.as_array()).cloned().unwrap_or_default();
+        for t in list {
+            let id = t.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            if id.is_empty() {
+                continue;
+            }
+            tasks.push(TaskRow {
+                id,
+                text: t.get("text").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                importance: t.get("importance").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            });
+        }
+    }
+    tasks.sort();
+    tasks.dedup();
+    tasks
+}
+
+fn stored_journal(dir: &Path) -> Vec<JournalRow> {
+    let mut rows = Vec::new();
+    for file in journal_files(dir) {
+        for value in json_lines(&file) {
+            let text = value.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            if text.is_empty() {
+                continue;
+            }
+            rows.push(JournalRow {
+                kind: value.get("kind").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                text: text.to_string(),
+            });
+        }
+    }
+    rows.sort_by(|a, b| (a.kind.as_str(), a.text.as_str()).cmp(&(b.kind.as_str(), b.text.as_str())));
+    rows
+}
+
+/// A queue file `queues/<role>.<node>.queue.md`: the role is the part before the first dot.
+fn queue_role(file: &str) -> Option<String> {
+    let stem = file.strip_suffix(".queue.md")?;
+    let role = stem.split('.').next().unwrap_or(stem);
+    (!role.is_empty()).then(|| role.to_string())
+}
+
+/// The message texts of one queue file: a block starts at a `## ` header line; every non-empty
+/// line after it (until the next header) is part of that block's text.
+fn queue_blocks(path: &Path) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let mut blocks = Vec::new();
+    let mut current: Option<Vec<&str>> = None;
+    for line in text.lines() {
+        if line.starts_with("## ") {
+            if let Some(body) = current.take() {
+                blocks.push(body.join("\n"));
+            }
+            current = Some(Vec::new());
+        } else if let Some(body) = current.as_mut() {
+            if !line.trim().is_empty() {
+                body.push(line);
+            }
+        }
+    }
+    if let Some(body) = current {
+        blocks.push(body.join("\n"));
+    }
+    blocks.into_iter().filter(|b| !b.is_empty()).collect()
+}
+
+fn queue_texts(dir: &Path) -> Vec<String> {
+    let mut texts = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir.join("queues")) else {
+        return texts;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if queue_role(&name).is_some() {
+            texts.extend(queue_blocks(&entry.path()));
+        }
+    }
+    texts.sort();
+    texts.dedup();
+    texts
+}
+
+fn sync_field(dir: &Path) -> String {
+    match std::fs::read_to_string(dir.join(".sync-status")) {
+        Ok(text) if !text.trim().is_empty() => text.trim().to_string(),
+        _ => "offline".to_string(),
+    }
+}
+
+/// True when `text` names the task id as `#<id>` (a token: `#n-1` matches, `#n-10` not).
+fn names_task(text: &str, id: &str) -> bool {
+    let needle = format!("#{}", id);
+    let mut hay = text;
+    while let Some(at) = hay.find(&needle) {
+        let rest = &hay[at + needle.len()..];
+        if !rest.starts_with(|c: char| c.is_ascii_digit()) {
+            return true;
+        }
+        hay = rest;
+    }
+    false
+}
+// END_HUB_CATALOG_STORE
+
 /// A project card file `projects/<slug>.md` (history snapshots live in `projects/history/`, a
 /// subfolder, and are not read: they are not the current registry).
 fn project_slug(file: &str) -> Option<String> {
@@ -80,9 +262,7 @@ fn project_slug(file: &str) -> Option<String> {
 /// A role queue file `queues/<role>.<node>.queue.md`; the role is the part before the first dot,
 /// so a legacy `<role>.queue.md` (no node) names the same role.
 fn role_name(file: &str) -> Option<String> {
-    let stem = file.strip_suffix(".queue.md")?;
-    let role = stem.split('.').next().unwrap_or(stem);
-    (!role.is_empty()).then(|| role.to_string())
+    queue_role(file)
 }
 
 /// Read the client view of the hub catalog at `dir`.
@@ -90,10 +270,35 @@ pub fn read_hub_catalog(dir: &Path) -> Result<HubCatalog, String> {
     if !dir.is_dir() {
         return Err(format!("hub catalog: not a directory: {}", dir.display()));
     }
+    let tasks = stored_tasks(dir);
+    let journal = stored_journal(dir);
+    let threads = tasks
+        .iter()
+        .flat_map(|t| {
+            journal
+                .iter()
+                .filter(|j| names_task(&j.text, &t.id))
+                .map(move |j| format!("{} {}", t.id, j.text))
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
     Ok(HubCatalog {
         space: hub_rooms::FLEET_SPACE_NAME.to_string(),
+        sync: sync_field(dir),
         project_rooms: registry_keys(&dir.join("projects"), project_slug),
         agent_contacts: registry_keys(&dir.join("queues"), role_name),
+        task_cards: tasks.iter().map(|t| format!("{} {}", t.id, t.text)).collect(),
+        task_statuses: tasks.iter().map(|t| format!("{} {}", t.id, t.importance)).collect(),
+        threads,
+        board: journal
+            .iter()
+            .filter(|j| j.kind == "decision")
+            .map(|j| j.text.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(),
+        agent_steps: queue_texts(dir),
     })
 }
 // END_HUB_CATALOG_CORE
@@ -132,6 +337,8 @@ mod tests {
         let c = read_hub_catalog(&hub.0).unwrap();
         assert_eq!(c.project_rooms, Vec::<String>::new());
         assert_eq!(c.agent_contacts, Vec::<String>::new());
+        assert_eq!(c.task_cards, Vec::<String>::new());
+        assert_eq!(c.sync, "offline");
     }
 
     #[test]
@@ -147,5 +354,55 @@ mod tests {
         fs::write(hub.0.join("queues/role.two.queue.md"), "").unwrap();
         let c = read_hub_catalog(&hub.0).unwrap();
         assert_eq!(c.agent_contacts, vec!["role"]);
+    }
+
+    #[test]
+    fn stored_tasks_and_journal_make_cards_status_thread_and_board() {
+        let hub = TempDir::new("store");
+        fs::write(
+            hub.0.join("tasks.json"),
+            r#"{"tasks":[{"id":"n-1","text":"first task","importance":"high"},
+                         {"id":"n-10","text":"tenth task","importance":"normal"}]}"#,
+        )
+        .unwrap();
+        fs::write(
+            hub.0.join("journal.n.jsonl"),
+            "{\"kind\":\"task\",\"text\":\"+ task #n-1: first task\"}\n\
+             {\"kind\":\"decision\",\"text\":\"approved: go on\"}\n\
+             {\"kind\":\"task\",\"text\":\"+ task #n-10: tenth task\"}\n",
+        )
+        .unwrap();
+        let c = read_hub_catalog(&hub.0).unwrap();
+        assert_eq!(c.task_cards, vec!["n-1 first task", "n-10 tenth task"]);
+        assert_eq!(c.task_statuses, vec!["n-1 high", "n-10 normal"]);
+        // #n-1 is a token: the n-10 line does not count as a thread line of n-1
+        assert_eq!(
+            c.threads,
+            vec![
+                "n-1 + task #n-1: first task",
+                "n-10 + task #n-10: tenth task"
+            ]
+        );
+        assert_eq!(c.board, vec!["approved: go on"]);
+    }
+
+    #[test]
+    fn a_sync_marker_is_the_sync_field() {
+        let hub = TempDir::new("sync");
+        fs::write(hub.0.join(".sync-status"), "synced\n").unwrap();
+        assert_eq!(read_hub_catalog(&hub.0).unwrap().sync, "synced");
+    }
+
+    #[test]
+    fn queue_blocks_are_agent_steps() {
+        let hub = TempDir::new("queue");
+        fs::create_dir_all(hub.0.join("queues")).unwrap();
+        fs::write(
+            hub.0.join("queues/r.n.queue.md"),
+            "\n## 2026-01-01 00:00 · from owner · id n-1\nhello\n\nfrom the owner\n\n## 2026-01-01 00:01 · from owner\nsecond\n",
+        )
+        .unwrap();
+        let c = read_hub_catalog(&hub.0).unwrap();
+        assert_eq!(c.agent_steps, vec!["hello\nfrom the owner", "second"]);
     }
 }

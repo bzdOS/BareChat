@@ -42,6 +42,13 @@ FLEET_HUB = _IDS["fleet-hub"]
 HUB_SPACE = FLEET_HUB["space"]
 HUB_PROJECT_ROOM = FLEET_HUB["project-room"]
 HUB_AGENT_CONTACT = FLEET_HUB["agent-contact"]
+HUB_TASK_CARD = FLEET_HUB["task-card"]
+HUB_TASK_STATUS = FLEET_HUB["task-status"]
+HUB_TASK_THREAD = FLEET_HUB["task-thread"]
+HUB_AGENT_STEP = FLEET_HUB["agent-step"]
+HUB_BOARD = FLEET_HUB["hub-board"]
+HUB_TASK_BUTTON = FLEET_HUB["hub-task-button"]
+HUB_CREATE_SCREEN = FLEET_HUB["create-screen"]
 HUB_PREFIX = "fleet-hub."
 
 ROOM_PREVIEW = _IDS["chatlist"]["room-preview"]
@@ -316,6 +323,10 @@ class ConsoleDriver(Driver):
         self.suffix = e.get("WL_USER_A")
         self.b_suffix = e.get("WL_USER_B", "")
         self.hub_rows = []  # (semantics id, value) the client read during this run
+        self.hub_project = None  # fleet-hub selection state the scenarios tap through
+        self.hub_role = None
+        self.hub_card = None  # stored task id of the selected card
+        self.hub_thread = []  # thread lines of the selected card
         self.accounts_cmd = e.get("WL_ACCOUNTS_CMD") or os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "stand_accounts.sh")
         self.accounts_file = e.get("WL_ACCOUNTS", "")
@@ -886,18 +897,66 @@ class ConsoleDriver(Driver):
     #     tree-<K>.txt is written from. tap opens the space, expect-present/expect-text read
     #     one element, expect-absent checks it is gone (dup:slug = no duplicate room).
     # sideEffects: calls bc_console hub-view (read-only) and records what it read.
-    def _hub_values(self, sid):
-        """Values the client shows for one semantics id, recorded as artefact rows."""
+    def _hub_rows(self):
+        """Every row of the client's catalog view, as one hub-view call prints it."""
         v = self._call("hub-view")
         rows = v.get("rows")
         if not isinstance(rows, list):
             raise RuntimeError("hub-view: rows missing")
-        values = [str(r[1]) for r in rows
-                  if isinstance(r, (list, tuple)) and len(r) == 2 and r[0] == sid]
+        return [(str(r[0]), str(r[1])) for r in rows
+                if isinstance(r, (list, tuple)) and len(r) == 2]
+
+    def record_all(self):
+        """Record the whole final catalog view, so the tree artefact is the view's full state."""
+        for sid, value in self._hub_rows():
+            if (sid, value) not in self.hub_rows:
+                self.hub_rows.append((sid, value))
+
+    def _hub_values(self, sid):
+        """Values the client shows for one semantics id, recorded as artefact rows."""
+        values = [value for row_sid, value in self._hub_rows() if row_sid == sid]
         for value in values:
             if (sid, value) not in self.hub_rows:
                 self.hub_rows.append((sid, value))
         return values
+
+    def _hub_task_id(self, text):
+        """The stored task id behind a card text ('<id> <text>' rows of hub-view)."""
+        for shown in self._hub_values(HUB_TASK_CARD):
+            tid, _, rest = shown.partition(" ")
+            if rest == text:
+                return tid
+        return None
+
+    def _hub_task_project(self, task_id):
+        """The project of a stored task, read through the hub CLI (never guessed)."""
+        out = self._hub_cli("task", "list", "--json")
+        start = out.find("{")
+        if start < 0:
+            return ""
+        try:
+            data = json.loads(out[start:])
+        except ValueError:
+            return ""
+        for t in data.get("tasks", []):
+            if isinstance(t, dict) and str(t.get("id")) == task_id:
+                return t.get("project") or ""
+        return ""
+
+    def _hub_cli(self, *args):
+        """One hub CLI call against the fixture hub: the hub-side write channel of a scenario.
+
+        The fixture exports HUBD_DIR/HUBD_TEAM_DIR (and the queue dir) for its own directory,
+        so the write lands in the test hub and nowhere else.
+        """
+        argv = [os.environ.get("HUB_CLI") or "hub"] + list(args)
+        self.log.append(argv)
+        r = self.run(argv, env=self._env, capture_output=True, text=True,
+                     timeout=CONSOLE_TIMEOUT)
+        if r.returncode != 0:
+            raise RuntimeError("%s exit %s: %s" % (
+                " ".join(args), r.returncode, (r.stderr or r.stdout).strip()[:300]))
+        return r.stdout
 
     def _hub_shown(self, sid):
         values = self._hub_values(sid)
@@ -906,16 +965,93 @@ class ConsoleDriver(Driver):
     def _do_hub(self, action, sid, row):
         value = row.get("value")
         if action == "tap":
+            if sid == HUB_SPACE:
+                self.hub_project = self.hub_role = self.hub_card = None
+                self.hub_thread = []
+            elif sid == HUB_PROJECT_ROOM:
+                if value not in self._hub_values(sid):
+                    self.why = "no project room %r" % (value,)
+                    return False
+                self.hub_project = value
+                return True
+            elif sid == HUB_AGENT_CONTACT:
+                if value not in self._hub_values(sid):
+                    self.why = "no agent contact %r" % (value,)
+                    return False
+                self.hub_role = value
+                return True
+            elif sid == HUB_TASK_CARD:
+                tid = self._hub_task_id(value)
+                if tid is None:
+                    self.why = "no task card %r" % (value,)
+                    return False
+                self.hub_card = tid
+                return True
+            elif sid == HUB_TASK_THREAD:
+                if not self.hub_card:
+                    self.why = "thread: no card is selected"
+                    return False
+                self.hub_thread = [v for v in self._hub_values(sid)
+                                   if v.startswith(self.hub_card + " ")]
+                if not self.hub_thread:
+                    self.why = "thread: the card %s has no thread line" % self.hub_card
+                    return False
+                return True
+            elif sid == HUB_TASK_STATUS:
+                if not self.hub_card:
+                    self.why = "status: no card is selected"
+                    return False
+                if value in ("high", "med", "normal"):
+                    self._hub_cli("task", "update", self.hub_card, "-i", value,
+                                  "--by", "fixture-role")
+                    return True
+                if value in ("✅", "❌"):
+                    project = self.hub_project or self._hub_task_project(self.hub_card)
+                    if not project:
+                        self.why = "decision: the card has no project"
+                        return False
+                    self._hub_cli("decide", "approved" if value == "✅" else "rejected",
+                                  "--why", "hub scenario reaction on the task card",
+                                  "-p", project)
+                    return True
+                self.why = "status: unknown edit value %r" % (value,)
+                return False
+            elif sid == HUB_TASK_BUTTON:
+                if not self.hub_project:
+                    self.why = "task button: no project room is selected"
+                    return False
+                self._hub_cli("task", "add", value or "agent task", "-p", self.hub_project,
+                              "--by", "fixture-role")
+                return True
             if self._hub_shown(sid) is None:
                 self.why = "%s is absent" % sid
                 return False
+            return True
+        if action == "enter-text" and sid == HUB_BOARD:
+            if not self.hub_role:
+                self.why = "owner message: no agent contact is selected"
+                return False
+            args = ["queue", "send", self.hub_role, value or "", "--from", "owner",
+                    "--new-reader"]
+            if self.hub_card:
+                args += ["--task", self.hub_card]
+            self._hub_cli(*args)
+            return True
+        if action == "wait-sync":
+            # K3 is the standalone offline hub: one re-read of the catalog is the sync round.
+            self._hub_values(HUB_SPACE)
             return True
         if action in ("expect-present", "expect-text"):
             shown = self._hub_shown(sid)
             if shown is None:
                 self.why = "%s is absent" % sid
                 return False
-            if action == "expect-text" and value is not None and value not in shown:
+            if action == "expect-text" and value is not None:
+                # one scenario for all K: "a|b" is the honest set, the exact value
+                # per configuration is the verdict's business (verify_kconfig).
+                if any(alt == shown or any(alt in line for line in shown.splitlines())
+                       for alt in value.split("|")):
+                    return True
                 self.why = "%r not shown by %s (%r)" % (value, sid, shown)
                 return False
             return True
@@ -1003,7 +1139,10 @@ def make_driver(name, rows=()):
     if name == "console":
         # The hub catalog steps are offline (bc_console hub-view over BC_HUB_DIR);
         # anything else needs the stand, its accounts and the console binary.
-        needs_stand = any(not (r.get("semantics-id") or "").startswith(HUB_PREFIX)
+        # A step without a semantics id (wait-sync, a bare expect-text) is not a
+        # stand step: only an id outside the fleet-hub screen needs the Matrix stand.
+        needs_stand = any((r.get("semantics-id") or "")
+                          and not (r.get("semantics-id") or "").startswith(HUB_PREFIX)
                           for r in rows) if rows else True
         wanted = ("BARECHAT_HS", "WL_USER_A", "WL_USER_B", "BC_CONSOLE_BIN") if needs_stand \
             else ("BC_CONSOLE_BIN",)
@@ -1043,6 +1182,7 @@ def main(argv):
     bad = skipped = 0
     hub_rows = []
     saw_hub = False
+    last_hub_driver = None
     for f in files:
         rows = load(f)
         drv = make_driver(name, rows)
@@ -1063,6 +1203,12 @@ def main(argv):
             if res == FAIL or (res == UNWIRED and not allow):
                 bad += 1
         hub_rows.extend(getattr(drv, "hub_rows", []))
+        if hasattr(drv, "record_all"):
+            last_hub_driver = drv
+    if saw_hub and last_hub_driver is not None:
+        # the full final view, so the tree artefact is the catalog's state after every scenario
+        last_hub_driver.record_all()
+        hub_rows.extend(last_hub_driver.hub_rows)
     if saw_hub:
         path = write_tree(config, hub_rows)
         print("tree: %s (%d row(s))" % (path or "not written (no config or BC_HUB_DIR)",

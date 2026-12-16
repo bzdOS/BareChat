@@ -5,10 +5,10 @@
 # START_MODULE_HUB_STATE_EXPORT
 # MODULE: hub_state_export.py
 # purpose: the hub-state producer of the K1-K4 verdict: print hub-<K>.tsv rows from the
-#   hub store a fixture created (tasks.json: the projects its tasks name and the roles
-#   they are assigned to), independently of the client view that writes tree-<K>.txt.
-#   The client reads the hub's registries through the core; this reads the stored tasks
-#   in Python - two producers that share no expression, so a view that hides, invents or
+#   hub state a fixture created (tasks.json, the journal, the queue files and the sync
+#   marker), independently of the client view that writes tree-<K>.txt. The client reads
+#   the hub through the core; this reads the same hub state in Python with its own
+#   parsers - two producers that share no expression, so a view that hides, invents or
 #   renames an entry turns the pair red.
 # input: hub_state_export.py <hub_dir> [--out PATH]; env BC_HUB_STATE_SPACE overrides the
 #   space name the design fixes (the hub store itself carries no space name).
@@ -32,23 +32,115 @@ HUB_IDS = SEMANTICS_IDS["fleet-hub"]
 SPACE_NAME = os.environ.get("BC_HUB_STATE_SPACE", "Флот")
 
 
+def _tasks(hub_dir):
+    try:
+        with open(os.path.join(hub_dir, "tasks.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        return [t for t in data.get("tasks", []) if isinstance(t, dict)]
+    except (OSError, ValueError):
+        return []
+
+
+def _journal(hub_dir):
+    """Journal entries of the hub, oldest file first; the local-only life journal is skipped."""
+    rows = []
+    try:
+        names = sorted(n for n in os.listdir(hub_dir)
+                       if n.startswith("journal") and n.endswith(".jsonl")
+                       and n != "journal.life.jsonl")
+    except OSError:
+        return rows
+    for name in names:
+        try:
+            with open(os.path.join(hub_dir, name), encoding="utf-8") as fh:
+                for line in fh:
+                    try:
+                        e = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(e, dict) and e.get("text"):
+                        rows.append((str(e.get("kind") or ""), str(e["text"])))
+        except OSError:
+            continue
+    return sorted(rows)
+
+
+def _queue_texts(hub_dir):
+    """The message texts of the queue files: a block starts at a `## ` header, its text is the
+    non-empty lines after it, joined by newlines (the same block shape the client core parses)."""
+    texts = set()
+    qdir = os.path.join(hub_dir, "queues")
+    try:
+        names = sorted(os.listdir(qdir))
+    except OSError:
+        return []
+    for name in names:
+        if not name.endswith(".queue.md"):
+            continue
+        try:
+            with open(os.path.join(qdir, name), encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            continue
+        block = None
+        for line in lines:
+            if line.startswith("## "):
+                if block:
+                    texts.add("\n".join(block))
+                block = []
+            elif block is not None and line.strip():
+                block.append(line)
+        if block:
+            texts.add("\n".join(block))
+    return sorted(texts)
+
+
+def _names_task(text, task_id):
+    """True when text names the task as `#<id>`, a token: #n-1 matches, #n-10 does not."""
+    needle = "#" + task_id
+    at = text.find(needle)
+    while at >= 0:
+        rest = text[at + len(needle):]
+        if not rest[:1].isdigit():
+            return True
+        at = text.find(needle, at + len(needle))
+    return False
+
+
+def _sync(hub_dir):
+    try:
+        with open(os.path.join(hub_dir, ".sync-status"), encoding="utf-8") as fh:
+            text = fh.read().strip()
+        return text or "offline"
+    except OSError:
+        return "offline"
+
+
 # START_HUB_STORE_ROWS
 # contract:
 #   input: hub_dir - the hub folder a fixture created.
 #   output: sorted [(semantics id, value)]: one project-room row per project the stored
-#     tasks name, one agent-contact row per assignee they carry. A missing store file is
-#     an empty hub, not an error.
-# sideEffects: reads the store file only.
+#     tasks name, one agent-contact row per assignee they carry, one task-card and one
+#     task-status row per stored task, one thread row per journal line naming a task, the
+#     board's decision texts, the queue block texts and the sync field. A missing file is
+#     an empty part of the hub, not an error.
+# sideEffects: reads the store, journal and queue files only.
 def store_rows(hub_dir):
-    tasks = []
-    try:
-        with open(os.path.join(hub_dir, "tasks.json"), encoding="utf-8") as fh:
-            data = json.load(fh)
-        tasks = [t for t in data.get("tasks", []) if isinstance(t, dict)]
-    except (OSError, ValueError):
-        tasks = []
+    tasks = _tasks(hub_dir)
+    journal = _journal(hub_dir)
     rows = [(HUB_IDS["project-room"], t["project"]) for t in tasks if t.get("project")]
     rows += [(HUB_IDS["agent-contact"], t["assignee"]) for t in tasks if t.get("assignee")]
+    for t in tasks:
+        tid = str(t.get("id") or "")
+        if not tid:
+            continue
+        rows.append((HUB_IDS["task-card"], "%s %s" % (tid, t.get("text") or "")))
+        rows.append((HUB_IDS["task-status"], "%s %s" % (tid, t.get("importance") or "")))
+        rows += [(HUB_IDS["task-thread"], "%s %s" % (tid, text))
+                 for kind, text in journal if _names_task(text, tid)]
+    rows += [(HUB_IDS["hub-board"], text) for kind, text in journal if kind == "decision"]
+    rows += [(HUB_IDS["agent-step"], text) for text in _queue_texts(hub_dir)]
+    rows.append((HUB_IDS["sync"], _sync(hub_dir)))
     return sorted(set(rows))
 # END_HUB_STORE_ROWS
 

@@ -817,12 +817,27 @@ abstract final class AdaptiveShellFinders {
 abstract final class FleetHubFinders {
   static Finder get space => find.bySemanticsIdentifier(FleetHubIds.space);
   static Finder get spaceByKey => find.byKey(FleetHubKeys.space);
+  static Finder get sync => find.bySemanticsIdentifier(FleetHubIds.sync);
   static Finder get projectRoom =>
       find.bySemanticsIdentifier(FleetHubIds.projectRoom);
   static Finder get projectRoomByKey => find.byKey(FleetHubKeys.projectRoom);
   static Finder get agentContact =>
       find.bySemanticsIdentifier(FleetHubIds.agentContact);
   static Finder get agentContactByKey => find.byKey(FleetHubKeys.agentContact);
+  static Finder get taskCard =>
+      find.bySemanticsIdentifier(FleetHubIds.taskCard);
+  static Finder get taskStatus =>
+      find.bySemanticsIdentifier(FleetHubIds.taskStatus);
+  static Finder get taskThread =>
+      find.bySemanticsIdentifier(FleetHubIds.taskThread);
+  static Finder get agentStep =>
+      find.bySemanticsIdentifier(FleetHubIds.agentStep);
+  static Finder get hubBoard =>
+      find.bySemanticsIdentifier(FleetHubIds.hubBoard);
+  static Finder get hubTaskButton =>
+      find.bySemanticsIdentifier(FleetHubIds.hubTaskButton);
+  static Finder get createScreen =>
+      find.bySemanticsIdentifier(FleetHubIds.createScreen);
 }
 
 abstract final class AppShellFinders {

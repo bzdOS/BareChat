@@ -306,8 +306,16 @@ pub mod adaptive_shell {
 
 pub mod fleet_hub {
     pub const SPACE: &str = "fleet-hub.space";
+    pub const SYNC: &str = "fleet-hub.sync";
     pub const PROJECT_ROOM: &str = "fleet-hub.project-room";
     pub const AGENT_CONTACT: &str = "fleet-hub.agent-contact";
+    pub const TASK_CARD: &str = "fleet-hub.task-card";
+    pub const TASK_STATUS: &str = "fleet-hub.task-status";
+    pub const TASK_THREAD: &str = "fleet-hub.task-thread";
+    pub const AGENT_STEP: &str = "fleet-hub.agent-step";
+    pub const HUB_BOARD: &str = "fleet-hub.hub-board";
+    pub const HUB_TASK_BUTTON: &str = "fleet-hub.hub-task-button";
+    pub const CREATE_SCREEN: &str = "fleet-hub.create-screen";
 }
 
 pub mod app_shell {

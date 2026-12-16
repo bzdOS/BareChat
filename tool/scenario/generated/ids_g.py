@@ -280,8 +280,16 @@ SEMANTICS_IDS = {
     },
     'fleet-hub': {
         'space': 'fleet-hub.space',
+        'sync': 'fleet-hub.sync',
         'project-room': 'fleet-hub.project-room',
         'agent-contact': 'fleet-hub.agent-contact',
+        'task-card': 'fleet-hub.task-card',
+        'task-status': 'fleet-hub.task-status',
+        'task-thread': 'fleet-hub.task-thread',
+        'agent-step': 'fleet-hub.agent-step',
+        'hub-board': 'fleet-hub.hub-board',
+        'hub-task-button': 'fleet-hub.hub-task-button',
+        'create-screen': 'fleet-hub.create-screen',
     },
     'app-shell': {
         'root': 'app-shell.root',

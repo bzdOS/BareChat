@@ -4,10 +4,11 @@
 # START_FIXTURE_K3
 # purpose: K3 hub fixture - an isolated, offline local hub in a fresh temp directory
 #   (K3: local hubd, no Matrix server, no hs/token). Seeds the hub's own registries
-#   through the hub CLI (a project card, a role queue, a task in that project for that
-#   role), runs the hub scenario through the runner's console driver - the CLIENT
-#   (bc_console + core) reads the catalog and tree-k3.txt is written from what it read -
-#   then exports hub-k3.tsv from the store and compares the two with verify_kconfig.py.
+#   through the hub CLI (a project card, a role queue, tasks in that project for that
+#   role, a thread note), runs the hub scenarios of the K matrix through the runner's
+#   console driver - the CLIENT (bc_console + core) reads the catalog and tree-k3.txt is
+#   written from what it read - then exports hub-k3.tsv from the store and compares the
+#   two with verify_kconfig.py.
 #   Tears down only the directory it created.
 # input: env BC_HUB_DIR (optional override; default is a fresh mktemp under TMPDIR),
 #   BC_HUB_CONFIG, HUB_STATE_CMD (command printing the hub state rows; default
@@ -28,7 +29,24 @@ FIXTURE_AGENT="${FIXTURE_AGENT:-fixture-role}"
 SEED_TASK_TEXT="${SEED_TASK_TEXT:-K3 baseline task}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SCENARIO_DIR="$ROOT/tool/scenario"
-SCENARIO_TSV="$SCENARIO_DIR/generated/hub_rooms_identity.hub.g.tsv"
+# The hub scenarios of the K1-K4 matrix, generated from schema/barechat.xml. The
+# configuration is chosen by --config, never by a file: every scenario runs on K3.
+SCENARIO_TSVS=(
+  "$SCENARIO_DIR/generated/hub_rooms_identity.hub.g.tsv"
+  "$SCENARIO_DIR/generated/task_card_status.hub.g.tsv"
+  "$SCENARIO_DIR/generated/thread_details.hub.g.tsv"
+  "$SCENARIO_DIR/generated/reaction_decision.hub.g.tsv"
+  "$SCENARIO_DIR/generated/role_reply.hub.g.tsv"
+  "$SCENARIO_DIR/generated/agent_task_visible.hub.g.tsv"
+  "$SCENARIO_DIR/generated/hub_silent_setup.hub.g.tsv"
+  "$SCENARIO_DIR/generated/sync_status.hub.g.tsv"
+)
+for tsv in "${SCENARIO_TSVS[@]}"; do
+  if [ ! -f "$tsv" ]; then
+    echo "k3 fixture: missing generated scenario $tsv (run scripts/gen_schema.py)" >&2
+    exit 2
+  fi
+done
 
 TMP_ROOT="${TMPDIR:-/tmp}"
 HUB_DIR="${BC_HUB_DIR:-$(mktemp -d "${TMP_ROOT%/}/hubd-${CONFIG}.XXXXXX")}"
@@ -77,6 +95,20 @@ hub queue send "$FIXTURE_AGENT" "K3 fixture role queue" --from "$FIXTURE_PROJECT
   --new-reader >/dev/null 2>&1
 hub task add "$SEED_TASK_TEXT" -p "$FIXTURE_PROJECT" --assignee "$FIXTURE_AGENT" \
   --by "$FIXTURE_AGENT" >/dev/null 2>&1
+# The decision card (reaction_decision) and a thread note on the baseline card
+# (thread_details): both through the hub CLI, so the client and the store read
+# what the hub itself recorded.
+hub task add "K3 decision task" -p "$FIXTURE_PROJECT" --assignee "$FIXTURE_AGENT" \
+  --by "$FIXTURE_AGENT" >/dev/null 2>&1
+BASELINE_ID="$(python3 - "$HUB_DIR/tasks.json" "$SEED_TASK_TEXT" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    tasks = json.load(fh).get("tasks", [])
+print(next((t["id"] for t in tasks if t.get("text") == sys.argv[2]), ""))
+PY
+)"
+hub report -p "$FIXTURE_PROJECT" --agent "$FIXTURE_AGENT" -k note \
+  -m "seed-note for task #$BASELINE_ID" >/dev/null 2>&1
 # END_FIXTURE_K3_SEED
 
 # START_FIXTURE_K3_ARTEFACTS
@@ -96,9 +128,10 @@ if [ -z "$CONSOLE_BIN" ] || [ ! -x "$CONSOLE_BIN" ]; then
 fi
 export BC_CONSOLE_BIN="$CONSOLE_BIN"
 
-# The client runs the scenario: tree-k3.txt is written from the rows bc_console read
-# (hub-view over BC_HUB_DIR), never from the store.
-python3 "$SCENARIO_DIR/headless_runner.py" --driver console --config "$CONFIG" "$SCENARIO_TSV"
+# The client runs the scenarios: tree-k3.txt is written from the rows bc_console read
+# (hub-view over BC_HUB_DIR), never from the store. The hub-side writes of the write
+# scenarios (2/4/5) go through the hub CLI of THIS fixture directory.
+python3 "$SCENARIO_DIR/headless_runner.py" --driver console --config "$CONFIG" "${SCENARIO_TSVS[@]}"
 
 # A catalog change AFTER the client's observation: the store export sees it, the
 # tree does not, so the verdict must be red (this is the independence proof).
