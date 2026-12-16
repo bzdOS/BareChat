@@ -1361,6 +1361,43 @@ android_env_guard() { # dir
   done
 }
 
+# START_ANDROID_LANE_PREPARE
+# purpose: Bring up a fresh adb server and connect the target device before the ANDROID lane uses it.
+#   Past runs left stale adb servers/transports (root-owned servers from sudo/root adb, stale logcat
+#   transport) that made adbd stop answering new handshakes and wedged the lane.
+# input: DEVICE; PB_ADB replaces adb (test seam). No DEVICE: nothing to do.
+# output: one "STAGE android adb ready" line; never fails the run.
+# sideEffects: [adb start-server, adb connect $DEVICE]
+# tags: [io]
+# END_ANDROID_LANE_PREPARE
+android_lane_prepare() {
+  local adb="${PB_ADB:-adb}" rc=0
+  [ -n "$DEVICE" ] || return 0
+  timeout 30 $adb start-server >/dev/null 2>&1 || rc=$?
+  timeout 30 $adb connect "$DEVICE" >/dev/null 2>&1 || rc=$?
+  echo "STAGE android adb ready device=$DEVICE (rc $rc)"
+  return 0
+}
+
+# START_ANDROID_LANE_TEARDOWN
+# purpose: Drop the adb transport and the adb server at the end of the ANDROID lane so a finished run
+#   does not leave stale servers/transports behind (class cause of the adb wedge: root/stale transports
+#   block new handshakes). Runs in the same teardown block as fixtures cleanup; cleanup failure must not
+#   change the scenario verdict.
+# input: DEVICE; PB_ADB replaces adb (test seam). No DEVICE: nothing to do.
+# output: one "STAGE android adb teardown" line; never fails the run.
+# sideEffects: [adb disconnect $DEVICE, adb kill-server]
+# tags: [io]
+# END_ANDROID_LANE_TEARDOWN
+android_lane_teardown() {
+  local adb="${PB_ADB:-adb}" rc=0
+  [ -n "$DEVICE" ] || return 0
+  timeout 30 $adb -s "$DEVICE" disconnect >/dev/null 2>&1 || rc=$?
+  timeout 30 $adb kill-server >/dev/null 2>&1 || rc=$?
+  echo "STAGE android adb teardown device=$DEVICE (rc $rc)"
+  return 0
+}
+
 phase_scenario() {
   local dir="$1" rc
   SCN_DEVICE_LOCK="$DEVICE_LOCK"
@@ -1370,6 +1407,7 @@ phase_scenario() {
       echo "STAGE scenario waited ${LANE_WAITED}s for android-device"; say "LANE android-device: waited ${LANE_WAITED}s ${dir##*/}"
       if supersede_stage android; then lane_release android-device; return 76; fi
       SCN_DEVICE_LOCK="$dir/scenario-device.lock"
+      android_lane_prepare
       android_env_guard "$dir"
     else
       echo "STAGE scenario FAIL: device busy: lock $DEVICE_LOCK still held after ${LOCK_WAIT}s"; return 75
@@ -1378,6 +1416,7 @@ phase_scenario() {
   device_display_reset   # under the device lock, before the scenario sees the screen
   phase_scenario_body "$dir"; rc=$?
   device_fixtures_drop "$dir"   # still under the device lock: no other run's scenario is on the device
+  android_lane_teardown
   lane_release android-device
   return "$rc"
 }
