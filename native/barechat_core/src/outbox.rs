@@ -276,6 +276,9 @@ pub fn outbox_delete(db_path: &str, txn_id: &str) -> Result<(), String> {
     let conn = outbox_open(db_path)?;
     conn.execute("DELETE FROM outbox WHERE txn_id = ?1", rusqlite::params![txn_id])
         .map_err(|e| e.to_string())?;
+    // Drop any WAL frames that still hold the deleted plaintext. The pragma
+    // returns a row, so it is read with query_row.
+    let _ = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
     // A held media send keeps its bytes next to the row: they go with it.
     held_media_remove_files(db_path, txn_id);
     Ok(())
