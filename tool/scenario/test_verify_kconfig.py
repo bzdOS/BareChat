@@ -42,10 +42,13 @@ def test_named_config_half_present_is_red(tmp_path):
     assert V.verify_config("k3", str(tmp_path)) != 0
 
 
-def test_named_config_divergence_is_red(tmp_path):
+def test_named_config_divergence_is_red(tmp_path, capsys):
     write(tmp_path, "tree-k3.txt", "a|b\n")
     write(tmp_path, "hub-k3.tsv", "a\tc\n")
     assert V.verify_config("k3", str(tmp_path)) != 0
+    out = capsys.readouterr().out
+    assert "divergence at line 1" in out
+    assert "'a', 'b'" in out and "'a', 'c'" in out
 
 
 def test_dir_without_artefacts_is_red(tmp_path, capsys):
@@ -93,3 +96,45 @@ def test_dir_cross_config_divergence_outside_sync_is_red(tmp_path, capsys):
     write(tmp_path, "hub-k3.tsv", f"{sync}\toffline\nfleet-hub.space\tдругое\n")
     assert V.compare(str(tmp_path)) != 0
     assert "outside the sync face" in capsys.readouterr().out
+
+
+def test_matrix_k3_sync_offline_is_green(tmp_path, capsys):
+    sync = V.HUB_IDS["sync"]
+    path = write(tmp_path, "tree-k3.txt", f"{sync}|offline\n")
+    assert V.matrix_check("k3", path) == 0
+    assert "red:" not in capsys.readouterr().out
+
+
+def test_matrix_k3_sync_synced_is_red(tmp_path, capsys):
+    sync = V.HUB_IDS["sync"]
+    path = write(tmp_path, "tree-k3.txt", f"{sync}|synced\n")
+    assert V.matrix_check("k3", path) != 0
+    assert "the matrix expects" in capsys.readouterr().out
+
+
+def test_matrix_k1_sync_synced_is_green(tmp_path):
+    sync = V.HUB_IDS["sync"]
+    path = write(tmp_path, "tree-k1.txt", f"{sync}|synced\n")
+    assert V.matrix_check("k1", path) == 0
+
+
+def test_matrix_missing_sync_row_is_red(tmp_path, capsys):
+    path = write(tmp_path, "tree-k3.txt", "fleet-hub.space|Флот\n")
+    assert V.matrix_check("k3", path) != 0
+    assert "sync scenario produced no artefact" in capsys.readouterr().out
+
+
+def test_matrix_k2_na_lines_are_explicit_with_reason(tmp_path, capsys):
+    sync = V.HUB_IDS["sync"]
+    path = write(tmp_path, "tree-k2.txt", f"{sync}|synced\n")
+    assert V.matrix_check("k2", path) == 0
+    out = capsys.readouterr().out
+    for name in ("task_card_status", "reaction_decision", "role_reply"):
+        assert f"N/A k2 {name}:" in out
+    assert out.count("N/A on K2") == 3
+
+
+def test_matrix_is_not_applied_without_a_hub_row(tmp_path, capsys):
+    path = write(tmp_path, "tree-k3.txt", "chatlist.room-row|a room\n")
+    assert V.matrix_check("k3", path) == 0
+    assert capsys.readouterr().out == ""

@@ -17,7 +17,8 @@
 #   TMPDIR), BC_HUB_CONFIG, HUB_STATE_CMD, BC_CONSOLE_BIN, FIXTURE_PROJECT,
 #   FIXTURE_AGENT, SEED_TASK_TEXT, <K>_KEEP=1 to keep the dir,
 #   <K>_MUTATE_AFTER_VIEW=1 to prove the verdict is red when the catalog
-#   changes after the client observed it.
+#   changes after the client observed it, <K>_CORRUPT_AFTER_VIEW=1 to prove the
+#   verdict is red and names the divergence when one hub artefact line is edited.
 # output: artefacts tree-<K>.txt (client view, pipe-separated) and hub-<K>.tsv
 #   (store, tab-separated) inside the fixture's hub dir; the runner's step lines
 #   and the verdict.
@@ -102,6 +103,11 @@ hub_fixture_mutate() {  # 0 when the caller asked for the post-view mutation
   [ "${!name:-0}" = "1" ]
 }
 
+hub_fixture_corrupt() {  # 0 when the caller asked for the edited-line negative
+  local name="${HUB_FIXTURE_CONFIG^^}_CORRUPT_AFTER_VIEW"
+  [ "${!name:-0}" = "1" ]
+}
+
 # START_FIXTURE_COMMON_TEARDOWN
 # contract:
 #   input: the rc of the fixture run.
@@ -158,6 +164,42 @@ PY
     -m "$HUB_FIXTURE_NOTE_PREFIX for task #$baseline_id" >/dev/null 2>&1
 }
 # END_FIXTURE_COMMON_SEED
+
+# START_FIXTURE_COMMON_CORRUPT
+# contract:
+#   input: the tree artefact, the hub artefact and the config of one fixture run.
+#   output: nothing when <K>_CORRUPT_AFTER_VIEW is not 1; otherwise one line of
+#     hub-<K>.tsv is edited into hub-<K>.corrupt.tsv and the verdict on
+#     (tree, corrupt hub) must be red AND name the divergence - a green or an
+#     unnamed red exits 1, because both are the same defect: no honest negative.
+# sideEffects: writes hub-<K>.corrupt.tsv inside the fixture dir only.
+hub_fixture_corrupt_check() {
+  hub_fixture_corrupt || return 0
+  local tree="$1" hub_tsv="$2"
+  local corrupt_tsv="${hub_tsv%.tsv}.corrupt.tsv"
+  python3 - "$hub_tsv" "$corrupt_tsv" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+with open(src, encoding="utf-8") as fh:
+    lines = fh.read().splitlines()
+if not lines:
+    sys.exit("corrupt negative: the hub artefact is empty")
+key, _, value = lines[0].partition("\t")
+lines[0] = "%s\t%s-edited" % (key, value)
+with open(dst, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(lines) + "\n")
+print("edited line 1: %s" % lines[0])
+PY
+  local rc=0 out
+  out="$(python3 "$HUB_FIXTURE_SCENARIO_DIR/verify_kconfig.py" "$tree" "$corrupt_tsv")" || rc=$?
+  printf '%s\n' "$out"
+  if [ "$rc" -eq 0 ] || ! printf '%s' "$out" | grep -q 'divergence'; then
+    echo "${HUB_FIXTURE_CONFIG} negative: one edited hub line did not turn the verdict red with a named divergence (rc=$rc)" >&2
+    exit 1
+  fi
+  echo "${HUB_FIXTURE_CONFIG} negative: verify red as expected on one edited hub line (rc=$rc)"
+}
+# END_FIXTURE_COMMON_CORRUPT
 
 # START_FIXTURE_COMMON_RUN
 # contract:
@@ -243,6 +285,7 @@ hub_fixture_run() {
     echo "${config}: artefacts $tree and $hub_tsv disagree (rc=$verdict)" >&2
     exit "$verdict"
   fi
+  hub_fixture_corrupt_check "$tree" "$hub_tsv"
   echo "${config}: green - $tree (client view) and $hub_tsv (store) agree"
   if hub_fixture_keep; then
     echo "${config} fixture kept (${config^^}_KEEP=1): $HUB_FIXTURE_DIR"

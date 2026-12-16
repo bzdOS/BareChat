@@ -15,7 +15,8 @@
 #   TMPDIR), BC_HUB_CONFIG, HUB_STATE_CMD, BC_CONSOLE_BIN, FIXTURE_PROJECT,
 #   FIXTURE_AGENT, SEED_TASK_TEXT, K3_KEEP=1 to keep the dir,
 #   K3_MUTATE_AFTER_VIEW=1 to prove the verdict is red when the catalog changes
-#   after the client observed it.
+#   after the client observed it, K3_CORRUPT_AFTER_VIEW=1 to prove the verdict
+#   is red and names the divergence when one hub artefact line is edited.
 # output: artefacts tree-k3.txt (client view, pipe-separated) and hub-k3.tsv
 #   (store, tab-separated) inside the hub dir; the runner's step lines and the
 #   verdict. K3 is the offline face: no sync marker, so the sync row is
