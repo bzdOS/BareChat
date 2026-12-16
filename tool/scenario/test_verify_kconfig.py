@@ -73,3 +73,23 @@ def test_dir_cross_config_divergence_is_red(tmp_path):
     write(tmp_path, "tree-k3.txt", "x|y\n")
     write(tmp_path, "hub-k3.tsv", "x\ty\n")
     assert V.compare(str(tmp_path)) != 0
+
+
+def test_dir_cross_config_sync_face_may_differ(tmp_path, capsys):
+    sync = V.HUB_IDS["sync"]
+    write(tmp_path, "tree-k1.txt", f"{sync}|synced\nfleet-hub.space|Флот\n")
+    write(tmp_path, "hub-k1.tsv", f"{sync}\tsynced\nfleet-hub.space\tФлот\n")
+    write(tmp_path, "tree-k3.txt", f"{sync}|offline\nfleet-hub.space|Флот\n")
+    write(tmp_path, "hub-k3.tsv", f"{sync}\toffline\nfleet-hub.space\tФлот\n")
+    assert V.compare(str(tmp_path)) == 0
+    assert "verify_kconfig: OK" in capsys.readouterr().out
+
+
+def test_dir_cross_config_divergence_outside_sync_is_red(tmp_path, capsys):
+    sync = V.HUB_IDS["sync"]
+    write(tmp_path, "tree-k1.txt", f"{sync}|synced\nfleet-hub.space|Флот\n")
+    write(tmp_path, "hub-k1.tsv", f"{sync}\tsynced\nfleet-hub.space\tФлот\n")
+    write(tmp_path, "tree-k3.txt", f"{sync}|offline\nfleet-hub.space|другое\n")
+    write(tmp_path, "hub-k3.tsv", f"{sync}\toffline\nfleet-hub.space\tдругое\n")
+    assert V.compare(str(tmp_path)) != 0
+    assert "outside the sync face" in capsys.readouterr().out

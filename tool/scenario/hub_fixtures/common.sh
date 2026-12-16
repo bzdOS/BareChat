@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_FIXTURE_COMMON
+# purpose: the shared body of the K1-K4 hub fixtures. One scenario set runs on
+#   every configuration: a thin k<N>.sh declares only the topology of its hub
+#   (where the catalog lives, whether a sync face exists) and calls
+#   hub_fixture_main; the seed, the runner call, the store export and the
+#   pairwise verdict live here once. The client (bc_console + core) writes
+#   tree-<K>.txt from what it read; HUB_STATE_CMD exports hub-<K>.tsv from the
+#   store with its own parsers; verify_kconfig.py compares the two and the
+#   K1-K4 matrix (the sync face, the N/A scenarios) is applied by the verdict,
+#   never by a scenario.
+# input: sourced by a fixture after it sets HUB_FIXTURE_CONFIG (k1..k4) and,
+#   optionally, HUB_FIXTURE_SYNC ("synced" when the topology has a bridge). Env
+#   contract: BC_HUB_DIR (optional override; default is a fresh mktemp under
+#   TMPDIR), BC_HUB_CONFIG, HUB_STATE_CMD, BC_CONSOLE_BIN, FIXTURE_PROJECT,
+#   FIXTURE_AGENT, SEED_TASK_TEXT, <K>_KEEP=1 to keep the dir,
+#   <K>_MUTATE_AFTER_VIEW=1 to prove the verdict is red when the catalog
+#   changes after the client observed it.
+# output: artefacts tree-<K>.txt (client view, pipe-separated) and hub-<K>.tsv
+#   (store, tab-separated) inside the fixture's hub dir; the runner's step lines
+#   and the verdict.
+# sideEffects: creates and removes a fresh temp hub directory (kept when
+#   <K>_KEEP=1); touches only that directory. No homeserver, no bridge.
+# END_FIXTURE_COMMON
+
+HUB_FIXTURE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+HUB_FIXTURE_SCENARIO_DIR="$HUB_FIXTURE_ROOT/tool/scenario"
+HUB_FIXTURE_CONFIG="${HUB_FIXTURE_CONFIG:-}"
+
+# START_FIXTURE_COMMON_VALUES
+# contract:
+#   input: the id of a generated hub scenario table and a step id.
+#   output: the step's value column, or empty when the table or the step is
+#     absent. The seed takes its names from the schema-generated tables - the
+#     fixture must record exactly what the scenario set looks for - so the
+#     literals live in schema/barechat.xml only, never copied into the fixture
+#     (owner law 18.11/21.11: repeated data is generated from one schema).
+fixture_step_value() {
+  local table="$HUB_FIXTURE_SCENARIO_DIR/generated/$1.hub.g.tsv" step="$2"
+  [ -f "$table" ] || return 0
+  awk -F'\t' -v s="$step" '$1 == s { print $7; exit }' "$table"
+}
+# END_FIXTURE_COMMON_VALUES
+
+# The seed values of the common scenario set, with the documented env overrides.
+hub_fixture_values() {
+  HUB_FIXTURE_PROJECT="${FIXTURE_PROJECT:-$(fixture_step_value agent_task_visible pick-project)}"
+  HUB_FIXTURE_AGENT="${FIXTURE_AGENT:-$(fixture_step_value role_reply pick-role)}"
+  HUB_FIXTURE_TASK_TEXT="${SEED_TASK_TEXT:-$(fixture_step_value task_card_status open-card)}"
+  HUB_FIXTURE_DECISION_TEXT="$(fixture_step_value reaction_decision open-card)"
+  HUB_FIXTURE_NOTE_PREFIX="$(fixture_step_value thread_details expect-thread-line)"
+}
+
+# START_FIXTURE_COMMON_ENV
+# contract:
+#   input: HUB_FIXTURE_CONFIG already set by the sourcing fixture.
+#   output: HUB_FIXTURE_DIR (the fresh temp hub), the hub env contract exported,
+#     and an EXIT trap that removes ONLY that directory.
+# sideEffects: creates the directory and its marker; refuses a dir outside the
+#   temp roots before any seed or teardown could touch a real hub base.
+hub_fixture_setup() {
+  if [ -z "$HUB_FIXTURE_CONFIG" ]; then
+    echo "hub fixture: HUB_FIXTURE_CONFIG is not set" >&2
+    exit 2
+  fi
+  local tmp_root="${TMPDIR:-/tmp}"
+  HUB_FIXTURE_DIR="${BC_HUB_DIR:-$(mktemp -d "${tmp_root%/}/hubd-${HUB_FIXTURE_CONFIG}.XXXXXX")}"
+  HUB_FIXTURE_MARKER="${HUB_FIXTURE_DIR}/.${HUB_FIXTURE_CONFIG}-fixture-created"
+  case "$HUB_FIXTURE_DIR" in
+    "$tmp_root"/*|/tmp/*|/var/tmp/*) ;;
+    *) echo "${HUB_FIXTURE_CONFIG} fixture: refuse: hub dir outside temp roots: $HUB_FIXTURE_DIR" >&2; exit 2 ;;
+  esac
+  mkdir -p "$HUB_FIXTURE_DIR"
+  : > "$HUB_FIXTURE_MARKER"
+
+  export BC_HUB_DIR="$HUB_FIXTURE_DIR"
+  export HUBD_DIR="$HUB_FIXTURE_DIR"
+  export PROJECT_HUB_DIR="$HUB_FIXTURE_DIR"
+  export HUBD_TEAM_DIR="$HUB_FIXTURE_DIR"   # queue root follows it (HUBD_QUEUE_DIR is the legacy name)
+  export HUBD_QUEUE_DIR="$HUB_FIXTURE_DIR/queues"
+  export BC_HUB_CONFIG="$HUB_FIXTURE_CONFIG"
+  unset BARECHAT_HS
+  if [ "${HUB_FIXTURE_SYNC:-}" = "synced" ]; then
+    # The topology has a bridge/server: the sync face of the hub is "synced" (the
+    # matrix expects it for K1/K2). The marker is the hub's own sync field, read by
+    # the client and by the store export alike.
+    printf 'synced\n' > "$HUB_FIXTURE_DIR/.sync-status"
+  fi
+  trap hub_fixture_teardown EXIT INT TERM
+}
+# END_FIXTURE_COMMON_ENV
+
+hub_fixture_keep() {  # 0 when the caller asked to keep this config's dir
+  local name="${HUB_FIXTURE_CONFIG^^}_KEEP"
+  [ "${!name:-0}" = "1" ]
+}
+
+hub_fixture_mutate() {  # 0 when the caller asked for the post-view mutation
+  local name="${HUB_FIXTURE_CONFIG^^}_MUTATE_AFTER_VIEW"
+  [ "${!name:-0}" = "1" ]
+}
+
+# START_FIXTURE_COMMON_TEARDOWN
+# contract:
+#   input: the rc of the fixture run.
+#   output: none; removes HUB_FIXTURE_DIR only when it carries this fixture's
+#     marker and <K>_KEEP is not 1, then exits with the given rc.
+# sideEffects: removes ONLY the directory this fixture created.
+hub_fixture_teardown() {
+  trap - EXIT INT TERM
+  local rc="${1:-$?}"
+  if ! hub_fixture_keep && [ -f "${HUB_FIXTURE_MARKER:-}" ]; then
+    cd "${TMPDIR:-/tmp}" 2>/dev/null || cd /tmp
+    rm -rf -- "$HUB_FIXTURE_DIR"
+  fi
+  unset BC_HUB_DIR HUBD_DIR PROJECT_HUB_DIR HUBD_TEAM_DIR HUBD_QUEUE_DIR \
+        BC_HUB_CONFIG HUB_STATE_CMD BARECHAT_HS BC_CONSOLE_BIN 2>/dev/null || true
+  exit "$rc"
+}
+# END_FIXTURE_COMMON_TEARDOWN
+
+# START_FIXTURE_COMMON_SEED
+# contract:
+#   input: the hub env contract of hub_fixture_setup.
+#   output: the fixture hub seeded through the hub CLI: a project card
+#     (projects/), a role queue (queues/), two tasks in that project for that
+#     role, and a thread note on the baseline task.
+# sideEffects: writes only inside HUB_FIXTURE_DIR.
+hub_fixture_seed() {
+  local name
+  for name in HUB_FIXTURE_PROJECT HUB_FIXTURE_AGENT HUB_FIXTURE_TASK_TEXT \
+              HUB_FIXTURE_DECISION_TEXT HUB_FIXTURE_NOTE_PREFIX; do
+    if [ -z "${!name:-}" ]; then
+      echo "${HUB_FIXTURE_CONFIG} fixture: $name is empty - the generated scenario tables are the seed contract" >&2
+      exit 2
+    fi
+  done
+  mkdir -p "$HUB_FIXTURE_DIR/queues"
+  hub init "$HUB_FIXTURE_DIR" >/dev/null 2>&1
+  hub card "$HUB_FIXTURE_PROJECT" -m "hub fixture project" >/dev/null 2>&1
+  hub queue send "$HUB_FIXTURE_AGENT" "hub fixture role queue" \
+    --from "$HUB_FIXTURE_PROJECT" --new-reader >/dev/null 2>&1
+  hub task add "$HUB_FIXTURE_TASK_TEXT" -p "$HUB_FIXTURE_PROJECT" --assignee "$HUB_FIXTURE_AGENT" \
+    --by "$HUB_FIXTURE_AGENT" >/dev/null 2>&1
+  hub task add "$HUB_FIXTURE_DECISION_TEXT" -p "$HUB_FIXTURE_PROJECT" \
+    --assignee "$HUB_FIXTURE_AGENT" --by "$HUB_FIXTURE_AGENT" >/dev/null 2>&1
+  local baseline_id
+  baseline_id="$(python3 - "$HUB_FIXTURE_DIR/tasks.json" "$HUB_FIXTURE_TASK_TEXT" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    tasks = json.load(fh).get("tasks", [])
+print(next((t["id"] for t in tasks if t.get("text") == sys.argv[2]), ""))
+PY
+  )"
+  hub report -p "$HUB_FIXTURE_PROJECT" --agent "$HUB_FIXTURE_AGENT" -k note \
+    -m "$HUB_FIXTURE_NOTE_PREFIX for task #$baseline_id" >/dev/null 2>&1
+}
+# END_FIXTURE_COMMON_SEED
+
+# START_FIXTURE_COMMON_RUN
+# contract:
+#   input: a seeded fixture and the generated scenario tables under
+#     tool/scenario/generated (hub_rooms_identity, task_card_status,
+#     thread_details, reaction_decision, role_reply, agent_task_visible,
+#     hub_silent_setup, sync_status) plus a bc_console binary.
+#   output: tree-<K>.txt written by the runner from the client's rows,
+#     hub-<K>.tsv written by HUB_STATE_CMD (default hub_state_export.py) from
+#     the store, and the verify_kconfig verdict; exit 0 only when they agree.
+# sideEffects: writes the two artefacts inside HUB_FIXTURE_DIR.
+hub_fixture_run() {
+  local config="$HUB_FIXTURE_CONFIG"
+  local scenario_tsvs=(
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/hub_rooms_identity.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/task_card_status.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/thread_details.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/reaction_decision.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/role_reply.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/agent_task_visible.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/hub_silent_setup.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/sync_status.hub.g.tsv"
+  )
+  local tsv
+  for tsv in "${scenario_tsvs[@]}"; do
+    if [ ! -f "$tsv" ]; then
+      echo "${config} fixture: missing generated scenario $tsv (run scripts/gen_schema.py)" >&2
+      exit 2
+    fi
+  done
+
+  local tree="$HUB_FIXTURE_DIR/tree-${config}.txt"
+  local hub_tsv="$HUB_FIXTURE_DIR/hub-${config}.tsv"
+
+  local console_bin="${BC_CONSOLE_BIN:-}"
+  if [ -z "$console_bin" ]; then
+    local candidate
+    for candidate in "$HUB_FIXTURE_ROOT/native/barechat_core/target/debug/bc_console" \
+                     "$HUB_FIXTURE_ROOT/native/barechat_core/target/release/bc_console"; do
+      if [ -x "$candidate" ]; then console_bin="$candidate"; break; fi
+    done
+  fi
+  if [ -z "$console_bin" ] || [ ! -x "$console_bin" ]; then
+    echo "${config} fixture: no bc_console binary (build it or set BC_CONSOLE_BIN)" >&2
+    exit 2
+  fi
+  export BC_CONSOLE_BIN="$console_bin"
+
+  # The client runs the scenarios: tree-<K>.txt is written from the rows bc_console
+  # read (hub-view over BC_HUB_DIR), never from the store. The hub-side writes of
+  # the write scenarios (2/4/5) go through the hub CLI of THIS fixture directory.
+  python3 "$HUB_FIXTURE_SCENARIO_DIR/headless_runner.py" --driver console --config "$config" \
+    "${scenario_tsvs[@]}"
+
+  # A catalog change AFTER the client's observation: the store export sees it, the
+  # tree does not, so the verdict must be red (this is the independence proof).
+  if hub_fixture_mutate; then
+    hub task add "hub late task" -p late-project --assignee late-role --by late-role \
+      >/dev/null 2>&1 || true
+  fi
+
+  # The store side, exported independently of the client view. HUB_STATE_CMD is the
+  # fixture env contract (a command string); the default reads the store directly.
+  if [ -n "${HUB_STATE_CMD:-}" ]; then
+    bash -c "$HUB_STATE_CMD" > "$hub_tsv"
+  else
+    HUB_STATE_CMD="python3 $HUB_FIXTURE_SCENARIO_DIR/hub_state_export.py $HUB_FIXTURE_DIR"
+    python3 "$HUB_FIXTURE_SCENARIO_DIR/hub_state_export.py" "$HUB_FIXTURE_DIR" > "$hub_tsv"
+  fi
+
+  local verdict=0
+  python3 "$HUB_FIXTURE_SCENARIO_DIR/verify_kconfig.py" "$config" || verdict=$?
+
+  if hub_fixture_mutate; then
+    if [ "$verdict" -eq 0 ]; then
+      echo "${config} negative: verify stayed green after the catalog changed - the producers are not independent" >&2
+      exit 1
+    fi
+    echo "${config} negative: verify red as expected (rc=$verdict)"
+    exit 0
+  fi
+  if [ "$verdict" -ne 0 ]; then
+    echo "${config}: artefacts $tree and $hub_tsv disagree (rc=$verdict)" >&2
+    exit "$verdict"
+  fi
+  echo "${config}: green - $tree (client view) and $hub_tsv (store) agree"
+  if hub_fixture_keep; then
+    echo "${config} fixture kept (${config^^}_KEEP=1): $HUB_FIXTURE_DIR"
+  fi
+}
+# END_FIXTURE_COMMON_RUN
+
+hub_fixture_main() {
+  HUB_FIXTURE_CONFIG="$1"
+  hub_fixture_values
+  hub_fixture_setup
+  hub_fixture_seed
+  hub_fixture_run
+}

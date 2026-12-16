@@ -75,6 +75,21 @@ def pair_diff(tree_text, hub_text):
     return None
 
 
+# START_VERIFY_SYNC_FACE
+# contract:
+#   input: an artefact text (tree: pipe fields, hub: tab fields) and its separator.
+#   output: the rows with the sync field removed. The K1-K4 matrix deliberately
+#     fixes a different sync face per configuration (K3 offline, K1/K2 synced,
+#     K4 offline->synced), so the cross-configuration "one tree" comparison must
+#     compare everything else; the sync face itself is checked against the
+#     matrix by matrix_check.
+# sideEffects: none.
+def without_sync(text, sep="|"):
+    return [line for line in text.splitlines()
+            if line.split(sep, 1)[0] != HUB_IDS["sync"]]
+# END_VERIFY_SYNC_FACE
+
+
 # START_VERIFY_COMPARE_DIR
 # contract:
 #   input: a directory holding tree-<K>.txt / hub-<K>.tsv for any of K1-K4.
@@ -110,11 +125,12 @@ def compare(artifacts_dir):
         for b in CONFIGS:
             if a >= b:
                 continue
-            if a in trees and b in trees and trees[a] != trees[b]:
-                print(f"FAIL: tree-{a}.txt != tree-{b}.txt")
+            if a in trees and b in trees and without_sync(trees[a]) != without_sync(trees[b]):
+                print(f"FAIL: tree-{a}.txt != tree-{b}.txt (outside the sync face)")
                 rc = 1
-            if a in hubs and b in hubs and hubs[a] != hubs[b]:
-                print(f"FAIL: hub-{a}.tsv != hub-{b}.tsv")
+            if (a in hubs and b in hubs
+                    and without_sync(hubs[a], "\t") != without_sync(hubs[b], "\t")):
+                print(f"FAIL: hub-{a}.tsv != hub-{b}.tsv (outside the sync face)")
                 rc = 1
     if not trees and not hubs:
         print(f"red: no artefacts in {artifacts_dir} (reason: nothing to verify)")

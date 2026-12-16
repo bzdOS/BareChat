@@ -717,17 +717,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub"/>
   </scenario>
   <scenario id="task_card_status">
-    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="K3 baseline task" platforms="hub"/>
+    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub"/>
     <step id="edit-status" action="tap" semantics-id="fleet-hub.task-status" value="high" platforms="hub"/>
     <step id="expect-new-status" action="expect-text" semantics-id="fleet-hub.task-status" value="high" platforms="hub"/>
   </scenario>
   <scenario id="thread_details">
-    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="K3 baseline task" platforms="hub"/>
+    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub"/>
     <step id="open-thread" action="tap" semantics-id="fleet-hub.task-thread" platforms="hub"/>
     <step id="expect-thread-line" action="expect-text" semantics-id="fleet-hub.task-thread" value="seed-note" platforms="hub"/>
   </scenario>
   <scenario id="reaction_decision">
-    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="K3 decision task" platforms="hub"/>
+    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub decision task" platforms="hub"/>
     <step id="react-accept" action="tap" semantics-id="fleet-hub.task-status" value="✅" platforms="hub"/>
     <step id="expect-decision" action="expect-text" semantics-id="fleet-hub.hub-board" value="approved" platforms="hub"/>
   </scenario>
@@ -737,7 +737,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-reply-queued" action="expect-text" semantics-id="fleet-hub.agent-step" value="hello from the owner" platforms="hub"/>
   </scenario>
   <scenario id="agent_task_visible">
-    <step id="pick-project" action="tap" semantics-id="fleet-hub.project-room" value="k3fixture" platforms="hub"/>
+    <step id="pick-project" action="tap" semantics-id="fleet-hub.project-room" value="hubfixture" platforms="hub"/>
     <step id="agent-adds-task" action="tap" semantics-id="fleet-hub.hub-task-button" value="agent made this" platforms="hub"/>
     <step id="sync-rooms" action="wait-sync" semantics-id="fleet-hub.space" platforms="hub"/>
     <step id="expect-card" action="expect-present" semantics-id="fleet-hub.task-card" value="agent made this" platforms="hub"/>
