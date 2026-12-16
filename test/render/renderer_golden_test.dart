@@ -12,10 +12,54 @@ import 'package:barechat/render/version_pointer.dart';
 
 const _samples = 'lib/render/samples';
 
+/// START_RENDERER_GOLDEN_PLATFORM
+/// purpose: Голден выбирается по суффиксу платформы прогона: Linux
+///   проверяет существующие *_linux.png, Android/Мак — свои
+///   *_android.png/*_mac.png. Голдена своей платформы нет при прогоне на
+///   ней = FAIL, а не молчаливый зелёный: замок падает, когда исчезает
+///   цель (снимок удалили или забыли снять).
+/// intent: один и тот же файл описания принимается на каждой платформе
+///   своим снимком, и пропажа снимка не выглядит как пройденный прогон.
+/// END_RENDERER_GOLDEN_PLATFORM
+
+/// Ключ — `Platform.operatingSystem` прогона, значение — суффикс голдена.
+const Map<String, String> _goldenPlatforms = <String, String>{
+  'linux': 'linux',
+  'android': 'android',
+  'macos': 'mac',
+};
+
+String? _platformSuffix() => _goldenPlatforms[Platform.operatingSystem];
+
+/// Путь голдена своей платформы. Отсутствующий файл на поддерживаемой
+/// платформе валит тест с командой снятия, а не проходит пустым.
+String _golden(String base) {
+  final suffix = _platformSuffix();
+  if (suffix == null) {
+    fail(
+      'no golden suffix for ${Platform.operatingSystem} '
+      '(known: ${_goldenPlatforms.keys.join(', ')})',
+    );
+  }
+  final path = 'goldens/${base}_$suffix.png';
+  // matchesGoldenFile resolves against this test file's directory; the
+  // existence lock must look at the same file, not at the project root.
+  if (!File('test/render/$path').existsSync()) {
+    fail(
+      'golden $path is missing for ${Platform.operatingSystem}: '
+      'capture it with test/render/capture_goldens.sh (test/render/README.md)',
+    );
+  }
+  return path;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('golden: sample renders on Linux', (tester) async {
+  testWidgets(
+    'golden: sample renders on ${Platform.operatingSystem}',
+    skip: _platformSuffix() == null,
+    (tester) async {
     tester.view.physicalSize = const Size(800, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -42,7 +86,7 @@ void main() {
 
     await expectLater(
       find.byType(Column),
-      matchesGoldenFile('goldens/render_sample_linux.png'),
+      matchesGoldenFile(_golden('render_sample')),
     );
   });
 
@@ -51,7 +95,10 @@ void main() {
   ///   указателя (major 2 против клиентского 1) — показывается текст из
   ///   описания, не пустой экран.
   /// END_RENDERER_GOLDEN_VERSION
-  testWidgets('golden: version fallback on Linux', (tester) async {
+  testWidgets(
+    'golden: version fallback on ${Platform.operatingSystem}',
+    skip: _platformSuffix() == null,
+    (tester) async {
     tester.view.physicalSize = const Size(800, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -75,7 +122,7 @@ void main() {
 
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/render_version_fallback_linux.png'),
+      matchesGoldenFile(_golden('render_version_fallback')),
     );
   });
 }
