@@ -1137,6 +1137,49 @@ async fn probe_roundtrip(hs: &str, user: &str, pass: &str, room_id: &str, body: 
     Ok(serde_json::json!({"ok": false, "error": "message not received by second session within 30 s", "sent_ms": sent_ms}))
 }
 
+// START_REVOKE_PROBE_DRAIN
+/// purpose: Read a broadcast channel until the predicate hits or the
+/// window ends. The session-change channel has capacity 1 and every
+/// concurrent 401 response broadcasts, so a receiver that slept
+/// through them first reports `Lagged(n)` (overwritten entries)
+/// while the newest change stays buffered for the next recv; a
+/// `try_recv` loop that exits on the first error loses that change
+/// (the old probe reported a healthy core as not session-ended).
+/// Count lagged entries and keep reading until the deadline.
+/// input: receiver, window length, match predicate.
+/// output: (matched, lagged entries skipped).
+/// sideEffects: none beyond consuming the receiver.
+async fn drain_broadcast_match<T: Clone>(
+    rx: &mut tokio::sync::broadcast::Receiver<T>,
+    window: Duration,
+    is_match: impl Fn(&T) -> bool,
+) -> (bool, u64) {
+    let deadline = std::time::Instant::now() + window;
+    let mut lagged: u64 = 0;
+    loop {
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() { break; }
+        match tokio::time::timeout(remaining, rx.recv()).await {
+            Ok(Ok(value)) => if is_match(&value) { return (true, lagged); },
+            Ok(Err(tokio::sync::broadcast::error::RecvError::Lagged(n))) => lagged += n as u64,
+            Ok(Err(tokio::sync::broadcast::error::RecvError::Closed)) => break,
+            Err(_) => break,
+        }
+    }
+    (false, lagged)
+}
+// END_REVOKE_PROBE_DRAIN
+
+fn revoke_window() -> Duration {
+    match std::env::var("BC_REVOKE_WINDOW_MS") {
+        Ok(v) => match v.trim().parse::<u64>() {
+            Ok(ms) if ms > 0 => Duration::from_millis(ms),
+            _ => Duration::from_millis(2000),
+        },
+        Err(_) => Duration::from_millis(2000),
+    }
+}
+
 /// Revoke this session's token with a real logout, then call the server with
 /// the dead token: expect M_UNKNOWN_TOKEN with soft_logout=false, and the core
 /// to publish the session-ended change.
@@ -1152,13 +1195,12 @@ async fn probe_revoke(hs: &str, user: &str, pass: &str) -> Result<serde_json::Va
             _ => (false, None),
         },
     };
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    let mut core_reported = false;
-    while let Ok(c) = changes.try_recv() {
-        if matches!(c, matrix_sdk::SessionChange::UnknownToken { .. }) { core_reported = true; }
-    }
+    let window = revoke_window();
+    let (core_reported, lagged) = drain_broadcast_match(&mut changes, window, |c| {
+        matches!(c, matrix_sdk::SessionChange::UnknownToken { .. })
+    }).await;
     let ok = refused && soft == Some(false) && core_reported;
-    Ok(serde_json::json!({"ok": ok, "refused_unknown_token": refused, "soft_logout": soft, "core_reported_session_ended": core_reported}))
+    Ok(serde_json::json!({"ok": ok, "refused_unknown_token": refused, "soft_logout": soft, "core_reported_session_ended": core_reported, "lagged": lagged, "window_ms": window.as_millis() as u64}))
 }
 
 #[cfg(test)]
@@ -1204,6 +1246,26 @@ mod tests {
         let u = room_info_json("!r:s", None, 0, 0, None, "leave");
         assert!(u["encrypted"].is_null() && u["name"].is_null());
         assert_eq!(room_info_json("!r:s", Some(false), 0, 0, None, "join")["encrypted"], false);
+    }
+    #[tokio::test]
+    async fn drain_broadcast_match_skips_lagged_and_finds_buffered() {
+        // Capacity-1 channel overflowed before any recv: the receiver
+        // must report Lagged(2) first and still deliver the buffered
+        // newest value on the next recv (the old try_recv drain
+        // exited on that first Lagged error and lost it).
+        let (tx, mut rx) = tokio::sync::broadcast::channel::<i32>(1);
+        for v in [1, 2, 3] { tx.send(v).unwrap(); }
+        let (found, lagged) = drain_broadcast_match(&mut rx, Duration::from_millis(200), |v| *v == 3).await;
+        assert!(found);
+        assert_eq!(lagged, 2);
+    }
+    #[tokio::test]
+    async fn drain_broadcast_match_times_out_without_match() {
+        let (tx, mut rx) = tokio::sync::broadcast::channel::<i32>(1);
+        tx.send(9).unwrap();
+        let (found, lagged) = drain_broadcast_match(&mut rx, Duration::from_millis(50), |v| *v == 3).await;
+        assert!(!found);
+        assert_eq!(lagged, 0);
     }
     #[test]
     fn membership_names_are_matrix_membership_values() {
