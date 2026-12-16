@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_TEST_VERIFY_KCONFIG_MODULE
+# MODULE: test_verify_kconfig.py
+# purpose: the configuration verdict is never green without artefacts: a named
+#   configuration needs BOTH tree and hub, an empty directory is red, a
+#   half-present set is red, an agreeing pair is green and a diverging one red.
+# input: none. output: pass/fail. sideEffects: temp files only.
+# usedBy: [pytest]
+# END_TEST_VERIFY_KCONFIG_MODULE
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import verify_kconfig as V  # noqa: E402
+
+
+def write(d, name, text):
+    path = os.path.join(str(d), name)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return path
+
+
+def test_named_config_missing_is_red(tmp_path, capsys):
+    assert V.verify_config("k3", str(tmp_path)) != 0
+    out = capsys.readouterr().out
+    assert "missing artefact tree-k3.txt" in out
+    assert "missing artefact hub-k3.tsv" in out
+
+
+def test_named_config_agree_is_green(tmp_path, capsys):
+    write(tmp_path, "tree-k3.txt", "a|b\n")
+    write(tmp_path, "hub-k3.tsv", "a\tb\n")
+    assert V.verify_config("k3", str(tmp_path)) == 0
+    assert "agree" in capsys.readouterr().out
+
+
+def test_named_config_half_present_is_red(tmp_path):
+    write(tmp_path, "tree-k3.txt", "a|b\n")
+    assert V.verify_config("k3", str(tmp_path)) != 0
+
+
+def test_named_config_divergence_is_red(tmp_path):
+    write(tmp_path, "tree-k3.txt", "a|b\n")
+    write(tmp_path, "hub-k3.tsv", "a\tc\n")
+    assert V.verify_config("k3", str(tmp_path)) != 0
+
+
+def test_dir_without_artefacts_is_red(tmp_path, capsys):
+    assert V.compare(str(tmp_path)) != 0
+    assert "nothing to verify" in capsys.readouterr().out
+
+
+def test_dir_with_agreeing_pair_is_green(tmp_path, capsys):
+    write(tmp_path, "tree-k3.txt", "a|b\n")
+    write(tmp_path, "hub-k3.tsv", "a\tb\n")
+    assert V.compare(str(tmp_path)) == 0
+    out = capsys.readouterr().out
+    assert "N/A k1" in out
+    assert "verify_kconfig: OK" in out
+
+
+def test_dir_incomplete_pair_is_red(tmp_path):
+    write(tmp_path, "tree-k3.txt", "a|b\n")
+    assert V.compare(str(tmp_path)) != 0
+
+
+def test_dir_cross_config_divergence_is_red(tmp_path):
+    write(tmp_path, "tree-k1.txt", "a|b\n")
+    write(tmp_path, "hub-k1.tsv", "a\tb\n")
+    write(tmp_path, "tree-k3.txt", "x|y\n")
+    write(tmp_path, "hub-k3.tsv", "x\ty\n")
+    assert V.compare(str(tmp_path)) != 0
