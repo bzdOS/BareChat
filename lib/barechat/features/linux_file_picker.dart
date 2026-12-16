@@ -70,12 +70,16 @@ class LinuxFilePickerWithParent {
   }
 
   // START_LINUX_FILE_PICKER_OPTIONS
-  /// purpose: Build the portal `OpenFile` options, including the start folder.
+  /// purpose: Build the portal `OpenFile` options: the start folder and a
+  /// request token that is unique per call.
   /// intent: `current_folder` is `ay` and must end with a NUL byte: the same
   /// path without it is silently ignored by the GTK chooser (measured on a
   /// headless stand-in: with NUL 40/40 reads opened the given directory,
-  /// without it 27/27 stayed on Recent). Kept separate from the D-Bus call so
-  /// a unit test can check the bytes without a portal.
+  /// without it 27/27 stayed on Recent). `handle_token` names the Request
+  /// object the portal creates, so it must be unique per call: two `OpenFile`
+  /// calls from one sender with one token collide on the same Request path.
+  /// Kept separate from the D-Bus call so a unit test can check both without
+  /// a portal.
   @visibleForTesting
   static Map<String, DBusValue> buildOpenOptions({
     required bool allowMultiple,
@@ -84,13 +88,23 @@ class LinuxFilePickerWithParent {
   }) {
     final folder = currentFolder ?? _startFolder();
     return <String, DBusValue>{
-      'handle_token': DBusString('flutter_picker'),
+      'handle_token': DBusString(nextHandleToken()),
       'multiple': DBusBoolean(allowMultiple),
       'modal': DBusBoolean(true),
       'filters': filters,
       if (folder.isNotEmpty) 'current_folder': currentFolderValue(folder),
     };
   }
+
+  /// Sequence behind `handle_token`: the portal accepts only letters, digits
+  /// and underscores there, and a token is never handed out twice.
+  static int _handleTokenSeq = 0;
+
+  /// The next portal-valid `handle_token`, unique for this process (the
+  /// portal's Request path is per sender, so a per-process sequence is
+  /// enough). Increment and read happen without an await between them.
+  @visibleForTesting
+  static String nextHandleToken() => 'barechat_picker_${++_handleTokenSeq}';
 
   /// `current_folder` as the portal expects it: the UTF-8 path plus a NUL.
   @visibleForTesting
