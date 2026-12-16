@@ -1339,6 +1339,28 @@ device_display_reset() {
   return 0
 }
 
+# START_ANDROID_ENV_GUARD
+# purpose: Before the Android scenario, under the device lock, remove every foreign
+#   package im.barechat.* except im.barechat itself (adb uninstall by name); each
+#   deletion is one line in the autobuild journal. im.barechat stays installed.
+# input: dir (run directory); DEVICE; PB_ADB replaces adb (test seam).
+# output: one "ANDROID env guard removed <n>"; never fails the run.
+# sideEffects: [adb shell pm list packages on $DEVICE, adb uninstall of foreign
+#   im.barechat.* packages, one journal line per deletion]
+# tags: [io]
+# END_ANDROID_ENV_GUARD
+android_env_guard() { # dir
+  local dir="$1" adb="${PB_ADB:-adb}" pkgs="" p
+  [ -n "$DEVICE" ] || return 0
+  pkgs="$("$adb" -s "$DEVICE" shell pm list packages 2>/dev/null \
+    | sed -nE 's/^package:im\.barechat\.(.*)/\1/p')"
+  for p in $pkgs; do
+    if "$adb" -s "$DEVICE" uninstall "im.barechat.$p" >/dev/null 2>&1; then
+      printf '%s\tenv-guard\t%s\tremoved im.barechat.%s\n' "$(now)" "${dir##*/}" "$p" | jappend
+    fi
+  done
+}
+
 phase_scenario() {
   local dir="$1" rc
   SCN_DEVICE_LOCK="$DEVICE_LOCK"
@@ -1348,6 +1370,7 @@ phase_scenario() {
       echo "STAGE scenario waited ${LANE_WAITED}s for android-device"; say "LANE android-device: waited ${LANE_WAITED}s ${dir##*/}"
       if supersede_stage android; then lane_release android-device; return 76; fi
       SCN_DEVICE_LOCK="$dir/scenario-device.lock"
+      android_env_guard "$dir"
     else
       echo "STAGE scenario FAIL: device busy: lock $DEVICE_LOCK still held after ${LOCK_WAIT}s"; return 75
     fi
