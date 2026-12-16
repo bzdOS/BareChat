@@ -115,17 +115,47 @@ def test_transitional_screen_then_chat_opens_details():
 
 
 def test_transitional_screen_that_never_settles_is_reported():
-    taps = []
+    taps, waits = [], []
 
     def read():
         return ["other", "content"]
 
     def settle(pred):
-        # both waits return the same unreadable/transitional screen
+        # every wait returns the same unreadable/transitional screen
+        waits.append(1)
         return ["other", "content"]
 
     why = core.open_details(taps.append, read, settle)
     assert taps == [] and "opener not on screen" in why and "other|content,other" in why
+    assert len(waits) == core.SETTLE_ROUNDS  # bounded, not forever
+
+
+def test_transition_longer_than_one_wait_is_waited_again_then_the_opener_is_tapped():
+    # ad5623f3, step media_autosave_gallery: the first read AND the first wait saw only
+    # content,navigationBarBackground; the chat was back on the next read. One wait (the old code) failed
+    # the step, the wait is now repeated.
+    taps = []
+    pre = iter([["content", "navigationBarBackground"], CHAT])
+
+    def settle(pred):
+        if pred is core.details_shown:
+            return DETAILS
+        return next(pre)
+
+    why = core.open_details(taps.append, lambda: ["content", "navigationBarBackground"], settle)
+    assert why == "" and taps == ["chat.chat-header-room-name"]
+
+
+def test_chat_on_the_first_read_is_not_waited_for():
+    taps, waits = [], []
+
+    def settle(pred):
+        waits.append(1)
+        return CHAT
+
+    why = core.open_details(taps.append, lambda: CHAT, settle)
+    assert taps == ["chat.chat-header-room-name"] and len(waits) == 1  # only the wait after the tap
+    assert why.startswith("room details did not open after the header tap")
 
 
 # ---- the guard: every platform opens the details through the core --------------------------------------

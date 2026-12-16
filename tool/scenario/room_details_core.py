@@ -40,23 +40,34 @@ def screen_summary(ids):
     return "%s|%s" % (kind, ",".join(have[:12]))
 
 
+# A screen with neither the opener nor the details is a transition left by the previous step, and it can
+# outlast ONE bounded wait of the harness: autobuild on ad5623f3, step media_autosave_gallery, the read and
+# the first settle both saw only 'content,navigationBarBackground', and the next dump was the full chat
+# (the earlier 4b3b91b4 run needed one settle). The wait is the harness's own bounded settle, repeated up
+# to SETTLE_ROUNDS while no opener and no details shows; nothing is tapped meanwhile, and as soon as the
+# chat or the details appears the wait ends.
+SETTLE_ROUNDS = 5
+
+
 def open_details(tap, read_ids, settle):
     """Open the details page with ONE tap on the header opener; '' when the page is shown, else the reason.
     tap(opener_id) taps it; read_ids() -> ids on screen now; settle(pred) -> ids after waiting (the harness's
-    existing bound) until pred(ids) holds. No retry: a second tap on an unknown screen could hit anything."""
+    existing bound) until pred(ids) holds. No retry of the tap: a second tap on an unknown screen could hit
+    anything. The wait before the tap is repeated (SETTLE_ROUNDS) but each round is the harness's own bound:
+    a transition may outlast one round, and waiting is the only safe thing on a screen that is neither the
+    chat nor the details."""
     ids = read_ids()
     if details_shown(ids):
         return ""
-    op = opener(ids)
-    if op is None:
-        # The screen can be transitional (animation / settling after a heavy step); wait for a
-        # known screen (opener or details) to appear, bounded by settle. No tap: only reading.
+    rounds = 0
+    while opener(ids) is None and rounds < SETTLE_ROUNDS:
         ids = settle(lambda x: details_shown(x) or opener(x) is not None)
+        rounds += 1
         if details_shown(ids):
             return ""
-        op = opener(ids)
-        if op is None:
-            return "room details opener not on screen (screen: %s)" % screen_summary(ids)
+    op = opener(ids)
+    if op is None:
+        return "room details opener not on screen (screen: %s)" % screen_summary(ids)
     tap(op)
     ids = settle(details_shown)
     if details_shown(ids):
