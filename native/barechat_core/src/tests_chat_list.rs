@@ -183,22 +183,7 @@ fn empty_batch_entry_does_not_erase_a_known_preview() {
     assert_eq!(m.row("!a").unwrap().latest_event.as_ref().unwrap().body.as_deref(), Some("b"));
 }
 
-#[test]
-fn hydrated_preview_survives_a_tick_without_cached_event() {
-    // room_store_merged_test.dart: 'hydrated preview survives a sync tick without a cached event'
-    // (also e2ee_preview_after_restart_test.dart: cold-loaded encrypted room gets its last message)
-    let mut m = model();
-    m.apply_tick(vec![at("!a", 1000), at("!b", 2000), row("!new")], true);
-    assert!(m.hydrate_preview("!new", ev("$e", 9000)));
-    assert_eq!(order(&m)[0], "!new");
-    tick(&mut m, vec![at("!a", 1000), at("!b", 2000), row("!new")]);
-    assert_eq!(order(&m)[0], "!new");
-    assert!(m.row("!new").unwrap().latest_event.is_some());
-    // a hydrate never overrides a real preview
-    assert!(!m.hydrate_preview("!new", ev("$f", 9999)));
-}
-
-// The next three have no Dart test: the create-event time as the join time of a
+// The next two have no Dart test: the create-event time as the join time of a
 // room that was there before the sign-in is core-only. A row whose tick had no
 // event time is ordered by its join time (`activity_for`'s last resort); the first
 // event time a later read brings takes its place.
@@ -208,14 +193,20 @@ fn joined(id: &str, t: i64) -> RowInput {
 }
 
 #[test]
-fn hydrated_preview_replaces_the_join_time_a_row_was_ordered_by() {
+fn a_client_fed_latest_event_fills_a_room_that_has_none_and_never_beats_a_tick() {
+    // Dart is the one place a preview is chosen; the core takes the event it
+    // feeds for the order, and a real tick event always wins over it.
     let mut m = model();
     tick(&mut m, vec![at("!a", 5000), joined("!new", 100)]);
-    assert_eq!(m.sort_time("!new"), Some(100), "no event time yet: ordered by the join time");
-    assert_eq!(order(&m), vec!["!a", "!new"]);
-    assert!(m.hydrate_preview("!new", ev("$e", 9000)));
+    tick(&mut m, vec![with_ev("!new", ev("$t", 7000))]);
+    assert!(!m.set_latest_event("!new", ev("$f", 9999)), "a real preview is never overwritten");
+    assert_eq!(m.row("!new").unwrap().latest_event.as_ref().unwrap().id, "$t");
+    let mut m = model();
+    tick(&mut m, vec![at("!a", 5000), joined("!new", 100)]);
+    assert!(m.set_latest_event("!new", ev("$e", 9000)));
     assert_eq!(m.sort_time("!new"), Some(9000), "the event time replaces the join time");
     assert_eq!(order(&m), vec!["!new", "!a"]);
+    assert!(!m.set_latest_event("!gone", ev("$x", 1)));
 }
 
 #[test]

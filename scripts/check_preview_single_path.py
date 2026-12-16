@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Lint: the chat-list preview of a room is chosen in ONE place.
 
-Rules (lib/ only):
+Rules (lib/ and native/barechat_core/src):
   1. `.hydratePreview(` is called only from lib/barechat/domain/sync_usecase.dart.
   2. Every function there that reads `_cachedVisibleEvents(` also calls
      `RoomStore.previewBehind(` (a cache older than the room's latest event
      time must not settle the preview).
+  3. native/barechat_core/src holds no preview-selection function: the core
+     keeps the latest event Dart chose (`set_latest_event`) and never picks
+     one itself (read_local_preview/pick_preview/needs_preview/
+     hydrate_preview/apply_hydrated are gone and must not come back).
 Exit 1 with the offending places on a violation.
 """
 import pathlib
@@ -14,6 +18,14 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OWNER = "lib/barechat/domain/sync_usecase.dart"
+NATIVE = ROOT / "native" / "barechat_core" / "src"
+NATIVE_PREVIEW_NAMES = (
+    "read_local_preview",
+    "pick_preview",
+    "needs_preview",
+    "hydrate_preview",
+    "apply_hydrated",
+)
 bad = []
 for p in sorted((ROOT / "lib").rglob("*.dart")):
     rel = p.relative_to(ROOT).as_posix()
@@ -28,6 +40,12 @@ for c in chunks:
     if reads and "previewBehind(" not in c:
         name = c.strip().splitlines()[0][:80]
         bad.append(f"{OWNER}: cache read without previewBehind in: {name}")
+for p in sorted(NATIVE.rglob("*.rs")):
+    rel = p.relative_to(ROOT).as_posix()
+    text = p.read_text(encoding="utf-8")
+    for name in NATIVE_PREVIEW_NAMES:
+        if re.search(rf"\b{name}\b", text):
+            bad.append(f"{rel}: native core chooses a preview again ({name})")
 if bad:
     print("\n".join(bad))
     sys.exit(1)

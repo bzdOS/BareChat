@@ -16,8 +16,8 @@
 //! the same rows give the same list whatever order they came in (restart seed
 //! versus sync batch).
 
-// Some model calls (hydrate_preview, mark_*) have no core-side caller yet: the
-// Dart-only sources are mirrored in later steps.
+// Some model reads (ids, row, sort_time, clear) have test-only callers: the
+// FFI entry points that use them live in room_list.rs.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
@@ -424,7 +424,7 @@ fn sort_time_of(activity: i64, r: &RowInput) -> i64 {
 /// `activity_for` for a row with no event time. A join time (for a room that was
 /// there before the sign-in, the time of its create event) says nothing of when
 /// the room was last active, so the first event time a later read brings
-/// (`hydrate_preview`, `apply_backfill`) takes its place; left in the activity it
+/// (`apply_backfill`) takes its place; left in the activity it
 /// would keep the row where the first sync put it.
 fn ordered_by_join_time(activity: i64, r: &RowInput) -> bool {
     activity > 0 && activity == r.joined_at
@@ -653,22 +653,6 @@ impl ChatListModel {
         dropped
     }
 
-    /// Joined rooms that lack a previewable latest event (none, a reaction, a
-    /// redaction or bare state), with the room's latest event time (what a
-    /// caller keys a "tried already" record on). Spaces and rooms that are not
-    /// joined have no preview to fill. Sorted by id.
-    pub fn needs_preview(&self) -> Vec<(String, i64)> {
-        let mut v: Vec<(String, i64)> = self
-            .rooms
-            .values()
-            .filter(|x| x.r.membership == Membership::Join && !x.r.is_space)
-            .filter(|x| x.r.latest_event.as_ref().map_or(true, |e| e.is_unpreviewable()))
-            .map(|x| (x.r.id.clone(), x.r.latest_event_time))
-            .collect();
-        v.sort();
-        v
-    }
-
     /// Joined rooms the sync left with NO evidence at all: no previewable
     /// latest event and no event time, or no member count (a direct chat
     /// excepted from the count rule). Only the server can say more about them.
@@ -691,8 +675,8 @@ impl ChatListModel {
 
     /// Takes what a server read found for a room the sync left empty: the
     /// event time and joined member count only where the row has none (a real
-    /// tick value always wins). The preview goes through `hydrate_preview`.
-    /// Returns whether the row changed.
+    /// tick value always wins). The preview itself is chosen by Dart and comes
+    /// in through `set_latest_event`. Returns whether the row changed.
     pub fn apply_backfill(&mut self, id: &str, time: i64, members: u32) -> bool {
         let Some(row) = self.rooms.get_mut(id) else { return false };
         let mut changed = false;
@@ -759,9 +743,11 @@ impl ChatListModel {
         changed
     }
 
-    /// Sets `ev` as the preview only if the room has none yet (a later sync
-    /// batch with a real latest event always wins).
-    pub fn hydrate_preview(&mut self, id: &str, ev: LatestEvent) -> bool {
+    /// Takes the latest event Dart chose for a room (Dart is the one place a
+    /// preview is chosen) only if the room has none yet (a later sync batch
+    /// with a real latest event always wins). It also fills the event time and
+    /// the activity a row had none of. Returns whether the row changed.
+    pub fn set_latest_event(&mut self, id: &str, ev: LatestEvent) -> bool {
         let own = self.own_user.clone();
         let Some(row) = self.rooms.get_mut(id) else { return false };
         let lacks = row.r.latest_event.as_ref().map_or(true, |e| e.is_unpreviewable());

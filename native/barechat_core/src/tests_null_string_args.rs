@@ -179,6 +179,7 @@ fn cases() -> Vec<Case> {
     ("barechat_set_typing", |h, buf| Int.check(h, unsafe { barechat_set_typing(h as *mut std::ffi::c_void, ptr::null(), ptr::null()) }, true)),
     ("barechat_mark_read", |h, buf| Int.check(h, unsafe { barechat_mark_read(h as *mut std::ffi::c_void, ptr::null(), ptr::null()) }, true)),
     ("barechat_delete_story", |h, buf| Int.check(h, unsafe { barechat_delete_story(h as *mut std::ffi::c_void, ptr::null(), ptr::null()) }, true)),
+    ("barechat_chat_list_latest_event", |h, buf| Int.check(h, unsafe { barechat_chat_list_latest_event(h, ptr::null(), ptr::null()) }, true)),
     ]
 }
 

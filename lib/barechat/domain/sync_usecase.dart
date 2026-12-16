@@ -13,6 +13,8 @@ import 'dart:io';
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/diag_trace.dart';
+import 'package:barechat/barechat/domain/chat_list_core_input.dart';
+import 'package:barechat/barechat/domain/chat_list_event_sink.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/notification_decision.dart';
@@ -793,6 +795,18 @@ class SyncUseCase {
     return room.latestEventTime > seen.time || _previewRetryable(seen);
   }
 
+  /// Hands a preview Dart chose to the core's chat list, when the backend is
+  /// the live core: the core orders by the latest event and never chooses a
+  /// preview itself. Best-effort: an unavailable core keeps the Dart preview.
+  Future<void> _feedCoreLatestEvent(String roomId, BCEvent ev) async {
+    final b = _backend;
+    if (b is! ChatListLatestEventSink) return;
+    try {
+      await (b as ChatListLatestEventSink)
+          .chatListLatestEvent(roomId, jsonEncode(chatListEventJson(ev)));
+    } catch (_) {}
+  }
+
   /// purpose: Give every joined room that lacks a preview one from its
   /// newest visible event: local cache first, network page only as fallback
   /// (REQ-CHAT-079); bounded by [kRoomWorkConcurrency], retries as in
@@ -819,6 +833,7 @@ class SyncUseCase {
         // the earlier result back if a merge dropped it.
         final ev = seen.event;
         if (ev != null && store.hydratePreview(room.id, ev)) {
+          await _feedCoreLatestEvent(room.id, ev);
           _syncController.add(BCSyncResult('', rooms: store.rooms));
         }
         continue;
@@ -866,6 +881,7 @@ class SyncUseCase {
             attempts: 1,
           );
           if (store.hydratePreview(room.id, visible.first)) {
+            await _feedCoreLatestEvent(room.id, visible.first);
             _syncController.add(BCSyncResult('', rooms: store.rooms));
           }
         } catch (_) {}

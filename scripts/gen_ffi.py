@@ -20,8 +20,9 @@ class GenConfig:
     lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
     prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
     class_name: str = 'RustSdkBackend'
-    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender'
+    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender'
     import_paths: list = field(default_factory=lambda: [
+        'package:barechat/barechat/domain/chat_list_event_sink.dart',
         'package:barechat/barechat/domain/core_error_kind.dart',
         'package:barechat/barechat/domain/core_log_source.dart',
         'package:barechat/barechat/domain/history_backup_capable.dart',
@@ -722,7 +723,9 @@ def _auto_methods(lines, funcs, cfg):
             continue
         ret = fn['ret']
         dart_ret = _dart_ret_type(ret)
-        method_name = name.removeprefix(p)
+        # `method:` names the Dart method when the spec wants a camelCase one
+        # (the same key the `result:` path reads); default is the bare name.
+        method_name = fn.get('method') or name.removeprefix(p)
         if fn.get('result'):
             _auto_result(lines, fn, cfg)
             continue

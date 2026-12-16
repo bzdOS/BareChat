@@ -106,6 +106,31 @@ pub extern "C" fn barechat_chat_list_state(handle: *const BareChatClient, config
     to_c_string(&crate::chat_list::chat_list_state_json(&m, &cfg, now_ms))
 }
 
+// START_BARECHAT_CHAT_LIST_LATEST_EVENT
+/// purpose: Hands the latest event Dart chose for one room to the core's chat
+///   list model. Dart is the one place a preview is chosen; the core keeps the
+///   event and its time only for the list's order, and only when the room has
+///   no previewable event yet (a later sync tick always wins).
+/// input: `handle`, `room_id`, `event_json` a LatestEvent object (the keys
+///   `room_json` emits).
+/// output: 0 when the event was taken or there was nothing to take; -1 on a
+///   null argument.
+/// sideEffects: mutates the account's chat list model.
+// END_BARECHAT_CHAT_LIST_LATEST_EVENT
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_chat_list_latest_event(
+    handle: *const BareChatClient,
+    room_id: *const c_char,
+    event_json: *const c_char,
+) -> i32 {
+    let bc = handle_ref!(handle, -1);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+    let ev_json = ffi_core::cstr_arg!(bc, event_json);
+    let Ok(ev) = serde_json::from_str::<crate::chat_list::LatestEvent>(ev_json) else { return 0 };
+    bc.account.chat_list.lock().unwrap_or_else(|e| e.into_inner()).set_latest_event(&rid, ev);
+    0
+}
+
 // START_BARECHAT_CHAT_LIST_COMPUTE
 /// purpose: The chat list for a given row list, with no account or handle:
 ///   the same rules as `barechat_chat_list_state`, fed a fresh model.

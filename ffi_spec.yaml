@@ -123,6 +123,16 @@ functions:
     ret: string
     result: map
     override: false
+  # Dart is the one place a chat-list preview is chosen; the core keeps the
+  # event and its time for the list's order. Dart hands the event it chose for
+  # a room to the live model here (event_json: a LatestEvent object).
+  - name: barechat_chat_list_latest_event
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_json, type: string}
+    ret: i32
+    method: chatListLatestEvent
   # The same chat list for a given row list, no account and no handle: a fresh
   # model is fed the rows as a snapshot. Same JSON shape as chat_list_state.
   # Hand-written static in ffi_overrides.tpl.dart

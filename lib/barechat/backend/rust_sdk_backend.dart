@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:convert';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:barechat/barechat/domain/chat_list_event_sink.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
@@ -84,6 +85,9 @@ typedef _ChatListBannerDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8
 
 typedef _ChatListStateC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _ChatListStateDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+
+typedef _ChatListLatestEventC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _ChatListLatestEventDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _ChatListComputeC = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _ChatListComputeDart = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
@@ -567,7 +571,7 @@ typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
 /// purpose: The real backend over the Rust SDK's C ABI: owns the native
 /// handle, drives sync jobs, and reports the session end to the router.
-class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender {
+class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender {
   DynamicLibrary? _lib;
   // Set only by withLookup: native symbols come from it before the library.
   Function? Function(String symbol)? _fakeLookup;
@@ -590,6 +594,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _SyncDart _sync;
   late final _ChatListBannerDart _chatListBanner;
   late final _ChatListStateDart _chatListState;
+  late final _ChatListLatestEventDart _chatListLatestEvent;
   late final _TimelineVisibleIdsDart _timelineVisibleIds;
   late final _TimelinePageMoreDart _timelinePageMore;
   late final _OrderEventsDart _orderEvents;
@@ -714,6 +719,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _lib!.lookupFunction<_GetRoomsC, _GetRoomsDart>('barechat_get_rooms');
     _chatListBanner = PerfTrace.w2('chat_list_banner', _native<_ChatListBannerDart>('barechat_chat_list_banner', () => _lib!.lookupFunction<_ChatListBannerC, _ChatListBannerDart>('barechat_chat_list_banner')));
     _chatListState = PerfTrace.w2('chat_list_state', _native<_ChatListStateDart>('barechat_chat_list_state', () => _lib!.lookupFunction<_ChatListStateC, _ChatListStateDart>('barechat_chat_list_state')));
+    _chatListLatestEvent = PerfTrace.w3('chat_list_latest_event', _native<_ChatListLatestEventDart>('barechat_chat_list_latest_event', () => _lib!.lookupFunction<_ChatListLatestEventC, _ChatListLatestEventDart>('barechat_chat_list_latest_event')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_ChatListComputeC, _ChatListComputeDart>('barechat_chat_list_compute');
@@ -3076,6 +3082,19 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       return decodeCoreJson(json) as Map<String, dynamic>;
     } finally {
       malloc.free(_configJson);
+    }
+  }
+
+  Future<void> chatListLatestEvent(String room_id, String event_json) async {
+    _check();
+    final _room_id = _toUtf8(room_id);
+    final _event_json = _toUtf8(event_json);
+    try {
+      final result = _chatListLatestEvent(_handle, _room_id, _event_json);
+      if (result != 0) throw _coreError(_lastFfiError('ChatListLatestEvent'));
+    } finally {
+      if (_room_id != nullptr) malloc.free(_room_id);
+      if (_event_json != nullptr) malloc.free(_event_json);
     }
   }
 

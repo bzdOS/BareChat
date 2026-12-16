@@ -2,20 +2,19 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! purpose: The chat list model's extra sources (chat_list_hydrate.rs): which
-//!   rooms need a preview, which event stands as one, that a hydrated preview
-//!   never beats a real one a later tick brought, the join / encryption marks
-//!   and the mute set derived from a push ruleset. Plain data in, no network.
+//! purpose: The chat list model's extra sources (chat_list_hydrate.rs): the
+//!   join / encryption marks and the mute set derived from a push ruleset.
+//!   Plain data in, no network.
 
-use crate::chat_list::{chat_list_state_json, LatestEvent};
-use crate::chat_list_hydrate::{apply_hydrated, muted_room_ids, pick_preview, todo_from_need};
+use crate::chat_list::chat_list_state_json;
+use crate::chat_list_hydrate::muted_room_ids;
 use crate::client_types::AccountState;
 use ruma::push::{
     Action, EventMatchConditionData, NewConditionalPushRule, NewPushRule, NewSimplePushRule,
     PushCondition, RuleKind, Ruleset,
 };
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 const ME: &str = "@me:hs";
 
@@ -26,129 +25,14 @@ fn ev_json(id: &str, ty: &str, ts: i64, body: &str) -> Value {
     })
 }
 
-fn reaction(id: &str, ts: i64) -> Value {
-    json!({
-        "id": id, "sender_id": "@bob:hs", "event_type": "m.reaction", "origin_server_ts": ts,
-        "content": {"m.relates_to": {"rel_type": "m.annotation", "event_id": "$x", "key": "x"}},
-    })
-}
-
 fn row(id: &str, membership: &str, latest: Value, time: i64) -> Value {
     json!({"id": id, "name": id, "membership": membership, "latest_event": latest,
            "latest_event_time": time, "member_count": 3})
 }
 
-fn latest(v: Value) -> LatestEvent {
-    serde_json::from_value(v).unwrap()
-}
-
 fn state(acc: &AccountState) -> Value {
     let m = acc.chat_list.lock().unwrap();
     serde_json::from_str(&chat_list_state_json(&m, "", 10_000)).unwrap()
-}
-
-fn needs(acc: &AccountState) -> Vec<String> {
-    acc.chat_list.lock().unwrap().needs_preview().into_iter().map(|(id, _)| id).collect()
-}
-
-// (a) which rooms need a preview
-
-#[test]
-fn rooms_without_a_previewable_latest_event_need_one() {
-    let acc = AccountState::default();
-    acc.feed_chat_list(
-        Some(ME),
-        &[
-            row("!none:hs", "join", Value::Null, 0),
-            row("!react:hs", "join", reaction("$r", 2_000), 2_000),
-            row("!state:hs", "join", ev_json("$s", "m.room.member", 2_000, ""), 2_000),
-            row("!good:hs", "join", ev_json("$g", "m.room.message", 2_000, "hi"), 2_000),
-            row("!inv:hs", "invite", Value::Null, 0),
-            json!({"id": "!space:hs", "membership": "join", "is_space": true, "latest_event": null}),
-        ],
-        false,
-    );
-    assert_eq!(needs(&acc), ["!none:hs", "!react:hs", "!state:hs"]);
-}
-
-#[test]
-fn needs_carry_the_latest_event_time() {
-    let acc = AccountState::default();
-    acc.feed_chat_list(Some(ME), &[row("!r:hs", "join", reaction("$r", 7_000), 7_000)], false);
-    assert_eq!(acc.chat_list.lock().unwrap().needs_preview(), [("!r:hs".to_owned(), 7_000)]);
-}
-
-#[test]
-fn pick_preview_takes_the_newest_visible_event() {
-    let events = vec![
-        ev_json("$old", "m.room.message", 1_000, "old"),
-        ev_json("$new", "m.room.message", 2_000, "new"),
-        reaction("$r", 3_000),
-        ev_json("$m", "m.room.member", 3_500, ""),
-        json!({"id": "$red", "event_type": "m.room.redaction", "origin_server_ts": 4_000}),
-        json!({
-            "id": "$edit", "sender_id": "@bob:hs", "event_type": "m.room.message", "origin_server_ts": 5_000,
-            "body": "* new!", "content": {"m.relates_to": {"rel_type": "m.replace", "event_id": "$new"}},
-        }),
-    ];
-    assert_eq!(pick_preview(&events).unwrap().id, "$new");
-    assert!(pick_preview(&[reaction("$r", 1)]).is_none());
-    assert!(pick_preview(&[]).is_none());
-}
-
-#[test]
-fn a_room_read_empty_three_times_for_the_same_time_is_left_alone() {
-    let need = vec![("!a:hs".to_owned(), 5), ("!b:hs".to_owned(), 5), ("!c:hs".to_owned(), 5)];
-    let mut tried: HashMap<String, (i64, u32)> = HashMap::new();
-    tried.insert("!a:hs".into(), (5, 3)); // exhausted at this time
-    tried.insert("!b:hs".into(), (5, 2)); // one more try
-    tried.insert("!c:hs".into(), (4, 3)); // the latest time moved: read again
-    let todo: Vec<String> = todo_from_need(&need, &tried).into_iter().map(|(i, _)| i).collect();
-    assert_eq!(todo, ["!b:hs", "!c:hs"]);
-}
-
-// (b) hydration versus a real preview
-
-#[test]
-fn a_hydrated_preview_fills_a_room_that_has_none() {
-    let acc = AccountState::default();
-    acc.feed_chat_list(Some(ME), &[row("!a:hs", "join", reaction("$r", 2_000), 2_000)], false);
-    let found = vec![("!a:hs".to_owned(), Some(latest(ev_json("$h", "m.room.message", 1_500, "from cache"))))];
-    assert_eq!(apply_hydrated(&mut acc.chat_list.lock().unwrap(), found), 1);
-    let s = state(&acc);
-    assert_eq!(s["state"]["sections"]["active"][0]["preview"]["text"], "from cache");
-    assert!(needs(&acc).is_empty());
-}
-
-#[test]
-fn a_hydrated_preview_never_overwrites_a_real_one_a_later_tick_brought() {
-    let acc = AccountState::default();
-    acc.feed_chat_list(Some(ME), &[row("!a:hs", "join", Value::Null, 0)], false);
-    // The cache read ran while a later tick delivered the room's real latest event.
-    let found = vec![("!a:hs".to_owned(), Some(latest(ev_json("$h", "m.room.message", 1_500, "from cache"))))];
-    acc.feed_chat_list(Some(ME), &[row("!a:hs", "join", ev_json("$t", "m.room.message", 9_000, "from tick"), 9_000)], false);
-    assert_eq!(apply_hydrated(&mut acc.chat_list.lock().unwrap(), found), 0);
-    let s = state(&acc);
-    assert_eq!(s["state"]["sections"]["active"][0]["preview"]["text"], "from tick");
-}
-
-#[test]
-fn a_hydrated_preview_for_a_room_that_left_the_list_is_ignored() {
-    let acc = AccountState::default();
-    let found = vec![("!gone:hs".to_owned(), Some(latest(ev_json("$h", "m.room.message", 1, "x"))))];
-    assert_eq!(apply_hydrated(&mut acc.chat_list.lock().unwrap(), found), 0);
-}
-
-#[test]
-fn a_sender_name_read_locally_lands_on_the_latest_event() {
-    let acc = AccountState::default();
-    acc.feed_chat_list(Some(ME), &[row("!a:hs", "join", ev_json("$g", "m.room.message", 2_000, "hi"), 2_000)], false);
-    let need = acc.chat_list.lock().unwrap().needs_sender_name();
-    assert_eq!(need, [("!a:hs".to_owned(), "@bob:hs".to_owned())]);
-    assert!(acc.chat_list.lock().unwrap().set_latest_sender_name("!a:hs", "Bob"));
-    assert!(acc.chat_list.lock().unwrap().needs_sender_name().is_empty());
-    let s = state(&acc);
-    assert_eq!(s["state"]["sections"]["active"][0]["preview"]["sender_name"], "Bob");
 }
 
 // (c) join and encryption marks
