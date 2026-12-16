@@ -21,6 +21,9 @@ if [ -z "$VERSION" ]; then
   exit 1
 fi
 
+### Stamp the app icons and the core output lists into this working copy ###
+python3 scripts/stamp_app_icons.py --worktree "$ROOT"
+
 ### Make release build ###
 flutter build macos --release
 

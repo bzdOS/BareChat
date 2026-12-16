@@ -9,8 +9,9 @@
 # input: scripts/brand/icons/{ios,macos}/*.png (or --source DIR); a working
 #   copy with ios/ and macos/ app-icon sets and their barechat_core.podspec.
 # output: rc 0 after copying every PNG named by each Contents.json into the
-#   matching AppIcon.appiconset, and adding libbarechat_core.a to the
-#   :output_files of the 'Build BareChat core' phase in both podspecs; rc 1 on
+#   matching AppIcon.appiconset, adding libbarechat_core.a to the
+#   :output_files of the 'Build BareChat core' phase in both podspecs, and
+#   printing the one summary line "stamped N icons"; rc 1 on
 #   a missing or wrong-sized source PNG, a source PNG the Contents.json does
 #   not name, or a podspec without the one expected :output_files line.
 # intent: the platform trees are frozen, so the fix is applied when the build
@@ -172,10 +173,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     worktree = os.path.abspath(args.worktree)
     source = os.path.abspath(args.source)
+    stamped = 0
     for name, rel in ICON_SETS.items():
-        stamp_icon_set(worktree, source, name, rel, args.dry_run)
+        updated, unchanged = stamp_icon_set(worktree, source, name, rel, args.dry_run)
+        stamped += updated + unchanged
     for rel in PODSPECS:
         patch_podspec(worktree, rel, args.dry_run)
+    verb = "would stamp" if args.dry_run else "stamped"
+    print(f"{verb} {stamped} icons")
     return 0
 
 
