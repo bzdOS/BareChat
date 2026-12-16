@@ -160,6 +160,30 @@ def test_harness_builds_exactly_the_shared_list_minus_its_exceptions(platform):
     assert set(harness_steps(platform)) == set(CANON) - excluded(platform)
 
 
+# START_ANDROID_KIND_LISTS
+# purpose: The Android fixture's kind lists (recv, send, app send, large) are what the shared file declares
+#   for Android minus its exceptions, in the declared order - never a literal copied next to the schema.
+# input: tool/scenario/media_steps.json and tool/android_scenario/media_fixtures.py.
+# output: one assertion per list; a literal that contradicts the schema (a kind declared as an exception
+#   still expected) turns it red.
+# sideEffects: none.
+# END_ANDROID_KIND_LISTS
+def test_android_kind_lists_are_the_shared_order_minus_exceptions():
+    steps = {s["name"]: s for s in SHARED["steps"]}
+    order = expected("android")
+
+    def kinds(direction, large=False, app=None):
+        return [steps[n]["kind"] for n in order
+                if steps[n]["direction"] == direction
+                and (steps[n].get("optional") == "large") == large
+                and (app is None or (steps[n]["kind"] in SHARED["app_flow_kinds"]) == app)]
+
+    assert mf.KINDS == kinds("recv")
+    assert mf.SEND_KINDS == kinds("send", app=False)
+    assert mf.APP_SEND_KINDS == kinds("send", app=True)
+    assert mf.LARGE_KINDS == kinds("send", large=True)
+
+
 def test_linux_has_the_old_large_name_gone_and_the_canonical_one():
     got = linux_steps()
     assert "media_send_large" not in got and "media_send_file_large" in got
