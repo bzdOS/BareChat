@@ -527,7 +527,13 @@ mod revoked_token_tests {
     #[tokio::test]
     async fn revoked_token_without_refresh_token_ends_session() {
         let (a, b) = probe(None, "norefresh").await;
-        assert!(a || b);
+        // Behavioral property, not no-crash: a server logout of a
+        // session without a refresh token must end the core session
+        // both ways it can be observed — the sync error kind ends
+        // the session (a) and the session-change broadcast flags it
+        // (b). `a || b` passed even when the broadcast never fired.
+        assert!(a, "revoked token without refresh: sync error kind must end the session");
+        assert!(b, "server logout must broadcast the session-ended change");
     }
 
     #[tokio::test]
