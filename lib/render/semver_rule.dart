@@ -67,6 +67,11 @@ class Semver {
   }
 }
 
+/// Число версии набора, производное от semver (единственный источник):
+/// major·10000 + minor·100 + patch; null для неразборчивой версии. Этим числом
+/// пользуются, когда явного числа в данных/указателе нет.
+int? widgetSetNumber(String version) => Semver.tryParse(version)?.asNumber;
+
 /// Результат сверки числа с семантической версией.
 enum SemverCheck { ok, divergence, unparseable }
 

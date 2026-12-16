@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:barechat/render/preconditions.dart';
 import 'package:barechat/render/semver_rule.dart';
 import 'package:barechat/render/version_pointer.dart';
+import 'package:barechat/widgets/hub/widget_vocab.dart';
 
 /// Дескриптор одного виджета описания: тип + данные.
 class WidgetDescriptor {
@@ -63,15 +64,17 @@ class RenderResult {
       widget = null;
 }
 
-/// Локально известные виджеты дизайна 0.9 (каркас; пополняется дорожкой L2).
+/// Базовые типы rfw-ядра, которые рендерер строит сам (не из словаря хаба).
+const Set<String> _kBaseWidgetTypes = <String>{'Text', 'Column', 'Row'};
+
+/// Локально известные виджеты: базовые rfw-типы + словарь хаба + фолбэк.
+/// Словарь хаба берётся из одного источника с сервером
+/// (`lib/widgets/hub/widget_vocab.dart`, генерируется из WIDGETS.md), поэтому
+/// набор известных имён не может разойтись с зарегистрированными билдерами
+/// `createHubWidgetLibrary()`.
 const Set<String> kKnownWidgetTypes = <String>{
-  'Text',
-  'Column',
-  'Row',
-  'TaskCard',
-  'PresenceStrip',
-  'LawsCard',
-  'JournalRow',
+  ..._kBaseWidgetTypes,
+  ...kHubWidgetNames,
   'HubFallback',
 };
 
@@ -150,8 +153,11 @@ class Renderer {
     )) {
       return RenderResult.fallback(pointer.fallbackText);
     }
-    // «одно число ↔ semver»: число в данных не должно расходиться.
-    final number = _declaredNumber(dataDoc);
+    // «одно число ↔ semver»: число в данных не должно расходиться. Ключ числа
+    // в данных — widget_set_version_num (как в WIDGETS.md); если числа нет,
+    // оно выводится из semver указателя (единственный источник).
+    final number =
+        _declaredNumber(dataDoc) ?? widgetSetNumber(pointer.widgetSetVersion);
     if (checkNumberVsSemver(pointer.widgetSetVersion, number) ==
         SemverCheck.divergence) {
       return RenderResult.fallback(pointer.fallbackText);
@@ -197,9 +203,11 @@ class Renderer {
   }
 
   /// Число версии набора, объявленное где-то в данных (если есть).
+  /// Ключ — `widget_set_version_num` (контракт WIDGETS.md); производное от
+  /// semver, поэтому при отсутствии считается из версии указателя.
   int? _declaredNumber(dynamic doc) {
     if (doc is Map<dynamic, dynamic>) {
-      final value = doc['widget_set_version_number'];
+      final value = doc['widget_set_version_num'];
       if (value is int) return value;
       for (final element in doc.values) {
         final found = _declaredNumber(element);

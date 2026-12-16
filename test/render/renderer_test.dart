@@ -20,6 +20,7 @@ import 'package:barechat/render/preconditions.dart';
 import 'package:barechat/render/renderer.dart';
 import 'package:barechat/render/semver_rule.dart';
 import 'package:barechat/render/version_pointer.dart';
+import 'package:barechat/widgets/hub/hub_widget_library.dart';
 
 const _samples = 'lib/render/samples';
 
@@ -107,6 +108,64 @@ void main() {
     ]) {
       expect(kKnownWidgetTypes, contains(type), reason: type);
     }
+  });
+
+  test('известные типы покрывают библиотеку хаба и фолбэк', () {
+    final registered = createHubWidgetLibrary().widgets.keys;
+    expect(kKnownWidgetTypes, containsAll(registered));
+    expect(kKnownWidgetTypes, contains('HubFallback'));
+    expect(kKnownWidgetTypes, contains('Text'));
+  });
+
+  test('число версии набора выводится из semver', () {
+    expect(widgetSetNumber('1.0.0'), 10000);
+    expect(widgetSetNumber('0.9.2'), 902);
+    expect(widgetSetNumber('2.3.4'), 20304);
+    expect(widgetSetNumber('bad'), isNull);
+  });
+
+  test('ключ числа — widget_set_version_num, фантомный не читается', () {
+    final package = utf8.encode(
+      jsonEncode(<String, dynamic>{
+        'widgets': <dynamic>[
+          <String, dynamic>{'type': 'Text', 'data': 'x'},
+        ],
+        'data': <String, dynamic>{},
+      }),
+    );
+    final pointer = VersionPointer(
+      widgetSetVersion: '1.0.0',
+      sha256: packageSha256(package),
+      fallbackText: 'fb',
+    );
+    final renderer = Renderer(pointer);
+    expect(
+      renderer
+          .render(
+            packageBytes: package,
+            dataDoc: <String, dynamic>{'widget_set_version_num': 10000},
+          )
+          .kind,
+      RenderResultKind.rendered,
+    );
+    expect(
+      renderer
+          .render(
+            packageBytes: package,
+            dataDoc: <String, dynamic>{'widget_set_version_num': 9999},
+          )
+          .kind,
+      RenderResultKind.fallback,
+    );
+    expect(
+      renderer
+          .render(
+            packageBytes: package,
+            dataDoc: <String, dynamic>{'widget_set_version_number': 9999},
+          )
+          .kind,
+      RenderResultKind.rendered,
+    );
   });
 
   testWidgets('указатель и пакет из локальных файлов рендерятся', (
