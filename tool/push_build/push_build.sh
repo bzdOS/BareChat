@@ -1339,6 +1339,28 @@ device_display_reset() {
   return 0
 }
 
+# START_DEVICE_SCREEN_RESET
+# purpose: Wake the device and clear the lockscreen / notification shade before the scenario.
+#   A finished run can leave the emulator on the keyguard with the shade or quick settings open;
+#   on 16.12 the reused android lane sat on the systemui keyguard/notification_panel for the whole
+#   login wait, uiautomator dumped only systemui, the app never reached the foreground and login
+#   failed rc=1. Restarting the adb server does not change the device screen, so a locked or shaded
+#   screen persists across reused ticks; this resets that device state, not the adb transport.
+# input: DEVICE; PB_ADB replaces adb (test seam). No DEVICE: nothing to do.
+# output: one "STAGE scenario screen reset" line; never fails the run.
+# sideEffects: [adb shell input keyevent WAKEUP, wm dismiss-keyguard, cmd statusbar collapse on $DEVICE]
+# tags: [io]
+# END_DEVICE_SCREEN_RESET
+device_screen_reset() {
+  local adb="${PB_ADB:-adb}"
+  [ -n "$DEVICE" ] || return 0
+  timeout 30 $adb -s "$DEVICE" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  timeout 30 $adb -s "$DEVICE" shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  timeout 30 $adb -s "$DEVICE" shell cmd statusbar collapse >/dev/null 2>&1 || true
+  echo "STAGE scenario screen reset: wake, dismiss-keyguard, collapse shade"
+  return 0
+}
+
 # START_ANDROID_ENV_GUARD
 # purpose: Before the Android scenario, under the device lock, remove every foreign
 #   package im.barechat.* except im.barechat itself (adb uninstall by name); each
@@ -1414,6 +1436,7 @@ phase_scenario() {
     fi
   fi
   device_display_reset   # under the device lock, before the scenario sees the screen
+  device_screen_reset    # wake/unlock/collapse: a locked shade from a past run must not cover the app
   phase_scenario_body "$dir"; rc=$?
   device_fixtures_drop "$dir"   # still under the device lock: no other run's scenario is on the device
   android_lane_teardown
