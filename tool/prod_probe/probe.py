@@ -18,6 +18,7 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Temporary thresholds — replace from the schema once it carries them.
 DEFAULT_THRESHOLDS = {
     "login_ms": 10000, "first_sync_ms": 30000, "rooms_usable_ms": 60000,
     "room_open_ms": 5000, "roundtrip_ms": 20000, "step_overall_ms": 120000,
