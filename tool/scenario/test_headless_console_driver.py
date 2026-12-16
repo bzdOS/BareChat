@@ -55,6 +55,10 @@ elif verb == "redact":
             if e["event_id"] == sys.argv[5]:
                 e["redacted"] = True
     out = {"ok": True, "op": "redact", "event_id": "$rd"}
+elif verb == "hub-view":
+    # the catalog the client sees; FAKE_HUB_ROWS lets a test differ from the store
+    out = {"ok": True, "op": "hub-view", "space": "Флот",
+           "rows": json.loads(os.environ.get("FAKE_HUB_ROWS") or '[["fleet-hub.space", "Флот"]]')}
 elif verb == "timeline":
     shown = []
     for e in reversed(evs):  # newest first, like the core
@@ -165,7 +169,7 @@ def test_no_register(stand):
         drv._call("register")
     assert hr.CONSOLE_VERBS == frozenset(("login", "rooms", "open-room", "send", "timeline", "sync",
                                           "react", "redact", "create-room", "invite", "join", "send-file",
-                                          "leave", "forget", "room-info", "edit", "thread"))
+                                          "leave", "forget", "room-info", "edit", "thread", "hub-view"))
     for verb in ("register", "logout", "anything-else"):
         with pytest.raises(RuntimeError, match="not allowed"):
             drv._call(verb)
@@ -421,3 +425,92 @@ def test_full_reaction_and_delete_scenarios_run_end_to_end(stand, name):
     assert not [r for r in res if r[1] != hr.PASS], res
     assert not any("no verb" in r[2] for r in res)
     assert all(c["argv"][0] != "register" for c in calls(tmp))
+
+
+# --- the hub catalog view: the client reads a hub folder offline -------------------
+
+def hub_env(tmp_path, rows=None):
+    """Env for a hub-only run: no BARECHAT_HS, no stand account, only the console."""
+    p = tmp_path / "bc_console"
+    p.write_text(FAKE_CONSOLE % {"py": sys.executable})
+    p.chmod(0o755)
+    env = {"PATH": os.environ.get("PATH", ""), "BC_CONSOLE_BIN": str(p),
+           "FAKE_LOG": str(tmp_path / "calls.jsonl"), "BC_HUB_DIR": str(tmp_path / "hub")}
+    (tmp_path / "hub").mkdir()
+    if rows is not None:
+        env["FAKE_HUB_ROWS"] = json.dumps(rows)
+    return env
+
+
+def hub_scenario():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated",
+                        "hub_rooms_identity.hub.g.tsv")
+    return hr.load(path)
+
+
+def test_hub_view_runs_without_homeserver_or_account(tmp_path):
+    rows = [["fleet-hub.space", "Флот"], ["fleet-hub.project-room", "alpha"],
+            ["fleet-hub.agent-contact", "dev"]]
+    env = hub_env(tmp_path, rows)
+    drv = hr.ConsoleDriver(env=env)
+    res = hr.run_scenario(drv, hub_scenario())
+    assert not [r for r in res if r[1] != hr.PASS], res
+    # every read was recorded as an artefact row, and the hub was read the offline way
+    assert (hr.HUB_SPACE, "Флот") in drv.hub_rows
+    assert (hr.HUB_PROJECT_ROOM, "alpha") in drv.hub_rows
+    assert (hr.HUB_AGENT_CONTACT, "dev") in drv.hub_rows
+    cs = [json.loads(l) for l in (tmp_path / "calls.jsonl").read_text().splitlines()]
+    assert cs and all(c["argv"] == ["hub-view"] for c in cs)
+    assert all(c["stdin"] == "" for c in cs)
+
+
+def test_hub_view_hiding_a_room_fails_the_step(tmp_path):
+    # the client shows the space but no project room: expect-present must fail, not pass
+    env = hub_env(tmp_path, [["fleet-hub.space", "Флот"], ["fleet-hub.agent-contact", "dev"]])
+    drv = hr.ConsoleDriver(env=env)
+    res = hr.run_scenario(drv, hub_scenario())
+    failed = [r for r in res if r[1] == hr.FAIL]
+    assert failed and "project-room" in failed[0][2], res
+
+
+def test_hub_view_space_label_must_match(tmp_path):
+    env = hub_env(tmp_path, [["fleet-hub.space", "Not the fleet"],
+                             ["fleet-hub.project-room", "alpha"],
+                             ["fleet-hub.agent-contact", "dev"]])
+    drv = hr.ConsoleDriver(env=env)
+    res = hr.run_scenario(drv, hub_scenario())
+    assert [r[1] for r in res if "expect-space-name" == r[0]] == [hr.FAIL]
+
+
+def test_hub_duplicate_room_is_caught(tmp_path):
+    env = hub_env(tmp_path, [["fleet-hub.space", "Флот"],
+                             ["fleet-hub.project-room", "alpha"],
+                             ["fleet-hub.project-room", "alpha"],
+                             ["fleet-hub.agent-contact", "dev"]])
+    drv = hr.ConsoleDriver(env=env)
+    res = hr.run_scenario(drv, hub_scenario())
+    dup = [r for r in res if r[0] == "expect-no-duplicate-room"]
+    assert dup and dup[0][1] == hr.FAIL and "duplicate" in dup[0][2]
+
+
+def test_main_writes_tree_from_the_rows_the_client_read(tmp_path, monkeypatch):
+    rows = [["fleet-hub.space", "Флот"], ["fleet-hub.project-room", "alpha"],
+            ["fleet-hub.agent-contact", "dev"]]
+    env = hub_env(tmp_path, rows)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    tsv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated",
+                       "hub_rooms_identity.hub.g.tsv")
+    assert hr.main(["--driver", "console", "--config", "k3", tsv]) == 0
+    tree = (tmp_path / "hub" / "tree-k3.txt").read_text()
+    assert tree == ("fleet-hub.agent-contact|dev\n"
+                    "fleet-hub.project-room|alpha\n"
+                    "fleet-hub.space|Флот\n")
+
+
+def test_make_driver_hub_only_needs_the_console(tmp_path, monkeypatch):
+    monkeypatch.setenv("BC_CONSOLE_BIN", str(tmp_path / "bc_console"))
+    for v in ("BARECHAT_HS", "WL_USER_A", "WL_USER_B"):
+        monkeypatch.delenv(v, raising=False)
+    rows = hub_scenario()
+    assert isinstance(hr.make_driver("console", rows), hr.ConsoleDriver)

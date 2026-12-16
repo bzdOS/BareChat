@@ -556,6 +556,36 @@ async fn cmd_chat_list(hs: &str, user: &str, pass: &str, device_id: Option<&str>
     Ok(())
 }
 
+// START_CMD_HUB_VIEW
+// purpose: READ-ONLY view of the hub catalog folder at BC_HUB_DIR: the space, the project
+//   rooms and the agent contacts as the client shows them (semantics ids generated from the
+//   schema). Offline by design: no BARECHAT_HS, no token, no login, no network.
+// input: env BC_HUB_DIR (the catalog folder), BC_HUB_CONFIG (echoed when set).
+// output: one JSON line {ok, op, space, rows:[[semantics id, value]...], config?}.
+// sideEffects: reads the catalog directory only.
+fn cmd_hub_view() -> Result<(), String> {
+    let dir = std::env::var("BC_HUB_DIR")
+        .map_err(|_| "BC_HUB_DIR is not set (the hub catalog folder)".to_string())?;
+    let catalog = barechat_core::hub_catalog::read_hub_catalog(std::path::Path::new(&dir))?;
+    let rows: Vec<serde_json::Value> = catalog
+        .rows()
+        .into_iter()
+        .map(|(id, value)| serde_json::json!([id, value]))
+        .collect();
+    let mut answer = serde_json::json!({
+        "ok": true,
+        "op": "hub-view",
+        "space": catalog.space,
+        "rows": rows,
+    });
+    if let Ok(config) = std::env::var("BC_HUB_CONFIG") {
+        answer["config"] = serde_json::Value::String(config);
+    }
+    out(&answer);
+    Ok(())
+}
+// END_CMD_HUB_VIEW
+
 async fn cmd_view(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     first_sync(&client).await?;
@@ -884,8 +914,9 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
+    eprintln!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     eprintln!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     eprintln!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
@@ -902,8 +933,9 @@ fn usage() -> ! {
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms> [args...]");
+    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
+    println!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     println!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     println!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
@@ -1666,6 +1698,13 @@ async fn real_main() {
     if args.len() < 2 { usage(); }
     let cmd = args[1].as_str();
     if cmd == "--help" || cmd == "-h" { print_help(); }
+
+    // Offline commands come before the homeserver: they talk to a local hub catalog, never
+    // to a server, so they must run with BARECHAT_HS unset.
+    if cmd == "hub-view" {
+        if let Err(e) = cmd_hub_view() { fail(e); }
+        return;
+    }
 
     let hs = match hs() { Ok(h) => h, Err(e) => fail(e) };
 

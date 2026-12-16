@@ -44,12 +44,15 @@ def pair_diff(tree_text, hub_text):
 
     Returns None when they agree row by row, else one reason line.
     """
-    tree = tree_text.splitlines()
-    hub = hub_text.splitlines()
+    tree = [line.split("|") for line in tree_text.splitlines()]
+    hub = [line.split("\t") for line in hub_text.splitlines()]
     if len(tree) != len(hub):
-        return "line count differs tree=%d hub=%d" % (len(tree), len(hub))
+        only_tree = [r for r in tree if r not in hub]
+        only_hub = [r for r in hub if r not in tree]
+        return ("line count differs tree=%d hub=%d; only tree %r; only hub %r"
+                % (len(tree), len(hub), only_tree[:3], only_hub[:3]))
     for i, (t, h) in enumerate(zip(tree, hub), start=1):
-        if t.split("|") != h.split("\t"):
+        if t != h:
             return "divergence at line %d: tree=%r hub=%r" % (i, t, h)
     return None
 

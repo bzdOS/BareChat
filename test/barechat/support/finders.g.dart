@@ -814,6 +814,17 @@ abstract final class AdaptiveShellFinders {
       find.byKey(AdaptiveShellKeys.sidebarCollapseButton);
 }
 
+abstract final class FleetHubFinders {
+  static Finder get space => find.bySemanticsIdentifier(FleetHubIds.space);
+  static Finder get spaceByKey => find.byKey(FleetHubKeys.space);
+  static Finder get projectRoom =>
+      find.bySemanticsIdentifier(FleetHubIds.projectRoom);
+  static Finder get projectRoomByKey => find.byKey(FleetHubKeys.projectRoom);
+  static Finder get agentContact =>
+      find.bySemanticsIdentifier(FleetHubIds.agentContact);
+  static Finder get agentContactByKey => find.byKey(FleetHubKeys.agentContact);
+}
+
 abstract final class AppShellFinders {
   static Finder get root => find.bySemanticsIdentifier(AppShellIds.root);
   static Finder get rootByKey => find.byKey(AppShellKeys.root);
@@ -1010,6 +1021,9 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   StoryComposerIds.storyChangeMedia: StoryComposerKeys.storyChangeMedia,
   AdaptiveShellIds.sidebarResizeHandle: AdaptiveShellKeys.sidebarResizeHandle,
   AdaptiveShellIds.sidebarCollapseButton: AdaptiveShellKeys.sidebarCollapseButton,
+  FleetHubIds.space: FleetHubKeys.space,
+  FleetHubIds.projectRoom: FleetHubKeys.projectRoom,
+  FleetHubIds.agentContact: FleetHubKeys.agentContact,
   AppShellIds.root: AppShellKeys.root,
   AppShellIds.rail: AppShellKeys.rail,
   AppShellIds.railNewChat: AppShellKeys.railNewChat,

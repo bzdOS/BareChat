@@ -598,6 +598,18 @@ abstract final class AdaptiveShellKeys {
       ValueKey<String>('sidebar-collapse-button');
 }
 
+abstract final class FleetHubIds {
+  static const space = 'fleet-hub.space';
+  static const projectRoom = 'fleet-hub.project-room';
+  static const agentContact = 'fleet-hub.agent-contact';
+}
+
+abstract final class FleetHubKeys {
+  static const space = ValueKey<String>('fleet_hub_space');
+  static const projectRoom = ValueKey<String>('fleet_hub_project_room');
+  static const agentContact = ValueKey<String>('fleet_hub_agent_contact');
+}
+
 abstract final class AppShellIds {
   static const root = 'app-shell.root';
   static const rail = 'app-shell.rail';

@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-space	tap	fleet-hub.space	-	-	-	-	-	yes
+expect-space-name	expect-text	fleet-hub.space	-	-	-	Флот	-	yes
+expect-project-room	expect-present	fleet-hub.project-room	-	-	-	-	-	yes
+expect-agent-contact	expect-present	fleet-hub.agent-contact	-	-	-	-	-	yes
+expect-no-duplicate-room	expect-absent	fleet-hub.project-room	-	-	-	dup:slug	-	yes

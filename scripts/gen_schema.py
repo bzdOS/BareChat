@@ -10,8 +10,9 @@
 # intent: Tests, the UI and the stand drivers name a widget by one constant
 #   instead of a string repeated by hand; the data file is the only source.
 # context: usage is gen_schema.py [--xml PATH] [--xsd PATH] [--out PATH]
-#   [--finders-out PATH] [--steps-dir DIR]. One run writes the keys file, the test finders
-#   file and the scenario step tables (tool/scenario/generated, see generate_steps). The data file is validated first; an invalid file writes nothing.
+#   [--finders-out PATH] [--steps-dir DIR] [--ids-rs-out PATH]. One run writes the keys file, the
+#   test finders file, the scenario step tables (tool/scenario/generated, see generate_steps) and
+#   the Rust semantics ids the core reads. The data file is validated first; an invalid file writes nothing.
 #   Output order follows the data file, so the result is deterministic.
 # END_GEN_SCHEMA
 
@@ -524,6 +525,30 @@ def generate_ids_py(xml):
 DEFAULT_INSPECT = os.path.join(
     ROOT, "lib", "barechat", "features", "generated", "inspect_endpoints.g.dart")
 
+DEFAULT_IDS_RS = os.path.join(ROOT, "native", "barechat_core", "src", "semantics_ids_g.rs")
+
+
+# START_GENERATE_IDS_RS
+# purpose: Build the Rust module the client core reads semantics ids from, so an id the core
+#   prints (the hub catalog view) is the schema's, generated, never a literal copied by hand.
+# input: xml: str — path of the validated data file.
+# output: str — Rust source: one module per screen, one `&str` const per widget.
+# END_GENERATE_IDS_RS
+def generate_ids_rs(xml):
+    root = ET.parse(xml).getroot()
+    lines = ["// GENERATED - do not edit, run python3 scripts/gen_schema.py", "//",
+             "// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat", "//",
+             "// SPDX-License-Identifier: AGPL-3.0-or-later", "",
+             "//! Semantics identifiers, one module per screen, as the schema declares them.", ""]
+    for screen in root.findall("screen"):
+        lines.append("pub mod %s {" % screen.get("id").replace("-", "_"))
+        for w in screen.findall("widget"):
+            lines.append('    pub const %s: &str = "%s";' % (
+                w.get("id").replace("-", "_").upper(), w.get("semantics-id")))
+        lines.append("}")
+        lines.append("")
+    return "\n".join(lines)
+
 
 # START_INSPECT_DATA
 # purpose: Read the port and the endpoint list of the debug inspection server.
@@ -599,8 +624,13 @@ def main(argv):
     ap.add_argument("--inspect-out", default=None,
                     help="Dart file for the inspection endpoints (default lib/barechat/features/generated/"
                          "inspect_endpoints.g.dart when --xml and --out are the defaults; otherwise none)")
+    ap.add_argument("--ids-rs-out", default=None,
+                    help="Rust file for the semantics ids the core reads (default "
+                         "native/barechat_core/src/semantics_ids_g.rs when --xml and --out are the "
+                         "defaults; otherwise none)")
     args = ap.parse_args(argv[1:])
     inspect_out = args.inspect_out or (DEFAULT_INSPECT if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
+    ids_rs_out = args.ids_rs_out or (DEFAULT_IDS_RS if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
     steps_dir = args.steps_dir or (DEFAULT_STEPS_DIR if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
     headless_dir = args.headless_dir or (DEFAULT_HEADLESS_DIR if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
     code, line = check_schema_xsd.validate(args.xml, args.xsd)
@@ -633,6 +663,10 @@ def main(argv):
         for name, text in tables.items():
             with open(os.path.join(steps_dir, name), "w", encoding="utf-8") as fh:
                 fh.write(text)
+    if ids_rs_out:
+        os.makedirs(os.path.dirname(os.path.abspath(ids_rs_out)), exist_ok=True)
+        with open(ids_rs_out, "w", encoding="utf-8") as fh:
+            fh.write(generate_ids_rs(args.xml))
     return 0
 
 

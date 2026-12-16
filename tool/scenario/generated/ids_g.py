@@ -278,6 +278,11 @@ SEMANTICS_IDS = {
         'sidebar-resize-handle': 'adaptive-shell.sidebar-resize-handle',
         'sidebar-collapse-button': 'adaptive-shell.sidebar-collapse-button',
     },
+    'fleet-hub': {
+        'space': 'fleet-hub.space',
+        'project-room': 'fleet-hub.project-room',
+        'agent-contact': 'fleet-hub.agent-contact',
+    },
     'app-shell': {
         'root': 'app-shell.root',
         'rail': 'app-shell.rail',

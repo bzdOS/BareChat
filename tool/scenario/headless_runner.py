@@ -14,7 +14,12 @@ Drivers:
                  only (pass argument "-"), never argv. It never registers an account.
 Steps whose wired column is "no" are reported UNWIRED and fail the run unless
 --allow-unwired is given; there is no fallback to OCR.
-Usage: headless_runner.py [--driver model|console] [--allow-unwired] file.g.tsv...
+The fleet-hub steps (`fleet-hub.*` semantics ids) are read at the client: the
+ConsoleDriver asks `bc_console hub-view` for the hub catalog at BC_HUB_DIR and
+records every row the scenario read; after the run those rows are written to
+tree-<K>.txt (config from --config or BC_HUB_CONFIG) for verify_kconfig.py.
+Usage: headless_runner.py [--driver model|console] [--config k1|k2|k3|k4]
+       [--allow-unwired] file.g.tsv...
 """
 import atexit
 import csv
@@ -32,6 +37,12 @@ import peer_core as _pc  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
 from ids_g import SEMANTICS_IDS as _IDS  # noqa: E402
+
+FLEET_HUB = _IDS["fleet-hub"]
+HUB_SPACE = FLEET_HUB["space"]
+HUB_PROJECT_ROOM = FLEET_HUB["project-room"]
+HUB_AGENT_CONTACT = FLEET_HUB["agent-contact"]
+HUB_PREFIX = "fleet-hub."
 
 ROOM_PREVIEW = _IDS["chatlist"]["room-preview"]
 MESSAGE_BUBBLE = _IDS["chat"]["message-bubble"]
@@ -213,7 +224,7 @@ def model_for(rows):
 # never creates an account, and _call refuses any verb outside this set.
 CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "timeline", "sync",
                            "react", "redact", "create-room", "invite", "join", "send-file",
-                           "leave", "forget", "room-info", "edit", "thread"))
+                           "leave", "forget", "room-info", "edit", "thread", "hub-view"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
@@ -299,9 +310,12 @@ class ConsoleDriver(Driver):
     def __init__(self, env=None, run=subprocess.run):
         e = dict(os.environ if env is None else env)
         self.bin = e.get("BC_CONSOLE_BIN") or sys.exit("console driver needs env BC_CONSOLE_BIN")
-        self.hs = e["BARECHAT_HS"]
-        self.suffix = e["WL_USER_A"]
+        # The hub catalog view is offline: BARECHAT_HS and the stand accounts are only
+        # needed by the steps that talk to a Matrix server, so they are resolved lazily.
+        self.hs = e.get("BARECHAT_HS")
+        self.suffix = e.get("WL_USER_A")
         self.b_suffix = e.get("WL_USER_B", "")
+        self.hub_rows = []  # (semantics id, value) the client read during this run
         self.accounts_cmd = e.get("WL_ACCOUNTS_CMD") or os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "stand_accounts.sh")
         self.accounts_file = e.get("WL_ACCOUNTS", "")
@@ -324,8 +338,9 @@ class ConsoleDriver(Driver):
         atexit.register(self._cleanup)
         self._env = {k: v for k, v in e.items() if k.lower() not in (
             "http_proxy", "https_proxy", "all_proxy")}
-        self._env["BARECHAT_HS"] = self.hs
-        self._env["STAND_HOMESERVER"] = self.hs
+        if self.hs:
+            self._env["BARECHAT_HS"] = self.hs
+            self._env["STAND_HOMESERVER"] = self.hs
         self._env["STAND_ACCOUNTS_FILE"] = self.accounts_file
 
     def _cleanup(self):
@@ -343,6 +358,8 @@ class ConsoleDriver(Driver):
     def _account(self, suffix=None):
         """Resolve user name and password once per suffix (the password is never printed)."""
         suffix = suffix or self.suffix
+        if not suffix:
+            raise RuntimeError("no stand account: WL_USER_A is not set")
         if suffix not in self._accounts:
             got = []
             for extra in ([], ["--password"]):
@@ -358,6 +375,8 @@ class ConsoleDriver(Driver):
 
     def _token(self, suffix=None):
         """Access token for server-side checks (never printed)."""
+        if not self.hs:
+            raise RuntimeError("no BARECHAT_HS: server check not possible")
         user, pw = self._account(suffix)
         tok = _pc.mx_login(lambda m, p, t, body=None, timeout=30: _pc.http_call(self.hs, m, p, t, body, timeout), user, pw)
         if not tok:
@@ -368,18 +387,26 @@ class ConsoleDriver(Driver):
         """One bc_console call as one user; returns the parsed JSON dict or raises RuntimeError(reason)."""
         if verb not in CONSOLE_VERBS:
             raise RuntimeError("verb %r is not allowed (no register, no unmapped verb)" % verb)
-        if user is None:
-            user, acc_pw = self._account()
+        if verb == "hub-view":
+            # Offline hub catalog: no account, no password, no server.
+            acc_pw = ""
+            argv = [self.bin, verb] + list(args)
+            self.log.append(argv)
+            r = self.run(argv, input="", env=self._env, capture_output=True,
+                         text=True, timeout=CONSOLE_TIMEOUT)
         else:
-            user, acc_pw = self._account(user)
-        if pw is not None:
-            acc_pw = pw  # a wrong-password scenario types its own password
-        self._user = user
-        self._pw = acc_pw
-        argv = [self.bin, verb, user, "-"] + list(args)  # "-" = password on stdin
-        self.log.append(argv)
-        r = self.run(argv, input=acc_pw + "\n", env=self._env, capture_output=True,
-                     text=True, timeout=CONSOLE_TIMEOUT)
+            if user is None:
+                user, acc_pw = self._account()
+            else:
+                user, acc_pw = self._account(user)
+            if pw is not None:
+                acc_pw = pw  # a wrong-password scenario types its own password
+            self._user = user
+            self._pw = acc_pw
+            argv = [self.bin, verb, user, "-"] + list(args)  # "-" = password on stdin
+            self.log.append(argv)
+            r = self.run(argv, input=acc_pw + "\n", env=self._env, capture_output=True,
+                         text=True, timeout=CONSOLE_TIMEOUT)
         v = None
         for line in reversed((r.stdout or "").strip().splitlines()):
             if line.strip().startswith("{"):
@@ -537,6 +564,8 @@ class ConsoleDriver(Driver):
 
     def _do(self, action, sid, row):
         lg = _IDS["login"]
+        if sid and sid.startswith(HUB_PREFIX):
+            return self._do_hub(action, sid, row)
         if action == "relaunch-app":
             return True  # every verb is a fresh process; TODO restart on the same store dir
         if action == "enter-text":
@@ -850,8 +879,73 @@ class ConsoleDriver(Driver):
         self.why = "console driver has no verb for %s on %s" % (action, sid)
         return False
 
+    # START_CONSOLE_HUB_STEPS
+    # contract:
+    #   input: a fleet-hub step (action, semantics id, row) of a generated g.tsv.
+    #   output: the step's verdict; every value the client read is kept in hub_rows, which
+    #     tree-<K>.txt is written from. tap opens the space, expect-present/expect-text read
+    #     one element, expect-absent checks it is gone (dup:slug = no duplicate room).
+    # sideEffects: calls bc_console hub-view (read-only) and records what it read.
+    def _hub_values(self, sid):
+        """Values the client shows for one semantics id, recorded as artefact rows."""
+        v = self._call("hub-view")
+        rows = v.get("rows")
+        if not isinstance(rows, list):
+            raise RuntimeError("hub-view: rows missing")
+        values = [str(r[1]) for r in rows
+                  if isinstance(r, (list, tuple)) and len(r) == 2 and r[0] == sid]
+        for value in values:
+            if (sid, value) not in self.hub_rows:
+                self.hub_rows.append((sid, value))
+        return values
+
+    def _hub_shown(self, sid):
+        values = self._hub_values(sid)
+        return "\n".join(values) if values else None
+
+    def _do_hub(self, action, sid, row):
+        value = row.get("value")
+        if action == "tap":
+            if self._hub_shown(sid) is None:
+                self.why = "%s is absent" % sid
+                return False
+            return True
+        if action in ("expect-present", "expect-text"):
+            shown = self._hub_shown(sid)
+            if shown is None:
+                self.why = "%s is absent" % sid
+                return False
+            if action == "expect-text" and value is not None and value not in shown:
+                self.why = "%r not shown by %s (%r)" % (value, sid, shown)
+                return False
+            return True
+        if action == "expect-absent":
+            values = self._hub_values(sid)
+            if sid == HUB_PROJECT_ROOM and (value or "").startswith("dup:"):
+                if len(values) == len(set(values)):
+                    return True
+                self.why = "duplicate project room in %r" % (values,)
+                return False
+            if not values:
+                return True
+            self.why = "%s is present (%r)" % (sid, values)
+            return False
+        self.why = "hub-view has no verb for %s on %s" % (action, sid)
+        return False
+    # END_CONSOLE_HUB_STEPS
+
     def read(self, sid):
         self.why = ""
+        if sid and sid.startswith(HUB_PREFIX):
+            try:
+                shown = self._hub_shown(sid)
+            except RuntimeError as ex:
+                self.why = str(ex)
+                return None
+            if shown is None:
+                self.why = "%s is absent" % sid
+                return None
+            return {"text": shown, "texts": shown.splitlines()}
         if sid in (MESSAGE_BUBBLE, MESSAGE_LIST):
             if self.room_id is None:
                 self.why = "no room is open"
@@ -907,11 +1001,34 @@ def make_driver(name, rows=()):
     if name == "model":
         return model_for(rows)
     if name == "console":
-        for v in ("BARECHAT_HS", "WL_USER_A", "WL_USER_B", "BC_CONSOLE_BIN"):
+        # The hub catalog steps are offline (bc_console hub-view over BC_HUB_DIR);
+        # anything else needs the stand, its accounts and the console binary.
+        needs_stand = any(not (r.get("semantics-id") or "").startswith(HUB_PREFIX)
+                          for r in rows) if rows else True
+        wanted = ("BARECHAT_HS", "WL_USER_A", "WL_USER_B", "BC_CONSOLE_BIN") if needs_stand \
+            else ("BC_CONSOLE_BIN",)
+        for v in wanted:
             if not os.environ.get(v):
                 sys.exit("console driver needs env " + v)
         return ConsoleDriver()
     sys.exit("unknown driver " + name)
+
+
+def write_tree(config, rows, out_dir=None):
+    """Write tree-<K>.txt (semantics id|value) from the rows the client read.
+
+    This is the tree producer of the K verdict: it holds only what the client
+    observed during the scene, never a store export. Returns the path, or None
+    when there is no configuration or no artefacts directory.
+    """
+    out_dir = out_dir or os.environ.get("BC_HUB_DIR")
+    if not config or not out_dir:
+        return None
+    path = os.path.join(out_dir, "tree-%s.txt" % config)
+    with open(path, "w", encoding="utf-8") as fh:
+        for key, value in sorted(set(rows)):
+            fh.write("%s|%s\n" % (key, value))
+    return path
 
 
 def main(argv):
@@ -919,8 +1036,13 @@ def main(argv):
     name = "model"
     if "--driver" in argv:
         name = argv[argv.index("--driver") + 1]
+    config = os.environ.get("BC_HUB_CONFIG")
+    if "--config" in argv:
+        config = argv[argv.index("--config") + 1]
     files = [a for a in argv if a.endswith(".tsv")]
     bad = skipped = 0
+    hub_rows = []
+    saw_hub = False
     for f in files:
         rows = load(f)
         drv = make_driver(name, rows)
@@ -933,11 +1055,18 @@ def main(argv):
                 print("%s\tseed\tfail\t%s" % (os.path.basename(f), drv._scrub(str(ex), (drv._pw,))))
                 bad += 1
                 continue
+        saw_hub = saw_hub or any((r.get("semantics-id") or "").startswith(HUB_PREFIX)
+                                 for r in rows)
         for step, res, why in run_scenario(drv, rows):
             print("%s\t%s\t%s\t%s" % (os.path.basename(f), step, "SKIP" if res == SKIP else res, why))
             skipped += res == SKIP
             if res == FAIL or (res == UNWIRED and not allow):
                 bad += 1
+        hub_rows.extend(getattr(drv, "hub_rows", []))
+    if saw_hub:
+        path = write_tree(config, hub_rows)
+        print("tree: %s (%d row(s))" % (path or "not written (no config or BC_HUB_DIR)",
+                                        len(set(hub_rows))))
     print("summary: %d problem(s), %d skipped" % (bad, skipped))
     return 1 if bad else 0
 

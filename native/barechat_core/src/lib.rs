@@ -243,10 +243,14 @@ mod tests_unread_fixture;
 mod console_view;
 pub mod console_media;
 pub mod device_prune;
+pub mod hub_catalog;
 pub mod hub_rooms;
 pub mod room_prune;
+pub mod semantics_ids_g;
 #[cfg(test)]
 mod tests_device_prune;
+#[cfg(test)]
+mod tests_hub_catalog;
 #[cfg(test)]
 mod tests_room_prune;
 /// Hidden `bc_console repro-send*` / `racefix ...` subcommand bodies (the crate builds one executable).

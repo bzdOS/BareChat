@@ -687,6 +687,26 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </screen>
 
   <!-- Design system 0.9 app shell: desktop rail (three columns) and phone bottom tabs. -->
+  <!-- Fleet hub as the client shows it: the space, the project rooms and the
+       agent contacts. The configuration K1-K4 is chosen by the runner's
+       config option, never by a scenario file, so one scenario runs on all of them. -->
+  <screen id="fleet-hub">
+    <widget id="space" kind="list" semantics-id="fleet-hub.space" key="fleet_hub_space"/>
+    <widget id="project-room" kind="list" semantics-id="fleet-hub.project-room" key="fleet_hub_project_room"/>
+    <widget id="agent-contact" kind="list" semantics-id="fleet-hub.agent-contact" key="fleet_hub_agent_contact"/>
+  </screen>
+
+  <!-- Hub scenarios: one file per scenario and platform, generated from here into
+       tool/scenario/generated/<scenario>.<platform>.g.tsv. The hub platform runs the
+       same steps on the hub a K-fixture exported; the scenario never names K. -->
+  <scenario id="hub_rooms_identity">
+    <step id="open-space" action="tap" semantics-id="fleet-hub.space" platforms="hub"/>
+    <step id="expect-space-name" action="expect-text" semantics-id="fleet-hub.space" value="Флот" platforms="hub"/>
+    <step id="expect-project-room" action="expect-present" semantics-id="fleet-hub.project-room" platforms="hub"/>
+    <step id="expect-agent-contact" action="expect-present" semantics-id="fleet-hub.agent-contact" platforms="hub"/>
+    <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub"/>
+  </scenario>
+
   <screen id="app-shell">
     <widget id="root" kind="list" semantics-id="app-shell.root" key="app_shell_root"/>
     <widget id="rail" kind="list" semantics-id="app-shell.rail" key="app_shell_rail"/>
