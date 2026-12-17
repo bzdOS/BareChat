@@ -192,7 +192,19 @@ void main() {
     // The media arrives from local bytes (see _fixturePngBase64 and the
     // fake's decryptMedia), so the image is assembled and on screen — the
     // media block is measured on the loaded image, not on an error card.
+    //
+    // That load is real async work (EncryptedMediaCache.resolve →
+    // Image.file → engine decode) and the fake-async pump above does not
+    // run it: without a runAsync window the keyed media block never
+    // reaches the render tree. Each round gives the codec real time and
+    // then pumps the frame its completion schedules.
     final mediaKey = find.byKey(const ValueKey<int>(0));
+    for (var i = 0; i < 20 && mediaKey.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
     expect(
       mediaKey,
       findsOneWidget,
