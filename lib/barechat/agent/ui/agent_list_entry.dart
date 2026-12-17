@@ -5,13 +5,16 @@
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/hub/hub_agent_contact_view.dart';
+import 'package:barechat/barechat/agent/hub/hub_feature.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_row.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show AgentListEntryIds, AgentListEntryKeys, FleetHubIds;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:barechat/barechat/ui/generated/keys.g.dart'
-    show AgentListEntryIds, AgentListEntryKeys;
 import 'package:barechat/barechat/ui/utils.dart' show withSemanticsId;
 
 enum _RowAction { rename, delete }
@@ -34,12 +37,14 @@ class AgentListEntry extends StatefulWidget {
   final void Function(String? conversationId)? onOpen;
   final String query;
   final String? selectedId;
+  final bool hubViewEnabled;
   const AgentListEntry({
     super.key,
     this.store,
     this.onOpen,
     this.query = '',
     this.selectedId,
+    this.hubViewEnabled = kHubViewEnabled,
   });
 
   @override
@@ -195,32 +200,78 @@ class _AgentListEntryState extends State<AgentListEntry> {
     if (ok == true) await _store.deleteConversation(c.id);
   }
 
+  void _openHubContact() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const HubAgentContactView(data: hubAgentContactDemo),
+      ),
+    );
+  }
+
+  Widget _hubContactTile() {
+    final p = BCPalette.of(context);
+    return Semantics(
+      identifier: FleetHubIds.agentContact,
+      button: true,
+      child: ListTile(
+        key: const ValueKey<String>('fleet_hub_agent_contact_tile'),
+        leading: CircleAvatar(
+          radius: 24,
+          backgroundColor: p.blueSoft,
+          child: Icon(Icons.hub_outlined, size: 20, color: p.blue),
+        ),
+        title: Text(hubAgentContactDemo.name),
+        subtitle: Text(
+          hubAgentContactDemo.syncLabel,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: p.amber),
+        ),
+        trailing: Icon(Icons.chevron_right, color: p.ink3),
+        onTap: _openHubContact,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     if (!_loaded) return const SizedBox.shrink();
     final query = widget.query.trim().toLowerCase();
+    final hubTile = widget.hubViewEnabled && query.isEmpty ? _hubContactTile() : null;
     if (!_has) {
       // Searching narrows conversations; this row is not one.
       if (query.isNotEmpty) return const SizedBox.shrink();
-      return AgentChatRow(
-        key: AgentListEntryKeys.agentListEntrySetup,
-        title: l10n.agentName,
-        preview: l10n.agentListEntryPrompt,
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => AgentSettingsPage(store: _store)),
-        ),
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (hubTile != null) hubTile,
+          AgentChatRow(
+            key: AgentListEntryKeys.agentListEntrySetup,
+            title: l10n.agentName,
+            preview: l10n.agentListEntryPrompt,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => AgentSettingsPage(store: _store)),
+            ),
+          ),
+        ],
       );
     }
     if (_chats.isEmpty) {
       if (query.isNotEmpty) return const SizedBox.shrink();
-      return withSemanticsId(
-        AgentListEntryIds.agentListEntry,
-        AgentChatRow(
-          key: AgentListEntryKeys.agentListEntry,
-          title: l10n.agentName,
-          onTap: () => _open(null),
-        ),
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (hubTile != null) hubTile,
+          withSemanticsId(
+            AgentListEntryIds.agentListEntry,
+            AgentChatRow(
+              key: AgentListEntryKeys.agentListEntry,
+              title: l10n.agentName,
+              onTap: () => _open(null),
+            ),
+          ),
+        ],
       );
     }
     final shown = [
@@ -233,6 +284,7 @@ class _AgentListEntryState extends State<AgentListEntry> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (hubTile != null) hubTile,
         for (final c in shown)
           withSemanticsId(
             AgentListEntryIds.agentListChat,
