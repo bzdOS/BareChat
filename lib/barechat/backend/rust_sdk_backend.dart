@@ -269,6 +269,9 @@ typedef _JoinRoomViaDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Ut
 typedef _PublicRoomsC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _PublicRoomsDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 
+typedef _SetPusherC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _SetPusherDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+
 typedef _CreateRoomC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32, Pointer<Utf8>);
 typedef _CreateRoomDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int, Pointer<Utf8>);
 
@@ -574,7 +577,7 @@ typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
 /// purpose: The real backend over the Rust SDK's C ABI: owns the native
 /// handle, drives sync jobs, and reports the session end to the router.
-class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender {
+class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender {
   DynamicLibrary? _lib;
   // Set only by withLookup: native symbols come from it before the library.
   Function? Function(String symbol)? _fakeLookup;
@@ -845,6 +848,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_PublicRoomsC, _PublicRoomsDart>('barechat_public_rooms');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_SetPusherC, _SetPusherDart>('barechat_set_pusher');
     _createRoom = PerfTrace.w7('create_room', _native<_CreateRoomDart>('barechat_create_room', () => _lib!.lookupFunction<_CreateRoomC, _CreateRoomDart>('barechat_create_room')));
     _createSpace = PerfTrace.w5('create_space', _native<_CreateSpaceDart>('barechat_create_space', () => _lib!.lookupFunction<_CreateSpaceC, _CreateSpaceDart>('barechat_create_space')));
     // Resolved here only so a core missing this symbol fails at init; the
@@ -4414,6 +4420,24 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
             address, 'barechat_public_rooms', [request])));
     if (json == null || json.isEmpty) {
       throw Exception('Public rooms failed');
+    }
+    return jsonDecode(json) as Map<String, dynamic>;
+  }
+
+  /// The pusher request waits on the homeserver inside `block_on`; off the
+  /// UI isolate like [publicRooms], through static helpers only. The core
+  /// owns the Matrix request shape (the gateway URL derived from the raw
+  /// endpoint, `lang`, `kind`) and refreshes an expired access token on its
+  /// own request path; the answer is `{"ok": true}` or `error` and `status`.
+  @override
+  Future<Map<String, dynamic>> setPusher(Map<String, dynamic> request) async {
+    _check();
+    final body = jsonEncode(request);
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => Isolate.run(
+        () => _stringCallArgsInIsolate(address, 'barechat_set_pusher', [body])));
+    if (json == null || json.isEmpty) {
+      throw Exception('Set pusher failed');
     }
     return jsonDecode(json) as Map<String, dynamic>;
   }

@@ -62,6 +62,14 @@ const _fallbackPathUserIds = [
 
 String? _throwingDocsDir;
 
+/// The pusher request these tests send: a plain HTTP pusher registration.
+const Map<String, dynamic> _pusherRequest = {
+  'pushkey': 'https://push.example/x',
+  'app_id': 'io.uniwebs.push',
+  'app_display_name': 'BareChat',
+  'device_display_name': 'BareChat',
+};
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -567,7 +575,7 @@ void main() {
 
   // REQ-AUTH-004/REQ-PUSH-008: the AccountManager half of multi-account
   // killed-process push (see push_usecase_test.dart's own routing-logic
-  // group for the PushUseCase half). credentialsForPush/wakeBackgroundAccount
+  // group for the PushUseCase half). setPusherForAccount/wakeBackgroundAccount
   // ForPush's ONE genuinely hard-to-prove branch — reusing an already-live
   // BackgroundAccountSession's own backend instead of opening a competing
   // handle — needs a REAL logged-in session to have anything real to reuse;
@@ -579,18 +587,19 @@ void main() {
   // covers: REQ-AUTH-004
   // covers: REQ-PUSH-008
   group(
-    'credentialsForPush/wakeBackgroundAccountForPush (REQ-AUTH-004/REQ-PUSH-008)',
+    'setPusherForAccount/wakeBackgroundAccountForPush (REQ-AUTH-004/REQ-PUSH-008)',
     () {
-      test('credentialsForPush returns null for a userId that was never added '
+      test('setPusherForAccount returns null for a userId that was never added '
           '(no FFI touched at all)', () async {
-        final creds = await AccountManager().credentialsForPush(
+        final answer = await AccountManager().setPusherForAccount(
           '@never-added:localhost',
+          _pusherRequest,
         );
-        expect(creds, isNull);
+        expect(answer, isNull);
       });
 
       test(
-        'credentialsForPush opens a throwaway backend for a known account with no live '
+        'setPusherForAccount opens a throwaway backend for a known account with no live '
         'background session, and returns null when there is no real session persisted at its '
         'own (distinct) dbPath — proving it never just reuses the wrong store',
         () async {
@@ -633,19 +642,20 @@ void main() {
             isNot(contains('@active:localhost')),
           );
 
-          final creds = await AccountManager().credentialsForPush(
+          final answer = await AccountManager().setPusherForAccount(
             '@active:localhost',
+            _pusherRequest,
           );
 
           expect(
-            creds,
+            answer,
             isNull,
             reason:
                 'no real session was ever persisted at this account\'s own store in this hermetic '
                 'sandbox (no reachable homeserver to log in against)',
           );
           // The throwaway must never linger as a fake "background session" —
-          // credentialsForPush only ever reads a token from it, it doesn't
+          // setPusherForAccount only ever sends through it, it doesn't
           // register it into AccountManager's own session map.
           expect(
             AccountManager().backgroundSessionUserIdsForTest,

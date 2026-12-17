@@ -2807,6 +2807,24 @@
     return jsonDecode(json) as Map<String, dynamic>;
   }
 
+  /// The pusher request waits on the homeserver inside `block_on`; off the
+  /// UI isolate like [publicRooms], through static helpers only. The core
+  /// owns the Matrix request shape (the gateway URL derived from the raw
+  /// endpoint, `lang`, `kind`) and refreshes an expired access token on its
+  /// own request path; the answer is `{"ok": true}` or `error` and `status`.
+  @override
+  Future<Map<String, dynamic>> setPusher(Map<String, dynamic> request) async {
+    _check();
+    final body = jsonEncode(request);
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => Isolate.run(
+        () => _stringCallArgsInIsolate(address, 'barechat_set_pusher', [body])));
+    if (json == null || json.isEmpty) {
+      throw Exception('Set pusher failed');
+    }
+    return jsonDecode(json) as Map<String, dynamic>;
+  }
+
   @override
   Future<void> setDisplayName(
     String name,

@@ -680,6 +680,15 @@ functions:
       - {name: handle, type: pointer}
       - {name: request_json, type: string}
     ret: string
+  # HTTP pusher registration/update/delete (POST /pushers/set); the request
+  # body JSON is built by the core from what the shell says. Hand-written in
+  # the override template (off-isolate): the core waits on the homeserver
+  # inside `block_on`.
+  - name: barechat_set_pusher
+    params:
+      - {name: handle, type: pointer}
+      - {name: request_json, type: string}
+    ret: string
   - name: barechat_create_room
     params:
       - {name: handle, type: pointer}

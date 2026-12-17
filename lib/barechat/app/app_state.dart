@@ -68,7 +68,7 @@ class AppState extends ChangeNotifier {
   /// state when actually CALLED (from a later onNewEndpoint/onMessage), not
   /// at wiring time.
   PushUseCase get push => _push ??= PushUseCase(backend)
-    ..resolveOtherAccountCredentials = AccountManager().credentialsForPush
+    ..sendPusherForAccount = AccountManager().setPusherForAccount
     ..wakeBackgroundAccountForPush =
         AccountManager().wakeBackgroundAccountForPush;
 

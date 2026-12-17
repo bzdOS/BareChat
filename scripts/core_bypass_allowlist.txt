@@ -8,8 +8,6 @@
 # or a removed row fails the gate. Keep this file free of host paths, task
 # numbers and people: it is tracked in the public repository.
 lib/barechat/agent/domain/agent_store.dart	1	REQ-ARCH-001
-lib/barechat/app/http_pusher.dart	10	REQ-PUSH-015
-lib/barechat/app/push_usecase.dart	1	REQ-PUSH-015
 lib/barechat/app/store_key_service.dart	2	REQ-ARCH-001
 lib/barechat/barechat_backend.dart	3	REQ-ARCH-001
 lib/barechat/domain/matrix_backend.dart	3	REQ-ARCH-001

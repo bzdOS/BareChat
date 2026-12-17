@@ -819,12 +819,11 @@ void main() {
   );
 
   // REQ-PUSH-015: registerMatrixPusher is the real onNewEndpoint call site —
-  // see http_pusher_test.dart's registerPusherWithRefresh group for the
-  // actual retry-on-401 logic this wires up (confirmed live on a real
-  // Android device that this exact 401 is reachable after an app restart).
+  // the request shape and the gateway-URL derivation it relies on are pinned
+  // by the core's own cargo tests (native/barechat_core/src/pushers.rs).
   // This just proves the wiring itself never lets an exception escape when
-  // there's no active session to read a token/homeserver from — the same
-  // "no active session" contract wakeSyncForPush's own test above covers.
+  // there's no active session to send from — the same "no active session"
+  // contract wakeSyncForPush's own test above covers.
   // covers: REQ-PUSH-015
   test(
     'registerMatrixPusher never throws when there is no active session (REQ-PUSH-015)',
@@ -1363,11 +1362,11 @@ void main() {
     'routeNewEndpointForInstance (REQ-AUTH-004/REQ-PUSH-008: pusher registration per account)',
     () {
       test('the active account\'s own instance registers via the active backend, '
-          'never consulting resolveOtherAccountCredentials', () async {
+          'never consulting sendPusherForAccount', () async {
         final useCase = PushUseCase(BareChatBackend());
-        var resolverCalled = false;
-        useCase.resolveOtherAccountCredentials = (userId) async {
-          resolverCalled = true;
+        var senderCalled = false;
+        useCase.sendPusherForAccount = (userId, request) async {
+          senderCalled = true;
           return null;
         };
 
@@ -1388,21 +1387,23 @@ void main() {
         );
 
         expect(
-          resolverCalled,
+          senderCalled,
           isFalse,
           reason:
-              'the active-account path must never delegate to the multi-account resolver',
+              'the active-account path must never delegate to the multi-account sender',
         );
       });
 
       test(
-        'a background account\'s own instance resolves ITS credentials, not the active account\'s',
+        'a background account\'s own instance sends through ITS sender, not the active account\'s',
         () async {
           final useCase = PushUseCase(BareChatBackend());
           String? seenInstance;
-          useCase.resolveOtherAccountCredentials = (userId) async {
+          Map<String, dynamic>? seenRequest;
+          useCase.sendPusherForAccount = (userId, request) async {
             seenInstance = userId;
-            return (homeserver: 'https://bob.example', token: 'bob-token');
+            seenRequest = request;
+            return {'ok': true};
           };
 
           await expectLater(
@@ -1419,17 +1420,20 @@ void main() {
             reason:
                 'the endpoint must be routed to the account named by instance, not the active one',
           );
+          expect(seenRequest!['pushkey'], 'https://push.example/bob');
+          expect(seenRequest!['app_id'], 'io.uniwebs.push');
+          expect(seenRequest!['device_display_name'], 'BareChat');
         },
       );
 
       test(
-        'an unrecognized instance (resolver returns null) falls back to the active-backend path '
+        'an unrecognized instance (sender returns null) falls back to the active-backend path '
         'instead of silently dropping the endpoint',
         () async {
           final useCase = PushUseCase(BareChatBackend());
-          var resolverCalled = false;
-          useCase.resolveOtherAccountCredentials = (userId) async {
-            resolverCalled = true;
+          var senderCalled = false;
+          useCase.sendPusherForAccount = (userId, request) async {
+            senderCalled = true;
             return null;
           };
 
@@ -1441,12 +1445,12 @@ void main() {
             completes,
           );
 
-          expect(resolverCalled, isTrue);
+          expect(senderCalled, isTrue);
         },
       );
 
       test(
-        'no resolver wired at all still falls back to the active-backend path without throwing',
+        'no sender wired at all still falls back to the active-backend path without throwing',
         () async {
           final useCase = PushUseCase(BareChatBackend());
 

@@ -11,7 +11,6 @@ import 'dart:io';
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:barechat/barechat/app/account_record.dart' show rebaseDbPath;
-import 'package:barechat/barechat/app/http_pusher.dart';
 //
 // Пуш без Google:
 //   UnifiedPush (unifiedpush пакет + ntfy из F-Droid).
@@ -365,16 +364,13 @@ class PushUseCase {
     );
   }
 
-  /// purpose: Register an HTTP push endpoint with the Matrix homeserver.
-  /// Sends POST /_matrix/client/v3/pushers/set via Matrix backend.
-  /// The backend uses the logged-in user's access token for auth, retrying
-  /// once after a forced token refresh if the homeserver reports it expired
-  /// (REQ-PUSH-015 — see [registerPusherWithRefresh]'s doc comment for all
-  /// three real-device failures this closes: `data.url` pointing at the raw
-  /// UnifiedPush endpoint instead of the distributor's Matrix-gateway
-  /// sibling path, a missing required `device_display_name` field, and a
-  /// stale-access-token 401 after a restart — the first two made
-  /// registration fail outright on a real Synapse instance, every time).
+  /// purpose: Register an HTTP push endpoint with the Matrix homeserver
+  ///   through the core (REQ-PUSH-015). The core owns the Matrix shape of the
+  ///   request: it derives the push-gateway URL from the raw endpoint, fills
+  ///   `device_display_name` and `lang`, and an access token that expired
+  ///   while the process was killed is refreshed and the request retried on
+  ///   the core's own request path (the machinery /sync already uses) instead
+  ///   of the old Dart-side HTTP POST that had none of it.
   /// Public + [visibleForTesting] (not just the `onNewEndpoint` closure's
   /// private helper) so this wiring itself is covered by a real test, the
   /// same way [completeRegistration]/[wakeSyncForPush] already are.
@@ -382,15 +378,16 @@ class PushUseCase {
   Future<void> registerMatrixPusher(String endpoint) async {
     debugPrint('Matrix pusher registration for: $endpoint');
     try {
-      await registerPusherWithRefresh(
-        getToken: _backend.getAccessToken,
-        refreshToken: _backend.refreshAccessToken,
-        homeserver: _backend.homeserver ?? 'https://matrix.org',
-        appId: 'io.uniwebs.push',
-        appDisplayName: 'BareChat',
-        deviceDisplayName: 'BareChat',
-        endpoint: endpoint,
+      final answer = await setPusherOf(
+        _backend.backend,
+        httpPusherRequest(endpoint: endpoint),
       );
+      if (answer['error'] != null) {
+        debugPrint(
+          'Pusher registration failed: ${answer['error']} (${answer['status']})',
+        );
+        return;
+      }
       debugPrint('Pusher registered: $endpoint');
     } catch (e) {
       debugPrint('Pusher registration failed: $e');
@@ -491,14 +488,13 @@ class PushUseCase {
   }
 
   /// purpose: Route a fresh UnifiedPush endpoint to the right account's own
-  /// Matrix pusher registration — the active account's existing
-  /// [registerMatrixPusher] path when [instance] identifies it (or is the
-  /// legacy "default" instance), or [resolveOtherAccountCredentials] for any
-  /// other known account (a background account — see
-  /// `BackgroundAccountSession`). Falls back to the active-backend path for
-  /// an unrecognized instance rather than silently dropping the endpoint.
-  /// Public + [visibleForTesting] so a test can drive the routing decision
-  /// directly, the same way [wakeSyncForPush] already is.
+  /// Matrix pusher registration — the active account's [registerMatrixPusher]
+  /// when [instance] identifies it (or is the legacy "default" instance), or
+  /// [sendPusherForAccount] for any other known account (a background
+  /// account — see `BackgroundAccountSession`). Falls back to the active
+  /// backend for an unrecognized instance rather than silently dropping the
+  /// endpoint. Public + [visibleForTesting] so a test can drive the routing
+  /// decision directly, the same way [wakeSyncForPush] already is.
   @visibleForTesting
   Future<void> routeNewEndpointForInstance(
     String endpointUrl,
@@ -508,41 +504,29 @@ class PushUseCase {
       await registerMatrixPusher(endpointUrl);
       return;
     }
-    final creds = await resolveOtherAccountCredentials?.call(instance);
-    if (creds == null) {
-      // Unrecognized instance (a stray/removed account, or no resolver
-      // wired at all in this context) — fall back to the active backend
-      // rather than silently dropping a real endpoint the distributor just
-      // handed us.
+    final request = httpPusherRequest(endpoint: endpointUrl);
+    final send = sendPusherForAccount;
+    if (send == null) {
+      // No per-account sender wired in this context — fall back to the
+      // active backend rather than silently dropping a real endpoint the
+      // distributor just handed us.
       await registerMatrixPusher(endpointUrl);
       return;
     }
     debugPrint('Matrix pusher registration for $instance: $endpointUrl');
     try {
-      // REQ-PUSH-015: this background-account path has the exact same two
-      // real bugs [registerMatrixPusher]'s own doc comment describes for
-      // the active account — `data.url` needs to be the distributor's
-      // Matrix-gateway sibling path (see [matrixGatewayUrlFor]), not the
-      // raw endpoint, and `device_display_name` is a genuinely required
-      // field this Synapse instance 400s without. Fixed here too, since a
-      // background account's pusher registration goes through this exact
-      // same real Synapse instance. Not extended to also retry-once on a
-      // stale-token 401 the way [registerPusherWithRefresh] does for the
-      // active account: [resolveOtherAccountCredentials] only hands back a
-      // plain homeserver+token pair with no injectable refresh callback for
-      // an arbitrary OTHER account, so adding that would mean growing this
-      // callback's own contract — a larger, separate change than fixing
-      // this merge-driven compile break honestly warrants.
-      await HttpPusher(
-        homeserver: creds.homeserver,
-        accessToken: creds.token,
-      ).register(
-        pushKey: endpointUrl,
-        appId: 'io.uniwebs.push',
-        appDisplayName: 'BareChat',
-        deviceDisplayName: 'BareChat',
-        gatewayUrl: matrixGatewayUrlFor(endpointUrl).toString(),
-      );
+      final answer = await send(instance, request);
+      if (answer == null) {
+        // Unrecognized instance (a stray/removed account): same fallback.
+        await registerMatrixPusher(endpointUrl);
+        return;
+      }
+      if (answer['error'] != null) {
+        debugPrint(
+          'Pusher registration failed for $instance: ${answer['error']}',
+        );
+        return;
+      }
       debugPrint('Pusher registered for $instance: $endpointUrl');
     } catch (e) {
       debugPrint('Pusher registration failed for $instance: $e');
@@ -572,19 +556,22 @@ class PushUseCase {
     }
   }
 
-  /// Resolves the homeserver + access token to register a Matrix pusher for
-  /// an account OTHER than the currently active one (see
-  /// [routeNewEndpointForInstance]). Injected — kept out of a direct
-  /// AccountManager import so this file's tests can drive the routing
-  /// decision with a fake account list instead of AccountManager's real
+  /// Sends one pusher request on behalf of an account OTHER than the active
+  /// one (see [routeNewEndpointForInstance]) through that account's own core
+  /// handle; null when the account is unknown. Injected — kept out of a
+  /// direct AccountManager import so this file's tests can drive the routing
+  /// decision with a fake instead of AccountManager's real
   /// SharedPreferences/FFI-backed sessions — and wired to the real
-  /// `AccountManager.credentialsForPush` by `AppState.push`'s getter.
-  Future<({String homeserver, String token})?> Function(String userId)?
-  resolveOtherAccountCredentials;
+  /// `AccountManager.setPusherForAccount` by `AppState.push`'s getter.
+  Future<Map<String, dynamic>?> Function(
+    String userId,
+    Map<String, dynamic> request,
+  )?
+  sendPusherForAccount;
 
   /// Wakes ONE specific non-active account's own sync-and-notify path (see
   /// [routeMessageForInstance]). Injected for the same reason as
-  /// [resolveOtherAccountCredentials]; wired to
+  /// [sendPusherForAccount]; wired to
   /// `AccountManager.wakeBackgroundAccountForPush` by `AppState.push`'s
   /// getter.
   Future<void> Function(String userId)? wakeBackgroundAccountForPush;

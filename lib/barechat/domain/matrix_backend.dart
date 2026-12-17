@@ -72,6 +72,50 @@ Future<Map<String, dynamic>> publicRoomsOf(
   );
 }
 
+/// purpose: A backend that can register, update or delete an HTTP pusher on
+///   the homeserver through the core (the Matrix pusher endpoint). Kept apart
+///   from [MatrixBackend] (like [LocalMembersSource]) so the many test
+///   doubles that lack it keep compiling; callers use [setPusherOf].
+///   REQ-PUSH-015 (push notifications for new messages).
+abstract interface class PusherSource {
+  /// purpose: Send one pusher request through the core.
+  /// input: request: `Map<String, dynamic>` as the core's request builder reads
+  ///   it: for "post" (the default) pushkey (the raw UnifiedPush endpoint),
+  ///   app_id, app_display_name, device_display_name and optionally lang,
+  ///   append, profile_tag, gateway_url; for "delete" pushkey and app_id.
+  /// output: `{"ok": true}`, or a map with `error` and, when the server
+  ///   answered, `status`.
+  Future<Map<String, dynamic>> setPusher(Map<String, dynamic> request);
+}
+
+/// purpose: Send [request] through [backend]'s pusher API when it has one,
+///   else fail with an [UnsupportedError].
+Future<Map<String, dynamic>> setPusherOf(
+  MatrixBackend backend,
+  Map<String, dynamic> request,
+) {
+  if (backend is PusherSource) {
+    return (backend as PusherSource).setPusher(request);
+  }
+  return Future.error(UnsupportedError('this backend has no pusher API'));
+}
+
+/// purpose: The pusher request body for an HTTP pusher (REQ-PUSH-015): what
+///   the user asked to register, not the Matrix shape of it. The core derives
+///   the push-gateway URL from [endpoint] and owns every other field.
+Map<String, dynamic> httpPusherRequest({
+  required String endpoint,
+  String appId = 'io.uniwebs.push',
+  String appDisplayName = 'BareChat',
+  String deviceDisplayName = 'BareChat',
+}) =>
+    {
+      'pushkey': endpoint,
+      'app_id': appId,
+      'app_display_name': appDisplayName,
+      'device_display_name': deviceDisplayName,
+    };
+
 /// purpose: A backend that can send an event of any type (a spec `m.sticker` is
 ///   its own event type, not an `m.room.message` with a msgtype) through the
 ///   same persisted send queue as [MatrixBackend.sendMessage]: it does not wait

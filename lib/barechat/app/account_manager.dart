@@ -438,22 +438,23 @@ class AccountManager extends ChangeNotifier {
     await _startBackgroundSessionForUserId(userId);
   }
 
-  /// REQ-AUTH-004/REQ-PUSH-008: resolve the homeserver + access token to
-  /// register a Matrix pusher for [userId] when a fresh UnifiedPush endpoint
-  /// arrives for an account other than the currently-active one — wired to
-  /// [PushUseCase.resolveOtherAccountCredentials] by [AppState.push]'s
-  /// getter (see [wakeBackgroundAccountForPush]'s doc for why this is
-  /// injected rather than imported directly).
+  /// REQ-AUTH-004/REQ-PUSH-008: send one pusher request on behalf of
+  /// [userId] when a fresh UnifiedPush endpoint arrives for an account other
+  /// than the currently-active one — wired to
+  /// [PushUseCase.sendPusherForAccount] by [AppState.push]'s getter (see
+  /// [wakeBackgroundAccountForPush]'s doc for why this is injected rather
+  /// than imported directly).
   ///
   /// Reuses a live [BackgroundAccountSession]'s own backend if [userId]
   /// already has one running — never opens a second competing handle onto
   /// the same on-disk store (see that class's own safety invariant);
   /// otherwise opens a throwaway [RustSdkBackend] against that account's own
-  /// dbPath just long enough to read its token, and disposes it again either
-  /// way. Returns null for any userId not known locally (never added, or
-  /// removed since) or with no valid session left to restore.
-  Future<({String homeserver, String token})?> credentialsForPush(
+  /// dbPath just long enough to send the request, and disposes it again
+  /// either way. Returns null for any userId not known locally (never added,
+  /// or removed since) or with no valid session left to restore.
+  Future<Map<String, dynamic>?> setPusherForAccount(
     String userId,
+    Map<String, dynamic> request,
   ) async {
     final account = _findByUserId(userId);
     if (account == null) return null;
@@ -465,12 +466,7 @@ class AccountManager extends ChangeNotifier {
         await throwaway.init(dbPath: account.dbPath);
         if (!throwaway.isLoggedIn) return null;
       }
-      final token = await backend.getAccessToken();
-      if (token == null) return null;
-      final hs = account.homeserver.isNotEmpty
-          ? account.homeserver
-          : 'https://matrix.org';
-      return (homeserver: hs, token: token);
+      return await backend.setPusher(request);
     } finally {
       throwaway?.dispose();
     }
