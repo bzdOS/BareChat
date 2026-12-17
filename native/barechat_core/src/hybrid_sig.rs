@@ -145,6 +145,44 @@ pub fn verify_from_map(map: &serde_json::Map<String, serde_json::Value>, domain:
     verify_b64(domain, vk, sig, message)
 }
 
+/// Canonical JSON bytes for signing a device_keys/master-key payload.
+/// We sign the canonical JSON (serde_json::to_vec over the value) so the
+/// signature binds to the payload content; callers pass the unsigned payload.
+pub fn canonical_payload(value: &serde_json::Value) -> Result<Vec<u8>, String> {
+    serde_json::to_vec(value).map_err(|e| format!("hybrid canonical json: {e}"))
+}
+
+/// Attach hybrid signature to a device_keys JSON object (variant 1: unsigned/other).
+/// The signature is placed inside `unsigned` so it is not covered by Ed25519
+/// (and Element ignores unknown unsigned fields). The signed message is the
+/// canonical JSON of the payload WITHOUT the hybrid fields.
+pub fn attach_device_keys_hybrid(unsigned: &mut serde_json::Map<String, serde_json::Value>, device_keys_payload: &serde_json::Value, sk: &SlhSigningKey<Sha2_128s>) -> Result<(), String> {
+    let msg = canonical_payload(device_keys_payload)?;
+    attach_to_map(unsigned, DOMAIN_DEVICE, sk, &msg);
+    Ok(())
+}
+
+/// Verify hybrid signature from a device_keys JSON `unsigned` map (variant 1).
+/// Mandatory for BareChat↔BareChat: missing or broken signature is an error.
+pub fn verify_device_keys_hybrid(unsigned: &serde_json::Map<String, serde_json::Value>, device_keys_payload: &serde_json::Value) -> Result<(), String> {
+    let msg = canonical_payload(device_keys_payload)?;
+    verify_from_map(unsigned, DOMAIN_DEVICE, &msg)
+}
+
+/// Attach hybrid signature to a master cross-signing key JSON object (variant 1).
+pub fn attach_master_key_hybrid(other: &mut serde_json::Map<String, serde_json::Value>, master_key_payload: &serde_json::Value, sk: &SlhSigningKey<Sha2_128s>) -> Result<(), String> {
+    let msg = canonical_payload(master_key_payload)?;
+    attach_to_map(other, DOMAIN_MASTER, sk, &msg);
+    Ok(())
+}
+
+/// Verify hybrid signature from a master cross-signing key JSON map (variant 1).
+/// Mandatory for BareChat↔BareChat: missing or broken signature is an error.
+pub fn verify_master_key_hybrid(other: &serde_json::Map<String, serde_json::Value>, master_key_payload: &serde_json::Value) -> Result<(), String> {
+    let msg = canonical_payload(master_key_payload)?;
+    verify_from_map(other, DOMAIN_MASTER, &msg)
+}
+
 #[cfg(test)]
 mod tests2 {
     use super::*;
@@ -170,6 +208,36 @@ mod tests2 {
         let msg = b"canonical-device-keys";
         attach_to_map(&mut map, DOMAIN_DEVICE, &sk, msg);
         verify_from_map(&map, DOMAIN_DEVICE, msg).expect("attached hybrid signature must verify");
+    }
+
+    #[test]
+    fn hybrid_device_keys_json_roundtrip_and_tamper() {
+        let seed = fixed_seed();
+        let (sk, _vk) = keypair_from_seed(&seed);
+        let payload = serde_json::json!({"user_id":"@a:hs","device_id":"DEV","keys":{"ed25519:DEV":"abc"}});
+        let mut unsigned = serde_json::Map::new();
+        attach_device_keys_hybrid(&mut unsigned, &payload, &sk).expect("attach");
+        verify_device_keys_hybrid(&unsigned, &payload).expect("verify ok");
+        // tamper payload -> must fail (signature binds to payload)
+        let tampered = serde_json::json!({"user_id":"@a:hs","device_id":"DEV","keys":{"ed25519:DEV":"abc2"}});
+        let err = verify_device_keys_hybrid(&unsigned, &tampered).expect_err("tampered payload must be rejected");
+        assert!(err.contains("hybrid sig verify failed"), "tamper: {err}");
+    }
+
+    #[test]
+    fn hybrid_master_key_json_missing_and_wrong_domain() {
+        let seed = fixed_seed();
+        let (sk, _vk) = keypair_from_seed(&seed);
+        let payload = serde_json::json!({"user_id":"@a:hs","usage":["master"],"keys":{"ed25519:K":"xyz"}});
+        let mut other = serde_json::Map::new();
+        attach_master_key_hybrid(&mut other, &payload, &sk).expect("attach");
+        verify_master_key_hybrid(&other, &payload).expect("verify ok");
+        // missing
+        let err = verify_master_key_hybrid(&serde_json::Map::new(), &payload).expect_err("missing must fail");
+        assert!(err.contains("hybrid sig missing"));
+        // device verifier must reject master-signed payload (domain separation)
+        let err2 = verify_device_keys_hybrid(&other, &payload).expect_err("domain mismatch must fail");
+        assert!(err2.contains("hybrid sig"));
     }
 }
 
