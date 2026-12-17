@@ -689,7 +689,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final file = item.file;
     if (file == null) {
       return const Center(
-        child: Icon(Icons.broken_image, color: Color(0x61FFFFFF), size: 48),
+        child: Icon(Icons.broken_image, color: Color(0x62FFFFFF), size: 48),
       );
     }
     if (item.isVideo) return _buildVideo();
@@ -700,7 +700,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       width: double.infinity,
       height: double.infinity,
       errorBuilder: (context, error, stack) => const Center(
-        child: Icon(Icons.broken_image, color: Color(0x61FFFFFF), size: 48),
+        child: Icon(Icons.broken_image, color: Color(0x62FFFFFF), size: 48),
       ),
     );
   }
@@ -708,7 +708,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   Widget _buildVideo() {
     if (_videoErrored) {
       return const Center(
-        child: Icon(Icons.broken_image, color: Color(0x61FFFFFF), size: 48),
+        child: Icon(Icons.broken_image, color: Color(0x62FFFFFF), size: 48),
       );
     }
     final controller = _video;
