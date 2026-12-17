@@ -4,7 +4,6 @@
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -131,9 +130,6 @@ class _BCHoverTipState extends State<BCHoverTip> {
     );
     _entry = entry;
     overlay.insert(entry);
-    if (kDebugMode) {
-      debugPrint('[BCHoverTip] open len=${message.length}');
-    }
     _hideTimer?.cancel();
     if (!_hovering) {
       _hideTimer = Timer(widget.showDuration, _hide);
