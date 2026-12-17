@@ -527,7 +527,10 @@ mod send_queue_resume_tests {
         srv.stop();
         let room = seen.expect("the joined room never reached the room list within 20 s");
         assert!(room["is_encrypted"] != json!(false), "a joined encrypted room was reported plain: {room}");
-        assert!(took < Duration::from_secs(3),
+        // Measured full pass ~3.1 s on a loaded box (one run of the suite), so
+        // the bound is that plus a quarter; it still sits far below the 30 s
+        // key-query stall the test sets up, which is what it discriminates.
+        assert!(took < Duration::from_secs(5),
             "the joined room reached the room list only after {took:?}: the queue resume's device refresh held the round");
     }
 
@@ -964,6 +967,8 @@ mod send_queue_resume_tests {
 
     /// The HTTP read timeout must not cut the 30 s sync long poll: two held
     /// polls are answered (each ~30 s) and the loop goes on with the next.
+    /// The wait is the measured full pass (71.5 s, worst of six runs) plus
+    /// a quarter margin.
     #[tokio::test(flavor = "multi_thread")]
     async fn http_read_timeout_does_not_cut_the_sync_long_poll() {
         init_logging();
@@ -971,7 +976,7 @@ mod send_queue_resume_tests {
         hs.hold_ms.store(30_000, Ordering::SeqCst);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        let ok = wait_until(75, || hs.sync_held_answered.load(Ordering::SeqCst) >= 2).await;
+        let ok = wait_until(90, || hs.sync_held_answered.load(Ordering::SeqCst) >= 2).await;
         let rounds = hs.sync_rounds.load(Ordering::SeqCst);
         destroy(h).await;
         srv.stop();
@@ -1018,7 +1023,7 @@ mod send_queue_resume_tests {
 
     /// An encrypted room whose /keys/query answers later than the guard's first
     /// refresh budget (RECIPIENT_REFRESH_BUDGET, 5 s): the recipient guard is
-    /// setup, not a send standing still, so a send whose idle bound (7 s here,
+    /// setup, not a send standing still, so a send whose idle bound (9 s here,
     /// shorter than the setup) starts after the guard is still answered Sent.
     #[tokio::test(flavor = "multi_thread")]
     async fn media_send_in_encrypted_room_with_slow_key_query_is_sent_not_queued() {
@@ -1037,21 +1042,22 @@ mod send_queue_resume_tests {
         assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         // The server now has the device but answers the query later than the
         // guard's first 5 s refresh budget, so the guard spends 5 s and then
-        // the forced refresh (13 s in all). The idle bound is 7 s: shorter
-        // than that setup, longer than the SDK's own ~5 s wait for a pending
-        // key query once the send starts.
+        // the forced refresh, answered at the 10 s hold (15 s in all; the
+        // forced leg has its own 15 s budget). The idle bound is 9 s: shorter
+        // than that setup, and above the SDK's own ~5 s wait for a pending key
+        // query once the send starts (measured 5.1 s from setup to Sent).
         hs.empty_peer_query.store(false, Ordering::SeqCst);
-        hs.keys_query_hold_ms.store(8_000, Ordering::SeqCst);
-        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("m_slowkeys".to_string(), 7_000, 0));
+        hs.keys_query_hold_ms.store(10_000, Ordering::SeqCst);
+        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("m_slowkeys".to_string(), 9_000, 0));
         let t0 = std::time::Instant::now();
         assert_eq!(start_media(h, "m_slowkeys", "slow.pdf", &[7u8; 119]), 0);
         let mut res = Value::Null;
-        let done = wait_until(40, || { res = poll(h, "m_slowkeys"); res["event_id"].is_string() || res["queued"] == json!(true) || res["failed"] == json!(true) }).await;
+        let done = wait_until(45, || { res = poll(h, "m_slowkeys"); res["event_id"].is_string() || res["queued"] == json!(true) || res["failed"] == json!(true) }).await;
         let took = t0.elapsed();
         destroy(h).await;
         srv.stop();
         assert!(done, "the media job never ended (waited {took:?})");
-        assert!(took >= Duration::from_secs(8), "the setup was not longer than the 7 s idle bound ({took:?}): {res}");
+        assert!(took >= Duration::from_secs(9), "the setup was not longer than the 9 s idle bound ({took:?}): {res}");
         assert!(res["event_id"].is_string(), "setup time was counted as idle time: job ended {res} after {took:?}");
     }
 }
