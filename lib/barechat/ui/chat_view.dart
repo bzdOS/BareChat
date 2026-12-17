@@ -7830,6 +7830,15 @@ class BCChatViewController extends BCChatViewState
                                         child: ListView.builder(
                                           controller: _scrollController,
                                           reverse: true,
+                                          // Full-size media previews are tall:
+                                          // the default 250px cache kept the
+                                          // first of several off the build
+                                          // window, so its semantics never
+                                          // existed for a screen reader.
+                                          scrollCacheExtent:
+                                              const ScrollCacheExtent.pixels(
+                                                2000,
+                                              ),
                                           findChildIndexCallback: (key) {
                                             if (key is! ValueKey<String>)
                                               return null;
