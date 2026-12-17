@@ -4,8 +4,11 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
+import '../../devtools/semantics_trace.dart';
 
 /// purpose: A visual-only hover/long-press tip for a spot that sits under
 ///   `ExcludeSemantics` inside a merged semantics node (the message bubble's
@@ -86,8 +89,8 @@ class _BCHoverTipState extends State<BCHoverTip> {
     final direction = Directionality.of(context);
     final message = widget.message;
     final entry = OverlayEntry(
-      builder: (overlayContext) => Positioned.fill(
-        child: ExcludeSemantics(
+      builder: (overlayContext) {
+        final Widget content = ExcludeSemantics(
           child: IgnorePointer(
             child: Directionality(
               textDirection: direction,
@@ -111,11 +114,26 @@ class _BCHoverTipState extends State<BCHoverTip> {
               ),
             ),
           ),
-        ),
-      ),
+        );
+        // Diagnostic marker only: with the semantics trace on, the open tip
+        // carries an app-defined identifier, so the trace names the overlay
+        // node while it exists. Off, the tree is exactly as before (no node).
+        return Positioned.fill(
+          child: SemanticsTrace.enabled
+              ? Semantics(
+                  container: true,
+                  identifier: 'bchtip.overlay',
+                  child: content,
+                )
+              : content,
+        );
+      },
     );
     _entry = entry;
     overlay.insert(entry);
+    if (kDebugMode) {
+      debugPrint('[BCHoverTip] open len=${message.length}');
+    }
     _hideTimer?.cancel();
     if (!_hovering) {
       _hideTimer = Timer(widget.showDuration, _hide);
