@@ -57,7 +57,7 @@ fn reads_the_registries_not_the_tasks() {
     .unwrap();
 
     let c = read_hub_catalog(p).unwrap();
-    assert_eq!(c.space, hub_rooms::FLEET_SPACE_NAME);
+    assert_eq!(c.space, crate::hub_catalog::FLEET_SPACE_NAME);
     assert_eq!(c.project_rooms, vec!["alpha", "beta"]);
     assert_eq!(c.agent_contacts, vec!["dev", "owner"]);
     let rows = c.rows();

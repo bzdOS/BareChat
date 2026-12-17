@@ -67,16 +67,6 @@ step "2c/30" "every license-identifier tag names a file in LICENSES/ (fast stand
 python3 scripts/test_check_spdx_ids.py
 python3 scripts/check_spdx_ids.py
 
-# The vendored hub-rooms crate is shared with the replication server so a hub
-# room is recognised by the SAME code on both sides; nothing checked that the
-# two copies stayed the same bytes. The pin records one sha256 per file, and
-# this gate compares the vendor copy to it. Where an upstream checkout exists
-# (HUB_ROOMS_UPSTREAM, e.g. on the build machine) the same run also proves the
-# pin still describes upstream, which is the half GitHub CI cannot see.
-step "2e/30" "vendored hub-rooms copy is byte-identical to the pinned upstream source"
-python3 scripts/test_check_vendor_hub_rooms.py
-python3 scripts/check_vendor_hub_rooms.py
-
 # The vendored matrix-hs (mrgd:// git-remote helper) source is pinned to an
 # upstream mrgd commit by sha256-per-file. The copy must stay byte-identical
 # so the helper built into BareChat matches the accepted pin.

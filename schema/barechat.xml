@@ -709,7 +709,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        same steps on the hub a K-fixture exported; the scenario never names K.
        Scenarios 2-8 of the K1-K4 matrix (10.12): a write is a hub-side action the
        fixture's hub records, and the client observes the result in its catalog view. -->
-  <scenario id="hub_rooms_identity">
+  <scenario id="hub_catalog_view">
     <step id="open-space" action="tap" semantics-id="fleet-hub.space" platforms="hub"/>
     <step id="expect-space-name" action="expect-text" semantics-id="fleet-hub.space" value="Флот" platforms="hub"/>
     <step id="expect-project-room" action="expect-present" semantics-id="fleet-hub.project-room" platforms="hub"/>

@@ -248,7 +248,6 @@ mod console_view;
 pub mod console_media;
 pub mod device_prune;
 pub mod hub_catalog;
-pub mod hub_rooms;
 pub mod room_prune;
 pub mod semantics_ids_g;
 #[cfg(test)]

@@ -204,7 +204,7 @@ PY
 # START_FIXTURE_COMMON_RUN
 # contract:
 #   input: a seeded fixture and the generated scenario tables under
-#     tool/scenario/generated (hub_rooms_identity, task_card_status,
+#     tool/scenario/generated (hub_catalog_view, task_card_status,
 #     thread_details, reaction_decision, role_reply, agent_task_visible,
 #     hub_silent_setup, sync_status) plus a bc_console binary.
 #   output: tree-<K>.txt written by the runner from the client's rows,
@@ -214,7 +214,7 @@ PY
 hub_fixture_run() {
   local config="$HUB_FIXTURE_CONFIG"
   local scenario_tsvs=(
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/hub_rooms_identity.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/hub_catalog_view.hub.g.tsv"
     "$HUB_FIXTURE_SCENARIO_DIR/generated/task_card_status.hub.g.tsv"
     "$HUB_FIXTURE_SCENARIO_DIR/generated/thread_details.hub.g.tsv"
     "$HUB_FIXTURE_SCENARIO_DIR/generated/reaction_decision.hub.g.tsv"

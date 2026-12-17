@@ -4,7 +4,7 @@
 
 // START_HUB_CATALOG_CORE
 /// purpose: The client's view of one hubd catalog, read from the catalog's own files and never
-///   from a second client: the space name is the fleet space the shared `hub_rooms` policy fixes,
+///   from a second client: the space name is the fleet space name the design fixes,
 ///   every project room comes from the projects registry (`projects/<slug>.md`), every agent
 ///   contact from the roles registry (the queue files `queues/<role>.<node>.queue.md`), every task
 ///   card and status from the stored tasks (`tasks.json`), every thread line and board decision
@@ -22,6 +22,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::semantics_ids_g::fleet_hub;
+
+/// The fleet space name the client shows for the hub. Display dressing only: the
+/// hub's room policy lives in the server runtime, not in this client.
+pub const FLEET_SPACE_NAME: &str = "Флот";
 
 /// One stored task, as the client's task card shows it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -284,7 +288,7 @@ pub fn read_hub_catalog(dir: &Path) -> Result<HubCatalog, String> {
         .into_iter()
         .collect();
     Ok(HubCatalog {
-        space: hub_rooms::FLEET_SPACE_NAME.to_string(),
+        space: FLEET_SPACE_NAME.to_string(),
         sync: sync_field(dir),
         project_rooms: registry_keys(&dir.join("projects"), project_slug),
         agent_contacts: registry_keys(&dir.join("queues"), role_name),

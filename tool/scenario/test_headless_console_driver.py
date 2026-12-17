@@ -444,7 +444,7 @@ def hub_env(tmp_path, rows=None):
 
 def hub_scenario():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated",
-                        "hub_rooms_identity.hub.g.tsv")
+                        "hub_catalog_view.hub.g.tsv")
     return hr.load(path)
 
 
@@ -500,7 +500,7 @@ def test_main_writes_tree_from_the_rows_the_client_read(tmp_path, monkeypatch):
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     tsv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated",
-                       "hub_rooms_identity.hub.g.tsv")
+                       "hub_catalog_view.hub.g.tsv")
     assert hr.main(["--driver", "console", "--config", "k3", tsv]) == 0
     tree = (tmp_path / "hub" / "tree-k3.txt").read_text()
     assert tree == ("fleet-hub.agent-contact|dev\n"
