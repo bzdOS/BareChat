@@ -90,6 +90,7 @@ pub async fn run() {
         owner_name: None,
         notice_gap_ms: 60_000,
         operators: Vec::new(),
+        decisions: false,
         keep: Default::default(),
     };
     let adapter = std::sync::Arc::new(HubState::new(state.clone()));

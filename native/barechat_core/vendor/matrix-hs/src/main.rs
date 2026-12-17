@@ -333,14 +333,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     // Hub catalog peer sync: the node keeps its catalog in line with the mesh
     // peers named by the carrier table, and exposes only the three-value
-    // replication status (offline | synced | syncing). No-op unless
+    // replication status (offline | synced | syncing) through the client-facing
+    // /_mrgd/hub_sync surface (one handle shared by both). No-op unless
     // MATRIX_HS_HUBD_HUB_DIR is set.
-    spawn_hub_sync();
+    spawn_hub_sync(state.clone());
 
     // The drain-cap watcher below is a separate `Send` task (the serve future is
     // not `Send`); give it its own Arc clone so the force-exit line can report
     // the live in-process counts that kept the graceful drain open.
     let shutdown_watch_state = state.clone();
+    let replay_state_for_spawn = state.clone();
 
     let app = router(state);
 
@@ -354,6 +356,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     tokio::spawn(async_loop_report_rss());
 
     let listener = tokio::net::TcpListener::bind(listen).await?;
+    // Streaming room replay: deferred until the listener is bound so /versions
+    // answers while room journals are still being replayed (stand guard).
+    let replay_sync = std::env::var("MATRIX_HS_REPLAY_SYNC").map(|v| v == "1").unwrap_or(false);
+    if !replay_sync {
+        if let Some(dir) = replay_state_for_spawn.persist.data_dir.clone() {
+            let replay_state = replay_state_for_spawn.clone();
+            let replay_dir = dir.clone();
+            tokio::spawn(async move {
+                match replay_rooms_from_dir(&replay_state, &replay_dir, Some(REPLAY_CHUNK_FILES)).await {
+                    Ok(()) => {
+                        println!("persistence: room replay finished");
+                        println!("persistence: compacting journals after replay");
+                        compact_all(&replay_dir);
+                    }
+                    Err(e) => eprintln!("persistence: room replay failed: {e}"),
+                }
+            });
+        }
+    }
     let drain_cap = shutdown_drain_secs();
 
     // Serve starts accepting at startup and stays up until a shutdown signal
@@ -430,26 +451,23 @@ fn shutdown_drain_secs() -> u64 {
 //   purpose: Start the background hub-catalog sync when the node has a hub
 //            directory (MATRIX_HS_HUBD_HUB_DIR). Peers are the mesh carrier
 //            table's node ids except this node: each gets a catalog remote
-//            (mrgd://<node>) once, then HubSync runs in a loop. The task prints
-//            only the three-value replication status (offline | synced |
-//            syncing); the catalog, its remotes and the transport stay inside
-//            the node.
-//   input:  env MATRIX_HS_HUBD_HUB_DIR (on-switch), MATRIX_HS_CARRIERS (peer
-//           node ids), MRGD_NODE_ID / MATRIX_HS_NODE_ID (self), and
-//           MATRIX_HS_HUB_SYNC_MS (period, default 30000). The git transport
-//           helper reads MRGD_GIT_* from this process's environment, inherited
-//           by the git child.
+//            (mrgd://<node>) once, then the shared HubSync handle runs in a
+//            loop. The task prints only the three-value replication status
+//            (offline | synced | syncing); the catalog, its remotes and the
+//            transport stay inside the node. The same handle answers the
+//            client-facing /_mrgd/hub_sync surface (AppState::hub_sync).
+//   input:  state (its hub directory), env MATRIX_HS_CARRIERS (peer node ids),
+//           MRGD_NODE_ID / MATRIX_HS_NODE_ID (self), and MATRIX_HS_HUB_SYNC_MS
+//           (period, default 30000). The git transport helper reads MRGD_GIT_*
+//           from this process's environment, inherited by the git child.
 //   output: bool (true = task started)
 //   sideEffects: spawns a tokio task; runs git in the hub catalog
 // spawn_hub_sync:end
-fn spawn_hub_sync() -> bool {
-    let Some(hub_dir) = std::env::var("MATRIX_HS_HUBD_HUB_DIR")
-        .ok()
-        .map(|dir| dir.trim().to_string())
-        .filter(|dir| !dir.is_empty())
-    else {
+fn spawn_hub_sync(state: std::sync::Arc<AppState>) -> bool {
+    let Some(sync) = state.hub_sync() else {
         return false;
     };
+    let hub_path = sync.hub_dir().to_path_buf();
     let self_node = std::env::var("MRGD_NODE_ID")
         .or_else(|_| std::env::var("MATRIX_HS_NODE_ID"))
         .unwrap_or_default();
@@ -461,7 +479,6 @@ fn spawn_hub_sync() -> bool {
             peers.push(entry.node_id);
         }
     }
-    let hub_path = std::path::PathBuf::from(hub_dir);
     if runtime::hub_git::reconcile_peer_remotes(&hub_path, &peers).is_err() {
         eprintln!("[matrix-hs] hub-sync: offline");
         return false;
@@ -471,7 +488,6 @@ fn spawn_hub_sync() -> bool {
         .and_then(|value| value.trim().parse::<u64>().ok())
         .filter(|&ms| ms > 0)
         .unwrap_or(30_000);
-    let sync = std::sync::Arc::new(runtime::hub_sync::HubSync::new(hub_path));
     tokio::spawn(async move {
         loop {
             eprintln!("[matrix-hs] hub-sync: syncing");
@@ -1209,18 +1225,8 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
             } else {
                 replay_non_rooms_from_dir(&state, dir)
                     .map_err(|e| format!("replay failed: {e}"))?;
-                let replay_state = state.clone();
-                let replay_dir = dir.clone();
-                tokio::spawn(async move {
-                    match replay_rooms_from_dir(&replay_state, &replay_dir, Some(REPLAY_CHUNK_FILES)).await {
-                        Ok(()) => {
-                            println!("persistence: room replay finished");
-                            println!("persistence: compacting journals after replay");
-                            compact_all(&replay_dir);
-                        }
-                        Err(e) => eprintln!("persistence: room replay failed: {e}"),
-                    }
-                });
+                // Room replay is deferred to main() after the listener binds, so
+                // /versions answers while room journals are still being replayed.
             }
             // Design section 5, restart: pending invites come back with the journals, so
             // an invite received before this restart still puts its room in the set.
@@ -1419,18 +1425,7 @@ async fn build_state() -> Result<std::sync::Arc<AppState>, Box<dyn std::error::E
             // restart serves /versions instead of holding the whole journal set in
             // one blocking pass (the stand incident: ~2.9 GiB RSS against the cap).
             let state = AppState::apply_server_registration_default(state);
-            let replay_state = state.clone();
-            let replay_dir = dir.clone();
-            tokio::spawn(async move {
-                match replay_rooms_from_dir(&replay_state, &replay_dir, Some(REPLAY_CHUNK_FILES)).await {
-                    Ok(()) => {
-                        println!("persistence: room replay finished");
-                        println!("persistence: compacting journals after replay");
-                        compact_all(&replay_dir);
-                    }
-                    Err(e) => eprintln!("persistence: room replay failed: {e}"),
-                }
-            });
+            // Room replay is deferred to main() after the listener binds.
             return Ok(state);
         }
         println!("single-node mode (build with --features cluster for multi-master)");

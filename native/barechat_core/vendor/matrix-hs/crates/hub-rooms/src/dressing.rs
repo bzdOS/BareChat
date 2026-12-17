@@ -101,21 +101,17 @@ pub fn project_face(slug: &str, card: Option<&str>) -> ProjectFace {
 }
 
 // project_avatar:start
-//   purpose: The avatar a project room should carry. A non-empty display name
-//            always yields one; an empty name has nothing to draw, so the room
-//            gets no avatar event.
+//   purpose: The avatar a project room should carry. Always present: an empty
+//            display name is no reason to leave the room without an avatar
+//            event, the renderer draws its stable fallback glyph for it.
 //   input:  project display name
-//   output: Some(Avatar { kind: "project", name }) or None
+//   output: Avatar { kind: "project", name }
 //   sideEffects: none
 // project_avatar:end
-pub fn project_avatar(name: &str) -> Option<Avatar> {
-    if name.trim().is_empty() {
-        None
-    } else {
-        Some(Avatar {
-            kind: PROJECT_AVATAR_KIND,
-            name: name.to_string(),
-        })
+pub fn project_avatar(name: &str) -> Avatar {
+    Avatar {
+        kind: PROJECT_AVATAR_KIND,
+        name: name.to_string(),
     }
 }
 
@@ -136,16 +132,16 @@ mod tests {
         let face = project_face("alpha", Some(card));
         assert_eq!(face.name, "Project Alpha");
         assert_eq!(face.topic, "We build alpha.");
-        let avatar = project_avatar(&face.name).expect("named room has an avatar");
+        let avatar = project_avatar(&face.name);
         assert_eq!(avatar.kind, PROJECT_AVATAR_KIND);
         assert_eq!(avatar.name, "Project Alpha");
     }
 
     // test:face_without_topic_falls_back_to_name:start
     //   purpose: A card whose Digest section is empty still yields a readable
-    //            topic (the name), and a nameless room has no avatar to draw.
-    //   input:  card header only; then an empty display name
-    //   output: topic == name; project_avatar("") == None
+    //            topic (the name).
+    //   input:  card header only
+    //   output: topic == name
     //   sideEffects: none
     // test:face_without_topic_falls_back_to_name:end
     #[test]
@@ -153,7 +149,24 @@ mod tests {
         let face = project_face("beta", Some("# Beta Room\n\n## Digest\n\n"));
         assert_eq!(face.name, "Beta Room");
         assert_eq!(face.topic, "Beta Room");
-        assert!(project_avatar("").is_none());
+    }
+
+    // test:nameless_room_still_carries_an_avatar:start
+    //   purpose: An empty display name is no longer a reason to skip the avatar
+    //            event: project_avatar is total (the renderer hashes the empty
+    //            name into its fallback glyph) and distinct names stay distinct.
+    //   input:  "", "   ", "Project Alpha"
+    //   output: every call is an avatar of kind project; the empty name keeps
+    //           its (empty) name; a named avatar differs from the empty one
+    //   sideEffects: none
+    // test:nameless_room_still_carries_an_avatar:end
+    #[test]
+    fn nameless_room_still_carries_an_avatar() {
+        let empty = project_avatar("");
+        assert_eq!(empty.kind, PROJECT_AVATAR_KIND);
+        assert_eq!(empty.name, "");
+        assert_eq!(project_avatar("   ").kind, PROJECT_AVATAR_KIND);
+        assert_ne!(project_avatar("Project Alpha"), empty);
     }
 
     // test:face_without_card_uses_slug:start

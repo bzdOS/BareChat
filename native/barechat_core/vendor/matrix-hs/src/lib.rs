@@ -18,6 +18,7 @@
 // PUBLIC_API: AppState, router, substrate
 // END_AI_HEADER
 
+pub mod alloc_bound;
 pub mod auth;
 pub mod carriers;
 pub mod cluster_env;
@@ -365,7 +366,11 @@ pub(crate) mod test_util {
 }
 
 #[cfg(test)]
+mod alloc_bound_test;
+#[cfg(test)]
 mod sweep_alloc_test;
+#[cfg(test)]
+mod test_child;
 mod account_data_test;
 #[cfg(test)]
 mod account_password_test;
@@ -412,6 +417,8 @@ mod hub_replic_test;
 #[cfg(all(test, feature = "cluster"))]
 mod hub_sync_loopback_test;
 mod hub_state_test;
+#[cfg(test)]
+mod hub_sync_test;
 #[cfg(test)]
 mod hub_project_rooms_test;
 #[cfg(test)]
@@ -515,7 +522,7 @@ use std::sync::Arc;
 //            not writes: POST */keys/upload (routes/keys.rs keys that store by the
 //            token subject, so it can only ever carry the caller's OWN device keys —
 //            the carve-out the observer rule itself names, "device keys except their
-//            own") and the two sliding-sync POSTs, which are reads despite the verb.
+//            own") and the sliding-sync POSTs, which are reads despite the verb.
 //            Unauthenticated requests, non-mxt tokens (application-service bearers)
 //            and ordinary users pass through untouched: this layer never authenticates
 //            on behalf of a handler, it only recognises a known observer.
@@ -539,6 +546,7 @@ async fn observer_write_guard(
     if method == Method::POST
         && (path.ends_with("/keys/upload")
             || path == "/_matrix/client/v1/sync"
+            || path.ends_with("/org.matrix.msc3575/sync")
             || path.ends_with("/org.matrix.simplified_msc3575/sync"))
     {
         return next.run(req).await;
@@ -602,12 +610,25 @@ pub fn router(state: Arc<AppState>) -> Router {
         //   The model lives in the hub-rooms crate; the handler only reads the
         //   hub mirror and renders it.
         .route("/_mrgd/hub_state", get(routes::hub_state::get_hub_state))
+        // ── Hub sync surface (Bearer) ────────────────────────────────────────
+        //   The client kernel's status read and "sync the hub" call. One
+        //   path for both: GET answers offline | synced(time) | syncing, POST
+        //   runs the call and answers the resulting status. No transport
+        //   vocabulary leaves the node.
+        .route(
+            "/_mrgd/hub_sync",
+            get(routes::hub_sync::get_hub_sync).post(routes::hub_sync::post_hub_sync),
+        )
         // ── CS-API mounted under BOTH prefixes ────────────────────────────────
         //   v3 = current spec name (Element, modern clients).
         //   r0 = legacy spec name, still emitted by matrix-nio / matrix-commander
         //        and many older clients. r0 and v3 are wire-identical for these
         //        endpoints, so we serve one route table under both mount points.
         .nest("/_matrix/client/v3", cs_api_routes())
+        .route(
+            "/_matrix/client/unstable/org.matrix.msc3575/sync",
+            post(routes::sliding_sync::post_sliding_sync),
+        )
         .route(
             "/_matrix/client/unstable/org.matrix.simplified_msc3575/sync",
             post(routes::sliding_sync::post_sliding_sync),

@@ -11,7 +11,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 fn free_port() -> u16 {
@@ -58,7 +58,7 @@ fn body_json(raw: &str) -> serde_json::Value {
     serde_json::from_str(body).unwrap_or(serde_json::Value::Null)
 }
 
-fn wait_up(child: &mut Child, port: u16) {
+fn wait_up(child: &mut crate::test_child::ChildGuard, port: u16) {
     let t0 = Instant::now();
     loop {
         if get(port, "/_matrix/client/versions", None, Duration::from_secs(2))
@@ -103,17 +103,18 @@ fn longpoll_timeout30_responds_within_budget() {
         .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", &tokfile)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = c.spawn().unwrap();
+    let mut child = crate::test_child::ChildGuard::spawn(&mut c);
     wait_up(&mut child, port);
 
     let outcome = run_budget_case(port, &tokfile, &dir, &mut child);
 
-    // Stop the server before reading its pipes: read_to_string on a live child's
-    // stderr blocks until EOF and would hang the test.
-    let _ = child.kill();
-    let _ = child.wait();
+    // Take the stderr pipe before stopping the server: terminate() reaps the
+    // Child, so child() afterwards would panic "child already taken". Read it
+    // after the stop: read_to_string on a live child's stderr blocks until EOF.
+    let stderr_pipe = child.child().stderr.take();
+    child.terminate();
     let mut stderr = String::new();
-    if let Some(mut e) = child.stderr.take() {
+    if let Some(mut e) = stderr_pipe {
         let _ = e.read_to_string(&mut stderr);
     }
     if let Err(msg) = outcome {
@@ -128,7 +129,7 @@ fn run_budget_case(
     port: u16,
     tokfile: &std::path::Path,
     _dir: &std::path::Path,
-    _child: &mut Child,
+    _child: &mut crate::test_child::ChildGuard,
 ) -> Result<(), String> {
     // Register through the one-time token gate, create a room, take the sync position.
     let ch = match post(port, "/_matrix/client/v3/register", r#"{"username":"budgetu","password":"pw"}"#, None) {

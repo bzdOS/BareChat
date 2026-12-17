@@ -222,4 +222,62 @@ mod tests {
         let seen = arr.first().and_then(|d| d["last_seen_ts"].as_u64()).unwrap_or(0);
         assert!(seen > 0, "GET /devices must return a real last_seen_ts: {devs}");
     }
+
+    // logout_survives_restart:start
+    //   purpose: A token revoked by POST /logout must stay revoked after the node
+    //            state is rebuilt from the persisted journals: recreate AppState on
+    //            the same data dir, replay, and authenticate the old token -> 401
+    //            M_UNKNOWN_TOKEN "device has been deleted". Also proves the
+    //            opposite edge is journalled: a same-device re-login clears the
+    //            marker, and a second replay keeps that session alive.
+    //   input:  temp data dir
+    //   output: all assertions pass
+    //   sideEffects: writes journals in a temp dir, removes it at the end
+    // logout_survives_restart:end
+    #[tokio::test]
+    async fn logout_survives_restart() {
+        let dir = std::env::temp_dir().join(format!("mhs-logout-restart-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let result = logout_survives_restart_inner(&dir).await;
+        let _ = std::fs::remove_dir_all(&dir);
+        result.expect("logout_survives_restart failed");
+    }
+
+    async fn logout_survives_restart_inner(dir: &std::path::Path) -> Result<(), String> {
+        let server = TestServer::new(router(AppState::with_data_dir(dir.to_path_buf())));
+        let user = "restarted";
+        let token = register_and_token(&server, user).await;
+        let (_, who) = whoami(&server, &token).await;
+        let device = who["device_id"]
+            .as_str()
+            .ok_or_else(|| format!("whoami has no device_id: {who}"))?
+            .to_string();
+
+        logout(&server, &token, false).await;
+        let (code, body) = whoami(&server, &token).await;
+        assert_eq!(code, 401, "live logout must already revoke: {body}");
+
+        // ── restart 1: rebuild the state from the journals ───────────────
+        let state = AppState::with_data_dir(dir.to_path_buf());
+        crate::persist::replay_from_dir(&state, dir).map_err(|e| format!("replay: {e}"))?;
+        let server = TestServer::new(router(state));
+        let (code, body) = whoami(&server, &token).await;
+        assert_eq!(code, 401, "revoked token resurrected by restart: {body}");
+        assert_eq!(body["errcode"].as_str(), Some("M_UNKNOWN_TOKEN"));
+        assert_eq!(body["error"].as_str(), Some("device has been deleted"));
+
+        // ── same-device re-login clears the marker, and that survives ────
+        let fresh = login(&server, user, &device).await;
+        assert_eq!(whoami(&server, &fresh).await.0, 200);
+
+        let state = AppState::with_data_dir(dir.to_path_buf());
+        crate::persist::replay_from_dir(&state, dir).map_err(|e| format!("replay 2: {e}"))?;
+        let server = TestServer::new(router(state));
+        assert_eq!(
+            whoami(&server, &fresh).await.0,
+            200,
+            "re-login must not come back revoked after a restart"
+        );
+        Ok(())
+    }
 }

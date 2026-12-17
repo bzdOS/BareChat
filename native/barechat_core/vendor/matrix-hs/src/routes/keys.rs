@@ -312,6 +312,10 @@ pub(crate) async fn drain_device_list_gossip(state: &Arc<AppState>) -> Result<()
 //            Requires a valid signed Bearer token (mxt_); unknown/missing token → 401.
 //            Body: {"device_keys": {user_id: [device_id, ...]}} (device list may be empty →
 //            return all known devices for that user).
+//            A stored key is served ONLY for a device GET /devices lists
+//            (AppState::listed_devices): device_keys orphans of deleted devices
+//            are never returned. An explicit non-empty request keeps its user
+//            entry (empty object when nothing is served), as before.
 //            Also returns one_time_key_counts for the calling user.
 //   input:  JSON body {"device_keys": {user_id: {device_id: {}, ...}}}
 //           Authorization: Bearer <signed mxt_ token>
@@ -356,10 +360,21 @@ pub async fn post_keys_query(
                     .collect()
             });
 
+            // Cross-check every served key against the device listing source of
+            // GET /devices (state.listed_devices). device_keys is a separate map
+            // and orphans of pre-purge DELETEs linger in it forever, so without
+            // this a dead device keeps an identity key in keys/query, clients
+            // keep trying to key-share to it ("one-time key was missing") and
+            // never drop it from their local device list.
+            let listed: std::collections::HashSet<String> =
+                state.listed_devices(uid).into_iter().collect();
             if let Ok(guard) = state.e2ee.device_keys.lock() {
                 match requested_device_ids {
                     Some(ref ids) if !ids.is_empty() => {
                         for did in ids {
+                            if !listed.contains(did) {
+                                continue;
+                            }
                             let slot_key = (uid.clone(), did.clone());
                             if let Some(dk) = guard.get(&slot_key) {
                                 user_result.insert(did.clone(), dk.clone());
@@ -370,7 +385,7 @@ pub async fn post_keys_query(
                         // Empty array (or absent/malformed value) means "return all
                         // devices for this user".
                         for ((stored_uid, stored_did), dk) in guard.iter() {
-                            if stored_uid == uid {
+                            if stored_uid == uid && listed.contains(stored_did) {
                                 user_result.insert(stored_did.clone(), dk.clone());
                             }
                         }

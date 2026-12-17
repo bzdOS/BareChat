@@ -1,7 +1,8 @@
 // START_AI_HEADER
 // MODULE: matrix-hs/src/routes/sliding_sync.rs
 // PURPOSE: MSC4186 Simplified Sliding Sync — POST /_matrix/client/unstable/
-//          org.matrix.simplified_msc3575/sync (+ /_matrix/client/v1/sync).
+//          org.matrix.simplified_msc3575/sync (+ /_matrix/client/v1/sync), and the
+//          standard MSC3575 alias POST /_matrix/client/unstable/org.matrix.msc3575/sync.
 //          Makes matrix-hs usable by sliding-sync-only clients (Element X, modern
 //          FluffyChat). Reuses the SAME model as classic sync.rs (room_timeline /
 //          room_state / stream_pos); reads the local converged replica only — adds

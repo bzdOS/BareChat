@@ -2,10 +2,13 @@
 // MODULE: src/mrgd_admin.rs
 // PURPOSE: Server admin CLI. Verbs: `observer` — create a read-only observer account
 //          on this node by appending to the data-dir's accounts.jsonl and minting its
-//          access token into a file (mode 600), never printed; `leave-dead` — room
-//          curation: append a leave for one named user to the journals of rooms whose
-//          entity is dead (same liveness rules as the bridge gate, keep-list honoured)
-//          and print the left/remaining counters — rooms and history are never deleted.
+//          access token into a file (mode 600), never printed; `double` — create a
+//          WRITABLE account (no observer flag) and, with --join-of, join it into
+//          every room the named user is a member of (journal appends only); `leave-dead`
+//          — room curation: append a leave for one named user to the journals of rooms
+//          whose entity is dead (same liveness rules as the bridge gate, keep-list
+//          honoured) and print the left/remaining counters — rooms and history are
+//          never deleted.
 // DEPENDENCIES: mrgd lib (auth, hubd_bridge), serde_json, std
 // PUBLIC_API: run() subcommand of matrix-hs (admin)
 // END_AI_HEADER
@@ -25,30 +28,59 @@
 
 use std::io::Write;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+// AdminArgs:start
+//   purpose: Parsed command line of the account-making admin verbs (observer,
+//            double): the account's localpart and server, its device id, the
+//            data dir, the token file and — for `double` only — the localpart
+//            whose rooms the new account is joined into.
+//   input:  built by parse_args
+//   output: AdminArgs
+//   sideEffects: none
+// AdminArgs:end
+struct AdminArgs {
+    user: String,
+    server: String,
+    device: String,
+    data_dir: PathBuf,
+    token_file: PathBuf,
+    join_of: Option<String>,
+}
 
 // parse_args:start
 //   purpose: Parse `observer --data-dir D --user U --server S --token-file T
-//            [--device X]`. Every value is a separate argv word (no "=" forms
-//            this server's other tools do not accept either). Defaults:
-//            user "observer", device "OBS1", data-dir from $MATRIX_HS_DATA_DIR.
-//   input:  argv[1..]
-//   output: Some((user, server, device, data_dir, token_file)) on success
+//            [--device X]` or `double --data-dir D --user U --server S
+//            --token-file T [--device X] --join-of <localpart>`. Every value is
+//            a separate argv word (no "=" forms this server's other tools do
+//            not accept either). Defaults: user = the verb, device "OBS1"
+//            (observer) / "DBL1" (double), data-dir from $MATRIX_HS_DATA_DIR.
+//            --join-of is accepted for `double` only.
+//   input:  argv[1..], verb
+//   output: Some(AdminArgs) on success
 //   sideEffects: none; on error prints usage to stderr and returns None
-fn parse_args(args: &[String]) -> Option<(String, String, String, PathBuf, PathBuf)> {
+fn parse_args(args: &[String], verb: &str) -> Option<AdminArgs> {
     let mut it = args.iter();
-    if it.next().map(|s| s.as_str()) != Some("observer") {
-        eprintln!("usage: mrgd-admin observer --data-dir D --user U --server S --token-file T [--device X]");
+    if it.next().map(|s| s.as_str()) != Some(verb) {
+        match verb {
+            "double" => eprintln!(
+                "usage: mrgd-admin double --data-dir D --user U --server S --token-file T [--device X] --join-of <localpart>"
+            ),
+            _ => eprintln!(
+                "usage: mrgd-admin observer --data-dir D --user U --server S --token-file T [--device X]"
+            ),
+        }
         return None;
     }
     let mut data_dir: Option<PathBuf> = std::env::var("MATRIX_HS_DATA_DIR")
         .ok()
         .filter(|s| !s.is_empty())
         .map(PathBuf::from);
-    let mut user = "observer".to_string();
+    let mut user = verb.to_string();
     let mut server: Option<String> = None;
-    let mut device = "OBS1".to_string();
+    let mut device = if verb == "double" { "DBL1" } else { "OBS1" }.to_string();
     let mut token_file: Option<PathBuf> = None;
+    let mut join_of: Option<String> = None;
     while let Some(flag) = it.next() {
         let value = match it.next() {
             Some(v) => v,
@@ -63,6 +95,7 @@ fn parse_args(args: &[String]) -> Option<(String, String, String, PathBuf, PathB
             "--server" => server = Some(value.clone()),
             "--device" => device = value.clone(),
             "--token-file" => token_file = Some(PathBuf::from(value)),
+            "--join-of" if verb == "double" => join_of = Some(value.clone()),
             other => {
                 eprintln!("mrgd-admin: unknown flag {other}");
                 return None;
@@ -89,16 +122,23 @@ fn parse_args(args: &[String]) -> Option<(String, String, String, PathBuf, PathB
         eprintln!("mrgd-admin: --user must be a bare localpart");
         return None;
     }
-    Some((user, server, device, data_dir, token_file))
+    if let Some(j) = &join_of {
+        if j.starts_with('@') || j.contains(':') || j.is_empty() {
+            eprintln!("mrgd-admin: --join-of must be a bare localpart");
+            return None;
+        }
+    }
+    Some(AdminArgs { user, server, device, data_dir, token_file, join_of })
 }
 // parse_args:end
 
 // run:start
-//   purpose: Admin verbs `observer` / `leave-dead` — usable directly or after the
-//            `admin` prefix that the one-program binary prepends (`matrix-hs admin …`).
+//   purpose: Admin verbs `observer` / `double` / `leave-dead` — usable directly or
+//            after the `admin` prefix that the one-program binary prepends
+//            (`matrix-hs admin …`).
 //   input:  argv with the verb at [0], or `admin` at [0] and the verb at [1]
 //   output: exit code (0 created, 2 bad invocation)
-//   sideEffects: delegates to observer_main / leave-dead_main
+//   sideEffects: delegates to observer_main / double_main / leave-dead_main
 // run:end
 pub fn run() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -108,10 +148,12 @@ pub fn run() -> std::process::ExitCode {
     };
     match args.first().map(|s| s.as_str()) {
         Some("observer") => observer_main(args),
+        Some("double") => double_main(args),
         Some("leave-dead") => leave_dead_main(args),
         _ => {
             eprintln!(
                 "usage: mrgd-admin observer --data-dir D --user U --server S --token-file T [--device X]\n       \
+                 mrgd-admin double --data-dir D --user U --server S --token-file T [--device X] --join-of <localpart>\n       \
                  mrgd-admin leave-dead --data-dir D --user U --server S [--queues-dir Q] [--hub-dir H]"
             );
             std::process::ExitCode::from(2)
@@ -127,7 +169,7 @@ pub fn run() -> std::process::ExitCode {
 //   sideEffects: appends accounts.jsonl; writes/chmods the token file
 // observer_main:end
 fn observer_main(args: &[String]) -> std::process::ExitCode {
-    let (user, server, device, data_dir, token_file) = match parse_args(args) {
+    let AdminArgs { user, server, device, data_dir, token_file, .. } = match parse_args(args, "observer") {
         Some(v) => v,
         None => return std::process::ExitCode::from(2),
     };
@@ -149,70 +191,156 @@ fn observer_main(args: &[String]) -> std::process::ExitCode {
     let epoch = 0u32;
     let token = mrgd::auth::sign_token(&secret, &user_id, &device, epoch);
 
-    // Accounts first, then the token: a file we cannot write must not leave the
-    // accounts journal half-extended. The record is one append — the journal is
-    // last-write-wins by design (persist.rs replay_accounts).
-    if let Err(e) = std::fs::create_dir_all(&data_dir) {
-        eprintln!("mrgd-admin: create {}: {e}", data_dir.display());
-        return std::process::ExitCode::from(2);
-    }
-    let accounts_path = data_dir.join("accounts.jsonl");
-    let line = serde_json::json!({
-        "localpart":     user,
-        "password_hash": password_hash,
-        "device_id":     device,
-        "observer":      true,
-    });
-    let mut f = match std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(&accounts_path)
-    {
-        Ok(f) => f,
+    let accounts_path = match append_account_record(
+        &data_dir, &user, &password_hash, &device, true, &token, &token_file,
+    ) {
+        Ok(p) => p,
         Err(e) => {
-            eprintln!("mrgd-admin: open {}: {e}", accounts_path.display());
+            eprintln!("{e}");
             return std::process::ExitCode::from(2);
         }
     };
-    if let Err(e) = writeln!(f, "{line}") {
-        eprintln!("mrgd-admin: append {}: {e}", accounts_path.display());
-        return std::process::ExitCode::from(2);
-    }
-    drop(f);
-
-    // 600 always, even if the path already existed with a looser mode.
-    let mut tf = match std::fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&token_file)
-    {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("mrgd-admin: open {}: {e}", token_file.display());
-            return std::process::ExitCode::from(2);
-        }
-    };
-    if let Err(e) = writeln!(tf, "{token}") {
-        eprintln!("mrgd-admin: write {}: {e}", token_file.display());
-        return std::process::ExitCode::from(2);
-    }
-    if let Err(e) = tf.flush() {
-        eprintln!("mrgd-admin: flush {}: {e}", token_file.display());
-        return std::process::ExitCode::from(2);
-    }
-    if let Err(e) = std::fs::set_permissions(&token_file, std::fs::Permissions::from_mode(0o600)) {
-        eprintln!("mrgd-admin: chmod 600 {}: {e}", token_file.display());
-        return std::process::ExitCode::from(2);
-    }
-    drop(tf);
 
     // Never the token, never the secret — the file path stands in for both.
     println!("observer account {user_id} device {device} appended to {}", accounts_path.display());
     println!("token written to {} (mode 600)", token_file.display());
     std::process::ExitCode::SUCCESS
+}
+
+// append_account_record:start
+//   purpose: The account-making half shared by `observer` and `double`: append one
+//            record to <data-dir>/accounts.jsonl and mint `token` into `token_file`
+//            (mode 600, never printed). `observer` is the only difference between
+//            the read-only observer and the writable double: true writes the
+//            "observer":true flag, false leaves it out (replay reads an absent
+//            flag as a normal writable account). Accounts first, then the token:
+//            a file we cannot write must not leave the accounts journal
+//            half-extended. The record is one append — the journal is
+//            last-write-wins by design (persist.rs replay_accounts).
+//   input:  data_dir, user localpart, password_hash, device, observer flag,
+//           token, token_file
+//   output: Ok(accounts_path) on success; Err(message) already prefixed with
+//           "mrgd-admin:" for stderr
+//   sideEffects: creates data_dir; appends accounts.jsonl; truncates, writes and
+//                chmods the token file to 0600
+// append_account_record:end
+fn append_account_record(
+    data_dir: &Path,
+    user: &str,
+    password_hash: &str,
+    device: &str,
+    observer: bool,
+    token: &str,
+    token_file: &Path,
+) -> Result<PathBuf, String> {
+    if let Err(e) = std::fs::create_dir_all(data_dir) {
+        return Err(format!("mrgd-admin: create {}: {e}", data_dir.display()));
+    }
+    let accounts_path = data_dir.join("accounts.jsonl");
+    let mut line = serde_json::json!({
+        "localpart":     user,
+        "password_hash": password_hash,
+        "device_id":     device,
+    });
+    if observer {
+        line["observer"] = serde_json::Value::Bool(true);
+    }
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .mode(0o600)
+        .open(&accounts_path)
+        .map_err(|e| format!("mrgd-admin: open {}: {e}", accounts_path.display()))?;
+    writeln!(f, "{line}")
+        .map_err(|e| format!("mrgd-admin: append {}: {e}", accounts_path.display()))?;
+    drop(f);
+
+    // 600 always, even if the path already existed with a looser mode.
+    let mut tf = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(token_file)
+        .map_err(|e| format!("mrgd-admin: open {}: {e}", token_file.display()))?;
+    writeln!(tf, "{token}")
+        .map_err(|e| format!("mrgd-admin: write {}: {e}", token_file.display()))?;
+    tf.flush()
+        .map_err(|e| format!("mrgd-admin: flush {}: {e}", token_file.display()))?;
+    std::fs::set_permissions(token_file, std::fs::Permissions::from_mode(0o600))
+        .map_err(|e| format!("mrgd-admin: chmod 600 {}: {e}", token_file.display()))?;
+    drop(tf);
+    Ok(accounts_path)
+}
+
+// double_main:start
+//   purpose: The `double` verb — create a WRITABLE account (a record with no
+//            observer flag) for a duplicate of the owner's login path, and with
+//            --join-of <localpart> join it into every room that user is a member
+//            of (journal appends only, see hubd_bridge::join_rooms_of_user; the
+//            server applies them on its next replay, same contract as observer).
+//            The password is an Argon2id hash of fresh random bytes nobody
+//            keeps, so the token in the 0600 file is the only credential and it
+//            is never printed.
+//   input:  argv including the verb at [0]
+//   output: exit code (0 created, 2 bad invocation or an unwritable room
+//           journal); stdout has the account line, the token-file line and the
+//           joined/skipped counters with their room ids
+//   sideEffects: appends accounts.jsonl; writes/chmods the token file; one
+//                m.room.member join line per joined room under <data-dir>/rooms/
+// double_main:end
+fn double_main(args: &[String]) -> std::process::ExitCode {
+    let AdminArgs { user, server, device, data_dir, token_file, join_of } =
+        match parse_args(args, "double") {
+            Some(v) => v,
+            None => return std::process::ExitCode::from(2),
+        };
+    let Some(join_of) = join_of else {
+        eprintln!("mrgd-admin: double needs --join-of <localpart>");
+        return std::process::ExitCode::from(2);
+    };
+    let secret = match std::env::var("MATRIX_HS_TOKEN_SECRET") {
+        Ok(s) if !s.is_empty() => s.into_bytes(),
+        _ => {
+            eprintln!("mrgd-admin: MATRIX_HS_TOKEN_SECRET is not set; refusing to mint a token");
+            return std::process::ExitCode::from(2);
+        }
+    };
+
+    let user_id = format!("@{user}:{server}");
+    let join_of_id = format!("@{join_of}:{server}");
+    let password_hash = mrgd::auth::unusable_password_hash();
+    let epoch = 0u32;
+    let token = mrgd::auth::sign_token(&secret, &user_id, &device, epoch);
+
+    let accounts_path = match append_account_record(
+        &data_dir, &user, &password_hash, &device, false, &token, &token_file,
+    ) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return std::process::ExitCode::from(2);
+        }
+    };
+    println!("double account {user_id} device {device} appended to {}", accounts_path.display());
+    println!("token written to {} (mode 600)", token_file.display());
+
+    match mrgd::hubd_bridge::join_rooms_of_user(&data_dir, &user_id, &join_of_id) {
+        Ok(counts) => {
+            println!("joined={} skipped={}", counts.joined, counts.skipped);
+            for room_id in &counts.joined_rooms {
+                println!("joined {room_id}");
+            }
+            for room_id in &counts.skipped_rooms {
+                println!("skipped {room_id}");
+            }
+            std::process::ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("mrgd-admin: double join {}: {e}", data_dir.display());
+            std::process::ExitCode::from(2)
+        }
+    }
 }
 
 // parse_leave_args:start

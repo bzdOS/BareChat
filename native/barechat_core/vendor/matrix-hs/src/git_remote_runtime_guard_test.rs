@@ -37,8 +37,8 @@ async fn run_inside_foreign_runtime_does_not_panic() {
     let _ = std::fs::remove_file(&link);
     std::os::unix::fs::symlink(&bin, &link).expect("symlink git-remote-mrgd");
 
-    let mut child = Command::new(&link)
-        .arg("origin")
+    let mut c = Command::new(&link);
+    c.arg("origin")
         .arg("mrgd://peer/hub")
         // port 1 on loopback: nothing listens there, the helper fails fast
         .env("MRGD_GIT_HS", "http://127.0.0.1:1")
@@ -49,14 +49,13 @@ async fn run_inside_foreign_runtime_does_not_panic() {
         .env_remove("MRGD_GIT_SERVE")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn git-remote-mrgd");
+        .stderr(Stdio::piped());
+    let mut child = crate::test_child::ChildGuard::spawn(&mut c);
     {
-        let stdin = child.stdin.as_mut().expect("child stdin");
+        let stdin = child.child().stdin.as_mut().expect("child stdin");
         stdin.write_all(b"capabilities\n\n").expect("write capabilities");
     }
-    let out = child.wait_with_output().expect("wait git-remote-mrgd");
+    let out = child.take().expect("child").wait_with_output().expect("wait git-remote-mrgd");
     let stderr = String::from_utf8_lossy(&out.stderr);
     let stdout = String::from_utf8_lossy(&out.stdout);
     let _ = std::fs::remove_dir_all(&dir);

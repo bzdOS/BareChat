@@ -216,6 +216,31 @@ pub struct StateEvent {
     pub origin_server_ts: u64,
 }
 
+// state_event_beats:start
+//   purpose: The one winner rule for a room-state slot (event_type, state_key): a
+//            duplicate never re-beats itself, a join supersedes an invite, otherwise
+//            the greater (origin_server_ts, event_id) wins. Pure and order-independent;
+//            shared by the live merge and the journal replay so a restart projects the
+//            same winner the running node had, whatever order the journal was written in.
+//   input:  existing — the current winner for the slot, if any; incoming — the candidate
+//   output: true when incoming must replace existing
+//   sideEffects: none
+// state_event_beats:end
+pub(crate) fn state_event_beats(existing: Option<&StateEvent>, incoming: &StateEvent) -> bool {
+    let Some(cur) = existing else { return true };
+    if cur.event_id == incoming.event_id {
+        return false;
+    }
+    if incoming.event_type == "m.room.member"
+        && cur.content.get("membership").and_then(|m| m.as_str()) == Some("invite")
+        && incoming.content.get("membership").and_then(|m| m.as_str()) == Some("join")
+    {
+        return true;
+    }
+    (incoming.origin_server_ts, incoming.event_id.as_str())
+        > (cur.origin_server_ts, cur.event_id.as_str())
+}
+
 // ── UserRecord ────────────────────────────────────────────────────────────────
 
 // UserRecord:start
@@ -320,12 +345,38 @@ impl AppState {
     //            discovered the directory after construction).
     //   input:  dir
     //   output: none
-    //   sideEffects: replaces the stored path
+    //   sideEffects: replaces the stored path and drops the cached sync handle
+    //                bound to the old one
     // AppState::set_hub_dir:end
     pub fn set_hub_dir(&self, dir: Option<PathBuf>) {
         if let Ok(mut slot) = self.hub_dir.lock() {
             *slot = dir;
         }
+        if let Ok(mut slot) = self.hub_sync.lock() {
+            *slot = None;
+        }
+    }
+
+    // AppState::hub_sync:start
+    //   purpose: The one replication handle for the configured hub directory:
+    //            created on first use and kept, so the background loop and the
+    //            HTTP surface share the in-flight flag and the last-success
+    //            time. A different directory gets a fresh handle.
+    //   input:  none
+    //   output: Option<Arc<HubSync>> (None without a hub directory)
+    //   sideEffects: may create the handle
+    // AppState::hub_sync:end
+    pub fn hub_sync(&self) -> Option<Arc<runtime::hub_sync::HubSync>> {
+        let dir = self.hub_dir()?;
+        let mut slot = self.hub_sync.lock().ok()?;
+        if let Some(sync) = slot.as_ref() {
+            if sync.hub_dir() == dir.as_path() {
+                return Some(sync.clone());
+            }
+        }
+        let sync = Arc::new(runtime::hub_sync::HubSync::new(dir));
+        *slot = Some(sync.clone());
+        Some(sync)
     }
 
     pub fn is_observer(&self, user: &str) -> bool {
@@ -2527,6 +2578,12 @@ pub struct AppState {
     /// with the empty state. Set explicitly by tests; default reads the env.
     pub hub_dir: Mutex<Option<PathBuf>>,
 
+    /// The one replication handle for `hub_dir`, shared by the node's
+    /// background sync loop and the client-facing /_mrgd/hub_sync surface:
+    /// an in-flight sync started by either is visible to both. Created on
+    /// first use (AppState::hub_sync), dropped when the directory changes.
+    pub hub_sync: Mutex<Option<Arc<runtime::hub_sync::HubSync>>>,
+
 }
 
 // timeline_max_events_from_env:start
@@ -2660,6 +2717,7 @@ impl Default for AppState {
             account_data: AccountData::default(),
             scripting: runtime::scripting::Scripting::default(),
             hub_dir: Mutex::new(hub_dir_from_env()),
+            hub_sync: Mutex::new(None),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),
@@ -2770,6 +2828,7 @@ impl AppState {
             account_data: AccountData::default(),
             scripting: runtime::scripting::Scripting::default(),
             hub_dir: Mutex::new(None),
+            hub_sync: Mutex::new(None),
             timeline_max_events,
             roomlog_max_events,
             roomlog_ram_window,
@@ -2833,6 +2892,7 @@ impl AppState {
             account_data: AccountData::default(),
             scripting: runtime::scripting::Scripting::default(),
             hub_dir: Mutex::new(None),
+            hub_sync: Mutex::new(None),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),
@@ -2922,6 +2982,7 @@ impl AppState {
             account_data: AccountData::default(),
             scripting: runtime::scripting::Scripting::default(),
             hub_dir: Mutex::new(None),
+            hub_sync: Mutex::new(None),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),
@@ -3666,8 +3727,11 @@ impl AppState {
 
     // AppState::add_device:start
     //   purpose: Record that a user has an active device (login or registration).
-    //            Clears any prior revocation for that (user, device) pair.
-    //   sideEffects: mutates self.devices and self.revoked_devices
+    //            Clears any prior revocation for that (user, device) pair, and
+    //            journals the clearing when there was one, so the next replay
+    //            does not bring the revocation back.
+    //   sideEffects: mutates self.devices and self.revoked_devices; appends an
+    //                un-revoke record to revoked_devices.jsonl when a marker was set
     // AppState::add_device:end
     pub fn add_device(&self, user_id: &str, device_id: &str) {
         if device_id.is_empty() {
@@ -3679,8 +3743,13 @@ impl AppState {
                 .or_default()
                 .insert(device_id.to_string());
         }
-        if let Ok(mut revoked) = self.revoked_devices.lock() {
-            revoked.remove(&(user_id.to_string(), device_id.to_string()));
+        let was_revoked = self
+            .revoked_devices
+            .lock()
+            .map(|mut revoked| revoked.remove(&(user_id.to_string(), device_id.to_string())))
+            .unwrap_or(false);
+        if was_revoked {
+            self.persist_device_unrevoked(user_id, device_id);
         }
     }
 
@@ -3698,15 +3767,41 @@ impl AppState {
         })
     }
 
+    // AppState::listed_devices:start
+    //   purpose: The device IDs GET /devices reports for a user: the tracked
+    //            active set, or the registration record's single device for a
+    //            legacy account whose device set was never tracked. It is the
+    //            ONE listing source: keys/query reads it too, so a device key is
+    //            never served for a device /devices does not list.
+    //   sideEffects: none
+    // AppState::listed_devices:end
+    pub fn listed_devices(&self, user_id: &str) -> Vec<String> {
+        self.list_devices(user_id).unwrap_or_else(|| {
+            self.users
+                .lock()
+                .ok()
+                .and_then(|users| {
+                    let localpart = user_id.strip_prefix('@')?.split(':').next()?;
+                    users
+                        .get(localpart)
+                        .filter(|r| !r.device_id.is_empty())
+                        .map(|r| vec![r.device_id.clone()])
+                })
+                .unwrap_or_default()
+        })
+    }
+
     // AppState::remove_device:start
     //   purpose: Remove a device from the active set, revoke its token, drop its
     //            to-device queue/delivery state, and purge its E2EE material
     //            (device_keys, one-time keys) so keys/query stops returning a
     //            device /devices no longer lists. Records a device-list change so
     //            /sync sends device_lists.changed/left to the user and peers.
+    //            The token revocation is journalled so a restart does not
+    //            resurrect it.
     //   sideEffects: mutates devices, revoked_devices, to-device queues,
-    //                e2ee.device_keys/device_otks; appends delete records to the
-    //                key journals; bumps device_list_changes
+    //                e2ee.device_keys/device_otks; appends delete and revoke
+    //                records to the key journals; bumps device_list_changes
     // AppState::remove_device:end
     pub fn remove_device(&self, user_id: &str, device_id: &str) {
         if let Ok(mut devices) = self.devices.lock() {
@@ -3714,8 +3809,13 @@ impl AppState {
                 set.remove(device_id);
             }
         }
-        if let Ok(mut revoked) = self.revoked_devices.lock() {
-            revoked.insert((user_id.to_string(), device_id.to_string()));
+        let newly_revoked = self
+            .revoked_devices
+            .lock()
+            .map(|mut revoked| revoked.insert((user_id.to_string(), device_id.to_string())))
+            .unwrap_or(false);
+        if newly_revoked {
+            self.persist_device_revoked(user_id, device_id);
         }
         let key = (user_id.to_string(), device_id.to_string());
         if let Ok(mut queue) = self.to_device.to_device_queue.lock() {

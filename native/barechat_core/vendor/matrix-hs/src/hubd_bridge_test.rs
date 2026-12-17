@@ -275,6 +275,28 @@ mod tests {
         assert!(media_id.starts_with("roleav-"), "bridge avatar media id: {media_id}");
     }
 
+    // queue_seed_topic_is_redacted:start
+    //   purpose: Positive control for the queue-room topic path: the seed's
+    //            m.room.topic must pass redact_secrets like a message body, so
+    //            a secret-shaped span in the role never lands as state.
+    // queue_seed_topic_is_redacted:end
+    #[test]
+    fn queue_seed_topic_is_redacted() {
+        let addr = ["192", "168", "1", "1"].join(".");
+        let prefix = ["192", "168"].join(".");
+        let burst = queue_state_events(&format!("host {addr}"));
+        let topic = burst
+            .iter()
+            .find(|e| e.event_type == "m.room.topic")
+            .and_then(|e| e.content.get("topic").and_then(|v| v.as_str()))
+            .expect("queue room topic in seed");
+        assert!(
+            !topic.contains(&prefix),
+            "no bare intranet prefix may survive in the queue topic: {topic:?}"
+        );
+        assert!(topic.contains("[filtered]"), "topic must be redacted: {topic:?}");
+    }
+
     // ── Pure: origin routing (this is the loop prevention) ───────────────────
 
     // origin_routes_file_and_client_events_apart:start

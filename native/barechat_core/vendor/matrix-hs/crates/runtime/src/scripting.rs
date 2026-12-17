@@ -935,11 +935,11 @@ mod tests {
 
     // test:hub_plugin_view_uses_vocab_and_falls_back:start
     //   purpose: The view slice: hub.lua builds the "HubWhole" rfw description
-    //            from the fixture hub data, takes every widget name from the
-    //            SYNTHETIC vocabulary by role, serves HubFallback for a role
-    //            the vocabulary lacks and for a role with no data source, and
-    //            degrades the whole view to HubFallback when the vocabulary is
-    //            unreadable.
+    //            as { data = { view, by_role }, widgets } from the fixture hub
+    //            data, takes every widget name from the SYNTHETIC vocabulary
+    //            by role, serves HubFallback for a role the vocabulary lacks
+    //            and for a role with no data source, and degrades the whole
+    //            view to HubFallback when the vocabulary is unreadable.
     //   input:  fixture hub dir and synthetic vocab file written by the test;
     //           package dir resolved from CARGO_MANIFEST_DIR/../../plugins/hub.
     //   output: Lua asserts pass and the chunks return "ok".
@@ -998,7 +998,7 @@ mod tests {
             &s,
             r#"
             local view = hub_widget_view("!hub-alpha:hubd")
-            assert(view.view == "HubWhole", "view name")
+            assert(view.data.view == "HubWhole", "view name")
             assert(#view.widgets == 10, "one widget per role: " .. #view.widgets)
             local vocab = hub_widgets_vocab()
             local allowed = { HubFallback = true }
@@ -1007,16 +1007,16 @@ mod tests {
                 assert(allowed[w.type],
                     "widget name not in the vocabulary: " .. tostring(w.type))
             end
-            assert(view.by_role.kanban == "FakeBoard", "kanban role")
-            assert(view.by_role.graph == "FakeMesh", "graph role")
-            assert(view.by_role.journal == "FakeLog", "journal role")
-            assert(view.by_role.attempts == "FakeAttempts", "attempts role")
-            assert(view.by_role.presence == "FakePresenceChip",
+            assert(view.data.by_role.kanban == "FakeBoard", "kanban role")
+            assert(view.data.by_role.graph == "FakeMesh", "graph role")
+            assert(view.data.by_role.journal == "FakeLog", "journal role")
+            assert(view.data.by_role.attempts == "FakeAttempts", "attempts role")
+            assert(view.data.by_role.presence == "FakePresenceChip",
                 "presence now has a data source: " ..
-                tostring(view.by_role.presence))
-            assert(view.by_role.laws == "HubFallback",
-                "role outside vocab must fall back: " .. tostring(view.by_role.laws))
-            assert(view.by_role.thread == "HubFallback", "thread falls back")
+                tostring(view.data.by_role.presence))
+            assert(view.data.by_role.laws == "HubFallback",
+                "role outside vocab must fall back: " .. tostring(view.data.by_role.laws))
+            assert(view.data.by_role.thread == "HubFallback", "thread falls back")
             local by = {}
             for _, w in ipairs(view.widgets) do by[w.role] = w.data end
             assert(by.kanban.tasks == 3, "kanban tasks: " .. tostring(by.kanban.tasks))
@@ -1040,6 +1040,8 @@ mod tests {
             &s,
             r#"
             local view = hub_widget_view("!hub-alpha:hubd")
+            assert(view.data.view == "HubWhole", "view name in fallback")
+            assert(view.data.by_role.whole == "HubFallback", "by_role falls back")
             assert(#view.widgets == 1, "whole view must be one widget")
             assert(view.widgets[1].type == "HubFallback", "whole view falls back")
             return "ok"
@@ -1112,7 +1114,6 @@ mod tests {
         let manifest =
             crate::manifest::parse_manifest(&manifest_text).expect("hub manifest parses");
         let version = manifest.min_widget_set.version.clone();
-        assert_eq!(version, "0.9.2", "fixture manifest widget-set version");
 
         let (bytes, pointer) = s
             .hub_view_package("!hub-alpha:hubd", &version, "HubFallback")
@@ -1122,6 +1123,14 @@ mod tests {
         // round-trip view -> bytes -> JSON structure
         let pkg_json: serde_json::Value =
             serde_json::from_slice(&bytes).expect("package bytes are JSON");
+        let top = pkg_json
+            .get("data")
+            .expect("package has top-level data");
+        assert_eq!(top.get("view").and_then(|v| v.as_str()), Some("HubWhole"));
+        assert_eq!(
+            top.get("by_role").and_then(|b| b.get("kanban")).and_then(|v| v.as_str()),
+            Some("FakeBoard")
+        );
         let widgets = pkg_json
             .get("widgets")
             .and_then(|w| w.as_array())

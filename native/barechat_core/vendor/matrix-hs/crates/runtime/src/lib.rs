@@ -36,6 +36,8 @@ pub mod hub_git;
 pub mod hub_sync;
 #[cfg(test)]
 mod hub_git_loopback_test;
+#[cfg(test)]
+mod hub_replic_test;
 pub mod manifest;
 pub mod mcp;
 #[cfg(feature = "scripting")]

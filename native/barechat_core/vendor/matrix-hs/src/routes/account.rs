@@ -306,20 +306,7 @@ pub async fn get_devices(
     headers: HeaderMap,
 ) -> Result<Json<Value>, HsError> {
     let (user_id, _) = authenticate(&headers, &state)?;
-    let devices = state.list_devices(&user_id).unwrap_or_else(|| {
-        state
-            .users
-            .lock()
-            .ok()
-            .and_then(|users| {
-                let localpart = user_id.strip_prefix('@')?.split(':').next()?;
-                users
-                    .get(localpart)
-                    .filter(|r| !r.device_id.is_empty())
-                    .map(|r| vec![r.device_id.clone()])
-            })
-            .unwrap_or_default()
-    });
+    let devices = state.listed_devices(&user_id);
     let devices_json: Vec<Value> = devices
         .iter()
         .map(|d| {

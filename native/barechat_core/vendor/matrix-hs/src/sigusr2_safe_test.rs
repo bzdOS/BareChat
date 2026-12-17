@@ -32,14 +32,13 @@ fn sigusr2_without_memprobe_keeps_process_alive() {
     let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let dir = std::env::temp_dir().join(format!("mrgd-usr2-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut child = Command::new(crate::matrix_hs_bin())
-        .env_remove("MATRIX_HS_MEMPROBE_LOG")
+    let mut c = Command::new(crate::matrix_hs_bin());
+    c.env_remove("MATRIX_HS_MEMPROBE_LOG")
         .env("MATRIX_HS_LISTEN", format!("127.0.0.1:{port}"))
         .env("MATRIX_HS_DATA_DIR", &dir)
         .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
+        .stderr(Stdio::piped());
+    let mut child = crate::test_child::ChildGuard::spawn(&mut c);
     let t0 = Instant::now();
     while versions_status(port).is_none() {
         assert!(t0.elapsed() < Duration::from_secs(30), "server did not start");
@@ -53,9 +52,12 @@ fn sigusr2_without_memprobe_keeps_process_alive() {
     let alive = child.try_wait().unwrap().is_none();
     let status = if alive { versions_status(port) } else { None };
     unsafe { libc::kill(pid, libc::SIGTERM) };
-    let _ = child.wait();
+    // Take the pipe before the wait: a timed-out wait_timeout() terminates and
+    // reaps the Child, and child() would then panic "child already taken".
+    let mut pipe = child.child().stderr.take().unwrap();
+    let _ = child.wait_timeout(Duration::from_secs(20));
     let mut err = String::new();
-    let _ = child.stderr.take().unwrap().read_to_string(&mut err);
+    let _ = pipe.read_to_string(&mut err);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(alive, "process died on SIGUSR2");
     assert!(status.as_deref().is_some_and(|l| l.contains(" 200")), "versions: {status:?}");

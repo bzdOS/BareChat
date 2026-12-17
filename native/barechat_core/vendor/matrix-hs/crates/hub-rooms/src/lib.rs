@@ -19,7 +19,7 @@
 //             OPERATOR_MEMBERSHIP, join_rule_content,
 //             history_visibility_content, NoticeThrottle, journal_line_ts,
 //             parse_timestamp_ms, RoomSink, ensure_project_room,
-//             ensure_owner_room, ensure_fleet_space
+//             ensure_project_avatar, ensure_owner_room, ensure_fleet_space
 // END_AI_HEADER
 
 pub mod card;
@@ -38,7 +38,9 @@ pub use dressing::{
     FLEET_SPACE_TOPIC, OWNER_AVATAR_KIND, OWNER_ROOM_NAME, OWNER_ROOM_TOPIC, PROJECT_AVATAR_KIND,
     SPACE_AVATAR_KIND,
 };
-pub use effects::{ensure_fleet_space, ensure_owner_room, ensure_project_room, RoomSink};
+pub use effects::{
+    ensure_fleet_space, ensure_owner_room, ensure_project_avatar, ensure_project_room, RoomSink,
+};
 pub use identity::{
     fleet_space_room_id, legacy_project_alias, owner_alias, owner_room_id, project_alias,
     project_alias_in, project_room_id, space_alias, PROJECT_ROOM_PREFIX,

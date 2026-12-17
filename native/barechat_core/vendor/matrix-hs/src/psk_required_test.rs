@@ -10,7 +10,7 @@
 #![cfg(unix)]
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 fn free_port() -> u16 {
@@ -26,7 +26,7 @@ fn versions_status(port: u16) -> Option<String> {
     b.lines().next().map(|l| l.to_string())
 }
 
-fn spawn(tag: &str, port: u16, extra: &[(&str, String)]) -> (Child, std::path::PathBuf) {
+fn spawn(tag: &str, port: u16, extra: &[(&str, String)]) -> (crate::test_child::ChildGuard, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("mrgd-psk-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut c = Command::new(crate::matrix_hs_bin());
@@ -42,20 +42,30 @@ fn spawn(tag: &str, port: u16, extra: &[(&str, String)]) -> (Child, std::path::P
     for (k, v) in extra {
         c.env(k, v);
     }
-    (c.spawn().unwrap(), dir)
+    (crate::test_child::ChildGuard::spawn(&mut c), dir)
 }
 
-// Stops the child (SIGTERM), returns its stderr, cleans its own data dir.
-fn stop(mut child: Child, dir: std::path::PathBuf) -> String {
+// stop:start
+//   purpose: Stop the child (SIGTERM), return its stderr, clean its own data dir.
+//   input:  child — spawned matrix-hs; dir — its temp data dir.
+//   output: the child's stderr text.
+//   sideEffects: signals and reaps the child, removes dir.
+// stop:end
+fn stop(mut child: crate::test_child::ChildGuard, dir: std::path::PathBuf) -> String {
     unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
-    let _ = child.wait();
+    // Take the pipe before the wait: a timed-out wait_timeout() terminates and
+    // reaps the Child, and child() would then panic "child already taken".
+    let stderr_pipe = child.child().stderr.take();
+    let _ = child.wait_timeout(Duration::from_secs(20));
     let mut err = String::new();
-    let _ = child.stderr.take().unwrap().read_to_string(&mut err);
+    if let Some(mut se) = stderr_pipe {
+        let _ = se.read_to_string(&mut err);
+    }
     let _ = std::fs::remove_dir_all(&dir);
     err
 }
 
-fn wait_up(child: &mut Child, port: u16) {
+fn wait_up(child: &mut crate::test_child::ChildGuard, port: u16) {
     let t0 = Instant::now();
     loop {
         if versions_status(port).is_some_and(|l| l.contains(" 200")) {
@@ -111,17 +121,19 @@ fn cluster_with_psk_starts() {
 //   output: the child ExitStatus if it exited; otherwise panics after reaping the child.
 //   sideEffects: on timeout, kills the child by SIGKILL, waits, reads buffered stderr, removes dir.
 // wait_exit_or_dump:end
-fn wait_exit_or_dump(child: &mut Child, dir: &std::path::Path, secs: u64) -> std::process::ExitStatus {
+fn wait_exit_or_dump(child: &mut crate::test_child::ChildGuard, dir: &std::path::Path, secs: u64) -> std::process::ExitStatus {
     let t0 = Instant::now();
     loop {
         if let Some(s) = child.try_wait().unwrap() {
             return s;
         }
         if t0.elapsed() >= Duration::from_secs(secs) {
-            unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGKILL) };
-            let _ = child.wait();
+            // Take the stderr pipe before terminate(): it reaps the Child, so
+            // child() afterwards would panic "child already taken".
+            let stderr_pipe = child.child().stderr.take();
+            child.terminate();
             let mut err = String::new();
-            if let Some(mut se) = child.stderr.take() {
+            if let Some(mut se) = stderr_pipe {
                 let _ = se.read_to_string(&mut err);
             }
             let _ = std::fs::remove_dir_all(dir);

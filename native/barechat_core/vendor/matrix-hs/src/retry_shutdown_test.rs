@@ -16,7 +16,7 @@
 mod unix {
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 fn free_port() -> u16 {
@@ -33,7 +33,7 @@ fn versions_status(port: u16) -> Option<String> {
     b.lines().next().map(|l| l.to_string())
 }
 
-fn wait_up(child: &mut Child, port: u16) {
+fn wait_up(child: &mut crate::test_child::ChildGuard, port: u16) {
     let t0 = Instant::now();
     loop {
         if versions_status(port).is_some_and(|l| l.contains(" 200")) {
@@ -93,7 +93,7 @@ fn sigterm_during_invite_retry_sleep_is_clean() {
         // A file, not a pipe: the window is entered by reading the retry's own marker
         // while the child still runs (a pipe would block the child once full).
         .stderr(Stdio::from(std::fs::File::create(&errfile).unwrap()));
-    let mut child = c.spawn().unwrap();
+    let mut child = crate::test_child::ChildGuard::spawn(&mut c);
     wait_up(&mut child, port);
 
     // SIGTERM only once the retry is actually in its 10 s sleep between attempts: its
@@ -115,20 +115,9 @@ fn sigterm_during_invite_retry_sleep_is_clean() {
         unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
     }
 
-    let t0 = Instant::now();
-    let status = loop {
-        if let Some(s) = child.try_wait().unwrap() {
-            break s;
-        }
-        if t0.elapsed() > Duration::from_secs(20) {
-            unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGKILL) };
-            let _ = child.wait();
-            break child.try_wait().unwrap().unwrap_or_else(|| {
-                panic!("child neither exited nor reported after SIGKILL")
-            });
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    };
+    let status = child
+        .wait_timeout(Duration::from_secs(20))
+        .unwrap_or_else(|| panic!("child neither exited nor reported after SIGKILL"));
     let err = std::fs::read_to_string(&errfile).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_file(&errfile);

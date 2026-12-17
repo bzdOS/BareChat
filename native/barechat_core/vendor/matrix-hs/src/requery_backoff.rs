@@ -27,6 +27,12 @@ pub struct CatchupStats {
     pub applied: usize,
     /// PDUs refused by signature/sender-binding verification.
     pub rejected: usize,
+    /// State events merged into room_state by the catch-up state channel.
+    pub state_applied: usize,
+    /// State events the LWW applier declined (older or duplicate).
+    pub state_skipped: usize,
+    /// State events the applier could not use (parse or store error).
+    pub state_denied: usize,
 }
 
 impl CatchupStats {
@@ -286,15 +292,18 @@ pub fn query_keys(
     let mut out = Vec::with_capacity(picked.len());
     for (room_id, hash) in picked {
         if leaf == "state" {
-            // The state projection is served by the room-id state queryable, which
-            // answers from room_state; the hash-keyed catch-up queryable answers the
-            // signed history delta (and the relay's sealed envelopes), not a state
-            // projection. Skipping the legacy key for hashed rooms left a membership
-            // PDU with no catch-up path at all after a warm restart.
+            // Both keys for a hashed room: the legacy room-id key is answered from a
+            // peer's live room_state projection, and the hash key is answered even when
+            // the peer lost its hash->room mapping (it recovers the hash from its own
+            // secrets). After a warm restart either side may be the only one carrying
+            // a peer's membership PDU, so neither key may be skipped.
             out.push(format!(
                 "{prefix}/{}/{leaf}",
                 crate::substrate::keyexpr::encode_segment(room_id)
             ));
+            if hash.len() == 26 {
+                out.push(format!("{prefix}/r/{hash}/{leaf}"));
+            }
         } else if hash.len() == 26 {
             // The selective catch-up queryable serves the signed history delta here.
             out.push(format!("{prefix}/r/{hash}/catchup"));
@@ -789,7 +798,7 @@ mod tests {
     }
 
     fn reject_pass() -> CatchupStats {
-        CatchupStats { applied: 0, rejected: 3 }
+        CatchupStats { applied: 0, rejected: 3, ..Default::default() }
     }
 
     #[test]
@@ -814,16 +823,16 @@ mod tests {
         b.note_pass(reject_pass());
         b.note_pass(reject_pass());
         assert_eq!(b.delay_secs(), 1200);
-        b.note_pass(CatchupStats { applied: 7, rejected: 3 });
+        b.note_pass(CatchupStats { applied: 7, rejected: 3, ..Default::default() });
         assert_eq!(b.delay_secs(), 300, "any applied progress resets the delay");
     }
 
     #[test]
     fn a_quiet_pass_does_not_back_off() {
         let mut b = RequeryBackoff::new(300);
-        b.note_pass(CatchupStats { applied: 0, rejected: 0 });
+        b.note_pass(CatchupStats { applied: 0, rejected: 0, ..Default::default() });
         assert_eq!(b.delay_secs(), 300, "no rejects is not a systematic reject");
-        assert!(!CatchupStats { applied: 0, rejected: 0 }.is_systematic_reject());
+        assert!(!CatchupStats { applied: 0, rejected: 0, ..Default::default() }.is_systematic_reject());
     }
 
     #[test]
@@ -959,6 +968,7 @@ mod tests {
             state,
             vec![
                 "p/%21hashed%3Alocalhost/state",
+                "p/r/abcdefghijklmnopqrstuvwxyz/state",
                 "p/%21plain%3Alocalhost/state",
             ],
             "a selective room's state PDU must have a catch-up key after a restart gap"

@@ -1438,6 +1438,117 @@ mod tests {
         );
     }
 
+    // cluster:invite_before_register_redelivery:start
+    //   purpose: The class the 751i gate hit: an invite published while the invitee
+    //            user does not exist yet on its node. The receiver drops the sample
+    //            (is_local_user=false) instead of refusing it to the publisher, so
+    //            the only recovery is the publisher's bounded republish schedule
+    //            outliving the registration gate. This guard invites FIRST, lets the
+    //            short attempts go by, registers the invitee, and requires the invite
+    //            to land with no second invite and no restart.
+    //   input:  none (all resources constructed in-test)
+    //   output: node-b holds node-a's room and event after bob registers
+    //   sideEffects: opens two real Zenoh sessions; background tokio tasks; loopback only
+    // cluster:invite_before_register_redelivery:end
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn invite_published_before_register_is_delivered_after() {
+        let _zg = crate::test_util::ZENOH_TEST_LOCK.acquire().await.unwrap();
+
+        let [sess_a, sess_b] = crate::test_util::open_mesh().await;
+
+        let prefix = crate::test_util::unique_prefix("mrgd/matrix/room/invite-pre-register-0");
+
+        // node-a serves the catch-up queryable the invite receipt asks; node-b is
+        // fully started so its per-node invite subscriber is up before the invite.
+        let psk = Some("mrgd-test-psk-invite-pre-register-0".to_string());
+        let state_a = AppState::with_cluster(
+            ClusterConfig::new(sess_a, prefix.to_string(), "node-a".to_string())
+                .with_cluster_psk(psk.clone()),
+        );
+        assert!(
+            state_a.cluster_serve().await.is_none(),
+            "node-a must serve its queryables for node-b's targeted catch-up"
+        );
+        let state_b = AppState::with_cluster_started(
+            ClusterConfig::new(sess_b, prefix.to_string(), "node-b".to_string())
+                .with_cluster_psk(psk.clone()),
+        )
+        .await;
+
+        // TOFU both ways: the invite envelope is verified against the inviter's key,
+        // and the caught-up PDUs against the same one.
+        state_b
+            .key_store
+            .insert("node-a", state_a.signer.verifying_key_bytes());
+        state_a
+            .key_store
+            .insert("node-b", state_b.signer.verifying_key_bytes());
+
+        let server_a = TestServer::new(router(state_a.clone()));
+        let server_b = TestServer::new(router(state_b.clone()));
+
+        // Only alice exists: bob is registered LATER, after the invite went out.
+        let (auth_a_name, auth_a_val) = register_and_bearer(&server_a, "alice").await;
+
+        let create: Value = server_a
+            .post("/_matrix/client/v3/createRoom")
+            .add_header(auth_a_name.clone(), auth_a_val.clone())
+            .json(&json!({ "name": "invite-before-register-room" }))
+            .await
+            .json();
+        let room_id = create["room_id"]
+            .as_str()
+            .expect("room_id from createRoom")
+            .to_string();
+
+        let sent: Value = server_a
+            .put(&format!(
+                "/_matrix/client/v3/rooms/{room_id}/send/m.room.message/txn-pre-register-0"
+            ))
+            .add_header(auth_a_name.clone(), auth_a_val.clone())
+            .json(&json!({ "msgtype": "m.text", "body": "held for a user not yet registered" }))
+            .await
+            .json();
+        let event_id = sent["event_id"].as_str().expect("event_id").to_string();
+
+        // ── INVITE FIRST: @bob:node-b exists nowhere yet ─────────────────────────
+        let invite = server_a
+            .post(&format!("/_matrix/client/v3/rooms/{room_id}/invite"))
+            .add_header(auth_a_name.clone(), auth_a_val.clone())
+            .json(&json!({ "user_id": "@bob:node-b" }))
+            .await;
+        invite.assert_status_ok();
+
+        // Let the first short republish attempts go by while bob still does not
+        // exist: a schedule that stops early is exactly the regression this guards.
+        tokio::time::sleep(tokio::time::Duration::from_secs(3)).await;
+
+        // ── REGISTER AFTER: the user appears; the publisher's later attempts land ─
+        let _ = register_and_bearer(&server_b, "bob").await;
+
+        let mut found = false;
+        for _ in 0..300 {
+            let _ = server_b.get("/_matrix/client/v3/sync").await;
+            let holds = state_b
+                .rooms
+                .lock()
+                .expect("rooms lock")
+                .get(&room_id)
+                .is_some_and(|log| log.ordered().iter().any(|p| p.event_id == event_id));
+            if holds {
+                found = true;
+                break;
+            }
+            tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+        }
+        assert!(
+            found,
+            "node-b never acquired {room_id} / event {event_id} after bob registered: \
+             the invite publisher's republish schedule does not outlive the \
+             registration gate (invite published before the user existed)"
+        );
+    }
+
     // cluster:invite_carriers_pull_delta_over_mapped_ends:start
     //   purpose: An invite that CARRIES the inviter's carrier table is enough for the
     //            invitee to reach the inviter: the table names the inviter's loopback

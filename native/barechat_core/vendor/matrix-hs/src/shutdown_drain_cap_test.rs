@@ -11,7 +11,7 @@
 #![cfg(unix)]
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 fn free_port() -> u16 {
@@ -57,7 +57,7 @@ fn body_json(raw: &str) -> serde_json::Value {
     serde_json::from_str(body).unwrap_or(serde_json::Value::Null)
 }
 
-fn wait_up(child: &mut Child, port: u16) {
+fn wait_up(child: &mut crate::test_child::ChildGuard, port: u16) {
     let t0 = Instant::now();
     loop {
         if get(port, "/_matrix/client/versions", None)
@@ -100,7 +100,7 @@ fn drain_cap_bounds_open_longpoll() {
         .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", &tokfile)
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let mut child = c.spawn().unwrap();
+    let mut child = crate::test_child::ChildGuard::spawn(&mut c);
     wait_up(&mut child, port);
 
     // Register through the one-time token gate, log in, take the initial sync position.
@@ -140,16 +140,12 @@ fn drain_cap_bounds_open_longpoll() {
     // SIGTERM, then measure the exit latency.
     let t0 = Instant::now();
     unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
-    let status = loop {
-        if let Some(s) = child.try_wait().unwrap() {
-            break s;
-        }
-        assert!(t0.elapsed() < Duration::from_secs(10), "process did not exit within cap+slack");
-        std::thread::sleep(Duration::from_millis(100));
-    };
+    let status = child
+        .wait_timeout(Duration::from_secs(10))
+        .expect("process did not exit within cap+slack");
     let elapsed = t0.elapsed();
     let mut err = String::new();
-    let _ = child.stderr.take().unwrap().read_to_string(&mut err);
+    let _ = child.child().stderr.take().unwrap().read_to_string(&mut err);
     let lp_res = lp.join().unwrap();
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_file(&tokfile);

@@ -449,8 +449,41 @@ pub fn is_valid_room_hash(room_hash: &str) -> bool {
 pub struct RelayStore {
     dir: PathBuf,
     cfg: RelayConfig,
-    // in-memory index: room_hash -> (count, bytes)
-    index: Mutex<std::collections::HashMap<String, (u64, u64)>>,
+    // in-memory index: room_hash -> per-room counters + the fingerprints of the
+    // envelopes already stored, so a re-deposit of the same sealed envelope is a
+    // no-op instead of another jsonl line (the relay used to pile duplicates until
+    // a cap evicted live data). Fingerprints are 8-byte sha256 prefixes of the
+    // envelope's (nonce, ciphertext): the nonce is drawn per seal, so identical
+    // envelope identity means an identical deposit. The set is bounded by the
+    // same room/global byte caps as the files themselves.
+    index: Mutex<std::collections::HashMap<String, RoomIndex>>,
+}
+
+#[derive(Default)]
+struct RoomIndex {
+    count: u64,
+    bytes: u64,
+    seen: std::collections::HashSet<u64>,
+}
+
+// envelope_fingerprint:start
+//   purpose: Stable 64-bit identity of a sealed envelope's payload: first 8 bytes
+//            of sha256(nonce || ciphertext). The relay stamps its own ttl_deadline
+//            on deposit, so the raw record differs between two deposits of the same
+//            envelope while this fingerprint does not.
+//   input:  env — decoded SealedEnvelope
+//   output: u64 fingerprint
+//   sideEffects: none
+// envelope_fingerprint:end
+fn envelope_fingerprint(env: &SealedEnvelope) -> u64 {
+    use sha2::Digest;
+    let mut h = Sha256::new();
+    h.update(env.nonce.as_bytes());
+    h.update(env.ct.as_bytes());
+    let d = h.finalize();
+    let mut b = [0u8; 8];
+    b.copy_from_slice(&d[..8]);
+    u64::from_be_bytes(b)
 }
 
 impl RelayStore {
@@ -489,10 +522,23 @@ impl RelayStore {
             };
             let meta = std::fs::metadata(&path).ok();
             let bytes = meta.map(|m| m.len()).unwrap_or(0);
-            let count = std::fs::read_to_string(&path)
-                .map(|s| s.lines().filter(|l| !l.trim().is_empty()).count() as u64)
-                .unwrap_or(0);
-            idx.insert(hash, (count, bytes));
+            let mut room = RoomIndex {
+                bytes,
+                ..RoomIndex::default()
+            };
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                for line in text.lines() {
+                    let l = line.trim();
+                    if l.is_empty() {
+                        continue;
+                    }
+                    room.count += 1;
+                    if let Ok(env) = serde_json::from_str::<SealedEnvelope>(l) {
+                        room.seen.insert(envelope_fingerprint(&env));
+                    }
+                }
+            }
+            idx.insert(hash, room);
         }
         Ok(())
     }
@@ -500,7 +546,7 @@ impl RelayStore {
     pub fn global_bytes(&self) -> u64 {
         self.index
             .lock()
-            .map(|m| m.values().map(|(_, b)| *b).sum())
+            .map(|m| m.values().map(|r| r.bytes).sum())
             .unwrap_or(0)
     }
 
@@ -508,7 +554,7 @@ impl RelayStore {
         self.index
             .lock()
             .ok()
-            .and_then(|m| m.get(room_hash).map(|(_, b)| *b))
+            .and_then(|m| m.get(room_hash).map(|r| r.bytes))
             .unwrap_or(0)
     }
 
@@ -536,13 +582,19 @@ impl RelayStore {
         env.ttl_deadline = now_secs.saturating_add(self.cfg.ttl_secs);
         let record = serde_json::to_string(&env).map_err(|_| REASON_BAD_ENVELOPE.to_string())?;
         let add_bytes = record.len() as u64 + 1;
+        let fp = envelope_fingerprint(&env);
         {
             let idx = self.index.lock().map_err(|_| "index lock".to_string())?;
-            let global = idx.values().map(|(_, b)| *b).sum::<u64>();
+            // Already stored: the same sealed envelope re-deposited. Keep the one
+            // copy (and its ttl) instead of appending a duplicate line.
+            if idx.get(&env.room_hash).map(|r| r.seen.contains(&fp)).unwrap_or(false) {
+                return Ok(env.room_hash);
+            }
+            let global = idx.values().map(|r| r.bytes).sum::<u64>();
             if global.saturating_add(add_bytes) > self.cfg.global_cap_bytes {
                 return Err(REASON_GLOBAL_CAP.to_string());
             }
-            let room_b = idx.get(&env.room_hash).map(|(_, b)| *b).unwrap_or(0);
+            let room_b = idx.get(&env.room_hash).map(|r| r.bytes).unwrap_or(0);
             if room_b.saturating_add(add_bytes) > self.cfg.room_cap_bytes {
                 return Err(REASON_ROOM_CAP.to_string());
             }
@@ -557,9 +609,10 @@ impl RelayStore {
         writeln!(f, "{record}").map_err(|e| format!("relay write: {e}"))?;
         f.sync_data().ok();
         let mut idx = self.index.lock().map_err(|_| "index lock".to_string())?;
-        let e = idx.entry(env.room_hash.clone()).or_insert((0, 0));
-        e.0 += 1;
-        e.1 = e.1.saturating_add(add_bytes);
+        let e = idx.entry(env.room_hash.clone()).or_default();
+        e.count += 1;
+        e.bytes = e.bytes.saturating_add(add_bytes);
+        e.seen.insert(fp);
         Ok(env.room_hash)
     }
 
@@ -1884,6 +1937,55 @@ mod tests {
         let big = vec![b'a'; 800];
         assert_eq!(mb.deposit(&h, &big).unwrap_err(), "node-cap-exceeded");
         assert_eq!(mb.load(&h).len(), 1);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    // deposit_dedups_identical_envelope:start
+    //   purpose: Re-depositing the same sealed envelope must not append a second
+    //            jsonl line: the relay used to pile duplicates until a byte cap
+    //            evicted live data. A different envelope for the same room is
+    //            still stored, and a rebuilt index keeps the dedup picture.
+    //   input:  one sealed envelope deposited twice, then another one
+    //   output: file holds 2 lines, load_room 2 envelopes, index count 2
+    //   sideEffects: tempdir relay journal
+    // deposit_dedups_identical_envelope:end
+    #[test]
+    fn deposit_dedups_identical_envelope() {
+        let tmp = std::env::temp_dir().join(format!(
+            "relay-dedup-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.subsec_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let store = RelayStore::open(
+            tmp.clone(),
+            RelayConfig { ttl_secs: 60, global_cap_bytes: 1 << 20, room_cap_bytes: 1 << 20 },
+        )
+        .unwrap();
+        let secret = [7u8; 32];
+        let sealed = seal(&secret, "!r:localhost", 1, 1000, 2000, b"hello").unwrap();
+        let h = store.deposit(&sealed).unwrap();
+        assert_eq!(store.deposit(&sealed).unwrap(), h);
+        let lines = || {
+            std::fs::read_to_string(store.room_path(&h))
+                .unwrap_or_default()
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .count()
+        };
+        assert_eq!(lines(), 1, "a re-deposit of the same sealed envelope must not append a duplicate line");
+        assert_eq!(store.load_room(&h).len(), 1);
+        // A different seal (fresh nonce) for the same room is a different envelope.
+        let other = seal(&secret, "!r:localhost", 2, 1001, 2001, b"world").unwrap();
+        store.deposit(&other).unwrap();
+        assert_eq!(lines(), 2);
+        // The dedup index is rebuilt from disk, not only grown in memory.
+        store.rebuild_index().unwrap();
+        assert_eq!(store.deposit(&sealed).unwrap(), h);
+        assert_eq!(lines(), 2, "dedup must survive a rebuild_index");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

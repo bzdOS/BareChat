@@ -39,7 +39,7 @@ fn free_port() -> u16 {
 //   output: bool
 //   sideEffects: sleeps between polls
 // wait_versions:end
-fn wait_versions(child: &mut std::process::Child, port: u16) -> bool {
+fn wait_versions(child: &mut crate::test_child::ChildGuard, port: u16) -> bool {
     use std::io::{Read as _, Write as _};
     let t0 = Instant::now();
     while t0.elapsed() < Duration::from_secs(60) {
@@ -152,8 +152,8 @@ fn stand_replay_listener_serves_before_replay_end() {
     // The replay-finished line is printed to stdout, so both streams must land
     // in the log the test polls.
     let log_err = log.try_clone().unwrap();
-    let mut child = Command::new(&bin)
-        .env("MATRIX_HS_BIN", &bin)
+    let mut c = Command::new(&bin);
+    c.env("MATRIX_HS_BIN", &bin)
         .env_remove("MATRIX_HS_KEYS_PSK")
         .env_remove("MATRIX_HS_ZENOH_CONNECT")
         .env_remove("MATRIX_HS_ZENOH_LISTEN")
@@ -162,9 +162,8 @@ fn stand_replay_listener_serves_before_replay_end() {
         .env("MATRIX_HS_LISTEN", format!("127.0.0.1:{port}"))
         .env("MATRIX_HS_DATA_DIR", &dir)
         .stdout(Stdio::from(log))
-        .stderr(Stdio::from(log_err))
-        .spawn()
-        .unwrap();
+        .stderr(Stdio::from(log_err));
+    let mut child = crate::test_child::ChildGuard::spawn(&mut c);
 
     let t0 = Instant::now();
     let mut served = false;
@@ -218,11 +217,7 @@ fn stand_replay_listener_serves_before_replay_end() {
 
     let pid = child.id();
     unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
-    let t0 = Instant::now();
-    while child.try_wait().unwrap().is_none() && t0.elapsed() < Duration::from_secs(30) {
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    let _ = child.kill();
+    let _ = child.wait_timeout(Duration::from_secs(30));
 
     let _ = std::fs::remove_dir_all(&dir);
 

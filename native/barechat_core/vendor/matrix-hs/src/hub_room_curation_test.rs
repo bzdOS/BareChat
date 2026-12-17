@@ -93,6 +93,7 @@ mod room_curation_tests {
             owner_name: None,
             notice_gap_ms: 60_000,
             operators: Vec::new(),
+            decisions: false,
             keep: keep
                 .split(|c: char| c == ',' || c.is_whitespace())
                 .filter(|s| !s.is_empty())
@@ -263,6 +264,71 @@ mod room_curation_tests {
         assert!(
             !room_bodies(&state, &dead_room).iter().any(|b| b.contains("dead line")),
             "a dead project's line must not be published anywhere"
+        );
+    }
+
+    // CONTRACT: Does the room's current state carry an event of this type?
+    fn room_state_has(state: &Arc<AppState>, room_id: &str, ty: &str) -> bool {
+        state
+            .room_state
+            .lock()
+            .map(|rs| {
+                rs.get(room_id)
+                    .map(|v| v.iter().any(|e| e.event_type == ty))
+                    .unwrap_or(false)
+            })
+            .unwrap_or(false)
+    }
+
+    // CONTRACT: Event types in the room's current state (a failed assertion's evidence).
+    fn room_state_types(state: &Arc<AppState>, room_id: &str) -> Vec<String> {
+        state
+            .room_state
+            .lock()
+            .map(|rs| {
+                rs.get(room_id)
+                    .map(|v| v.iter().map(|e| e.event_type.clone()).collect())
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default()
+    }
+
+    // test:existing_room_gets_avatar_after_project_goes_dead:start
+    //   purpose: A project room already in the store keeps its face when the
+    //            project card ages out of the live window: the tick's ensure
+    //            pass tops up its avatar without inviting, seeding or renaming.
+    //   input:  temp hub copy with a stale card; the room pre-seeded in state
+    //   output: m.room.avatar appears; no m.room.name, no m.room.create
+    //   sideEffects: temp dir; spawned driver task
+    // test:existing_room_gets_avatar_after_project_goes_dead:end
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn existing_room_gets_avatar_after_project_goes_dead() {
+        let root = tmp("avatar");
+        project_card(&root, "ghostproj");
+        set_age(&hub(&root).join("projects/ghostproj.md"), 15 * 86_400);
+
+        let state = AppState::with_server_name("hubtest".to_string());
+        let room = project_room_id("ghostproj");
+        state.ensure_room_state(&room);
+        assert!(hub_spawn_with(
+            std::sync::Arc::new(crate::hub_host::HubState::new(state.clone())),
+            replic_cfg(&root, "")
+        ));
+
+        assert!(
+            wait_for(|| room_state_has(&state, &room, "m.room.avatar")).await,
+            "an existing room must keep an avatar after its project card ages out: {:?}",
+            room_state_types(&state, &room)
+        );
+        assert!(
+            !room_state_has(&state, &room, "m.room.name"),
+            "the dead project's card must not rename the room: {:?}",
+            room_state_types(&state, &room)
+        );
+        assert!(
+            !room_created(&state, &room),
+            "the dead project must not seed a room: {:?}",
+            room_state_types(&state, &room)
         );
     }
 

@@ -1,4 +1,4 @@
-# Vendored patch: matrix-hs (mrgd) source, pin 35af758beb
+# Vendored patch: matrix-hs (mrgd) source, pin 041df87935d7
 
 BareChat vendors the matrix-hs source from the mrgd repository at the pinned
 commit (see `native/barechat_core/vendor/matrix-hs.sha256`) to build the
@@ -7,7 +7,7 @@ byte-identical to that commit except for the deviations recorded here.
 
 ## Origin
 
-- Upstream: mrgd repository, commit `35af758beb1c7299a9e186ca9e5a5cd040d97b91`
+- Upstream: mrgd repository, commit `041df87935d7ba055086f81fcf56049faebfa358`
 - Vendored unit: the matrix-hs source needed to build the helper (see the pin)
 
 ## Deviations from upstream

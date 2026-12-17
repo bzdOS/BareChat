@@ -2374,6 +2374,343 @@ mod persist_tests {
         );
     }
 
+    // replay_meta_stream_ignores_orphan_records:start
+    //   purpose: The forward-only pdumeta reader must reconstruct a signed Pdu
+    //            even when the sidecar holds a record whose event never reached
+    //            the journal (the meta-first crash window): that orphan is read
+    //            first, skipped, and must not swallow the meta of the events after
+    //            it. The old load-everything map made this work by accident; the
+    //            stream has to discard deliberately.
+    //   input:  temp data_dir: orphan meta (4 KiB content) then 3 journal+meta events
+    //   output: replayed RoomLog holds exactly the 3 events, each with its real
+    //           sig/signer and its raw content bytes
+    //   sideEffects: writes and removes one temp directory
+    // replay_meta_stream_ignores_orphan_records:end
+    #[test]
+    fn replay_meta_stream_ignores_orphan_records() {
+        let data_dir = make_temp_dir();
+        let room_id = "!meta_stream_probe:localhost";
+        let state = AppState::with_data_dir(data_dir.to_path_buf());
+        // Orphan meta first: an event that never reached the journal.
+        state.persist_room_pdu_meta(
+            room_id,
+            "$orphan",
+            &[9u8; 64],
+            "node-x",
+            &[],
+            7,
+            &vec![1u8; 4096],
+        );
+        for i in 0..3u64 {
+            let id = format!("$m{i}");
+            state.persist_room_event(
+                room_id,
+                &json!({ "event_id": id, "room_id": room_id, "type": "m.room.message",
+                         "sender": "@u:localhost", "origin_server_ts": i, "content": {} }),
+            );
+            state.persist_room_pdu_meta(
+                room_id,
+                &id,
+                &[7u8; 64],
+                "node-a",
+                &[],
+                i,
+                format!("body-{i}").as_bytes(),
+            );
+        }
+        drop(state);
+
+        let replayed = AppState::with_data_dir(data_dir.to_path_buf());
+        replay_from_dir(&replayed, &data_dir).expect("replay_from_dir");
+        let rooms = replayed.rooms.lock().expect("rooms lock");
+        let log = rooms.get(room_id).expect("room in replayed log");
+        let pdus = log.ordered();
+        assert_eq!(pdus.len(), 3, "orphan meta must not create an event: {:?}",
+                   pdus.iter().map(|p| &p.event_id).collect::<Vec<_>>());
+        for (i, pdu) in pdus.iter().enumerate() {
+            assert_eq!(pdu.event_id, format!("$m{i}"));
+            assert!(
+                !pdu.sig.is_empty() && !pdu.signer_node.is_empty(),
+                "{} replayed unsigned: the stream lost its meta to the orphan",
+                pdu.event_id
+            );
+            assert_eq!(pdu.content, format!("body-{i}").into_bytes());
+        }
+        drop(rooms);
+        let _ = std::fs::remove_dir_all(&data_dir);
+    }
+
+    // replay_seen_window_matches_timeline_cap:start
+    //   purpose: The bounded seen-id window must preserve dedup semantics: after
+    //            replaying the same journal TWICE into one state with a small
+    //            timeline cap, the room timeline holds exactly the newest cap
+    //            event ids, once each (the window mirrors the timeline's drain).
+    //   input:  temp data_dir: 10 events in one journal; caps timeline=4
+    //   output: timeline ids == [$e6,$e7,$e8,$e9] after two replays
+    //   sideEffects: writes and removes one temp directory
+    // replay_seen_window_matches_timeline_cap:end
+    #[test]
+    fn replay_seen_window_matches_timeline_cap() {
+        let data_dir = make_temp_dir();
+        let room_id = "!bounded_seen_probe:localhost";
+        let state = AppState::with_data_dir(data_dir.to_path_buf());
+        for i in 0..10 {
+            state.persist_room_event(
+                room_id,
+                &json!({ "event_id": format!("$e{i}"), "room_id": room_id,
+                         "type": "m.room.message", "sender": "@u:localhost",
+                         "origin_server_ts": i, "content": {} }),
+            );
+        }
+        drop(state);
+
+        let replayed = AppState::with_server_name_and_caps("localhost".to_string(), 4, 10_000, 0, 0);
+        replay_from_dir(&replayed, &data_dir).expect("first replay");
+        replay_from_dir(&replayed, &data_dir).expect("second replay");
+        let rt = replayed.room_timeline.lock().expect("room_timeline lock");
+        let ids: Vec<&str> = rt
+            .get(room_id)
+            .expect("room in timeline")
+            .iter()
+            .filter_map(|(_, ev)| ev.get("event_id").and_then(|v| v.as_str()))
+            .collect();
+        assert_eq!(ids, ["$e6", "$e7", "$e8", "$e9"]);
+        let _ = std::fs::remove_dir_all(&data_dir);
+    }
+
+    // replay_peak_allocated_bytes:start
+    //   purpose: Live heap bytes from the allocator (jemalloc's stats.allocated,
+    //            epoch renewed first so the read is current). On this platform
+    //            jemalloc is the process allocator, so this is an exact measure of
+    //            what replay holds, unlike RSS which also counts code pages and
+    //            allocator retention and made a peak guard noisy (35-78 MiB spread
+    //            on identical runs).
+    //   input:  none
+    //   output: u64 bytes, 0 when the counter is unavailable
+    //   sideEffects: mallctl stats read
+    // replay_peak_allocated_bytes:end
+    #[cfg(target_os = "freebsd")]
+    fn replay_peak_allocated_bytes() -> u64 {
+        use std::os::raw::c_void;
+        let name = |n: &str| std::ffi::CString::new(n).expect("mallctl name");
+        unsafe {
+            let epoch: u64 = 1;
+            if libc::mallctl(
+                name("epoch").as_ptr(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &epoch as *const u64 as *mut c_void,
+                std::mem::size_of::<u64>(),
+            ) != 0
+            {
+                return 0;
+            }
+            let mut out: u64 = 0;
+            let mut len = std::mem::size_of::<u64>();
+            if libc::mallctl(
+                name("stats.allocated").as_ptr(),
+                &mut out as *mut u64 as *mut c_void,
+                &mut len,
+                std::ptr::null_mut(),
+                0,
+            ) != 0
+            {
+                return 0;
+            }
+            out
+        }
+    }
+
+    // replay_peak_bounded_on_memprobe_base:start
+    //   purpose: Memory guard for replay: replay a room set in a CHILD process (so
+    //            the RSS peak is that replay's own, not this test binary's) and
+    //            assert the HEAP peak grown over the pre-replay baseline stays under
+    //            a number (allocator stats, not RSS: code pages and allocator
+    //            retention made an RSS delta spread 35-78 MiB over identical runs). The child is this same test binary filtered to
+    //            replay_peak_child. Fixture: the real memprobe base when
+    //            MRGD_MEMPROBE_BASE points at a data dir (the stand data behind
+    //            memprobe-stand-restart-peak.txt: 4146 room files, 4.7 GiB peak
+    //            before this fix), else a generated one (1 room x 16000 events,
+    //            ~200 B journal body, ~4 KiB signed meta content) so the guard runs
+    //            everywhere. Caps are set in the child:
+    //            MATRIX_HS_TIMELINE_MAX_EVENTS=100, MATRIX_HS_ROOMLOG_RAM_WINDOW=8.
+    //            Bound: MRGD_REPLAY_PEAK_LIMIT_KB, default 8 MiB synthetic / 1.5 GiB
+    //            real base (option C of memprobe-stand-restart-peak.txt).
+    //   input:  none (env MRGD_MEMPROBE_BASE optional)
+    //   output: child's REPLAY_PEAK_DELTA_KB under the bound, by name
+    //   sideEffects: writes a temp fixture unless the real base is given
+    // replay_peak_bounded_on_memprobe_base:end
+    #[test]
+    #[cfg(target_os = "freebsd")]
+    fn replay_peak_bounded_on_memprobe_base() {
+        if std::env::var_os("MRGD_REPLAY_PEAK_CHILD").is_some() {
+            return; // this is the child invocation; replay_peak_child does the work
+        }
+        let real_base = std::env::var_os("MRGD_MEMPROBE_BASE").map(PathBuf::from);
+        let generated = real_base.is_none();
+        let (data_dir, default_limit_kb) = match real_base.clone() {
+            Some(d) => (d, 1536u64 * 1024),
+            None => (make_generated_replay_fixture(), 8u64 * 1024),
+        };
+        let limit_kb = std::env::var("MRGD_REPLAY_PEAK_LIMIT_KB")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(default_limit_kb);
+
+        let exe = std::env::current_exe().expect("current_exe");
+        let out = std::process::Command::new(exe)
+            .args(["replay_peak_child", "--nocapture", "--test-threads=1"])
+            .env("MRGD_REPLAY_PEAK_CHILD", &data_dir)
+            .env("MATRIX_HS_TIMELINE_MAX_EVENTS", "100")
+            .env("MATRIX_HS_ROOMLOG_RAM_WINDOW", "8")
+            .output()
+            .expect("spawn replay child");
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if generated {
+            let _ = std::fs::remove_dir_all(&data_dir);
+        }
+        eprintln!("child output:\n{text}");
+        let delta_kb: u64 = text
+            .lines()
+            .find_map(|l| l.strip_prefix("REPLAY_PEAK_ALLOC_DELTA_KB="))
+            .and_then(|v| v.split_whitespace().next())
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_else(|| panic!("child printed no peak measurement:\n{text}"));
+        assert!(
+            delta_kb < limit_kb,
+            "replay peak grew {delta_kb} KiB over baseline, bound is {limit_kb} KiB \
+             (fixture {}); the replay must stay bounded, not hold the whole room set",
+            data_dir.display()
+        );
+    }
+
+    // replay_peak_child:start
+    //   purpose: Child-process half of replay_peak_bounded_on_memprobe_base: replay
+    //            MRGD_REPLAY_PEAK_CHILD while a sampler thread reads the heap peak,
+    //            and print REPLAY_PEAK_ALLOC_DELTA_KB (peak minus baseline) plus the
+    //            absolute peak and the retained end size. Returns immediately when
+    //            the variable is unset (an ordinary suite run).
+    //   input:  MRGD_REPLAY_PEAK_CHILD — data dir to replay
+    //   output: REPLAY_PEAK_ALLOC_DELTA_KB=<n> ... on stderr
+    //   sideEffects: replays the dir into a fresh AppState
+    // replay_peak_child:end
+    #[test]
+    #[cfg(target_os = "freebsd")]
+    fn replay_peak_child() {
+        let Some(dir) = std::env::var_os("MRGD_REPLAY_PEAK_CHILD") else {
+            return;
+        };
+        let dir = PathBuf::from(dir);
+        let before = replay_peak_allocated_bytes();
+        // The peak is sampled from a thread: mallctl reads the allocator's view,
+        // so a 1 ms sample interval over a ~1 s replay catches the peak without
+        // the process having to be paused.
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let peak = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(before));
+        let sampler = {
+            let stop = stop.clone();
+            let peak = peak.clone();
+            std::thread::spawn(move || {
+                while !stop.load(Ordering::Relaxed) {
+                    peak.fetch_max(replay_peak_allocated_bytes(), Ordering::Relaxed);
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+            })
+        };
+        let state = AppState::with_data_dir(dir.clone());
+        replay_from_dir(&state, &dir).expect("child replay_from_dir");
+        let after = replay_peak_allocated_bytes();
+        stop.store(true, Ordering::Relaxed);
+        sampler.join().expect("sampler thread");
+        let peak = peak.load(Ordering::Relaxed).max(after);
+        let tl_entries: usize = state
+            .room_timeline
+            .lock()
+            .map(|rt| rt.values().map(|v| v.len()).sum())
+            .unwrap_or(0);
+        let (rooms_n, log_events) = state
+            .rooms
+            .lock()
+            .map(|r| (r.len(), r.values().map(|l| l.ordered().len()).sum::<usize>()))
+            .unwrap_or((0, 0));
+        drop(state);
+        eprintln!(
+            "REPLAY_CAPS timeline_max={} ram_window={} rooms={} log_events={} timeline_entries={}",
+            std::env::var("MATRIX_HS_TIMELINE_MAX_EVENTS").unwrap_or_default(),
+            std::env::var("MATRIX_HS_ROOMLOG_RAM_WINDOW").unwrap_or_default(),
+            rooms_n, log_events, tl_entries
+        );
+        eprintln!(
+            "REPLAY_PEAK_ALLOC_DELTA_KB={} REPLAY_PEAK_ALLOC_KB={} REPLAY_END_ALLOC_KB={}",
+            peak.saturating_sub(before) / 1024,
+            peak / 1024,
+            after / 1024
+        );
+    }
+
+    // make_generated_replay_fixture:start
+    //   purpose: Build the synthetic replay fixture of the peak guard: 1 room,
+    //            16000 message events, ~200 B journal body, with a matching
+    //            pdumeta sidecar whose signed content is ~4 KiB, so both the
+    //            journal and the sidecar paths are exercised. Deep on purpose: the
+    //            old replay loaded the room's WHOLE sidecar into a map before the
+    //            journal loop (16000 x 4 KiB = ~63 MiB of content alone here),
+    //            which is exactly what the guard's
+    //            bound has to catch.
+    //   input:  none
+    //   output: PathBuf of a temp data dir with rooms/
+    //   sideEffects: writes ~100 MiB under the temp dir
+    // make_generated_replay_fixture:end
+    fn make_generated_replay_fixture() -> PathBuf {
+        use base64::Engine as _;
+        use std::io::Write;
+        let dir = make_temp_dir();
+        let rooms = dir.join("rooms");
+        std::fs::create_dir_all(&rooms).expect("fixture rooms dir");
+        // Journal body small, signed-meta content large: the old replay loaded a
+        // room's WHOLE pdumeta sidecar into a map up front (16000 x 4 KiB = ~63 MiB
+        // of content alone), while the journal itself is only ~8 MiB. A bound that the old
+        // sidecar load cannot meet is the point of the guard.
+        let body = "x".repeat(200);
+        let sig = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode([7u8; 64]);
+        let content = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode("y".repeat(4000).as_bytes());
+        for r in 0..1 {
+            let room_id = format!("!peak{r}:localhost");
+            let stem = crate::persist::sanitize_filename(&room_id);
+            let mut j = std::io::BufWriter::new(
+                std::fs::File::create(rooms.join(format!("{stem}.jsonl"))).expect("fixture journal"),
+            );
+            let mut m = std::io::BufWriter::new(
+                std::fs::File::create(rooms.join(format!("{stem}.pdumeta.jsonl")))
+                    .expect("fixture sidecar"),
+            );
+            for i in 0..16000u64 {
+                let id = format!("$peak{r}_{i}");
+                writeln!(
+                    j,
+                    "{}",
+                    json!({ "event_id": &id, "room_id": &room_id, "type": "m.room.message",
+                            "sender": "@u:localhost", "origin_server_ts": i,
+                            "content": { "body": &body } })
+                )
+                .expect("write journal");
+                writeln!(
+                    m,
+                    "{}",
+                    json!({ "event_id": &id, "sig": &sig, "signer_node": "node-a",
+                            "prev_events": [], "depth": i, "content": &content })
+                )
+                .expect("write sidecar");
+            }
+        }
+        dir
+    }
+
 }
 
     // doc_markers_balanced:start

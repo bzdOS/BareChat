@@ -792,6 +792,15 @@ pub struct HubReplicConfig {
     /// into every hub room. A tick never re-reads the process env for it, so a
     /// concurrent test flipping the variable cannot change a running driver.
     pub operators: Vec<String>,
+    /// MATRIX_HS_HUB_DECISIONS (default off): the post-bridge C2 room→journal
+    /// write switch. On an ingest tick an operator's ✅/❌ reaction on a
+    /// card/task event of a project room appends one `decision: yes|no ref=…
+    /// from=…` line, and a signed agent role reply appends one
+    /// `reply: from=… sig=… room=… text=…` line (see ingest_decisions /
+    /// ingest_replies). It is NOT materialise and NOT behind
+    /// MATRIX_HS_HUBD_READONLY; the fleet enables it only by the owner's word.
+    /// Resolved ONCE at driver start like `operators`.
+    pub decisions: bool,
 }
 
 impl HubReplicConfig {
@@ -871,8 +880,24 @@ impl HubReplicConfig {
             owner_name,
             notice_gap_ms,
             operators: operators_from_lookup(get),
+            decisions: decisions_from_lookup(get),
         })
     }
+}
+
+// decisions_from_lookup:start
+//   purpose: MATRIX_HS_HUB_DECISIONS — the operator-decision append switch.
+//            Unset, empty or "0" (the default) keeps the path inactive; any
+//            other value turns it on for the whole driver run.
+//   input:  env lookup (tests pass a closure; prod passes std::env)
+//   output: true when decision lines are filed
+//   sideEffects: none
+// decisions_from_lookup:end
+fn decisions_from_lookup(get: &dyn Fn(&str) -> Option<String>) -> bool {
+    get("MATRIX_HS_HUB_DECISIONS").is_some_and(|v| {
+        let v = v.trim();
+        !v.is_empty() && v != "0"
+    })
 }
 
 // ───────────────────────── ingest ────────────────────────────────────────────
@@ -978,6 +1003,206 @@ fn save_card_mem(state_dir: &Path, mem: &CardMem) {
     }
 }
 
+// section_mem:start
+//   purpose: Per-(card, section) last-writer registers. A section is one run of
+//            a card starting at its "## <heading>" line; the text before the
+//            first heading is the preamble, keyed "". A card is therefore a set
+//            of independently addressed pieces, not one file: each register
+//            keeps the last synced text, an assembly order key and the event
+//            that wrote it, and the LAST EVENT IN ROOM ORDER wins per section
+//            (never the last arrival) - two concurrent edits of different
+//            sections both survive, on both nodes.
+//   input:  state dir
+//   output: SectionMem { path -> heading -> SectionReg }
+//   sideEffects: writes hubrep-sections.json on update
+// section_mem:end
+#[derive(Default)]
+struct SectionMem {
+    cards: HashMap<String, HashMap<String, SectionReg>>,
+    dirty: bool,
+}
+
+#[derive(serde::Deserialize, serde::Serialize, Clone, Default, PartialEq, Eq)]
+struct SectionReg {
+    /// Section text as last synced, heading line included; ignored when gone.
+    body: String,
+    /// Position of the section in the card (0 = preamble): assembly order.
+    order: u64,
+    /// Tombstone: the section was deleted; a later event may bring it back.
+    gone: bool,
+    /// Event id of the last writer, compared by room order.
+    event_id: String,
+}
+
+fn section_state_path(state_dir: &Path) -> PathBuf {
+    state_dir.join("hubrep-sections.json")
+}
+
+fn load_section_mem(state_dir: &Path) -> SectionMem {
+    match std::fs::read_to_string(section_state_path(state_dir)) {
+        Ok(s) => serde_json::from_str(&s)
+            .map(|cards| SectionMem { cards, dirty: false })
+            .unwrap_or_default(),
+        Err(_) => SectionMem::default(),
+    }
+}
+
+fn save_section_mem(state_dir: &Path, mem: &SectionMem) {
+    let _ = std::fs::create_dir_all(state_dir);
+    if let Ok(s) = serde_json::to_string(&mem.cards) {
+        let _ = std::fs::write(section_state_path(state_dir), s);
+    }
+}
+
+// split_card_sections:start
+//   purpose: A card as (heading, run) pieces: a line starting "## " opens a
+//            section, the text before the first one is the preamble under "".
+//            Runs are kept verbatim (heading line and newlines included), so
+//            joining them in order returns the card byte for byte.
+//   input:  card text
+//   output: ordered (heading, run) pairs
+//   sideEffects: none
+// split_card_sections:end
+fn split_card_sections(text: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut heading = String::new();
+    let mut run = String::new();
+    for line in text.split_inclusive('\n') {
+        if line.starts_with("## ") {
+            if !run.is_empty() {
+                out.push((heading.clone(), std::mem::take(&mut run)));
+            }
+            heading = line.trim_end().to_string();
+        }
+        run.push_str(line);
+    }
+    if !run.is_empty() {
+        out.push((heading, run));
+    }
+    out
+}
+
+// assemble_card:start
+//   purpose: The card text from its section registers: live sections sorted by
+//            their order key (heading breaks ties) plus runs that exist only
+//            locally, so two nodes holding the same registers write the same
+//            bytes.
+//   input:  registers, local-only (order, heading, text) runs
+//   output: card text
+//   sideEffects: none
+// assemble_card:end
+fn assemble_card(
+    regs: &HashMap<String, SectionReg>,
+    local_only: &[(u64, String, String)],
+) -> String {
+    let mut parts: Vec<(u64, String, String)> = regs
+        .iter()
+        .filter(|(_, r)| !r.gone)
+        .map(|(h, r)| (r.order, h.clone(), r.body.clone()))
+        .collect();
+    parts.extend(local_only.iter().cloned());
+    parts.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let mut out = String::new();
+    for (_, _, body) in parts {
+        out.push_str(&body);
+    }
+    out
+}
+
+// card_section_merge_guard:start
+//   purpose: In-process deterministic guard for the card-section fold the
+//            two-node reverse-order mesh smoke test drives over the cluster
+//            transport: two writers edit DIFFERENT sections of one card
+//            (A: Digest, B: Facts); folding their section events in either
+//            room order keeps both edits and assembles byte-identical cards,
+//            locking the convergence property at the logic seam without the
+//            mesh, its timing budget or any network.
+//   input:  none (base/A/B card text built in memory)
+//   output: assertions
+//   sideEffects: none (pure split/fold/assemble; no files, transport or waits)
+// card_section_merge_guard:end
+#[cfg(test)]
+mod card_section_merge_guard {
+    use super::{assemble_card, split_card_sections, SectionReg};
+    use std::collections::HashMap;
+
+    const BASE: &str = "## Digest\n\nbase digest\n\n## Facts\n\nbase facts\n";
+    const A_CARD: &str = "## Digest\n\ndigest from A\n\n## Facts\n\nbase facts\n";
+    const B_CARD: &str = "## Digest\n\nbase digest\n\n## Facts\n\nfacts from B\n";
+    const EXPECTED: &str = "## Digest\n\ndigest from A\n\n## Facts\n\nfacts from B\n";
+
+    fn section_run(card: &str, heading: &str) -> (u64, String, String) {
+        let sections = split_card_sections(card);
+        for (i, (h, body)) in sections.iter().enumerate() {
+            if h.as_str() == heading {
+                return (i as u64, h.clone(), body.clone());
+            }
+        }
+        panic!("section {heading:?} missing from card");
+    }
+
+    // Adopt the on-disk card as the first-sight section base, then apply the
+    // given section events in room order; each insert is the per-heading
+    // last-writer update the materialise fold performs.
+    fn fold_and_assemble(events: &[(&str, &str, u64, &str)]) -> String {
+        let mut regs: HashMap<String, SectionReg> = split_card_sections(BASE)
+            .into_iter()
+            .enumerate()
+            .map(|(i, (h, body))| {
+                (
+                    h,
+                    SectionReg {
+                        body,
+                        order: i as u64,
+                        gone: false,
+                        event_id: String::new(),
+                    },
+                )
+            })
+            .collect();
+        for (heading, body, order, event_id) in events.iter().copied() {
+            regs.insert(
+                heading.to_string(),
+                SectionReg {
+                    body: body.to_string(),
+                    order,
+                    gone: false,
+                    event_id: event_id.to_string(),
+                },
+            );
+        }
+        assemble_card(&regs, &[])
+    }
+
+    #[test]
+    fn concurrent_different_section_edits_converge_in_both_orders() {
+        let (a_order, a_heading, a_body) = section_run(A_CARD, "## Digest");
+        let (b_order, b_heading, b_body) = section_run(B_CARD, "## Facts");
+
+        let digest_first = fold_and_assemble(&[
+            (a_heading.as_str(), a_body.as_str(), a_order, "event-a"),
+            (b_heading.as_str(), b_body.as_str(), b_order, "event-b"),
+        ]);
+        let facts_first = fold_and_assemble(&[
+            (b_heading.as_str(), b_body.as_str(), b_order, "event-b"),
+            (a_heading.as_str(), a_body.as_str(), a_order, "event-a"),
+        ]);
+
+        assert_eq!(
+            digest_first, facts_first,
+            "reverse room arrival of different-section edits must converge"
+        );
+        assert_eq!(
+            digest_first, EXPECTED,
+            "both concurrent section edits survive in canonical order"
+        );
+        assert!(digest_first.contains("digest from A"));
+        assert!(digest_first.contains("facts from B"));
+        assert!(!digest_first.contains("base digest"));
+        assert!(!digest_first.contains("base facts"));
+    }
+}
+
 // publish_event:start
 //   purpose: Insert one m.room.message carrying the hub payload — the same
 //            insert_pdu path the queue bridge uses, so persistence, cluster
@@ -1021,6 +1246,52 @@ async fn publish_event(
         Err(e) => {
             eprintln!("[matrix-hs] hub-replic: publish {path}: {e}");
             false
+        }
+    }
+}
+
+// publish_section_event:start
+//   purpose: Insert one section event for (card, heading): the section text,
+//            its assembly order and a tombstone flag, signed like any hub
+//            timeline event. Returns the event id, so the sender's register can
+//            compare by room order later.
+//   input:  host, room_id, card path, heading, section text, order, gone, node
+//   output: Some(event id) on success
+//   sideEffects: inserts one PDU
+// publish_section_event:end
+#[allow(clippy::too_many_arguments)]
+async fn publish_section_event(
+    host: &dyn HubHost,
+    room_id: &str,
+    path: &str,
+    heading: &str,
+    body: &str,
+    order: u64,
+    gone: bool,
+    node: &str,
+) -> Option<String> {
+    // Secrets never reach the room: a section passes the same cut as a card.
+    let body = redact_secrets(body);
+    let content = json!({
+        "msgtype": "m.text",
+        "body": body,
+        HUB_CONTENT_KEY: {
+            "kind": "section",
+            "path": path,
+            "node": node,
+            "hash": sha256_hex(body.as_bytes()),
+            "section": heading,
+            "order": order,
+            "gone": gone,
+        }
+    });
+    let sender = format!("@hubd:{}", host.server_name());
+    let bytes = serde_json::to_vec(&content).ok()?;
+    match host.insert_event(room_id, &sender, "m.room.message", bytes, json!({}), None).await {
+        Ok(id) => Some(id),
+        Err(e) => {
+            eprintln!("[matrix-hs] hub-replic: publish section {path} {heading:?}: {e}");
+            None
         }
     }
 }
@@ -1090,21 +1361,26 @@ async fn ingest_append_files(host: &dyn HubHost, room_id: &str, cfg: &HubReplicC
 }
 
 // ingest_cards:start
-//   purpose: For each LWW snapshot file: hash it; skip when the hash equals
-//            the recorded one (loop guard — includes hashes we merely
-//            materialised from a peer); publish a full event on change and
-//            record the hash as OURS (applied=false), so a peer echoing it
-//            back is dropped by materialise's own node check while our next
-//            tick sees no change.
-//   input:  host, room_id, cfg, card memory (persisted on change)
+//   purpose: For each LWW snapshot file: hash it; skip when the hash equals the
+//            recorded one (loop guard, includes hashes we merely materialised);
+//            else diff it against the per-section registers and publish ONE
+//            section event per changed/added/removed section, addressed
+//            (card, heading). Only the sections that really changed ship, so a
+//            concurrent edit of another section on a peer is never overwritten
+//            by a whole-file snapshot. First sight of a card adopts the file as
+//            the base (it was replicated as whole snapshots before) without
+//            shipping anything. The file hash is recorded as OURS
+//            (applied=false) once every needed event was published.
+//   input:  host, room_id, cfg, card memory, section memory (both persisted)
 //   output: none
-//   sideEffects: publishes events; updates card memory
+//   sideEffects: publishes events; updates card and section memory
 // ingest_cards:end
 async fn ingest_cards(
     host: &dyn HubHost,
     room_id: &str,
     cfg: &HubReplicConfig,
     mem: &mut CardMem,
+    smem: &mut SectionMem,
 ) {
     let mut changed = false;
     for rel in card_targets(cfg) {
@@ -1118,29 +1394,323 @@ async fn ingest_cards(
             continue;
         }
         let hash = sha256_hex(&bytes);
-        let known = mem.cards.get(&rel);
-        if let Some(cs) = known {
-            if cs.hash == hash {
-                // Unchanged since we last shipped/applied it. If the recorded
-                // host was merely "applied from peer", flip it to ours-now:
-                // the file content has survived a full round trip, so future
-                // edits (hash change) must ship again. applied stays for the
-                // unchanged case to keep the guard active.
-                continue;
-            }
+        if mem.cards.get(&rel).is_some_and(|cs| cs.hash == hash) {
+            // Unchanged since we last shipped/applied it.
+            continue;
         }
         let Ok(body) = String::from_utf8(bytes) else {
             eprintln!("[matrix-hs] hub-replic: {rel} is not valid UTF-8, skipped");
             continue;
         };
-        if publish_event(host, room_id, "full", &rel, &body, &cfg.node).await {
+        let sections = split_card_sections(&body);
+        let regs = smem.cards.entry(rel.clone()).or_default();
+        if regs.is_empty() {
+            // First sight after the upgrade: the base is the last whole-card
+            // snapshot in the room (that is what peers hold), so only edits
+            // ship as sections. No snapshot at all means the card is new to
+            // the mesh: leave the registers empty and let the diff below ship
+            // every run - adopting it silently would lose the card.
+            if let Some((base, base_id)) = host.room_log(room_id).and_then(|log| {
+                log.iter().rev().find_map(|p| {
+                    let ev: Value = serde_json::from_slice(&p.content).ok()?;
+                    let h = decode_hub_event(&ev)?;
+                    (h.kind == "full" && h.path == rel).then(|| (h.body, p.event_id.clone()))
+                })
+            }) {
+                for (i, (h, text)) in split_card_sections(&base).into_iter().enumerate() {
+                    regs.insert(
+                        h,
+                        SectionReg { body: text, order: i as u64, gone: false, event_id: base_id.clone() },
+                    );
+                }
+            }
+        }
+        let mut ok = true;
+        let mut published = false;
+        for (i, (h, text)) in sections.iter().enumerate() {
+            let same = regs
+                .get(h)
+                .map(|r| !r.gone && r.body == *text && r.order == i as u64)
+                .unwrap_or(false);
+            if same {
+                continue;
+            }
+            match publish_section_event(host, room_id, &rel, h, text, i as u64, false, &cfg.node).await {
+                Some(id) => {
+                    regs.insert(
+                        h.clone(),
+                        SectionReg { body: text.clone(), order: i as u64, gone: false, event_id: id },
+                    );
+                    published = true;
+                }
+                None => ok = false,
+            }
+        }
+        let present: HashSet<String> = sections.iter().map(|(h, _)| h.clone()).collect();
+        let removed: Vec<(String, u64)> = regs
+            .iter()
+            .filter(|(h, r)| !r.gone && !present.contains(*h))
+            .map(|(h, r)| (h.clone(), r.order))
+            .collect();
+        for (h, order) in removed {
+            match publish_section_event(host, room_id, &rel, &h, "", order, true, &cfg.node).await {
+                Some(id) => {
+                    if let Some(r) = regs.get_mut(&h) {
+                        r.gone = true;
+                        r.event_id = id;
+                    }
+                    published = true;
+                }
+                None => ok = false,
+            }
+        }
+        if ok && published {
             mem.cards.insert(rel, CardState { hash, applied: false });
             changed = true;
+            smem.dirty = true;
         }
     }
     if changed {
         save_card_mem(&cfg.state_dir, mem);
     }
+    if smem.dirty {
+        save_section_mem(&cfg.state_dir, smem);
+        smem.dirty = false;
+    }
+}
+
+// ingest_decisions:start
+//   purpose: Operator-decision append — its OWN switch (MATRIX_HS_HUB_DECISIONS,
+//            default off): NOT materialise and NOT behind MATRIX_HS_HUBD_READONLY.
+//            On an ingest tick, every m.reaction in a project room whose sender
+//            is a configured operator (the same list send_project_messages
+//            delivers on) and whose target (m.relates_to.event_id) is a hub
+//            card/task record appends ONE line
+//              decision: yes|no ref=<event_id> from=<mxid>
+//            (✅ = yes, ❌ = no) to journal.<node>.jsonl through the same append
+//            class materialise applies a foreign event with, so the decision
+//            joins the journal every consumer already reads. ref is the
+//            reaction's TARGET (the card/task event), from the reactor's mxid.
+//            Each reaction is filed once: its id is recorded in
+//            state_dir/hubrep-decisions.seen (loaded by the driver at start),
+//            so a restart never re-files a decision. Non-operators, other
+//            emoji, targets that are not hub records and rooms that are not
+//            project rooms are skipped.
+//   input:  host, cfg (hub_dir, node, state_dir, operators, decisions), the
+//           driver's seen-reaction set
+//   output: number of decision lines appended
+//   sideEffects: appends to journal.<node>.jsonl and to hubrep-decisions.seen
+// ingest_decisions:end
+fn ingest_decisions(
+    host: &dyn HubHost,
+    cfg: &HubReplicConfig,
+    seen: &mut HashSet<String>,
+) -> usize {
+    if !cfg.decisions {
+        return 0;
+    }
+    let mut filed = 0usize;
+    for room_id in host.room_ids() {
+        // Project rooms only, both forms: "!hub-<slug>" and "!hub-<slug>:hubd"
+        // (the same rule the queue bridge's reaction path uses).
+        if !room_id.starts_with("!hub-") {
+            continue;
+        }
+        let Some(log) = host.room_log(&room_id) else {
+            continue;
+        };
+        // The room's hub records, once per tick: a reaction counts only when
+        // its target is one of them — a card snapshot, a task event or a
+        // journal entry all carry the hub content key, plain chat never does.
+        let mut records: HashSet<&str> = HashSet::new();
+        for pdu in &log {
+            if pdu.kind != "m.room.message" {
+                continue;
+            }
+            if let Ok(content) = serde_json::from_slice::<Value>(&pdu.content) {
+                if content.get(HUB_CONTENT_KEY).is_some() {
+                    records.insert(pdu.event_id.as_str());
+                }
+            }
+        }
+        for pdu in &log {
+            if pdu.kind != "m.reaction" || seen.contains(&pdu.event_id) {
+                continue;
+            }
+            if !cfg.operators.iter().any(|op| *op == pdu.sender) {
+                continue; // ACL: the operator list is the delivery authority
+            }
+            let Ok(content) = serde_json::from_slice::<Value>(&pdu.content) else {
+                continue;
+            };
+            let Some(rel) = content.get("m.relates_to") else {
+                continue;
+            };
+            let Some(target) = rel.get("event_id").and_then(|e| e.as_str()) else {
+                continue;
+            };
+            let verdict = match rel.get("key").and_then(|k| k.as_str()) {
+                Some("✅") => "yes",
+                Some("❌") => "no",
+                _ => continue,
+            };
+            if !records.contains(target) {
+                continue;
+            }
+            let view = HubEventView {
+                kind: "append".into(),
+                path: format!("journal.{}.jsonl", cfg.node),
+                node: cfg.node.clone(),
+                hash: String::new(),
+                body: format!("decision: {verdict} ref={target} from={}\n", pdu.sender),
+                section: None,
+                order: 0,
+                gone: false,
+            };
+            if let Err(e) = apply_event_to_disk(&cfg.hub_dir, &view) {
+                eprintln!("[matrix-hs] hub-replic: decision append {room_id}: {e}");
+                continue; // not recorded — retried next tick
+            }
+            seen.insert(pdu.event_id.clone());
+            let _ = std::fs::create_dir_all(&cfg.state_dir);
+            let _ = append(
+                &cfg.state_dir.join("hubrep-decisions.seen"),
+                &format!("{}\n", pdu.event_id),
+            );
+            filed += 1;
+        }
+    }
+    if filed > 0 {
+        eprintln!("[matrix-hs] hub-replic: filed {filed} operator decision line(s)");
+    }
+    filed
+}
+
+// ingest_replies:start
+//   purpose: Role-reply append — the chat-write half of the C2 room→journal
+//            mapping, behind the SAME switch as operator decisions
+//            (MATRIX_HS_HUB_DECISIONS, default off; NOT materialise and NOT
+//            behind MATRIX_HS_HUBD_READONLY). On an ingest tick, every plain
+//            agent m.text in a project room (!hub-<slug>) that is from a
+//            configured operator/role mxid (the same ACL send_project_messages
+//            and ingest_decisions use), is locally signed by this node
+//            (signer_node == server_name, verified origin mx-<node>), carries
+//            no hub/queue content key (an echo of a hub file, never chat) and
+//            has a non-empty body appends ONE line
+//              reply: from=<mxid> sig=<origin> room=<room_id> text=<body>
+//            to journal.<node>.jsonl through the same append class
+//            (apply_event_to_disk) ingest_decisions/materialise use, so the
+//            role's answer joins the journal every consumer reads with the
+//            sender's verified signature preserved. Newlines/tabs in the body
+//            are flattened to spaces so one reply is exactly one journal line.
+//            Each reply is filed once: its event id is kept in
+//            state_dir/hubrep-replies.seen, loaded by the driver at start, so a
+//            restart never re-files it. Non-operators, foreign-signed events,
+//            hub/queue echoes and non-text messages are skipped.
+//   input:  host, cfg (hub_dir, node, state_dir, operators, decisions), the
+//           driver's seen-reply set
+//   output: number of reply lines appended
+//   sideEffects: appends to journal.<node>.jsonl and to hubrep-replies.seen
+// ingest_replies:end
+fn ingest_replies(
+    host: &dyn HubHost,
+    cfg: &HubReplicConfig,
+    seen: &mut HashSet<String>,
+) -> usize {
+    // The post-bridge C2 room→journal write is one owner-gated capability:
+    // decisions and role replies share the default-off switch. The old bridge
+    // return path (SEND_CMD / run_send_cmd) is not extended.
+    if !cfg.decisions {
+        return 0;
+    }
+    let mut filed = 0usize;
+    for room_id in host.room_ids() {
+        // Project rooms only, both forms: "!hub-<slug>" and "!hub-<slug>:hubd"
+        // (the same rule ingest_decisions and the queue bridge use). The hub
+        // replication room "!hubd-hub" does not match the "!hub-" prefix.
+        if !room_id.starts_with("!hub-") {
+            continue;
+        }
+        let Some(log) = host.room_log(&room_id) else {
+            continue;
+        };
+        for pdu in &log {
+            if pdu.kind != "m.room.message" || seen.contains(&pdu.event_id) {
+                continue;
+            }
+            // ACL: the configured role/operator list is the delivery authority.
+            if !cfg.operators.iter().any(|op| *op == pdu.sender) {
+                continue;
+            }
+            // Locally signed only: sender-binding (domain(sender) ==
+            // signer_node) is verified on the send/federation path; a message
+            // signed by another node is not this room's role answer.
+            if pdu.signer_node != host.server_name() {
+                continue;
+            }
+            let Ok(content) = serde_json::from_slice::<Value>(&pdu.content) else {
+                continue;
+            };
+            // Eco-loop guard: an event that came out of a hub file — the old
+            // queue bag (net.hubd.queue) or the replicated/project hub bag
+            // (net.hubd.hub, which is HUB_CONTENT_KEY == PROJECT_CONTENT_KEY) —
+            // is file material, not agent chat.
+            if content.get("net.hubd.queue").is_some()
+                || content.get(HUB_CONTENT_KEY).is_some()
+            {
+                continue;
+            }
+            // Verified local origin (mx-<signer node>); a queue-origin tag can
+            // only occur on the net.hubd.queue events already skipped above.
+            let origin = origin_of(&content, &pdu.signer_node);
+            if !origin.starts_with("mx-") {
+                continue;
+            }
+            if content.get("msgtype").and_then(|m| m.as_str()) != Some("m.text") {
+                continue;
+            }
+            let body = content
+                .get("body")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            let flat: String = body
+                .chars()
+                .map(|c| if c == '\n' || c == '\r' || c == '\t' { ' ' } else { c })
+                .collect();
+            let flat = flat.trim();
+            if flat.is_empty() {
+                continue;
+            }
+            let view = HubEventView {
+                kind: "append".into(),
+                path: format!("journal.{}.jsonl", cfg.node),
+                node: cfg.node.clone(),
+                hash: String::new(),
+                body: format!(
+                    "reply: from={} sig={} room={} text={}\n",
+                    pdu.sender, origin, room_id, flat
+                ),
+                section: None,
+                order: 0,
+                gone: false,
+            };
+            if let Err(e) = apply_event_to_disk(&cfg.hub_dir, &view) {
+                eprintln!("[matrix-hs] hub-replic: reply append {room_id}: {e}");
+                continue; // not recorded — retried next tick
+            }
+            seen.insert(pdu.event_id.clone());
+            let _ = std::fs::create_dir_all(&cfg.state_dir);
+            let _ = append(
+                &cfg.state_dir.join("hubrep-replies.seen"),
+                &format!("{}\n", pdu.event_id),
+            );
+            filed += 1;
+        }
+    }
+    if filed > 0 {
+        eprintln!("[matrix-hs] hub-replic: filed {filed} role reply line(s)");
+    }
+    filed
 }
 
 // ───────────────── per-project journal rooms (MATRIX_HS_HUBD_HUB_ROOMS) ──────
@@ -1564,6 +2134,28 @@ pub fn ensure_project_room_with_hub_room(
     hub_rooms::ensure_project_room(&sink, slug, Some(room_id), host.server_name(), HUB_ROOM_DOMAIN)
 }
 
+// ensure_project_avatar_with_hub:start
+//   purpose: Avatar-only dress pass for an existing project room outside the
+//            live set: no operators are invited (empty operator list) and no
+//            alias/name/topic is written, only the face a client cannot miss.
+//   input:  host, project slug, existing room id, optional hub card dir
+//   output: none
+//   sideEffects: as hub_rooms::ensure_project_avatar
+// ensure_project_avatar_with_hub:end
+pub fn ensure_project_avatar_with_hub(
+    host: &dyn HubHost,
+    slug: &str,
+    room_id: &str,
+    hub_dir: Option<&Path>,
+) {
+    let sink = AppRoomSink {
+        host,
+        hub_dir,
+        operators: &[],
+    };
+    hub_rooms::ensure_project_avatar(&sink, slug, room_id);
+}
+
 // app_room_sink:start
 //   purpose: The server's implementation of the shared policy's RoomSink: every
 //            side effect (host store, aliases, media, invites, logging) happens
@@ -1653,6 +2245,7 @@ impl hub_rooms::RoomSink for AppRoomSink<'_> {
     }
 
     fn upsert_topic(&self, room_id: &str, topic: &str) {
+        let topic = redact_secrets(topic);
         upsert_room_state_event(
             self.host,
             room_id,
@@ -4642,6 +5235,30 @@ async fn ingest_journal_per_project(
             .unwrap_or_else(|| project_room_id(slug));
         ensure_project_room_with_hub_room(host, slug, &room_id, Some(&cfg.hub_dir), operators);
     }
+    // Avatar top-up for project rooms the live set no longer covers: a room
+    // that already exists keeps its face after its card ages out (liveness
+    // gates room creation and invites, not the avatar of a room already in the
+    // store). Name/topic stay with the live pass: a dead project's card is no
+    // longer the truth of its face. No invite, no alias here.
+    let mut dressed_rooms: HashSet<String> = live_slugs
+        .iter()
+        .map(|s| registry.get(s).cloned().unwrap_or_else(|| project_room_id(s)))
+        .collect();
+    for room_id in host.room_ids() {
+        if !room_id.starts_with("!hub-") || !dressed_rooms.insert(room_id.clone()) {
+            continue;
+        }
+        let Some(slug) = room_id
+            .strip_prefix("!hub-")
+            .and_then(|rest| rest.split(':').next())
+        else {
+            continue;
+        };
+        if slug.is_empty() {
+            continue;
+        }
+        ensure_project_avatar_with_hub(host, &role_slug(slug), &room_id, Some(&cfg.hub_dir));
+    }
     // The tick's space pass (а): the fleet space exists, its face is current,
     // and every live project room plus the owner decisions room is linked in
     // (m.space.child on the space, m.space.parent on the child).
@@ -4791,11 +5408,17 @@ async fn ingest_journal_per_project(
 // HubEventView:end
 #[derive(Debug, Clone)]
 pub struct HubEventView {
-    pub kind: String, // "append" | "full"
+    pub kind: String, // "append" | "full" | "section"
     pub path: String,
     pub node: String,
     pub hash: String,
     pub body: String,
+    /// Section heading for a "section" event ("" = the preamble).
+    pub section: Option<String>,
+    /// Assembly order of the section inside its card.
+    pub order: u64,
+    /// Tombstone: the section was removed.
+    pub gone: bool,
 }
 
 // decode_hub_event:start
@@ -4814,6 +5437,9 @@ pub fn decode_hub_event(ev: &Value) -> Option<HubEventView> {
         node: meta.get("node")?.as_str()?.to_string(),
         hash: meta.get("hash").and_then(|h| h.as_str()).unwrap_or("").to_string(),
         body: ev.get("body")?.as_str()?.to_string(),
+        section: meta.get("section").and_then(|s| s.as_str()).map(str::to_string),
+        order: meta.get("order").and_then(|o| o.as_u64()).unwrap_or(0),
+        gone: meta.get("gone").and_then(|g| g.as_bool()).unwrap_or(false),
     })
 }
 
@@ -4927,7 +5553,12 @@ fn room_events(host: &dyn HubHost) -> Vec<Value> {
 //   output: none
 //   sideEffects: writes hub files, cursor, card memory
 // materialise:end
-async fn materialise(host: &dyn HubHost, cfg: &HubReplicConfig, mem: &mut CardMem) {
+async fn materialise(
+    host: &dyn HubHost,
+    cfg: &HubReplicConfig,
+    mem: &mut CardMem,
+    smem: &mut SectionMem,
+) {
     // Readonly: every write below lands in hub_dir. Fail closed for any caller.
     if cfg.readonly {
         return;
@@ -4950,6 +5581,14 @@ async fn materialise(host: &dyn HubHost, cfg: &HubReplicConfig, mem: &mut CardMe
 
     let applied_path = cfg.state_dir.join("hubrep-applied");
     let ev_id = |e: &Value| e.get("event_id").and_then(|v| v.as_str()).map(str::to_string);
+    // Room order of every event: the ONLY clock a section register compares by,
+    // so the same last writer wins on every node whatever the arrival order.
+    let pos: HashMap<String, isize> = events
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| ev_id(e).map(|id| (id, i as isize)))
+        .collect();
+    let order_of = |id: &str| pos.get(id).copied().unwrap_or(-1);
     let rebuild = start_idx == 0
         && last.as_ref().is_some_and(|id| !id.is_empty())
         || last.is_none();
@@ -4958,55 +5597,87 @@ async fn materialise(host: &dyn HubHost, cfg: &HubReplicConfig, mem: &mut CardMe
     };
 
     if rebuild {
-        // Fold the whole room: per-path final host for foreign events, in order.
-        let mut appends: HashMap<String, String> = HashMap::new();
-        let mut fulls: HashMap<String, (String, String)> = HashMap::new(); // path → (hash, body)
-        let mut order: Vec<String> = Vec::new(); // paths touched, first-touch order
-        let note = |m: &mut Vec<String>, p: String| {
-            if !m.contains(&p) {
-                m.push(p);
+        // Fold the whole room in order: appends concatenate, a full replaces
+        // its path (and resets its section view), a section updates one
+        // register. Each touched path is written once at the end.
+        let mut content: HashMap<String, String> = HashMap::new();
+        let mut regs: HashMap<String, HashMap<String, SectionReg>> = HashMap::new();
+        let mut order: Vec<String> = Vec::new();
+        let note = |m: &mut Vec<String>, p: &str| {
+            if !m.iter().any(|x| x == p) {
+                m.push(p.to_string());
             }
         };
         for ev in &events {
             let Some(h) = decode_hub_event(ev) else { continue };
             if h.node == cfg.node {
+                // Our own events: the disk is their source, never their
+                // target. Applying them back would revert a local edit made
+                // after the event (the file is newer than the room log).
                 continue;
             }
             let Some(rel) = sanitize_rel_path(&h.path) else { continue };
+            let id = ev_id(ev).unwrap_or_default();
             match h.kind.as_str() {
+                "section" => {
+                    let Some(heading) = h.section.clone() else { continue };
+                    if !content.contains_key(&rel) {
+                        let text = std::fs::read_to_string(cfg.hub_dir.join(&rel)).unwrap_or_default();
+                        content.insert(rel.clone(), text);
+                    }
+                    let path_regs = regs.entry(rel.clone()).or_insert_with(|| {
+                        split_card_sections(content.get(&rel).map(String::as_str).unwrap_or(""))
+                            .into_iter()
+                            .enumerate()
+                            .map(|(i, (ph, text))| {
+                                (
+                                    ph,
+                                    SectionReg { body: text, order: i as u64, gone: false, event_id: String::new() },
+                                )
+                            })
+                            .collect()
+                    });
+                    path_regs.insert(
+                        heading,
+                        SectionReg { body: h.body.clone(), order: h.order, gone: h.gone, event_id: id },
+                    );
+                    let assembled = assemble_card(path_regs, &[]);
+                    content.insert(rel.clone(), assembled);
+                    note(&mut order, &rel);
+                }
                 "append" => {
-                    note(&mut order, rel.clone());
-                    appends.entry(rel.clone()).or_default().push_str(&h.body);
+                    note(&mut order, &rel);
+                    content.entry(rel.clone()).or_default().push_str(&h.body);
                 }
                 "full" => {
-                    note(&mut order, rel.clone());
-                    fulls.insert(rel.clone(), (h.hash.clone(), h.body.clone()));
-                    appends.remove(&rel); // a later full supersedes earlier appends
+                    note(&mut order, &rel);
+                    content.insert(rel.clone(), h.body.clone());
+                    regs.remove(&rel); // a whole snapshot is the new section base
                 }
                 _ => {}
             }
         }
         for rel in order {
-            if let Some((hash, body)) = fulls.get(&rel) {
-                let view = HubEventView {
-                    kind: "full".into(),
-                    path: rel.clone(),
-                    node: "peer".into(),
-                    hash: hash.clone(),
-                    body: body.clone(),
-                };
-                if apply_event_to_disk(&cfg.hub_dir, &view).is_ok() {
-                    mem.cards.insert(rel.clone(), CardState { hash: hash.clone(), applied: true });
+            let body = content.remove(&rel).unwrap_or_default();
+            let view = HubEventView {
+                kind: "full".into(),
+                path: rel.clone(),
+                node: "peer".into(),
+                hash: sha256_hex(body.as_bytes()),
+                body: body.clone(),
+                section: None,
+                order: 0,
+                gone: false,
+            };
+            if apply_event_to_disk(&cfg.hub_dir, &view).is_ok() {
+                if let Some(path_regs) = regs.get(&rel) {
+                    smem.cards.insert(rel.clone(), path_regs.clone());
+                    smem.dirty = true;
                 }
-            } else if let Some(body) = appends.get(&rel) {
-                let view = HubEventView {
-                    kind: "append".into(),
-                    path: rel.clone(),
-                    node: "peer".into(),
-                    hash: String::new(),
-                    body: body.clone(),
-                };
-                let _ = apply_event_to_disk(&cfg.hub_dir, &view);
+                mem.cards.insert(
+                    rel.clone(),
+                    CardState { hash: sha256_hex(body.as_bytes()), applied: true },
+                );
             }
         }
         mem.dirty = true;
@@ -5019,15 +5690,135 @@ async fn materialise(host: &dyn HubHost, cfg: &HubReplicConfig, mem: &mut CardMe
             Ok(s) => s.lines().map(str::to_string).collect(),
             Err(_) => events.iter().take(start_idx).filter_map(&ev_id).collect(),
         };
+        // Projection of the cards touched by section events this pass: what
+        // the file will hold once assembled, updated as each event applies, so
+        // a second event in the same pass sees the first one's result.
+        let mut file_secs: HashMap<String, HashMap<String, String>> = HashMap::new();
+        let mut kept_local: HashSet<String> = HashSet::new();
         for ev in events.iter() {
-            if ev_id(ev).is_some_and(|id| applied.contains(&id)) || !foreign(ev) {
-                // already applied, own or non-hub event: just advance past it
+            let id = ev_id(ev).unwrap_or_default();
+            if applied.contains(&id) {
                 continue;
             }
             let Some(h) = decode_hub_event(ev) else { continue };
+            if h.kind == "section" {
+                let Some(rel) = sanitize_rel_path(&h.path) else { continue };
+                let Some(heading) = h.section.clone() else { continue };
+                let disk = std::fs::read_to_string(cfg.hub_dir.join(&rel)).unwrap_or_default();
+                let path_regs = smem.cards.entry(rel.clone()).or_insert_with(|| {
+                    split_card_sections(&disk)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, (ph, text))| {
+                            (
+                                ph,
+                                SectionReg { body: text, order: i as u64, gone: false, event_id: String::new() },
+                            )
+                        })
+                        .collect()
+                });
+                let old = path_regs.get(&heading).cloned();
+                if let Some(r) = old.as_ref() {
+                    if order_of(&r.event_id) > order_of(&id) {
+                        continue; // an older event: the last writer in room order stays
+                    }
+                }
+                let secs = file_secs
+                    .entry(rel.clone())
+                    .or_insert_with(|| split_card_sections(&disk).into_iter().collect());
+                // Is the local run still the one the register knows? If not, it
+                // is an unpublished local edit and must survive this event.
+                let local = secs.get(&heading).cloned();
+                let synced = match old.as_ref() {
+                    Some(r) => match &local {
+                        Some(l) => *l == r.body,
+                        None => r.gone,
+                    },
+                    None => local.is_none(),
+                };
+                if synced {
+                    if h.gone {
+                        secs.remove(&heading);
+                    } else {
+                        secs.insert(heading.clone(), h.body.clone());
+                    }
+                } else {
+                    kept_local.insert(rel.clone());
+                }
+                path_regs.insert(
+                    heading,
+                    SectionReg { body: h.body.clone(), order: h.order, gone: h.gone, event_id: id },
+                );
+                smem.dirty = true;
+                continue;
+            }
+            if !foreign(ev) {
+                continue;
+            }
             if apply_event_to_disk(&cfg.hub_dir, &h).is_ok() && h.kind == "full" {
                 mem.cards
                     .insert(h.path.clone(), CardState { hash: h.hash.clone(), applied: true });
+                // A whole-card snapshot is the new base of that card's sections.
+                let mut m = HashMap::new();
+                for (i, (ph, text)) in split_card_sections(&h.body).into_iter().enumerate() {
+                    m.insert(
+                        ph,
+                        SectionReg { body: text, order: i as u64, gone: false, event_id: id.clone() },
+                    );
+                }
+                smem.cards.insert(h.path.clone(), m);
+                file_secs.remove(&h.path);
+                kept_local.remove(&h.path);
+                smem.dirty = true;
+                mem.dirty = true;
+            }
+        }
+        for (rel, secs) in file_secs {
+            let path_regs = smem.cards.get(&rel).cloned().unwrap_or_default();
+            let next_order = path_regs.values().map(|r| r.order).max().map(|m| m + 1).unwrap_or(0);
+            // The projection is the file to write: applied events already
+            // replaced their runs, every other run is the local text (an
+            // unpublished edit survives here). Orders come from the registers;
+            // a run only this node has assembles after them until published.
+            let headings: HashSet<String> = secs.keys().cloned().collect();
+            let mut parts: Vec<(u64, String, String)> = secs
+                .into_iter()
+                .enumerate()
+                .map(|(i, (h, t))| {
+                    (
+                        path_regs.get(&h).map(|r| r.order).unwrap_or(next_order + i as u64),
+                        h,
+                        t,
+                    )
+                })
+                .collect();
+            parts.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+            let assembled: String = parts.iter().map(|(_, _, t)| t.as_str()).collect();
+            // A run that differs from its register (or has none) is a local
+            // edit: keep CardMem stale so the ingest tick ships it.
+            let local_kept = kept_local.contains(&rel)
+                || parts.iter().any(|(_, h, t)| {
+                    path_regs.get(h).map(|r| r.gone || r.body != *t).unwrap_or(true)
+                })
+                || path_regs.iter().any(|(h, r)| !r.gone && !headings.contains(h));
+            let path = cfg.hub_dir.join(&rel);
+            let current = std::fs::read_to_string(&path).unwrap_or_default();
+            if assembled == current {
+                continue;
+            }
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let tmp = path.with_extension("mrgdhub.tmp");
+            if std::fs::write(&tmp, assembled.as_bytes()).is_ok() && std::fs::rename(&tmp, &path).is_ok()
+                && !local_kept
+            {
+                // No local edit was kept: the file is exactly the registers now,
+                // so ingest must not echo it back.
+                mem.cards.insert(
+                    rel.clone(),
+                    CardState { hash: sha256_hex(assembled.as_bytes()), applied: true },
+                );
                 mem.dirty = true;
             }
         }
@@ -5083,8 +5874,11 @@ async fn materialise(host: &dyn HubHost, cfg: &HubReplicConfig, mem: &mut CardMe
         save_card_mem(&cfg.state_dir, mem);
         mem.dirty = false;
     }
+    if smem.dirty {
+        save_section_mem(&cfg.state_dir, smem);
+        smem.dirty = false;
+    }
 }
-
 // ───────────────────────── driver ───────────────────────────────────────────
 
 // spawn:start
@@ -5131,6 +5925,7 @@ pub fn spawn_with(host: Arc<dyn HubHost>, cfg: HubReplicConfig) -> bool {
         #[cfg(feature = "cluster")]
         host.subscribe_hub();
         let mut mem = load_card_mem(&cfg.state_dir);
+        let mut smem = load_section_mem(&cfg.state_dir);
         // The room→head-role map is read ONCE at startup (frontmatter of the hub's
         // resource cards): a card added mid-run needs a restart, which keeps the
         // reply path deterministic and avoids re-reading the whole directory per tick.
@@ -5173,6 +5968,26 @@ pub fn spawn_with(host: Arc<dyn HubHost>, cfg: HubReplicConfig) -> bool {
         // in state_dir so a crash-restart does not replay notices whose tail
         // was already shipped. Loaded once per start like task_roots.
         let mut notice_watermark = NoticeWatermark::load(&cfg.state_dir);
+        // Operator-decision reaction ids already filed (see ingest_decisions),
+        // loaded once at start like the other state_dir cursors: a restart must
+        // not re-file a decision that is already in the journal.
+        let mut decisions_seen: HashSet<String> = if cfg.decisions {
+            std::fs::read_to_string(cfg.state_dir.join("hubrep-decisions.seen"))
+                .map(|s| s.lines().map(str::to_string).collect())
+                .unwrap_or_default()
+        } else {
+            HashSet::new()
+        };
+        // Signed role-reply ids already filed (see ingest_replies), loaded once
+        // at start like decisions_seen: a restart must not re-file a reply that
+        // is already in the journal.
+        let mut replies_seen: HashSet<String> = if cfg.decisions {
+            std::fs::read_to_string(cfg.state_dir.join("hubrep-replies.seen"))
+                .map(|s| s.lines().map(str::to_string).collect())
+                .unwrap_or_default()
+        } else {
+            HashSet::new()
+        };
         // One-time retrofit: dress existing senders in rooms that have no member
         // event yet (quiet historical senders never reach the publication path).
         let host: &dyn HubHost = host.as_ref();
@@ -5193,9 +6008,18 @@ pub fn spawn_with(host: Arc<dyn HubHost>, cfg: HubReplicConfig) -> bool {
                 eprintln!("[matrix-hs] DBG hub-replic tick={} node={} after_ensure_hub_room room={}", tick_n, cfg.node, room);
             }
             if !cfg.readonly {
-                materialise(host, &cfg, &mut mem).await;
+                materialise(host, &cfg, &mut mem, &mut smem).await;
             }
-            ingest_cards(host, &room, &cfg, &mut mem).await;
+            // Operator decisions: its own switch (MATRIX_HS_HUB_DECISIONS),
+            // deliberately NOT behind MATRIX_HS_HUBD_READONLY — see
+            // ingest_decisions. Runs before the journal ingest so a line filed
+            // this tick ships this tick.
+            ingest_decisions(host, &cfg, &mut decisions_seen);
+            // Signed agent role-replies use the same C2 write switch and the
+            // same journal append class — see ingest_replies. Runs before the
+            // journal ingest so a line filed this tick ships this tick.
+            ingest_replies(host, &cfg, &mut replies_seen);
+            ingest_cards(host, &room, &cfg, &mut mem, &mut smem).await;
             if cfg.per_project {
                 // Journal lines go to per-project rooms; the task-event log
                 // keeps the single-room mesh path (it has no project routing
@@ -5246,7 +6070,8 @@ pub fn spawn_with(host: Arc<dyn HubHost>, cfg: HubReplicConfig) -> bool {
 #[cfg(test)]
 pub(crate) async fn materialise_for_test(host: &dyn HubHost, cfg: &HubReplicConfig) {
     let mut mem = CardMem::default();
-    materialise(host, cfg, &mut mem).await;
+    let mut smem = load_section_mem(&cfg.state_dir);
+    materialise(host, cfg, &mut mem, &mut smem).await;
 }
 
 // journal_line_ts_tests:start

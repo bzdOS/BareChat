@@ -131,7 +131,7 @@ fn child_stderr(child: &mut Child) -> String {
 // test_server:end
 struct TestServer {
     port: u16,
-    child: Option<Child>,
+    child: Option<crate::test_child::ChildGuard>,
     dir: PathBuf,
     tokfile: PathBuf,
     _guard: MutexGuard<'static, ()>,
@@ -156,7 +156,7 @@ impl TestServer {
             .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", &tokfile)
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        let child = c.spawn().unwrap();
+        let child = crate::test_child::ChildGuard::spawn(&mut c);
         let mut server = TestServer { port, child: Some(child), dir, tokfile, _guard: guard };
         server.wait_up();
         server
@@ -171,7 +171,7 @@ impl TestServer {
                 return;
             }
             match child.try_wait() {
-                Ok(Some(_)) => panic!("process exited before serving; child stderr:\n{}", child_stderr(child)),
+                Ok(Some(_)) => panic!("process exited before serving; child stderr:\n{}", child_stderr(child.child())),
                 Ok(None) => {}
                 Err(e) => panic!("wait_up: try_wait failed: {e}"),
             }
@@ -183,9 +183,8 @@ impl TestServer {
 
 impl Drop for TestServer {
     fn drop(&mut self) {
-        if let Some(mut child) = self.child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
+        if let Some(child) = self.child.take() {
+            drop(child);
         }
         let _ = std::fs::remove_file(&self.tokfile);
         let _ = std::fs::remove_dir_all(&self.dir);

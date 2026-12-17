@@ -641,6 +641,139 @@ pub fn prune_dead_rooms(
     Ok(counts)
 }
 
+// JoinCounts:start
+//   purpose: Counters the admin join prints — rooms the user was joined into,
+//            and rooms where it was already a member, with their ids.
+//   input:  built by join_rooms_of_user
+//   output: JoinCounts
+//   sideEffects: none
+// JoinCounts:end
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct JoinCounts {
+    /// Rooms where a join event was appended for the user.
+    pub joined: usize,
+    /// Rooms of the source user where the user is already a member.
+    pub skipped: usize,
+    /// The joined room ids, in journal-file order.
+    pub joined_rooms: Vec<String>,
+    /// The skipped room ids, in journal-file order.
+    pub skipped_rooms: Vec<String>,
+}
+
+// append_join_event:start
+//   purpose: Append one m.room.member "join" client event for `user_id` to a room's
+//            journal — the record replay reads as-is (state is last-wins BY JOURNAL
+//            ORDER, so an appended line at the end wins on the next replay/restart,
+//            and room_state has no other on-disk source). Deterministic id over
+//            (room, user, ts).
+//   input:  journal path, room_id, user_id
+//   output: Ok on a durable append, Err otherwise
+//   sideEffects: one appended line in the room journal (nothing is deleted or rewritten)
+// append_join_event:end
+fn append_join_event(path: &Path, room_id: &str, user_id: &str) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let mut h = Sha256::new();
+    h.update(b"room-curation-join\0");
+    h.update(room_id.as_bytes());
+    h.update([0u8]);
+    h.update(user_id.as_bytes());
+    h.update([0u8]);
+    h.update(ts.to_le_bytes());
+    let event_id = format!("$join_{}", URL_SAFE_NO_PAD.encode(h.finalize()));
+    let ev = json!({
+        "event_id": event_id,
+        "type": "m.room.member",
+        "room_id": room_id,
+        "sender": user_id,
+        "state_key": user_id,
+        "origin_server_ts": ts,
+        "content": { "membership": "join" },
+    });
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+    writeln!(f, "{ev}")?;
+    f.flush()
+}
+
+// join_rooms_of_user:start
+//   purpose: The admin half of the writable double (verb `mrgd-admin double
+//            --join-of`): for every room journal under <data_dir>/rooms/ where the
+//            source user is currently a member (last m.room.member wins, the same
+//            rule replay uses), append a join for `user_id` unless it is already
+//            joined there. Rooms where the source user is not joined are not part
+//            of the set at all; unparseable lines and journals without a room_id
+//            are ignored. Nothing is deleted or rewritten.
+//   input:  data_dir — server data dir; user_id — full MXID of the double;
+//           join_of — full MXID whose rooms are copied
+//   output: Ok(JoinCounts) with joined/skipped counters and room ids; Err(io) on
+//           an unreadable/unwritable room journal
+//   sideEffects: appends one JSON line per joined room under <data_dir>/rooms/
+// join_rooms_of_user:end
+pub fn join_rooms_of_user(
+    data_dir: &Path,
+    user_id: &str,
+    join_of: &str,
+) -> std::io::Result<JoinCounts> {
+    let mut counts = JoinCounts::default();
+    let Ok(rd) = std::fs::read_dir(data_dir.join("rooms")) else {
+        return Ok(counts); // no rooms persisted — nothing to join
+    };
+    for entry in rd.flatten() {
+        let fname = entry.file_name();
+        let Some(fname) = fname.to_str() else { continue };
+        if !fname.ends_with(".jsonl") || fname.ends_with(".pdumeta.jsonl") {
+            continue;
+        }
+        let text = std::fs::read_to_string(entry.path())?;
+        let events: Vec<Value> = text
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .filter_map(|l| serde_json::from_str(l).ok())
+            .collect();
+        let Some(room_id) = events
+            .first()
+            .and_then(|e| e.get("room_id"))
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+        else {
+            continue;
+        };
+        // Current membership of both users, last-wins by journal order.
+        let mut source = "";
+        let mut mine = "";
+        for ev in &events {
+            if ev.get("type").and_then(|v| v.as_str()) != Some("m.room.member") {
+                continue;
+            }
+            let membership = ev
+                .get("content")
+                .and_then(|c| c.get("membership"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            match ev.get("state_key").and_then(|v| v.as_str()) {
+                Some(k) if k == join_of => source = membership,
+                Some(k) if k == user_id => mine = membership,
+                _ => {}
+            }
+        }
+        if source != "join" {
+            continue; // the owner is not a member here
+        }
+        if mine == "join" {
+            counts.skipped += 1;
+            counts.skipped_rooms.push(room_id);
+            continue;
+        }
+        append_join_event(&entry.path(), &room_id, user_id)?;
+        counts.joined += 1;
+        counts.joined_rooms.push(room_id);
+    }
+    Ok(counts)
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Pure helpers — room identity
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -835,7 +968,11 @@ pub fn queue_state_events(role: &str) -> Vec<StateEvent> {
         mk(
             "m.room.topic",
             "",
-            json!({ "topic": format!("hubd queue '{role}' — bridged from queues/{role}.*{QUEUE_SUFFIX}") }),
+            json!({
+                "topic": redact_secrets(&format!(
+                    "hubd queue '{role}' — bridged from queues/{role}.*{QUEUE_SUFFIX}"
+                ))
+            }),
         ),
     ]
 }

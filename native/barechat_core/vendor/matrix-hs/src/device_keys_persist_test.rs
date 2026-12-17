@@ -14,7 +14,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 // free_port:start
@@ -103,7 +103,7 @@ fn reg_token_file(dir: &std::path::Path) -> std::path::PathBuf {
 //   output: Child
 //   sideEffects: creates the data dir; spawns a process
 // spawn_node:end
-fn spawn_node(port: u16, dir: &std::path::Path) -> Child {
+fn spawn_node(port: u16, dir: &std::path::Path) -> crate::test_child::ChildGuard {
     std::fs::create_dir_all(dir).unwrap();
     let mut c = Command::new(crate::matrix_hs_bin());
     c.env_remove("MATRIX_HS_KEYS_PSK")
@@ -119,7 +119,7 @@ fn spawn_node(port: u16, dir: &std::path::Path) -> Child {
         .env("MATRIX_HS_REGISTRATION_TOKEN_FILE", reg_token_file(dir))
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    c.spawn().unwrap()
+    crate::test_child::ChildGuard::spawn(&mut c)
 }
 
 // wait_up:start
@@ -128,7 +128,7 @@ fn spawn_node(port: u16, dir: &std::path::Path) -> Child {
 //   output: none (panics on exit or after 30 s)
 //   sideEffects: none beyond the polls
 // wait_up:end
-fn wait_up(child: &mut Child, port: u16) {
+fn wait_up(child: &mut crate::test_child::ChildGuard, port: u16) {
     let t0 = Instant::now();
     loop {
         if get(port, "/_matrix/client/versions", None).is_some_and(|l| l.contains(" 200")) {
@@ -147,18 +147,10 @@ fn wait_up(child: &mut Child, port: u16) {
 //   output: none
 //   sideEffects: terminates and reaps the child
 // stop_node:end
-fn stop_node(child: &mut Child) {
+fn stop_node(child: &mut crate::test_child::ChildGuard) {
     let pid = child.id();
     unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
-    let t0 = Instant::now();
-    while child.try_wait().unwrap().is_none() {
-        if t0.elapsed() > Duration::from_secs(30) {
-            unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
-            let _ = child.wait();
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    let _ = child.wait_timeout(Duration::from_secs(30));
 }
 
 // register_user:start

@@ -160,7 +160,11 @@ fn merge_catchup_reply(
                 }
             }
             if !state_events.is_empty() {
-                merge_state_catchup(state, room_id, StateCatchupMsg::from_events(state_events));
+                let (sa, ss, sd) =
+                    merge_state_catchup(state, room_id, StateCatchupMsg::from_events(state_events));
+                stats.state_applied += sa;
+                stats.state_skipped += ss;
+                stats.state_denied += sd;
                 crate::sweep_alloc::add(
                     crate::sweep_alloc::Site::ConvergedRoomId,
                     room_id.len() as u64,
@@ -240,7 +244,11 @@ fn merge_catchup_reply(
                 }
             }
         }
-        merge_state_catchup(state, room_id, StateCatchupMsg::from_events(events));
+        let (sa, ss, sd) =
+            merge_state_catchup(state, room_id, StateCatchupMsg::from_events(events));
+        stats.state_applied += sa;
+        stats.state_skipped += ss;
+        stats.state_denied += sd;
         crate::sweep_alloc::add(
             crate::sweep_alloc::Site::ConvergedRoomId,
             room_id.len() as u64,
@@ -290,6 +298,7 @@ pub async fn catchup_pass(
     max_response_bytes: usize,
 ) -> std::collections::HashSet<String> {
     let mut converged: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut answered: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let label = format!("{label} [{}]", scope.label());
 
     // sweep-alloc: one measurement window == exactly one catchup_pass (one sweep cycle).
@@ -376,6 +385,7 @@ pub async fn catchup_pass(
                     eprintln!("[matrix-hs] {label}: unexpected or unowned reply key {reply_key}");
                     continue;
                 };
+                *answered.entry(room_id.clone()).or_insert(0) += 1;
                 let bytes = sample.payload().to_bytes();
                 eprintln!(
                     "[matrix-hs] {label}: reply on {reply_key}: {} bytes",
@@ -553,6 +563,7 @@ pub async fn catchup_pass(
                     );
                     continue;
                 };
+                *answered.entry(room_id.clone()).or_insert(0) += 1;
                 let bytes = sample.payload().to_bytes();
                 eprintln!(
                     "[matrix-hs] {label}: reply on {reply_key}: {} bytes",
@@ -598,6 +609,36 @@ pub async fn catchup_pass(
 
     if let Some(line) = crate::sweep_alloc::format_summary_if_worth_it(&label) {
         eprintln!("{line}");
+    }
+    // Per-room replication progress: what was asked, what answered and what merged.
+    // Printed every pass so a pair that stays linked for hours without a room moving
+    // is visible in the node log alone, without turning on the full DBG stream.
+    if !set.is_empty() {
+        let mut asked_total = 0usize;
+        let mut parts: Vec<String> = Vec::new();
+        for (room_id, hash) in &set {
+            let one = vec![(room_id.clone(), hash.clone())];
+            let named = crate::requery_backoff::PassScope::Targeted(vec![room_id.clone()]);
+            let asked: usize = ["history", "state", "catchup"]
+                .iter()
+                .map(|leaf| crate::requery_backoff::query_keys(prefix, leaf, &named, &one).len())
+                .sum();
+            asked_total += asked;
+            let ans = answered.get(room_id).copied().unwrap_or(0);
+            let merged = usize::from(converged.contains(room_id));
+            if ans > 0 || merged > 0 {
+                parts.push(format!(
+                    "{room_id}:asked={asked}/answered={ans}/merged={merged}"
+                ));
+            }
+        }
+        eprintln!(
+            "[matrix-hs] replic progress [{label}]: rooms={} asked={asked_total} answered={} merged={} {}",
+            set.len(),
+            answered.values().sum::<usize>(),
+            converged.len(),
+            parts.join(" ")
+        );
     }
     converged
 }
@@ -1039,7 +1080,7 @@ pub fn merge_state_catchup(
     state: &std::sync::Arc<AppState>,
     room_id: &str,
     msg: crate::routes::room_state::StateCatchupMsg,
-) {
+) -> (usize, usize, usize) {
     let events = msg.into_events();
     // selective_store_gate:start
     //   purpose: Store replicated state only for rooms in this node's selective
@@ -1081,31 +1122,37 @@ pub fn merge_state_catchup(
         }
         if !promoted {
             eprintln!("[matrix-hs] selective drop: state for out-of-set room {room_id}");
-            return;
+            return (0, 0, 0);
         }
-        merge_state_catchup(
+        return merge_state_catchup(
             state,
             room_id,
             crate::routes::room_state::StateCatchupMsg::from_events(events.clone()),
         );
-        return;
     }
     let mut applied = 0usize;
     let mut skipped = 0usize;
+    let mut denied = 0usize;
 
     for ev in events {
         eprintln!(
-            "[matrix-hs] state catch-up candidate {}/{} ts={} id={}",
+            "[matrix-hs] state catch-up candidate room={room_id} {}/{} ts={} id={}",
             ev.event_type, ev.state_key, ev.origin_server_ts, ev.event_id
         );
         match state.apply_remote_state_event(ev) {
             Ok(true) => applied += 1,
             Ok(false) => skipped += 1,
-            Err(e) => eprintln!("[matrix-hs] state catch-up error for {room_id}: {e}"),
+            Err(e) => {
+                denied += 1;
+                eprintln!("[matrix-hs] state catch-up error for {room_id}: {e}");
+            }
         }
     }
 
-    eprintln!("[matrix-hs] state catch-up for {room_id}: applied {applied}, skipped {skipped}");
+    eprintln!(
+        "[matrix-hs] state catch-up for {room_id}: applied {applied}, skipped {skipped}, denied {denied}"
+    );
+    (applied, skipped, denied)
 }
 
 // resolve_targeted_room:start
@@ -2530,7 +2577,7 @@ mod front_tests {
 
     #[tokio::test(start_paused = true)]
     async fn rejecting_peer_backs_off_by_eight() {
-        let (tx, _n, t) = rig(CatchupStats { applied: 0, rejected: 1 });
+        let (tx, _n, t) = rig(CatchupStats { applied: 0, rejected: 1, ..Default::default() });
         // The peer flaps every 10 s for ~25 minutes; every pass rejects everything.
         for _ in 0..150 {
             put(&tx, "a");

@@ -83,6 +83,7 @@ mod tests {
             owner_name: None,
             notice_gap_ms: 60_000,
             operators: Vec::new(),
+            decisions: false,
             keep: Default::default(),
         };
         (state, cfg)

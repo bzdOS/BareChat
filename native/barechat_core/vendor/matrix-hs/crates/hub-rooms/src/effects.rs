@@ -8,8 +8,8 @@
 //          server and a chat-client core therefore share one implementation of
 //          the policy and only differ in the sink.
 // DEPENDENCIES: std
-// PUBLIC_API: RoomSink, ensure_project_room, ensure_owner_room,
-//             ensure_fleet_space
+// PUBLIC_API: RoomSink, ensure_project_room, ensure_project_avatar,
+//             ensure_owner_room, ensure_fleet_space
 // END_AI_HEADER
 
 use std::collections::HashSet;
@@ -95,9 +95,8 @@ pub fn ensure_project_room<S: RoomSink>(
         sink.upsert_name(&room_id, &face.name);
         sink.upsert_topic(&room_id, &face.topic);
     }
-    if let Some(avatar) = project_avatar(&face.name) {
-        sink.ensure_avatar(&room_id, avatar.kind, &avatar.name);
-    }
+    let avatar = project_avatar(&face.name);
+    sink.ensure_avatar(&room_id, avatar.kind, &avatar.name);
     // 399: operators hold a project room from the first seed write — no manual
     // /join, the window shows the room immediately.
     sink.invite_operators(&room_id, OPERATOR_MEMBERSHIP);
@@ -112,6 +111,24 @@ pub fn ensure_project_room<S: RoomSink>(
     sink.set_canonical_alias(&room_id, &project_alias_in(slug, domain));
     sink.set_lowpriority(&room_id);
     room_id
+}
+
+// ensure_project_avatar:start
+//   purpose: Top up the avatar of an EXISTING project room that the live pass
+//            does not visit (its card aged out or its slug left the registry):
+//            liveness gates creating a room and inviting operators, not the
+//            face of a room already in the store. No name/topic rewrite and no
+//            invite here; the sink's content compare keeps the write
+//            idempotent.
+//   input:  sink, project slug, existing room id
+//   output: none
+//   sideEffects: delegated (may write one avatar event + one media entry)
+// ensure_project_avatar:end
+pub fn ensure_project_avatar<S: RoomSink>(sink: &S, slug: &str, room_id: &str) {
+    let card = sink.project_card(slug);
+    let face = project_face(slug, card.as_deref());
+    let avatar = project_avatar(&face.name);
+    sink.ensure_avatar(room_id, avatar.kind, &avatar.name);
 }
 
 // ensure_owner_room:start
@@ -203,6 +220,9 @@ mod tests {
     struct RecordingSink {
         card: Option<String>,
         has_create: bool,
+        /// The room's current avatar content ("<kind> <name>"), the way a real
+        /// store holds one slot per state key.
+        avatar: RefCell<Option<String>>,
         calls: RefCell<Vec<String>>,
     }
 
@@ -211,6 +231,7 @@ mod tests {
             Self {
                 card: card.map(str::to_string),
                 has_create: false,
+                avatar: RefCell::new(None),
                 calls: RefCell::new(Vec::new()),
             }
         }
@@ -252,6 +273,11 @@ mod tests {
         }
         fn ensure_avatar(&self, room_id: &str, kind: &str, name: &str) {
             self.record(format!("ensure_avatar {room_id} {kind} {name}"));
+            let content = format!("{kind} {name}");
+            let mut cur = self.avatar.borrow_mut();
+            if cur.as_deref() != Some(content.as_str()) {
+                *cur = Some(content);
+            }
         }
         fn bridge_member_face(&self, room_id: &str) {
             self.record(format!("bridge_member_face {room_id}"));
@@ -313,5 +339,29 @@ mod tests {
         assert!(!calls.iter().any(|c| c.starts_with("upsert_name")));
         assert!(!calls.iter().any(|c| c.starts_with("upsert_topic")));
         assert!(calls.contains(&"ensure_avatar !hub-alpha:hubd project alpha".to_string()));
+    }
+
+    // test:room_without_avatar_gets_one_on_the_dress_pass:start
+    //   purpose: A project room that already exists but carries no avatar event
+    //            gets one from the avatar dress pass; a named card dresses the
+    //            avatar with the card's name, not the slug.
+    //   input:  sink with no avatar: card None, then card "# Ghost Project\n"
+    //   output: avatar "project ghost", then "project Ghost Project"
+    //   sideEffects: none
+    // test:room_without_avatar_gets_one_on_the_dress_pass:end
+    #[test]
+    fn room_without_avatar_gets_one_on_the_dress_pass() {
+        let room = "!hub-ghost:hubd";
+        let sink = RecordingSink::new(None);
+        assert!(sink.avatar.borrow().is_none());
+        ensure_project_avatar(&sink, "ghost", room);
+        assert_eq!(sink.avatar.borrow().as_deref(), Some("project ghost"));
+
+        let named = RecordingSink::new(Some("# Ghost Project\n"));
+        ensure_project_avatar(&named, "ghost", room);
+        assert_eq!(
+            named.avatar.borrow().as_deref(),
+            Some("project Ghost Project")
+        );
     }
 }

@@ -83,7 +83,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::state::{AppState, StateEvent, UserRecord};
+use crate::state::{state_event_beats, AppState, StateEvent, UserRecord};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use crate::substrate::matrix_events::Pdu;
 use serde_json::{json, Value};
@@ -1672,6 +1672,51 @@ impl AppState {
         append_line(&path, &rec);
     }
     // AppState::persist_device_otks_deleted:end
+
+    // AppState::persist_device_revoked:start
+    //   purpose: Append a "device_revoked" record to revoked_devices.jsonl so a
+    //            token revoked by POST /logout or DELETE /devices stays revoked
+    //            across a restart: replay re-inserts the pair into
+    //            state.revoked_devices and authenticate keeps answering
+    //            M_UNKNOWN_TOKEN "device has been deleted". Same journal sink as
+    //            persist_device_keys_deleted / persist_device_otks_deleted.
+    //            No-op when persistence is disabled.
+    //   input:  user_id, device_id
+    //   output: none
+    //   sideEffects: appends one JSON line to revoked_devices.jsonl
+    pub fn persist_device_revoked(&self, user_id: &str, device_id: &str) {
+        let Some(dir) = &self.persist.data_dir else {
+            return;
+        };
+        let path = dir.join("revoked_devices.jsonl");
+        let rec = json!({
+            "op": "device_revoked", "user_id": user_id, "device_id": device_id,
+        });
+        append_line(&path, &rec);
+    }
+    // AppState::persist_device_revoked:end
+
+    // AppState::persist_device_unrevoked:start
+    //   purpose: Append a "device_unrevoked" record to revoked_devices.jsonl when a
+    //            login re-registers a device_id whose token was revoked (add_device
+    //            clears the in-memory marker). Without this line replay would keep
+    //            the device revoked after a restart while the live state had
+    //            cleared it, and a just-logged-in session would come back dead.
+    //            No-op when persistence is disabled.
+    //   input:  user_id, device_id
+    //   output: none
+    //   sideEffects: appends one JSON line to revoked_devices.jsonl
+    pub fn persist_device_unrevoked(&self, user_id: &str, device_id: &str) {
+        let Some(dir) = &self.persist.data_dir else {
+            return;
+        };
+        let path = dir.join("revoked_devices.jsonl");
+        let rec = json!({
+            "op": "device_unrevoked", "user_id": user_id, "device_id": device_id,
+        });
+        append_line(&path, &rec);
+    }
+    // AppState::persist_device_unrevoked:end
 }
 
 // ── Startup replay ─────────────────────────────────────────────────────────────
@@ -1683,7 +1728,7 @@ impl AppState {
 //
 //            Algorithm:
 //              1. Scan rooms/<file>.jsonl for each file, SKIPPING <file>.pdumeta.jsonl
-//                 sidecars (internal-task — they are loaded per-room by load_pdu_meta() from inside
+//                 sidecars (internal-task — they are streamed per-room by PduMetaStream from inside
 //                 replay_room_journal, not iterated as their own room journal here; their
 //                 lines have no "room_id"/"event_id" in the client-event shape).  Each
 //                 remaining line is a client-event JSON.
@@ -1713,7 +1758,7 @@ pub fn replay_from_dir(state: &std::sync::Arc<AppState>, data_dir: &Path) -> Res
 //   purpose: Collect the room journal files under data_dir/rooms: every file
 //            with a .jsonl extension except the <sanitized>.pdumeta.jsonl
 //            sidecars (internal-task — they are loaded per-room by
-//            load_pdu_meta() from inside replay_room_journal, not iterated
+//            PduMetaStream from inside replay_room_journal, not iterated
 //            as their own room journal here; their lines have no
 //            "room_id"/"event_id" in the client-event shape).
 //   input:  data_dir — data directory
@@ -1741,7 +1786,7 @@ fn room_journal_paths(data_dir: &Path) -> Result<Vec<PathBuf>, String> {
             continue;
         }
         // internal-task: <sanitized>.pdumeta.jsonl also ends in ".jsonl" (extension() only sees
-        // the LAST component) — it is a sidecar loaded by load_pdu_meta() from inside
+        // the LAST component) — it is a sidecar streamed by PduMetaStream from inside
         // replay_room_journal for its matching <sanitized>.jsonl file, never a room
         // journal in its own right.  Skip it here or its meta lines (no "room_id"/
         // "event_id" in the client-event shape) would be mis-parsed as malformed events.
@@ -1790,8 +1835,15 @@ fn backfill_missing_room_secrets(state: &std::sync::Arc<AppState>, data_dir: &Pa
         // Derive room_id from the journal filename (reverse of sanitize_filename).
         // The journal file is named <sanitized_room_id>.jsonl.
         // We need to find the actual room_id from the journal's first event.
-        let Ok(text) = std::fs::read_to_string(entry.path()) else { continue };
-        let Some(first_line) = text.lines().next() else { continue };
+        // Only the first line is needed (its room_id): read that one line, not
+        // the whole journal into a String. The old read_to_string held an entire
+        // room journal (~20 MiB for one 16k-event room) just to inspect one line.
+        let Ok(file) = File::open(entry.path()) else { continue };
+        let mut first_line = String::new();
+        if BufReader::new(file).read_line(&mut first_line).is_err() {
+            continue;
+        }
+        let Some(first_line) = first_line.lines().next() else { continue };
         let Ok(ev) = serde_json::from_str::<Value>(first_line) else { continue };
         let Some(room_id) = ev.get("room_id").and_then(|v| v.as_str()) else { continue };
         // Only backfill for hub/bridge rooms (rooms starting with !hubd- or !hub-)
@@ -1879,6 +1931,9 @@ pub fn replay_rooms_from_dir_sync(
         replay_room_journal(state, &path);
     }
     backfill_missing_room_secrets(state, data_dir);
+    // Replay is the process's largest transient peak: hand its address space
+    // back now instead of leaving it in the allocator's retained pool.
+    crate::alloc_bound::release_retained_extents();
     Ok(())
 }
 
@@ -1914,6 +1969,8 @@ pub async fn replay_rooms_from_dir(
         }
     }
     backfill_missing_room_secrets(state, data_dir);
+    // Same peak as the sync path, released as soon as the replay task ends.
+    crate::alloc_bound::release_retained_extents();
     Ok(())
 }
 
@@ -1985,6 +2042,15 @@ pub fn replay_non_rooms_from_dir(
     let otk_path = data_dir.join("e2ee_device_otks.jsonl");
     if otk_path.exists() {
         replay_device_otks(state, &otk_path);
+    }
+
+    // ── 8. Revoked device tokens ────────────────────────────────────────────
+    // A logout that did not survive a restart made every client log in again
+    // after each release. Replay while the listener is still closed, so the
+    // very first authenticate already rejects the old token.
+    let revoked_path = data_dir.join("revoked_devices.jsonl");
+    if revoked_path.exists() {
+        replay_revoked_devices(state, &revoked_path);
     }
 
     Ok(())
@@ -2465,6 +2531,63 @@ fn replay_device_otks(state: &std::sync::Arc<AppState>, path: &Path) {
     }
 }
 
+// replay_revoked_devices:start
+//   purpose: Replay revoked_devices.jsonl to rebuild state.revoked_devices so a
+//            logout survives a restart: "device_revoked" inserts a pair and
+//            "device_unrevoked" (a later same-device login, add_device) removes
+//            it. Lines are applied in file order, so the last line per pair wins,
+//            exactly like the live set. Without this a restart resurrected every
+//            token revoked by logout. Malformed lines are skipped with a stderr
+//            warning.
+//   input:  state; path — revoked_devices.jsonl path
+//   output: none
+//   sideEffects: populates state.revoked_devices
+// replay_revoked_devices:end
+fn replay_revoked_devices(state: &std::sync::Arc<AppState>, path: &Path) {
+    let text = match fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("matrix-hs replay: read {}: {e}", path.display());
+            return;
+        }
+    };
+    for (line_no, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let rec: Value = match serde_json::from_str(line) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!(
+                    "matrix-hs replay: revoked_devices parse line {}: {e}",
+                    line_no + 1
+                );
+                continue;
+            }
+        };
+        let (Some(user_id), Some(device_id), Some(op)) = (
+            rec.get("user_id").and_then(|v| v.as_str()),
+            rec.get("device_id").and_then(|v| v.as_str()),
+            rec.get("op").and_then(|v| v.as_str()),
+        ) else {
+            continue;
+        };
+        let slot = (user_id.to_string(), device_id.to_string());
+        if let Ok(mut revoked) = state.revoked_devices.lock() {
+            match op {
+                "device_revoked" => {
+                    revoked.insert(slot);
+                }
+                "device_unrevoked" => {
+                    revoked.remove(&slot);
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 // bump_etag_replay:start
 //   purpose: Replay-time equivalent of AppState::bump_room_key_etag — increments
 //            the etag for (user_id, version) if that version still exists.
@@ -2556,7 +2679,7 @@ fn replay_media(state: &std::sync::Arc<AppState>, media_dir: &Path) {
 //            re-derived by re-serializing the client-event JSON, which would silently
 //            reorder keys (serde_json::Value's Map has no preserve_order here) and break
 //            the signature's byte-exact match.
-//   input:  constructed field-by-field by load_pdu_meta while parsing one JSON line
+//   input:  constructed field-by-field by PduMetaStream::next_record while parsing one JSON line
 //   output: PduMeta value
 //   sideEffects: none
 struct PduMeta {
@@ -2568,125 +2691,184 @@ struct PduMeta {
 }
 // PduMeta:end
 
-// load_pdu_meta:start
-//   purpose: Load a room's <sanitized>.pdumeta.jsonl (the sidecar of the room's
-//            client-event .jsonl journal, internal-task) into a HashMap keyed by event_id, for use
-//            during replay to reconstruct signed Pdus.  Returns an EMPTY map (not an
-//            error) when the meta file does not exist — back-compat with journals written
-//            before internal-task, which have no meta sidecar at all; callers fall back to the
-//            unsigned synthetic Pdu for any event_id missing from the returned map.
-//            base64: sig is stored URL_SAFE_NO_PAD-encoded (same engine as
-//            matrix_events::Pdu::compute_id / node_auth); a bad-base64 line is treated as
-//            "no sig" for that one event_id (logged, not fatal) rather than aborting replay.
-//   input:  journal_path — the room's <sanitized>.jsonl path (NOT the meta path itself;
-//           this function derives the sibling "<sanitized>.pdumeta.jsonl" path from it)
-//   output: HashMap<String, PduMeta> — event_id → meta; empty if the sidecar is absent,
-//           unreadable, or journal_path has no parent/stem (defensive, should not happen)
-//   sideEffects: none (read-only; errors logged to stderr)
-fn load_pdu_meta(journal_path: &Path) -> HashMap<String, PduMeta> {
-    let mut out = HashMap::new();
-
-    let stem = match journal_path.file_stem().and_then(|s| s.to_str()) {
-        Some(s) => s,
-        None => return out,
-    };
-    let dir = match journal_path.parent() {
-        Some(d) => d,
-        None => return out,
-    };
-    let meta_path = dir.join(format!("{stem}.pdumeta.jsonl"));
-    if !meta_path.exists() {
-        return out; // back-compat: pre-internal-task journal — caller falls back to unsigned synthesis.
-    }
-
-    let file = match File::open(&meta_path) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!(
-                "matrix-hs replay: open pdumeta {}: {e}",
-                meta_path.display()
-            );
-            return out;
-        }
-    };
-    let reader = BufReader::new(file);
-    for (line_no, line_result) in reader.lines().enumerate() {
-        let line = match line_result {
-            Ok(l) => l,
-            Err(e) => {
-                eprintln!(
-                    "matrix-hs replay: read pdumeta line {} of {}: {e}",
-                    line_no + 1,
-                    meta_path.display()
-                );
-                continue;
-            }
-        };
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let rec: Value = match serde_json::from_str(line) {
-            Ok(v) => v,
-            Err(e) => {
-                eprintln!(
-                    "matrix-hs replay: parse pdumeta line {} of {}: {e}",
-                    line_no + 1,
-                    meta_path.display()
-                );
-                continue;
-            }
-        };
-        let event_id = match rec.get("event_id").and_then(|v| v.as_str()) {
-            Some(id) => id.to_string(),
-            None => continue,
-        };
-        let sig_b64 = rec.get("sig").and_then(|v| v.as_str()).unwrap_or("");
-        let sig = match URL_SAFE_NO_PAD.decode(sig_b64) {
-            Ok(b) => b,
-            Err(e) => {
-                eprintln!(
-                    "matrix-hs replay: pdumeta line {} of {} ({event_id}): bad base64 sig: {e} — treating as unsigned",
-                    line_no + 1, meta_path.display()
-                );
-                Vec::new()
-            }
-        };
-        let signer_node = rec
-            .get("signer_node")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let prev_events: Vec<String> = rec
-            .get("prev_events")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|e| e.as_str().map(|s| s.to_string()))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let depth = rec.get("depth").and_then(|v| v.as_u64()).unwrap_or(0);
-        // internal-task RETURN: raw content bytes, exactly as signed. Absent on journals written by
-        // the pre-fix internal-task code (no "content" key) or bad base64 — falls back to an empty
-        // Vec, which simply fails verify_sig same as any other content mismatch (not a panic).
-        let content_b64 = rec.get("content").and_then(|v| v.as_str()).unwrap_or("");
-        let content = URL_SAFE_NO_PAD.decode(content_b64).unwrap_or_default();
-
-        out.insert(
-            event_id,
-            PduMeta {
-                sig,
-                signer_node,
-                prev_events,
-                depth,
-                content,
-            },
-        );
-    }
-    out
+// pdu_meta_stream:start
+//   purpose: Forward-only, bounded reader over a room's <sanitized>.pdumeta.jsonl
+//            sidecar (internal-task). Replay consumes the room journal in file order and the
+//            sidecar is written in that same order: a pdumeta line is appended next to
+//            its journal line (send.rs: meta then journal; sync/catchup: journal then
+//            meta) and compaction only filters lines, keeping the order. The sidecar
+//            is therefore a SUBSEQUENCE of the journal, so replay can merge it by
+//            advancing one record at a time instead of loading the whole sidecar into
+//            a HashMap first (which held every sig/prev_events/content of the room in
+//            RAM at the start of replay).
+//            A small byte-bounded read-ahead window covers the one case the order is
+//            not strict: two writers interleaving journal and meta appends. A record
+//            that had to be skipped is kept there, so an event whose meta landed a
+//            few lines late still gets reconstructed as a verifiable Pdu; beyond the
+//            window it falls back to the unsigned synthetic Pdu exactly as an event
+//            with no sidecar entry always did.
+//   input:  journal_path — the room's <sanitized>.jsonl path (the meta path is derived
+//           as its sibling "<sanitized>.pdumeta.jsonl")
+//   output: take(event_id) -> Option<PduMeta>; None when the sidecar is absent or the
+//           event has no record (caller uses the unsigned fallback)
+//   sideEffects: reads the file; malformed lines are logged to stderr and skipped
+struct PduMetaStream {
+    lines: std::io::Lines<BufReader<File>>,
+    path: PathBuf,
+    line_no: usize,
+    // Records read ahead of the journal that did not match yet, oldest first, and
+    // their total content bytes. Bounded by PDU_META_PENDING_MAX_BYTES.
+    pending: std::collections::VecDeque<(String, PduMeta)>,
+    pending_bytes: usize,
+    eof: bool,
 }
-// load_pdu_meta:end
+
+// pdu_meta_pending_max_bytes:start
+//   purpose: Byte cap of PduMetaStream's read-ahead window. Normal replay never
+//            fills it (the sidecar is a subsequence); it exists only so the window
+//            stays bounded when journal and meta appends interleave.
+//   input:  none
+//   output: usize constant
+//   sideEffects: none
+const PDU_META_PENDING_MAX_BYTES: usize = 1 << 20;
+// pdu_meta_pending_max_bytes:end
+
+impl PduMetaStream {
+    fn open(journal_path: &Path) -> Option<Self> {
+        let stem = journal_path.file_stem().and_then(|s| s.to_str())?;
+        let dir = journal_path.parent()?;
+        let meta_path = dir.join(format!("{stem}.pdumeta.jsonl"));
+        // Back-compat: a pre-internal-task journal has no sidecar at all.
+        let file = File::open(&meta_path).ok()?;
+        Some(Self {
+            lines: BufReader::new(file).lines(),
+            path: meta_path,
+            line_no: 0,
+            pending: std::collections::VecDeque::new(),
+            pending_bytes: 0,
+            eof: false,
+        })
+    }
+
+    fn next_record(&mut self) -> Option<(String, PduMeta)> {
+        if self.eof {
+            return None;
+        }
+        loop {
+            let line_result = match self.lines.next() {
+                Some(l) => l,
+                None => {
+                    self.eof = true;
+                    return None;
+                }
+            };
+            self.line_no += 1;
+            let line = match line_result {
+                Ok(l) => l,
+                Err(e) => {
+                    eprintln!(
+                        "matrix-hs replay: read pdumeta line {} of {}: {e}",
+                        self.line_no,
+                        self.path.display()
+                    );
+                    continue;
+                }
+            };
+            let line = line.trim().to_string();
+            if line.is_empty() {
+                continue;
+            }
+            let rec: Value = match serde_json::from_str(&line) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!(
+                        "matrix-hs replay: parse pdumeta line {} of {}: {e}",
+                        self.line_no,
+                        self.path.display()
+                    );
+                    continue;
+                }
+            };
+            let event_id = match rec.get("event_id").and_then(|v| v.as_str()) {
+                Some(id) => id.to_string(),
+                None => continue,
+            };
+            let sig_b64 = rec.get("sig").and_then(|v| v.as_str()).unwrap_or("");
+            let sig = match URL_SAFE_NO_PAD.decode(sig_b64) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!(
+                        "matrix-hs replay: pdumeta line {} of {} ({event_id}): bad base64 sig: {e} — treating as unsigned",
+                        self.line_no, self.path.display()
+                    );
+                    Vec::new()
+                }
+            };
+            let signer_node = rec
+                .get("signer_node")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let prev_events: Vec<String> = rec
+                .get("prev_events")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|e| e.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let depth = rec.get("depth").and_then(|v| v.as_u64()).unwrap_or(0);
+            // internal-task RETURN: raw content bytes, exactly as signed. Absent on journals written by
+            // the pre-fix internal-task code (no "content" key) or bad base64 — falls back to an empty
+            // Vec, which simply fails verify_sig same as any other content mismatch (not a panic).
+            let content_b64 = rec.get("content").and_then(|v| v.as_str()).unwrap_or("");
+            let content = URL_SAFE_NO_PAD.decode(content_b64).unwrap_or_default();
+            return Some((
+                event_id,
+                PduMeta {
+                    sig,
+                    signer_node,
+                    prev_events,
+                    depth,
+                    content,
+                },
+            ));
+        }
+    }
+
+    // pdu_meta_stream_take:start
+    //   purpose: Return the meta of `event_id`, advancing the sidecar reader past
+    //            every record before it and parking those in the bounded window.
+    //   input:  event_id
+    //   output: Option<PduMeta>
+    //   sideEffects: consumes sidecar lines; window evicts oldest past its byte cap
+    // pdu_meta_stream_take:end
+    fn take(&mut self, event_id: &str) -> Option<PduMeta> {
+        if let Some(pos) = self.pending.iter().position(|(id, _)| id == event_id) {
+            let (_, meta) = self.pending.remove(pos)?;
+            self.pending_bytes = self.pending_bytes.saturating_sub(meta.content.len());
+            return Some(meta);
+        }
+        while let Some((id, meta)) = self.next_record() {
+            if id == event_id {
+                return Some(meta);
+            }
+            self.pending_bytes = self.pending_bytes.saturating_add(meta.content.len());
+            self.pending.push_back((id, meta));
+            while self.pending_bytes > PDU_META_PENDING_MAX_BYTES {
+                match self.pending.pop_front() {
+                    Some((_, old)) => {
+                        self.pending_bytes = self.pending_bytes.saturating_sub(old.content.len())
+                    }
+                    None => break,
+                }
+            }
+        }
+        None
+    }
+}
+// pdu_meta_stream:end
 
 // read_room_journal_messages_before:start
 //   purpose: Read a room's on-disk journal and return the client-event JSON values
@@ -2819,7 +3001,7 @@ pub(crate) fn read_room_journal_delta(
         Err(_) => return RoomLogDelta::default(),
     };
     let reader = BufReader::new(file);
-    let mut pdu_meta = load_pdu_meta(&journal_path);
+    let mut pdu_meta = PduMetaStream::open(&journal_path);
     let collected_depth = read_room_gc(dir, room_id);
     let mut pdus = Vec::new();
     for line_result in reader.lines() {
@@ -2861,7 +3043,7 @@ pub(crate) fn read_room_journal_delta(
             .get("origin_server_ts")
             .and_then(|v| v.as_u64())
             .unwrap_or(0);
-        let pdu = match pdu_meta.remove(&event_id) {
+        let pdu = match pdu_meta.as_mut().and_then(|m| m.take(&event_id)) {
             Some(meta) => {
                 if meta.sig.is_empty() || meta.signer_node.is_empty() {
                     continue;
@@ -2924,6 +3106,65 @@ impl BoundedRoomBuffer {
 }
 // bounded_room_buffer:end
 
+// bounded_id_set:start
+//   purpose: FIFO-bounded set of event ids for replay's room_timeline dedup. The
+//            old replay built an unbounded HashSet from EVERY room's timeline for
+//            every room journal; this one is capped by the same timeline cap it
+//            mirrors (cap 0 keeps the timeline's own unlimited semantics). Seeded
+//            from one room's timeline, it evicts oldest-first exactly like
+//            append_room_timeline's drain, so it stays a shadow of the timeline.
+//   input:  cap; seeded_from_timeline reads the room's current timeline entry
+//   output: insert(id) -> true when id is new (caller appends it to the timeline)
+//   sideEffects: none
+struct BoundedIdSet {
+    cap: usize,
+    set: HashSet<String>,
+    order: std::collections::VecDeque<String>,
+}
+
+impl BoundedIdSet {
+    fn new(cap: usize) -> Self {
+        Self {
+            cap,
+            set: HashSet::new(),
+            order: std::collections::VecDeque::new(),
+        }
+    }
+
+    fn seeded_from_timeline(
+        timeline: &std::sync::Mutex<HashMap<String, Vec<(u64, Value)>>>,
+        room_id: &str,
+        cap: usize,
+    ) -> Self {
+        let mut out = Self::new(cap);
+        if let Ok(rt) = timeline.lock() {
+            if let Some(v) = rt.get(room_id) {
+                for (_, ev) in v.iter() {
+                    if let Some(id) = ev.get("event_id").and_then(|id| id.as_str()) {
+                        out.insert(id);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn insert(&mut self, id: &str) -> bool {
+        if self.set.contains(id) {
+            return false;
+        }
+        if self.cap > 0 && self.set.len() >= self.cap {
+            if let Some(old) = self.order.pop_front() {
+                self.set.remove(&old);
+            }
+        }
+        self.set.insert(id.to_string());
+        self.order.push_back(id.to_string());
+        true
+    }
+}
+// bounded_id_set:end
+
 // replay_room_journal:start
 //   purpose: Read one room journal file and merge its events into AppState.
 //            Events are client-event JSON objects as written by persist_room_event.
@@ -2949,28 +3190,19 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
     // internal-task: load this room's signed-PDU metadata sidecar (event_id → sig/signer_node/
     // prev_events/depth), if present, so message Pdus below can be reconstructed as
     // VERIFIABLE instead of the unsigned synthetic fallback.
-    let mut pdu_meta = load_pdu_meta(path);
+    let mut pdu_meta = PduMetaStream::open(path);
     // Which room this journal belongs to — needed after the loop to re-apply the GC
     // watermark. A journal file holds exactly one room, so the last line's room_id is
     // the file's room_id.
     let mut journal_room: Option<String> = None;
-    // Collect already-present event_ids from room_timeline so double-replay is idempotent.
-    // We gather this once before scanning the journal lines, then extend it as we add.
-    // Using a local HashSet avoids holding the Mutex across the BufReader loop.
-    let mut seen_ids: std::collections::HashSet<String> = {
-        match state.room_timeline.lock() {
-            Ok(rt) => rt
-                .values()
-                .flat_map(|v| v.iter())
-                .filter_map(|(_, ev)| {
-                    ev.get("event_id")
-                        .and_then(|id| id.as_str())
-                        .map(|s| s.to_string())
-                })
-                .collect(),
-            Err(_) => std::collections::HashSet::new(),
-        }
-    };
+    // Collect already-present event_ids so double-replay is idempotent. The set is
+    // BOUNDED by the same cap that bounds room_timeline: it is seeded from this
+    // room's timeline (event ids are per-room, so no other room can match) and
+    // evicts oldest-first exactly as the timeline does, so it mirrors the timeline's
+    // contents instead of growing to every event ever replayed (the old code copied
+    // the ids of ALL rooms' timelines into a new HashSet for EVERY room journal).
+    // It is filled lazily on the first journal line, when the room id is known.
+    let mut seen_ids: Option<BoundedIdSet> = None;
     let ram_window = state.roomlog_ram_window;
     let mut buffered: Option<BoundedRoomBuffer> =
         if ram_window > 0 { Some(BoundedRoomBuffer::new(ram_window)) } else { None };
@@ -3065,9 +3297,22 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
 
             if let Ok(mut rs) = state.room_state.lock() {
                 let room_vec = rs.entry(room_id.clone()).or_default();
-                // Last-wins: replace matching (event_type, state_key).
-                room_vec.retain(|e| !(e.event_type == event_type && e.state_key == state_key));
-                room_vec.push(new_ev);
+                // The same LWW rule the live merge uses, not file order: the journal
+                // also receives catch-up merges, so an older join (or an invite) can
+                // be appended after a newer one and a plain last-wins replay would
+                // regress the projection on every restart.
+                let existing = room_vec
+                    .iter()
+                    .filter(|e| e.event_type == new_ev.event_type && e.state_key == new_ev.state_key)
+                    .max_by(|a, b| {
+                        (a.origin_server_ts, &a.event_id).cmp(&(b.origin_server_ts, &b.event_id))
+                    });
+                if state_event_beats(existing, &new_ev) {
+                    room_vec.retain(|e| {
+                        !(e.event_type == new_ev.event_type && e.state_key == new_ev.state_key)
+                    });
+                    room_vec.push(new_ev);
+                }
             }
         } else {
             // Message event → RoomLog, as a Pdu.
@@ -3102,7 +3347,7 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
                 // canonical_bytes hashed at signing time, which made verify_sig fail-closed on
                 // every real (non-alphabetical) message body after a restart. content_bytes is
                 // only used in the unsigned fallback below, where there is no signature to match.
-                let pdu = match pdu_meta.remove(&event_id) {
+                let pdu = match pdu_meta.as_mut().and_then(|m| m.take(&event_id)) {
                 Some(meta) => Pdu {
                     event_id: event_id.clone(),
                     room_id: room_id.clone(),
@@ -3147,8 +3392,10 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
         }
 
         // Append to room_timeline (dedup by event_id).
-        if !seen_ids.contains(&event_id) {
-            seen_ids.insert(event_id.clone());
+        let seen = seen_ids.get_or_insert_with(|| {
+            BoundedIdSet::seeded_from_timeline(&state.room_timeline, &room_id, state.timeline_max_events)
+        });
+        if seen.insert(&event_id) {
             state.append_room_timeline(&room_id, ev);
         }
         journal_room = Some(room_id);

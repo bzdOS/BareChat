@@ -55,6 +55,7 @@ mod project_rooms_tests {
             owner_name: None,
             notice_gap_ms: 60_000,
             operators: Vec::new(),
+            decisions: false,
         }
     }
 
@@ -1038,6 +1039,48 @@ mod project_rooms_tests {
             .await,
             "topic must update on card change; got {:?}",
             room_state_content(&state, &room, "m.room.topic")
+        );
+    }
+
+    // test:topic_redacts_secret_shaped_digest:start
+    //   purpose: Positive control for the topic path: a Digest line carrying a
+    //            bare intranet address must reach m.room.topic through
+    //            redact_secrets, not verbatim (the startup dressing leak).
+    //   input:  project card whose Digest line holds a bare intranet address
+    //   output: topic is "[filtered]"-ed and no address prefix survives
+    //   sideEffects: temp dir; spawned driver task
+    // test:topic_redacts_secret_shaped_digest:end
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn topic_redacts_secret_shaped_digest() {
+        let dir = tmp("topic-redact");
+        let state = AppState::with_server_name("hubtest".to_string());
+        let addr = ["192", "168", "100", "5"].join(".");
+        let prefix = ["192", "168"].join(".");
+        role_card(&dir, "writer", "myproj");
+        project_card_named(&dir, "myproj", "My Project Title", &format!("host {addr} up."));
+        journal_line(&dir, "journal.myproj.jsonl", "myproj", "writer", "note", "hello");
+
+        assert!(spawn_with(
+            std::sync::Arc::new(crate::hub_host::HubState::new(state.clone())),
+            cfg_fast_flush(&dir, true)
+        ));
+
+        let room = project_room_id("myproj");
+        assert!(
+            wait_for(|| {
+                room_state_content(&state, &room, "m.room.topic")
+                    .and_then(|v| v.get("topic").and_then(|x| x.as_str()).map(str::to_string))
+                    == Some("host [filtered] up.".to_string())
+            })
+            .await,
+            "topic must be redacted; got {:?}",
+            room_state_content(&state, &room, "m.room.topic")
+        );
+        let topic = room_state_content(&state, &room, "m.room.topic").unwrap();
+        let text = topic.get("topic").and_then(|v| v.as_str()).unwrap_or("");
+        assert!(
+            !text.contains(&prefix),
+            "no bare intranet prefix may survive in a topic: {text:?}"
         );
     }
 

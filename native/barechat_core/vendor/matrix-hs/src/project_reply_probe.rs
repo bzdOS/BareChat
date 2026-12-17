@@ -160,6 +160,7 @@ pub async fn run() {
         notice_gap_ms: 60_000,
         keep: Default::default(),
         operators,
+        decisions: false,
     };
     let adapter = std::sync::Arc::new(HubState::new(state.clone()));
     if !spawn_with(adapter, cfg) {
