@@ -516,12 +516,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         !_loadingAuthor && _itemIndex >= 0 && _itemIndex < _items.length;
     return Scaffold(
       // Fixed on purpose: full-screen media viewer, black backdrop and white controls in every theme.
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF000000),
       body: SafeArea(
         child: canShowItem
             ? _buildViewer(context)
             : const Center(
-                child: CircularProgressIndicator(color: Colors.white),
+                child: CircularProgressIndicator(color: Color(0xFFFFFFFF)),
               ),
       ),
     );
@@ -619,7 +619,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         author.label,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: Color(0xFFFFFFFF),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -630,14 +630,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         tooltip: L10n.of(context).deleteStoryTooltip,
                         icon: const Icon(
                           Icons.delete_outline,
-                          color: Colors.white,
+                          color: Color(0xFFFFFFFF),
                         ),
                         onPressed: () =>
                             _confirmAndDeleteStory(item, author.roomId),
                       )),
                     IconButton(
                       tooltip: L10n.of(context).close,
-                      icon: const Icon(Icons.close, color: Colors.white),
+                      icon: const Icon(Icons.close, color: Color(0xFFFFFFFF)),
                       onPressed: _close,
                     ),
                   ],
@@ -668,14 +668,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           height: 3,
           alignment: Alignment.centerLeft,
           decoration: BoxDecoration(
-            color: Colors.white30,
+            color: const Color(0x4DFFFFFF),
             borderRadius: BorderRadius.circular(2),
           ),
           child: FractionallySizedBox(
             widthFactor: value,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color(0xFFFFFFFF),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -689,7 +689,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final file = item.file;
     if (file == null) {
       return const Center(
-        child: Icon(Icons.broken_image, color: Colors.white38, size: 48),
+        child: Icon(Icons.broken_image, color: Color(0x61FFFFFF), size: 48),
       );
     }
     if (item.isVideo) return _buildVideo();
@@ -700,7 +700,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       width: double.infinity,
       height: double.infinity,
       errorBuilder: (context, error, stack) => const Center(
-        child: Icon(Icons.broken_image, color: Colors.white38, size: 48),
+        child: Icon(Icons.broken_image, color: Color(0x61FFFFFF), size: 48),
       ),
     );
   }
@@ -708,13 +708,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   Widget _buildVideo() {
     if (_videoErrored) {
       return const Center(
-        child: Icon(Icons.broken_image, color: Colors.white38, size: 48),
+        child: Icon(Icons.broken_image, color: Color(0x61FFFFFF), size: 48),
       );
     }
     final controller = _video;
     if (controller == null || !controller.value.isInitialized) {
       return const Center(
-        child: CircularProgressIndicator(color: Colors.white),
+        child: CircularProgressIndicator(color: Color(0xFFFFFFFF)),
       );
     }
     // Mirrors BCVideoPreview: Center + AspectRatio never stretches, crops,
@@ -759,7 +759,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.black45,
+        color: const Color(0x73000000),
         borderRadius: BorderRadius.circular(8),
       ),
       // Exactly how message_bubble.dart renders ||spoiler|| text — no
@@ -769,7 +769,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         text: TextSpan(
           children: parseSpoilers(
             text,
-            const TextStyle(color: Colors.white, fontSize: 16),
+            const TextStyle(color: Color(0xFFFFFFFF), fontSize: 16),
           ),
         ),
       ),
@@ -787,8 +787,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     // REQ-THEME-019 (focus visibility, WCAG 2.1 SC 2.4.7): explicit
     // `focusColor` added below — without it, `InkWell` falls back to
     // `Theme.of(context).focusColor`, which in this app's *light* theme is
-    // `Colors.black.withOpacity(0.12)` (see theme_data.dart's default).
-    // This screen's Scaffold is unconditionally `Colors.black` regardless
+    // `Color(0x1F000000)` (black 12%, see theme_data.dart's default).
+    // This screen's Scaffold is unconditionally `Color(0xFF000000)` regardless
     // of the app's light/dark theme setting (a fullscreen media viewer, by
     // design, same as image_preview.dart/video_preview.dart) — and
     // painting a black-alpha tint on top of a literally-black background
@@ -797,7 +797,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     // focus. Confirmed empirically (before this fix) by
     // test/barechat/focus_visibility_test.dart capturing zero differing
     // pixels within this pill's own bounds. Fixed with the same
-    // `Colors.white24` tint this exact pill already uses for its own
+    // `Color(0x3DFFFFFF)` tint this exact pill already uses for its own
     // resting-state background a few lines below — reusing this file's
     // own established "visible against an always-black surface" color,
     // not inventing a new one — which is visible regardless of theme
@@ -814,24 +814,24 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         child: InkWell(
           key: StoryViewerKeys.storyReplyAffordance,
           borderRadius: BorderRadius.circular(24),
-          focusColor: Colors.white24,
+          focusColor: const Color(0x3DFFFFFF),
           onTap: widget.onReply,
           child: ExcludeSemantics(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: const Color(0x3DFFFFFF),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white54),
+                border: Border.all(color: const Color(0x8AFFFFFF)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.reply, color: Colors.white, size: 18),
+                  const Icon(Icons.reply, color: Color(0xFFFFFFFF), size: 18),
                   const SizedBox(width: 8),
                   Text(
                     replyToStory,
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(color: Color(0xFFFFFFFF)),
                   ),
                 ],
               ),

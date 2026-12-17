@@ -197,7 +197,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
     final l10n = L10n.of(context);
     return Scaffold(
       // Fixed on purpose: full-screen video, black backdrop, white controls on black scrims in every theme.
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF000000),
       // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
       // touch only, invisible to keyboard focus traversal despite being
       // the only way to show/hide the playback chrome. Converted to
@@ -220,9 +220,9 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
       // REQ-THEME-019 (focus visibility, WCAG 2.1 SC 2.4.7): explicit
       // `focusColor` added below. Without it, `InkWell` falls back to
       // `Theme.of(context).focusColor`, which in this app's *light* theme
-      // is `Colors.black.withOpacity(0.12)` (theme_data.dart's default) —
+      // is `Color(0x1F000000)` (black 12%, theme_data.dart's default) —
       // and this Scaffold's own `backgroundColor` a few lines up is
-      // unconditionally `Colors.black`, regardless of the app's light/dark
+      // unconditionally `Color(0xFF000000)`, regardless of the app's light/dark
       // theme setting (this fullscreen video player always uses a black
       // backdrop by design). Painting a black-alpha tint over a literally
       // black background is mathematically identical to painting nothing,
@@ -232,7 +232,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
       // pixels within this InkWell's bounds between an unfocused and a
       // Tab-focused frame in light theme (the same capture in dark theme
       // already showed a real difference, since dark theme's default
-      // focusColor is white-tinted). Fixed with `Colors.white24` — the
+      // focusColor is white-tinted). Fixed with `Color(0x3DFFFFFF)` — the
       // same always-visible-on-black tint story_viewer.dart's reply
       // affordance already uses for the identical reason, rather than
       // inventing a new color — which no longer depends on
@@ -243,7 +243,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            focusColor: Colors.white24,
+            focusColor: const Color(0x3DFFFFFF),
             onTap: _errored ? null : _toggleControls,
             child: Stack(
               fit: StackFit.expand,
@@ -278,7 +278,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.black54, Colors.transparent],
+                          colors: [Color(0x8A000000), Color(0x00000000)],
                         ),
                       ),
                       child: SafeArea(
@@ -289,7 +289,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                               tooltip: l10n.back,
                               icon: const Icon(
                                 Icons.arrow_back,
-                                color: Colors.white,
+                                color: Color(0xFFFFFFFF),
                               ),
                               onPressed: () => Navigator.of(context).maybePop(),
                             ),
@@ -318,7 +318,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                             gradient: LinearGradient(
                               begin: Alignment.bottomCenter,
                               end: Alignment.topCenter,
-                              colors: [Colors.black54, Colors.transparent],
+                              colors: [Color(0x8A000000), Color(0x00000000)],
                             ),
                           ),
                           child: SafeArea(
@@ -332,7 +332,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                                     Text(
                                       _fmt(value.position),
                                       style: const TextStyle(
-                                        color: Colors.white,
+                                        color: Color(0xFFFFFFFF),
                                         fontSize: 12,
                                       ),
                                     ),
@@ -362,8 +362,8 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                                                     .duration
                                                     .inMilliseconds
                                                     .toDouble(),
-                                                activeColor: Colors.white,
-                                                inactiveColor: Colors.white24,
+                                                activeColor: const Color(0xFFFFFFFF),
+                                                inactiveColor: const Color(0x3DFFFFFF),
                                                 onChanged: (v) =>
                                                     _controller?.seekTo(
                                                       Duration(
@@ -377,7 +377,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                                     Text(
                                       _fmt(value.duration),
                                       style: const TextStyle(
-                                        color: Colors.white,
+                                        color: Color(0xFFFFFFFF),
                                         fontSize: 12,
                                       ),
                                     ),
@@ -395,7 +395,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                                         value.isPlaying
                                             ? Icons.pause
                                             : Icons.play_arrow,
-                                        color: Colors.white,
+                                        color: const Color(0xFFFFFFFF),
                                         size: 32,
                                       ),
                                       onPressed: _togglePlay,
@@ -404,12 +404,12 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                                       onPressed: _pickSpeed,
                                       icon: const Icon(
                                         Icons.speed,
-                                        color: Colors.white,
+                                        color: Color(0xFFFFFFFF),
                                       ),
                                       label: Text(
                                         _speedLabel(_speed),
                                         style: const TextStyle(
-                                          color: Colors.white,
+                                          color: Color(0xFFFFFFFF),
                                         ),
                                       ),
                                     ),
@@ -435,7 +435,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                       tooltip: l10n.play,
                       icon: const Icon(
                         Icons.play_circle_fill,
-                        color: Colors.white70,
+                        color: Color(0xB3FFFFFF),
                         size: 64,
                       ),
                       onPressed: _togglePlay,
@@ -450,17 +450,17 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
   }
 
   Widget _buildLoading() =>
-      const Center(child: CircularProgressIndicator(color: Colors.white));
+      const Center(child: CircularProgressIndicator(color: Color(0xFFFFFFFF)));
 
   Widget _buildError() => Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.error_outline, size: 48, color: Colors.white54),
+        const Icon(Icons.error_outline, size: 48, color: Color(0x8AFFFFFF)),
         const SizedBox(height: 8),
         Text(
           L10n.of(context).failedToLoadVideo,
-          style: const TextStyle(color: Colors.white54),
+          style: const TextStyle(color: Color(0x8AFFFFFF)),
         ),
       ],
     ),
