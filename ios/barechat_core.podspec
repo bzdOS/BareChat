@@ -92,9 +92,15 @@ producing the archive.
   # -force_load. Measured on a device-SDK Release build: `nm Runner | grep -c
   # ' T _barechat_'` is 0 with stripping on and 149 with it off (the app grows
   # from 37 MB to 130 MB of binary, which is the core itself).
+  #
+  # STRIP_STYLE = non-global: an App Store archive strips the installed binary
+  # with the default style "all", which removes the core's global symbols, and
+  # the app then fails at run time with "Failed to lookup symbol
+  # barechat_job_poll". non-global strips only local symbols.
   s.user_target_xcconfig = {
     'OTHER_LDFLAGS' => '$(inherited) -force_load "$(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/libbarechat_core.a" -Wl,-lsqlite3',
-    'DEAD_CODE_STRIPPING' => 'NO'
+    'DEAD_CODE_STRIPPING' => 'NO',
+    'STRIP_STYLE' => 'non-global'
   }
   s.swift_version = '5.0'
   # The build itself: cargokit's own script, run as a pre-build phase so the
@@ -116,6 +122,6 @@ producing the archive.
     # unchanged. Left undeclared, the phase re-ran cargo on every build and the
     # script's own symlinks looked to Xcode like outputs it had never produced.
     :input_files => ['$(BUILT_PRODUCTS_DIR)/cargokit_phony'],
-    :output_files => ['$(BUILT_PRODUCTS_DIR)/cargokit_phony_out']
+    :output_files => ['$(BUILT_PRODUCTS_DIR)/cargokit_phony_out', '$(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/libbarechat_core.a']
   }
 end

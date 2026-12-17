@@ -56,8 +56,14 @@ see the header comment for what the loader has to do.
   # and a static archive does not carry that dependency with it (a
   # cdylib would). Without it the app link fails with 48 undefined
   # _sqlite3_* symbols; no macOS plugin supplies it.
+  #
+  # STRIP_STYLE = non-global: an App Store archive strips the installed binary
+  # with the default style "all", which removes the core's global symbols, and
+  # the app then fails at run time with "Failed to lookup symbol
+  # barechat_job_poll". non-global strips only local symbols.
   s.user_target_xcconfig = {
-    'OTHER_LDFLAGS' => '$(inherited) -force_load "$(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/libbarechat_core.a" -lsqlite3'
+    'OTHER_LDFLAGS' => '$(inherited) -force_load "$(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/libbarechat_core.a" -lsqlite3',
+    'STRIP_STYLE' => 'non-global'
   }
   s.swift_version = '5.0'
   # The build itself: cargokit's own script, run as a pre-build phase
@@ -69,6 +75,6 @@ see the header comment for what the loader has to do.
     :name => 'Build BareChat core',
     :script => '"$PODS_TARGET_SRCROOT/../native/cargokit/build_pod.sh" ../native/barechat_core',
     :input_files => ['$(BUILT_PRODUCTS_DIR)/cargokit_phony'],
-    :output_files => ['$(BUILT_PRODUCTS_DIR)/cargokit_phony_out']
+    :output_files => ['$(BUILT_PRODUCTS_DIR)/cargokit_phony_out', '$(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/libbarechat_core.a']
   }
 end
