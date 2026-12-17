@@ -80,7 +80,10 @@ class _BCCallScreenState extends State<BCCallScreen> {
       _answered = true;
       unawaited(() async {
         try {
-          await widget.callUseCase.startCall(widget.roomId, video: widget.video);
+          await widget.callUseCase.startCall(
+            widget.roomId,
+            video: widget.video,
+          );
         } catch (e) {
           debugPrint('Call start failed: $e');
           if (mounted) Navigator.of(context).pop();
@@ -231,7 +234,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
         widget.callUseCase.localStream.value != null;
     return Scaffold(
       // Fixed on purpose: call screen is a black full-screen surface with white text in every theme.
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF000000),
       body: SafeArea(
         child: Stack(
           children: [
@@ -260,17 +263,26 @@ class _BCCallScreenState extends State<BCCallScreen> {
                 ],
                 Text(
                   l10n.callScreenRoomLabel(_roomLabel),
-                  style: const TextStyle(color: Colors.white, fontSize: 18),
+                  style: const TextStyle(
+                    color: Color(0xFFFFFFFF),
+                    fontSize: 18,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   widget.video ? l10n.videoCall : l10n.voiceCall,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  style: const TextStyle(
+                    color: Color(0xB3FFFFFF),
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   _statusText(l10n),
-                  style: const TextStyle(color: Colors.white38, fontSize: 14),
+                  style: const TextStyle(
+                    color: Color(0x62FFFFFF),
+                    fontSize: 14,
+                  ),
                 ),
                 const Spacer(flex: 2),
                 if (_timer != null)
@@ -279,7 +291,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
                     child: Text(
                       l10n.callScreenCallDuration(_formatted),
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: Color(0xB3FFFFFF),
                         fontSize: 24,
                       ),
                     ),
@@ -292,7 +304,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
                       child: IconButton(
                         icon: Icon(
                           _muted ? Icons.mic_off : Icons.mic,
-                          color: Colors.white,
+                          color: Color(0xFFFFFFFF),
                         ),
                         onPressed: () => setState(() {
                           _muted = !_muted;
@@ -305,7 +317,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
                       child: IconButton(
                         icon: Icon(
                           _cameraOn ? Icons.videocam : Icons.videocam_off,
-                          color: Colors.white,
+                          color: Color(0xFFFFFFFF),
                         ),
                         onPressed: () => setState(() {
                           _cameraOn = !_cameraOn;
@@ -318,7 +330,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
                       child: IconButton(
                         icon: Icon(
                           _speakerOn ? Icons.volume_up : Icons.volume_off,
-                          color: Colors.white,
+                          color: Color(0xFFFFFFFF),
                         ),
                         onPressed: () {
                           setState(() => _speakerOn = !_speakerOn);
@@ -363,7 +375,10 @@ class _BCCallScreenState extends State<BCCallScreen> {
                               Navigator.of(context).pop();
                             }
                           },
-                          child: Icon(Icons.phone, color: BCPalette.of(context).accInk),
+                          child: Icon(
+                            Icons.phone,
+                            color: BCPalette.of(context).accInk,
+                          ),
                         ),
                       ),
                     Tooltip(

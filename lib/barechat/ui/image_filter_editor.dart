@@ -169,7 +169,7 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
     final composed = ColorFiltered(
       colorFilter:
           _filterFor(_filter) ??
-          const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+          const ColorFilter.mode(Color(0x00000000), BlendMode.dst),
       child: RotatedBox(quarterTurns: _quarterTurns, child: child),
     );
     return interactive
@@ -187,21 +187,24 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
     final l10n = L10n.of(context);
     return Scaffold(
       // Fixed on purpose: the editor judges photo colours on black, so chrome stays black/white in every theme.
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF000000),
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor: const Color(0xFF000000),
+        iconTheme: const IconThemeData(color: Color(0xFFFFFFFF)),
         title: Semantics(
           header: true,
           child: Text(
             l10n.editImage,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: Color(0xFFFFFFFF)),
           ),
         ),
         actions: [
           IconButton(
             tooltip: l10n.rotate,
-            icon: const Icon(Icons.rotate_90_degrees_ccw, color: Colors.white),
+            icon: const Icon(
+              Icons.rotate_90_degrees_ccw,
+              color: Color(0xFFFFFFFF),
+            ),
             onPressed: _rotate,
           ),
           IconButton(
@@ -212,10 +215,10 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: Color(0xFFFFFFFF),
                     ),
                   )
-                : const Icon(Icons.check, color: Colors.white),
+                : const Icon(Icons.check, color: Color(0xFFFFFFFF)),
             onPressed: _saving ? null : _done,
           ),
         ],
@@ -239,7 +242,7 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
             ),
           ),
           Container(
-            color: Colors.black,
+            color: const Color(0xFF000000),
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -284,7 +287,9 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: selected ? Colors.white : Colors.white38,
+                      color: selected
+                          ? const Color(0xFFFFFFFF)
+                          : const Color(0x62FFFFFF),
                       width: 2,
                     ),
                   ),
@@ -293,7 +298,7 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
                       colorFilter:
                           _filterFor(preset) ??
                           const ColorFilter.mode(
-                            Colors.transparent,
+                            Color(0x00000000),
                             BlendMode.dst,
                           ),
                       child: Image.memory(widget.bytes, fit: BoxFit.cover),
@@ -310,7 +315,10 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
                 ExcludeSemantics(
                   child: Text(
                     label,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                    style: const TextStyle(
+                      color: Color(0xFFFFFFFF),
+                      fontSize: 11,
+                    ),
                   ),
                 ),
               ],

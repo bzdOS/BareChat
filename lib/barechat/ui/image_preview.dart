@@ -30,12 +30,12 @@ class _ImageState extends State<_Image> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.broken_image, size: 48, color: Colors.white54),
+            const Icon(Icons.broken_image, size: 48, color: Color(0x8AFFFFFF)),
             const SizedBox(height: 8),
             Text(
               Localizations.of<L10n>(context, L10n)?.imagePreviewFailedToLoad ??
                   '',
-              style: const TextStyle(color: Colors.white54),
+              style: const TextStyle(color: Color(0x8AFFFFFF)),
             ),
           ],
         ),
@@ -44,7 +44,7 @@ class _ImageState extends State<_Image> {
     return Stack(
       alignment: Alignment.center,
       children: [
-        if (_loading) const CircularProgressIndicator(color: Colors.white),
+        if (_loading) const CircularProgressIndicator(color: Color(0xFFFFFFFF)),
         BCMediaImage(
           url: widget.url,
           file: widget.file,
@@ -302,10 +302,10 @@ class _BCImagePreviewState extends State<BCImagePreview>
     final l10n = Localizations.of<L10n>(context, L10n);
     return Scaffold(
       // Fixed on purpose: full-screen image viewer, black backdrop and white controls in every theme.
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF000000),
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor: const Color(0xFF000000),
+        iconTheme: const IconThemeData(color: Color(0xFFFFFFFF)),
         elevation: 0,
         title: _title != null
             ? Semantics(
@@ -313,7 +313,7 @@ class _BCImagePreviewState extends State<BCImagePreview>
                 child: Text(
                   _title!,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Color(0xFFFFFFFF)),
                 ),
               )
             : null,
@@ -321,22 +321,22 @@ class _BCImagePreviewState extends State<BCImagePreview>
           IconButton(
             tooltip: l10n?.rotate ?? 'Rotate',
             onPressed: _rotateImage,
-            icon: const Icon(Icons.rotate_right, color: Colors.white),
+            icon: const Icon(Icons.rotate_right, color: Color(0xFFFFFFFF)),
           ),
           IconButton(
             tooltip: l10n?.imagePreviewZoomOut ?? 'Zoom out',
             onPressed: _scale > 0.5 ? () => _zoomBy(0.9) : null,
-            icon: const Icon(Icons.zoom_out, color: Colors.white),
+            icon: const Icon(Icons.zoom_out, color: Color(0xFFFFFFFF)),
           ),
           IconButton(
             tooltip: l10n?.imagePreviewZoomIn ?? 'Zoom in',
             onPressed: _scale < 4.0 ? () => _zoomBy(1.1) : null,
-            icon: const Icon(Icons.zoom_in, color: Colors.white),
+            icon: const Icon(Icons.zoom_in, color: Color(0xFFFFFFFF)),
           ),
           IconButton(
             tooltip: l10n?.imagePreviewCopyUrl ?? 'Copy URL',
             onPressed: _copyUrl,
-            icon: const Icon(Icons.copy, color: Colors.white),
+            icon: const Icon(Icons.copy, color: Color(0xFFFFFFFF)),
           ),
           IconButton(
             tooltip: l10n?.imagePreviewSaveImage ?? 'Save image',
@@ -347,10 +347,10 @@ class _BCImagePreviewState extends State<BCImagePreview>
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: Color(0xFFFFFFFF),
                     ),
                   )
-                : const Icon(Icons.download, color: Colors.white),
+                : const Icon(Icons.download, color: Color(0xFFFFFFFF)),
           ),
         ],
       ),
@@ -422,12 +422,15 @@ class _BCImagePreviewState extends State<BCImagePreview>
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black54,
+                      color: Color(0x8A000000),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       '${(_scale * 100).round()}%',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: const TextStyle(
+                        color: Color(0xFFFFFFFF),
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ),

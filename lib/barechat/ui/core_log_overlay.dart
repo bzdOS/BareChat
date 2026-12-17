@@ -165,14 +165,14 @@ class _CoreLogOverlayState extends State<CoreLogOverlay> {
       alignment: Alignment.centerRight,
       child: Material(
         // Fixed on purpose: debug log overlay is white text on a black scrim in every theme.
-        color: Colors.black54,
+        color: const Color(0x8A000000),
         child: InkWell(
           onTap: () => setState(() => _collapsed = !_collapsed),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Text(
               _collapsed ? l10n.coreLogShow : l10n.coreLogHide,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+              style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 12),
             ),
           ),
         ),
@@ -189,14 +189,14 @@ class _CoreLogOverlayState extends State<CoreLogOverlay> {
             IgnorePointer(
               child: Container(
                 height: 160,
-                color: Colors.black.withValues(alpha: 0.6),
+                color: const Color(0xFF000000).withValues(alpha: 0.6),
                 child: ListView.builder(
                   controller: _scroll,
                   itemCount: _lines.length,
                   itemBuilder: (_, i) => Text(
                     _lines[i].text,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: Color(0xFFFFFFFF),
                       fontFamily: 'monospace',
                       fontSize: 10,
                       decoration: TextDecoration.none,
