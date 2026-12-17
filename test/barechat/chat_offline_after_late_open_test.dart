@@ -117,6 +117,30 @@ void main() {
     },
   );
 
+  testWidgets('losing the connection does not move the bubbles', (tester) async {
+    // The offline line used to appear between the list and the composer and
+    // pushed every bubble up, so a press aimed at a bubble's button at that
+    // moment missed it (Windows scenario step media_cancel_upload).
+    await BareChatBackend().startSync();
+    await pumpSeconds(tester, 2);
+    await mountChat(tester);
+    await pumpSeconds(tester, 2);
+    final bubble = find.text('hello');
+    expect(bubble, findsOneWidget);
+    expect(find.text(offlineText(tester)), findsNothing);
+    final before = tester.getRect(bubble);
+
+    backend.failing = true;
+    await pumpSeconds(tester, 5);
+
+    final line = find.text(offlineText(tester));
+    expect(line, findsOneWidget);
+    expect(tester.getRect(bubble), before);
+    expect(tester.getRect(line).bottom, lessThanOrEqualTo(before.top));
+    BareChatBackend().stopSync();
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('chat opened after the first sync on a healthy network is not offline',
       (tester) async {
     await BareChatBackend().startSync();

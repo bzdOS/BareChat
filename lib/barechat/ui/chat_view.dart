@@ -7676,6 +7676,62 @@ class BCChatViewController extends BCChatViewState
                                 )
                               : const SizedBox.shrink(),
                         ),
+                      // The banner may only appear once this room has synced at least
+                      // once. Before the first successful sync the room simply has not
+                      // connected yet — the initial sync window — and `_syncOnline` starts
+                      // false, so an ungated check printed "Sending disabled · offline" at
+                      // ~+2s and hid it again at ~+27s when the first sync landed, with the
+                      // network never down. `_initialSyncDone` is set by the first sync, so it
+                      // is exactly the "we have been online at least once" gate. There is
+                      // deliberately no "synced just now" counterpart: a status that is
+                      // true all the time is noise, only a real lapse is shown.
+                      // It stands ABOVE the message list, not by the composer. The
+                      // list is bottom-anchored (reverse), so a line that comes or
+                      // goes under it moves every bubble: the connection dropped
+                      // just as "Cancel upload" was pressed, the bubble jumped up
+                      // by the height of this line and the press missed the
+                      // button. Above the list only the far edge of the viewport
+                      // moves and the bubbles stay under the pointer.
+                      if (!_syncOnline &&
+                          !_ctrl.loading &&
+                          _initialSyncDone &&
+                          !_resyncPending)
+                        // REQ-THEME-040: sync status flips between this and the
+                        // "synced" line below without the user re-requesting it.
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          child: Material(
+                            color: theme.colorScheme.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Tooltip(
+                                    message: l10n.chatViewNoSyncActivityTooltip,
+                                    child: Text(
+                                      l10n.chatViewSendingDisabledOffline,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       Expanded(
                         key: ChatKeys.timelineBox,
                         child: Stack(
@@ -9106,59 +9162,6 @@ class BCChatViewController extends BCChatViewState
                                 fontSize: 11,
                                 color: Color(0xFFFFC107),
                                 fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ),
-                        ),
-                      // The banner may only appear once this room has synced at least
-                      // once. Before the first successful sync the room simply has not
-                      // connected yet — the initial sync window — and `_syncOnline` starts
-                      // false, so an ungated check printed "Sending disabled · offline" at
-                      // ~+2s and hid it again at ~+27s when the first sync landed, with the
-                      // network never down. `_initialSyncDone` is set by the first sync, so it
-                      // is exactly the "we have been online at least once" gate. There is
-                      // deliberately no "synced just now" counterpart: a status that is
-                      // true all the time is noise, only a real lapse is shown.
-                      // REQ-CHAT-040: sync-status text floats in the FAB column
-                      // over the bottom of the message list, so without a
-                      // substrate it renders directly over message bubbles.
-                      // The Material below gives it a solid backdrop.
-                      if (!_syncOnline &&
-                          !_ctrl.loading &&
-                          _initialSyncDone &&
-                          !_resyncPending)
-                        // REQ-THEME-040: sync status flips between this and the
-                        // "synced" line below without the user re-requesting it.
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          child: Material(
-                            color: theme.colorScheme.surfaceContainerLowest,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Tooltip(
-                                    message: l10n.chatViewNoSyncActivityTooltip,
-                                    child: Text(
-                                      l10n.chatViewSendingDisabledOffline,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                        fontStyle: FontStyle.italic,
-                                      ),
-                                    ),
-                                  ),
-                                ),
                               ),
                             ),
                           ),
