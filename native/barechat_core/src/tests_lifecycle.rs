@@ -223,7 +223,7 @@ mod sync_no_sleep_tests {
 
 #[cfg(test)]
 mod hard_logout_tests {
-    use super::{is_hard_logout, session_change_ends_session};
+    use super::{is_hard_logout, session_change_ends_session, with_phased_auth_timeout};
     use matrix_sdk::SessionChange;
 
     fn tmp_store(tag: &str) -> String {
@@ -320,6 +320,51 @@ mod hard_logout_tests {
     fn hard_logout_only_when_not_soft() {
         assert!(is_hard_logout(false));
         assert!(!is_hard_logout(true));
+    }
+
+    #[tokio::test]
+    async fn slow_setup_within_build_limit_is_not_cut_by_request_limit() {
+        use std::time::Duration;
+        // setup 120 ms, build limit 400 ms, request limit 60 ms (scaled 90s/45s):
+        // a single shared 60 ms bound would cut the setup.
+        let r = with_phased_auth_timeout(
+            async {
+                tokio::time::sleep(Duration::from_millis(120)).await;
+                Ok::<u32, String>(7)
+            },
+            Duration::from_millis(400),
+            |c| async move { Ok::<u32, String>(c + 1) },
+            Duration::from_millis(60),
+        )
+        .await;
+        assert_eq!(r, Ok(8));
+    }
+
+    #[tokio::test]
+    async fn setup_past_build_limit_and_stalled_request_each_time_out() {
+        use std::time::Duration;
+        let r = with_phased_auth_timeout(
+            async {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                Ok::<u32, String>(1)
+            },
+            Duration::from_millis(50),
+            |c| async move { Ok::<u32, String>(c) },
+            Duration::from_millis(500),
+        )
+        .await;
+        assert!(r.unwrap_err().contains("client setup took too long"));
+        let r2 = with_phased_auth_timeout(
+            async { Ok::<u32, String>(1) },
+            Duration::from_millis(500),
+            |_c| async {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                Ok::<u32, String>(2)
+            },
+            Duration::from_millis(50),
+        )
+        .await;
+        assert!(r2.unwrap_err().contains("Timed out contacting"));
     }
 
     #[test]

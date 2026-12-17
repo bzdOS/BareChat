@@ -282,10 +282,48 @@ pub(crate) async fn with_auth_timeout<F, T>(fut: F) -> Result<T, String>
 where
     F: Future<Output = Result<T, String>>,
 {
-    match tokio::time::timeout(AUTH_TIMEOUT, fut).await {
+    with_auth_timeout_for(AUTH_TIMEOUT, fut).await
+}
+
+async fn with_auth_timeout_for<F, T>(limit: Duration, fut: F) -> Result<T, String>
+where
+    F: Future<Output = Result<T, String>>,
+{
+    match tokio::time::timeout(limit, fut).await {
         Ok(result) => result,
         Err(_) => Err("Timed out contacting the homeserver — check your connection and try again".to_string()),
     }
+}
+
+/// How long the client setup (`make_client_for`: homeserver discovery, store
+/// open) of a login may take before the request is even sent. Separate from
+/// [AUTH_TIMEOUT] so a slow setup is not cut by the request bound.
+pub(crate) const AUTH_BUILD_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// Two-phase auth bound: `build` gets `build_limit`; only then `request(client)`
+/// starts and gets `request_limit`. REQ-AUTH-023's bound (no auth attempt hangs
+/// forever) still holds: each phase is bounded, the request phase by
+/// [AUTH_TIMEOUT] and the setup by [AUTH_BUILD_TIMEOUT].
+pub(crate) async fn with_phased_auth_timeout<C, T, BF, RF>(
+    build: BF,
+    build_limit: Duration,
+    request: impl FnOnce(C) -> RF,
+    request_limit: Duration,
+) -> Result<T, String>
+where
+    BF: Future<Output = Result<C, String>>,
+    RF: Future<Output = Result<T, String>>,
+{
+    let built = match tokio::time::timeout(build_limit, build).await {
+        Ok(r) => r?,
+        Err(_) => {
+            return Err(format!(
+                "Login timed out: client setup took too long ({}s)",
+                build_limit.as_secs()
+            ))
+        }
+    };
+    with_auth_timeout_for(request_limit, request(built)).await
 }
 
 /// Homeserver address used by the homeserver-dependent tests below.

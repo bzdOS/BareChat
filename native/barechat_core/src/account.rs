@@ -15,12 +15,12 @@ pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char
     // dropped before spawn_session_listener needs a whole-`bc` `&mut` below
     // — the two would otherwise conflict, since a function call can't be
     // proven to only touch a disjoint field the way direct field access can.
-    let (error, ready_client) = {
+    let (error, ready_client, request_started) = {
         let mut st = match bc.auth.lock() {
             Ok(s) => s,
             Err(_) => return to_c_string(r#"{"error":"auth lock poisoned"}"#),
         };
-        (st.error.take(), st.client.take())
+        (st.error.take(), st.client.take(), st.request_started)
     };
     if let Some(e) = error {
         // A real serde_json encode (not the naive `format!("{{\"error\":\"{}\"}}"`
@@ -62,6 +62,9 @@ pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char
         // db_path to persist to).
         spawn_session_listener(bc);
         return to_c_string(r#"{"ok":true}"#);
+    }
+    if request_started {
+        return to_c_string(r#"{"phase":"request"}"#);
     }
     to_c_string("{}")
 }

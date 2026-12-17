@@ -184,15 +184,35 @@
 
   /// Poll the background login/register task until it lands a ready Client on
   /// the handle. UI never blocks — the network call runs on the Rust tokio pool.
-  Future<void> _awaitAuth(String action) async {
+  Future<void> _awaitAuth(
+    String action, {
+    Future<Map<String, dynamic>> Function()? poll,
+    DateTime Function()? now,
+    Duration? interval,
+  }) async {
     await pollUntilSettled(
-      () async {
-        final ptr = _authPoll(_handle);
-        return jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
-      },
+      poll ??
+          () async {
+            final ptr = _authPoll(_handle);
+            return jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+          },
       action,
+      buildTimeout: authBuildTimeout,
+      interval: interval ?? authPollInterval,
+      now: now ?? DateTime.now,
     );
   }
+
+  /// Test entry to [_awaitAuth] with a fake poll and clock, so a test covers
+  /// the wiring (the build budget handed to the poll loop), not only the loop.
+  @visibleForTesting
+  Future<void> awaitAuthForTest(
+    String action, {
+    required Future<Map<String, dynamic>> Function() poll,
+    required DateTime Function() now,
+    Duration interval = const Duration(milliseconds: 1),
+  }) =>
+      _awaitAuth(action, poll: poll, now: now, interval: interval);
 
   /// Recognizes the `REGISTER_UIA_REQUIRED:<json>` sentinel a failed
   /// register()/registerWithAuth() call embeds in its error message (see
@@ -2975,6 +2995,11 @@
 /// log, and no way back. The sibling job wait a few lines up has always had a
 /// bound and a timeout message; this one now has the same shape.
 const authAnswerTimeout = Duration(seconds: 30);
+
+/// the client setup (homeserver discovery, store open) that runs
+/// before the login request is sent has its own, longer budget: a slow setup
+/// is not "the server did not answer".
+const authBuildTimeout = Duration(seconds: 90);
 const authPollInterval = Duration(milliseconds: 100);
 
 /// Waits for a poll to produce an answer, and refuses to wait forever.
@@ -2982,13 +3007,23 @@ const authPollInterval = Duration(milliseconds: 100);
 /// Throws with [action] named in the message when the answer stays empty past
 /// [timeout], so the failure says which step gave up rather than leaving the
 /// caller to hang.
+///
+/// With [buildTimeout] the clock has two phases. Until the core reports
+/// `{"phase":"request"}` (the login request is now in flight) the budget is
+/// [buildTimeout] and a miss says "timed out: client setup took too long"; from then on
+/// [timeout] counts from that moment. A core that never reports a phase keeps
+/// the single [timeout] deadline. [now] is a test seam for the clock.
 Future<void> pollUntilSettled(
   Future<Map<String, dynamic>> Function() poll,
   String action, {
   Duration timeout = authAnswerTimeout,
   Duration interval = authPollInterval,
+  Duration? buildTimeout,
+  DateTime Function() now = DateTime.now,
 }) async {
-  final deadline = DateTime.now().add(timeout);
+  final start = now();
+  var deadline = start.add(buildTimeout ?? timeout);
+  var inRequest = buildTimeout == null;
   while (true) {
     final data = await poll();
     if (data.containsKey('error')) {
@@ -2997,8 +3032,21 @@ Future<void> pollUntilSettled(
         kind: CoreErrorKind.fromWire(data['kind']),
       );
     }
-    if (data.isNotEmpty) return;
-    if (DateTime.now().isAfter(deadline)) {
+    if (data['phase'] == 'request') {
+      if (!inRequest) {
+        inRequest = true;
+        deadline = now().add(timeout);
+        debugPrint('${action.toLowerCase()}: client build '
+            '${now().difference(start).inMilliseconds}ms');
+      }
+    } else if (data.isNotEmpty) {
+      return;
+    }
+    if (now().isAfter(deadline)) {
+      if (!inRequest) {
+        throw Exception('$action timed out: client setup took too long '
+            '(${buildTimeout!.inSeconds}s)');
+      }
       throw Exception('$action timed out after '
           '${timeout.inSeconds}s with no answer');
     }

@@ -106,7 +106,7 @@ impl BareChatClient {
             redecrypted: Default::default(),
             redecrypt_task: None,
             jobs: Default::default(),
-            auth: Arc::new(Mutex::new(AuthState { client: None, error: None })),
+            auth: Arc::new(Mutex::new(AuthState { client: None, error: None, request_started: false })),
             auth_task: None,
             session_listener_task: None,
             notification_settings: Default::default(),
@@ -208,6 +208,8 @@ impl AccountState {
 pub struct AuthState {
     pub client: Option<Client>,
     pub error: Option<String>,
+    /// The client is built and the login request is in flight.
+    pub request_started: bool,
 }
 
 /// A running async job plus its shared result state.

@@ -37,10 +37,16 @@ pub extern "C" fn barechat_login(
     let account = bc.account.clone();
     session_event(&bc.account, SessionEvent::LoginStarted);
     if let Some(task) = bc.auth_task.take() { task.abort(); }
+    if let Ok(mut st) = auth.lock() { st.request_started = false; }
 
     let task = bc.rt.spawn(async move {
-        let result = with_auth_timeout(async {
-            let client = make_client_for(account, &hs, db_path.as_deref(), store_key.as_ref()).await?;
+        let (hs_c, db_c) = (hs.clone(), db_path.clone());
+        let auth_flag = auth.clone();
+        let result = with_phased_auth_timeout(
+            make_client_for(account, &hs, db_path.as_deref(), store_key.as_ref()),
+            AUTH_BUILD_TIMEOUT,
+            |client| async move {
+            if let Ok(mut st) = auth_flag.lock() { st.request_started = true; }
             // REQ-AUTH-013: now safe to opt in. An earlier attempt to call
             // `.request_refresh_token()` here was reverted after live-testing
             // against this project's own Synapse container showed opting in
@@ -63,13 +69,15 @@ pub extern "C" fn barechat_login(
             // Persist the session (access token/device id/refresh token)
             // next to the sqlite store so barechat_init can restore it on
             // next launch.
-            if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_path) {
-                save_session(dp, &hs, &session, store_key.as_ref());
+            if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_c) {
+                save_session(dp, &hs_c, &session, store_key.as_ref());
             }
             // REQ-E2EE-001: catch incoming SAS verification requests.
             register_verification_handler(&client, verification);
             Ok::<Client, String>(client)
-        }).await;
+        },
+            AUTH_TIMEOUT,
+        ).await;
         let mut st = auth.lock().unwrap();
         match result {
             Ok(client) => st.client = Some(client),

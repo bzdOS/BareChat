@@ -229,7 +229,7 @@ pub extern "C" fn barechat_init(
         redecrypted: Arc::new(Mutex::new(Vec::new())),
         redecrypt_task: None,
         jobs: Mutex::new(HashMap::new()),
-        auth: Arc::new(Mutex::new(AuthState { client: None, error: None })),
+        auth: Arc::new(Mutex::new(AuthState { client: None, error: None, request_started: false })),
         auth_task: None,
         session_listener_task: None,
         notification_settings: Default::default(),
