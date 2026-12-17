@@ -1162,6 +1162,43 @@ cap_dart_tool() {
   fi
 }
 
+# START_SCHEMA_SCENARIOS_GATE
+# purpose: Run the schema scenarios widget test of the tree under test, once this run's cores
+#   are built, and fail the build when a scenario fails.
+# intent: The generated headless step tables drive the real widgets without a display and fail
+#   with their step id on an unwired step, an unimplemented action, a missing fixture or a
+#   missing widget. scripts/check_schema_gen.py (the early schema gate) keeps the generated
+#   tables equal to the schema; this runs them, which the generator alone never does.
+# context: Runs inside phase_build after the cores stage and before cores.done, so the desktop
+#   stages start only on a green gate. The test loads the core through FFI from
+#   native/barechat_core/target/debug, so the host core of this run's source id is linked
+#   there first (one symlink to the store file, tool/ci/prepare_core_lib.sh): a core from an
+#   older run fails on the first symbol the tree added. Proxy variables are unset for the
+#   flutter commands (an http proxy breaks the loopback VM-service link of flutter test),
+#   pub runs --offline from PUB_CACHE. A tree without the test file is skipped, not failed.
+# END_SCHEMA_SCENARIOS_GATE
+schema_scenarios_step() { # dir source-id
+  local dir="$1" id="$2" log="$1/schema-scenarios.log" rc
+  if [ ! -f "$WT/test/barechat/schema_scenarios_test.dart" ]; then
+    echo "STAGE schema-scenarios SKIP: test/barechat/schema_scenarios_test.dart is not in this tree"
+    return 0
+  fi
+  if [ -f "$CORE_STORE_DIR/core/x86_64-unknown-linux-gnu/$id/libbarechat_core.so" ]; then
+    ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" bash tool/ci/prepare_core_lib.sh ) > "$log" 2>&1 \
+      || { echo "STAGE schema-scenarios FAIL: the host core could not be linked (see $log)"; return 98; }
+  else
+    printf 'no host core for %s in the store; the tree keeps the core it has\n' "$id" >> "$log"
+  fi
+  ( cd "$WT" && \
+    flutter_lock env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+      flutter pub get --offline >> "$log" 2>&1 \
+    && flutter_lock env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+      flutter test test/barechat/schema_scenarios_test.dart >> "$log" 2>&1 )
+  rc=$?
+  if [ "$rc" = 0 ]; then echo "STAGE schema-scenarios OK"
+  else echo "STAGE schema-scenarios FAIL (see $log)"; return 98; fi
+}
+
 # ---- build phase (runs inside slot_run.sh): source id, cores, Android --------
 phase_build() {
   local sha="$1" br="$2" dir="$3" id t miss=0 pids="" rc=0
@@ -1212,6 +1249,7 @@ phase_build() {
     [ "$rc" = 0 ] || return "$rc"
   fi
   echo "STAGE cores OK"
+  schema_scenarios_step "$dir" "$id" || return $?
   : > "$dir/cores.done"   # the Linux and Windows stages of process() start on this
   local why; why="$(mem_ok)" || { echo "STAGE android DEFER-MEM $why"; return 75; }
   local bstore="${BARECHAT_BUNDLE_STORE:-$dir/bundle-store}"; mkdir -p "$bstore"
