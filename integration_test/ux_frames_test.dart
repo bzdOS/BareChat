@@ -140,7 +140,35 @@ Future<void> _shot(WidgetTester tester, String name, String why) async {
         .writeAsBytesSync(bytes);
   }
   _captured(name);
-  report.add('$name captured -- $why');
+  late final int byteCount;
+  if (Platform.isAndroid) {
+    if (!_surfaceConverted) {
+      await binding.convertFlutterSurfaceToImage();
+      _surfaceConverted = true;
+    }
+    await tester.pumpAndSettle();
+    final bytes = await binding.takeScreenshot(name);
+    byteCount = bytes.length;
+    File('${outDir.path}${Platform.pathSeparator}$name.png')
+        .writeAsBytesSync(bytes);
+  } else {
+    await binding.convertFlutterSurfaceToImage();
+    await tester.pumpAndSettle();
+    final rb = find.byType(RepaintBoundary);
+    expect(rb, findsWidgets);
+    final renderObject = rb.evaluate().first.renderObject as RenderRepaintBoundary;
+    final image = await tester.binding.runAsync(() => renderObject.toImage(pixelRatio: 1.0));
+    if (image == null) {
+      fail('toImage returned null: $name');
+    }
+    final byteData = await image.toByteData(format: ImageByteFormat.png);
+    byteCount = byteData!.buffer.asUint8List().length;
+    final bytes = byteData.buffer.asUint8List();
+    File('${outDir.path}${Platform.pathSeparator}$name.png')
+        .writeAsBytesSync(bytes);
+  }
+  _captured(name);
+  report.add('$name captured $byteCount bytes');
 }
 
 Future<bool> _visible(WidgetTester tester, Finder f, {int tries = 20}) async {
@@ -162,10 +190,8 @@ void main() {
     // BARECHAT_TEST_LOGIN, named by the environment, never embedded here.
     final _savedErrorWidgetBuilder = ErrorWidget.builder;
     const _loginJson = String.fromEnvironment('BARECHAT_TEST_LOGIN');
-    if (true) {
-      devtest.testLoginEnvironment = () => {'BARECHAT_TEST_LOGIN': '/data/local/tmp/bc_login.json'};
-      devtest.testLoginOnAndroid = () => false;
-    }
+// Login path provided via dart-define: --dart-define=LOGIN_JSON_PATH=/data/local/tmp/bc_login.json
+// Never hardcode the path; the environment names it, never embeds it here.
     app.main([]);
 
     // --- reach the chat list ------------------------------------------------
