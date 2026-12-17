@@ -53,6 +53,7 @@ mod retry_pending_send_tests {
         match code {
             200 => "200 OK",
             403 => "403 Forbidden",
+            404 => "404 Not Found",
             413 => "413 Payload Too Large",
             _ => "500 Internal Server Error",
         }
@@ -95,7 +96,11 @@ mod retry_pending_send_tests {
                         let code = st.send_status.load(Ordering::SeqCst);
                         if code != 200 {
                             status = status_line(code);
-                            "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"nope\"}".to_string()
+                            if code == 404 {
+                                "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"not found\"}".to_string()
+                            } else {
+                                "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"nope\"}".to_string()
+                            }
                         } else {
                             "{\"event_id\":\"$confirmed:localhost\"}".to_string()
                         }
@@ -425,6 +430,52 @@ mod retry_pending_send_tests {
         }).await.unwrap();
         assert!(answer.contains("\"error\""), "error answer expected: {answer}");
         assert!(st.puts.lock().unwrap().is_empty(), "nothing may be sent");
+        teardown(addr, store, server).await;
+    }
+
+    /// (g) A transient 404 on /send does not wedge the event: the send queue
+    /// retries it on its own after a backoff, and once the server answers 200
+    /// the event is delivered and the pending list drains without ever being
+    /// reported wedged.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn transient_404_is_retried_and_event_arrives() {
+        init_logging();
+        let (addr, store, server, st) = setup("g", 404, 200).await;
+        let st2 = st.clone();
+        let (ever_wedged, list_after, puts) = tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                let room_id = RoomId::parse(ROOM).unwrap();
+                let room = c.get_room(&room_id).expect("room");
+                let txn: ruma_common::OwnedTransactionId = "txn-retry-g".to_string().into();
+                room.send_queue()
+                    .send_raw_with_txn(text_content("hello 404"), "m.room.message".into(), Some(txn))
+                    .await
+                    .expect("queued");
+                // Wait until the server answered the first PUT with 404, then
+                // let it accept: the queue must retry by itself.
+                for _ in 0..100 {
+                    if !st2.puts.lock().unwrap().is_empty() { break; }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                st2.send_status.store(200, Ordering::SeqCst);
+                let mut ever_wedged = false;
+                let mut list_after = Vec::new();
+                for _ in 0..200 {
+                    list_after = pending_sends_json(&c, &room).await.unwrap();
+                    ever_wedged |= list_after.iter().any(|e| e["wedged"] == true);
+                    if list_after.is_empty() { break; }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                let puts = st2.puts.lock().unwrap().clone();
+                (ever_wedged, list_after, puts)
+            })
+        }).await.unwrap();
+        eprintln!("TRANSIENT_404 ever_wedged={ever_wedged} puts={puts:?}");
+        assert!(!ever_wedged, "a transient 404 must not wedge the event");
+        assert!(list_after.is_empty(), "the event must be delivered: {list_after:?}");
+        assert!(puts.len() >= 2, "the queue retried the same txn: {puts:?}");
+        assert!(puts.iter().all(|p| p.ends_with("/txn-retry-g")), "same txn on the wire: {puts:?}");
         teardown(addr, store, server).await;
     }
 }
