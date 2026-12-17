@@ -5,20 +5,22 @@
 // START_HYBRID_CORE_HOOK
 // purpose: barechat_core implementation of the vendor HybridSigHook on top of
 //   the in-lit hybrid_sig helpers. Attaches Ed25519+SLH-DSA device signatures
-//   into device_keys `unsigned` and enforces mandatory verify for
+//   into device_keys `unsigned`, records the master cross-signing hybrid
+//   signature in the key's `signatures` map, and enforces mandatory verify for
 //   BareChat-marked devices on receive.
-// input: typed vendor DeviceKeys; the SLH signing key derived from the
-//   BareChat-only seed (the seed never enters the vendor crate).
-// output: unsigned marker/vk/sig on outgoing keys; Ok/Err on incoming verify.
-// sideEffects: pure crypto + in-memory mutation of the unsigned map. The
-//   persistent encrypted separate-mnemonic seed store and production init
-//   registration are a later step; until then no global hook is registered and
-//   no ephemeral hybrid identity is invented.
+// input: typed vendor DeviceKeys / CrossSigningKey; the SLH signing key derived
+//   from the BareChat-only seed (the seed never enters the vendor crate).
+// output: unsigned marker/vk/sig on outgoing device keys; a BareChat signature
+//   entry on outgoing master keys; Ok/Err on incoming verify.
+// sideEffects: pure crypto + in-memory mutation of the unsigned/signatures
+//   maps. The persistent encrypted separate-mnemonic seed store lives in
+//   hybrid_seed.rs; production init registration is a later step.
 
 use std::sync::Arc;
 
 use matrix_sdk_crypto::hybrid_hook::{HybridSigHook, set_hybrid_hook};
-use matrix_sdk_crypto::types::DeviceKeys;
+use matrix_sdk_crypto::types::{CrossSigningKey, DeviceKeys};
+use ruma_common::{DeviceId, DeviceKeyAlgorithm, DeviceKeyId};
 use serde_json::Value;
 use slh_dsa::{Sha2_128s, SigningKey as SlhSigningKey};
 
@@ -31,7 +33,14 @@ use crate::hybrid_sig;
 pub const FIELD_DEVICE_MARKER: &str = "chat.barechat.device_v1";
 const MARKER_VALUE: &str = "ed25519+slh-dsa-sha2-128s";
 
-/// The barechat_core hook implementation holding the device hybrid signing key.
+/// Key-id algorithm of the hybrid master-key entry in the `signatures` map.
+/// Element only looks up `ed25519:<device>`, so an unknown algorithm is
+/// ignored there while BareChat finds it by this name.
+pub const MASTER_SIG_ALGORITHM: &str = "chat.barechat.slh_dsa_v1";
+/// Version tag of the encoded master signature value: `v1:<vk>:<sig>`.
+const MASTER_SIG_PREFIX: &str = "v1";
+
+/// The barechat_core hook implementation holding the hybrid signing key.
 pub struct CoreHybridHook {
     sk: SlhSigningKey<Sha2_128s>,
 }
@@ -52,11 +61,11 @@ impl CoreHybridHook {
         set_hybrid_hook(hook);
     }
 
-/// Canonical signable core of a DeviceKeys: the same region Ed25519 signs
-/// (canonical JSON excluding `signatures` and `unsigned`). The hybrid
-/// signature binds to this stable identity core; the unsigned
-/// marker/vk/sig are carried outside it.
-    fn signable_core(device_keys: &DeviceKeys) -> Result<Value, String> {
+    /// Canonical signable core of a DeviceKeys: the same region Ed25519 signs
+    /// (canonical JSON excluding `signatures` and `unsigned`). The hybrid
+    /// signature binds to this stable identity core; the unsigned
+    /// marker/vk/sig are carried outside it.
+    fn device_payload(device_keys: &DeviceKeys) -> Result<Value, String> {
         let mut value = serde_json::to_value(device_keys)
             .map_err(|e| format!("hybrid device serialize: {e}"))?;
         if let Some(object) = value.as_object_mut() {
@@ -65,11 +74,22 @@ impl CoreHybridHook {
         }
         Ok(value)
     }
+
+    /// Canonical signable core of a CrossSigningKey: everything Ed25519 signs,
+    /// which by the spec excludes `signatures`.
+    fn master_payload(cross_signing_key: &CrossSigningKey) -> Result<Value, String> {
+        let mut value = serde_json::to_value(cross_signing_key)
+            .map_err(|e| format!("hybrid master serialize: {e}"))?;
+        if let Some(object) = value.as_object_mut() {
+            object.remove("signatures");
+        }
+        Ok(value)
+    }
 }
 
 impl HybridSigHook for CoreHybridHook {
     fn on_device_keys_signed(&self, device_keys: &mut DeviceKeys) -> Result<(), String> {
-        let core = Self::signable_core(device_keys)?;
+        let core = Self::device_payload(device_keys)?;
         let extra = device_keys.unsigned.extra_fields_mut();
 
         extra.insert(
@@ -94,19 +114,82 @@ impl HybridSigHook for CoreHybridHook {
         // Marked BareChat device: hybrid vk+sig are mandatory. Missing fields
         // (e.g. a stripped signature) or an invalid signature are hard errors,
         // never a silent downgrade to Element.
-        let core = Self::signable_core(device_keys)?;
+        let core = Self::device_payload(device_keys)?;
         hybrid_sig::verify_device_keys_hybrid(extra, &core)
     }
+
+    fn on_master_key_signed(
+        &self,
+        cross_signing_key: &mut CrossSigningKey,
+        device_id: &DeviceId,
+    ) -> Result<(), String> {
+        let payload = Self::master_payload(cross_signing_key)?;
+        let message = hybrid_sig::canonical_payload(&payload)?;
+        let signature = hybrid_sig::sign(hybrid_sig::DOMAIN_MASTER, &self.sk, &message);
+        let verifying_key = self.sk.as_ref().to_bytes();
+        let encoded = format!(
+            "{MASTER_SIG_PREFIX}:{}:{}",
+            hybrid_sig::b64(verifying_key.as_slice()),
+            hybrid_sig::b64(&signature),
+        );
+
+        cross_signing_key.signatures.add_other_signature(
+            cross_signing_key.user_id.clone(),
+            DeviceKeyId::from_parts(DeviceKeyAlgorithm::from(MASTER_SIG_ALGORITHM), device_id),
+            encoded,
+        );
+
+        Ok(())
+    }
+
+    fn verify_incoming_master(&self, cross_signing_key: &CrossSigningKey) -> Result<(), String> {
+        let payload = Self::master_payload(cross_signing_key)?;
+        let message = hybrid_sig::canonical_payload(&payload)?;
+
+        let Some(entries) = cross_signing_key.signatures.get(&cross_signing_key.user_id) else {
+            // Element/foreign master key: no signatures at all.
+            return Ok(());
+        };
+
+        let hybrid_entries: Vec<String> = entries
+            .iter()
+            .filter(|(key_id, _)| key_id.algorithm() == DeviceKeyAlgorithm::from(MASTER_SIG_ALGORITHM))
+            .filter_map(|(_, signature)| signature.as_ref().ok())
+            .map(|signature| signature.to_base64())
+            .collect();
+
+        // No BareChat entry: foreign/Element master key, pass untouched.
+        if hybrid_entries.is_empty() {
+            return Ok(());
+        }
+
+        // Every BareChat entry present must verify: a broken one is an error,
+        // never a silent downgrade.
+        for encoded in &hybrid_entries {
+            let (vk, sig) = parse_master_signature(encoded)?;
+            hybrid_sig::verify_b64(hybrid_sig::DOMAIN_MASTER, vk, sig, &message)?;
+        }
+        Ok(())
+    }
 }
-// END_HYBRID_CORE_HOOK
+
+/// Split a `v1:<vk>:<sig>` master signature entry.
+fn parse_master_signature(encoded: &str) -> Result<(&str, &str), String> {
+    let mut parts = encoded.splitn(3, ':');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(MASTER_SIG_PREFIX), Some(vk), Some(sig)) => Ok((vk, sig)),
+        _ => Err(format!("hybrid master sig: unsupported encoding {encoded:?}")),
+    }
+}
 // END_HYBRID_CORE_HOOK
 
 #[cfg(test)]
 mod tests {
     use matrix_sdk_crypto::hybrid_hook::HybridSigHook;
-    use matrix_sdk_crypto::types::DeviceKeys;
+    use matrix_sdk_crypto::types::{CrossSigningKey, DeviceKeys};
+    use ruma_common::{DeviceKeyAlgorithm, DeviceKeyId, device_id};
 
-    use super::{CoreHybridHook, FIELD_DEVICE_MARKER};
+    use super::{CoreHybridHook, FIELD_DEVICE_MARKER, MASTER_SIG_ALGORITHM};
     use crate::hybrid_sig::{FIELD_HYBRID_SIG, FIELD_HYBRID_VK};
 
     fn fixed_seed() -> [u8; 48] {
@@ -144,13 +227,35 @@ mod tests {
         })
     }
 
-    fn parse(json: serde_json::Value) -> DeviceKeys {
+    // A master key as Element would publish it: one ed25519 key and a device
+    // signature, plus an unknown signature algorithm that must survive.
+    fn master_key_json() -> serde_json::Value {
+        serde_json::json!({
+            "user_id": "@example:localhost",
+            "usage": ["master"],
+            "keys": {
+                "ed25519:master_key": "2/5LWJMow5zhJqakV88SIc7q/1pa8fmkfgAzx72w9G4"
+            },
+            "signatures": {
+                "@example:localhost": {
+                    "ed25519:BNYQQWUMXO": "kTwMrbsLJJM/uFGOj/oqlCaRuw7i9p/6eGrTlXjo8UJMCFAetoyWzoMcF35vSe4S6FTx8RJmqX6rM7ep53MHDQ",
+                    "com.example.unknown_algo:somekey": "element-compat-unknown-signature"
+                }
+            }
+        })
+    }
+
+    fn parse_device(json: serde_json::Value) -> DeviceKeys {
         serde_json::from_value(json).expect("device keys deserialize")
+    }
+
+    fn parse_master(json: serde_json::Value) -> CrossSigningKey {
+        serde_json::from_value(json).expect("master key deserialize")
     }
 
     #[test]
     fn foreign_element_device_without_marker_passes_and_keeps_ed25519() {
-        let dk = parse(signed_device_keys_json());
+        let dk = parse_device(signed_device_keys_json());
         dk.check_self_signature()
             .expect("classic Ed25519 self-signature must verify");
         assert!(
@@ -165,7 +270,7 @@ mod tests {
 
     #[test]
     fn barechat_device_attach_verify_roundtrip_and_ed25519_unaffected() {
-        let mut dk = parse(signed_device_keys_json());
+        let mut dk = parse_device(signed_device_keys_json());
         let hook = CoreHybridHook::from_seed(&fixed_seed());
 
         hook.on_device_keys_signed(&mut dk).expect("hybrid attach");
@@ -186,12 +291,12 @@ mod tests {
 
     #[test]
     fn barechat_device_tampered_core_is_rejected_with_exact_string() {
-        let mut dk = parse(signed_device_keys_json());
+        let mut dk = parse_device(signed_device_keys_json());
         let hook = CoreHybridHook::from_seed(&fixed_seed());
         hook.on_device_keys_signed(&mut dk).expect("hybrid attach");
 
         let mut tampered = dk.clone();
-        tampered.device_id = ruma::device_id!("TAMPERED").to_owned();
+        tampered.device_id = device_id!("TAMPERED").to_owned();
 
         let err = hook
             .verify_incoming_device(&tampered)
@@ -205,7 +310,7 @@ mod tests {
 
     #[test]
     fn barechat_device_stripped_signature_fails_closed_not_downgrade() {
-        let mut dk = parse(signed_device_keys_json());
+        let mut dk = parse_device(signed_device_keys_json());
         let hook = CoreHybridHook::from_seed(&fixed_seed());
         hook.on_device_keys_signed(&mut dk).expect("hybrid attach");
 
@@ -221,6 +326,108 @@ mod tests {
         assert!(
             err.contains("hybrid sig missing"),
             "stripped signature must be a hard missing-signature error, got: {err}"
+        );
+    }
+
+    #[test]
+    fn foreign_element_master_key_without_barechat_entry_passes_unknown_signature_kept() {
+        let master = parse_master(master_key_json());
+        assert!(
+            master.signatures.get(&master.user_id).expect("signatures map").contains_key(
+                &DeviceKeyId::from_parts(
+                    DeviceKeyAlgorithm::from("com.example.unknown_algo"),
+                    device_id!("somekey")
+                )
+            ),
+            "unknown signature algorithm must be preserved through deserialization"
+        );
+
+        let hook = CoreHybridHook::from_seed(&fixed_seed());
+        hook.verify_incoming_master(&master)
+            .expect("foreign/Element master key without a BareChat entry passes untouched");
+
+        // Serialization roundtrip keeps the unknown entry for Element.
+        let json = serde_json::to_value(&master).expect("serialize");
+        assert!(
+            json["signatures"]["@example:localhost"]["com.example.unknown_algo:somekey"]
+                == "element-compat-unknown-signature"
+        );
+    }
+
+    #[test]
+    fn barechat_master_attach_verify_roundtrip_and_ed25519_entry_kept() {
+        let mut master = parse_master(master_key_json());
+        let hook = CoreHybridHook::from_seed(&fixed_seed());
+
+        hook.on_master_key_signed(&mut master, device_id!("BNYQQWUMXO"))
+            .expect("hybrid master attach");
+
+        let entries = master.signatures.get(&master.user_id).expect("signatures map");
+        assert!(
+            entries.keys().any(|k| k.algorithm() == DeviceKeyAlgorithm::from(MASTER_SIG_ALGORITHM)),
+            "BareChat master signature entry attached"
+        );
+        assert!(
+            entries.keys().any(|k| k.algorithm() == DeviceKeyAlgorithm::Ed25519),
+            "classic Ed25519 device signature stays in the map"
+        );
+
+        hook.verify_incoming_master(&master).expect("attached BareChat master signature verifies");
+    }
+
+    #[test]
+    fn barechat_master_tampered_key_is_rejected_with_exact_string() {
+        let mut master = parse_master(master_key_json());
+        let hook = CoreHybridHook::from_seed(&fixed_seed());
+        hook.on_master_key_signed(&mut master, device_id!("BNYQQWUMXO"))
+            .expect("hybrid master attach");
+
+        let mut tampered = master.clone();
+        tampered.usage = vec![ruma_common::encryption::KeyUsage::SelfSigning];
+
+        let err = hook
+            .verify_incoming_master(&tampered)
+            .expect_err("tampered master key must fail hybrid verification");
+        assert!(
+            err.contains("hybrid sig verify failed"),
+            "tamper error must be the verification-failure string, got: {err}"
+        );
+        eprintln!("TAMPER_RED: {err}");
+    }
+
+    #[test]
+    fn barechat_master_broken_entry_is_rejected_not_downgraded() {
+        let mut master = parse_master(master_key_json());
+        let hook = CoreHybridHook::from_seed(&fixed_seed());
+        hook.on_master_key_signed(&mut master, device_id!("BNYQQWUMXO"))
+            .expect("hybrid master attach");
+
+        let mut broken = master.clone();
+        if let Some(entries) = broken.signatures.get(&broken.user_id).cloned() {
+            broken.signatures.clear();
+            for (key_id, signature) in entries {
+                if key_id.algorithm() == DeviceKeyAlgorithm::from(MASTER_SIG_ALGORITHM) {
+                    broken.signatures.add_other_signature(
+                        broken.user_id.clone(),
+                        key_id,
+                        "v1:notbase64:notbase64".to_string(),
+                    );
+                } else if let Some(ed) = signature.as_ref().ok().and_then(|s| s.ed25519()) {
+                    broken.signatures.add_signature(
+                        broken.user_id.clone(),
+                        key_id,
+                        ed,
+                    );
+                }
+            }
+        }
+
+        let err = hook
+            .verify_incoming_master(&broken)
+            .expect_err("broken BareChat master entry must be rejected, not downgraded");
+        assert!(
+            err.contains("hybrid"),
+            "broken entry must be a hybrid error, got: {err}"
         );
     }
 }

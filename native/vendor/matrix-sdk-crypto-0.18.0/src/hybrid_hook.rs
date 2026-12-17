@@ -24,7 +24,9 @@
 
 use std::sync::{Arc, OnceLock, RwLock};
 
-use crate::types::DeviceKeys;
+use ruma::DeviceId;
+
+use crate::types::{CrossSigningKey, DeviceKeys};
 
 /// BareChat hybrid signature hook.
 ///
@@ -46,6 +48,28 @@ pub trait HybridSigHook: Send + Sync {
     /// a missing or invalid hybrid signature: the receive path then rejects it
     /// instead of silently degrading it to a legacy Element device.
     fn verify_incoming_device(&self, _device_keys: &DeviceKeys) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Called after the Ed25519 signature of a cross-signing key was added.
+    ///
+    /// The implementation records the hybrid signature in the key's
+    /// `signatures` map under a BareChat-specific key id. Canonical JSON
+    /// excludes `signatures`, so the Ed25519 coverage does not change.
+    fn on_master_key_signed(
+        &self,
+        _cross_signing_key: &mut CrossSigningKey,
+        _device_id: &DeviceId,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Hybrid check for a received master key.
+    ///
+    /// A master key with no BareChat signature entry is foreign/Element and
+    /// passes untouched. If BareChat entries are present, every one of them
+    /// must verify: a broken entry is an error, never a silent downgrade.
+    fn verify_incoming_master(&self, _cross_signing_key: &CrossSigningKey) -> Result<(), String> {
         Ok(())
     }
 }

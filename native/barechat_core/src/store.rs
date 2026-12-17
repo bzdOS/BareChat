@@ -128,6 +128,18 @@ pub extern "C" fn barechat_init(
         let path = unsafe { cstr(db_path) }.to_owned();
         if !path.is_empty() {
             path_opt = Some(path.clone());
+            // START_HYBRID_SEED_REGISTER
+            // A separate-mnemonic SLH-DSA seed provisioned for this store is
+            // loaded from its encrypted file and registered as the process-wide
+            // hybrid hook. No file = no hook = upstream/Element behaviour.
+            if let Some(key) = store_key.as_ref() {
+                match crate::hybrid_seed::register_hook_from_store(Path::new(&path), key) {
+                    Ok(true) => tracing::info!("hybrid signing hook registered from encrypted seed store"),
+                    Ok(false) => {}
+                    Err(line) => tracing::warn!("hybrid seed store: {line}"),
+                }
+            }
+            // END_HYBRID_SEED_REGISTER
             let saved = match load_session_diag(&path, store_key.as_ref()) {
                 Ok(s) => Some(s),
                 Err(line) => {

@@ -240,6 +240,25 @@ impl Signatures {
         self.get(signer)?.get(key_id)?.as_ref().ok()?.ed25519()
     }
 
+    // START_HYBRID_OTHER_SIGNATURE
+    // purpose: store a BareChat hybrid (SLH-DSA) signature string under a
+    //   BareChat-specific key id next to the Ed25519 ones. `signatures` is
+    //   excluded from canonical JSON, so Ed25519 coverage does not change.
+    // input: signer user id, BareChat key id, the encoded signature string.
+    // output: the previous entry for that key id, if any.
+    // sideEffects: mutates the signatures map.
+    /// Add a non-Ed25519 signature (kept as an opaque string, like any
+    /// unknown algorithm that arrives from the wire).
+    pub fn add_other_signature(
+        &mut self,
+        signer: OwnedUserId,
+        key_id: OwnedDeviceKeyId,
+        signature: String,
+    ) -> Option<Result<Signature, InvalidSignature>> {
+        self.0.entry(signer).or_default().insert(key_id, Ok(Signature::Other(signature)))
+    }
+    // END_HYBRID_OTHER_SIGNATURE
+
     /// Get the map of signatures that belong to the given user.
     pub fn get(
         &self,

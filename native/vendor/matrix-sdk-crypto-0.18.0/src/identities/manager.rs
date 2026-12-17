@@ -788,6 +788,23 @@ impl IdentityManager {
                 continue;
             };
 
+            // START_HYBRID_MASTER_VERIFY
+            // Mandatory BareChat hybrid check on a received master key. An
+            // Element/foreign master key (no BareChat signature entry) passes
+            // untouched; a BareChat entry that is broken or invalid skips the
+            // identity instead of storing a downgraded key.
+            if let Some(hook) = crate::hybrid_hook::current() {
+                if let Err(error) = hook.verify_incoming_master(master_key.as_ref()) {
+                    warn!(
+                        user_id = ?user_id,
+                        error = ?error,
+                        "Skipping identity: mandatory BareChat hybrid master-key check failed",
+                    );
+                    continue;
+                }
+            }
+            // END_HYBRID_MASTER_VERIFY
+
             let key_set_info = KeySetInfo { user_id: user_id.clone(), master_key, self_signing };
 
             self.update_or_create_identity(

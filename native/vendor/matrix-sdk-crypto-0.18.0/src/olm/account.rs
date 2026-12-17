@@ -288,6 +288,9 @@ impl StaticAccountData {
     }
 
     /// Generate the unsigned `DeviceKeys` from this `StaticAccountData`.
+    /// Hybrid Ed25519+SLH-DSA signature fields are attached to `unsigned.other`
+    /// so they are excluded from Ed25519 canonical JSON and Element ignores them,
+    /// while BareChat enforces mandatory verify on receive.
     pub fn unsigned_device_keys(&self) -> DeviceKeys {
         let identity_keys = self.identity_keys();
         let keys = BTreeMap::from([
@@ -311,6 +314,20 @@ impl StaticAccountData {
         if self.dehydrated {
             ret.dehydrated = JsOption::Some(true);
         }
+        // START_HYBRID_UNSIGNED_DEVICE
+        // BareChat-only: attach hybrid SLH-DSA signature + marker into unsigned.other
+        // so Ed25519 coverage and Element compatibility are unchanged.
+        // The hook's on_device_keys_signed uses the registered seed to sign;
+        // with no registered hook this is a no-op (default trait impl).
+        if let Some(hook) = crate::hybrid_hook::current() {
+            if let Err(error) = hook.on_device_keys_signed(&mut ret) {
+                // No Result to carry this out of here: the marker is written
+                // before the signature, so a failure stays fail-closed on the
+                // peer side (marked device without a valid signature).
+                warn!(error = ?error, "BareChat hybrid device-key attach failed");
+            }
+        }
+        // END_HYBRID_UNSIGNED_DEVICE
         ret
     }
 
@@ -854,6 +871,18 @@ impl Account {
             DeviceKeyId::from_parts(DeviceKeyAlgorithm::Ed25519, self.device_id()),
             signature,
         );
+
+        // START_HYBRID_MASTER_ATTACH
+        // BareChat-only: add the hybrid SLH-DSA signature to the `signatures`
+        // map under a BareChat key id. `signatures` is excluded from canonical
+        // JSON and the Ed25519 entry above is already in place, so classic
+        // coverage and Element compatibility do not change. With no registered
+        // hook (upstream builds and vendor tests) this is a no-op.
+        if let Some(hook) = crate::hybrid_hook::current() {
+            hook.on_master_key_signed(cross_signing_key, self.device_id())
+                .expect("BareChat hybrid master-key attach must succeed when a hook is registered");
+        }
+        // END_HYBRID_MASTER_ATTACH
 
         Ok(())
     }
