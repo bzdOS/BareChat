@@ -53,6 +53,9 @@ python3 scripts/check_no_private.py
 step "2g/30" "core bypass gate: the Dart shell does not reach Matrix HTTP or platform crypto past the core; every current hit is an explicit allowlisted migration row (file, hit count, REQ-ID), and a new hit or a removed allowlist row fails"
 python3 scripts/check_core_bypass.py
 
+step "2h/30" "schema scenario gate: every generated headless step table drives the real widgets with no display, by semantics-id; an unimplemented action, an unwired step, a scenario without a fixture or a missing widget/text fails with its step id (placed here, before the snapshot gate, so a stale snapshot cannot hide a broken scenario)"
+no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost flutter test test/barechat/schema_scenarios_test.dart
+
 step "2b/30" "semantic markup (sema): every START_X has its END_X in the same file, no crossing, no duplicate names; the checker's own tests run first"
 python3 scripts/test_sema_check.py
 tools/sema-check.sh .
