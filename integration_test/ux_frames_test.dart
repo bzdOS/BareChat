@@ -49,7 +49,6 @@ import 'package:barechat/widgets/theme_builder.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:barechat/main.dart' as app;
-import 'package:barechat/barechat/features/dev_test_login.dart' as devtest;
 import 'package:barechat/barechat/features/dev_vmservice.dart';
 
 /// Where frames are written. Absolute because `flutter test` may run with a
@@ -86,7 +85,7 @@ final Set<String> captured = <String>{};
 /// image view for screenshot capture.
 bool _surfaceConverted = false;
 
-/// When set via --dart-define=CAPTURE_FRAME=<name>, only that one frame is
+/// When set via `--dart-define=CAPTURE_FRAME=<name>`, only that one frame is
 /// captured per run (the rest of the flow still executes). This lets a single
 /// frame be photographed without the surface-freeze that occurs when several
 /// screenshots share one convertFlutterSurfaceToImage() conversion.
@@ -103,8 +102,9 @@ List<String> _missing() =>
 /// what was on screen instead of leaving nothing to read.
 void _writeReport() {
   outDir.createSync(recursive: true);
-  File('${outDir.path}${Platform.pathSeparator}frames_report.txt')
-      .writeAsStringSync(report.join('\n'));
+  File(
+    '${outDir.path}${Platform.pathSeparator}frames_report.txt',
+  ).writeAsStringSync(report.join('\n'));
 }
 
 Future<void> _shot(WidgetTester tester, String name, String why) async {
@@ -115,32 +115,7 @@ Future<void> _shot(WidgetTester tester, String name, String why) async {
   await tester.pumpAndSettle();
   outDir.createSync(recursive: true);
   final binding = IntegrationTestWidgetsFlutterBinding.instance;
-  if (Platform.isAndroid) {
-    if (!_surfaceConverted) {
-      await binding.convertFlutterSurfaceToImage();
-      _surfaceConverted = true;
-    }
-    await tester.pumpAndSettle();
-    final bytes = await binding.takeScreenshot(name);
-    File('${outDir.path}${Platform.pathSeparator}$name.png')
-        .writeAsBytesSync(bytes);
-  } else {
-    await binding.convertFlutterSurfaceToImage();
-    await tester.pumpAndSettle();
-    final rb = find.byType(RepaintBoundary);
-    expect(rb, findsWidgets);
-    final renderObject = rb.evaluate().first.renderObject as RenderRepaintBoundary;
-    final image = await tester.binding.runAsync(() => renderObject.toImage(pixelRatio: 1.0));
-    if (image == null) {
-      fail('toImage returned null: $name');
-    }
-    final byteData = await image.toByteData(format: ImageByteFormat.png);
-    final bytes = byteData!.buffer.asUint8List();
-    File('${outDir.path}${Platform.pathSeparator}$name.png')
-        .writeAsBytesSync(bytes);
-  }
-  _captured(name);
-  late final int byteCount;
+  int byteCount;
   if (Platform.isAndroid) {
     if (!_surfaceConverted) {
       await binding.convertFlutterSurfaceToImage();
@@ -149,23 +124,28 @@ Future<void> _shot(WidgetTester tester, String name, String why) async {
     await tester.pumpAndSettle();
     final bytes = await binding.takeScreenshot(name);
     byteCount = bytes.length;
-    File('${outDir.path}${Platform.pathSeparator}$name.png')
-        .writeAsBytesSync(bytes);
+    File(
+      '${outDir.path}${Platform.pathSeparator}$name.png',
+    ).writeAsBytesSync(bytes);
   } else {
     await binding.convertFlutterSurfaceToImage();
     await tester.pumpAndSettle();
     final rb = find.byType(RepaintBoundary);
     expect(rb, findsWidgets);
-    final renderObject = rb.evaluate().first.renderObject as RenderRepaintBoundary;
-    final image = await tester.binding.runAsync(() => renderObject.toImage(pixelRatio: 1.0));
+    final renderObject =
+        rb.evaluate().first.renderObject as RenderRepaintBoundary;
+    final image = await tester.binding.runAsync(
+      () => renderObject.toImage(pixelRatio: 1.0),
+    );
     if (image == null) {
       fail('toImage returned null: $name');
     }
     final byteData = await image.toByteData(format: ImageByteFormat.png);
-    byteCount = byteData!.buffer.asUint8List().length;
-    final bytes = byteData.buffer.asUint8List();
-    File('${outDir.path}${Platform.pathSeparator}$name.png')
-        .writeAsBytesSync(bytes);
+    final bytes = byteData!.buffer.asUint8List();
+    byteCount = bytes.length;
+    File(
+      '${outDir.path}${Platform.pathSeparator}$name.png',
+    ).writeAsBytesSync(bytes);
   }
   _captured(name);
   report.add('$name captured $byteCount bytes');
@@ -183,28 +163,34 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   const barechatHead = String.fromEnvironment('BARECHAT_HEAD');
-  report.add('BARECHAT_HEAD=${barechatHead.isNotEmpty ? barechatHead : 'unknown'}');
+  report.add(
+    'BARECHAT_HEAD=${barechatHead.isNotEmpty ? barechatHead : 'unknown'}',
+  );
 
   testWidgets('frames: open chat, composer, dark theme', (tester) async {
     // The app is started the same way the guest's bundle starts it: from
     // BARECHAT_TEST_LOGIN, named by the environment, never embedded here.
     final _savedErrorWidgetBuilder = ErrorWidget.builder;
-    const _loginJson = String.fromEnvironment('BARECHAT_TEST_LOGIN');
-// Login path provided via dart-define: --dart-define=LOGIN_JSON_PATH=/data/local/tmp/bc_login.json
-// Never hardcode the path; the environment names it, never embeds it here.
+    // Login path provided via dart-define: --dart-define=LOGIN_JSON_PATH=/data/local/tmp/bc_login.json
+    // Never hardcode the path; the environment names it, never embeds it here.
     app.main([]);
 
     // --- reach the chat list ------------------------------------------------
     // The list's own element, not a coordinate. The test-login path in main()
     // runs before the router, so by the time a room row exists the session is
     // live.
-    final reachedRooms = await _visible(tester, find.text('Test Room'), tries: 120);
+    final reachedRooms = await _visible(
+      tester,
+      find.text('Test Room'),
+      tries: 120,
+    );
     report.add('reached_rooms=$reachedRooms');
 
     if (!reachedRooms) {
       // Say what IS on screen rather than capturing a login page and calling it
       // a chat list -- that is the mistake this whole class exists to prevent.
-      final texts = tester.widgetList<Text>(find.byType(Text))
+      final texts = tester
+          .widgetList<Text>(find.byType(Text))
           .map((t) => t.data)
           .where((d) => d != null && d.isNotEmpty)
           .take(25)
@@ -212,8 +198,10 @@ void main() {
       report.add('NOT_REACHED rooms. on_screen=$texts');
       await _shot(tester, 'frameA_not_reached', 'screen that was actually up');
       _writeReport();
-      fail('rooms never reached; required frames missing: '
-          '${_missing().join(', ')}');
+      fail(
+        'rooms never reached; required frames missing: '
+        '${_missing().join(', ')}',
+      );
     }
 
     await _shot(tester, 'frameA_list', 'chat list, rooms present');
@@ -222,10 +210,12 @@ void main() {
     // prefs.room_list_filter is persisted as `spaces`, so the list comes up on
     // the Spaces tab where no room row exists. Switching the filter is done by
     // the chip's own label, not by a position.
-    final allChip = find.byWidgetPredicate((w) =>
-        w is Text &&
-        (w.data?.startsWith('All') == true ||
-            w.data?.startsWith('Все') == true));
+    final allChip = find.byWidgetPredicate(
+      (w) =>
+          w is Text &&
+          (w.data?.startsWith('All') == true ||
+              w.data?.startsWith('Все') == true),
+    );
     if (allChip.evaluate().isNotEmpty) {
       await tester.tap(allChip);
       await tester.pumpAndSettle();
@@ -257,26 +247,35 @@ void main() {
         report.add('OPEN CHAT DID NOT REACH A COMPOSER');
         await _shot(tester, 'frameB_openchat_failed', 'screen after room tap');
         _writeReport();
-        fail('the room opened but no composer was present; '
-            'frameB_openchat and frameC_composer are not obtainable');
+        fail(
+          'the room opened but no composer was present; '
+          'frameB_openchat and frameC_composer are not obtainable',
+        );
       }
     } else {
       report.add('NO ROOM ROW after All');
       await _shot(tester, 'frameB_noroom', 'list with no room row');
       _writeReport();
-      fail('no room row after switching the filter to All; '
-          'frameB_openchat and frameC_composer are not obtainable');
+      fail(
+        'no room row after switching the filter to All; '
+        'frameB_openchat and frameC_composer are not obtainable',
+      );
     }
 
     // --- dark theme ---------------------------------------------------------
     // The dark-theme toggle lives on the theme settings screen
     // (/bc/settings/theme), not on the chat list. Pump it directly in the
     // same harness (the harness has no router).
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: ThemeBuilder(builder: (context, themeMode, primaryColor) => const BCThemeSettings()),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: ThemeBuilder(
+          builder: (context, themeMode, primaryColor) =>
+              const BCThemeSettings(),
+        ),
+      ),
+    );
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     // Found by the toggle's own label/icon, not by a position in the title bar.
@@ -292,18 +291,29 @@ void main() {
     ];
     Finder? toggle;
     for (final c in candidates) {
-      if (c.evaluate().isNotEmpty) { toggle = c; break; }
+      if (c.evaluate().isNotEmpty) {
+        toggle = c;
+        break;
+      }
     }
     if (toggle == null) {
       report.add('NO DARK TOGGLE FOUND in tree (semantics finding)');
-      // ignore: deprecated_member_use
-      final _dump = tester.binding.pipelineOwner.semanticsOwner?.rootSemanticsNode
-          ?.toStringDeep() ??
+      final _dump =
+          tester
+              .binding
+              .renderViews
+              .first
+              .owner
+              ?.semanticsOwner
+              ?.rootSemanticsNode
+              ?.toStringDeep() ??
           '<no semantics>';
       report.add('semantics_dump=$_dump');
       _writeReport();
-      fail('no dark-theme toggle found by any of its names; '
-          'frameD_dark is not obtainable');
+      fail(
+        'no dark-theme toggle found by any of its names; '
+        'frameD_dark is not obtainable',
+      );
     } else {
       await tester.tap(toggle);
       await tester.pumpAndSettle(const Duration(seconds: 1));
@@ -336,11 +346,17 @@ void main() {
     // the run green. A missing required frame is a failed audit, so it fails
     // here, where the reason is on the same line as the names.
     if (_captureFrame.isEmpty) {
-      expect(_missing(), isEmpty,
-          reason: 'required frames not captured: ${_missing().join(', ')}');
+      expect(
+        _missing(),
+        isEmpty,
+        reason: 'required frames not captured: ${_missing().join(', ')}',
+      );
     } else {
-      expect(captured.contains(_captureFrame), isTrue,
-          reason: 'required frame not captured: $_captureFrame');
+      expect(
+        captured.contains(_captureFrame),
+        isTrue,
+        reason: 'required frame not captured: $_captureFrame',
+      );
     }
   });
 }
