@@ -1,0 +1,28 @@
+# Core bypass allowlist for scripts/check_core_bypass.py (REQ-ARCH-001).
+# Temporary migration debt for the thin-shell direction: direct Matrix HTTP,
+# WebSocket or platform-crypto touches in the Dart layer that have not moved
+# into the Rust core yet.
+# Columns: <repo-relative .dart path> <matching-line hit count> <REQ-ID>.
+# The count is the number of lines matched by the gate patterns. Shrink or
+# remove a row as that bypass migrates into the core; a new hit, a count drift
+# or a removed row fails the gate. Keep this file free of host paths, task
+# numbers and people: it is tracked in the public repository.
+lib/barechat/agent/domain/agent_store.dart	1	REQ-ARCH-001
+lib/barechat/app/http_pusher.dart	10	REQ-PUSH-015
+lib/barechat/app/push_usecase.dart	1	REQ-PUSH-015
+lib/barechat/app/store_key_service.dart	2	REQ-ARCH-001
+lib/barechat/barechat_backend.dart	3	REQ-ARCH-001
+lib/barechat/domain/matrix_backend.dart	3	REQ-ARCH-001
+lib/barechat/domain/models.dart	1	REQ-ARCH-001
+lib/barechat/domain/sync_usecase.dart	1	REQ-ARCH-001
+lib/barechat/domain/tenor_gif_service.dart	1	REQ-ARCH-001
+lib/barechat/domain/translate.dart	1	REQ-ARCH-001
+lib/barechat/features/image_download.dart	1	REQ-ARCH-001
+lib/barechat/features/media_autosave.dart	1	REQ-ARCH-001
+lib/barechat/features/onnx_runtime_fetch.dart	1	REQ-ARCH-001
+lib/barechat/ui/chat_controller.dart	1	REQ-ARCH-001
+lib/barechat/ui/devices_page.dart	1	REQ-ARCH-001
+lib/barechat/ui/login.dart	1	REQ-ARCH-001
+lib/barechat/ui/room_directory.dart	4	REQ-ARCH-001
+lib/barechat/ui/user_settings.dart	1	REQ-ARCH-001
+lib/barechat/ui/widgets/url_preview.dart	1	REQ-ARCH-001

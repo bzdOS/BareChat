@@ -50,6 +50,9 @@ flutter gen-l10n 2>&1 | tail -3
 step "2/30" "no host-local paths or literal credentials in tracked files (placed here, near the front, deliberately: it is a fast static check and the UI-snapshot gate below halts this script under set -euo pipefail whenever the committed snapshots predate the UI sources, which is a device-recapture task -- anything wired after that point is wired in name only)"
 python3 scripts/check_no_private.py
 
+step "2g/30" "core bypass gate: the Dart shell does not reach Matrix HTTP or platform crypto past the core; every current hit is an explicit allowlisted migration row (file, hit count, REQ-ID), and a new hit or a removed allowlist row fails"
+python3 scripts/check_core_bypass.py
+
 step "2b/30" "semantic markup (sema): every START_X has its END_X in the same file, no crossing, no duplicate names; the checker's own tests run first"
 python3 scripts/test_sema_check.py
 tools/sema-check.sh .
