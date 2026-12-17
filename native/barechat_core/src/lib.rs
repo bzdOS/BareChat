@@ -138,6 +138,7 @@ use base64::prelude::{BASE64_STANDARD, Engine as _};
 // re-exports each module glob so item paths (`crate::name`, `barechat_core::name`)
 // are what they were when everything lived in this one file.
 mod e2ee_guard;
+mod hybrid_sig;
 mod client_types;
 mod client_build;
 mod room_json;

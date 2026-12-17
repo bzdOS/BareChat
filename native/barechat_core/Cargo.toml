@@ -130,6 +130,7 @@ base64 = "0.22"
 # value for `barechat_send_media`'s call into `RoomSendQueue::send_attachment`,
 # which needs a real `mime::Mime`, not a bare content-type string.
 mime = "0.3"
+slh-dsa = "0.2.0"
 
 # Android-only: matrix-sdk-sqlite's rusqlite transitively links against a
 # system libsqlite3 by default, which the Android NDK's sysroot doesn't ship
