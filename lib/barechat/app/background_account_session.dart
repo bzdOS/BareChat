@@ -40,7 +40,7 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart'
-    show BareChatBackend, resolveMxcUrl;
+    show BareChatBackend;
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
 
@@ -72,8 +72,6 @@ class BackgroundAccountSession {
     }
     final sync = SyncUseCase(
       backend,
-      resolveMxc: (mxc) =>
-          resolveMxcUrl(mxc, homeserver: homeserver, userId: backend.userId),
       accountKey: userId,
       // REQ-PLAT-034: `FlutterLocalNotificationsPlugin()` is a process-wide
       // singleton whose `.initialize()` unconditionally overwrites the

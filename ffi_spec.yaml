@@ -769,6 +769,15 @@ functions:
       - {name: job_id, type: string}
       - {name: file_json, type: string}
     ret: i32
+  # Plain media download (GET /_matrix/client/v1/media/download, or the
+  # legacy v3 endpoint); the JSON body names the media and the destination
+  # file. Hand-written in the override template (off-isolate): the core waits
+  # on the homeserver inside `block_on` and owns the token refresh.
+  - name: barechat_download_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: request_json, type: string}
+    ret: string
   - name: barechat_prune_media_cache
     params:
       - {name: handle, type: pointer}

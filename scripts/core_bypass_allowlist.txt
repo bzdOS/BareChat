@@ -12,11 +12,8 @@ lib/barechat/app/store_key_service.dart	2	REQ-ARCH-001
 lib/barechat/barechat_backend.dart	3	REQ-ARCH-001
 lib/barechat/domain/matrix_backend.dart	3	REQ-ARCH-001
 lib/barechat/domain/models.dart	1	REQ-ARCH-001
-lib/barechat/domain/sync_usecase.dart	1	REQ-ARCH-001
 lib/barechat/domain/tenor_gif_service.dart	1	REQ-ARCH-001
 lib/barechat/domain/translate.dart	1	REQ-ARCH-001
-lib/barechat/features/image_download.dart	1	REQ-ARCH-001
-lib/barechat/features/media_autosave.dart	1	REQ-ARCH-001
 lib/barechat/features/onnx_runtime_fetch.dart	1	REQ-ARCH-001
 lib/barechat/ui/chat_controller.dart	1	REQ-ARCH-001
 lib/barechat/ui/devices_page.dart	1	REQ-ARCH-001

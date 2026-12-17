@@ -7,27 +7,30 @@
 ///   preview and the message bubble (FC #2403).
 // END_IMAGE_DOWNLOAD
 import 'dart:io';
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/download_history.dart';
 import 'package:barechat/barechat/features/gallery_integration.dart';
 import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 /// Download [url] to Downloads (fallback: Documents). Returns the saved
 /// path, or throws on failure.
 Future<String> saveImageToDisk(String url) async {
-  final response = await http.get(Uri.parse(url));
-  if (response.statusCode != 200) {
-    throw HttpException('HTTP ${response.statusCode}');
+  final tmp = await getTemporaryDirectory();
+  final dest = '${tmp.path}/bc_media_${DateTime.now().microsecondsSinceEpoch}';
+  final response =
+      await BareChatBackend().downloadMedia({'url': url, 'dest': dest});
+  if (response['error'] != null) {
+    throw HttpException('media download failed: ${response['error']}');
   }
   final dir =
       await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
-  final contentType = response.headers['content-type'];
+  final contentType = response['content_type']?.toString();
   final filename = _resolvedFilename(url, contentType);
   final file = uniqueFileFor(dir.path, filename);
-  await file.writeAsBytes(response.bodyBytes, flush: true);
+  await File(dest).copy(file.path);
   // REQ-MEDIA-037 (issues #3214/#3331): record every successful save so it
   // can be revisited and re-opened from a download-history screen later.
   await DownloadHistory.record(

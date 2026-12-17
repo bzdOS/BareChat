@@ -1,12 +1,10 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,19 +34,6 @@ class _Paths extends PathProviderPlatform with MockPlatformInterfaceMixin {
   final String dir;
   @override
   Future<String?> getTemporaryPath() async => dir;
-}
-
-class _Closing extends http.BaseClient {
-  _Closing(this._inner);
-  final http.Client _inner;
-  bool closed = false;
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest r) => _inner.send(r);
-  @override
-  void close() {
-    closed = true;
-    _inner.close();
-  }
 }
 
 BCEvent _ev(String id) => BCEvent(
@@ -128,58 +113,29 @@ void main() {
     expect(reqs, 1);
   });
 
-  test('plain body is streamed to the file and the client is closed', () async {
-    final server = await HttpServer.bind('127.0.0.1', 0);
-    addTearDown(() => server.close(force: true));
-    final release = Completer<void>();
-    server.listen((req) async {
-      req.response.bufferOutput = false;
-      req.response.add(List.filled(1000, 7));
-      await req.response.flush();
-      await release.future;
-      req.response.add(List.filled(1000, 8));
-      await req.response.close();
-    });
-    final client = _Closing(http.Client());
+  test('plain attachment is downloaded by the core into the autosave file', () async {
+    final requests = <Map<String, dynamic>>[];
     final fetch = buildAutoSaveFetcher(
-      resolveMxc: (m) => 'http://127.0.0.1:${server.port}/m',
-      accessToken: () => 't',
+      download: (req) async {
+        requests.add(req);
+        final dest = req['dest'] as String;
+        File(dest).writeAsBytesSync(List.filled(2000, 7));
+        return {'path': dest, 'content_type': 'video/mp4', 'size': 2000};
+      },
       decrypt: (a, b) async => null,
-      clientFactory: () => client,
     );
-    final fut = fetch('!r', _ev(r'$e1'), 'v.mp4');
-    final dir = Directory('${tmp.path}/barechat_autosave');
-    var partial = 0;
-    for (var i = 0; i < 100 && partial == 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      if (dir.existsSync()) {
-        for (final f in dir.listSync().whereType<File>()) {
-          partial += f.lengthSync();
-        }
-      }
-    }
-    expect(partial, greaterThan(0), reason: 'file grows before body ends');
-    release.complete();
-    final path = await fut;
+    final path = await fetch('!r', _ev(r'$e1'), 'v.mp4');
+    expect(requests.single['mxc'], r'mxc://x/$e1');
+    expect(path, isNotNull);
     expect(File(path!).lengthSync(), 2000);
-    expect(client.closed, isTrue);
+    expect(path, contains('barechat_autosave'));
   });
 
-  test('non-200 returns null and closes the client', () async {
-    final server = await HttpServer.bind('127.0.0.1', 0);
-    addTearDown(() => server.close(force: true));
-    server.listen((req) async {
-      req.response.statusCode = 404;
-      await req.response.close();
-    });
-    final client = _Closing(http.Client());
+  test('a failed download returns null', () async {
     final fetch = buildAutoSaveFetcher(
-      resolveMxc: (m) => 'http://127.0.0.1:${server.port}/m',
-      accessToken: () => null,
+      download: (req) async => {'error': 'HTTP 404'},
       decrypt: (a, b) async => null,
-      clientFactory: () => client,
     );
     expect(await fetch('!r', _ev(r'$e2'), 'v.mp4'), isNull);
-    expect(client.closed, isTrue);
   });
 }

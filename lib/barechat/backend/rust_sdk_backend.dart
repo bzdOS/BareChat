@@ -299,6 +299,9 @@ typedef _PrepareStickerMediaDart = int Function(Pointer<Void>, Pointer<Utf8>, Po
 typedef _DecryptMediaC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _DecryptMediaDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
+typedef _DownloadMediaC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _DownloadMediaDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+
 typedef _PruneMediaCacheC = Int32 Function(Pointer<Void>, Int32, Int32);
 typedef _PruneMediaCacheDart = int Function(Pointer<Void>, int, int);
 
@@ -866,6 +869,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _uploadMediaForRoom = PerfTrace.w7('upload_media_for_room', _native<_UploadMediaForRoomDart>('barechat_upload_media_for_room', () => _lib!.lookupFunction<_UploadMediaForRoomC, _UploadMediaForRoomDart>('barechat_upload_media_for_room')));
     _prepareStickerMedia = PerfTrace.w4('prepare_sticker_media', _native<_PrepareStickerMediaDart>('barechat_prepare_sticker_media', () => _lib!.lookupFunction<_PrepareStickerMediaC, _PrepareStickerMediaDart>('barechat_prepare_sticker_media')));
     _decryptMedia = PerfTrace.w3('decrypt_media', _native<_DecryptMediaDart>('barechat_decrypt_media', () => _lib!.lookupFunction<_DecryptMediaC, _DecryptMediaDart>('barechat_decrypt_media')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_DownloadMediaC, _DownloadMediaDart>('barechat_download_media');
     _pruneMediaCache = PerfTrace.w3('prune_media_cache', _native<_PruneMediaCacheDart>('barechat_prune_media_cache', () => _lib!.lookupFunction<_PruneMediaCacheC, _PruneMediaCacheDart>('barechat_prune_media_cache')));
     _sendEditStart = PerfTrace.w8('send_edit_start', _native<_SendEditStartDart>('barechat_send_edit_start', () => _lib!.lookupFunction<_SendEditStartC, _SendEditStartDart>('barechat_send_edit_start')));
     _sendReplyStart = PerfTrace.w6('send_reply_start', _native<_SendReplyStartDart>('barechat_send_reply_start', () => _lib!.lookupFunction<_SendReplyStartC, _SendReplyStartDart>('barechat_send_reply_start')));
@@ -4438,6 +4444,24 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         () => _stringCallArgsInIsolate(address, 'barechat_set_pusher', [body])));
     if (json == null || json.isEmpty) {
       throw Exception('Set pusher failed');
+    }
+    return jsonDecode(json) as Map<String, dynamic>;
+  }
+
+  /// The media download waits on the homeserver inside `block_on`; off the UI
+  /// isolate like [publicRooms], through static helpers only. The core owns
+  /// the authenticated Matrix request, the bearer token and its refresh; the
+  /// request names the media (`mxc` or a resolved media `url`) and the `dest`
+  /// file, and the answer is `{"path", "content_type", "size"}` or `error`.
+  @override
+  Future<Map<String, dynamic>> downloadMedia(Map<String, dynamic> request) async {
+    _check();
+    final body = jsonEncode(request);
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => Isolate.run(
+        () => _stringCallArgsInIsolate(address, 'barechat_download_media', [body])));
+    if (json == null || json.isEmpty) {
+      throw Exception('Download media failed');
     }
     return jsonDecode(json) as Map<String, dynamic>;
   }

@@ -31,7 +31,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_app_badger/flutter_app_badger.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -126,7 +125,6 @@ class SyncUseCase {
   /// silent; a room already seen in the first batch notifies normally.
   bool _loginBacklogOpen = false;
   final MatrixBackend _backend;
-  final String Function(String mxc)? _resolveMxc;
 
   /// REQ-PLAT-034: the app's one real notification-response handler
   /// (Reply/Mark-as-read quick actions + taps, `PushUseCase.
@@ -258,12 +256,10 @@ class SyncUseCase {
 
   SyncUseCase(
     this._backend, {
-    String Function(String mxc)? resolveMxc,
     void Function(NotificationResponse)? onNotificationResponse,
     String? accountKey,
     List<BCRoom> Function(List<BCRoom>)? orderRooms,
-  }) : _resolveMxc = resolveMxc,
-       _orderRooms = orderRooms,
+  }) : _orderRooms = orderRooms,
        _onNotificationResponse = onNotificationResponse,
        _accountKey = accountKey {
     // Only a server sync response carries a non-empty nextBatch. Local
@@ -1232,8 +1228,7 @@ class SyncUseCase {
   late final MediaAutoSave mediaAutoSave = MediaAutoSave(
     prefs: SharedPreferences.getInstance,
     fetcher: buildAutoSaveFetcher(
-      resolveMxc: (m) => _resolveMxc?.call(m) ?? '',
-      accessToken: _backend.getAccessTokenSync,
+      download: _backend.downloadMedia,
       decrypt: _backend.decryptMedia,
     ),
     sink: PlatformAutoSaveSink(),
@@ -1286,26 +1281,28 @@ class SyncUseCase {
         : !app.boolOf(SettingKeys.notifyGroupRooms);
   }
 
-  /// purpose: Download+cache a room's avatar image, resolved via the
-  /// [_resolveMxc] callback, for use as a notification icon/attachment
-  /// (#664). Best-effort: any failure (no network, no avatar, no callback)
+  /// purpose: Download+cache a room's avatar image through the core's
+  /// authenticated media download, for use as a notification icon/attachment
+  /// (#664). Best-effort: any failure (no network, no avatar, no session)
   /// just means no icon, never an exception.
   Future<Uint8List?> _avatarBytes(BCRoom room) async {
-    final resolve = _resolveMxc;
     final mxc = room.avatarUrl;
-    if (resolve == null || mxc == null || mxc.isEmpty) return null;
-    final url = resolve(mxc);
-    final cached = _avatarCache[url];
+    if (mxc == null || mxc.isEmpty) return null;
+    final cached = _avatarCache[mxc];
     if (cached != null) return cached;
     try {
-      final res = await http
-          .get(Uri.parse(url))
+      final dir = await getTemporaryDirectory();
+      final dest = '${dir.path}/bc_avatar_${room.id.hashCode}.media';
+      final res = await _backend
+          .downloadMedia({'mxc': mxc, 'dest': dest})
           .timeout(const Duration(seconds: 5));
-      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      if (res['error'] != null) return null;
+      final bytes = await File(dest).readAsBytes();
+      if (bytes.isEmpty) return null;
       if (_avatarCache.length >= 30)
         _avatarCache.remove(_avatarCache.keys.first);
-      _avatarCache[url] = res.bodyBytes;
-      return res.bodyBytes;
+      _avatarCache[mxc] = bytes;
+      return bytes;
     } catch (_) {
       return null;
     }

@@ -15,7 +15,6 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gal/gal.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -278,13 +277,18 @@ class PlatformAutoSaveSink implements AutoSaveSink, AutoSaveAccess {
   }
 }
 
-/// The production fetcher: plain attachments over HTTP with the session
-/// token, encrypted ones through [decrypt] (the core's decrypted-media job).
+/// Downloads one media item through the core into [dest].
+/// The request is `{"mxc": ..., "dest": ...}`; the answer is the core's
+/// `{"path", "content_type", "size"}` or `{"error": ...}`.
+typedef AutoSaveDownloader =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> request);
+
+/// The production fetcher: plain attachments through [download] (the core's
+/// authenticated media download, which owns the bearer token), encrypted ones
+/// through [decrypt] (the core's decrypted-media job).
 AutoSaveFetcher buildAutoSaveFetcher({
-  required String Function(String mxc) resolveMxc,
-  required String? Function() accessToken,
+  required AutoSaveDownloader download,
   required Future<String?> Function(String jobId, String fileJson) decrypt,
-  http.Client Function()? clientFactory,
 }) {
   return (roomId, ev, name) async {
     final tmp = await getTemporaryDirectory();
@@ -306,37 +310,12 @@ AutoSaveFetcher buildAutoSaveFetcher({
     }
     final mxc = ev.content?['url']?.toString();
     if (mxc == null || mxc.isEmpty) return null;
-    final token = accessToken();
-    final client = (clientFactory ?? http.Client.new)();
     try {
-      final req = http.Request('GET', Uri.parse(resolveMxc(mxc)));
-      if (token != null && token.isNotEmpty) {
-        req.headers['Authorization'] = 'Bearer $token';
-      }
-      final res = await client.send(req);
-      if (res.statusCode != 200) {
-        await res.stream.drain<void>();
-        return null;
-      }
-      final out = await File(dest).open(mode: FileMode.write);
-      try {
-        await for (final chunk in res.stream) {
-          await out.writeFrom(chunk);
-        }
-        await out.flush();
-        await out.close();
-      } catch (_) {
-        try {
-          await out.close();
-        } catch (_) {}
-        try {
-          File(dest).deleteSync();
-        } catch (_) {}
-        rethrow;
-      }
+      final res = await download({'mxc': mxc, 'dest': dest});
+      if (res['error'] != null || res['path'] == null) return null;
       return dest;
-    } finally {
-      client.close();
+    } catch (_) {
+      return null;
     }
   };
 }

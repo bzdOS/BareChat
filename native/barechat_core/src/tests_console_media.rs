@@ -403,6 +403,28 @@ mod console_media_tests {
         let _ = std::fs::remove_dir_all(&out);
     }
 
+    // REQ-MEDIA-039/041: the plain-media download the shell used to make with
+    // package:http and a bearer token it read itself now goes through the
+    // core's client; the fetched bytes land in the named file and the
+    // response's content type comes back to the caller.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn req_media_039_download_media_writes_the_file_and_returns_its_type() {
+        let bytes: Vec<u8> = (0..2500u32).map(|i| (i * 13 % 251) as u8).collect();
+        let (client, _rec, server) = client_for(event_handler(json!({}), bytes.clone())).await;
+        let out = tmp("download");
+        let dest = out.join("a.png");
+        let (content_type, size) =
+            crate::media::download_media_to_file(&client, "mxc://localhost/abc", dest.to_str().unwrap())
+                .await
+                .expect("download ok");
+        // the mock homeserver answers every body as application/json
+        assert_eq!(content_type.as_deref(), Some("application/json"));
+        assert_eq!(size, bytes.len());
+        assert_eq!(std::fs::read(&dest).unwrap(), bytes);
+        server.abort();
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn fetch_media_decrypts_an_encrypted_attachment() {
         let plain: Vec<u8> = (0..4000u32).map(|i| (i * 31 % 247) as u8).collect();

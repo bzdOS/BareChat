@@ -106,7 +106,6 @@ class BareChatBackend extends ChangeNotifier {
     // Initialize use cases with the mock backend
     _instance._sync = SyncUseCase(
       mock,
-      resolveMxc: (mxc) => '',
       onNotificationResponse: null,
     );
     _instance._forwardSessionEnded();
@@ -427,7 +426,6 @@ class BareChatBackend extends ChangeNotifier {
     // [SyncUseCase.initNotifications]'s doc comments.
     _sync = SyncUseCase(
       _backend!,
-      resolveMxc: resolveMxc,
       onNotificationResponse: notificationResponseHandler,
       orderRooms: _inCoreOrder,
     );
@@ -1321,6 +1319,13 @@ class BareChatBackend extends ChangeNotifier {
         ? null
         : {'Authorization': 'Bearer $token'};
   }
+
+  /// REQ-MEDIA-039/041: downloads plain Matrix media through the core (the
+  /// authenticated media endpoint, token refresh included) instead of a Dart
+  /// HTTP client holding the bearer token. [request] names the media (`mxc`
+  /// or a resolved media `url`) and the `dest` file to write.
+  Future<Map<String, dynamic>> downloadMedia(Map<String, dynamic> request) =>
+      _backend!.downloadMedia(request);
 
   @override
   void dispose() {

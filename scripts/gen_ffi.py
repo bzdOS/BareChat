@@ -375,6 +375,9 @@ def _lookup_only(fn, cfg):
                           f'{cfg.prefix}public_rooms',
                           # Pusher registration: same shape and the same wait.
                           f'{cfg.prefix}set_pusher',
+                          # Media download: resolved on the isolate that makes
+                          # the request (the override), like public rooms.
+                          f'{cfg.prefix}download_media',
                           # Handle-free; the static chatListCompute resolves the
                           # symbol itself.
                           f'{cfg.prefix}chat_list_compute',

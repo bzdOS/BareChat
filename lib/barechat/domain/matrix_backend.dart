@@ -710,6 +710,13 @@ abstract class MatrixBackend {
   /// second call for the same attachment is a cache hit.
   Future<String?> decryptMedia(String jobId, String fileJson);
 
+  /// Downloads plain Matrix media (REQ-MEDIA-039/041) through the core, which
+  /// owns the authenticated media download request, the bearer token and its
+  /// refresh. [request] is
+  /// `{"mxc"|"url", "dest": "<file to write>"}`; the answer is
+  /// `{"path", "content_type", "size"}` or `{"error": "..."}`.
+  Future<Map<String, dynamic>> downloadMedia(Map<String, dynamic> request);
+
   /// Total bytes currently used by the on-disk decrypted-media cache
   /// (REQ-PLAT-026) — lets a Settings screen show a real, non-zero storage
   /// number instead of leaving BareChat's footprint opaque.

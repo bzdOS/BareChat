@@ -2825,6 +2825,24 @@
     return jsonDecode(json) as Map<String, dynamic>;
   }
 
+  /// The media download waits on the homeserver inside `block_on`; off the UI
+  /// isolate like [publicRooms], through static helpers only. The core owns
+  /// the authenticated Matrix request, the bearer token and its refresh; the
+  /// request names the media (`mxc` or a resolved media `url`) and the `dest`
+  /// file, and the answer is `{"path", "content_type", "size"}` or `error`.
+  @override
+  Future<Map<String, dynamic>> downloadMedia(Map<String, dynamic> request) async {
+    _check();
+    final body = jsonEncode(request);
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => Isolate.run(
+        () => _stringCallArgsInIsolate(address, 'barechat_download_media', [body])));
+    if (json == null || json.isEmpty) {
+      throw Exception('Download media failed');
+    }
+    return jsonDecode(json) as Map<String, dynamic>;
+  }
+
   @override
   Future<void> setDisplayName(
     String name,

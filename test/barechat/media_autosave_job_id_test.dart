@@ -44,8 +44,11 @@ void main() {
     }
 
     final fetch = buildAutoSaveFetcher(
-      resolveMxc: (m) => m,
-      accessToken: () => null,
+      download: (req) async {
+        final dest = req['dest'] as String;
+        File(dest).writeAsStringSync('downloaded');
+        return {'path': dest, 'content_type': null, 'size': 10};
+      },
       decrypt: core,
     );
     final ev = BCEvent(

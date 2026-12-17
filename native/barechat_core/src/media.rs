@@ -78,7 +78,10 @@ pub(crate) fn sanitize_cache_key(s: &str) -> String {
 /// matrix-sdk's own negotiation in `Media::get_media_content`
 /// (matrix-sdk-0.18.0/src/media.rs) rather than hardcoding one endpoint.
 #[allow(deprecated)]
-pub(crate) async fn fetch_media_bytes(client: &Client, mxc: &str) -> Result<Vec<u8>, String> {
+pub(crate) async fn fetch_media_bytes_with_type(
+    client: &Client,
+    mxc: &str,
+) -> Result<(Vec<u8>, Option<String>), String> {
     let mxc_ref: &MxcUri = <&MxcUri>::from(mxc);
     if !mxc_ref.is_valid() { return Err("invalid mxc url".to_string()); }
     let supported = client.supported_versions().await.map_err(|e| e.to_string())?;
@@ -87,12 +90,161 @@ pub(crate) async fn fetch_media_bytes(client: &Client, mxc: &str) -> Result<Vec<
     if use_auth {
         let req = ruma::api::client::authenticated_media::get_content::v1::Request::from_uri(mxc_ref)
             .map_err(|e| e.to_string())?;
-        Ok(client.send(req).await.map_err(|e| e.to_string())?.file)
+        let res = client.send(req).await.map_err(|e| e.to_string())?;
+        Ok((res.file, res.content_type))
     } else {
         let req = get_content::v3::Request::from_url(mxc_ref).map_err(|e| e.to_string())?;
-        Ok(client.send(req).await.map_err(|e| e.to_string())?.file)
+        let res = client.send(req).await.map_err(|e| e.to_string())?;
+        Ok((res.file, res.content_type))
     }
 }
+
+/// [fetch_media_bytes_with_type] when only the bytes are wanted (decrypt,
+/// sticker re-upload, console fetch).
+#[allow(deprecated)]
+pub(crate) async fn fetch_media_bytes(client: &Client, mxc: &str) -> Result<Vec<u8>, String> {
+    fetch_media_bytes_with_type(client, mxc).await.map(|(bytes, _)| bytes)
+}
+
+// ──────────────── plain media download to a file ────────────────
+
+// START_MEDIA_DOWNLOAD_REQUEST
+/// purpose: The media download request from the Dart JSON body, so the shell
+///   names the media it has and the file it wants, and the core owns the
+///   authenticated Matrix request, the token refresh and the write.
+/// input: request_json:
+///   `{"mxc"?: "mxc://server/id", "url"?: "https://...", "dest": "/abs/path"}`
+///   exactly one of `mxc`/`url` (a resolved Matrix media URL is accepted and
+///   turned back into its mxc URI, see [`media_mxc_from_url`]); `dest` is the
+///   file to write and is required.
+/// output: `(mxc, dest)`, or a message naming the field that did not parse.
+/// sideEffects: none.
+// END_MEDIA_DOWNLOAD_REQUEST
+pub(crate) fn media_download_request_from_json(
+    request_json: &str,
+) -> Result<(String, String), String> {
+    let v: serde_json::Value = serde_json::from_str(request_json)
+        .map_err(|e| format!("media download request is not JSON: {e}"))?;
+    let obj = v
+        .as_object()
+        .ok_or("media download request must be a JSON object".to_string())?;
+    let dest = obj
+        .get("dest")
+        .and_then(|d| d.as_str())
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .ok_or("media download request needs a non-empty dest")?
+        .to_owned();
+    let mxc = match obj
+        .get("mxc")
+        .and_then(|m| m.as_str())
+        .map(str::trim)
+        .filter(|m| !m.is_empty())
+    {
+        Some(m) => m.to_owned(),
+        None => {
+            let url = obj
+                .get("url")
+                .and_then(|u| u.as_str())
+                .map(str::trim)
+                .filter(|u| !u.is_empty())
+                .ok_or("media download request needs mxc or url")?;
+            media_mxc_from_url(url)?
+        }
+    };
+    Ok((mxc, dest))
+}
+
+// START_MEDIA_MXC_FROM_URL
+/// purpose: The mxc URI a resolved Matrix media URL points at, so a caller
+///   holding only the URL built for rendering can still download through the
+///   core's authenticated request. Understands the authenticated
+///   (`/_matrix/client/v1/media/download/...`) and legacy
+///   (`/_matrix/media/v3/download/...`) shapes, plus their `/thumbnail/`
+///   variants; a bare mxc URI passes through.
+/// input: url: &str.
+/// output: `mxc://<server>/<id>`, or a message when the URL is not Matrix media.
+/// sideEffects: none.
+// END_MEDIA_MXC_FROM_URL
+pub(crate) fn media_mxc_from_url(url: &str) -> Result<String, String> {
+    if url.starts_with("mxc://") {
+        return Ok(url.to_owned());
+    }
+    let parsed = url::Url::parse(url).map_err(|e| format!("media url is not a URL: {e}"))?;
+    let segments: Vec<&str> = parsed
+        .path_segments()
+        .map(|s| s.filter(|p| !p.is_empty()).collect())
+        .unwrap_or_default();
+    for marker in ["download", "thumbnail"] {
+        if let Some(i) = segments.iter().position(|s| *s == marker) {
+            if segments.len() >= i + 3 {
+                return Ok(format!("mxc://{}/{}", segments[i + 1], segments[i + 2]));
+            }
+        }
+    }
+    Err(format!("not a Matrix media URL: {url}"))
+}
+
+/// purpose: Download one media item through [fetch_media_bytes_with_type] and
+///   write it to `dest` (parent directories are created).
+/// output: `(content_type, size)`, or the fetch/write error.
+/// sideEffects: one homeserver request and one file write.
+pub(crate) async fn download_media_to_file(
+    client: &Client,
+    mxc: &str,
+    dest: &str,
+) -> Result<(Option<String>, usize), String> {
+    let (bytes, content_type) = fetch_media_bytes_with_type(client, mxc).await?;
+    let path = Path::new(dest);
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
+    std::fs::write(path, &bytes).map_err(|e| e.to_string())?;
+    Ok((content_type, bytes.len()))
+}
+
+// START_DOWNLOAD_MEDIA
+/// purpose: Download Matrix media through the core's Matrix client (the
+///   `GET /_matrix/client/v1/media/download` request the shell used to make
+///   with `package:http` and a bearer token it read itself, REQ-MEDIA-039/041).
+///   The core's request path owns the access-token refresh, so an expired
+///   token is refreshed and the request retried here exactly as for `/sync`.
+/// input: `request_json` as [`media_download_request_from_json`] reads it.
+/// output: `{"path": "...", "content_type": "..."|null, "size": N}`, or
+///   `{"error": "..."}`. The caller frees the string with `barechat_free_string`.
+/// sideEffects: one request to the homeserver and one file write, inside `block_on`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_download_media(
+    handle: *mut BareChatClient,
+    request_json: *const c_char,
+) -> *mut c_char {
+    let bc = handle_ref!(handle, err_json("null client handle"));
+    let request_json = ffi_core::cstr_arg!(bc, request_json).to_owned();
+    let (mxc, dest) = match media_download_request_from_json(&request_json) {
+        Ok(r) => r,
+        Err(e) => {
+            set_err(bc, &e);
+            return err_json(&e);
+        }
+    };
+    let client = match client_or_int(bc) {
+        Ok(c) => c,
+        Err(_) => return err_json("not logged in"),
+    };
+    match bc.rt.block_on(download_media_to_file(&client, &mxc, &dest)) {
+        Ok((content_type, size)) => to_c_string(
+            &serde_json::json!({"path": dest, "content_type": content_type, "size": size})
+                .to_string(),
+        ),
+        Err(e) => {
+            set_err(bc, &e);
+            err_json(&e)
+        }
+    }
+}
+// END_DOWNLOAD_MEDIA
 
 /// Upload `data` into `room`, choosing the content shape the Matrix spec
 /// wants for that room: plain `{"url": "mxc://..."}` for an unencrypted room
@@ -943,5 +1095,55 @@ mod media_cache_cap_tests {
         assert_eq!(media_cache_total_size(&dir), 0);
         // Must not panic even though the directory was never created.
         enforce_media_cache_cap(&dir, 1_000);
+    }
+}
+
+#[cfg(test)]
+mod media_download_tests {
+    use super::{media_download_request_from_json, media_mxc_from_url};
+
+    // REQ-MEDIA-039/041: media is fetched through the core's authenticated
+    // Matrix client, so the shell hands it the media and the destination and
+    // the core reads the rest. These pin that request shape.
+    #[test]
+    fn req_media_039_download_request_reads_mxc_and_dest() {
+        let (mxc, dest) = media_download_request_from_json(
+            r#"{"mxc":"mxc://matrix.org/abc123","dest":"/tmp/bc/out.png"}"#,
+        )
+        .unwrap();
+        assert_eq!(mxc, "mxc://matrix.org/abc123");
+        assert_eq!(dest, "/tmp/bc/out.png");
+    }
+
+    #[test]
+    fn req_media_039_download_request_turns_a_media_url_into_its_mxc() {
+        let (mxc, _) = media_download_request_from_json(
+            r#"{"url":"https://hs.example/_matrix/client/v1/media/download/matrix.org/abc123","dest":"/tmp/o"}"#,
+        )
+        .unwrap();
+        assert_eq!(mxc, "mxc://matrix.org/abc123");
+        // The legacy and thumbnail shapes point at the same media.
+        assert_eq!(
+            media_mxc_from_url("https://hs.example/_matrix/media/v3/download/matrix.org/abc123").unwrap(),
+            "mxc://matrix.org/abc123"
+        );
+        assert_eq!(
+            media_mxc_from_url("https://hs.example/_matrix/client/v1/media/thumbnail/matrix.org/abc123?width=32").unwrap(),
+            "mxc://matrix.org/abc123"
+        );
+        assert_eq!(media_mxc_from_url("mxc://x/y").unwrap(), "mxc://x/y");
+    }
+
+    #[test]
+    fn req_media_039_download_request_rejects_bad_bodies() {
+        assert!(media_download_request_from_json("[]").is_err());
+        assert!(media_download_request_from_json("not json").is_err());
+        assert!(media_download_request_from_json(r#"{"mxc":"mxc://x/y"}"#).is_err());
+        assert!(media_download_request_from_json(r#"{"dest":"/tmp/o"}"#).is_err());
+        assert!(media_download_request_from_json(
+            r#"{"url":"https://example.com/not-matrix","dest":"/tmp/o"}"#
+        )
+        .is_err());
+        assert!(media_mxc_from_url("https://example.com/foo").is_err());
     }
 }
