@@ -15,7 +15,6 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
-import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -2123,9 +2122,9 @@ Widget withHoverTooltip(String message, Widget child) => Semantics(
 ///   the control's own `tooltip:` carries; child: Widget — the control.
 /// output: Widget — the control under Tooltip, MergeSemantics and Semantics(identifier).
 Widget withSemanticsIdAndTooltip(String id, String tooltip, Widget child) =>
-    BCHoverTip(
+    Tooltip(
       message: tooltip,
-      waitDuration: Duration.zero,
+      excludeFromSemantics: true,
       child: MergeSemantics(
         child: Semantics(
           identifier: id,
