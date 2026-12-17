@@ -21,6 +21,7 @@
 pub mod backups;
 mod ciphers;
 pub mod dehydrated_devices;
+pub mod hybrid_hook;
 mod error;
 mod file_encryption;
 mod gossiping;

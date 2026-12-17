@@ -154,7 +154,7 @@ pub struct UnsignedDeviceInfo {
     pub device_display_name: Option<String>,
 
     #[serde(flatten)]
-    other: BTreeMap<String, Value>,
+    other: serde_json::Map<String, Value>,
 }
 
 impl UnsignedDeviceInfo {
@@ -165,8 +165,30 @@ impl UnsignedDeviceInfo {
 
     /// Checks whether all fields are empty / `None`.
     pub fn is_empty(&self) -> bool {
-        self.device_display_name.is_none()
+        // START_HYBRID_UNSIGNED_ACCESS
+        // The flattened `other` map counts as non-empty: otherwise an unsigned
+        // object carrying only BareChat hybrid fields would be skipped by
+        // `skip_serializing_if`, dropping them from the uploaded keys.
+        self.device_display_name.is_none() && self.other.is_empty()
+        // END_HYBRID_UNSIGNED_ACCESS
     }
+
+    // START_HYBRID_UNSIGNED_FIELDS
+    // purpose: expose the flattened unsigned extra map so the BareChat hybrid
+    //   hook can attach marker/vk/sig without extending the vendored struct.
+    // input/output: read/write access to the unknown unsigned JSON fields.
+    // sideEffects: none.
+    /// Extra unsigned fields flattened into the JSON object. Element ignores
+    /// unknown fields; BareChat carries its hybrid signature here.
+    pub fn extra_fields(&self) -> &serde_json::Map<String, Value> {
+        &self.other
+    }
+
+    /// Mutable access to the extra unsigned fields.
+    pub fn extra_fields_mut(&mut self) -> &mut serde_json::Map<String, Value> {
+        &mut self.other
+    }
+    // END_HYBRID_UNSIGNED_FIELDS
 }
 
 /// An enum over the different key types a device can have.

@@ -139,6 +139,7 @@ use base64::prelude::{BASE64_STANDARD, Engine as _};
 // are what they were when everything lived in this one file.
 mod e2ee_guard;
 mod hybrid_sig;
+mod hybrid_wiring;
 mod client_types;
 mod client_build;
 mod room_json;

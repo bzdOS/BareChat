@@ -224,6 +224,25 @@ impl IdentityManager {
         store: Store,
         device_keys: DeviceKeys,
     ) -> StoreResult<DeviceChange> {
+        // START_HYBRID_RECEIVE_VERIFY
+        // Mandatory BareChat hybrid check on received device keys. Foreign /
+        // Element devices (no BareChat marker) return Ok(()) and pass through
+        // untouched; a marked BareChat device whose hybrid signature is missing
+        // or invalid is rejected (not stored) instead of being silently treated
+        // as a legacy Element device.
+        if let Some(hook) = crate::hybrid_hook::current() {
+            if let Err(error) = hook.verify_incoming_device(&device_keys) {
+                warn!(
+                    user_id = ?device_keys.user_id,
+                    device_id = ?device_keys.device_id,
+                    error = ?error,
+                    "Rejecting device: mandatory BareChat hybrid signature check failed",
+                );
+                return Ok(DeviceChange::None);
+            }
+        }
+        // END_HYBRID_RECEIVE_VERIFY
+
         let old_device =
             store.get_device_data(&device_keys.user_id, &device_keys.device_id).await?;
 

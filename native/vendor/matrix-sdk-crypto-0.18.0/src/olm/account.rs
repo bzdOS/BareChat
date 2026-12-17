@@ -801,6 +801,18 @@ impl Account {
             signature,
         );
 
+        // START_HYBRID_DEVICE_ATTACH
+        // BareChat-only: attach the hybrid SLH-DSA signature + marker into
+        // `unsigned` after the Ed25519 signature was produced. `unsigned` is
+        // excluded from Ed25519 canonical JSON, so classic coverage and Element
+        // compatibility are unchanged. With no registered hook (upstream builds
+        // and vendor tests) this is a no-op.
+        if let Some(hook) = crate::hybrid_hook::current() {
+            hook.on_device_keys_signed(&mut device_keys)
+                .expect("BareChat hybrid device-key attach must succeed when a hook is registered");
+        }
+        // END_HYBRID_DEVICE_ATTACH
+
         device_keys
     }
 
