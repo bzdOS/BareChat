@@ -28,6 +28,50 @@ Future<List<BCUser>> roomMembersLocal(MatrixBackend backend, String roomId) =>
         ? (backend as LocalMembersSource).getMembersLocal(roomId)
         : backend.getMembers(roomId);
 
+/// purpose: A backend that can page the public room directory: rooms the
+///   homeserver lists publicly, searchable and paged by a batch token. Kept
+///   apart from [MatrixBackend] (like [LocalMembersSource]) so the many test
+///   doubles that lack it keep compiling; callers use [publicRooms].
+///   REQ-ROOM-023 (join public rooms from the directory), REQ-FIND-012
+///   (search the directory by name).
+abstract interface class PublicRoomsSource {
+  /// purpose: One directory page through the core.
+  /// input: server: String? — list another server's directory (null: ours);
+  ///   since: String? — the previous page's next batch token; searchTerm:
+  ///   String? — filter by room name/alias; limit: int — page size.
+  /// output: the endpoint's page map (`chunk`, `next_batch`, ...); on failure
+  ///   a map with `error` and, when the server answered, `status`.
+  Future<Map<String, dynamic>> publicRooms({
+    String? server,
+    String? since,
+    String? searchTerm,
+    int limit = 50,
+  });
+}
+
+/// purpose: Page the public room directory when [backend] can, else fail with
+///   an [UnsupportedError] (a backend without the directory has nothing to
+///   show, not an empty directory).
+Future<Map<String, dynamic>> publicRoomsOf(
+  MatrixBackend backend, {
+  String? server,
+  String? since,
+  String? searchTerm,
+  int limit = 50,
+}) {
+  if (backend is PublicRoomsSource) {
+    return (backend as PublicRoomsSource).publicRooms(
+      server: server,
+      since: since,
+      searchTerm: searchTerm,
+      limit: limit,
+    );
+  }
+  return Future.error(
+    UnsupportedError('this backend has no public room directory'),
+  );
+}
+
 /// purpose: A backend that can send an event of any type (a spec `m.sticker` is
 ///   its own event type, not an `m.room.message` with a msgtype) through the
 ///   same persisted send queue as [MatrixBackend.sendMessage]: it does not wait

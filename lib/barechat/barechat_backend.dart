@@ -1039,6 +1039,27 @@ class BareChatBackend extends ChangeNotifier {
     await _room.joinRoom(roomId, via: via);
     _sync.markJoined(roomId);
   }
+
+  /// One page of the public room directory, made by the core (REQ-ROOM-023,
+  /// REQ-FIND-012): the shell only renders it. See [PublicRoomsSource].
+  Future<Map<String, dynamic>> publicRooms({
+    String? server,
+    String? since,
+    String? searchTerm,
+    int limit = 50,
+  }) {
+    final backend = _backend;
+    if (backend == null) {
+      return Future.error(StateError('backend not initialized'));
+    }
+    return publicRoomsOf(
+      backend,
+      server: server,
+      since: since,
+      searchTerm: searchTerm,
+      limit: limit,
+    );
+  }
   Future<void> knockRoom(String roomIdOrAlias, {String? reason}) =>
       _backend!.knockRoom(roomIdOrAlias, reason: reason);
   Future<void> inviteUser(String roomId, String userId) =>

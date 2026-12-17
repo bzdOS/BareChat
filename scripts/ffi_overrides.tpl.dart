@@ -2776,6 +2776,37 @@
 
 
 
+  /// The directory request waits on the homeserver inside `block_on`; off the
+  /// UI isolate like [joinRoom], through static helpers only. The body JSON is
+  /// what the core's request builder reads; the answer keeps the endpoint's
+  /// page fields, or `error` and `status` when it failed.
+  @override
+  Future<Map<String, dynamic>> publicRooms({
+    String? server,
+    String? since,
+    String? searchTerm,
+    int limit = 50,
+  }) async {
+    _check();
+    final body = <String, dynamic>{'limit': limit};
+    if (server != null && server.trim().isNotEmpty) {
+      body['server'] = server.trim();
+    }
+    if (since != null) body['since'] = since;
+    if (searchTerm != null && searchTerm.trim().isNotEmpty) {
+      body['filter'] = {'generic_search_term': searchTerm.trim()};
+    }
+    final request = jsonEncode(body);
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(
+        () => Isolate.run(() => _stringCallArgsInIsolate(
+            address, 'barechat_public_rooms', [request])));
+    if (json == null || json.isEmpty) {
+      throw Exception('Public rooms failed');
+    }
+    return jsonDecode(json) as Map<String, dynamic>;
+  }
+
   @override
   Future<void> setDisplayName(
     String name,

@@ -23,6 +23,5 @@ lib/barechat/features/onnx_runtime_fetch.dart	1	REQ-ARCH-001
 lib/barechat/ui/chat_controller.dart	1	REQ-ARCH-001
 lib/barechat/ui/devices_page.dart	1	REQ-ARCH-001
 lib/barechat/ui/login.dart	1	REQ-ARCH-001
-lib/barechat/ui/room_directory.dart	4	REQ-ARCH-001
 lib/barechat/ui/user_settings.dart	1	REQ-ARCH-001
 lib/barechat/ui/widgets/url_preview.dart	1	REQ-ARCH-001

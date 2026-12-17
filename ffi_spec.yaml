@@ -672,6 +672,14 @@ functions:
       - {name: via_json, type: string}
     ret: i32
     error: "Join room failed"
+  # Public room directory page; the request body JSON is built by the caller.
+  # Hand-written in the override template (off-isolate): the core waits on the
+  # homeserver inside `block_on`.
+  - name: barechat_public_rooms
+    params:
+      - {name: handle, type: pointer}
+      - {name: request_json, type: string}
+    ret: string
   - name: barechat_create_room
     params:
       - {name: handle, type: pointer}

@@ -4,13 +4,26 @@
 
 import '../mocks/mock_matrix_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/ui/room_directory.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:mocktail/mocktail.dart';
+
+/// A backend whose directory answers with [status], so the error copy is
+/// checked without any HTTP: the request is the core's now.
+class _DirectoryBackend extends MockMatrixBackend implements PublicRoomsSource {
+  _DirectoryBackend(this.status);
+  final int status;
+
+  @override
+  Future<Map<String, dynamic>> publicRooms({
+    String? server,
+    String? since,
+    String? searchTerm,
+    int limit = 50,
+  }) async => {'error': 'directory failed', 'status': status};
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,23 +33,17 @@ void main() {
     // directory request fails, never a raw "Exception: ..." string.
 
     Future<void> _pumpWithStatus(WidgetTester tester, int status) async {
-      final mock = MockMatrixBackend();
-      // ignore: unnecessary_lambdas
-      when(() => mock.getAccessToken()).thenAnswer((_) async => 'tok');
-      BareChatBackend.injectTestBackend(mock);
+      BareChatBackend.injectTestBackend(_DirectoryBackend(status));
       addTearDown(BareChatBackend.resetBackend);
-      final client = MockClient((_) async => http.Response('{}', status));
-      await http.runWithClient(() async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            locale: Locale('en'),
-            home: BCRoomDirectory(),
-          ),
-        );
-        await tester.pumpAndSettle();
-      }, () => client);
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          locale: Locale('en'),
+          home: BCRoomDirectory(),
+        ),
+      );
+      await tester.pumpAndSettle();
     }
 
     testWidgets('404 says the server has no public room directory', (t) async {

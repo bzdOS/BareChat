@@ -3,10 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_ROOM_DIRECTORY
-/// purpose: Public room directory (GET /_matrix/client/v3/publicRooms).
+/// purpose: Public room directory (the Matrix publicRooms API, made by the core).
 // END_ROOM_DIRECTORY
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
@@ -18,7 +17,6 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 
 class BCRoomDirectory extends StatefulWidget {
   const BCRoomDirectory({super.key});
@@ -27,17 +25,18 @@ class BCRoomDirectory extends StatefulWidget {
   State<BCRoomDirectory> createState() => _BCRoomDirectoryState();
 }
 
-/// A non-200 answer from the public room directory endpoint.
+/// A failed public room directory answer: [statusCode] is the homeserver's
+/// HTTP status when it answered, null when the request never got one.
 class _DirectoryHttpError implements Exception {
   _DirectoryHttpError(this.statusCode);
-  final int statusCode;
+  final int? statusCode;
 }
 
 String _errorText(L10n l10n, Object error) {
   if (error is _DirectoryHttpError) {
-    return error.statusCode == 404
-        ? l10n.roomDirectoryNotOffered
-        : l10n.roomDirectoryServerError(error.statusCode);
+    final status = error.statusCode;
+    if (status == 404) return l10n.roomDirectoryNotOffered;
+    if (status != null) return l10n.roomDirectoryServerError(status);
   }
   return l10n.roomDirectoryLoadFailed;
 }
@@ -114,18 +113,19 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
       )
       .length;
 
-  Map<String, dynamic> _body({String? since}) {
-    final q = _query.trim();
-    final body = q.isEmpty
-        ? {'limit': 50}
-        : {
-            'limit': 50,
-            'filter': {'generic_search_term': q},
-          };
-    final server = _serverValue(_server);
-    if (server.isNotEmpty) body['server'] = server;
-    if (since != null) body['since'] = since;
-    return body;
+  /// One directory page from the core; the shell never builds the request.
+  Future<Map<String, dynamic>> _page({String? since}) async {
+    final data = await _backend.publicRooms(
+      server: _serverValue(_server),
+      since: since,
+      searchTerm: _query.trim(),
+      limit: 50,
+    );
+    if (data['error'] != null) {
+      final status = data['status'];
+      throw _DirectoryHttpError(status is int ? status : null);
+    }
+    return data;
   }
 
   Future<void> _load() async {
@@ -135,20 +135,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
       _nextBatch = null;
     });
     try {
-      final token = await _backend.getAccessToken();
-      final hs = _backend.homeserver ?? 'https://matrix.org';
-      final url =
-          '${hs.replaceAll(RegExp(r'/$'), '')}/_matrix/client/v3/publicRooms';
-      final resp = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode(_body()),
-      );
-      if (resp.statusCode != 200) throw _DirectoryHttpError(resp.statusCode);
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final data = await _page();
       if (!mounted) return;
       setState(() {
         _rooms = (data['chunk'] as List? ?? []).cast<Map<String, dynamic>>();
@@ -174,20 +161,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
       _loadingMore = true;
     });
     try {
-      final token = await _backend.getAccessToken();
-      final hs = _backend.homeserver ?? 'https://matrix.org';
-      final url =
-          '${hs.replaceAll(RegExp(r'/$'), '')}/_matrix/client/v3/publicRooms';
-      final resp = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode(_body(since: _nextBatch)),
-      );
-      if (resp.statusCode != 200) throw _DirectoryHttpError(resp.statusCode);
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final data = await _page(since: _nextBatch);
       if (!mounted) return;
       final chunk = (data['chunk'] as List? ?? []).cast<Map<String, dynamic>>();
       final seen = _rooms.map((r) => r['room_id']).toSet();

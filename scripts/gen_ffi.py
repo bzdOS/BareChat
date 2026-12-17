@@ -20,7 +20,7 @@ class GenConfig:
     lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
     prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
     class_name: str = 'RustSdkBackend'
-    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender'
+    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender'
     import_paths: list = field(default_factory=lambda: [
         'package:barechat/barechat/domain/chat_list_event_sink.dart',
         'package:barechat/barechat/domain/core_error_kind.dart',
@@ -370,6 +370,9 @@ def _lookup_only(fn, cfg):
     if fn.get('job'):
         return True
     return fn['name'] in (f'{cfg.prefix}media_upload_limit',
+                          # Public room directory: resolved on the isolate that
+                          # makes the request (the override), like get_rooms.
+                          f'{cfg.prefix}public_rooms',
                           # Handle-free; the static chatListCompute resolves the
                           # symbol itself.
                           f'{cfg.prefix}chat_list_compute',

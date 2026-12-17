@@ -164,6 +164,7 @@ mod agent_http;
 mod tests_agent_http;
 mod timeline_actions;
 mod room_create;
+mod room_directory;
 mod media;
 mod account_flows;
 mod backup;
