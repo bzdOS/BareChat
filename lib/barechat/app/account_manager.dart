@@ -28,8 +28,7 @@ import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/failed_send_store.dart';
-import 'package:barechat/barechat/app/push_usecase.dart'
-    show resolveBackgroundDbPath;
+import 'package:barechat/barechat/app/account_store_path.dart';
 import 'package:barechat/barechat/app/background_account_session.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';

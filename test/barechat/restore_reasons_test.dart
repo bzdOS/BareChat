@@ -9,7 +9,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/account_manager.dart';
-import 'package:barechat/barechat/app/push_usecase.dart' show resolveBackgroundDbPath;
+import 'package:barechat/barechat/app/account_store_path.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';

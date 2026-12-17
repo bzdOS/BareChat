@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/account_record.dart';
-import 'package:barechat/barechat/app/push_usecase.dart' show resolveBackgroundDbPath;
+import 'package:barechat/barechat/app/account_store_path.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
