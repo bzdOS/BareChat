@@ -221,6 +221,7 @@ hub_fixture_run() {
     "$HUB_FIXTURE_SCENARIO_DIR/generated/role_reply.hub.g.tsv"
     "$HUB_FIXTURE_SCENARIO_DIR/generated/agent_task_visible.hub.g.tsv"
     "$HUB_FIXTURE_SCENARIO_DIR/generated/hub_silent_setup.hub.g.tsv"
+    "$HUB_FIXTURE_SCENARIO_DIR/generated/connect_midrun.hub.g.tsv"
     "$HUB_FIXTURE_SCENARIO_DIR/generated/sync_status.hub.g.tsv"
   )
   local tsv

@@ -751,6 +751,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-sync-field" action="expect-present" semantics-id="fleet-hub.sync" platforms="hub"/>
     <step id="expect-sync-honest" action="expect-text" semantics-id="fleet-hub.sync" value="offline|synced" platforms="hub"/>
   </scenario>
+  <scenario id="connect_midrun">
+    <step id="offline-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub"/>
+    <step id="offline-status" action="tap" semantics-id="fleet-hub.task-status" value="high" platforms="hub"/>
+    <step id="offline-thread" action="tap" semantics-id="fleet-hub.task-thread" platforms="hub"/>
+    <step id="connect" action="connect" platforms="hub"/>
+    <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub"/>
+    <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub"/>
+  </scenario>
 
   <screen id="app-shell">
     <widget id="root" kind="list" semantics-id="app-shell.root" key="app_shell_root"/>

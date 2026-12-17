@@ -577,6 +577,21 @@ class ConsoleDriver(Driver):
         lg = _IDS["login"]
         if sid and sid.startswith(HUB_PREFIX):
             return self._do_hub(action, sid, row)
+        if action == "connect":
+            # K4 mid-run connect: attach the server form (offline -> synced).
+            cmd = os.environ.get("K4_CONNECT_CMD")
+            if cmd:
+                subprocess.run(cmd, shell=True, check=False)
+            # Only K4 flips the sync face mid-run; other K keep their face.
+            if os.environ.get("BC_HUB_CONFIG") == "k4":
+                hub_dir = os.environ.get("BC_HUB_DIR")
+                if hub_dir:
+                    try:
+                        with open(os.path.join(hub_dir, ".sync-status"), "w") as fh:
+                            fh.write("synced\n")
+                    except OSError:
+                        pass
+            return True
         if action == "relaunch-app":
             return True  # every verb is a fresh process; TODO restart on the same store dir
         if action == "enter-text":
