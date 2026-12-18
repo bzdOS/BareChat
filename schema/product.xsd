@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Schema of schema/product.xml: one <feature> per shipped feature, in the order of
+requirements/features.xml. Every field is an optional string and the empty value
+is legal — a feature whose screen, scenario, platform or requirement is not
+corroborated in the tree is recorded with that field empty rather than invented.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:element name="product">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="feature" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:attribute name="name" type="xs:string"/>
+            <xs:attribute name="version" type="xs:string"/>
+            <xs:attribute name="requirement" type="xs:string"/>
+            <xs:attribute name="screens" type="xs:string"/>
+            <xs:attribute name="scenarios" type="xs:string"/>
+            <xs:attribute name="platforms" type="xs:string"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -1,0 +1,411 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Product model v0, extracted from requirements/features.xml, requirements/map/
+and schema/barechat.xml. One row per shipped feature, file order preserved.
+name/version are verbatim; requirement is the REQ id whose <issues> carries
+the feature issue number. screens, scenarios and platforms are empty where
+the tree corroborates none — an empty field is the result, not a guess.
+-->
+<product>
+  <feature name="Account Creation" version="0.6.0" requirement="REQ-AUTH-021" screens="" scenarios="" platforms=""/>
+  <feature name="Account Registration" version="0.6.0" requirement="REQ-AUTH-005" screens="" scenarios="" platforms=""/>
+  <feature name="Change Account Password" version="0.6.0" requirement="REQ-AUTH-012" screens="" scenarios="" platforms=""/>
+  <feature name="Configure Homeserver" version="0.6.0" requirement="REQ-AUTH-003" screens="" scenarios="" platforms=""/>
+  <feature name="Direct Login Token Uri" version="0.6.0" requirement="REQ-AUTH-020" screens="" scenarios="" platforms=""/>
+  <feature name="Handle Auth Token Generation" version="0.6.0" requirement="REQ-AUTH-013" screens="" scenarios="" platforms=""/>
+  <feature name="Handle Login Challenges" version="0.6.0" requirement="REQ-AUTH-009" screens="" scenarios="" platforms=""/>
+  <feature name="Handle Ssl Tls Certificates" version="0.6.0" requirement="REQ-AUTH-008" screens="" scenarios="" platforms=""/>
+  <feature name="Homeserver Configuration" version="0.6.0" requirement="REQ-AUTH-019" screens="" scenarios="" platforms=""/>
+  <feature name="Homeserver Discovery Connection" version="0.6.0" requirement="REQ-AUTH-018" screens="" scenarios="" platforms=""/>
+  <feature name="Identify Accounts In Menu" version="0.6.0" requirement="REQ-AUTH-014" screens="" scenarios="" platforms=""/>
+  <feature name="Login Input Parsing" version="0.6.0" requirement="REQ-AUTH-016" screens="" scenarios="" platforms=""/>
+  <feature name="Login Network Resilience" version="0.6.0" requirement="REQ-AUTH-023" screens="" scenarios="" platforms=""/>
+  <feature name="Login Session Lifecycle" version="0.6.0" requirement="REQ-AUTH-024" screens="" scenarios="" platforms=""/>
+  <feature name="Login Ui Flow" version="0.6.0" requirement="REQ-AUTH-022" screens="" scenarios="" platforms=""/>
+  <feature name="Login With Credentials" version="0.6.0" requirement="REQ-AUTH-015" screens="" scenarios="" platforms=""/>
+  <feature name="Login With Sso Oidc" version="0.6.0" requirement="REQ-AUTH-017" screens="" scenarios="" platforms=""/>
+  <feature name="Logout And Delete Account" version="0.6.0" requirement="REQ-AUTH-006" screens="" scenarios="" platforms=""/>
+  <feature name="Multi Account Management" version="0.6.0" requirement="REQ-AUTH-004" screens="" scenarios="" platforms=""/>
+  <feature name="Password Login" version="0.6.0" requirement="REQ-AUTH-002" screens="" scenarios="" platforms=""/>
+  <feature name="Password Recovery" version="0.6.0" requirement="REQ-AUTH-007" screens="" scenarios="" platforms=""/>
+  <feature name="Phone Number Signup" version="0.6.0" requirement="REQ-AUTH-025" screens="" scenarios="" platforms=""/>
+  <feature name="Platform Specific Login Ux" version="0.6.0" requirement="REQ-AUTH-010" screens="" scenarios="" platforms=""/>
+  <feature name="Registration Reliably Reaches Main Interface" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Registration Tokens" version="0.6.0" requirement="REQ-AUTH-027" screens="" scenarios="" platforms=""/>
+  <feature name="Resend Registration Code" version="0.6.0" requirement="REQ-AUTH-029" screens="" scenarios="" platforms=""/>
+  <feature name="Server Verification During Login" version="0.6.0" requirement="REQ-AUTH-011" screens="" scenarios="" platforms=""/>
+  <feature name="Sso Saml Login" version="0.6.0" requirement="REQ-AUTH-001" screens="" scenarios="" platforms=""/>
+  <feature name="Uia Password Input" version="0.6.0" requirement="REQ-AUTH-026" screens="" scenarios="" platforms=""/>
+  <feature name="Release Bundle Is Self Contained" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Version Number Coherent Across Release Channels" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Answer Incoming Calls" version="0.6.0" requirement="REQ-CALL-002" screens="" scenarios="" platforms=""/>
+  <feature name="Configure Calling Servers" version="0.6.0" requirement="REQ-CALL-003" screens="" scenarios="" platforms=""/>
+  <feature name="Place Voice Video Calls" version="0.6.0" requirement="REQ-CALL-001" screens="" scenarios="" platforms=""/>
+  <feature name="Adjust Message Display Size" version="0.6.0" requirement="REQ-CHAT-014" screens="" scenarios="" platforms=""/>
+  <feature name="Always Display Message Timestamps" version="0.6.0" requirement="REQ-CHAT-027" screens="" scenarios="" platforms=""/>
+  <feature name="Back Gesture Keyboard Precedence" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Clear Message Input On Rotation" version="0.6.0" requirement="REQ-CHAT-018" screens="" scenarios="" platforms=""/>
+  <feature name="Close Room While History Loads" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Compose Message And Send" version="0.6.0" requirement="REQ-CHAT-025" screens="" scenarios="" platforms=""/>
+  <feature name="Compose Rtl Text" version="0.6.0" requirement="REQ-CHAT-043" screens="" scenarios="" platforms=""/>
+  <feature name="Custom State Event Support" version="0.6.0" requirement="REQ-CHAT-052" screens="" scenarios="" platforms=""/>
+  <feature name="Delete Messages" version="0.6.0" requirement="REQ-CHAT-005" screens="" scenarios="" platforms=""/>
+  <feature name="Display And Close Message Sheets" version="0.6.0" requirement="REQ-CHAT-032" screens="" scenarios="" platforms=""/>
+  <feature name="Display And Play Video Messages" version="0.6.0" requirement="REQ-CHAT-021" screens="" scenarios="" platforms=""/>
+  <feature name="Display First Message In New Chat" version="0.6.0" requirement="REQ-CHAT-029" screens="" scenarios="" platforms=""/>
+  <feature name="Display Sent Messages When Offline" version="0.6.0" requirement="REQ-CHAT-024" screens="" scenarios="" platforms=""/>
+  <feature name="Display Text Messages" version="0.6.0" requirement="REQ-CHAT-001" screens="" scenarios="" platforms=""/>
+  <feature name="Display Typing Indicators" version="0.6.0" requirement="REQ-CHAT-059" screens="" scenarios="" platforms=""/>
+  <feature name="Display User Names Avatars And Unread Counts" version="0.6.0" requirement="REQ-CHAT-038" screens="" scenarios="" platforms=""/>
+  <feature name="Display User Presence In Messages" version="0.6.0" requirement="REQ-CHAT-060" screens="" scenarios="" platforms=""/>
+  <feature name="Edit History Kept At Receiver" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Edit Last Message On Key Up" version="0.6.0" requirement="REQ-CHAT-030" screens="" scenarios="" platforms=""/>
+  <feature name="Edit Reply And Forward Messages" version="0.6.0" requirement="REQ-CHAT-042" screens="" scenarios="" platforms=""/>
+  <feature name="Filter System Events In Timeline" version="0.6.0" requirement="REQ-CHAT-057" screens="" scenarios="" platforms=""/>
+  <feature name="Fix Reply Preview Color In Timeline" version="0.6.0" requirement="REQ-CHAT-034" screens="" scenarios="" platforms=""/>
+  <feature name="Handle Link Previews In Messages" version="0.6.0" requirement="REQ-CHAT-056" screens="" scenarios="" platforms=""/>
+  <feature name="Handle Links And Uris In Message Text" version="0.6.0" requirement="REQ-CHAT-037" screens="" scenarios="" platforms=""/>
+  <feature name="Hide Message On This Device" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Interact Messages Via Swipe" version="0.6.0" requirement="REQ-CHAT-017" screens="" scenarios="" platforms=""/>
+  <feature name="Interact With Images In Timeline" version="0.6.0" requirement="REQ-CHAT-026" screens="" scenarios="" platforms=""/>
+  <feature name="Load And Display Messages In Timeline" version="0.6.0" requirement="REQ-CHAT-035" screens="" scenarios="" platforms=""/>
+  <feature name="Load Message History" version="0.6.0" requirement="REQ-CHAT-009" screens="" scenarios="" platforms=""/>
+  <feature name="Load Timeline From Server" version="0.6.0" requirement="REQ-CHAT-019" screens="" scenarios="" platforms=""/>
+  <feature name="Manage Pinned Messages In Chat" version="0.6.0" requirement="REQ-CHAT-023" screens="" scenarios="" platforms=""/>
+  <feature name="Mark Messages Unread" version="0.6.0" requirement="REQ-CHAT-004" screens="" scenarios="" platforms=""/>
+  <feature name="Media Upload And Format Support" version="0.6.0" requirement="REQ-CHAT-049" screens="" scenarios="" platforms=""/>
+  <feature name="Mention Users In Messages" version="0.6.0" requirement="REQ-CHAT-010" screens="" scenarios="" platforms=""/>
+  <feature name="Message Persistence And Backup" version="0.6.0" requirement="REQ-CHAT-053" screens="" scenarios="" platforms=""/>
+  <feature name="Message Status Marks" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Navigate And Scroll Through Message History" version="0.6.0" requirement="REQ-CHAT-039" screens="" scenarios="" platforms=""/>
+  <feature name="Paste And Auto Download Images" version="0.6.0" requirement="REQ-CHAT-012" screens="" scenarios="" platforms=""/>
+  <feature name="Play Voice Messages From Timeline" version="0.6.0" requirement="REQ-CHAT-020" screens="" scenarios="" platforms=""/>
+  <feature name="Pre Send Image Editing" version="0.6.0" requirement="REQ-CHAT-054" screens="" scenarios="" platforms=""/>
+  <feature name="Preserve Message On Kill Mid Send" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Prevent Auto Scroll On New Messages" version="0.6.0" requirement="REQ-CHAT-028" screens="" scenarios="" platforms=""/>
+  <feature name="Record And Playback Voice Messages" version="0.6.0" requirement="REQ-CHAT-008" screens="" scenarios="" platforms=""/>
+  <feature name="Render Forwarded Messages In Timeline" version="0.6.0" requirement="REQ-CHAT-022" screens="" scenarios="" platforms=""/>
+  <feature name="Render Message Formatting" version="0.6.0" requirement="REQ-CHAT-044" screens="" scenarios="" platforms=""/>
+  <feature name="Render Special Message Event Types" version="0.6.0" requirement="REQ-CHAT-011" screens="" scenarios="" platforms=""/>
+  <feature name="Reply To Messages" version="0.6.0" requirement="REQ-CHAT-006" screens="" scenarios="" platforms=""/>
+  <feature name="Resend Queued Offline Messages On Reconnect" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Retry Failed Message Send" version="0.6.0" requirement="REQ-CHAT-003" screens="" scenarios="" platforms=""/>
+  <feature name="Schedule Message Sending" version="0.6.0" requirement="REQ-CHAT-047" screens="" scenarios="" platforms=""/>
+  <feature name="Select And Copy Text In Messages" version="0.6.0" requirement="REQ-CHAT-031" screens="" scenarios="" platforms=""/>
+  <feature name="Send Files In Messages" version="0.6.0" requirement="REQ-CHAT-041" screens="" scenarios="" platforms=""/>
+  <feature name="Send Multiple Files" version="0.6.0" requirement="REQ-CHAT-002" screens="" scenarios="" platforms=""/>
+  <feature name="Share Location In Messages" version="0.6.0" requirement="REQ-CHAT-046" screens="" scenarios="" platforms=""/>
+  <feature name="Show Selection Icons On Message Hover" version="0.6.0" requirement="REQ-CHAT-033" screens="" scenarios="" platforms=""/>
+  <feature name="Support Captions Emoji And Special Content" version="0.6.0" requirement="REQ-CHAT-036" screens="" scenarios="" platforms=""/>
+  <feature name="Support Message Threading" version="0.6.0" requirement="REQ-CHAT-058" screens="" scenarios="" platforms=""/>
+  <feature name="Support Polls In Messages" version="0.6.0" requirement="REQ-CHAT-055" screens="" scenarios="" platforms=""/>
+  <feature name="Timeline Layout And Navigation" version="0.6.0" requirement="REQ-CHAT-048" screens="" scenarios="" platforms=""/>
+  <feature name="Timestamp And Mention In Messages" version="0.6.0" requirement="REQ-CHAT-045" screens="" scenarios="" platforms=""/>
+  <feature name="Translate Messages" version="0.6.0" requirement="REQ-CHAT-051" screens="" scenarios="" platforms=""/>
+  <feature name="Use Slash Commands In Messages" version="0.6.0" requirement="REQ-CHAT-015" screens="" scenarios="" platforms=""/>
+  <feature name="Verify Device In Messages" version="0.6.0" requirement="REQ-CHAT-050" screens="" scenarios="" platforms=""/>
+  <feature name="View Message Timing Info" version="0.6.0" requirement="REQ-CHAT-013" screens="" scenarios="" platforms=""/>
+  <feature name="View Read Status" version="0.6.0" requirement="REQ-CHAT-007" screens="" scenarios="" platforms=""/>
+  <feature name="View Story And Media Messages" version="0.6.0" requirement="REQ-CHAT-016" screens="" scenarios="" platforms=""/>
+  <feature name="Chat List No Blanket Encryption Claim" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Configurable Security Notification Display" version="0.6.0" requirement="REQ-E2EE-012" screens="" scenarios="" platforms=""/>
+  <feature name="Configure Encryption" version="0.6.0" requirement="REQ-E2EE-005" screens="" scenarios="" platforms=""/>
+  <feature name="Display Encryption Status" version="0.6.0" requirement="REQ-E2EE-004" screens="" scenarios="" platforms=""/>
+  <feature name="Distinguish Undecryptable From Unsupported And Block Unshareable Send" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Enable Cross Signing For Multi Account Verification" version="0.6.0" requirement="REQ-E2EE-008" screens="" scenarios="" platforms=""/>
+  <feature name="Encrypt Local Message Store At Rest" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Encrypt Session Tokens At Rest" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Encrypted Voice Calls" version="0.6.0" requirement="REQ-E2EE-006" screens="" scenarios="" platforms=""/>
+  <feature name="Manage Device Lifecycle And Security" version="0.6.0" requirement="REQ-E2EE-009" screens="" scenarios="" platforms=""/>
+  <feature name="No Silent Send To Zero Recipients" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Receive And Decrypt Message On Peer Device" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Receiver Decrypts Encrypted Call Signal" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Recipient With Exhausted One Time Keys Still Reports Send Success" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Recover Encrypted Messages After Cache Clear" version="0.6.0" requirement="REQ-E2EE-007" screens="" scenarios="" platforms=""/>
+  <feature name="Restore Backup On Second Device" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Restore Encrypted Chat From Backup Or Recovery Key" version="0.6.0" requirement="REQ-E2EE-002" screens="" scenarios="" platforms=""/>
+  <feature name="Second Recipient Sees Self Destruct Message" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Secure Recovery Key Handling" version="0.6.0" requirement="REQ-E2EE-011" screens="" scenarios="" platforms=""/>
+  <feature name="Send Receive Encrypted Messages" version="0.6.0" requirement="REQ-E2EE-003" screens="" scenarios="" platforms=""/>
+  <feature name="Support Self Destruct Messages" version="0.6.0" requirement="REQ-E2EE-010" screens="" scenarios="" platforms=""/>
+  <feature name="Surface Crypto Diagnostics By Default" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Undecryptable Event Says Waiting For Key Or Key Unavailable" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Custom Emoji Display And Loading" version="0.6.0" requirement="REQ-EMOJI-006" screens="" scenarios="" platforms=""/>
+  <feature name="Custom Emoji Input And Fonts" version="0.6.0" requirement="REQ-EMOJI-019" screens="" scenarios="" platforms=""/>
+  <feature name="Emoji Autocomplete Control" version="0.6.0" requirement="REQ-EMOJI-017" screens="" scenarios="" platforms=""/>
+  <feature name="Emoji Color Rendering" version="0.6.0" requirement="REQ-EMOJI-013" screens="" scenarios="" platforms=""/>
+  <feature name="Emoji Deletion Accuracy" version="0.6.0" requirement="REQ-EMOJI-016" screens="" scenarios="" platforms=""/>
+  <feature name="Emoji In Message Content" version="0.6.0" requirement="REQ-EMOJI-007" screens="" scenarios="" platforms=""/>
+  <feature name="Emoji Picker Keyboard Navigation" version="0.6.0" requirement="REQ-EMOJI-002" screens="" scenarios="" platforms=""/>
+  <feature name="Emoji Picker Send Behavior" version="0.6.0" requirement="REQ-EMOJI-018" screens="" scenarios="" platforms=""/>
+  <feature name="Emoji Reaction Search Autocomplete" version="0.6.0" requirement="REQ-EMOJI-001" screens="" scenarios="" platforms=""/>
+  <feature name="Emoji Sticker Picker Theming" version="0.6.0" requirement="REQ-EMOJI-003" screens="" scenarios="" platforms=""/>
+  <feature name="Gif Animation Performance" version="0.6.0" requirement="REQ-EMOJI-011" screens="" scenarios="" platforms=""/>
+  <feature name="Reaction Creation And Management" version="0.6.0" requirement="REQ-EMOJI-005" screens="" scenarios="" platforms=""/>
+  <feature name="Reaction Notification" version="0.6.0" requirement="REQ-EMOJI-015" screens="" scenarios="" platforms=""/>
+  <feature name="Render Emoji And Stickers Across Platforms" version="0.6.0" requirement="REQ-EMOJI-020" screens="" scenarios="" platforms=""/>
+  <feature name="Save And Collection Stickers" version="0.6.0" requirement="REQ-EMOJI-014" screens="" scenarios="" platforms=""/>
+  <feature name="Sticker Busy Background Removal Linux" version="0.6.0" requirement="REQ-EMOJI-023" screens="" scenarios="" platforms=""/>
+  <feature name="Sticker Busy Background Removal" version="0.6.0" requirement="REQ-EMOJI-021" screens="" scenarios="" platforms=""/>
+  <feature name="Sticker Busy Background Removal Windows" version="0.6.0" requirement="REQ-EMOJI-024" screens="" scenarios="" platforms=""/>
+  <feature name="Sticker Image Expansion Display" version="0.6.0" requirement="REQ-EMOJI-012" screens="" scenarios="" platforms=""/>
+  <feature name="Sticker Pack Management" version="0.6.0" requirement="REQ-EMOJI-004" screens="" scenarios="" platforms=""/>
+  <feature name="Sticker Sizing And Layout" version="0.6.0" requirement="REQ-EMOJI-009" screens="" scenarios="" platforms=""/>
+  <feature name="Text Reaction Input Handling" version="0.6.0" requirement="REQ-EMOJI-008" screens="" scenarios="" platforms=""/>
+  <feature name="Format Dates Times Per Locale" version="0.6.0" requirement="REQ-L10N-003" screens="" scenarios="" platforms=""/>
+  <feature name="Locale Review Status Kept Honest" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Offered Locale Completeness Disclosed" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Provide Language Selection" version="0.6.0" requirement="REQ-L10N-001" screens="" scenarios="" platforms=""/>
+  <feature name="Support Multiscript Input And Rendering" version="0.6.0" requirement="REQ-L10N-004" screens="" scenarios="" platforms=""/>
+  <feature name="Support Rtl Text Rendering" version="0.6.0" requirement="REQ-L10N-002" screens="" scenarios="" platforms=""/>
+  <feature name="Access Internal Media Library" version="0.6.0" requirement="REQ-MEDIA-029" screens="" scenarios="" platforms=""/>
+  <feature name="Attach Files To Message Composition" version="0.6.0" requirement="REQ-MEDIA-030" screens="" scenarios="" platforms=""/>
+  <feature name="Auto Save Incoming Media" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Capture Photos With Device Camera" version="0.6.0" requirement="REQ-MEDIA-025" screens="" scenarios="" platforms=""/>
+  <feature name="Clean Up Temporary Downloaded Files" version="0.6.0" requirement="REQ-MEDIA-031" screens="" scenarios="" platforms=""/>
+  <feature name="Close Image Viewer By Click" version="0.6.0" requirement="REQ-MEDIA-004" screens="" scenarios="" platforms=""/>
+  <feature name="Copy Paste Media Desktop" version="0.6.0" requirement="REQ-MEDIA-015" screens="" scenarios="" platforms=""/>
+  <feature name="Decrypted Media Not Plaintext At Rest" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Disable Auto Image Display" version="0.6.0" requirement="REQ-MEDIA-021" screens="" scenarios="" platforms=""/>
+  <feature name="Dismiss Fullscreen Image View On Back Gesture" version="0.6.0" requirement="REQ-MEDIA-036" screens="" scenarios="" platforms=""/>
+  <feature name="Display Animated Gif Format" version="0.6.0" requirement="REQ-MEDIA-032" screens="" scenarios="" platforms=""/>
+  <feature name="Display Images Without Flicker" version="0.6.0" requirement="REQ-MEDIA-006" screens="" scenarios="" platforms=""/>
+  <feature name="Display Video Correct Aspect Ratio" version="0.6.0" requirement="REQ-MEDIA-018" screens="" scenarios="" platforms=""/>
+  <feature name="Distinguish File Picker Error From Cancel" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Edit Image Captions" version="0.6.0" requirement="REQ-MEDIA-044" screens="" scenarios="" platforms=""/>
+  <feature name="Edit Images Before Sending" version="0.6.0" requirement="REQ-MEDIA-047" screens="" scenarios="" platforms=""/>
+  <feature name="Erase Cached Media For Unattributed Cases" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Exif Stripper Removes Real Gps Tags" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Fullscreen Video Viewing With Controls" version="0.6.0" requirement="REQ-MEDIA-010" screens="" scenarios="" platforms=""/>
+  <feature name="Guard Unavailable Camera Capture" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Handle Image Orientation" version="0.6.0" requirement="REQ-MEDIA-043" screens="" scenarios="" platforms=""/>
+  <feature name="Handle Special Chars In Filenames" version="0.6.0" requirement="REQ-MEDIA-023" screens="" scenarios="" platforms=""/>
+  <feature name="Hide Video Playback Controls" version="0.6.0" requirement="REQ-MEDIA-019" screens="" scenarios="" platforms=""/>
+  <feature name="Load User Profile Images" version="0.6.0" requirement="REQ-MEDIA-017" screens="" scenarios="" platforms=""/>
+  <feature name="Navigate Image Viewer Without Closing Chat" version="0.6.0" requirement="REQ-MEDIA-028" screens="" scenarios="" platforms=""/>
+  <feature name="Open Downloaded Files From Download Manager" version="0.6.0" requirement="REQ-MEDIA-037" screens="" scenarios="" platforms=""/>
+  <feature name="Open Media Instead Of Saving" version="0.6.0" requirement="REQ-MEDIA-024" screens="" scenarios="" platforms=""/>
+  <feature name="Open Pdf Documents On Tap" version="0.6.0" requirement="REQ-MEDIA-035" screens="" scenarios="" platforms=""/>
+  <feature name="Paste Images From System Clipboard" version="0.6.0" requirement="REQ-MEDIA-033" screens="" scenarios="" platforms=""/>
+  <feature name="Paste Media On Mobile" version="0.6.0" requirement="REQ-MEDIA-014" screens="" scenarios="" platforms=""/>
+  <feature name="Paste Upload Images From Sources" version="0.6.0" requirement="REQ-MEDIA-005" screens="" scenarios="" platforms=""/>
+  <feature name="Permanent Media Archive" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Play Video Files In Timeline" version="0.6.0" requirement="REQ-MEDIA-026" screens="" scenarios="" platforms=""/>
+  <feature name="Playback Webm Video Format" version="0.6.0" requirement="REQ-MEDIA-009" screens="" scenarios="" platforms=""/>
+  <feature name="Preview And Control Media Display In Timeline" version="0.6.0" requirement="REQ-MEDIA-034" screens="" scenarios="" platforms=""/>
+  <feature name="Preview And Render Media Urls" version="0.6.0" requirement="REQ-MEDIA-001" screens="" scenarios="" platforms=""/>
+  <feature name="Record Voice Messages With Proper Audio Levels" version="0.6.0" requirement="REQ-MEDIA-045" screens="" scenarios="" platforms=""/>
+  <feature name="Recover Media Pick Lost To Process Death" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Remove Metadata Covers Png And Mp4" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Rename Image Files Correctly" version="0.6.0" requirement="REQ-MEDIA-022" screens="" scenarios="" platforms=""/>
+  <feature name="Render Images Full Display Width" version="0.6.0" requirement="REQ-MEDIA-008" screens="" scenarios="" platforms=""/>
+  <feature name="Restore Wallpaper Customization" version="0.6.0" requirement="REQ-MEDIA-012" screens="" scenarios="" platforms=""/>
+  <feature name="Save Received Media" version="0.6.0" requirement="REQ-MEDIA-013" screens="" scenarios="" platforms=""/>
+  <feature name="Select Multiple Attachments" version="0.6.0" requirement="REQ-MEDIA-042" screens="" scenarios="" platforms=""/>
+  <feature name="Send Original With Exif By Default" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Share And Forward Media And Messages" version="0.6.0" requirement="REQ-MEDIA-038" screens="" scenarios="" platforms=""/>
+  <feature name="Share Media To Correct Room" version="0.6.0" requirement="REQ-MEDIA-020" screens="" scenarios="" platforms=""/>
+  <feature name="Share Screenshots From System Apps" version="0.6.0" requirement="REQ-MEDIA-041" screens="" scenarios="" platforms=""/>
+  <feature name="Strip Exif And Metadata From Images" version="0.6.0" requirement="REQ-MEDIA-027" screens="" scenarios="" platforms=""/>
+  <feature name="Support Audio Playback" version="0.6.0" requirement="REQ-MEDIA-002" screens="" scenarios="" platforms=""/>
+  <feature name="Support Media Sending On Web" version="0.6.0" requirement="REQ-MEDIA-046" screens="" scenarios="" platforms=""/>
+  <feature name="Upload Video Messages" version="0.6.0" requirement="REQ-MEDIA-003" screens="" scenarios="" platforms=""/>
+  <feature name="Video Display With Theme Integration" version="0.6.0" requirement="REQ-MEDIA-011" screens="" scenarios="" platforms=""/>
+  <feature name="Zoom Images On Tap" version="0.6.0" requirement="REQ-MEDIA-016" screens="" scenarios="" platforms=""/>
+  <feature name="Date Locale Translation" version="0.6.0" requirement="REQ-SMALL-003" screens="" scenarios="" platforms=""/>
+  <feature name="Moderation Commands With Mentions" version="0.6.0" requirement="REQ-SMALL-004" screens="" scenarios="" platforms=""/>
+  <feature name="Room Knocking Request" version="0.6.0" requirement="REQ-SMALL-002" screens="" scenarios="" platforms=""/>
+  <feature name="Store Version Metadata" version="0.6.0" requirement="REQ-SMALL-005" screens="" scenarios="" platforms=""/>
+  <feature name="Voice Video Calling Webrtc" version="0.6.0" requirement="REQ-SMALL-001" screens="" scenarios="" platforms=""/>
+  <feature name="Block And Ignore Users" version="0.6.0" requirement="REQ-MOD-002" screens="" scenarios="" platforms=""/>
+  <feature name="Manage Admin Permissions" version="0.6.0" requirement="REQ-MOD-001" screens="" scenarios="" platforms=""/>
+  <feature name="Redact And Clean Room Messages" version="0.6.0" requirement="REQ-MOD-003" screens="" scenarios="" platforms=""/>
+  <feature name="Account Display Correct Settings" version="0.6.0" requirement="REQ-MISC-001" screens="" scenarios="" platforms=""/>
+  <feature name="Add App Version Identification" version="0.6.0" requirement="REQ-MISC-011" screens="" scenarios="" platforms=""/>
+  <feature name="Biometric App Unlock" version="0.6.0" requirement="REQ-MISC-002" screens="" scenarios="" platforms=""/>
+  <feature name="Configure Story Visibility" version="0.6.0" requirement="REQ-MISC-018" screens="" scenarios="" platforms=""/>
+  <feature name="Copy Access Token From Session" version="0.6.0" requirement="REQ-MISC-009" screens="" scenarios="" platforms=""/>
+  <feature name="Customize Profile Fields" version="0.6.0" requirement="REQ-MISC-016" screens="" scenarios="" platforms=""/>
+  <feature name="Customize Ui Layout Sidebar And Gestures" version="0.6.0" requirement="REQ-MISC-003" screens="" scenarios="" platforms=""/>
+  <feature name="Delete Own Story End To End On Real Homeserver" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Delete Own Story" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Location Sharing And Data Privacy Config" version="0.6.0" requirement="REQ-MISC-006" screens="" scenarios="" platforms=""/>
+  <feature name="Manage Device Names" version="0.6.0" requirement="REQ-MISC-012" screens="" scenarios="" platforms=""/>
+  <feature name="Message And Event Display Correct" version="0.6.0" requirement="REQ-MISC-004" screens="" scenarios="" platforms=""/>
+  <feature name="Message Input Keyboard Handling" version="0.6.0" requirement="REQ-MISC-019" screens="" scenarios="" platforms=""/>
+  <feature name="Preserve Chat History" version="0.6.0" requirement="REQ-MISC-015" screens="" scenarios="" platforms=""/>
+  <feature name="Prevent Chat Loss" version="0.6.0" requirement="REQ-MISC-017" screens="" scenarios="" platforms=""/>
+  <feature name="Read Cached Room History Offline" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Recover From App Error States" version="0.6.0" requirement="REQ-MISC-008" screens="" scenarios="" platforms=""/>
+  <feature name="Recover From Chat Backup" version="0.6.0" requirement="REQ-MISC-013" screens="" scenarios="" platforms=""/>
+  <feature name="Restore Room List After Process Death" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Settings Display Name Fetch Failure Visible To User" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Settings Screen Survives Optional Profile Endpoint Failure" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Submit Bug Reports With Long Content" version="0.6.0" requirement="REQ-MISC-007" screens="" scenarios="" platforms=""/>
+  <feature name="User Can Set Custom Nicknames" version="0.6.0" requirement="REQ-MISC-010" screens="" scenarios="" platforms=""/>
+  <feature name="Web Links And Matrix Url Handling" version="0.6.0" requirement="REQ-MISC-005" screens="" scenarios="" platforms=""/>
+  <feature name="Whats New Backfill User Facing Copy" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Whats New Feature Copy Is User Facing" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Whats New Meaningful On First Launch" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Android Bubbles Messaging" version="0.6.0" requirement="REQ-PLAT-031" screens="" scenarios="" platforms=""/>
+  <feature name="Android Call System Integration" version="0.6.0" requirement="REQ-PLAT-028" screens="" scenarios="" platforms=""/>
+  <feature name="Android Control Names Reach The Platform Tree" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Android Data Backup" version="0.6.0" requirement="REQ-PLAT-029" screens="" scenarios="" platforms=""/>
+  <feature name="Android Display Layout" version="0.6.0" requirement="REQ-PLAT-030" screens="" scenarios="" platforms=""/>
+  <feature name="Android Image Permission" version="0.6.0" requirement="REQ-PLAT-032" screens="" scenarios="" platforms=""/>
+  <feature name="Android Tablet Variants" version="0.6.0" requirement="REQ-PLAT-033" screens="" scenarios="" platforms=""/>
+  <feature name="App Version Accuracy" version="0.6.0" requirement="REQ-PLAT-036" screens="" scenarios="" platforms=""/>
+  <feature name="Bundles Required Native Libraries" version="0.6.0" requirement="REQ-PLAT-010" screens="" scenarios="" platforms=""/>
+  <feature name="Claim Https Matrixto Scheme And Flatpak Confirm" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Complete Tablet Listing And Coverage" version="0.6.0" requirement="REQ-PLAT-048" screens="" scenarios="" platforms=""/>
+  <feature name="Composer Controls Meet Minimum Touch Target" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Composer Text Field Has Own Semantics Node" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Desktop App Contact Management" version="0.6.0" requirement="REQ-PLAT-014" screens="" scenarios="" platforms=""/>
+  <feature name="Desktop Keyboard Shortcuts" version="0.6.0" requirement="REQ-PLAT-012" screens="" scenarios="" platforms=""/>
+  <feature name="Flatpak Build Step Is Network Free" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Handles Back Navigation Gesture" version="0.6.0" requirement="REQ-PLAT-019" screens="" scenarios="" platforms=""/>
+  <feature name="Handles Device Rotation And Redraws Layout" version="0.6.0" requirement="REQ-PLAT-003" screens="" scenarios="" platforms=""/>
+  <feature name="Integrates With Desktop Shell" version="0.6.0" requirement="REQ-PLAT-005" screens="" scenarios="" platforms=""/>
+  <feature name="Ios Testflight Distribution" version="0.6.0" requirement="REQ-PLAT-027" screens="" scenarios="" platforms=""/>
+  <feature name="Ipad Macos Ui Sizing" version="0.6.0" requirement="REQ-PLAT-037" screens="" scenarios="" platforms=""/>
+  <feature name="Launches Reliably Across Locale Configurations" version="0.6.0" requirement="REQ-PLAT-002" screens="" scenarios="" platforms=""/>
+  <feature name="Launches Reliably On Native Linux Builds" version="0.6.0" requirement="REQ-PLAT-008" screens="" scenarios="" platforms=""/>
+  <feature name="Limits Battery Drain During Media Playback" version="0.6.0" requirement="REQ-PLAT-024" screens="" scenarios="" platforms=""/>
+  <feature name="Maintains Single App Session Across Desktop" version="0.6.0" requirement="REQ-PLAT-006" screens="" scenarios="" platforms=""/>
+  <feature name="Manage Local Storage Growth" version="0.6.0" requirement="REQ-PLAT-026" screens="" scenarios="" platforms=""/>
+  <feature name="Manages Password And Pin Credentials" version="0.6.0" requirement="REQ-PLAT-017" screens="" scenarios="" platforms=""/>
+  <feature name="Mobile Biometric App Lock" version="0.6.0" requirement="REQ-PLAT-018" screens="" scenarios="" platforms=""/>
+  <feature name="Mobile Camera Access" version="0.6.0" requirement="REQ-PLAT-035" screens="" scenarios="" platforms=""/>
+  <feature name="No Layout Overflow At Narrow Screen Width" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Opens Deep Links To Target Room" version="0.6.0" requirement="REQ-PLAT-022" screens="" scenarios="" platforms=""/>
+  <feature name="Preserves In Progress Input Across Rotation" version="0.6.0" requirement="REQ-PLAT-004" screens="" scenarios="" platforms=""/>
+  <feature name="Publishes Platform Specific Installers" version="0.6.0" requirement="REQ-PLAT-011" screens="" scenarios="" platforms=""/>
+  <feature name="Remaining Tablet Screens And Listing" version="0.6.0" requirement="REQ-PLAT-059" screens="" scenarios="" platforms=""/>
+  <feature name="Renders Media Reliably On Ios" version="0.6.0" requirement="REQ-PLAT-023" screens="" scenarios="" platforms=""/>
+  <feature name="Respects Long Press Interaction Preferences" version="0.6.0" requirement="REQ-PLAT-020" screens="" scenarios="" platforms=""/>
+  <feature name="Respects System Accessibility Preferences" version="0.6.0" requirement="REQ-PLAT-038" screens="" scenarios="" platforms=""/>
+  <feature name="Scrolls Content Across Input Devices" version="0.6.0" requirement="REQ-PLAT-016" screens="" scenarios="" platforms=""/>
+  <feature name="Supports Command Line Arguments" version="0.6.0" requirement="REQ-PLAT-013" screens="" scenarios="" platforms=""/>
+  <feature name="Supports Non Standard Linux System Services" version="0.6.0" requirement="REQ-PLAT-007" screens="" scenarios="" platforms=""/>
+  <feature name="Add Macos Desktop Notification Support" version="0.6.0" requirement="REQ-PUSH-023" screens="" scenarios="" platforms=""/>
+  <feature name="Avoid Spurious System Notifications" version="0.6.0" requirement="REQ-PUSH-014" screens="" scenarios="" platforms=""/>
+  <feature name="Clear Notifications On Message Read" version="0.6.0" requirement="REQ-PUSH-026" screens="" scenarios="" platforms=""/>
+  <feature name="Configure Notification Delivery And Timing" version="0.6.0" requirement="REQ-PUSH-022" screens="" scenarios="" platforms=""/>
+  <feature name="Configure Unified Push Provider" version="0.6.0" requirement="REQ-PUSH-019" screens="" scenarios="" platforms=""/>
+  <feature name="Customize Notification Sounds By Room" version="0.6.0" requirement="REQ-PUSH-017" screens="" scenarios="" platforms=""/>
+  <feature name="Dismiss Push Unavailable Dialog Permanently" version="0.6.0" requirement="REQ-PUSH-021" screens="" scenarios="" platforms=""/>
+  <feature name="Display Notification Badge On App Icon" version="0.6.0" requirement="REQ-PUSH-018" screens="" scenarios="" platforms=""/>
+  <feature name="Graceful Cold Launch Detection On Unsupported Platforms" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Honor Notification Settings Across Installs" version="0.6.0" requirement="REQ-PUSH-011" screens="" scenarios="" platforms=""/>
+  <feature name="Maintain Session When Opening From Notification" version="0.6.0" requirement="REQ-PUSH-024" screens="" scenarios="" platforms=""/>
+  <feature name="Multi Account Notifications" version="0.6.0" requirement="REQ-PUSH-008" screens="" scenarios="" platforms=""/>
+  <feature name="Mute And Silence Notifications" version="0.6.0" requirement="REQ-PUSH-004" screens="" scenarios="" platforms=""/>
+  <feature name="No Auto Open On Notification" version="0.6.0" requirement="REQ-PUSH-013" screens="" scenarios="" platforms=""/>
+  <feature name="Notification Audio Alerts" version="0.6.0" requirement="REQ-PUSH-003" screens="" scenarios="" platforms=""/>
+  <feature name="Notification Display Room Avatar" version="0.6.0" requirement="REQ-PUSH-009" screens="" scenarios="" platforms=""/>
+  <feature name="Notification Expansion Grouping" version="0.6.0" requirement="REQ-PUSH-010" screens="" scenarios="" platforms=""/>
+  <feature name="Perform Quick Actions From Notification" version="0.6.0" requirement="REQ-PUSH-027" screens="" scenarios="" platforms=""/>
+  <feature name="Prevent Duplicate Push Notifications" version="0.6.0" requirement="REQ-PUSH-016" screens="" scenarios="" platforms=""/>
+  <feature name="Prevent Noisy System Notifications" version="0.6.0" requirement="REQ-PUSH-020" screens="" scenarios="" platforms=""/>
+  <feature name="Reduce Unified Push Notification Delay" version="0.6.0" requirement="REQ-PUSH-025" screens="" scenarios="" platforms=""/>
+  <feature name="Register For Push Notifications" version="0.6.0" requirement="REQ-PUSH-005" screens="" scenarios="" platforms=""/>
+  <feature name="Show Message Preview In Notification" version="0.6.0" requirement="REQ-PUSH-002" screens="" scenarios="" platforms=""/>
+  <feature name="Suppress Notifications When Active" version="0.6.0" requirement="REQ-PUSH-012" screens="" scenarios="" platforms=""/>
+  <feature name="Tap Notification To Open Room" version="0.6.0" requirement="REQ-PUSH-001" screens="" scenarios="" platforms=""/>
+  <feature name="Unifiedpush Android Support" version="0.6.0" requirement="REQ-PUSH-006" screens="" scenarios="" platforms=""/>
+  <feature name="Accurate Relevant Search Results" version="0.6.0" requirement="REQ-FIND-006" screens="" scenarios="" platforms=""/>
+  <feature name="Filter Chat List Archived Unread" version="0.6.0" requirement="REQ-FIND-009" screens="" scenarios="" platforms=""/>
+  <feature name="Filter Emoji Pack Selection" version="0.6.0" requirement="REQ-FIND-013" screens="" scenarios="" platforms=""/>
+  <feature name="Filter File Types Media Picker" version="0.6.0" requirement="REQ-FIND-010" screens="" scenarios="" platforms=""/>
+  <feature name="Find Contacts Users By Display Name" version="0.6.0" requirement="REQ-FIND-011" screens="" scenarios="" platforms=""/>
+  <feature name="Find Rooms To Join" version="0.6.0" requirement="REQ-FIND-012" screens="" scenarios="" platforms=""/>
+  <feature name="Safe Room Selection When Forwarding" version="0.6.0" requirement="REQ-FIND-014" screens="" scenarios="" platforms=""/>
+  <feature name="Search Chats By Name Keywords" version="0.6.0" requirement="REQ-FIND-002" screens="" scenarios="" platforms=""/>
+  <feature name="Search Destination When Forwarding" version="0.6.0" requirement="REQ-FIND-003" screens="" scenarios="" platforms=""/>
+  <feature name="Search Full Room History On Server" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Search Gif Content" version="0.6.0" requirement="REQ-FIND-007" screens="" scenarios="" platforms=""/>
+  <feature name="Search In File Picker Dialogs" version="0.6.0" requirement="REQ-FIND-004" screens="" scenarios="" platforms=""/>
+  <feature name="Search Keyboard Navigation" version="0.6.0" requirement="REQ-FIND-005" screens="" scenarios="" platforms=""/>
+  <feature name="Search Messages In Room" version="0.6.0" requirement="REQ-FIND-001" screens="" scenarios="" platforms=""/>
+  <feature name="Select Filter Images In Gallery" version="0.6.0" requirement="REQ-FIND-015" screens="" scenarios="" platforms=""/>
+  <feature name="Unified Media Picker" version="0.6.0" requirement="REQ-FIND-008" screens="" scenarios="" platforms=""/>
+  <feature name="Add Remove Rooms From Spaces" version="0.6.0" requirement="REQ-ROOM-004" screens="" scenarios="" platforms=""/>
+  <feature name="Chat Sizing Switching Apps" version="0.6.0" requirement="REQ-ROOM-018" screens="" scenarios="" platforms=""/>
+  <feature name="Collapse Expand Spaces Sidebar" version="0.6.0" requirement="REQ-ROOM-022" screens="" scenarios="" platforms=""/>
+  <feature name="Complete Spaces Sidebar Feature" version="0.6.0" requirement="REQ-ROOM-036" screens="" scenarios="" platforms=""/>
+  <feature name="Create Name Validate Spaces" version="0.6.0" requirement="REQ-ROOM-001" screens="" scenarios="" platforms=""/>
+  <feature name="Distinguish Rooms Spaces Ui" version="0.6.0" requirement="REQ-ROOM-012" screens="" scenarios="" platforms=""/>
+  <feature name="Dm Auto Selection On Open" version="0.6.0" requirement="REQ-ROOM-031" screens="" scenarios="" platforms=""/>
+  <feature name="Empty State Messaging" version="0.6.0" requirement="REQ-ROOM-019" screens="" scenarios="" platforms=""/>
+  <feature name="Hide Low Priority Rooms" version="0.6.0" requirement="REQ-ROOM-029" screens="" scenarios="" platforms=""/>
+  <feature name="Join Accept Space Invitations" version="0.6.0" requirement="REQ-ROOM-005" screens="" scenarios="" platforms=""/>
+  <feature name="Join Public Rooms" version="0.6.0" requirement="REQ-ROOM-023" screens="" scenarios="" platforms=""/>
+  <feature name="Merge Story Rooms Across Admins" version="0.6.0" requirement="REQ-ROOM-035" screens="" scenarios="" platforms=""/>
+  <feature name="Multi Account Room Context Switching" version="0.6.0" requirement="REQ-ROOM-033" screens="" scenarios="" platforms=""/>
+  <feature name="Organize Spaces Hierarchy Add Spaces" version="0.6.0" requirement="REQ-ROOM-002" screens="" scenarios="" platforms=""/>
+  <feature name="Reject Leave Room Invitations" version="0.6.0" requirement="REQ-ROOM-032" screens="" scenarios="" platforms=""/>
+  <feature name="Reorder Spaces Rooms In List" version="0.6.0" requirement="REQ-ROOM-003" screens="" scenarios="" platforms=""/>
+  <feature name="Room Avatar Name Layout" version="0.6.0" requirement="REQ-ROOM-020" screens="" scenarios="" platforms=""/>
+  <feature name="Room List Filtering And Organization" version="0.6.0" requirement="REQ-ROOM-028" screens="" scenarios="" platforms=""/>
+  <feature name="Room Metadata Display" version="0.6.0" requirement="REQ-ROOM-026" screens="" scenarios="" platforms=""/>
+  <feature name="Room Name Sync And Defaults" version="0.6.0" requirement="REQ-ROOM-025" screens="" scenarios="" platforms=""/>
+  <feature name="Room Read Status Sync" version="0.6.0" requirement="REQ-ROOM-024" screens="" scenarios="" platforms=""/>
+  <feature name="Room State Persistence" version="0.6.0" requirement="REQ-ROOM-027" screens="" scenarios="" platforms=""/>
+  <feature name="Room Upgrade Tombstone Handling" version="0.6.0" requirement="REQ-ROOM-014" screens="" scenarios="" platforms=""/>
+  <feature name="Sort Rooms By Activity" version="0.6.0" requirement="REQ-ROOM-030" screens="" scenarios="" platforms=""/>
+  <feature name="Space Chat And Navigation" version="0.6.0" requirement="REQ-ROOM-010" screens="" scenarios="" platforms=""/>
+  <feature name="Space List Discovery Display Refresh" version="0.6.0" requirement="REQ-ROOM-006" screens="" scenarios="" platforms=""/>
+  <feature name="Space Permissions Moderation" version="0.6.0" requirement="REQ-ROOM-009" screens="" scenarios="" platforms=""/>
+  <feature name="Space Preview Room Updates" version="0.6.0" requirement="REQ-ROOM-011" screens="" scenarios="" platforms=""/>
+  <feature name="Space Restricted Rooms" version="0.6.0" requirement="REQ-ROOM-008" screens="" scenarios="" platforms=""/>
+  <feature name="Space Scroll Tooltip Interaction" version="0.6.0" requirement="REQ-ROOM-021" screens="" scenarios="" platforms=""/>
+  <feature name="Space Unread Indicators" version="0.6.0" requirement="REQ-ROOM-007" screens="" scenarios="" platforms=""/>
+  <feature name="Spaces Sidebar Route Coverage" version="0.6.0" requirement="REQ-ROOM-043" screens="" scenarios="" platforms=""/>
+  <feature name="Story Room Type Detection" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Suggest Rooms In Spaces" version="0.6.0" requirement="REQ-ROOM-013" screens="" scenarios="" platforms=""/>
+  <feature name="Text Input Accessibility" version="0.6.0" requirement="REQ-ROOM-015" screens="" scenarios="" platforms=""/>
+  <feature name="Unnamed Room Fallback Reflects Real Membership" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="User Profile Display Names" version="0.6.0" requirement="REQ-ROOM-016" screens="" scenarios="" platforms=""/>
+  <feature name="Whitespace Trim Chat Overview" version="0.6.0" requirement="REQ-ROOM-017" screens="" scenarios="" platforms=""/>
+  <feature name="Accessibility Max Font Input" version="0.6.0" requirement="REQ-THEME-018" screens="" scenarios="" platforms=""/>
+  <feature name="Amoled Theme Variant" version="0.6.0" requirement="REQ-THEME-026" screens="" scenarios="" platforms=""/>
+  <feature name="App Lock Theme Compliance" version="0.6.0" requirement="REQ-THEME-009" screens="" scenarios="" platforms=""/>
+  <feature name="App Switcher Privacy Display" version="0.6.0" requirement="REQ-THEME-017" screens="" scenarios="" platforms=""/>
+  <feature name="Avatar Display Customization" version="0.6.0" requirement="REQ-THEME-030" screens="" scenarios="" platforms=""/>
+  <feature name="Bubble Color Theme Extension Has No Callers" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Complete Formal Wcag Audit" version="0.6.0" requirement="REQ-THEME-035" screens="" scenarios="" platforms=""/>
+  <feature name="Custom Accent Color" version="0.6.0" requirement="REQ-THEME-001" screens="" scenarios="" platforms=""/>
+  <feature name="Custom Theme Configuration" version="0.6.0" requirement="REQ-THEME-025" screens="" scenarios="" platforms=""/>
+  <feature name="Dark Gray Theme Variant" version="0.6.0" requirement="REQ-THEME-005" screens="" scenarios="" platforms=""/>
+  <feature name="Dark Theme Navigation Bar" version="0.6.0" requirement="REQ-THEME-004" screens="" scenarios="" platforms=""/>
+  <feature name="Dark Theme Rendering" version="0.6.0" requirement="REQ-THEME-020" screens="" scenarios="" platforms=""/>
+  <feature name="Hide State Events Persistence" version="0.6.0" requirement="REQ-THEME-011" screens="" scenarios="" platforms=""/>
+  <feature name="Interactive Control Addressable By Label" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
+  <feature name="Keyboard Ui Performance" version="0.6.0" requirement="REQ-THEME-014" screens="" scenarios="" platforms=""/>
+  <feature name="Lock Screen Theme Adherence" version="0.6.0" requirement="REQ-THEME-008" screens="" scenarios="" platforms=""/>
+  <feature name="Match Menu Icons To Actions" version="0.6.0" requirement="REQ-THEME-032" screens="" scenarios="" platforms=""/>
+  <feature name="Material You Dynamic Theming" version="0.6.0" requirement="REQ-THEME-023" screens="" scenarios="" platforms=""/>
+  <feature name="Modal State After Room Kick" version="0.6.0" requirement="REQ-THEME-031" screens="" scenarios="" platforms=""/>
+  <feature name="Multi Account Orientation Reset" version="0.6.0" requirement="REQ-THEME-010" screens="" scenarios="" platforms=""/>
+  <feature name="Rendering Performance Optimization" version="0.6.0" requirement="REQ-THEME-015" screens="" scenarios="" platforms=""/>
+  <feature name="Room List Visual Improvements" version="0.6.0" requirement="REQ-THEME-006" screens="" scenarios="" platforms=""/>
+  <feature name="Scroll Visualization" version="0.6.0" requirement="REQ-THEME-029" screens="" scenarios="" platforms=""/>
+  <feature name="Scrollbar Styling" version="0.6.0" requirement="REQ-THEME-003" screens="" scenarios="" platforms=""/>
+  <feature name="System Buttons Status Bar Theming" version="0.6.0" requirement="REQ-THEME-012" screens="" scenarios="" platforms=""/>
+  <feature name="System Theme Detection Windows" version="0.6.0" requirement="REQ-THEME-007" screens="" scenarios="" platforms=""/>
+  <feature name="Text Direction Rendering" version="0.6.0" requirement="REQ-THEME-027" screens="" scenarios="" platforms=""/>
+  <feature name="Theme Aware Ui Elements" version="0.6.0" requirement="REQ-THEME-024" screens="" scenarios="" platforms=""/>
+  <feature name="Transparent Avatar Background Rendering" version="0.6.0" requirement="REQ-THEME-013" screens="" scenarios="" platforms=""/>
+  <feature name="Transparent Navbar Variant" version="0.6.0" requirement="REQ-THEME-028" screens="" scenarios="" platforms=""/>
+  <feature name="Typography Consistency" version="0.6.0" requirement="REQ-THEME-021" screens="" scenarios="" platforms=""/>
+  <feature name="Ui Scaling And Sizing" version="0.6.0" requirement="REQ-THEME-022" screens="" scenarios="" platforms=""/>
+  <feature name="Wcag Contrast Met" version="0.6.0" requirement="REQ-THEME-038" screens="" scenarios="" platforms=""/>
+  <feature name="Wcag Headings And Live Regions Met" version="0.6.0" requirement="REQ-THEME-040" screens="" scenarios="" platforms=""/>
+  <feature name="Web Accessibility Compliance" version="0.6.0" requirement="REQ-THEME-019" screens="" scenarios="" platforms=""/>
+  <feature name="White Flash Dark Theme" version="0.6.0" requirement="REQ-THEME-002" screens="" scenarios="" platforms=""/>
+  <feature name="Window Default Aspect Ratio" version="0.6.0" requirement="REQ-THEME-016" screens="" scenarios="" platforms=""/>
+</product>
