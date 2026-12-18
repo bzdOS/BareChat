@@ -9,7 +9,7 @@ class _FakeSource implements StartupProgressSource {
   BCStartupProgress value;
   _FakeSource(this.value);
   @override
-  BCStartupProgress readStartupProgress() => value;
+  Future<BCStartupProgress> readStartupProgress() async => value;
 }
 
 Future<void> _pump(WidgetTester t, _FakeSource s) async {

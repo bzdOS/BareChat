@@ -111,5 +111,5 @@ class BCSyncState {
 /// purpose: Optional capability of a backend that can report the core's sync
 ///   state. A pure read; safe to call after every poll.
 abstract interface class SyncStateSource {
-  BCSyncState readSyncState();
+  Future<BCSyncState> readSyncState();
 }

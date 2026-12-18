@@ -202,15 +202,15 @@ class SyncUseCase {
 
   /// Returns true (after stopping sync and emitting [onSessionEnded] once)
   /// when the backend reports a hard logout.
-  bool _checkSessionEnded() {
+  Future<bool> _checkSessionEnded() async {
     final Object b = _backend;
     // The core's sync state is authoritative (it says hard or soft); the
     // per-handle flag stays as the fallback for a backend that only has that.
-    var end = b is SyncStateSource ? b.readSyncState().sessionEnd : null;
+    var end = b is SyncStateSource ? (await b.readSyncState()).sessionEnd : null;
     if (end == null &&
         ((b is SessionEndedSource && b.sessionEnded) ||
             (b is StartupProgressSource &&
-                b.readStartupProgress().syncState == 'session_ended'))) {
+                (await b.readStartupProgress()).syncState == 'session_ended'))) {
       end = const BCSessionEnd.hard();
     }
     if (end == null) return false;
@@ -277,10 +277,10 @@ class SyncUseCase {
 
   /// Reads the core's sync state (a pure read) and latches whether the core
   /// has seen a successful sync answer. Called after each poll.
-  void _readCoreSynced() {
+  Future<void> _readCoreSynced() async {
     final Object b = _backend;
     if (b is! SyncStateSource) return;
-    if (b.readSyncState().hasSynced) _coreSynced = true;
+    if ((await b.readSyncState()).hasSynced) _coreSynced = true;
   }
 
   /// True once the core has reported a successful sync answer in this
@@ -943,7 +943,7 @@ class SyncUseCase {
     final gen = _loopGen;
     try {
       final result = await _backend.syncPoll();
-      _readCoreSynced();
+      await _readCoreSynced();
       final recovering = _consecutiveErrors > 0;
       _consecutiveErrors = 0;
       // result is null when the Rust side has no new batch ready yet (a
@@ -1083,7 +1083,7 @@ class SyncUseCase {
           unawaited(_hydrateMissingPreviews());
         }
       }
-      if (_checkSessionEnded()) return;
+      if (await _checkSessionEnded()) return;
       if (gen != _loopGen) return;
       // Event-driven: the Rust wake (SyncWakeSource) re-kicks this loop when
       // the next payload/error is ready. Do not re-kick on every result here:
@@ -1099,7 +1099,7 @@ class SyncUseCase {
       if (e is CoreError && e.isAuthLost) {
         PerfTrace.authEvent('auth_lost', param: 'sync');
       }
-      if (_checkSessionEnded()) return;
+      if (await _checkSessionEnded()) return;
       // The native loop sleeps its own 5 s -> 60 s backoff after a failed
       // sync and nothing tells it the network came back (no connectivity
       // listener). Restarting it while errors persist resets that sleep to

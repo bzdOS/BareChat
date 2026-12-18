@@ -20,7 +20,7 @@ class _ScriptedCoreBackend implements MatrixBackend, SyncStateSource {
   BCSyncResult? pollResult;
 
   @override
-  BCSyncState readSyncState() => state;
+  Future<BCSyncState> readSyncState() async => state;
   @override
   Future<void> syncStart({String? since}) async {}
   @override

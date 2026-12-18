@@ -21,16 +21,19 @@ class BCStartupProgressLabel extends StatefulWidget {
 }
 
 class _BCStartupProgressLabelState extends State<BCStartupProgressLabel> {
-  late BCStartupProgress _progress = widget.source.readStartupProgress();
+  BCStartupProgress _progress = BCStartupProgress.none;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(widget.interval, (_) {
-      final next = widget.source.readStartupProgress();
-      if (mounted) setState(() => _progress = next);
-    });
+    _refresh();
+    _timer = Timer.periodic(widget.interval, (_) => _refresh());
+  }
+
+  Future<void> _refresh() async {
+    final next = await widget.source.readStartupProgress();
+    if (mounted) setState(() => _progress = next);
   }
 
   @override

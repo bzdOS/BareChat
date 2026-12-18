@@ -29,5 +29,5 @@ class BCStartupProgress {
 
 /// purpose: Optional capability of a backend that can report startup progress.
 abstract interface class StartupProgressSource {
-  BCStartupProgress readStartupProgress();
+  Future<BCStartupProgress> readStartupProgress();
 }

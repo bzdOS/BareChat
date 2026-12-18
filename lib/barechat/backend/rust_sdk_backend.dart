@@ -39,9 +39,6 @@ typedef _JobPollDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _SyncStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _SyncStartDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
-typedef _SyncPollC = Pointer<Utf8> Function(Pointer<Void>);
-typedef _SyncPollDart = Pointer<Utf8> Function(Pointer<Void>);
-
 typedef _SyncRegisterWakeC = Int32 Function(Pointer<Void>, Int64);
 typedef _SyncRegisterWakeDart = int Function(Pointer<Void>, int);
 
@@ -324,12 +321,6 @@ typedef _SendReplyStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer
 typedef _GetRecoveryKeyC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRecoveryKeyDart = Pointer<Utf8> Function(Pointer<Void>);
 
-typedef _StartupProgressC = Pointer<Utf8> Function(Pointer<Void>);
-typedef _StartupProgressDart = Pointer<Utf8> Function(Pointer<Void>);
-
-typedef _SyncStateC = Pointer<Utf8> Function(Pointer<Void>);
-typedef _SyncStateDart = Pointer<Utf8> Function(Pointer<Void>);
-
 typedef _EnsureHistoryBackupC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _EnsureHistoryBackupDart = Pointer<Utf8> Function(Pointer<Void>);
 
@@ -598,7 +589,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
 
   late final _JobPollDart _jobPoll;
   late final _SyncStartDart _syncStart;
-  late final _SyncPollDart _syncPoll;
+  // _syncPoll moved off-isolate: see _syncPollIsolate.
   late final _SyncRegisterWakeDart? _syncRegisterWake;
   late final _JobRegisterWakeDart? _jobRegisterWake;
 
@@ -654,8 +645,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _PruneMediaCacheDart _pruneMediaCache;
   late final _SendEditStartDart _sendEditStart;
   late final _SendReplyStartDart _sendReplyStart;
-  late final _StartupProgressDart _startupProgress;
-  late final _SyncStateDart _syncState;
+  // _startupProgress and _syncState moved off-isolate: see _startupProgressIsolate / _syncStateIsolate.
   late final _RecoverBackupDart _recoverBackup;
   late final _VerificationIncomingDart _verificationIncoming;
   late final _GetStateEventStartDart _getStateEventStart;
@@ -728,7 +718,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   void _bindNatives() {
     _jobPoll = PerfTrace.w2('job_poll', _native<_JobPollDart>('barechat_job_poll', () => _lib!.lookupFunction<_JobPollC, _JobPollDart>('barechat_job_poll')));
     _syncStart = PerfTrace.w2('sync_start', _native<_SyncStartDart>('barechat_sync_start', () => _lib!.lookupFunction<_SyncStartC, _SyncStartDart>('barechat_sync_start')));
-    _syncPoll = PerfTrace.w1('sync_poll', _native<_SyncPollDart>('barechat_sync_poll', () => _lib!.lookupFunction<_SyncPollC, _SyncPollDart>('barechat_sync_poll')));
+    // _syncPoll resolved off-isolate in _syncPollIsolate.
     try {
       _syncRegisterWake = _native<_SyncRegisterWakeDart>('barechat_sync_register_wake', () => _lib!.lookupFunction<_SyncRegisterWakeC, _SyncRegisterWakeDart>('barechat_sync_register_wake'));
     } catch (_) { _syncRegisterWake = null; }
@@ -903,8 +893,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_GetRecoveryKeyC, _GetRecoveryKeyDart>('barechat_get_recovery_key');
-    _startupProgress = PerfTrace.w1('startup_progress', _native<_StartupProgressDart>('barechat_startup_progress', () => _lib!.lookupFunction<_StartupProgressC, _StartupProgressDart>('barechat_startup_progress')));
-    _syncState = PerfTrace.w1('sync_state', _native<_SyncStateDart>('barechat_sync_state', () => _lib!.lookupFunction<_SyncStateC, _SyncStateDart>('barechat_sync_state')));
+    // _startupProgress and _syncState resolved off-isolate in their isolate helpers.
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_EnsureHistoryBackupC, _EnsureHistoryBackupDart>('barechat_ensure_history_backup');
@@ -1598,6 +1587,33 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     freeString(ptr);
     return s;
   }
+
+  /// purpose: Read one core `String f(handle)` getter off the UI isolate,
+  ///   so `barechat_sync_poll`, `barechat_startup_progress` and
+  ///   `barechat_sync_state` never park the UI thread on the sync lock.
+  ///   All three take only a handle and return a UTF-8 JSON C string.
+  static String _readStringIsolate(String symbol, int handleAddress) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final ptr = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+        Pointer<Utf8> Function(Pointer<Void>)>(symbol)(
+            Pointer<Void>.fromAddress(handleAddress));
+    if (ptr == nullptr) return '';
+    final s = ptr.toDartString();
+    freeString(ptr);
+    return s;
+  }
+
+  static Future<String> _syncPollIsolate(int address) =>
+      Isolate.run(() => _readStringIsolate('barechat_sync_poll', address));
+
+  static Future<String> _startupProgressIsolate(int address) =>
+      Isolate.run(() => _readStringIsolate('barechat_startup_progress', address));
+
+  static Future<String> _syncStateIsolate(int address) =>
+      Isolate.run(() => _readStringIsolate('barechat_sync_state', address));
   /// purpose: [chatListState], answered at once: the core's chat list for this
   ///   account, read straight from its model (a memory read under a short lock,
   ///   no network). The chat list screen draws from it and needs the answer
@@ -2551,28 +2567,38 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
   /// purpose: Startup progress from the core (stage, rooms probed so far);
   ///   the none value when the library predates it or the call fails.
+  ///   Runs off the UI isolate so a slow core read never parks the UI thread.
   @override
-  BCStartupProgress readStartupProgress() {
+  Future<BCStartupProgress> readStartupProgress() async {
     if (!_available || _handle == nullptr) return BCStartupProgress.none;
     try {
-      final ptr = _startupProgress(_handle);
-      if (ptr == nullptr) return BCStartupProgress.none;
+      final address = _handle.address;
+      final json = await PerfTrace.background(
+        'startup_progress',
+        () => _guardedOffIsolate(() => _startupProgressIsolate(address)),
+      );
+      if (json.isEmpty) return BCStartupProgress.none;
       return BCStartupProgress.fromJson(
-          jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>);
+          jsonDecode(json) as Map<String, dynamic>);
     } catch (_) {
       return BCStartupProgress.none;
     }
   }
   /// purpose: The core's sync state (phase, last success, failures, session
   ///   end); the none value when the library predates it or the call fails.
+  ///   Runs off the UI isolate so a slow core read never parks the UI thread.
   @override
-  BCSyncState readSyncState() {
+  Future<BCSyncState> readSyncState() async {
     if (!_available || _handle == nullptr) return BCSyncState.none;
     try {
-      final ptr = _syncState(_handle);
-      if (ptr == nullptr) return BCSyncState.none;
+      final address = _handle.address;
+      final json = await PerfTrace.background(
+        'sync_state',
+        () => _guardedOffIsolate(() => _syncStateIsolate(address)),
+      );
+      if (json.isEmpty) return BCSyncState.none;
       return BCSyncState.fromJson(
-          jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>);
+          jsonDecode(json) as Map<String, dynamic>);
     } catch (_) {
       return BCSyncState.none;
     }
@@ -2665,7 +2691,19 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       if (s != nullptr) malloc.free(s);
     }
   }
-  @override Future<BCSyncResult?> syncPoll() async { _check(); final ptr = _syncPoll(_handle); final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; if (data.isEmpty) return null; final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? []; return BCSyncResult(data['next_batch'] as String, rooms: rooms); }
+  @override Future<BCSyncResult?> syncPoll() async {
+    _check();
+    final address = _handle.address;
+    final json = await PerfTrace.background(
+      'sync_poll',
+      () => _guardedOffIsolate(() => _syncPollIsolate(address)),
+    );
+    if (json.isEmpty) return null;
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
+    if (data.isEmpty) return null;
+    final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? [];
+    return BCSyncResult(data['next_batch'] as String, rooms: rooms);
+  }
   // REQ-MEDIA-039/041: synchronous variant — see matrix_backend.dart's doc
   // comment on getAccessTokenSync for why. Reuses the exact same
   // synchronous FFI call as getAccessToken() above (never a network round

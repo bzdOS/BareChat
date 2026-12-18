@@ -14,7 +14,7 @@ class _FakeBackend implements MatrixBackend, StartupProgressSource {
   _FakeBackend(this.syncState);
   String syncState;
   @override
-  BCStartupProgress readStartupProgress() =>
+  Future<BCStartupProgress> readStartupProgress() async =>
       BCStartupProgress('ready', 0, 0, syncState, syncState == 'error' ? 'boom' : '');
   @override
   Future<void> syncStart({String? since}) async {}

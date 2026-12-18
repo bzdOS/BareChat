@@ -41,7 +41,7 @@ class _Backend implements MatrixBackend, SyncStateSource {
   _Backend(this.state);
   BCSyncState state;
   @override
-  BCSyncState readSyncState() => state;
+  Future<BCSyncState> readSyncState() async => state;
   @override
   Future<void> syncStart({String? since}) async {}
   @override
