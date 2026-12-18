@@ -59,6 +59,8 @@ SEND_BUTTON = _IDS["chat"]["chat-send-button"]
 ATTACH_FILE = _IDS["chat"].get("chat-composer-attach-file")
 QUICK_REACTION = _IDS["chat"]["quick-reaction"]
 REACTION_CHIP = _IDS["chat"]["reaction-chip"]
+IGNORE_USER = _IDS["member-list"]["ignore-user"]
+UNIGNORE_USER = _IDS["member-list"]["unignore-user"]
 REMOVED_LABEL_KEY = "chatViewMessageRemovedLabel"
 MENU_DELETE = _IDS["chat"]["chat-menu-delete"]
 DELETE_CONFIRM = _IDS["chat"]["chat-delete-confirm"]
@@ -229,9 +231,10 @@ def model_for(rows):
 
 # Verbs the console driver may run. `register` is deliberately absent: a run
 # never creates an account, and _call refuses any verb outside this set.
-CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "timeline", "sync",
+CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "timeline", "sync",
                            "react", "redact", "create-room", "invite", "join", "send-file",
-                           "leave", "forget", "room-info", "edit", "thread", "hub-view"))
+                           "ignore", "unignore", "leave", "forget", "room-info", "edit",
+                           "thread", "hub-view"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
@@ -262,7 +265,10 @@ class ConsoleDriver(Driver):
       tap login.sign-in             `login`
       seed (runner, before the tsv) A `create-room`s a plain room, invites B, B `join`s and
                                     sends the stub message; the room-row tap opens it
-      tap chatlist.room-row         `rooms`, then `open-room` on the first room
+      tap chatlist.room-row         `rooms`, then `open-room` on the seeded room
+      send-as-b <text>              `send` into the common room as B (a real peer message)
+      tap member-list.ignore-user   `ignore` B's full matrix id on the account
+      tap member-list.unignore-user `unignore` B's full matrix id on the account
       enter-text chat composer      remembered; tap chat send button -> `send`
       arm-picker files:<name>       the fixture bytes (media_scenario_fixtures.dart
                                     reportBytes) written to a temp file; tap-text steps of
@@ -274,7 +280,8 @@ class ConsoleDriver(Driver):
                                     (sha256 against what send-file reported)
       expect-backend-call count:sendMedia:=<n>
                                     exactly n send-file calls ran this run
-      read chat.message-bubble/list `timeline` of the open room
+      read chat.message-bubble/list `timeline` of the open room (ignored senders hidden by core)
+      read chatlist.room-preview    `rooms`, the preview body of each room (ignored hidden by core)
       wait-sync                     `sync` (one sync round of the console client)
       expect-backend-call send:<t>  `timeline` of the open room must hold body <t>
       expect-backend-call redact:<ref>
@@ -322,6 +329,7 @@ class ConsoleDriver(Driver):
         self.hs = e.get("BARECHAT_HS")
         self.suffix = e.get("WL_USER_A")
         self.b_suffix = e.get("WL_USER_B", "")
+        self.b_user_id = None  # B's full matrix id, learned from seed() or a login
         self.hub_rows = []  # (semantics id, value) the client read during this run
         self.hub_project = None  # fleet-hub selection state the scenarios tap through
         self.hub_role = None
@@ -477,8 +485,18 @@ class ConsoleDriver(Driver):
         self._call("invite", room, b_id)
         self._call("join", room, user=self.b_suffix)
         self._call("send", room, SEED_BODY, user=self.b_suffix)
+        self.b_user_id = b_id
         self.room_id = room
         return room
+
+    def _b_user_id(self):
+        """B's full matrix id for an ignore/unignore step, never a bare login name."""
+        if not self.b_user_id:
+            b = self._call("login", user=self.b_suffix)
+            self.b_user_id = (b.get("session") or {}).get("user_id")
+            if not self.b_user_id:
+                raise RuntimeError("login B: no user_id for member-list ignore/unignore")
+        return self.b_user_id
 
     @staticmethod
     def _login_error_key(text):
@@ -594,6 +612,15 @@ class ConsoleDriver(Driver):
             return True
         if action == "relaunch-app":
             return True  # every verb is a fresh process; TODO restart on the same store dir
+        if action == "send-as-b":
+            # The peer really sends into the common room: the marker reaches A's feed and
+            # preview through the server, never through a scripted backend emit.
+            if self.room_id is None:
+                raise RuntimeError("send-as-b: no room is open")
+            v = self._call("send", self.room_id, row.get("value") or "", user=self.b_suffix)
+            if v.get("event_id"):
+                self.refs["$b%d" % (len(self.refs) + 1)] = v["event_id"]
+            return True
         if action == "enter-text":
             if sid == COMPOSER_FIELD:
                 self.composer = row.get("value") or ""
@@ -646,6 +673,12 @@ class ConsoleDriver(Driver):
                         raise RuntimeError("rooms: no room to open")
                     self.room_id = rooms[0]["room_id"]
                 self._call("open-room", OPEN_LIMIT, self.room_id)
+                return True
+            if sid == IGNORE_USER:
+                self._call("ignore", self._b_user_id())
+                return True
+            if sid == UNIGNORE_USER:
+                self._call("unignore", self._b_user_id())
                 return True
             if sid == ATTACH_FILE:
                 if not self.armed:
@@ -832,6 +865,13 @@ class ConsoleDriver(Driver):
                 if val not in self._timeline():
                     return True
                 self.why = "message %r is still in the room" % val
+                return False
+            if sid == ROOM_PREVIEW and val:
+                el = self.read(ROOM_PREVIEW)
+                shown = (el or {}).get("texts", ())
+                if val not in shown:
+                    return True
+                self.why = "text %r is still in the chat-list preview" % val
                 return False
             if sid == REACTION_CHIP:
                 evs = self._events()
@@ -1097,6 +1137,20 @@ class ConsoleDriver(Driver):
                 self.why = "%s is absent" % sid
                 return None
             return {"text": shown, "texts": shown.splitlines()}
+        if sid == ROOM_PREVIEW:
+            try:
+                rooms = self._call("rooms").get("rooms")
+            except RuntimeError as ex:
+                self.why = str(ex)
+                return None
+            texts = []
+            for r in rooms if isinstance(rooms, list) else []:
+                if not isinstance(r, dict):
+                    continue
+                preview = r.get("preview")
+                if isinstance(preview, dict) and preview.get("body"):
+                    texts.append(str(preview["body"]))
+            return {"text": texts[-1] if texts else "", "texts": texts}
         if sid in (MESSAGE_BUBBLE, MESSAGE_LIST):
             if self.room_id is None:
                 self.why = "no room is open"
@@ -1207,7 +1261,7 @@ def main(argv):
             try:
                 drv.seed(os.path.basename(f))
             except (RuntimeError, OSError, subprocess.SubprocessError) as ex:
-                print("%s\tseed\tfail\t%s" % (os.path.basename(f), drv._scrub(str(ex), (drv._pw,))))
+                print("%s\tseed\tfail\t%s" % (os.path.basename(f), drv._scrub(str(ex), (getattr(drv, "_pw", None),))))
                 bad += 1
                 continue
         saw_hub = saw_hub or any((r.get("semantics-id") or "").startswith(HUB_PREFIX)

@@ -238,6 +238,42 @@ pub(crate) async fn ignored_user_ids(account: &AccountState, client: &Client) ->
 }
 // END_IGNORED_USER_IDS
 
+// START_CONSOLE_IGNORE_API
+/// purpose: The ignored-user ids for a one-shot console process. A console command has no
+///   synced store to lean on, so it reads the same `m.ignored_user_list` account data that
+///   [ignored_user_ids] falls back to and that [console_set_ignored] writes — never treating
+///   an empty local store as "nobody ignored".
+/// input: the signed-in client.
+/// output: the account's ignored user ids.
+/// sideEffects: one account-data fetch.
+pub async fn console_ignored_ids(client: &Client) -> Vec<String> {
+    fetch_ignored_user_list(client).await.ignored_users.keys().map(|u| u.to_string()).collect()
+}
+
+/// purpose: Add or remove a user in the account's `m.ignored_user_list` from the console
+///   client, through the same fresh server read and the same write [barechat_ignore_user]
+///   and [barechat_unignore_user] use. One source, so a console ignore is seen by the
+///   core's feed and preview filters on the next command.
+/// input: the signed-in client, the user id, ignore=true to add or false to remove.
+/// output: the resulting ignored user ids.
+/// sideEffects: one account-data write.
+pub async fn console_set_ignored(
+    client: &Client,
+    user_id: &str,
+    ignore: bool,
+) -> Result<Vec<String>, String> {
+    use ruma::events::ignored_user_list::IgnoredUser;
+    let uid = UserId::parse(user_id).map_err(|e| format!("bad user id {user_id}: {e}"))?;
+    let mut content = fetch_ignored_user_list(client).await;
+    if ignore { content.ignored_users.insert(uid, IgnoredUser::new()); }
+    else { content.ignored_users.remove(&uid); }
+    let written: Vec<String> = content.ignored_users.keys().map(|u| u.to_string()).collect();
+    client.account().set_account_data(content).await
+        .map_err(|e| format!("set_account_data failed: {e}"))?;
+    Ok(written)
+}
+// END_CONSOLE_IGNORE_API
+
 /// purpose: Non-blocking twin of `barechat_get_ignored_users`. Returns 0 at once
 /// and runs the server fetch as a job under `op`, result via
 /// `barechat_job_poll(handle, op)` (the same JSON array of ids). Returns -1 and

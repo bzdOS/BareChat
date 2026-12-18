@@ -386,6 +386,27 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-backend-got-unignore" action="expect-backend-call" value="unignore:@yuki:localhost" platforms="headless"/>
   </scenario>
 
+  <!-- Console visibility guard for the same ignore/unignore leg: B really sends a marker into
+       the common room, and after A ignores B the marker must be gone from both the room feed
+       (chat.message-bubble) and the chat-list preview (chatlist.room-preview); unignoring B
+       shows it in both again. Every element is named by its schema semantics id, never by a
+       caption (law 18.12). A system notification is not observable on the console — bc_console
+       draws none — so there is no notification step: the runner cannot assert what no client
+       ever shows. The visibility itself is enforced in the core from the single ignored-user
+       list (social.rs), which the feed and preview readers of bc_console now use too. -->
+  <scenario id="ignore-user-visibility">
+    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="console"/>
+    <step id="b-sends-marker" action="send-as-b" value="marker from ignored sender" platforms="console"/>
+    <step id="marker-in-feed" action="expect-text" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console"/>
+    <step id="marker-in-preview" action="expect-text" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console"/>
+    <step id="ignore-b" action="tap" semantics-id="member-list.ignore-user" by="key" platforms="console"/>
+    <step id="feed-hidden-after-ignore" action="expect-absent" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console"/>
+    <step id="preview-hidden-after-ignore" action="expect-absent" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console"/>
+    <step id="unignore-b" action="tap" semantics-id="member-list.unignore-user" by="key" platforms="console"/>
+    <step id="feed-shown-after-unignore" action="expect-text" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console"/>
+    <step id="preview-shown-after-unignore" action="expect-text" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console"/>
+  </scenario>
+
   <!-- Headless edit-own scenario: a message sent from the composer is edited through its message
        menu: Edit puts its text back into the composer, the new text is sent, the scripted backend
        records the edit of the real event id (the id its send answer returned) and reflects it back

@@ -176,7 +176,7 @@ mod sync_flusher_tests;
 mod devices;
 mod state_events;
 mod room_events;
-mod social;
+pub mod social;
 mod session_export;
 mod room_settings;
 mod search;

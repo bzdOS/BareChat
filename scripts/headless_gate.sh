@@ -210,6 +210,34 @@ run_console_selfcontained() {
     CORE_REASON="B does not see room $room_id"; return 0
   fi
 
+  # The ignore/unignore visibility guard is a real console scenario, not a smoke
+  # assertion: B sends into the common room, A ignores and unignores B through the
+  # console client, and the core's feed/preview filters decide what A sees. Run the
+  # generated tsv against this same self-contained server with the same two users.
+  local acc_file="$data_dir/accounts" acc_cmd="$data_dir/accounts.sh"
+  printf '%s=%s\n%s=%s\n' "$user_a" "$pass" "$user_b" "$pass" >"$acc_file"
+  chmod 600 "$acc_file"
+  # The gate's users carry a pid suffix, not stand_accounts.sh's [a-z0-9]+ suffix and
+  # bc_lin_ prefix: give the driver a one-shot lookup over this gate's own file.
+  cat >"$acc_cmd" <<'EOS'
+#!/usr/bin/env bash
+set -euo pipefail
+u="$2"; line="$(grep "^${u}=" "$STAND_ACCOUNTS_FILE" | tail -1)"
+[ -n "$line" ] || exit 1
+if [ "${3:-}" = "--password" ]; then printf '%s\n' "${line#*=}"; else printf '%s\n' "$u"; fi
+EOS
+  chmod +x "$acc_cmd"
+  (cd "$ROOT" && WL_USER_A="$user_a" WL_USER_B="$user_b" WL_ACCOUNTS="$acc_file" \
+    WL_ACCOUNTS_CMD="$acc_cmd" BARECHAT_HS="$hs_url" BC_CONSOLE_BIN="$console_bin" \
+    "${PREFIX[@]}" "$HG_PYTHON" tool/scenario/headless_runner.py --driver console \
+    tool/scenario/generated/ignore-user-visibility.console.g.tsv) >"$OUT/visibility.log" 2>&1
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    CORE_REASON="visibility guard failed: $(grep '^summary:' "$OUT/visibility.log" | tail -n 1)"
+    [ -n "$CORE_REASON" ] || CORE_REASON="visibility guard failed: runner exit $rc — $(tail -n 1 "$OUT/visibility.log" | cut -c1-160)"
+    return 0
+  fi
+
   CORE_STATUS=ok
   CORE_REASON=""
   return 0

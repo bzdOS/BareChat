@@ -1,0 +1,12 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-room	tap	chatlist.room-row	-	-	-	-	-	yes
+b-sends-marker	send-as-b	-	-	-	-	marker from ignored sender	-	yes
+marker-in-feed	expect-text	chat.message-bubble	-	-	-	marker from ignored sender	-	yes
+marker-in-preview	expect-text	chatlist.room-preview	-	-	-	marker from ignored sender	-	yes
+ignore-b	tap	member-list.ignore-user	-	-	-	-	key	yes
+feed-hidden-after-ignore	expect-absent	chat.message-bubble	-	-	-	marker from ignored sender	-	yes
+preview-hidden-after-ignore	expect-absent	chatlist.room-preview	-	-	-	marker from ignored sender	-	yes
+unignore-b	tap	member-list.unignore-user	-	-	-	-	key	yes
+feed-shown-after-unignore	expect-text	chat.message-bubble	-	-	-	marker from ignored sender	-	yes
+preview-shown-after-unignore	expect-text	chatlist.room-preview	-	-	-	marker from ignored sender	-	yes

@@ -32,15 +32,27 @@ if mode == "badjson":
     print("not json at all")
     sys.exit(0)
 state_path = log + ".state"
-state = json.load(open(state_path)) if os.path.exists(state_path) else {"events": []}
+state = json.load(open(state_path)) if os.path.exists(state_path) else {"events": [], "ignored": []}
 evs = state["events"]
 def add(ev):
     ev["event_id"] = "$ev" + str(len(evs) + 1)
     ev["origin_server_ts"] = 1000 + len(evs)
     evs.append(ev)
     return ev["event_id"]
-if verb == "rooms":
-    out = {"ok": True, "op": "rooms", "rooms": [{"room_id": "!r1:x"}]}
+if verb == "login":
+    out = {"ok": True, "op": "login", "session": {"user_id": "@" + sys.argv[2] + ":x"}}
+elif verb == "rooms":
+    shown = [e for e in reversed(evs) if e["type"] == "m.room.message" and not e["redacted"]
+             and e["sender"] not in state.get("ignored", [])]
+    preview = {"body": shown[0]["body"]} if shown else None
+    out = {"ok": True, "op": "rooms", "rooms": [{"room_id": "!r1:x", "preview": preview}]}
+elif verb in ("ignore", "unignore"):
+    target, ignored = sys.argv[4], state.setdefault("ignored", [])
+    if verb == "ignore" and target not in ignored:
+        ignored.append(target)
+    if verb == "unignore" and target in ignored:
+        ignored.remove(target)
+    out = {"ok": True, "op": verb, "user_id": target, "ignored": ignored}
 elif verb == "send":
     out = {"ok": True, "op": "send", "event_id": add({"type": "m.room.message", "body": sys.argv[5], "redacted": False,
                                                       "sender": "@" + sys.argv[2] + ":x"})}
@@ -62,6 +74,8 @@ elif verb == "hub-view":
 elif verb == "timeline":
     shown = []
     for e in reversed(evs):  # newest first, like the core
+        if e.get("sender") in state.get("ignored", []):
+            continue
         e = dict(e)
         e["reactions"] = [] if mode == "noreact" else [
             {"key": r["relates_to"]["key"], "count": 1} for r in evs
@@ -167,9 +181,10 @@ def test_no_register(stand):
     drv = hr.ConsoleDriver(env=env)
     with pytest.raises(RuntimeError):
         drv._call("register")
-    assert hr.CONSOLE_VERBS == frozenset(("login", "rooms", "open-room", "send", "timeline", "sync",
-                                          "react", "redact", "create-room", "invite", "join", "send-file",
-                                          "leave", "forget", "room-info", "edit", "thread", "hub-view"))
+    assert hr.CONSOLE_VERBS == frozenset(("login", "rooms", "open-room", "send", "send-as-b", "timeline",
+                                          "sync", "react", "redact", "create-room", "invite", "join",
+                                          "send-file", "ignore", "unignore", "leave", "forget",
+                                          "room-info", "edit", "thread", "hub-view"))
     for verb in ("register", "logout", "anything-else"):
         with pytest.raises(RuntimeError, match="not allowed"):
             drv._call(verb)
@@ -233,6 +248,35 @@ def test_unknown_action_fails_with_step_id(stand):
     rows = [{"step": "step-xyz", "action": "frobnicate", "semantics-id": "chat.x", "wired": "yes"}]
     res = hr.run_scenario(hr.ConsoleDriver(env=env), rows)
     assert res[0][0] == "step-xyz" and res[0][1] == hr.FAIL and "no verb for frobnicate" in res[0][2]
+
+
+def test_ignore_unignore_change_feed_and_preview_for_real(stand):
+    env, tmp = stand
+    drv = hr.ConsoleDriver(env=env)
+    assert drv.do("tap", hr._IDS["chatlist"]["room-row"]) is True
+    assert drv.do("send-as-b", None, {"value": "marker from ignored sender"}) is True
+    sent = [c for c in calls(tmp) if c["argv"][0] == "send"][-1]
+    assert sent["argv"][1] == "bc_lin_fixb" and sent["argv"][4] == "marker from ignored sender"
+    mark = {"value": "marker from ignored sender"}
+    assert drv.do("expect-text", hr.MESSAGE_BUBBLE, mark) is True
+    assert drv.do("expect-text", hr.ROOM_PREVIEW, mark) is True
+    assert drv.do("tap", hr.IGNORE_USER) is True
+    ig = [c for c in calls(tmp) if c["argv"][0] == "ignore"][-1]
+    assert ig["argv"][1] == "bc_lin_fixa" and ig["argv"][3] == "@bc_lin_fixb:x"
+    assert drv.do("expect-absent", hr.MESSAGE_BUBBLE, mark) is True
+    assert drv.do("expect-absent", hr.ROOM_PREVIEW, mark) is True
+    assert drv.do("tap", hr.UNIGNORE_USER) is True
+    assert [c["argv"][0] for c in calls(tmp) if c["argv"][0] == "unignore"] == ["unignore"]
+    assert drv.do("expect-text", hr.MESSAGE_BUBBLE, mark) is True
+    assert drv.do("expect-text", hr.ROOM_PREVIEW, mark) is True
+
+
+def test_send_as_b_without_room_fails_without_a_fake_call(stand):
+    env, tmp = stand
+    drv = hr.ConsoleDriver(env=env)
+    assert drv.do("send-as-b", None, {"value": "x"}) is False
+    assert "no room is open" in drv.why
+    assert calls(tmp) == []  # no send, no pass
 
 
 def sent_then(env, body="delete me"):

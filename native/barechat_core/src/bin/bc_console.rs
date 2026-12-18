@@ -216,6 +216,25 @@ async fn cmd_login(hs: &str, user: &str, pass: &str, device_id: Option<&str>) ->
     Ok(())
 }
 
+// START_CMD_IGNORE
+// purpose: `ignore`/`unignore` for the console client: change the signed-in account's
+//   ignored-user list through the same social.rs account-data source as the app.
+// input: the stand, the acting user's credentials, the target user id, and the direction.
+// output: one JSON line {ok, op, user_id, ignored:[...]}.
+// sideEffects: one account-data write on the homeserver.
+async fn cmd_ignore(hs: &str, user: &str, pass: &str, device_id: Option<&str>, target: &str, ignore: bool) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let ignored = barechat_core::social::console_set_ignored(&client, target, ignore).await?;
+    out(&serde_json::json!({
+        "ok": true,
+        "op": if ignore { "ignore" } else { "unignore" },
+        "user_id": target,
+        "ignored": ignored,
+    }));
+    Ok(())
+}
+// END_CMD_IGNORE
+
 async fn cmd_create_room(hs: &str, user: &str, pass: &str, device_id: Option<&str>, name: &str, encrypt: bool) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     let mut req = create_room::v3::Request::new();
@@ -439,6 +458,13 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
             }
         }
     }
+    // The feed hides ignored senders by the same single core source the app's timeline
+    // view uses, so a console read sees exactly what the client would draw.
+    let ignored = barechat_core::social::console_ignored_ids(&client).await;
+    events.retain(|e| {
+        e.get("sender").and_then(|v| v.as_str())
+            .map_or(true, |s| !ignored.iter().any(|u| u == s))
+    });
     let mut obj = serde_json::json!({"ok": true, "op": "timeline", "room_id": room_id, "count": events.len(), "events": events, "end": end_token, "device_id": client.device_id().map(|d| d.to_string()).unwrap_or_default()});
     if from_cache { obj["fromCache"] = serde_json::json!(true); }
     out(&obj);
@@ -956,7 +982,7 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
@@ -968,6 +994,7 @@ fn usage() -> ! {
     eprintln!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
     eprintln!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
     eprintln!("  timeline <user> <pass> <room-id> [limit]: events carry redacted and reactions [{{key,count}}]");
+    eprintln!("  ignore | unignore <user> <pass> <user-id>: change the account's ignored-user list; prints the resulting ids");
     eprintln!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
     eprintln!("  chat-list [--config JSON]: READ-ONLY, the core's chat list (sections, previews, counts) as barechat_chat_list_state returns it");
     eprintln!("  rooms | view <room-id> [limit=50]: READ-ONLY, see tool/console/READONLY-VIEW.md (with BC_TOKEN_FILE no user/pass)");
@@ -975,7 +1002,7 @@ fn usage() -> ! {
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
@@ -987,6 +1014,7 @@ fn print_help() -> ! {
     println!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
     println!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
     println!("  timeline <user> <pass> <room-id> [limit]: events carry redacted and reactions [{{key,count}}]");
+    println!("  ignore | unignore <user> <pass> <user-id>: change the account's ignored-user list; prints the resulting ids");
     println!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
     println!("  rooms | view <room-id> [limit=50]: READ-ONLY, see tool/console/READONLY-VIEW.md (with BC_TOKEN_FILE no user/pass)");
     std::process::exit(0);
@@ -1788,6 +1816,8 @@ async fn real_main() {
         "versions" => cmd_versions(&hs).await,
         "register" => cmd_register(&hs, get(0, "user"), get(1, "pass"), device_id).await,
         "login" => cmd_login(&hs, get(0, "user"), get(1, "pass"), device_id).await,
+        "ignore" => cmd_ignore(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "user-id"), true).await,
+        "unignore" => cmd_ignore(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "user-id"), false).await,
         "form-login" => cmd_form_login(&hs, get(0, "user"), get(1, "pass")).await,
         "create-room" => {
             let encrypt = pos.contains(&"--encrypt");

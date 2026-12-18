@@ -269,6 +269,9 @@ pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<se
             }
         })
         .await;
+    // One ignore read for the whole view, from the same single core source the app's
+    // sync tick uses: a chat-list preview never shows a message the feed hides.
+    let ignored = crate::social::console_ignored_ids(client).await;
     let mut out = Vec::new();
     for (room, (fetched, names)) in rooms.iter().zip(second) {
         let rid = room.room_id().to_string();
@@ -292,7 +295,8 @@ pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<se
         } else {
             notif.max(unread_sdk)
         };
-        let preview = preview_event_from_delta(&msgs).map(|e| {
+        let preview_candidates = crate::room_json::preview_events_without_ignored(&msgs, &ignored);
+        let preview = preview_event_from_delta(&preview_candidates).map(|e| {
             let p = preview_event_value(&e);
             let sender = p.get("sender_id").and_then(|v| v.as_str()).unwrap_or("");
             json!({
