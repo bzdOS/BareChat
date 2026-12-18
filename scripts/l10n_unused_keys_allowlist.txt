@@ -7,10 +7,9 @@
 # Keys read only by tests or tool/ scripts are not flagged and are not listed.
 # Coupled to a script that hardcodes the key (delete the key AND that entry):
 # createNewSpace and chatListSwitchAccountTooltip (scripts/check_arb_duplicates.py
-# ALLOWED), countParticipants, countReplies, countVotes
+# ALLOWED), countParticipants, countVotes
 # (scripts/check_arb_integrity.py ALLOWED_LOST_FORMS).
 chatListSwitchAccountTooltip
 countParticipants
-countReplies
 countVotes
 createNewSpace
