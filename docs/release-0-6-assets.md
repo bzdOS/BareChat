@@ -5,27 +5,37 @@ are unsigned (no paid subscriptions), per platform:
 
 ## Android
 
-Android: APK unsigned; sign with the project's own release key (своим релизным ключом).
+The release APK is unsigned and does not install on its own. Sign it with the
+project's free release key (the release key is part of the build recipe), then
+install the APK normally. Android asks to allow installs from the source used
+(browser or file manager).
 
 ## Windows
 
-Windows: zip без Authenticode → SmartScreen «Подробнее» → «Выполнить в любом случае».
+1. Download the zip asset (no Authenticode) and extract it to a folder of your
+   choice (the app runs from that folder; it needs no installer).
+2. Run `barechat.exe`. SmartScreen shows "Windows protected your PC".
+3. Click «Подробнее», then «Выполнить в любом случае».
 
 ## macOS
 
-Mac: .app ad hoc `codesign -s -` → «Системы настройки → Конфиденциальность и безопасность → Всё равно открыть».
+The release `.app` carries an ad hoc signature (`codesign -s -`). The first
+launch of such a copy goes through «Системы настройки → Конфиденциальность
+и безопасность → Всё равно открыть».
 
 ## iOS
 
-iOS: IPA SideStore/AltStore/Sideloadly под бесплатным Apple ID, переподпись раз в 7 дней, не больше 3 таких приложений.
+The IPA is unsigned and cannot be installed directly. Install it with
+SideStore, AltStore or Sideloadly, which sign it with a free Apple ID. The
+signature expires: re-sign (refresh) every 7 days; a free Apple ID allows at
+most 3 such apps.
 
 ## Linux and FreeBSD
 
-Linux/FreeBSD пакеты.
+Install the distribution packages (the Linux set from the previous release;
+FreeBSD unchanged).
 
 ## Пункт готовности → доказательство
-
-Замер по канону: каждый пункт готовности имеет доказательство — файл:строка или sha.
 
 | Пункт готовности | Доказательство |
 | --- | --- |
@@ -40,6 +50,6 @@ Linux/FreeBSD пакеты.
 
 ## Наследие предыдущих этапов
 
-- Требование: свежие settings-снапшоты для linux и android, в дереве кнопка «Добавить учетную запись», плюс кадры с видимым элементом на каждой платформе. Пункт 3 отдельной задачей.
+- Требование: свежие settings-снапшеты для linux и android, в дереве кнопка «Добавить учетную запись», плюс кадры с видимым элементом на каждой платформе. Пункт 3 отдельной задачей.
 - debug-APK принят по артефакту (sha256 bf449184c3d33386da714b52bb8b125c547c3a4c7f9ff2a17ea5698b7f239867).
 - Mac-сборка и финальная приёмка (1)–(4) — в сессии владельца, в этот набор не входят.
