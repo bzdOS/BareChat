@@ -576,6 +576,53 @@ pub(crate) fn preview_body_of(ev: &serde_json::Value) -> String {
     ev.get("body").and_then(|v| v.as_str()).unwrap_or_default().to_owned()
 }
 
+// START_PREVIEW_EVENTS_WITHOUT_IGNORED
+/// purpose: The preview candidates after dropping events sent by ignored users, so the chat
+///   list never previews a message the timeline already hides. The ids come from the single
+///   core read point (`social::ignored_user_ids`); the Dart side does not repeat this filter.
+/// input: events: this sync delta in `timeline_event_to_json` shape, oldest first;
+///   ignored: the account's ignored user ids.
+/// output: the events whose sender is not in `ignored`; no sender is kept.
+/// sideEffects: none.
+// END_PREVIEW_EVENTS_WITHOUT_IGNORED
+pub(crate) fn preview_events_without_ignored(
+    events: &[serde_json::Value],
+    ignored: &[String],
+) -> Vec<serde_json::Value> {
+    events
+        .iter()
+        .filter(|e| {
+            e.get("sender")
+                .or_else(|| e.get("sender_id"))
+                .and_then(|v| v.as_str())
+                .map_or(true, |s| !ignored.iter().any(|u| u == s))
+        })
+        .cloned()
+        .collect()
+}
+
+#[cfg(test)]
+mod preview_ignored_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn msg(id: &str, sender: &str, body: &str) -> serde_json::Value {
+        json!({"event_id": id, "sender": sender, "sender_id": sender,
+               "event_type": "m.room.message", "body": body, "origin_server_ts": 1})
+    }
+
+    #[test]
+    fn preview_hides_ignored_sender_and_restores_on_unignore() {
+        let ev = vec![msg("$a", "@alice:x", "kept"), msg("$b", "@bob:x", "hidden")];
+        let ignored = vec!["@bob:x".to_owned()];
+        let filtered = preview_events_without_ignored(&ev, &ignored);
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(preview_event_value(&preview_event_from_delta(&filtered).unwrap())["body"], "kept");
+        let restored = preview_events_without_ignored(&ev, &[]);
+        assert_eq!(preview_event_value(&preview_event_from_delta(&restored).unwrap())["body"], "hidden");
+    }
+}
+
 // ──────────────── space hierarchy helpers ────────────────
 
 /// Direct server fetch (`GET .../state`) of a space's live `m.space.child`

@@ -188,7 +188,11 @@ pub extern "C" fn barechat_sync(
                             let self_id = client.user_id().map(|u| u.to_string()).unwrap_or_default();
                             finish_unread(&bc.unread, room_id.as_str(), &mut room_json, &new_events_json, &self_id, true);
 
-                            if let Some(last) = preview_event_from_delta(&new_events_json) {
+                            let ignored = crate::social::ignored_user_ids(&bc.account, client).await;
+                            let preview_events = crate::room_json::preview_events_without_ignored(
+                                &new_events_json, &ignored,
+                            );
+                            if let Some(last) = preview_event_from_delta(&preview_events) {
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
                                 if last_ts >= existing_ts {
@@ -1260,7 +1264,11 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             // SyncUseCase._poll()'s entire notification-triggering
                             // logic (and the chat list's own preview text,
                             // chat_list_item.dart) actually reads.
-                            if let Some(last) = preview_event_from_delta(&new_events_json) {
+                            let ignored = crate::social::ignored_user_ids(&account, &client).await;
+                            let preview_events = crate::room_json::preview_events_without_ignored(
+                                &new_events_json, &ignored,
+                            );
+                            if let Some(last) = preview_event_from_delta(&preview_events) {
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
                                 if last_ts >= existing_ts {
