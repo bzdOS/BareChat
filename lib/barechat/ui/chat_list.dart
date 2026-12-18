@@ -12,6 +12,7 @@ import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
+import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/domain/bounded_parallel.dart';
 import 'package:barechat/barechat/domain/chat_list_core_input.dart';
 import 'package:barechat/barechat/domain/chat_list_state.dart';
@@ -2137,6 +2138,7 @@ class BCChatListController extends BCChatListState
     // on the previous tester run produced).
     await _backend.wipeStore();
     await _backend.logout();
+    PerfTrace.authEvent('logout_done', param: 'user');
     if (userId != null) await AccountManager().removeAccountByUserId(userId);
     if (!mounted) return;
     context.go('/bc/login');

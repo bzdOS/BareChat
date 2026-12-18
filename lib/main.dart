@@ -407,10 +407,12 @@ void main(List<String> args) async {
       final userId = bc.userId;
       await bc.wipeStore();
       await bc.logout();
+      PerfTrace.authEvent('logout_done', param: '401');
       if (userId != null) await AccountManager().removeAccountByUserId(userId);
     },
     goToSignInKeepAccount: (end) {
       AccountManager().beginReauth(BareChatBackend().userId);
+      PerfTrace.authEvent('signin_shown');
       App.router.go('/bc/login');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final ctx = App.router.routerDelegate.navigatorKey.currentContext;
@@ -421,6 +423,7 @@ void main(List<String> args) async {
       });
     },
     goToSignIn: () {
+      PerfTrace.authEvent('signin_shown');
       App.router.go('/bc/login');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final ctx = App.router.routerDelegate.navigatorKey.currentContext;

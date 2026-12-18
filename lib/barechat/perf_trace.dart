@@ -181,6 +181,18 @@ class PerfTrace {
     }
   }
 
+  /// Count-only auth diagnosis lines: one event name plus one enum param,
+  /// never tokens, ids or message text. `event` is `auth_lost`,
+  /// `signin_shown` or `logout_done`; `param` is the call (`sync`/`send`/
+  /// `media`) for `auth_lost` or the reason (`user`/`401`/`key_change`) for
+  /// `logout_done`.
+  static void authEvent(String event, {String? param}) {
+    if (!enabled) return;
+    final e = <String, Object?>{'k': 'auth', 'call': event};
+    if (param != null) e['p'] = param;
+    _emit(e);
+  }
+
   /// One line the app reports about itself: a name and, optionally, a count,
   /// a duration or the failure that stopped it. For the few spots where a
   /// `catch` would otherwise swallow the only evidence (e.g. the cold-start

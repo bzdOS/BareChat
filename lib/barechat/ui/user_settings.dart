@@ -17,6 +17,7 @@ import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/features/locale_names.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -670,6 +671,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
     // matching `_logout` in chat_list.dart.
     await _backend.wipeStore();
     await _backend.logout();
+    PerfTrace.authEvent('logout_done', param: 'user');
     if (userId != null) await AccountManager().removeAccountByUserId(userId);
     if (!mounted) return;
     context.go('/bc/login');

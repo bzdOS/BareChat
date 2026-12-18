@@ -1270,12 +1270,14 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     }
   }
 
-  /// A failure that came as text (a blocking call's last-error text, or one read
-  /// on a background isolate) as a [CoreError] carrying the kind the core gives
-  /// it (barechat_error_kind). Dart never reads the Matrix errcode itself; a
-  /// core without the symbol, or a text the core does not classify, gives an
-  /// unclassified error.
-  CoreError _coreError(String text) {
+  /// START_CORE_ERROR_OBSERVE
+  /// purpose: Decode a core failure text into a [CoreError] carrying the core's
+  /// `kind`, and observe a session-expired failure on the named call for
+  /// perf-trace auth diagnosis. `call` is only set by the send/media bindings
+  /// ('send'|'media'); the sync path is observed in sync_usecase.dart. Count-only:
+  /// event name + param, never tokens, ids or message text.
+  /// END_CORE_ERROR_OBSERVE
+  CoreError _coreError(String text, {String? call}) {
     CoreErrorKind? kind;
     final t = _toUtf8(text);
     try {
@@ -1285,6 +1287,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       // not classified
     } finally {
       malloc.free(t);
+    }
+    if (call != null && kind == CoreErrorKind.sessionExpired) {
+      PerfTrace.authEvent('auth_lost', param: call);
     }
     return CoreError(text, kind: kind);
   }
@@ -3200,7 +3205,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _send_token = _toUtf8(send_token);
     try {
       final result = _sendMessageTokenStart(_handle, _room_id, _json_content, _op, _send_token);
-      if (result != 0) throw _coreError(_lastFfiError('SendMessageTokenStart'));
+      if (result != 0) throw _coreError(_lastFfiError('SendMessageTokenStart'), call: 'send');
     } finally {
       if (_room_id != nullptr) malloc.free(_room_id);
       if (_json_content != nullptr) malloc.free(_json_content);
@@ -3218,7 +3223,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _send_token = _toUtf8(send_token);
     try {
       final result = _sendEventStart(_handle, _room_id, _event_type, _json_content, _op, _send_token);
-      if (result != 0) throw _coreError(_lastFfiError('SendEventStart'));
+      if (result != 0) throw _coreError(_lastFfiError('SendEventStart'), call: 'send');
     } finally {
       if (_room_id != nullptr) malloc.free(_room_id);
       if (_event_type != nullptr) malloc.free(_event_type);
@@ -4165,7 +4170,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('upload'); final jo = _toUtf8(jobOp);
     try {
       final start = _uploadMedia(_handle, ptr, data.length, mime, fname ?? nullptr, jo);
-      if (start != 0) throw _coreError(_lastFfiError('UploadMedia'));
+      if (start != 0) throw _coreError(_lastFfiError('UploadMedia'), call: 'media');
     } finally { malloc.free(ptr); malloc.free(mime); if (fname != nullptr) malloc.free(fname); malloc.free(jo); }
     final result = await _awaitJob(jobOp, action: 'UploadMedia');
     return result['content_uri']?.toString();
@@ -4184,7 +4189,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final jobOp = _jobSlotId('upload'); final jo = _toUtf8(jobOp);
     try {
       final start = _uploadMediaForRoom(_handle, r, ptr, data.length, mime, fname ?? nullptr, jo);
-      if (start != 0) throw _coreError(_lastFfiError('UploadMediaForRoom'));
+      if (start != 0) throw _coreError(_lastFfiError('UploadMediaForRoom'), call: 'media');
     } finally {
       malloc.free(r); malloc.free(ptr); malloc.free(mime);
       if (fname != nullptr) malloc.free(fname);
@@ -4251,7 +4256,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         _handle, r, ptr, data.length, mime, fname, cap, reply, infoJson,
         thumbPtr, hasThumb ? thumbnailBytes.length : 0, thumbMime, o,
       );
-      if (start != 0) throw _coreError(_lastFfiError('SendMedia'));
+      if (start != 0) throw _coreError(_lastFfiError('SendMedia'), call: 'media');
     } finally {
       malloc.free(r); malloc.free(mime); malloc.free(fname); malloc.free(cap);
       malloc.free(reply); malloc.free(infoJson); malloc.free(ptr);

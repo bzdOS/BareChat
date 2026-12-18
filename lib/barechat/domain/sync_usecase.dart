@@ -15,6 +15,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/chat_list_core_input.dart';
 import 'package:barechat/barechat/domain/chat_list_event_sink.dart';
+import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/notification_decision.dart';
@@ -1073,6 +1074,11 @@ class SyncUseCase {
     } catch (e) {
       _consecutiveErrors++;
       _errorController.add(e.toString());
+      // A revoked token (401 M_UNKNOWN_TOKEN) on the sync call ends the
+      // session: name the call that lost it, count-only, no token or id.
+      if (e is CoreError && e.kind == CoreErrorKind.sessionExpired) {
+        PerfTrace.authEvent('auth_lost', param: 'sync');
+      }
       if (_checkSessionEnded()) return;
       // The native loop sleeps its own 5 s -> 60 s backoff after a failed
       // sync and nothing tells it the network came back (no connectivity
