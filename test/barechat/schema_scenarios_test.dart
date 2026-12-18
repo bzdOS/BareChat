@@ -592,6 +592,33 @@ Future<void> _pumpRouter(WidgetTester tester, GoRouter router) async {
 
 Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
 
+Fixture _logoutFixture() {
+  return Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    // a stub backend: the scenario must not load the native core
+    final mock = MockMatrixBackend();
+    when(mock.logout).thenAnswer((_) async {});
+    BareChatBackend.injectTestBackend(mock);
+    await _pumpRouter(
+      tester,
+      GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => BCChatList(
+              rooms: [
+                BCRoom('!r:localhost', name: 'Room', membership: BCMembership.join),
+              ],
+              isLoggedIn: true,
+            ),
+          ),
+          GoRoute(path: '/bc/login', builder: (context, state) => const BCLogin()),
+        ],
+      ),
+    );
+  }, _settle);
+}
+
 // The member list with one other member; its long-press menu carries the
 // Ignore/Unignore tiles the ignore-user scenario taps by their generated keys.
 Fixture _memberListFixture() {
@@ -887,30 +914,8 @@ final Map<String, Fixture> fixtures = {
   // a new account: the sign-in form switched to registration; the stub backend
   // records the register call, and success opens the chat list route
   'register': _registerFixture(),
-  'logout': Fixture((tester) async {
-    _bigView(tester, const Size(800, 1600));
-    // a stub backend: the scenario must not load the native core
-    final mock = MockMatrixBackend();
-    when(mock.logout).thenAnswer((_) async {});
-    BareChatBackend.injectTestBackend(mock);
-    await _pumpRouter(
-      tester,
-      GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, state) => BCChatList(
-              rooms: [
-                BCRoom('!r:localhost', name: 'Room', membership: BCMembership.join),
-              ],
-              isLoggedIn: true,
-            ),
-          ),
-          GoRoute(path: '/bc/login', builder: (context, state) => const BCLogin()),
-        ],
-      ),
-    );
-  }, _settle),
+  'logout': _logoutFixture(),
+  'logout-devices': _logoutFixture(),
   // the chat list opens a room on the stub backend, which serves three messages
   'open-room': _chatListToRoomFixture(),
   // the same screens; a text typed into the composer and sent shows up as a bubble
