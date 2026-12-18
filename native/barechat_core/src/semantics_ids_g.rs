@@ -240,6 +240,7 @@ pub mod agent_chat {
     pub const AGENT_EMPTY_CHAT: &str = "agent-chat.agent-empty-chat";
     pub const AGENT_BACK: &str = "agent-chat.agent-back";
     pub const AGENT_SIGNED_OUT_NOTE: &str = "agent-chat.agent-signed-out-note";
+    pub const AGENT_USER_MESSAGE: &str = "agent-chat.agent-user-message";
     pub const AGENT_REPLY: &str = "agent-chat.agent-reply";
     pub const AGENT_ERROR: &str = "agent-chat.agent-error";
 }

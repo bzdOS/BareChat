@@ -220,6 +220,7 @@ SEMANTICS_IDS = {
         'agent-empty-chat': 'agent-chat.agent-empty-chat',
         'agent-back': 'agent-chat.agent-back',
         'agent-signed-out-note': 'agent-chat.agent-signed-out-note',
+        'agent-user-message': 'agent-chat.agent-user-message',
         'agent-reply': 'agent-chat.agent-reply',
         'agent-error': 'agent-chat.agent-error',
     },

@@ -860,6 +860,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-empty-chat" kind="text" semantics-id="agent-chat.agent-empty-chat" key="agent_empty_chat" />
     <widget id="agent-back" kind="button" semantics-id="agent-chat.agent-back" key="agent_back" l10n-key="back" />
     <widget id="agent-signed-out-note" kind="text" semantics-id="agent-chat.agent-signed-out-note" key="agent_signed_out_note" l10n-key="agentSignedOutNote" />
+    <widget id="agent-user-message" kind="text" semantics-id="agent-chat.agent-user-message" key="agent_user_message" />
     <widget id="agent-reply" kind="text" semantics-id="agent-chat.agent-reply" key="agent_reply" />
     <widget id="agent-error" kind="text" semantics-id="agent-chat.agent-error" key="agent_error" />
   </screen>

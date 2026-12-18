@@ -392,19 +392,26 @@ class _AgentChatViewState extends State<AgentChatView> {
 
   /// The agent's answer carries the reply id and its error text the error id
   /// (the stand scenarios find them by id, then compare the text); the user's
-  /// own bubble carries none.
+  /// own bubble carries the user-message id.
   // The bubble text carries an explicit accessible label: on Windows the MSAA proxy gives the
   // scenario nothing but the name, and a SelectableText exposes its text as a value only.
   Widget _tagged(AgentMessage m, Widget text) {
     final id = m.isError
         ? AgentChatIds.agentError
         : m.role == 'assistant'
-        ? AgentChatIds.agentReply
-        : null;
-    if (id == null) return text;
+            ? AgentChatIds.agentReply
+            : AgentChatIds.agentUserMessage;
+    final key = m.isError
+        ? AgentChatKeys.agentError
+        : m.role == 'assistant'
+            ? AgentChatKeys.agentReply
+            : AgentChatKeys.agentUserMessage;
     return withSemanticsId(
       id,
-      Semantics(label: m.text, child: ExcludeSemantics(child: text)),
+      KeyedSubtree(
+        key: key,
+        child: Semantics(label: m.text, child: ExcludeSemantics(child: text)),
+      ),
     );
   }
 
@@ -422,6 +429,16 @@ class _AgentChatViewState extends State<AgentChatView> {
     final text = _controller.text.trim();
     if (text.isEmpty || _busy) return;
     final l10n = L10n.of(context);
+    // START_AGENT_EMPTY_MODEL_PICK
+    // purpose: Resolve an empty model before the first send (REQ-MISC-035/036).
+    // intent: Providers without a default model must not reach send with model='';
+    //   open the picker (search/filter + manual id) so the user can choose or type.
+    //   Saving the key is never blocked; the guard remains resolvable here.
+    // END_AGENT_EMPTY_MODEL_PICK
+    if (_client.model.isEmpty) {
+      await _pickModel();
+      if (!mounted || _client.model.isEmpty) return;
+    }
     _controller.clear();
     setState(() {
       _messages = [..._messages, AgentMessage('user', text)];

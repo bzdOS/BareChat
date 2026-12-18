@@ -409,6 +409,7 @@ abstract final class AgentChatIds {
   static const agentEmptyChat = 'agent-chat.agent-empty-chat';
   static const agentBack = 'agent-chat.agent-back';
   static const agentSignedOutNote = 'agent-chat.agent-signed-out-note';
+  static const agentUserMessage = 'agent-chat.agent-user-message';
   static const agentReply = 'agent-chat.agent-reply';
   static const agentError = 'agent-chat.agent-error';
 }
@@ -451,6 +452,7 @@ abstract final class AgentChatKeys {
   static const agentEmptyChat = ValueKey<String>('agent_empty_chat');
   static const agentBack = ValueKey<String>('agent_back');
   static const agentSignedOutNote = ValueKey<String>('agent_signed_out_note');
+  static const agentUserMessage = ValueKey<String>('agent_user_message');
   static const agentReply = ValueKey<String>('agent_reply');
   static const agentError = ValueKey<String>('agent_error');
 }
