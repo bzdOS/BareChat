@@ -10,6 +10,8 @@ import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show BackupIds, BackupKeys;
 import 'package:barechat/barechat/ui/history_backup_prompt.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
@@ -32,6 +34,7 @@ class _BCBackupPageState extends State<BCBackupPage>
   DateTime? _lastUpdated;
   bool _loading = true;
   bool _busy = false;
+  bool _hybridV2 = false;
   bool _keyTested = false;
   bool _copied = false;
   Timer? _autoRefresh;
@@ -1277,6 +1280,58 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                   ),
                   const SizedBox(height: 8),
+                  // contract: v2 is opt-in. Selecting it reveals the
+                  // incompatibility warning and marks the enable action as
+                  // BareChat-only. Every control carries its schema id so a
+                  // scenario finds it by id, never by caption.
+                  // START_BACKUP_HYBRID_V2_CHOICE
+                  withSemanticsId(
+                    BackupIds.backupHybridToggle,
+                    SwitchListTile(
+                      key: BackupKeys.backupHybridToggle,
+                      value: _hybridV2,
+                      onChanged: _busy
+                          ? null
+                          : (value) =>
+                              setState(() => _hybridV2 = value ?? false),
+                      title: Text(l10n.backupHybridToggleLabel),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  if (_hybridV2) ...[
+                    const SizedBox(height: 8),
+                    withSemanticsId(
+                      BackupIds.backupHybridWarning,
+                      Container(
+                        key: BackupKeys.backupHybridWarning,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l10n.backupHybridV2Warning,
+                                style: TextStyle(
+                                  color: theme.colorScheme.onErrorContainer,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  // END_BACKUP_HYBRID_V2_CHOICE
                   if (_busy)
                     const Center(
                       child: Padding(
@@ -1289,12 +1344,20 @@ class _BCBackupPageState extends State<BCBackupPage>
                       ),
                     )
                   else
-                    Tooltip(
-                      message: l10n.backupTurnOnTooltip,
-                      child: FilledButton.icon(
-                        onPressed: _enable,
-                        icon: const Icon(Icons.lock),
-                        label: Text(l10n.backupEnableButton),
+                    withSemanticsId(
+                      BackupIds.backupEnable,
+                      Tooltip(
+                        message: l10n.backupTurnOnTooltip,
+                        child: FilledButton.icon(
+                          key: BackupKeys.backupEnable,
+                          onPressed: _enable,
+                          icon: const Icon(Icons.lock),
+                          label: Text(
+                            _hybridV2
+                                ? l10n.backupHybridToggleLabel
+                                : l10n.backupEnableButton,
+                          ),
+                        ),
                       ),
                     ),
                   const SizedBox(height: 8),

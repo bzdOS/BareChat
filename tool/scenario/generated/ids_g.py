@@ -251,6 +251,11 @@ SEMANTICS_IDS = {
         'account-switch-add-account': 'account-switch.account-switch-add-account',
         'account-switch-logout': 'account-switch.account-switch-logout',
     },
+    'backup': {
+        'backup-hybrid-toggle': 'backup.backup-hybrid-toggle',
+        'backup-hybrid-warning': 'backup.backup-hybrid-warning',
+        'backup-enable': 'backup.backup-enable',
+    },
     'agent-list-entry': {
         'agent-list-entry': 'agent-list-entry.agent-list-entry',
         'agent-list-entry-setup': 'agent-list-entry.agent-list-entry-setup',

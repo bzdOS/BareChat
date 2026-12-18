@@ -750,6 +750,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="account-switch-logout" kind="button" semantics-id="account-switch.account-switch-logout" key="account_switch_logout" l10n-key="logout"/>
   </screen>
 
+  <!-- The v2 (hybrid) key-backup choice. Every control is addressed by its
+       schema semantics id, never by caption (owner 18.12); the warning is a
+       text node so a scenario can assert it is visible. -->
+  <screen id="backup">
+    <widget id="backup-hybrid-toggle" kind="toggle" semantics-id="backup.backup-hybrid-toggle" key="backup_hybrid_toggle" l10n-key="backupHybridToggleLabel"/>
+    <widget id="backup-hybrid-warning" kind="text" semantics-id="backup.backup-hybrid-warning" key="backup_hybrid_warning" l10n-key="backupHybridV2Warning"/>
+    <widget id="backup-enable" kind="button" semantics-id="backup.backup-enable" key="backup_enable" l10n-key="backupEnableButton"/>
+  </screen>
+
   <screen id="agent-list-entry">
     <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry"/>
     <widget id="agent-list-entry-setup" kind="list" semantics-id="agent-list-entry.agent-list-entry-setup" key="agent_list_entry_setup"/>

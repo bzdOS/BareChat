@@ -149,6 +149,8 @@
     "backupDeletingAccountErasesNote": "Удаление этого аккаунта стирает резервную копию на сервере.",
     "backupEnableButton": "Включить резервное копирование",
     "backupEnableLabel": "Включить резервное копирование",
+    "backupHybridToggleLabel": "Гибридная резервная копия (v2, только BareChat)",
+    "backupHybridV2Warning": "Element и старые сборки BareChat не смогут прочитать эту резервную копию. Включайте её только если на всех устройствах, где нужна история чата, стоит эта версия BareChat.",
     "backupEnabledSinceLabel": "Резервное копирование включено с {time}",
     "backupEnabledSinceTooltip": "Когда резервное копирование было включено впервые",
     "backupEncryptedBeforeUploadNote": "Резервная копия шифруется перед загрузкой.",

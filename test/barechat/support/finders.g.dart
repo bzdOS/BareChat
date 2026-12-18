@@ -709,6 +709,20 @@ abstract final class AccountSwitchFinders {
       find.byKey(AccountSwitchKeys.accountSwitchLogout);
 }
 
+abstract final class BackupFinders {
+  static Finder get backupHybridToggle =>
+      find.bySemanticsIdentifier(BackupIds.backupHybridToggle);
+  static Finder get backupHybridToggleByKey =>
+      find.byKey(BackupKeys.backupHybridToggle);
+  static Finder get backupHybridWarning =>
+      find.bySemanticsIdentifier(BackupIds.backupHybridWarning);
+  static Finder get backupHybridWarningByKey =>
+      find.byKey(BackupKeys.backupHybridWarning);
+  static Finder get backupEnable =>
+      find.bySemanticsIdentifier(BackupIds.backupEnable);
+  static Finder get backupEnableByKey => find.byKey(BackupKeys.backupEnable);
+}
+
 abstract final class AgentListEntryFinders {
   static Finder get agentListEntry =>
       find.bySemanticsIdentifier(AgentListEntryIds.agentListEntry);
@@ -1059,6 +1073,9 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AccountSwitchIds.accountSwitchRows: AccountSwitchKeys.accountSwitchRows,
   AccountSwitchIds.accountSwitchAddAccount: AccountSwitchKeys.accountSwitchAddAccount,
   AccountSwitchIds.accountSwitchLogout: AccountSwitchKeys.accountSwitchLogout,
+  BackupIds.backupHybridToggle: BackupKeys.backupHybridToggle,
+  BackupIds.backupHybridWarning: BackupKeys.backupHybridWarning,
+  BackupIds.backupEnable: BackupKeys.backupEnable,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
   AgentListEntryIds.agentListNewChat: AgentListEntryKeys.agentListNewChat,

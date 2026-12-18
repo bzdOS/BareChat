@@ -275,6 +275,12 @@ pub mod account_switch {
     pub const ACCOUNT_SWITCH_LOGOUT: &str = "account-switch.account-switch-logout";
 }
 
+pub mod backup {
+    pub const BACKUP_HYBRID_TOGGLE: &str = "backup.backup-hybrid-toggle";
+    pub const BACKUP_HYBRID_WARNING: &str = "backup.backup-hybrid-warning";
+    pub const BACKUP_ENABLE: &str = "backup.backup-enable";
+}
+
 pub mod agent_list_entry {
     pub const AGENT_LIST_ENTRY: &str = "agent-list-entry.agent-list-entry";
     pub const AGENT_LIST_ENTRY_SETUP: &str = "agent-list-entry.agent-list-entry-setup";

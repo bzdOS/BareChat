@@ -525,6 +525,18 @@ abstract final class AccountSwitchKeys {
   static const accountSwitchLogout = ValueKey<String>('account_switch_logout');
 }
 
+abstract final class BackupIds {
+  static const backupHybridToggle = 'backup.backup-hybrid-toggle';
+  static const backupHybridWarning = 'backup.backup-hybrid-warning';
+  static const backupEnable = 'backup.backup-enable';
+}
+
+abstract final class BackupKeys {
+  static const backupHybridToggle = ValueKey<String>('backup_hybrid_toggle');
+  static const backupHybridWarning = ValueKey<String>('backup_hybrid_warning');
+  static const backupEnable = ValueKey<String>('backup_enable');
+}
+
 abstract final class AgentListEntryIds {
   static const agentListEntry = 'agent-list-entry.agent-list-entry';
   static const agentListEntrySetup = 'agent-list-entry.agent-list-entry-setup';

@@ -173,6 +173,8 @@
     "backupDeletingAccountErasesNote": "Deleting this account erases the backup on the server.",
     "backupEnableButton": "Enable backup",
     "backupEnableLabel": "Enable backup",
+    "backupHybridToggleLabel": "Hybrid backup (v2, BareChat only)",
+    "backupHybridV2Warning": "Element and older BareChat builds cannot read this backup. Turn it on only if every device that needs your chat history runs this BareChat version.",
     "backupEnabledSinceLabel": "Backup enabled since {time}",
     "@backupEnabledSinceLabel": {
         "placeholders": {
