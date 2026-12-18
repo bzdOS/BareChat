@@ -7,8 +7,9 @@ name = "barechat_core"
 version = "0.1.0"
 edition = "2024"
 # ONE tree, ONE build, ONE executable: nothing is auto-discovered. The only
-# program is bc_console (below); former helper programs are its hidden
-# subcommands, former integration tests are crate modules (src/tests_*.rs).
+# binary is bc_console (below); examples are declared explicitly; former
+# helper programs are its hidden subcommands, former integration tests are
+# crate modules (src/tests_*.rs).
 autobins = false
 autoexamples = false
 autotests = false
@@ -51,6 +52,12 @@ name = "barechat_core"
   # to replace. Listing staticlib here is what makes build_pod.dart take the
   # lipo branch and produce libbarechat_core.a for the pod to link.
   crate-type = ["cdylib", "rlib", "staticlib"]
+
+# The STUN probe example is declared explicitly: target auto-discovery is
+# off, so an example target exists only when listed here.
+[[example]]
+name = "nat_probe"
+path = "examples/nat_probe.rs"
 
 [dependencies]
 ffi-core = { path = "../ffi-core" }
