@@ -5,14 +5,17 @@
 # One-command trunk/tag gate: the headless schema run (no display, no OCR).
 # Usage: scripts/headless_gate.sh [--core model|console|skip] [--app run|skip]
 # Last stdout line is the single verdict: "HEADLESS GATE: OK ..." or "... FAIL ...".
-# Exit: 0 OK, 1 FAIL, 2 usage error or missing console env.
+# Exit: 0 OK, 1 FAIL, 2 usage error.
 # Env: HG_FLUTTER (flutter), HG_PYTHON (python3), HG_OUT (log dir),
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
 #      dir, default native/barechat_core/target; <dir>/release goes to flutter's LD_LIBRARY_PATH),
+#      HG_CONSOLE_BUILD_CMD (console binary build, default "cargo build --offline --release
+#      --bin bc_console", run in native/barechat_core with the same target dir),
 #      HG_HS_BIN (matrix-hs binary for self-contained --core console, default
-#      /var/lib/barechat-autobuild/bin/matrix-hs), BC_CONSOLE_BIN (console binary, default
-#      /var/lib/barechat-autobuild/console/bc_console).
+#      /var/lib/barechat-autobuild/bin/matrix-hs), BC_CONSOLE_BIN (console binary: when supplied
+#      in the env it is used as-is but checked for this tree's ignore/unignore verbs; when absent
+#      --core console builds bc_console from the tree into HG_CORE_TARGET_DIR and uses that).
 # --core console is self-contained: it raises its own matrix-hs on a free 127.0.0.1
 # port with an empty data dir, registers two fresh users, runs the console scenario,
 # tears the server down and removes the data dir. No shared stands, no permanent accounts.
@@ -25,6 +28,11 @@ HG_PYTHON="${HG_PYTHON:-python3}"
 HG_CORE_BUILD_CMD="${HG_CORE_BUILD_CMD:-cargo build --offline --release --lib}"
 HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-$ROOT/native/barechat_core/target}"
 HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matrix-hs}}"
+HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console}"
+# Remember whether the caller supplied a console binary. The fallback path below is only
+# for auto-detect; --core console must never silently fall back to a stale installed binary.
+BC_CONSOLE_BIN_SUPPLIED=0
+[ -n "${BC_CONSOLE_BIN:-}" ] && BC_CONSOLE_BIN_SUPPLIED=1
 BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-/var/lib/barechat-autobuild/console/bc_console}"
 
 # purpose: print a usage error to stderr and exit 2.
@@ -91,6 +99,39 @@ build_core_lib() {
   fi
 }
 
+# purpose: build bc_console of THIS tree into HG_CORE_TARGET_DIR and return its path.
+# intent: --core console must exercise the branch's own verbs, not an installed trunk binary
+# that predates ignore/unignore. sets CONSOLE_BIN_PATH (empty on failure), CONSOLE_BUILD_ERR.
+build_console_bin() {
+  CONSOLE_BIN_PATH=""
+  CONSOLE_BUILD_ERR=""
+  local bin="$HG_CORE_TARGET_DIR/release/bc_console"
+  # shellcheck disable=SC2086
+  (cd "$ROOT/native/barechat_core" && . "$ROOT/scripts/core_remap_flags.sh" && core_remap_apply "$ROOT" \
+    && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
+    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" $HG_CONSOLE_BUILD_CMD) \
+    >"$OUT/console-bin-build.log" 2>&1
+  local rc=$?
+  if [ $rc -ne 0 ]; then
+    CONSOLE_BUILD_ERR="console binary build failed: $(tail -n 1 "$OUT/console-bin-build.log" | cut -c1-160)"
+  elif [ ! -x "$bin" ]; then
+    CONSOLE_BUILD_ERR="console binary missing after build: $bin"
+  else
+    CONSOLE_BIN_PATH="$bin"
+  fi
+}
+
+# purpose: loudly refuse a bc_console that does not advertise this tree's ignore/unignore verbs.
+# intent: a stale binary answers usage exit 2 on both verbs; it must never turn the visibility
+# guard into a green (or misleadingly red) run. exit 0 only when both verbs are in the usage.
+console_has_verbs() {
+  local usage
+  usage="$(BARECHAT_HS= "$1" 2>&1)"
+  case "$usage" in *ignore*) ;; *) return 1 ;; esac
+  case "$usage" in *unignore*) ;; *) return 1 ;; esac
+  return 0
+}
+
 # purpose: run the app part (flutter schema widget test) and log it.
 run_app() {
   APP_STATUS=skip
@@ -134,9 +175,19 @@ run_console_selfcontained() {
   CORE_STATUS=fail
   CORE_REASON=""
   hs_bin="$HG_HS_BIN"
-  console_bin="$BC_CONSOLE_BIN"
   if [ ! -x "$hs_bin" ]; then CORE_REASON="matrix-hs binary not executable: $hs_bin"; return 0; fi
+  if [ "$BC_CONSOLE_BIN_SUPPLIED" -eq 1 ]; then
+    console_bin="$BC_CONSOLE_BIN"
+  else
+    build_console_bin
+    if [ -n "$CONSOLE_BUILD_ERR" ]; then CORE_REASON="$CONSOLE_BUILD_ERR"; return 0; fi
+    console_bin="$CONSOLE_BIN_PATH"
+  fi
   if [ ! -x "$console_bin" ]; then CORE_REASON="bc_console binary not executable: $console_bin"; return 0; fi
+  if ! console_has_verbs "$console_bin"; then
+    CORE_REASON="bc_console lacks ignore/unignore verbs (stale binary): $console_bin — let --core console build it from the tree or set BC_CONSOLE_BIN to a binary built from this tree"
+    return 0
+  fi
 
   local port pidf user_a user_b pass rc
   data_dir="$(mktemp -d "${TMPDIR:-/tmp}/headless-gate-hs-XXXXXX")" || { CORE_REASON="cannot create data dir"; return 0; }

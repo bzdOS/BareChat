@@ -14,7 +14,7 @@ N_TSV = len(glob.glob(os.path.join(ROOT, "tool", "scenario", "generated", "*.hea
 def fake(path, code=0, out=""):
     log = str(path) + ".argv"
     with open(path, "w") as f:
-        f.write('#!/bin/sh\necho "$@" >> "%s"\necho "$LD_LIBRARY_PATH" >> "%s.ld"\n' % (log, log))
+        f.write('#!/bin/sh\necho "$@" >> "%s"\necho "$LD_LIBRARY_PATH" >> "%s.ld"\necho "$BC_CONSOLE_BIN" >> "%s.bcc"\n' % (log, log, log))
         if out:
             f.write("echo '%s'\n" % out)
         f.write("exit %d\n" % code)
@@ -36,12 +36,51 @@ def fake_build(path, create=True, code=0, out=""):
     return log
 
 
-def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None):
-    fl, py, bd = tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild"
+def fake_console(path):
+    """A console client stub that advertises the branch's verbs and answers the
+    gate's register/room/sync flow, so a console run can reach the visibility step."""
+    log = str(path) + ".argv"
+    with open(path, "w") as f:
+        f.write('#!/bin/sh\necho "$@" >> "%s"\n' % log)
+        f.write("case \"${1:-}\" in\n")
+        f.write("  create-room) echo '{\"room_id\":\"!hgtest:localhost\"}' ;;\n")
+        f.write("  rooms) echo '!hgtest:localhost' ;;\n")
+        f.write("  \"\") echo 'usage: bc-console <register|ignore|unignore|send|rooms>' >&2; exit 2 ;;\n")
+        f.write("esac\nexit 0\n")
+    os.chmod(path, 0o755)
+    return log
+
+
+def fake_console_build(path, create=True, code=0):
+    """Stub the tree's `cargo build --bin bc_console`: record its call and put a
+    fake console at $CARGO_TARGET_DIR/release/bc_console."""
+    log = str(path) + ".argv"
+    with open(path, "w") as f:
+        f.write('#!/bin/sh\necho "$@" >> "%s"\n' % log)
+        if create:
+            f.write('mkdir -p "$CARGO_TARGET_DIR/release"\n')
+            f.write("cat > \"$CARGO_TARGET_DIR/release/bc_console\" <<'CEO'\n")
+            f.write('#!/bin/sh\ncase "${1:-}" in\n')
+            f.write("  create-room) echo '{\"room_id\":\"!hgtest:localhost\"}' ;;\n")
+            f.write("  rooms) echo '!hgtest:localhost' ;;\n")
+            f.write("  \"\") echo 'usage: bc-console <register|ignore|unignore|send|rooms>' >&2; exit 2 ;;\n")
+            f.write("esac\nexit 0\n")
+            f.write("CEO\nchmod +x \"$CARGO_TARGET_DIR/release/bc_console\"\n")
+        f.write("exit %d\n" % code)
+    os.chmod(path, 0o755)
+    return log
+
+
+def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, console_build=None):
+    fl, py, bd, cb = (tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild",
+                      tmp_path / "fconbuild")
     logs = {"flutter": fake(fl, *flutter), "python": fake(py, *python),
-            "build": fake_build(bd, **(build or {})), "target": str(tmp_path / "target")}
+            "build": fake_build(bd, **(build or {})),
+            "console_build": fake_console_build(cb, **(console_build or {})),
+            "target": str(tmp_path / "target")}
     e = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
-         "HG_CORE_BUILD_CMD": str(bd), "HG_CORE_TARGET_DIR": logs["target"],
+         "HG_CORE_BUILD_CMD": str(bd), "HG_CONSOLE_BUILD_CMD": str(cb),
+         "HG_CORE_TARGET_DIR": logs["target"],
          "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
     e.update(env or {})
     p = subprocess.run(["bash", SCRIPT] + args, capture_output=True, text=True, env=e)
@@ -79,12 +118,14 @@ def test_core_fails(tmp_path):
 
 
 def test_console_missing_env_names_variable_no_leak(tmp_path):
+    # self-contained console mode registers its own users: no BARECHAT_HS/WL_USER_*
+    # env is required, and a supplied secret must not leak into the gate's stdout/stderr.
     binp = tmp_path / "bcc"
-    fake(binp)
+    fake_console(binp)
     p, _ = run(tmp_path, ["--core", "console"],
                env={"BC_CONSOLE_BIN": str(binp), "WL_USER_A": "secret-marker-xyz"})
-    assert p.returncode == 2
-    assert "BARECHAT_HS" in p.stderr
+    assert p.returncode == 0, p.stdout
+    assert "core=console:ok" in last(p)
     assert "secret-marker-xyz" not in p.stdout + p.stderr
 
 
@@ -94,9 +135,9 @@ def test_driver_default_skip_and_console(tmp_path):
     assert argv(logs["python"]) is None
     assert "core=skip:skip" in last(p)
     binp = tmp_path / "bcc"
-    fake(binp)
+    fake_console(binp)
     p, logs = run(tmp_path, [], env={"BC_CONSOLE_BIN": str(binp), "BARECHAT_HS": "h",
-                                    "WL_USER_A": "a", "WL_USER_B": "b"})
+                                     "WL_USER_A": "a", "WL_USER_B": "b"})
     assert p.returncode == 0, p.stderr
     assert "--driver console" in argv(logs["python"])
     assert "core=console:ok" in last(p)
@@ -149,3 +190,25 @@ def test_app_skip_builds_nothing(tmp_path):
     p, logs = run(tmp_path, ["--app", "skip", "--core", "skip"])
     assert p.returncode == 0
     assert argv(logs["build"]) is None
+
+
+def test_console_builds_from_tree_and_runs_that_binary(tmp_path):
+    # without BC_CONSOLE_BIN, --core console must build bc_console from THIS tree
+    # and hand that exact path to the visibility runner — not an installed binary.
+    p, logs = run(tmp_path, ["--core", "console", "--app", "skip"])
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "core=console:ok" in last(p)
+    assert argv(logs["console_build"]) is not None
+    built = logs["target"] + "/release/bc_console"
+    assert os.path.exists(built)
+    assert open(logs["python"] + ".bcc").read().strip() == built
+
+
+def test_console_stale_binary_refused_loudly(tmp_path):
+    stale = tmp_path / "stale-bc"
+    fake(stale)  # no usage verbs: the installed-trunk case
+    p, _ = run(tmp_path, ["--core", "console", "--app", "skip"],
+               env={"BC_CONSOLE_BIN": str(stale)})
+    assert p.returncode == 1
+    assert "lacks ignore/unignore verbs" in last(p)
+    assert str(stale) in last(p)
