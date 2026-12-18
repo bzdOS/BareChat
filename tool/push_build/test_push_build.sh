@@ -481,7 +481,7 @@ chk "reuse gate: green lint reaches the scenario" "$(grep -c 'PHASE_SCENARIO CAL
 chk "reuse gate: green lint does not rebuild" "$(grep -c 'SLOT BUILD CALLED' "$R5")" 0
 # the scenario's fixtures leave the device's Download after the run, by exact name (12.12: 5 GB of past large files)
 chk "fixtures drop: one rm on the device" "$(grep -c '^rm$' "$T/adb5.log" 2>/dev/null)" 1
-chk "fixtures drop: the device is the run's" "$(head -2 "$T/adb5.log" | tr '\n' ' ')" "-s x "
+chk "fixtures drop: the device is the run's" "$(grep -B3 '^rm$' "$T/adb5.log" | head -2 | tr '\n' ' ')" "-s x "
 chk "display: an unforced screen is left alone" "$(grep -c '^reset$' "$T/adb5.log")" 0
 chk "display: and the run says nothing about it" "$(grep -c '^STAGE scenario display reset' "$R5")" 0
 chk "fixtures drop: exactly the pushed names, quoted" "$(grep -c "^'/sdcard/Download/send-1-media-large.bin'$\|^'/sdcard/Download/send-1-отчёт тест.pdf'$" "$T/adb5.log")" 2
