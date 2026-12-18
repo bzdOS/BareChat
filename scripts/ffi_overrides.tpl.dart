@@ -102,7 +102,14 @@
   /// it (barechat_error_kind). Dart never reads the Matrix errcode itself; a
   /// core without the symbol, or a text the core does not classify, gives an
   /// unclassified error.
-  CoreError _coreError(String text) {
+  /// START_CORE_ERROR_OBSERVE
+  /// purpose: Decode a core failure text into a [CoreError] carrying the core's
+  /// `kind`, and observe a session-expired failure on the named call for
+  /// perf-trace auth diagnosis. `call` is only set by the send/media bindings
+  /// ('send'|'media'); the sync path is observed in sync_usecase.dart. Count-only:
+  /// event name + param, never tokens, ids or message text.
+  /// END_CORE_ERROR_OBSERVE
+  CoreError _coreError(String text, {String? call}) {
     CoreErrorKind? kind;
     final t = _toUtf8(text);
     try {
@@ -112,6 +119,9 @@
       // not classified
     } finally {
       malloc.free(t);
+    }
+    if (call != null && kind == CoreErrorKind.sessionExpired) {
+      PerfTrace.authEvent('auth_lost', param: call);
     }
     return CoreError(text, kind: kind);
   }
@@ -1010,7 +1020,7 @@
     final o = _toUtf8(op);
     try {
       final start = _sendStateEventStart(_handle, r, t, k, c, o);
-      if (start != 0) throw _coreError(_lastFfiError('SendStateEvent'));
+      if (start != 0) throw _coreError(_lastFfiError('SendStateEvent'), call: 'send');
     } finally { malloc.free(r); malloc.free(t); malloc.free(k); malloc.free(c); malloc.free(o); }
     final data = await _pollSendJob(op, 'SendStateEvent');
     return data['event_id']?.toString();
@@ -1927,8 +1937,7 @@
       final start = (sendToken == null || sendToken.isEmpty)
           ? _sendMessageStart(_handle, r, j, o)
           : _sendMessageTokenStart(_handle, r, j, o, tok);
-      if (start != 0) throw _coreError(_lastFfiError('SendMessage'));
-    } finally { malloc.free(r); malloc.free(j); malloc.free(o); malloc.free(tok); }
+      if (start != 0) throw _coreError(_lastFfiError('SendMessage'), call: 'send');    } finally { malloc.free(r); malloc.free(j); malloc.free(o); malloc.free(tok); }
     return _awaitSendResult(op);
   }
 
@@ -1991,8 +2000,7 @@
     final tok = _toUtf8(sendToken ?? '');
     try {
       final start = _sendEventStart(_handle, r, t, j, o, tok);
-      if (start != 0) throw _coreError(_lastFfiError('SendEvent'));
-    } finally { malloc.free(r); malloc.free(t); malloc.free(j); malloc.free(o); malloc.free(tok); }
+      if (start != 0) throw _coreError(_lastFfiError('SendEvent'), call: 'send');    } finally { malloc.free(r); malloc.free(t); malloc.free(j); malloc.free(o); malloc.free(tok); }
     return _awaitSendResult(op);
   }
 
@@ -2737,8 +2745,7 @@
     final o = _toUtf8(op);
     try {
       final start = _sendEditStart(_handle, r, e, t, mt, mj, ocj, o);
-      if (start != 0) throw _coreError(_lastFfiError('SendEdit'));
-    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mt); malloc.free(mj); malloc.free(ocj); malloc.free(o); }
+      if (start != 0) throw _coreError(_lastFfiError('SendEdit'), call: 'send');    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mt); malloc.free(mj); malloc.free(ocj); malloc.free(o); }
     final data = await _pollSendJob(op, 'SendEdit');
     return data['event_id']?.toString();
   }
@@ -2754,8 +2761,7 @@
     final o = _toUtf8(op);
     try {
       final start = _sendReplyStart(_handle, r, e, t, mj, o);
-      if (start != 0) throw _coreError(_lastFfiError('SendReply'));
-    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mj); malloc.free(o); }
+      if (start != 0) throw _coreError(_lastFfiError('SendReply'), call: 'send');    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mj); malloc.free(o); }
     final data = await _pollSendJob(op, 'SendReply');
     return data['event_id']?.toString();
   }

@@ -8,6 +8,7 @@
 
 import 'dart:convert';
 
+import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
@@ -25,7 +26,8 @@ class _RevokedBackend implements MatrixBackend, SessionEndedSource {
   @override
   Future<BCSyncResult?> syncPoll() async {
     sessionEnded = true;
-    throw Exception('M_UNKNOWN_TOKEN: Unknown access token');
+    throw CoreError('M_UNKNOWN_TOKEN: Unknown access token',
+        kind: CoreErrorKind.sessionExpired);
   }
   @override
   Future<List<BCRoom>> getRooms() async => [];
@@ -63,6 +65,11 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     uc.stop();
     expect(signedIn, isTrue);
+    expect(
+      authLines().where((m) => m['call'] == 'auth_lost' && m['p'] == 'sync'),
+      isNotEmpty,
+      reason: authLines().toString(),
+    );
     expect(
       authLines().where((m) => m['call'] == 'signin_shown'),
       isNotEmpty,
