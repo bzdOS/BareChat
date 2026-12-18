@@ -887,6 +887,7 @@
     "chatViewMessageLengthTooltip": "Длина сообщения",
     "chatViewMessageRemovedLabel": "Сообщение удалено",
     "chatViewMessageReported": "Жалоба на сообщение отправлена",
+    "chatViewReportFailed": "Не удалось отправить жалобу. Попробуйте ещё раз.",
     "chatViewMessageSent": "Сообщение отправлено",
     "chatViewMessageVeryLong": "Сообщение слишком длинное",
     "chatViewMessageWillSend": "Сообщение будет отправлено {time}",

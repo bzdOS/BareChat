@@ -192,6 +192,14 @@ class UiaRequiredException implements Exception {
   String toString() => 'This requires your password to continue.';
 }
 
+/// A message report the server refused. The screen that offered the report
+///   shows a localised explanation instead of the raw backend exception text.
+class ReportFailed implements Exception {
+  const ReportFailed();
+  @override
+  String toString() => 'Could not submit the report';
+}
+
 /// A failure the core reported as `{"error": ..., "kind"?: ...}`.
 ///
 /// [kind] is the core's own classification and is null when the core did not

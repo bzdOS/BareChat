@@ -4092,6 +4092,12 @@ class BCChatViewController extends BCChatViewState
           SnackBar(content: Text(L10n.of(context).chatViewMessageReported)),
         );
       }
+    } on ReportFailed {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(L10n.of(context).chatViewReportFailed)),
+        );
+      }
     } catch (e) {
       if (mounted) showError(e);
     }

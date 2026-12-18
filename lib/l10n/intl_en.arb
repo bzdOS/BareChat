@@ -1195,6 +1195,7 @@
     "chatViewMessageLengthTooltip": "Message length",
     "chatViewMessageRemovedLabel": "Message removed",
     "chatViewMessageReported": "Message reported",
+    "chatViewReportFailed": "Could not submit the report. Please try again.",
     "chatViewMessageSent": "Message sent",
     "chatViewMessageVeryLong": "Message is very long",
     "chatViewMessageWillSend": "Message will send {time}",

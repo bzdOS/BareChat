@@ -2084,7 +2084,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final res = await _guardedOffIsolate(
         () => _reportContentIsolate(address, roomId, eventId, reason ?? ''));
-    if (res != 0) throw Exception('Report failed');
+    if (res != 0) throw const ReportFailed();
   }
 
   /// The report goes to the server inside `block_on`; off the UI isolate like
