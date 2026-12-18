@@ -122,8 +122,10 @@ class _UnClassifiedBackend implements MatrixBackend, SessionEndedSource {
   @override
   Future<BCSyncResult?> syncPoll() async {
     sessionEnded = true;
-    // Unclassified: kind is null, but the message carries M_UNKNOWN_TOKEN.
-    throw CoreError('M_UNKNOWN_TOKEN: Unknown access token');
+    // The broad kind is absent (unclassified), but the core's dedicated
+    // auth-lost signal is set: a revoked token still traces auth_lost(sync)
+    // through the typed flag, with no Dart errcode match.
+    throw CoreError('M_UNKNOWN_TOKEN: Unknown access token', authLost: true);
   }
 
   @override

@@ -1288,8 +1288,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     } finally {
       malloc.free(t);
     }
-    if (call != null &&
-        (kind == CoreErrorKind.sessionExpired || text.contains('M_UNKNOWN_TOKEN'))) {
+    if (call != null && kind == CoreErrorKind.sessionExpired) {
       PerfTrace.authEvent('auth_lost', param: call);
     }
     return CoreError(text, kind: kind);

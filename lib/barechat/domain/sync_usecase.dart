@@ -15,7 +15,6 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/chat_list_core_input.dart';
 import 'package:barechat/barechat/domain/chat_list_event_sink.dart';
-import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/notification_decision.dart';
@@ -1074,14 +1073,11 @@ class SyncUseCase {
     } catch (e) {
       _consecutiveErrors++;
       _errorController.add(e.toString());
-      // A revoked token (401 M_UNKNOWN_TOKEN) on the sync call ends the
-      // session: name the call that lost it, count-only, no token or id.
-      // Independent of the core's kind classification (route 279 unchanged):
-      // any 401 carrying M_UNKNOWN_TOKEN counts, classified or not.
-      final _msg = e.toString();
-      final _isUnknownToken = _msg.contains('M_UNKNOWN_TOKEN') ||
-          (e is CoreError && e.kind == CoreErrorKind.sessionExpired);
-      if (_isUnknownToken) {
+      // A revoked token (401) on the sync call ends the session: name the
+      // call that lost it, count-only, no token or id. The core owns the
+      // token classification (CoreError.isAuthLost); this layer never matches
+      // the Matrix errcode.
+      if (e is CoreError && e.isAuthLost) {
         PerfTrace.authEvent('auth_lost', param: 'sync');
       }
       if (_checkSessionEnded()) return;

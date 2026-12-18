@@ -5,6 +5,16 @@
 use super::*;
 
 // ERRCODE_KIND_BEGIN
+/// purpose: The dedicated auth-lost decision owned by the core: a 401
+///   M_UNKNOWN_TOKEN means the access token was revoked and the call lost its
+///   authentication. The broad [`errcode_kind`] classifies the whole failure
+///   for the UI; this is the single token-dead predicate behind both the
+///   `session_expired` kind and the error payload's typed `auth_lost` flag, so
+///   Dart never matches a Matrix errcode itself.
+pub(crate) fn is_auth_lost(msg: &str) -> bool {
+    msg.contains("M_UNKNOWN_TOKEN")
+}
+
 /// Classifies a failure by the Matrix error code (or the word `timeout`) in its
 /// text, for the `"kind"` field of the `barechat_job_poll` and
 /// `barechat_sync_poll` error JSON. Names are the `error_kinds:` of
@@ -26,7 +36,7 @@ pub(crate) fn errcode_kind(msg: &str) -> Option<&'static str> {
             "forbidden"
         });
     }
-    if msg.contains("M_UNKNOWN_TOKEN") {
+    if is_auth_lost(msg) {
         return Some("session_expired");
     }
     if msg.contains("M_UNRECOGNIZED") {
@@ -125,12 +135,19 @@ mod errcode_kind_tests {
 }
 // ERRCODE_KIND_END
 
-/// The `{"error": ..., "kind"?: ...}` JSON of a job or sync poll failure,
-/// serde-encoded so quotes and backslashes in the text cannot break it.
+/// The `{"error": ..., "kind"?: ..., "auth_lost"?: true}` JSON of a job or sync
+/// poll failure, serde-encoded so quotes and backslashes in the text cannot
+/// break it. `auth_lost` is the dedicated token-revoked signal: set when the
+/// failure is a 401 M_UNKNOWN_TOKEN, the call that lost its authentication;
+/// the Dart side reads this typed flag instead of matching the errcode itself.
 pub(crate) fn error_payload(e: &str) -> String {
     let mut payload = serde_json::json!({"error": e});
-    if let Some(kind) = errcode_kind(e) {
-        payload["kind"] = serde_json::Value::from(kind);
+    let kind = errcode_kind(e);
+    if let Some(k) = kind {
+        payload["kind"] = serde_json::Value::from(k);
+    }
+    if is_auth_lost(e) {
+        payload["auth_lost"] = serde_json::Value::Bool(true);
     }
     payload.to_string()
 }
@@ -148,6 +165,17 @@ mod error_payload_tests {
         let q: serde_json::Value = serde_json::from_str(&error_payload("boom")).unwrap();
         assert_eq!(q["error"], "boom");
         assert!(q.get("kind").is_none());
+    }
+
+    #[test]
+    fn an_unknown_token_payload_carries_the_typed_auth_lost_signal() {
+        let p: serde_json::Value =
+            serde_json::from_str(&error_payload("M_UNKNOWN_TOKEN: Unknown access token")).unwrap();
+        assert_eq!(p["kind"], "session_expired");
+        assert_eq!(p["auth_lost"], true);
+        let q: serde_json::Value =
+            serde_json::from_str(&error_payload("M_NOT_FOUND: gone")).unwrap();
+        assert!(q.get("auth_lost").is_none());
     }
 }
 

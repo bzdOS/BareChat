@@ -195,21 +195,37 @@ class UiaRequiredException implements Exception {
 /// A failure the core reported as `{"error": ..., "kind"?: ...}`.
 ///
 /// [kind] is the core's own classification and is null when the core did not
-/// classify (or this error never came from the core), in which case callers
-/// fall back to reading [message]. [toString] is exactly what the plain
-/// `Exception(message)` this replaces printed, so nothing that matches on the
-/// text changes.
+/// classify (or this error never came from the core); token revocation is read
+/// from the typed [isAuthLost] signal rather than by matching [message].
+/// [toString] is exactly what the plain `Exception(message)` this replaces
+/// printed, so existing text-based presentation matchers are unchanged.
 class CoreError implements Exception {
   final String message;
   final CoreErrorKind? kind;
-  const CoreError(this.message, {this.kind});
 
-  /// From a decoded `{"error": ..., "kind"?: ...}` poll answer. With [action]
-  /// the message reads `$action failed: <error>`, without it just `<error>`.
+  /// The core's dedicated auth-lost signal: the failure is a revoked access
+  /// token (401 M_UNKNOWN_TOKEN), so the call lost its authentication. Set
+  /// from the error payload's `auth_lost` flag on the poll path; the typed
+  /// [kind] also implies it. Independent of [kind] being null for an
+  /// unclassified or non-core error.
+  final bool authLost;
+
+  const CoreError(this.message, {this.kind, this.authLost = false});
+
+  /// True when the core says this failure revoked the access token. The
+  /// decision is the core's (`is_auth_lost` / `session_expired` in
+  /// error_kinds.rs); callers read this typed signal instead of matching the
+  /// errcode text.
+  bool get isAuthLost => authLost || kind == CoreErrorKind.sessionExpired;
+
+  /// From a decoded `{"error": ..., "kind"?: ..., "auth_lost"?: true}` poll
+  /// answer. With [action] the message reads `$action failed: <error>`,
+  /// without it just `<error>`.
   factory CoreError.fromPoll(Map<String, dynamic> data, {String? action}) =>
       CoreError(
         action == null ? '${data['error']}' : '$action failed: ${data['error']}',
         kind: CoreErrorKind.fromWire(data['kind']),
+        authLost: data['auth_lost'] == true,
       );
   @override
   String toString() => 'Exception: $message';
