@@ -397,11 +397,11 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.videocam, color: Colors.white70, size: 64),
+          const Icon(Icons.videocam, color: Color(0xB3FFFFFF), size: 64),
           const SizedBox(height: 8),
           Text(
             L10n.of(context).videoReadyToPost,
-            style: const TextStyle(color: Colors.white70),
+            style: const TextStyle(color: Color(0xB3FFFFFF)),
           ),
         ],
       ),
@@ -440,7 +440,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
               key: _previewKey,
               width: double.infinity,
               // Fixed on purpose: camera/media preview on black with white overlays in every theme.
-              color: Colors.black,
+              color: Color(0xFF000000),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -461,11 +461,11 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
                             children: parseSpoilers(
                               caption,
                               const TextStyle(
-                                color: Colors.white,
+                                color: Color(0xFFFFFFFF),
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
                                 shadows: [
-                                  Shadow(blurRadius: 4, color: Colors.black),
+                                  Shadow(blurRadius: 4, color: Color(0xFF000000)),
                                 ],
                               ),
                             ),
@@ -526,7 +526,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Color(0xFFFFFFFF),
                         ),
                       )
                     : Text(l10n.postAction),

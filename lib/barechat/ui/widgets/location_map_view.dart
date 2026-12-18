@@ -480,17 +480,17 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
       right: 0,
       child: Material(
         // Fixed on purpose: black scrim with white text over map tiles in every theme.
-        color: Colors.black87,
+        color: Color(0xDE000000),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
-              const Icon(Icons.cloud_off, color: Colors.white, size: 18),
+              const Icon(Icons.cloud_off, color: Color(0xFFFFFFFF), size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   (maybeL10n(context)?.locationTilesFailed ?? 'Map tiles failed to load — check your connection.'),
-                  style: TextStyle(color: Colors.white, fontSize: 12),
+                  style: TextStyle(color: Color(0xFFFFFFFF), fontSize: 12),
                 ),
               ),
               TextButton(
@@ -507,7 +507,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
   Widget _infoBar(BuildContext context, BCGeoPosition position) {
     final accuracy = position.accuracyMeters;
     return Material(
-      color: Colors.black54,
+      color: Color(0x8A000000),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
@@ -522,7 +522,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
                 child: Text(
                   (maybeL10n(context)?.locationLiveBadgeShort ?? 'LIVE'),
                   style: TextStyle(
-                    color: Colors.white,
+                    color: Color(0xFFFFFFFF),
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
@@ -535,7 +535,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
                 accuracy != null
                     ? '${position.lat}, ${position.lon} (±${accuracy.round()} m)'
                     : '${position.lat}, ${position.lon}',
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 12),
                 overflow: TextOverflow.ellipsis,
               ),
             ),

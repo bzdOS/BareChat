@@ -409,13 +409,13 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 border: Border.all(
                   color: selected
                       ? Theme.of(context).colorScheme.onSurface
-                      : Colors.transparent,
+                      : Color(0x00000000),
                   width: 3,
                 ),
               ),
               child: selected
                   // Fixed on purpose: white check on the arbitrary swatch.
-                  ? const Icon(Icons.check, size: 20, color: Colors.white)
+                  ? const Icon(Icons.check, size: 20, color: Color(0xFFFFFFFF))
                   : null,
             ),
           ),
@@ -435,7 +435,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
         message: l10n.resetToDefaultAccentColorTooltip,
         child: Material(
           type: MaterialType.circle,
-          color: Colors.transparent,
+          color: Color(0x00000000),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => _setAccent(null),
@@ -605,13 +605,13 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 border: Border.all(
                   color: selected
                       ? Theme.of(context).colorScheme.onSurface
-                      : Colors.transparent,
+                      : Color(0x00000000),
                   width: 3,
                 ),
               ),
               child: selected
                   // Fixed on purpose: white check on the arbitrary swatch.
-                  ? const Icon(Icons.check, size: 20, color: Colors.white)
+                  ? const Icon(Icons.check, size: 20, color: Color(0xFFFFFFFF))
                   : null,
             ),
           ),
@@ -633,7 +633,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
         message: resetChatBackgroundText,
         child: Material(
           type: MaterialType.circle,
-          color: Colors.transparent,
+          color: Color(0x00000000),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => _setChatBackground(0),
@@ -821,7 +821,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                             l10n.sampleMessage,
                             style: TextStyle(
                               // Fixed on purpose: white text on the arbitrary swatch being previewed.
-                              color: Colors.white,
+                              color: Color(0xFFFFFFFF),
                               fontSize: _fontSize,
                             ),
                           ),

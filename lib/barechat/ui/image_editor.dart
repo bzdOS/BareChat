@@ -259,7 +259,7 @@ class _CropView extends StatelessWidget {
                     child: Container(
                       decoration: BoxDecoration(
                         // Fixed on purpose: white crop handles and black scrim over the photo being edited.
-                        border: Border.all(color: Colors.white, width: 2),
+                        border: Border.all(color: Color(0xFFFFFFFF), width: 2),
                       ),
                     ),
                   ),
@@ -304,9 +304,9 @@ class _CropView extends StatelessWidget {
         onPanUpdate: (d) => _dragCorner(corner, d, scale),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Color(0xFFFFFFFF),
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.black26),
+            border: Border.all(color: Color(0x42000000)),
           ),
         ),
       ),
@@ -363,14 +363,11 @@ class _CropOverlayPainter extends CustomPainter {
     final full = ui.Path()..addRect(ui.Offset.zero & size);
     final hole = ui.Path()..addRect(cropRect);
     final dimmed = ui.Path.combine(ui.PathOperation.difference, full, hole);
-    canvas.drawPath(
-      dimmed,
-      ui.Paint()..color = Colors.black.withValues(alpha: 0.55),
-    );
+    canvas.drawPath(dimmed, ui.Paint()..color = Color(0x8C000000));
     canvas.drawRect(
       cropRect,
       ui.Paint()
-        ..color = Colors.white
+        ..color = Color(0xFFFFFFFF)
         ..style = ui.PaintingStyle.stroke
         ..strokeWidth = 1,
     );

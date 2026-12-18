@@ -2364,7 +2364,7 @@ class BCMessageBubble extends StatelessWidget {
                                           child: InkWell(
                                             // The 48dp tap box must not paint a grey
                                             // hover rectangle inside the bubble.
-                                            hoverColor: Colors.transparent,
+                                            hoverColor: Color(0x00000000),
                                             onTap: () {
                                               final full = fullTs
                                                   .toString()
@@ -7402,7 +7402,7 @@ class _AvatarFocusRingState extends State<_AvatarFocusRing> {
       label: widget.semanticsLabel,
       child: Material(
         type: MaterialType.circle,
-        color: Colors.transparent,
+        color: Color(0x00000000),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: widget.onTap,
@@ -7486,8 +7486,8 @@ class _SpoilerRevealState extends State<_SpoilerReveal> {
                     : widget.style.copyWith(
                         // Fixed on purpose: an opaque black bar hides the
                         // spoiler text in every theme.
-                        backgroundColor: Colors.black,
-                        color: Colors.transparent,
+                        backgroundColor: Color(0xFF000000),
+                        color: Color(0x00000000),
                       ),
               ),
             ),
@@ -7554,7 +7554,7 @@ class _HoverSelectRegionState extends State<_HoverSelectRegion> {
                     l10n?.chatViewSelectMessageTooltip ?? 'Select this message',
                 child: Material(
                   type: MaterialType.circle,
-                  color: Colors.transparent,
+                  color: Color(0x00000000),
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: onHoverSelect,
@@ -9526,12 +9526,12 @@ class _VideoContentState extends State<_VideoContent> {
                           ),
                         // Fixed on purpose: black scrim and white glyphs over a
                         // video thumbnail, whatever the theme.
-                        Container(color: Colors.black26),
+                        Container(color: Color(0x42000000)),
                         const Center(
                           child: Icon(
                             Icons.play_circle_fill,
                             size: 48,
-                            color: Colors.white,
+                            color: Color(0xFFFFFFFF),
                           ),
                         ),
                         if (durationSeconds != null)
@@ -9544,13 +9544,13 @@ class _VideoContentState extends State<_VideoContent> {
                                 vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.black54,
+                                color: Color(0x8A000000),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 formatVideoDuration(durationSeconds),
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: Color(0xFFFFFFFF),
                                   fontSize: 11,
                                 ),
                               ),
