@@ -59,6 +59,7 @@ grep -m1 '^agent_on=1;' "$SCN" >"$blk"
 sed -n '/^if \[ "\$agent_on" = 1 \]; then$/,/^# ---- 8 server/p' "$SCN" >>"$blk"
 rec="$(mktemp)"; out="$(mktemp -d)"; run=R1; here="$(dirname "$SCN")"
 command_not_found_handle() { return 0; }
+say() { :; }
 sleep() { :; }
 fail() { echo "FAILNOTED $*" >>"$rec"; }
 step() { echo "STEP $1" >>"$rec"; }

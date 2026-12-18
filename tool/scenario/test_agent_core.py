@@ -239,6 +239,7 @@ eval "$(grep -E '^ag_(chat_log|detail_high)\(\)' "$SCN")"
 agent_wait_log() { printf 'LOG [%s] [%s] [%s]\n' "$1" "$2" "$3" >>"$rec"; return 0; }
 agent_log_count() { printf 'LOG [%s]\n' "$1" >>"$rec"; echo 0; }
 command_not_found_handle() { printf 'CMD' >>"$rec"; printf ' [%s]' "$@" >>"$rec"; echo >>"$rec"; return 0; }
+say() { :; }
 sleep() { :; }
 fail() { :; }
 step() { :; }
