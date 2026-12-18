@@ -741,6 +741,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="local-settings-about" kind="list" semantics-id="local-home.local-settings-about" key="local_settings_about" l10n-key="about"/>
   </screen>
 
+  <!-- The switch-account sheet: one key on the rows container (the rows
+       themselves are dynamic and are chosen by index, never by text), plus
+       the add-account and logout buttons. -->
+  <screen id="account-switch">
+    <widget id="account-switch-rows" kind="list" semantics-id="account-switch.account-switch-rows" key="account_switch_rows"/>
+    <widget id="account-switch-add-account" kind="button" semantics-id="account-switch.account-switch-add-account" key="account_switch_add_account" l10n-key="addAccount"/>
+    <widget id="account-switch-logout" kind="button" semantics-id="account-switch.account-switch-logout" key="account_switch_logout" l10n-key="logout"/>
+  </screen>
+
   <screen id="agent-list-entry">
     <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry"/>
     <widget id="agent-list-entry-setup" kind="list" semantics-id="agent-list-entry.agent-list-entry-setup" key="agent_list_entry_setup"/>

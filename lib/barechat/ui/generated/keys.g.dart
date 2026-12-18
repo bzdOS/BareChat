@@ -511,6 +511,20 @@ abstract final class LocalHomeKeys {
   static const localSettingsAbout = ValueKey<String>('local_settings_about');
 }
 
+abstract final class AccountSwitchIds {
+  static const accountSwitchRows = 'account-switch.account-switch-rows';
+  static const accountSwitchAddAccount =
+      'account-switch.account-switch-add-account';
+  static const accountSwitchLogout = 'account-switch.account-switch-logout';
+}
+
+abstract final class AccountSwitchKeys {
+  static const accountSwitchRows = ValueKey<String>('account_switch_rows');
+  static const accountSwitchAddAccount =
+      ValueKey<String>('account_switch_add_account');
+  static const accountSwitchLogout = ValueKey<String>('account_switch_logout');
+}
+
 abstract final class AgentListEntryIds {
   static const agentListEntry = 'agent-list-entry.agent-list-entry';
   static const agentListEntrySetup = 'agent-list-entry.agent-list-entry-setup';

@@ -694,6 +694,21 @@ abstract final class LocalHomeFinders {
       find.byKey(LocalHomeKeys.localSettingsAbout);
 }
 
+abstract final class AccountSwitchFinders {
+  static Finder get accountSwitchRows =>
+      find.bySemanticsIdentifier(AccountSwitchIds.accountSwitchRows);
+  static Finder get accountSwitchRowsByKey =>
+      find.byKey(AccountSwitchKeys.accountSwitchRows);
+  static Finder get accountSwitchAddAccount =>
+      find.bySemanticsIdentifier(AccountSwitchIds.accountSwitchAddAccount);
+  static Finder get accountSwitchAddAccountByKey =>
+      find.byKey(AccountSwitchKeys.accountSwitchAddAccount);
+  static Finder get accountSwitchLogout =>
+      find.bySemanticsIdentifier(AccountSwitchIds.accountSwitchLogout);
+  static Finder get accountSwitchLogoutByKey =>
+      find.byKey(AccountSwitchKeys.accountSwitchLogout);
+}
+
 abstract final class AgentListEntryFinders {
   static Finder get agentListEntry =>
       find.bySemanticsIdentifier(AgentListEntryIds.agentListEntry);
@@ -1041,6 +1056,9 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   LocalHomeIds.localSettingsAgent: LocalHomeKeys.localSettingsAgent,
   LocalHomeIds.localSettingsApp: LocalHomeKeys.localSettingsApp,
   LocalHomeIds.localSettingsAbout: LocalHomeKeys.localSettingsAbout,
+  AccountSwitchIds.accountSwitchRows: AccountSwitchKeys.accountSwitchRows,
+  AccountSwitchIds.accountSwitchAddAccount: AccountSwitchKeys.accountSwitchAddAccount,
+  AccountSwitchIds.accountSwitchLogout: AccountSwitchKeys.accountSwitchLogout,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
   AgentListEntryIds.agentListNewChat: AgentListEntryKeys.agentListNewChat,

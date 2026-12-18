@@ -269,6 +269,12 @@ pub mod local_home {
     pub const LOCAL_SETTINGS_ABOUT: &str = "local-home.local-settings-about";
 }
 
+pub mod account_switch {
+    pub const ACCOUNT_SWITCH_ROWS: &str = "account-switch.account-switch-rows";
+    pub const ACCOUNT_SWITCH_ADD_ACCOUNT: &str = "account-switch.account-switch-add-account";
+    pub const ACCOUNT_SWITCH_LOGOUT: &str = "account-switch.account-switch-logout";
+}
+
 pub mod agent_list_entry {
     pub const AGENT_LIST_ENTRY: &str = "agent-list-entry.agent-list-entry";
     pub const AGENT_LIST_ENTRY_SETUP: &str = "agent-list-entry.agent-list-entry-setup";

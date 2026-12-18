@@ -1829,58 +1829,78 @@ class BCChatListController extends BCChatListState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (var i = 0; i < am.accounts.length; i++)
+            // One id/key for the whole rows container: the rows are dynamic
+            // (userId), so a scenario picks a row by index inside this node,
+            // never by its text.
+            Semantics(
+              identifier: AccountSwitchIds.accountSwitchRows,
+              child: Column(
+                key: AccountSwitchKeys.accountSwitchRows,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < am.accounts.length; i++)
+                    ListTile(
+                      leading: Icon(
+                        am.activeIndex == i
+                            ? Icons.check_circle
+                            : Icons.circle_outlined,
+                      ),
+                      title: Text(am.accounts[i].userId),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        // REQ-MISC-008 (FC #1647, "Switch account cause
+                        // null value problem"): `switchTo` used to be
+                        // fired-and-forgotten via a bare `.then(...)` with
+                        // no error path at all — a failure partway (the
+                        // old backend is disposed before the new
+                        // account's own init even starts, so a genuine
+                        // failure there can leave the app looking
+                        // logged-out/null mid-transition) became an
+                        // unhandled Future rejection instead of a visible,
+                        // recoverable error. `catchError` shows it via
+                        // this class's own ErrorHandler.showError instead
+                        // of letting it vanish; `whenComplete` always
+                        // refreshes afterward (success or failure) so the
+                        // chat list reflects whatever the backend actually
+                        // ended up in, rather than staying frozen on the
+                        // pre-switch view.
+                        am
+                            .switchTo(i, backend: _backend)
+                            .catchError((e) {
+                              showError(e, label: mounted ? L10n.of(context).chatListSwitchAccountFailed : 'Could not switch account');
+                            })
+                            .whenComplete(() {
+                              if (mounted) _refresh();
+                            });
+                      },
+                    ),
+                ],
+              ),
+            ),
+            withSemanticsId(
+              AccountSwitchIds.accountSwitchAddAccount,
               ListTile(
-                leading: Icon(
-                  am.activeIndex == i
-                      ? Icons.check_circle
-                      : Icons.circle_outlined,
-                ),
-                title: Text(am.accounts[i].userId),
+                key: AccountSwitchKeys.accountSwitchAddAccount,
+                leading: const Icon(Icons.person_add),
+                title: Text(l10n.addAccount),
                 onTap: () {
                   Navigator.pop(ctx);
-                  // REQ-MISC-008 (FC #1647, "Switch account cause
-                  // null value problem"): `switchTo` used to be
-                  // fired-and-forgotten via a bare `.then(...)` with
-                  // no error path at all — a failure partway (the
-                  // old backend is disposed before the new
-                  // account's own init even starts, so a genuine
-                  // failure there can leave the app looking
-                  // logged-out/null mid-transition) became an
-                  // unhandled Future rejection instead of a visible,
-                  // recoverable error. `catchError` shows it via
-                  // this class's own ErrorHandler.showError instead
-                  // of letting it vanish; `whenComplete` always
-                  // refreshes afterward (success or failure) so the
-                  // chat list reflects whatever the backend actually
-                  // ended up in, rather than staying frozen on the
-                  // pre-switch view.
-                  am
-                      .switchTo(i, backend: _backend)
-                      .catchError((e) {
-                        showError(e, label: mounted ? L10n.of(context).chatListSwitchAccountFailed : 'Could not switch account');
-                      })
-                      .whenComplete(() {
-                        if (mounted) _refresh();
-                      });
+                  context.push(addAccountRoute);
                 },
               ),
-            ListTile(
-              leading: const Icon(Icons.person_add),
-              title: Text(l10n.addAccount),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push(addAccountRoute);
-              },
             ),
             const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(l10n.logout),
-              onTap: () {
-                Navigator.pop(ctx);
-                _logout();
-              },
+            withSemanticsId(
+              AccountSwitchIds.accountSwitchLogout,
+              ListTile(
+                key: AccountSwitchKeys.accountSwitchLogout,
+                leading: const Icon(Icons.logout),
+                title: Text(l10n.logout),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _logout();
+                },
+              ),
             ),
           ],
         ),

@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:barechat/barechat/ui/add_account.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
-    show UserSettingsIds, UserSettingsKeys;
+    show AccountSwitchIds, AccountSwitchKeys, UserSettingsIds, UserSettingsKeys;
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -460,30 +460,45 @@ class BCUserSettingsState extends State<BCUserSettings> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (var i = 0; i < am.accounts.length; i++)
-              ListTile(
-                leading: BCAvatar(
-                  radius: 16,
-                  name: am.accounts[i].userId.isEmpty
-                      ? null
-                      : am.accounts[i].userId[0],
-                ),
-                title: Text(am.accounts[i].userId),
-                trailing: Icon(
-                  am.activeIndex == i
-                      ? Icons.check_circle
-                      : Icons.circle_outlined,
-                ),
-                onTap: () => Navigator.pop(ctx, i),
+            // Dynamic rows (userId): one id/key on the container, a scenario
+            // picks a row by index inside this node, never by its text.
+            Semantics(
+              identifier: AccountSwitchIds.accountSwitchRows,
+              child: Column(
+                key: AccountSwitchKeys.accountSwitchRows,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < am.accounts.length; i++)
+                    ListTile(
+                      leading: BCAvatar(
+                        radius: 16,
+                        name: am.accounts[i].userId.isEmpty
+                            ? null
+                            : am.accounts[i].userId[0],
+                      ),
+                      title: Text(am.accounts[i].userId),
+                      trailing: Icon(
+                        am.activeIndex == i
+                            ? Icons.check_circle
+                            : Icons.circle_outlined,
+                      ),
+                      onTap: () => Navigator.pop(ctx, i),
+                    ),
+                ],
               ),
+            ),
             const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(l10n.logout),
-              onTap: () {
-                Navigator.pop(ctx);
-                _logout();
-              },
+            withSemanticsId(
+              AccountSwitchIds.accountSwitchLogout,
+              ListTile(
+                key: AccountSwitchKeys.accountSwitchLogout,
+                leading: const Icon(Icons.logout),
+                title: Text(l10n.logout),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _logout();
+                },
+              ),
             ),
           ],
         ),
