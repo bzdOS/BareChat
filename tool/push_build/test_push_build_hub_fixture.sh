@@ -55,6 +55,7 @@ export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt"
 unset PB_HUBFIXTURE
 reset() { rm -f "$T/hub" "$T/hf_called" "$T/hf_mode"; }
 line() { sed -n 1p "$S/master/hubfixture.line" 2>/dev/null; }
+v3line() { sed -n 5p "$S/master/verdict3" 2>/dev/null; }
 tickres() { grep -E " (OK|FAIL|YELLOW) master " "$S/tick.log" | tail -1 | cut -d' ' -f2; }
 newm >/dev/null; bash "$SCRIPT"   # baseline tick
 
@@ -65,6 +66,8 @@ chk "a: verify in row" "$(line | grep -c 'verify_kconfig=OK')" 1
 chk "a: nine tables in row" "$(line | grep -o 'scenarios=9')" "scenarios=9"
 chk "a: fixture called three times" "$(wc -l < "$T/hf_called")" 3
 chk "a: note carries the row" "$(grep 'push_build verdict' "$T/hub" | grep -c 'HUBFIXTURE OK')" 1
+chk "a: verdict3 has five rows" "$(wc -l < "$S/master/verdict3")" 5
+chk "a: fifth row is the fixture row" "$(v3line | cut -d' ' -f1,2)" "HUBFIXTURE OK"
 chk "a: run stays green" "$(tickres)" "OK"
 
 # (b) a red fixture fails the run
@@ -73,6 +76,7 @@ chk "b: row FAIL" "$(line | cut -d' ' -f1,2)" "HUBFIXTURE FAIL"
 chk "b: reason named" "$(line | grep -c 'divergence')" 1
 chk "b: run FAIL" "$(tickres)" "FAIL"
 chk "b: note names the step" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -c 'hubfixture:fail')" 1
+chk "b: fifth row FAIL" "$(v3line | cut -d' ' -f1,2)" "HUBFIXTURE FAIL"
 
 # (c) only eight tables ran: not green
 reset; echo short > "$T/hf_mode"; newm >/dev/null; bash "$SCRIPT"
@@ -84,6 +88,7 @@ chk "c: run FAIL" "$(tickres)" "FAIL"
 reset; export PB_HUBFIXTURE=0; newm >/dev/null; bash "$SCRIPT"
 chk "d: row off" "$(line | cut -d' ' -f1,2)" "HUBFIXTURE off"
 chk "d: fixture never called" "$(ls "$T/hf_called" 2>/dev/null | wc -l)" 0
+chk "d: fifth row off" "$(v3line | cut -d' ' -f1,2)" "HUBFIXTURE off"
 chk "d: run green" "$(tickres)" "OK"
 unset PB_HUBFIXTURE
 
@@ -91,6 +96,7 @@ unset PB_HUBFIXTURE
 reset; mv "$T/hf.sh" "$T/hf.hidden"; unset PB_HUBFIXTURE_CMD; newm >/dev/null; bash "$SCRIPT"
 chk "e: row off" "$(line | cut -d' ' -f1,2)" "HUBFIXTURE off"
 chk "e: reason" "$(line | grep -c 'no hub fixtures in this tree')" 1
+chk "e: fifth row off" "$(v3line | cut -d' ' -f1,2)" "HUBFIXTURE off"
 chk "e: run green" "$(tickres)" "OK"
 
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi

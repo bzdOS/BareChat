@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # START_PUSH_BUILD_VERDICT3_TEST
-# purpose: Check the three-row verdict of push_build.sh (<branch dir>/verdict3 and one hub NOTE).
+# purpose: Check the five-row verdict of push_build.sh (<branch dir>/verdict3 and one hub NOTE).
 # intent: Covers: platforms that are off show `off`, not OK; all three on and green give three OK
 #   rows; a failing Linux and a silent Windows show their reasons while ANDROID stays OK; a red
 #   Android shows FAIL with its rc while the others still report; exactly one verdict NOTE per sha.
@@ -49,8 +49,9 @@ newm >/dev/null; bash "$SCRIPT"   # baseline
 
 # both optional platforms off: shown as off
 reset; unset PB_LINUX PB_WINDOWS; newm >/dev/null; bash "$SCRIPT"
-chk "off: four rows" "$(wc -l < "$S/master/verdict3")" 4
+chk "off: five rows" "$(wc -l < "$S/master/verdict3")" 5
 chk "off: fourth row is HEADLESS" "$(sed -n 4p "$S/master/verdict3" | cut -d" " -f1,2)" "HEADLESS off"
+chk "off: fifth row is HUBFIXTURE" "$(sed -n 5p "$S/master/verdict3" | cut -d' ' -f1,2)" "HUBFIXTURE off"
 chk "off: android row" "$(row 1)" "ANDROID OK"
 chk "off: linux row" "$(row 2)" "LINUX off"
 chk "off: windows row" "$(row 3)" "WINDOWS off"
@@ -60,6 +61,8 @@ chk "off: one verdict note" "$(grep -c 'push_build verdict' "$T/hub")" 1
 # all on and green
 reset; export PB_LINUX=1 PB_WINDOWS=1; newm >/dev/null; bash "$SCRIPT"
 chk "green: rows" "$(row 1)|$(row 2)|$(row 3)" "ANDROID OK|LINUX OK|WINDOWS OK"
+chk "green: five rows" "$(wc -l < "$S/master/verdict3")" 5
+chk "green: fifth row is HUBFIXTURE" "$(sed -n 5p "$S/master/verdict3" | cut -d' ' -f1,2)" "HUBFIXTURE off"
 chk "green: one verdict note with all three rows" "$(grep 'push_build verdict' "$T/hub" | grep -c 'ANDROID OK.*LINUX OK.*WINDOWS OK')" 1
 
 chk "green: windows row has the scenario result" "$(sed -n 3p "$S/master/verdict3" | grep -c 'scenario=OK steps=7/7')" 1

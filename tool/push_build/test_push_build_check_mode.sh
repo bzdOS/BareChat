@@ -89,7 +89,7 @@ rm -f "$T"/*.started "$T/barrier"
 tick
 chk "linux and windows stages run at the same time" "$(sort "$T/barrier" 2>/dev/null | tr '\n' ',')" "l saw w,w saw l,"
 D="$T/state2/master"
-chk "ok run: four rows in the verdict" "$(grep -c . "$D/verdict3" 2>/dev/null)" 4
+chk "ok run: five rows in the verdict" "$(grep -c . "$D/verdict3" 2>/dev/null)" 5
 chk "ok run: linux line OK" "$(cut -d' ' -f1,2 "$D/linux.line" 2>/dev/null)" "LINUX OK"
 chk "ok run: windows line OK" "$(cut -d' ' -f1,2 "$D/windows.line" 2>/dev/null)" "WINDOWS OK"
 newc; rm -f "$T"/*.started "$T/barrier"

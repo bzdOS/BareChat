@@ -2214,21 +2214,21 @@ hub_fixture_step() { # dir
 #   and a skipped step no shared headless scenario covered (skip_uncovered), make it FAIL.
 # END_VERDICT3
 verdict3() { # sha dir task android_verdict rc failed_step
-  local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h hf=""
+  local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h hf="" hf_file="HUBFIXTURE off"
   a="ANDROID $av step=${ast:--} rc=$arc"
   # the pipeline runs in a subshell: a reuse that fell back to a build (source gone) is read from its log
   [ -z "${REUSE_android:-}" ] || ! grep -q '^STAGE android REUSED build' "$dir/run.log" 2>/dev/null || a="$a build=reused:${REUSE_android:0:12}"
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
-  if [ -f "$dir/hubfixture.line" ]; then hf="$(cat "$dir/hubfixture.line")"; fi
+  if [ -f "$dir/hubfixture.line" ]; then hf="$(cat "$dir/hubfixture.line")"; hf_file="$hf"; fi
   # a skipped scenario step is an unchecked feature: the row names it and the run below is not green
   local ska skl skw
   ska="$(scn_skips "$dir/scenario.log")"; skl="$(scn_skips "$dir/linux/run.out")"; skw="$(scn_skips "$dir/windows/scenario.log")"
   [ -z "$ska" ] || a="$a skipped=$ska"
   [ -z "$skl" ] || l="$l skipped=$skl"
   [ -z "$skw" ] || w="$w skipped=$skw"
-  printf '%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" > "$dir/verdict3"
+  printf '%s\n%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" "$hf_file" > "$dir/verdict3"
   # The run status: OK only when every platform is OK. A FAIL fails the run; an `off` platform
   # that is required (required_set) fails it with step off/disabled. RUN_ST names platform and step.
   RUN_V=OK; RUN_ST=""; local busy=""
