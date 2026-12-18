@@ -137,7 +137,9 @@ FEED_LIST_SCREENS = frozenset({
 # the chat row names itself only by tooltip (see the settings baseline note).
 CONTENT_TILE_KEYS = ('chatViewMessageOptionsTooltip', 'chatListOpenChatTooltip', 'chatViewPlayVideoLabel')
 EMPTY_STATE_KEYS = ('chatViewNoMessagesYetSayHi', 'noMessagesYet',
-                    'chatListNoRoomsYet')
+                    'chatListNoRoomsYet', 'chatListNoPendingInvites',
+                    'chatListNoSpacesYet', 'chatListNoRoomsMatch',
+                    'chatListSyncFailedTitle')
 
 # What those keys hold today, kept as literals so the rule still works when
 # lib/l10n cannot be read — a marker that silently vanishes would turn
@@ -145,7 +147,11 @@ EMPTY_STATE_KEYS = ('chatViewNoMessagesYetSayHi', 'noMessagesYet',
 CONTENT_TILE_FALLBACK = ('Message options', 'Открыть чат', 'Open chat', 'Play video')
 EMPTY_STATE_FALLBACK = ('No rooms yet', 'Пока нет комнат',
                         'No messages yet', 'Пока нет сообщений',
-                        'No messages yet — say hi!')
+                        'No messages yet — say hi!',
+                        'No pending invites', 'Нет ожидающих приглашений',
+                        'No spaces yet', 'Нет пространств',
+                        'No rooms match', 'Нет подходящих комнат',
+                        'Sync failed', 'Синхронизация не удалась')
 
 # On Android the message row carries no 'Message options' tooltip in the
 # semantics tree, so a chat full of messages used to read as chrome only

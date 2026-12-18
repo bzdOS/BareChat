@@ -2405,10 +2405,21 @@ class BCChatListController extends BCChatListState
               ),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: _createDm,
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-              child: Text(L10n.of(context).chatListStartDirectChatButton),
+            // Signed tap target: the button's own semantics carry the label, but
+            // on Android the merged node can lose it, so expose it explicitly.
+            Semantics(
+              button: true,
+              label: L10n.of(context).chatListStartDirectChatButton,
+              excludeSemantics: true,
+              onTap: _createDm,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: OutlinedButton(
+                  onPressed: _createDm,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  child: Text(L10n.of(context).chatListStartDirectChatButton),
+                ),
+              ),
             ),
           ],
         );
