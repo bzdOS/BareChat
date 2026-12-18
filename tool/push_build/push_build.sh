@@ -96,6 +96,8 @@
 #     old build directories, guest_release.py; see windows_step). Off by default; never reboots the guest.
 #     PB_WIN_HOMESERVER (with PB_WINDOWS=1): homeserver URL as the guest reaches it; default PB_HOMESERVER;
 #     a loopback address fails the step (step=homeserver).
+#   REQ-AUTH-032 second stand (optional, one different server + one account for the second account leg):
+#     PB_HOMESERVER_B, PB_USER_B — passed to the stand scenarios as BARECHAT_HS_SECOND and WL_USER_B.
 #   FAIL evidence (pin): while a master run's Windows line (or its Android row) is FAIL, that
 #     platform's scenario run directories are pinned ($STATE/pinned-scn.txt, "<platform> <label>",
 #     newest last) and the next verdict of the same branch moves them to
@@ -161,6 +163,9 @@ TASK_PREFIX="${PB_TASK_PREFIX:-}"
 DEVICE_LOCK="${PB_DEVICE_LOCK:-}"
 LOCK_WAIT="${PB_LOCK_WAIT:-3600}"
 DEVICE="${PB_DEVICE:-}"; HOMESERVER="${PB_HOMESERVER:-}"; CONSOLE_BIN="${PB_CONSOLE_BIN:-}"
+# REQ-AUTH-032 second stand: the different-server leg needs its own server and account, named here
+# the same way as the primary pair; neither address nor credential is stored in the tree.
+HOMESERVER_B="${PB_HOMESERVER_B:-}"; USER_B="${PB_USER_B:-}"
 SHARED_STORE="${PB_SHARED_STORE:-}"
 # PB_MODE: check (default, the autobuild tick) builds the two Android cores the tick ships — the
 # emulator ABI that is tested (x86_64) and the real-phone ABI (arm64) — with the fast cargo profile
@@ -1499,6 +1504,7 @@ phase_scenario_body() {
   esac
   local t0=$SECONDS
   ( cd "$WT" && ANDROID_SERIAL="$DEVICE" STAND_HOMESERVER="$HOMESERVER" STAND_ACCOUNTS_FILE="$acc" \
+      BARECHAT_HS_SECOND="$HOMESERVER_B" WL_USER_B="$USER_B" \
       BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-$CONSOLE_BIN}" SCENARIO_OUT_DIR="$dir/scn" SCENARIO_MODE=release \
       SCENARIO_DEVICE_LOCK="$SCN_DEVICE_LOCK" SCENARIO_LOCK_WAIT="$LOCK_WAIT" \
       APK_PATH="$dir/app-x86_64-release.apk" \
@@ -2043,6 +2049,7 @@ windows_step() { # sha branch dir task
     # the scenario on the release just built, as Android's phase_scenario does: one SCENARIO line decides
     local wt0=$SECONDS
     ( cd "$WT" && STAND_HOMESERVER="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" STAND_ACCOUNTS_FILE="$STAND_ACCOUNTS_FILE" STAND_OUT="$wd/scn" \
+        BARECHAT_HS_SECOND="$HOMESERVER_B" WL_USER_B="$USER_B" \
         STAND_LINUX_BUNDLE="$bsrc" BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-$CONSOLE_BIN}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-E:\bc-gb\build\windows\x64\runner\Release}" \
         SCENARIO_ROOM_PRECHECK="${SCENARIO_ROOM_PRECHECK:-1}" \
         WL_SEMANTICS_REGISTRY_WAIT="${WL_SEMANTICS_REGISTRY_WAIT:-10}" \
