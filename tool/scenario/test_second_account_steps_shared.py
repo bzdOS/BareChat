@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # START_TEST_SECOND_ACCOUNT_STEPS_SHARED
-# purpose: The three stand harnesses take the second-account scenario's ids and markers from one file; a step
+# purpose: The Linux and Windows stand harnesses take the second-account scenario's ids and markers from one file; a step
 #   finds its element by the semantics id from the schema, never by a caption (owner 18.12), and the two stands
 #   must differ (REQ-AUTH-032). Checks the committed generated table against that single source.
 # input: none (files under tool/scenario and the app's generated keys).
