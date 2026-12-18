@@ -2127,6 +2127,84 @@ headless_step() { # dir
   printf 'HEADLESS %s step=- %s\n' "$v" "$last" > "$dir/headless.line"
 }
 
+# START_HUB_FIXTURE_STEP
+# purpose: Run the self-contained hub fixtures of the tree under test with the bc_console built
+#   from this run's sha, and write one HUBFIXTURE row to <branch dir>/hubfixture.line. Logs go
+#   to <branch dir>/hubfixture/.
+# intent: The nine generated *.hub.g.tsv step tables are otherwise never executed: the headless
+#   gate (scripts/headless_gate.sh) and the widget test (test/barechat/schema_scenarios_test.dart)
+#   run only *.headless.g.tsv. Each fixture seeds a fresh temp hub with the hub CLI, runs the
+#   whole scenario set through bc_console, exports the store and compares client view against
+#   store with verify_kconfig.py. A fixture that fails, or a run with fewer than nine distinct
+#   .hub.g.tsv tables executed, fails the build: a green row is proof the scenarios ran.
+# context: Runs after the platform stages, next to headless_step. console_for_sha supplies this
+#   run's own console (PB_CONSOLE_FROM_SHA=0 keeps the old fixed one); every fixture creates and
+#   removes only its own temp hub directory - no shared stand, no homeserver, no permanent account.
+#   PB_HUBFIXTURE_CMD replaces the fixture command (tests); PB_HUBFIXTURE=0 disables the stage;
+#   PB_HUBFIXTURE_TIMEOUT bounds one fixture (default 900 s). A tree without the fixtures leaves
+#   the row off, never a false green.
+# END_HUB_FIXTURE_STEP
+hub_fixture_step() { # dir
+  local dir="$1" hd="$1/hubfixture" rc=0 last="" v config ok=1 tree
+  rm -f "$dir/hubfixture.line"
+  [ "${PB_HUBFIXTURE:-1}" = 1 ] || { printf 'HUBFIXTURE off step=- disabled (PB_HUBFIXTURE=0)\n' > "$dir/hubfixture.line"; return 0; }
+  mkdir -p "$hd"
+  if [ -z "${PB_HUBFIXTURE_CMD:-}" ] && [ ! -f "$WT/tool/scenario/hub_fixtures/k3.sh" ]; then
+    printf 'HUBFIXTURE off step=- no hub fixtures in this tree\n' > "$dir/hubfixture.line"; return 0
+  fi
+  console_for_sha "$hd"
+  if [ -z "${PB_HUBFIXTURE_CMD:-}" ]; then mkdir -p "$hd/artifacts"; fi
+  for config in k1 k3 k4; do
+    if [ -n "${PB_HUBFIXTURE_CMD:-}" ]; then
+      ( cd "$WT" && bash -c "$PB_HUBFIXTURE_CMD" "$config" ) > "$hd/$config.log" 2>&1
+    else
+      # keep the fixture's temp dir until its two artefacts have been gathered below
+      ( cd "$WT" && env "${config^^}_KEEP=1" timeout "${PB_HUBFIXTURE_TIMEOUT:-900}" bash "tool/scenario/hub_fixtures/$config.sh" ) > "$hd/$config.log" 2>&1
+    fi
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      ok=0
+      last="$config: $(grep -E 'FAIL|divergence|red:|fixture:' "$hd/$config.log" 2>/dev/null | tail -1 | cut -c1-200)"
+      [ -n "$last" ] || last="$config: exit $rc, no verdict line"
+      break
+    fi
+    # Keep each fixture's two artefacts until all configs ran: verify_kconfig compares
+    # K1/K3/K4 with its own parsers after the fixtures tore their temp hubs down.
+    if [ -z "${PB_HUBFIXTURE_CMD:-}" ]; then
+      tree="$(grep -m1 '^tree: ' "$hd/$config.log" | cut -d' ' -f2)"
+      if [ -z "$tree" ] || [ ! -f "$tree" ] || [ ! -f "${tree%/*}/hub-$config.tsv" ]; then
+        ok=0; last="$config: no artefacts to verify"; break
+      fi
+      cp "$tree" "$hd/artifacts/tree-$config.txt" || { ok=0; last="$config: cannot keep tree artefact"; break; }
+      cp "${tree%/*}/hub-$config.tsv" "$hd/artifacts/hub-$config.tsv" || { ok=0; last="$config: cannot keep hub artefact"; break; }
+      case "${tree%/*}" in
+        "${TMPDIR:-/tmp}"/*|/tmp/*|/var/tmp/*) rm -rf -- "${tree%/*}" ;;
+      esac
+    fi
+  done
+  local n; n="$(grep -ohE '[a-z_]+\.hub\.g\.tsv' "$hd"/k*.log 2>/dev/null | sort -u | wc -l)"
+  if [ "$ok" = 1 ]; then
+    if [ -n "${PB_HUBFIXTURE_CMD:-}" ]; then
+      # stub command prints its own verify row into its log
+      grep -q 'verify_kconfig: OK' "$hd"/k*.log 2>/dev/null || { ok=0; last="verify_kconfig: OK line missing"; }
+    else
+      python3 "$WT/tool/scenario/verify_kconfig.py" "$hd/artifacts" > "$hd/verify_kconfig.log" 2>&1
+      rc=$?
+      if [ "$rc" -ne 0 ] || ! grep -q 'verify_kconfig: OK' "$hd/verify_kconfig.log"; then
+        ok=0; last="verify_kconfig: $(tail -n 1 "$hd/verify_kconfig.log" | cut -c1-200)"
+      fi
+    fi
+  fi
+  if [ "$ok" = 1 ] && [ "$n" -ge 9 ]; then
+    v=OK; last="verify_kconfig=OK scenarios=$n configs=k1,k3,k4"
+  else
+    v=FAIL
+    if [ "$ok" = 1 ] && [ "$n" -lt 9 ]; then last="only $n of 9 hub scenario tables ran"; fi
+    [ -n "$last" ] || last="exit $rc, no verdict line"
+  fi
+  printf 'HUBFIXTURE %s step=- %s log=%s\n' "$v" "$last" "$hd" > "$dir/hubfixture.line"
+}
+
 # START_VERDICT3
 # purpose: One verdict per sha with three platform rows, in <branch dir>/verdict3 and one hub NOTE.
 # intent: Rows ANDROID, LINUX, WINDOWS, each with its reason (failed step, rc, the platform's own
@@ -2136,13 +2214,14 @@ headless_step() { # dir
 #   and a skipped step no shared headless scenario covered (skip_uncovered), make it FAIL.
 # END_VERDICT3
 verdict3() { # sha dir task android_verdict rc failed_step
-  local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h
+  local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h hf=""
   a="ANDROID $av step=${ast:--} rc=$arc"
   # the pipeline runs in a subshell: a reuse that fell back to a build (source gone) is read from its log
   [ -z "${REUSE_android:-}" ] || ! grep -q '^STAGE android REUSED build' "$dir/run.log" 2>/dev/null || a="$a build=reused:${REUSE_android:0:12}"
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
+  if [ -f "$dir/hubfixture.line" ]; then hf="$(cat "$dir/hubfixture.line")"; fi
   # a skipped scenario step is an unchecked feature: the row names it and the run below is not green
   local ska skl skw
   ska="$(scn_skips "$dir/scenario.log")"; skl="$(scn_skips "$dir/linux/run.out")"; skw="$(scn_skips "$dir/windows/scenario.log")"
@@ -2186,11 +2265,17 @@ verdict3() { # sha dir task android_verdict rc failed_step
         *) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}headless:off/disabled" ;;
       esac ;;
   esac
+  # The hub fixture stage ran the nine .hub.g.tsv scenarios with this sha's console: a red
+  # fixture (verify divergence, failed step or a missing table) is a real failure, not a note.
+  # `off` (no fixture in the tree, stage disabled) stays unchecked and does not fake a green.
+  case "$hf" in
+    "HUBFIXTURE FAIL"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}hubfixture:fail" ;;
+  esac
   # A platform not run because its screen was busy: YELLOW - not green (unchecked), not red (nothing
   # broke); a FAIL elsewhere keeps the run FAIL. A YELLOW row does not count in already_done: retried.
   if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi
-  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}"
-  VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3")"
+  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}${hf:+ | ${hf%% step*}}"
+  VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s%s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3" "${hf:+| $hf}")"
 }
 
 # Publish a finished run as the "last verdict" ($STATE/$WATCH_BASE): a hard-link copy of the run directory with
@@ -2334,6 +2419,7 @@ process() { # sha branch
   local dl; dl="$(step_delays "$run")"
   # The platform stages have finished (they ran in parallel with Android above); the journal row and the hub line carry the status of all three.
   headless_step "$dir"
+  hub_fixture_step "$dir"
   stand_watch_stop
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
   local fv="$RUN_V" fst="$RUN_ST" fnote="" pubd="" jnote="rc=$rc" sdspan=""
