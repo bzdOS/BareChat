@@ -8,6 +8,8 @@
 // the encryption looking present while buying nothing.
 
 import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -15,6 +17,15 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+String _testRandomB64(int n) {
+  final rng = Random.secure();
+  final bytes = Uint8List(n);
+  for (var i = 0; i < n; i++) {
+    bytes[i] = rng.nextInt(256);
+  }
+  return base64.encode(bytes);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +38,7 @@ void main() {
     FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
       store,
     );
-    keys = StoreKeyService(storage: const FlutterSecureStorage());
+    keys = StoreKeyService(storage: const FlutterSecureStorage(), randomB64: _testRandomB64);
   });
 
   // covers: REQ-E2EE-014

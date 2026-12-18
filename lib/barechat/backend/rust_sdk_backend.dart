@@ -53,6 +53,9 @@ typedef _StoreStateDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _WipeStoreC = Int32 Function(Pointer<Utf8>);
 typedef _WipeStoreDart = int Function(Pointer<Utf8>);
 
+typedef _RandomBytesBase64C = Pointer<Utf8> Function(Uint32);
+typedef _RandomBytesBase64Dart = Pointer<Utf8> Function(int);
+
 typedef _DestroyC = Void Function(Pointer<Void>);
 typedef _DestroyDart = void Function(Pointer<Void>);
 
@@ -594,6 +597,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _StoreStateDart _storeState;
   late final _WipeStoreDart _wipeStore;
   late final _DestroyDart _destroy;
+  late final _RandomBytesBase64Dart _randomBytesBase64;
   late final _LoginDart _login;
   late final _RegisterDart _register;
   late final _AuthPollDart _authPoll;
@@ -716,6 +720,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _storeState = PerfTrace.w1('store_state', _native<_StoreStateDart>('barechat_store_state', () => _lib!.lookupFunction<_StoreStateC, _StoreStateDart>('barechat_store_state')));
     _wipeStore = PerfTrace.w1('wipe_store', _native<_WipeStoreDart>('barechat_wipe_store', () => _lib!.lookupFunction<_WipeStoreC, _WipeStoreDart>('barechat_wipe_store')));
     _destroy = PerfTrace.w1('destroy', _native<_DestroyDart>('barechat_destroy', () => _lib!.lookupFunction<_DestroyC, _DestroyDart>('barechat_destroy')));
+    _randomBytesBase64 = PerfTrace.w1('random_bytes_base64', _native<_RandomBytesBase64Dart>('barechat_random_bytes_base64', () => _lib!.lookupFunction<_RandomBytesBase64C, _RandomBytesBase64Dart>('barechat_random_bytes_base64')));
     _login = PerfTrace.w4('login', _native<_LoginDart>('barechat_login', () => _lib!.lookupFunction<_LoginC, _LoginDart>('barechat_login')));
     _register = PerfTrace.w4('register', _native<_RegisterDart>('barechat_register', () => _lib!.lookupFunction<_RegisterC, _RegisterDart>('barechat_register')));
     _authPoll = PerfTrace.w1('auth_poll', _native<_AuthPollDart>('barechat_auth_poll', () => _lib!.lookupFunction<_AuthPollC, _AuthPollDart>('barechat_auth_poll')));
@@ -1073,6 +1078,15 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       if (msg.isNotEmpty && msg != '') return '$action failed: $msg';
     } catch (_) {}
     return '$action failed';
+  }
+
+  /// Random bytes from the core CSPRNG (REQ-E2EE-014, thin shell). Used
+  /// for store keys and session ids.
+  String randomBytesBase64(int n) {
+    _check();
+    final ptr = _randomBytesBase64(n);
+    if (ptr == nullptr) return '';
+    return _fromUtf8(ptr);
   }
 
   /// Poll a background Rust job (upload, pagination) until done. UI never blocks.

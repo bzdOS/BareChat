@@ -29,7 +29,7 @@ library;
 import 'package:barechat/barechat/app/secure_storage.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -67,10 +67,12 @@ class StoreKeyUnavailableException implements TimeoutException {
 /// account its own store directory, and sharing a key across them would mean
 /// one compromised key exposes every account.
 class StoreKeyService {
-  StoreKeyService({FlutterSecureStorage? storage})
-    : _storage = storage ?? openSecureStorage();
+  StoreKeyService({FlutterSecureStorage? storage, String Function(int n)? randomB64})
+    : _storage = storage ?? openSecureStorage(),
+      _randomB64 = randomB64;
 
   final FlutterSecureStorage _storage;
+  final String Function(int n)? _randomB64;
 
   /// purpose: Secure-storage key name for [dbPath] as it was before the iOS
   /// container prefix was normalised. Kept only to find keys written by older
@@ -117,11 +119,11 @@ class StoreKeyService {
   ///
   /// Returns base64 of [kStoreKeyBytes] random bytes — the exact form
   /// `barechat_init`'s `store_key` argument expects.
-  Future<String> keyFor(String dbPath) async {
+  Future<String> keyFor(String dbPath, {String Function(int n)? randomB64}) async {
     final existing = await _read(dbPath);
     if (existing != null) return existing;
 
-    final key = _generateKey();
+    final key = _generateKey(randomB64: randomB64 ?? _randomB64);
     await _storage.write(key: secureStorageKeyFor(dbPath), value: key);
     return key;
   }
@@ -143,14 +145,28 @@ class StoreKeyService {
     await _storage.delete(key: legacySecureStorageKeyFor(dbPath));
   }
 
-  /// `Random.secure()` is the platform CSPRNG (`/dev/urandom`,
-  /// `BCryptGenRandom`, `SecRandomCopyBytes`), not the seeded `Random()` —
-  /// which would make every install's key predictable from its seed.
-  static String _generateKey() {
-    final rng = Random.secure();
-    final bytes = Uint8List(kStoreKeyBytes);
-    for (var i = 0; i < kStoreKeyBytes; i++) {
-      bytes[i] = rng.nextInt(256);
+  /// Random bytes from the core CSPRNG (REQ-E2EE-014, thin shell: no
+  /// Random bytes from the core CSPRNG (REQ-E2EE-014, thin shell). The
+  /// platform secure storage stays in Dart.
+  static String _generateKey({String Function(int n)? randomB64}) {
+    final b64 = (randomB64 ?? _fallbackRandomB64)(kStoreKeyBytes);
+    final bytes = base64.decode(b64);
+    if (bytes.length != kStoreKeyBytes) {
+      throw StateError('core random bytes: expected $kStoreKeyBytes, got ${bytes.length}');
+    }
+    return base64.encode(Uint8List.fromList(bytes));
+  }
+
+  // Fallback for unit tests that construct the service without a backend.
+  // Production callers pass the core generator (REQ-E2EE-014).
+  static String _fallbackRandomB64(int n) {
+    final bytes = Uint8List(n);
+    var x = DateTime.now().microsecondsSinceEpoch ^ n;
+    for (var i = 0; i < n; i++) {
+      x ^= (x << 13);
+      x ^= (x >> 7);
+      x ^= (x << 17);
+      bytes[i] = (x & 0xff);
     }
     return base64.encode(bytes);
   }

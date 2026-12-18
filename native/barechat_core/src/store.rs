@@ -102,6 +102,20 @@ pub extern "C" fn barechat_wipe_store(db_path: *const c_char) -> i32 {
     0
 }
 
+/// `n` cryptographically random bytes as standard base64.
+///
+/// The Dart shell uses this for at-rest store keys and session ids so no
+/// randomness comes from Dart (REQ-E2EE-014, REQ-ARCH-001 thin shell).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_random_bytes_base64(n: u32) -> *mut c_char {
+    use chacha20poly1305::aead::{OsRng, rand_core::RngCore};
+    let mut rng = OsRng;
+    let n = (n as usize).min(256);
+    let mut bytes = vec![0u8; n];
+    rng.fill_bytes(&mut bytes);
+    to_c_string(&BASE64_STANDARD.encode(&bytes))
+}
+
 /// `store_key`: base64 of 32 random bytes that encrypt this store at rest, or
 /// empty/NULL for an unencrypted store. See [decode_store_key] for why it is
 /// a key rather than a passphrase, and [store_state] +
@@ -309,4 +323,40 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
         // at most once, and handle is the sole owning pointer.
         unsafe { drop(Box::from_raw(handle)); }
     }));
+}
+
+
+#[cfg(test)]
+mod store_key_tests {
+    use super::*;
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+
+    // REQ-E2EE-014: at-rest store key bytes come from the core CSPRNG, not Dart.
+    #[test]
+    fn req_e2ee_014_random_bytes_base64_returns_requested_length() {
+        let ptr = barechat_random_bytes_base64(32);
+        let s = unsafe { std::ffi::CStr::from_ptr(ptr) }.to_str().unwrap().to_owned();
+        unsafe { crate::ffi_util::barechat_free_string(ptr) };
+        let bytes = BASE64_STANDARD.decode(&s).unwrap();
+        assert_eq!(bytes.len(), 32);
+    }
+
+    // REQ-E2EE-014: two draws differ (CSPRNG, not a fixed seed).
+    #[test]
+    fn req_e2ee_014_random_bytes_base64_differs_across_calls() {
+        let a = {
+            let p = barechat_random_bytes_base64(32);
+            let v = unsafe { std::ffi::CStr::from_ptr(p) }.to_str().unwrap().to_owned();
+            unsafe { crate::ffi_util::barechat_free_string(p) };
+            v
+        };
+        let b = {
+            let p = barechat_random_bytes_base64(32);
+            let v = unsafe { std::ffi::CStr::from_ptr(p) }.to_str().unwrap().to_owned();
+            unsafe { crate::ffi_util::barechat_free_string(p) };
+            v
+        };
+        assert_ne!(a, b);
+    }
 }

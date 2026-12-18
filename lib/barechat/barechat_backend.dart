@@ -11,6 +11,7 @@
 /// END_BARECHAT_BACKEND
 
 import 'dart:async';
+import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -331,8 +332,10 @@ class BareChatBackend extends ChangeNotifier {
   /// [StoreKeyUnavailableException] on timeout or failure.
   // END_OBTAIN_STORE_KEY
   Future<String> _obtainStoreKey(String dbPath) async {
+    final b = _backend;
+    final String Function(int n)? rand = b is RustSdkBackend ? b.randomBytesBase64 : null;
     final pending = _pendingStoreKeys[dbPath] ??= _storeKeys
-        .keyFor(dbPath)
+        .keyFor(dbPath, randomB64: rand)
         .whenComplete(() {
       // Block body on purpose: returning remove()'s future would make
       // whenComplete wait on itself.
@@ -383,6 +386,11 @@ class BareChatBackend extends ChangeNotifier {
       _backend = RustSdkBackend();
     } else if (_backend == null && _testBackend != null) {
       _backend = _testBackend;
+    }
+    final b = _backend;
+    if (b is RustSdkBackend) {
+      // REQ-E2EE-014: agent session ids use the core CSPRNG.
+      AgentStore.randomB64Source = b.randomBytesBase64;
     }
     // An ephemeral (no dbPath) client has nothing on disk to protect, so
     // there is no key to resolve — tests rely on this path.

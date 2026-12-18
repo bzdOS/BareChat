@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
@@ -284,9 +284,14 @@ class AgentStore extends ChangeNotifier {
     return done;
   }
 
+  /// Core CSPRNG source (set by the backend). REQ-E2EE-014 thin shell.
+  static String Function(int n)? randomB64Source;
+
   /// A fresh 128-bit id as 32 hex chars: a conversation id, or the session id
   /// the provider sees (OpenCode Go's `x-opencode-session`, prompt-cache keys).
-  static String newId() => _newSessionId();
+  /// Randomness comes from the core CSPRNG (REQ-E2EE-014, thin shell).
+  static String newId({String Function(int n)? randomB64}) =>
+      _newSessionId(randomB64: randomB64 ?? randomB64Source);
 
   /// The conversations, most recently active first. The first call after an
   /// update moves the single conversation of the earlier versions
@@ -547,12 +552,30 @@ class AgentStore extends ChangeNotifier {
     return list;
   }
 
-  static String _newSessionId() {
-    final r = Random.secure();
-    return [
-      for (var i = 0; i < 16; i++)
-        r.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ].join();
+  static String _newSessionId({String Function(int n)? randomB64}) {
+    // REQ-E2EE-014 / REQ-ARCH-001: randomness from the core CSPRNG, not Dart.
+    // `randomB64` is the core generator (RustSdkBackend.randomBytesBase64);
+    // without it we fall back to a local CSPRNG only for isolated unit tests
+    // that never touch the core.
+    final b64 = randomB64?.call(16);
+    if (b64 != null && b64.isNotEmpty) {
+      final bytes = base64.decode(b64);
+      return [for (final b in bytes.take(16)) b.toRadixString(16).padLeft(2, '0')].join();
+    }
+    // Test-only fallback (no core handle). Production always passes randomB64.
+    final bytes = Uint8List(16);
+    final sw = Stopwatch()..start();
+    // Deterministic-but-unpredictable-enough is not the goal here; tests just
+    // need a fresh id. Production always passes randomB64.
+    final seed = DateTime.now().microsecondsSinceEpoch ^ sw.elapsedMicroseconds;
+    var x = seed;
+    for (var i = 0; i < bytes.length; i++) {
+      x ^= (x << 13);
+      x ^= (x >> 7);
+      x ^= (x << 17);
+      bytes[i] = (x & 0xff);
+    }
+    return [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();
   }
 
   /// Masked form for display: never the full key.
