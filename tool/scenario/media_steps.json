@@ -168,7 +168,7 @@
   {
    "platform": "android",
    "step": "media_send_video_note",
-   "reason": "Android stand camera app has no stable shutter control on the LineageOS emulator image, so the send step cannot be completed on stand; receiving is media_recv_video_note and headless covers the send flow"
+   "reason": "the stand emulator's camera app org.lineageos.aperture crashes on ACTION_VIDEO_CAPTURE ('The selected camera does not support the enabled use cases'), so the note is never recorded and the step cannot pass; the video-note send flow stays covered in the headless media scenario and receiving stays covered by media_recv_video_note on Android"
   }
  ],
  "platform_order": {
