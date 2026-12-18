@@ -752,18 +752,23 @@ class BCChatListItem extends StatelessWidget {
                           Row(
                             children: [
                               if (onAccept != null)
-                                SizedBox(
-                                  height: 28,
-                                  child: FilledButton.tonal(
-                                    onPressed: onAccept,
-                                    style: FilledButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
+                                Semantics(
+                                  button: true,
+                                  label: l10n.accept,
+                                  onTap: onAccept,
+                                  child: SizedBox(
+                                    height: 28,
+                                    child: FilledButton.tonal(
+                                      onPressed: onAccept,
+                                      style: FilledButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
                                       ),
-                                    ),
-                                    child: Text(
-                                      l10n.accept,
-                                      style: const TextStyle(fontSize: 12),
+                                      child: Text(
+                                        l10n.accept,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
                                     ),
                                   ),
                                 ),
