@@ -213,6 +213,7 @@ abstract final class ChatIds {
   static const xEditHistoryOpen = 'chat.x-edit-history-open';
   static const chatMenuEdit = 'chat.chat-menu-edit';
   static const chatMenuDelete = 'chat.chat-menu-delete';
+  static const chatMenuReport = 'chat.chat-menu-report';
   static const chatDeleteConfirm = 'chat.chat-delete-confirm';
   static const xTickDeleted = 'chat.x-tick-deleted';
   static const xTickDelivered = 'chat.x-tick-delivered';
@@ -257,6 +258,7 @@ abstract final class ChatKeys {
   static const xEditHistoryOpen = ValueKey<String>('x_edit_history_open');
   static const chatMenuEdit = ValueKey<String>('chat_menu_edit');
   static const chatMenuDelete = ValueKey<String>('chat_menu_delete');
+  static const chatMenuReport = ValueKey<String>('chat_menu_report');
   static const chatDeleteConfirm = ValueKey<String>('chat_delete_confirm');
   static const xTickDeleted = ValueKey<String>('x_tick_deleted');
   static const xTickDelivered = ValueKey<String>('x_tick_delivered');
@@ -294,11 +296,25 @@ abstract final class DialogIds {
   static const close = 'dialog.close';
   static const recoveryClose = 'dialog.recovery-close';
   static const newGroupEncryptSwitch = 'dialog.new-group-encrypt-switch';
+  static const reportReasonField = 'dialog.report-reason-field';
+  static const reportConfirm = 'dialog.report-confirm';
 }
 
 abstract final class DialogKeys {
   static const newGroupEncryptSwitch =
       ValueKey<String>('newGroupEncryptSwitch');
+  static const reportConfirm = ValueKey<String>('dialog_report_confirm');
+}
+
+abstract final class MemberListIds {
+  static const memberRow = 'member-list.member-row';
+  static const ignoreUser = 'member-list.ignore-user';
+  static const unignoreUser = 'member-list.unignore-user';
+}
+
+abstract final class MemberListKeys {
+  static const ignoreUser = ValueKey<String>('member_list_ignore_user');
+  static const unignoreUser = ValueKey<String>('member_list_unignore_user');
 }
 
 abstract final class StoryViewerIds {

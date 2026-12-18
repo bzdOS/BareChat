@@ -6054,13 +6054,17 @@ class BCMessageBubble extends StatelessWidget {
                   message:
                       l10n?.chatViewReportTooltip ??
                       'Report this message to the server admins — abuse or spam gets flagged for review',
-                  child: ListTile(
-                    leading: const Icon(Icons.flag),
-                    title: Text(l10n?.chatViewReportAction ?? 'Report'),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      onReport?.call();
-                    },
+                  child: withSemanticsId(
+                    ChatIds.chatMenuReport,
+                    ListTile(
+                      key: ChatKeys.chatMenuReport,
+                      leading: const Icon(Icons.flag),
+                      title: Text(l10n?.chatViewReportAction ?? 'Report'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onReport?.call();
+                      },
+                    ),
                   ),
                 ),
                 Tooltip(

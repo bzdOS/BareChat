@@ -65,7 +65,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
-    show ChatIds, ChatKeys;
+    show ChatIds, ChatKeys, DialogIds, DialogKeys;
 import 'chat_controller.dart';
 
 /// REQ-ROOM-012: what kind of thing a composer `@`-autocomplete row
@@ -4057,22 +4057,29 @@ class BCChatViewController extends BCChatViewState
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(L10n.of(ctx).reportMessage),
-        content: TextField(
-          controller: reasonCtrl,
-          decoration: InputDecoration(
-            hintText: L10n.of(ctx).chatViewReportReasonHint,
-            border: const OutlineInputBorder(),
+        content: withSemanticsId(
+          DialogIds.reportReasonField,
+          TextField(
+            controller: reasonCtrl,
+            decoration: InputDecoration(
+              hintText: L10n.of(ctx).chatViewReportReasonHint,
+              border: const OutlineInputBorder(),
+            ),
+            maxLines: 2,
           ),
-          maxLines: 2,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(L10n.of(ctx).cancel),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(L10n.of(ctx).report),
+          withSemanticsId(
+            DialogIds.reportConfirm,
+            FilledButton(
+              key: DialogKeys.reportConfirm,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(L10n.of(ctx).report),
+            ),
           ),
         ],
       ),

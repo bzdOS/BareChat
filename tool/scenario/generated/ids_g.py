@@ -131,6 +131,7 @@ SEMANTICS_IDS = {
         'x-edit-history-open': 'chat.x-edit-history-open',
         'chat-menu-edit': 'chat.chat-menu-edit',
         'chat-menu-delete': 'chat.chat-menu-delete',
+        'chat-menu-report': 'chat.chat-menu-report',
         'chat-delete-confirm': 'chat.chat-delete-confirm',
         'x-tick-deleted': 'chat.x-tick-deleted',
         'x-tick-delivered': 'chat.x-tick-delivered',
@@ -158,6 +159,13 @@ SEMANTICS_IDS = {
         'close': 'dialog.close',
         'recovery-close': 'dialog.recovery-close',
         'new-group-encrypt-switch': 'dialog.new-group-encrypt-switch',
+        'report-reason-field': 'dialog.report-reason-field',
+        'report-confirm': 'dialog.report-confirm',
+    },
+    'member-list': {
+        'member-row': 'member-list.member-row',
+        'ignore-user': 'member-list.ignore-user',
+        'unignore-user': 'member-list.unignore-user',
     },
     'story-viewer': {
         'story-media': 'story-viewer.story-media',

@@ -141,6 +141,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="x-edit-history-open" kind="button" semantics-id="chat.x-edit-history-open" key="x_edit_history_open"/>
     <widget id="chat-menu-edit" kind="button" semantics-id="chat.chat-menu-edit" key="chat_menu_edit"/>
     <widget id="chat-menu-delete" kind="button" semantics-id="chat.chat-menu-delete" key="chat_menu_delete"/>
+    <widget id="chat-menu-report" kind="button" semantics-id="chat.chat-menu-report" key="chat_menu_report"/>
     <widget id="chat-delete-confirm" kind="button" semantics-id="chat.chat-delete-confirm" key="chat_delete_confirm"/>
     <widget id="x-tick-deleted" kind="icon" semantics-id="chat.x-tick-deleted" key="x_tick_deleted"/>
     <widget id="x-tick-delivered" kind="icon" semantics-id="chat.x-tick-delivered" key="x_tick_delivered"/>
@@ -172,6 +173,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="close" kind="button" semantics-id="dialog.close" l10n-key="close"/>
     <widget id="recovery-close" kind="button" semantics-id="dialog.recovery-close" l10n-key="close"/>
     <widget id="new-group-encrypt-switch" kind="toggle" semantics-id="dialog.new-group-encrypt-switch" key="newGroupEncryptSwitch" l10n-key="newGroupEncryptLabel"/>
+    <widget id="report-reason-field" kind="text-field" semantics-id="dialog.report-reason-field" l10n-key="chatViewReportReasonHint"/>
+    <widget id="report-confirm" kind="button" semantics-id="dialog.report-confirm" key="dialog_report_confirm" l10n-key="report"/>
+  </screen>
+
+  <screen id="member-list">
+    <widget id="member-row" kind="list" semantics-id="member-list.member-row"/>
+    <widget id="ignore-user" kind="button" semantics-id="member-list.ignore-user" key="member_list_ignore_user" l10n-key="devicesIgnoreButton"/>
+    <widget id="unignore-user" kind="button" semantics-id="member-list.unignore-user" key="member_list_unignore_user" l10n-key="memberListUnignore"/>
   </screen>
 
   <frame id="01-start-a" screen="login"/>
@@ -315,6 +324,37 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-backend-got-redact" action="expect-backend-call" value="redact:$sent1" platforms="headless"/>
     <step id="expect-text-gone" action="expect-absent" semantics-id="chat.message-bubble" value="delete me" platforms="headless"/>
     <step id="expect-removed-label" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewMessageRemovedLabel" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless report-message scenario: a sent message is reported through its message menu.
+       The Report tile opens the reason dialog; a reason is entered and confirmed; the scripted
+       backend records reportContent with that reason and the app shows the reported snackbar.
+       Run by the generic widget test. -->
+  <scenario id="report-message">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="report me" platforms="headless"/>
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="backend-confirms" action="wait-sync" platforms="headless"/>
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="report me" platforms="headless"/>
+    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="report me" platforms="headless"/>
+    <step id="choose-report" action="tap" semantics-id="chat.chat-menu-report" by="key" platforms="headless"/>
+    <step id="expect-reason-field" action="expect-present" semantics-id="dialog.report-reason-field" platforms="headless"/>
+    <step id="enter-reason" action="enter-text" semantics-id="dialog.report-reason-field" value="spam" platforms="headless"/>
+    <step id="confirm-report" action="tap" semantics-id="dialog.report-confirm" by="key" platforms="headless"/>
+    <step id="expect-backend-got-report" action="expect-backend-call" value="report:spam" platforms="headless"/>
+    <step id="expect-reported-label" action="expect-text" l10n-key="chatViewMessageReported" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless ignore-user scenario: a member's long-press menu offers Ignore and Unignore.
+       Each is tapped and the scripted backend records ignoreUser/unignoreUser with that member id.
+       Run by the generic widget test. -->
+  <scenario id="ignore-user">
+    <step id="long-press-member" action="long-press" semantics-id="member-list.member-row" platforms="headless"/>
+    <step id="choose-ignore" action="tap" semantics-id="member-list.ignore-user" by="key" platforms="headless"/>
+    <step id="expect-backend-got-ignore" action="expect-backend-call" value="ignore:@yuki:localhost" platforms="headless"/>
+    <step id="long-press-member-again" action="long-press" semantics-id="member-list.member-row" platforms="headless"/>
+    <step id="choose-unignore" action="tap" semantics-id="member-list.unignore-user" by="key" platforms="headless"/>
+    <step id="expect-backend-got-unignore" action="expect-backend-call" value="unignore:@yuki:localhost" platforms="headless"/>
   </scenario>
 
   <!-- Headless edit-own scenario: a message sent from the composer is edited through its message

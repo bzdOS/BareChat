@@ -349,7 +349,8 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
                          "receive-video", "receive-voice", "receive-sticker",
                          "send-sticker-own-photo", "send-sticker-from-jpeg-photo",
                          "edit-own", "agent-model-switch", "agent-conversation-kept",
-                         "agent-without-login", "register", "send-video-note"}
+                          "agent-without-login", "register", "send-video-note",
+                          "report-message", "ignore-user"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {

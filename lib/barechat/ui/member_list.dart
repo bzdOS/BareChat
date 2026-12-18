@@ -14,6 +14,8 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/devices_page.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show MemberListIds, MemberListKeys;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
@@ -621,12 +623,16 @@ class BCMemberListState extends State<BCMemberList>
                                   ? null
                                   : () => _showMemberMenu(context, member),
                             );
+                            final semanticTile = withSemanticsId(
+                              MemberListIds.memberRow,
+                              tile,
+                            );
                             return isMe
                                 ? Tooltip(
                                     message: l10n.memberListThisIsYou,
-                                    child: tile,
+                                    child: semanticTile,
                                   )
-                                : tile;
+                                : semanticTile;
                           },
                         ),
                 ),
@@ -881,29 +887,37 @@ class BCMemberListState extends State<BCMemberList>
                 },
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.do_not_disturb),
-              title: Text(l10n.devicesIgnoreButton),
-              onTap: () async {
-                Navigator.pop(ctx);
-                try {
-                  await _backend.ignoreUser(member.userId);
-                } catch (e) {
-                  if (context.mounted) showError(e);
-                }
-              },
+            withSemanticsId(
+              MemberListIds.ignoreUser,
+              ListTile(
+                key: MemberListKeys.ignoreUser,
+                leading: const Icon(Icons.do_not_disturb),
+                title: Text(l10n.devicesIgnoreButton),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    await _backend.ignoreUser(member.userId);
+                  } catch (e) {
+                    if (context.mounted) showError(e);
+                  }
+                },
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.notifications_active),
-              title: Text(l10n.memberListUnignore),
-              onTap: () async {
-                Navigator.pop(ctx);
-                try {
-                  await _backend.unignoreUser(member.userId);
-                } catch (e) {
-                  if (context.mounted) showError(e);
-                }
-              },
+            withSemanticsId(
+              MemberListIds.unignoreUser,
+              ListTile(
+                key: MemberListKeys.unignoreUser,
+                leading: const Icon(Icons.notifications_active),
+                title: Text(l10n.memberListUnignore),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    await _backend.unignoreUser(member.userId);
+                  } catch (e) {
+                    if (context.mounted) showError(e);
+                  }
+                },
+              ),
             ),
             Tooltip(
               message: l10n.memberListBanFromTheRoom,

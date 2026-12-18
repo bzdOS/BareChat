@@ -354,6 +354,9 @@ abstract final class ChatFinders {
   static Finder get chatMenuDelete =>
       find.bySemanticsIdentifier(ChatIds.chatMenuDelete);
   static Finder get chatMenuDeleteByKey => find.byKey(ChatKeys.chatMenuDelete);
+  static Finder get chatMenuReport =>
+      find.bySemanticsIdentifier(ChatIds.chatMenuReport);
+  static Finder get chatMenuReportByKey => find.byKey(ChatKeys.chatMenuReport);
   static Finder get chatDeleteConfirm =>
       find.bySemanticsIdentifier(ChatIds.chatDeleteConfirm);
   static Finder get chatDeleteConfirmByKey =>
@@ -416,6 +419,23 @@ abstract final class DialogFinders {
       find.bySemanticsIdentifier(DialogIds.newGroupEncryptSwitch);
   static Finder get newGroupEncryptSwitchByKey =>
       find.byKey(DialogKeys.newGroupEncryptSwitch);
+  static Finder get reportReasonField =>
+      find.bySemanticsIdentifier(DialogIds.reportReasonField);
+  static Finder get reportConfirm =>
+      find.bySemanticsIdentifier(DialogIds.reportConfirm);
+  static Finder get reportConfirmByKey => find.byKey(DialogKeys.reportConfirm);
+}
+
+abstract final class MemberListFinders {
+  static Finder get memberRow =>
+      find.bySemanticsIdentifier(MemberListIds.memberRow);
+  static Finder get ignoreUser =>
+      find.bySemanticsIdentifier(MemberListIds.ignoreUser);
+  static Finder get ignoreUserByKey => find.byKey(MemberListKeys.ignoreUser);
+  static Finder get unignoreUser =>
+      find.bySemanticsIdentifier(MemberListIds.unignoreUser);
+  static Finder get unignoreUserByKey =>
+      find.byKey(MemberListKeys.unignoreUser);
 }
 
 abstract final class StoryViewerFinders {
@@ -945,6 +965,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.xEditHistoryOpen: ChatKeys.xEditHistoryOpen,
   ChatIds.chatMenuEdit: ChatKeys.chatMenuEdit,
   ChatIds.chatMenuDelete: ChatKeys.chatMenuDelete,
+  ChatIds.chatMenuReport: ChatKeys.chatMenuReport,
   ChatIds.chatDeleteConfirm: ChatKeys.chatDeleteConfirm,
   ChatIds.xTickDeleted: ChatKeys.xTickDeleted,
   ChatIds.xTickDelivered: ChatKeys.xTickDelivered,
@@ -959,6 +980,9 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   StartupErrorIds.retry: StartupErrorKeys.retry,
   StartupErrorIds.reset: StartupErrorKeys.reset,
   DialogIds.newGroupEncryptSwitch: DialogKeys.newGroupEncryptSwitch,
+  DialogIds.reportConfirm: DialogKeys.reportConfirm,
+  MemberListIds.ignoreUser: MemberListKeys.ignoreUser,
+  MemberListIds.unignoreUser: MemberListKeys.unignoreUser,
   StoryViewerIds.storyHeader: StoryViewerKeys.storyHeader,
   StoryViewerIds.storyProgressBar: StoryViewerKeys.storyProgressBar,
   StoryViewerIds.storyDeleteButton: StoryViewerKeys.storyDeleteButton,

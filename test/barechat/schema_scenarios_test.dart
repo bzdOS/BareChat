@@ -34,6 +34,7 @@ import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/login.dart';
+import 'package:barechat/barechat/ui/member_list.dart';
 import 'package:barechat/config/routes.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -281,6 +282,21 @@ class _ChatBackend implements MatrixBackend {
   }
 
   @override
+  Future<void> reportContent(String roomId, String eventId, {String? reason}) async {
+    calls.add('report:${reason ?? ''}');
+  }
+
+  @override
+  Future<void> ignoreUser(String userId) async {
+    calls.add('ignore:$userId');
+  }
+
+  @override
+  Future<void> unignoreUser(String userId) async {
+    calls.add('unignore:$userId');
+  }
+
+  @override
   Future<void> redact(String roomId, String eventId, {String? reason}) async {
     calls.add('redact:$eventId');
     redacted.add(eventId);
@@ -520,6 +536,38 @@ class _ChatBackend implements MatrixBackend {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+// The member list with one other member: the ignore-user scenario opens that
+// member's menu and asserts the ignore/unignore backend calls by their id.
+class _MemberBackend implements MatrixBackend, LocalMembersSource {
+  final calls = <String>[];
+  static final _member = BCUser('@yuki:localhost', displayName: 'Yuki');
+
+  @override
+  String? get userId => '@testuser:localhost';
+
+  @override
+  bool get isLoggedIn => true;
+
+  @override
+  Future<List<BCUser>> getMembers(String roomId) async => [_member];
+
+  @override
+  Future<List<BCUser>> getMembersLocal(String roomId) async => [_member];
+
+  @override
+  Future<void> ignoreUser(String userId) async {
+    calls.add('ignore:$userId');
+  }
+
+  @override
+  Future<void> unignoreUser(String userId) async {
+    calls.add('unignore:$userId');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
 void _bigView(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -543,6 +591,27 @@ Future<void> _pumpRouter(WidgetTester tester, GoRouter router) async {
 }
 
 Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
+
+// The member list with one other member; its long-press menu carries the
+// Ignore/Unignore tiles the ignore-user scenario taps by their generated keys.
+Fixture _memberListFixture() {
+  final backend = _MemberBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+        ),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const Scaffold(body: BCMemberList(roomId: '!r:localhost')),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, calls: () => backend.calls);
+}
 
 Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false}) {
   final backend = _ChatBackend();
@@ -872,6 +941,10 @@ final Map<String, Fixture> fixtures = {
   'restart': _restartFixture(),
   // a sent message is edited through its menu; the backend records the edit and reflects it
   'edit-own': _chatListToRoomFixture(),
+  // a sent message is reported through its menu + reason dialog; the backend records the reason
+  'report-message': _chatListToRoomFixture(),
+  // a member's long-press menu records the ignore/unignore backend calls
+  'ignore-user': _memberListFixture(),
   // the agent's rows in the chat list; the model request goes to a scripted core
   'agent-model-switch': _agentFixture(),
   'agent-conversation-kept': _agentFixture(),

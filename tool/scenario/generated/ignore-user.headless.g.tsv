@@ -1,0 +1,8 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+long-press-member	long-press	member-list.member-row	-	-	-	-	-	yes
+choose-ignore	tap	member-list.ignore-user	-	-	-	-	key	yes
+expect-backend-got-ignore	expect-backend-call	-	-	-	-	ignore:@yuki:localhost	-	yes
+long-press-member-again	long-press	member-list.member-row	-	-	-	-	-	yes
+choose-unignore	tap	member-list.unignore-user	-	-	-	-	key	yes
+expect-backend-got-unignore	expect-backend-call	-	-	-	-	unignore:@yuki:localhost	-	yes

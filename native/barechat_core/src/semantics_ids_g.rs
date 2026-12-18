@@ -142,6 +142,7 @@ pub mod chat {
     pub const X_EDIT_HISTORY_OPEN: &str = "chat.x-edit-history-open";
     pub const CHAT_MENU_EDIT: &str = "chat.chat-menu-edit";
     pub const CHAT_MENU_DELETE: &str = "chat.chat-menu-delete";
+    pub const CHAT_MENU_REPORT: &str = "chat.chat-menu-report";
     pub const CHAT_DELETE_CONFIRM: &str = "chat.chat-delete-confirm";
     pub const X_TICK_DELETED: &str = "chat.x-tick-deleted";
     pub const X_TICK_DELIVERED: &str = "chat.x-tick-delivered";
@@ -172,6 +173,14 @@ pub mod dialog {
     pub const CLOSE: &str = "dialog.close";
     pub const RECOVERY_CLOSE: &str = "dialog.recovery-close";
     pub const NEW_GROUP_ENCRYPT_SWITCH: &str = "dialog.new-group-encrypt-switch";
+    pub const REPORT_REASON_FIELD: &str = "dialog.report-reason-field";
+    pub const REPORT_CONFIRM: &str = "dialog.report-confirm";
+}
+
+pub mod member_list {
+    pub const MEMBER_ROW: &str = "member-list.member-row";
+    pub const IGNORE_USER: &str = "member-list.ignore-user";
+    pub const UNIGNORE_USER: &str = "member-list.unignore-user";
 }
 
 pub mod story_viewer {

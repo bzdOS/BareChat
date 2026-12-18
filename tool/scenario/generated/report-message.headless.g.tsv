@@ -1,0 +1,14 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+enter-message	enter-text	chat.chat-composer-field	-	-	-	report me	-	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+backend-confirms	wait-sync	-	-	-	-	-	-	yes
+expect-sent-message	expect-text	chat.message-bubble	-	-	-	report me	-	yes
+long-press-own-bubble	long-press	chat.message-bubble	-	-	-	report me	-	yes
+choose-report	tap	chat.chat-menu-report	-	-	-	-	key	yes
+expect-reason-field	expect-present	dialog.report-reason-field	-	-	-	-	-	yes
+enter-reason	enter-text	dialog.report-reason-field	-	-	-	spam	-	yes
+confirm-report	tap	dialog.report-confirm	-	-	-	-	key	yes
+expect-backend-got-report	expect-backend-call	-	-	-	-	report:spam	-	yes
+expect-reported-label	expect-text	-	-	chatViewMessageReported	-	-	-	yes
