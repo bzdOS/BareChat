@@ -84,4 +84,50 @@ void main() {
       );
     }
   });
+
+  testWidgets('unclassified 401 on sync still traces auth_lost(sync)',
+      (tester) async {
+    final b = _UnClassifiedBackend();
+    final uc = SyncUseCase(b);
+    var signedIn = false;
+    routeOnSessionEnd(
+      signal: uc.onSessionEnded,
+      endSession: () async {},
+      goToSignIn: () {
+        signedIn = true;
+        PerfTrace.authEvent('signin_shown');
+      },
+    );
+    final ended = uc.onSessionEnded.first.timeout(const Duration(seconds: 8));
+    uc.start();
+    await tester.pump(const Duration(seconds: 8));
+    await ended;
+    await tester.pump(const Duration(seconds: 2));
+    uc.stop();
+    expect(signedIn, isTrue);
+    expect(
+      authLines().where((m) => m['call'] == 'auth_lost' && m['p'] == 'sync'),
+      isNotEmpty,
+      reason: authLines().toString(),
+    );
+  });
+}
+
+class _UnClassifiedBackend implements MatrixBackend, SessionEndedSource {
+  _UnClassifiedBackend();
+  @override
+  bool sessionEnded = false;
+  @override
+  Future<void> syncStart({String? since}) async {}
+  @override
+  Future<BCSyncResult?> syncPoll() async {
+    sessionEnded = true;
+    // Unclassified: kind is null, but the message carries M_UNKNOWN_TOKEN.
+    throw CoreError('M_UNKNOWN_TOKEN: Unknown access token');
+  }
+
+  @override
+  Future<List<BCRoom>> getRooms() async => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

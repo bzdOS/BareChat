@@ -1076,7 +1076,12 @@ class SyncUseCase {
       _errorController.add(e.toString());
       // A revoked token (401 M_UNKNOWN_TOKEN) on the sync call ends the
       // session: name the call that lost it, count-only, no token or id.
-      if (e is CoreError && e.kind == CoreErrorKind.sessionExpired) {
+      // Independent of the core's kind classification (route 279 unchanged):
+      // any 401 carrying M_UNKNOWN_TOKEN counts, classified or not.
+      final _msg = e.toString();
+      final _isUnknownToken = _msg.contains('M_UNKNOWN_TOKEN') ||
+          (e is CoreError && e.kind == CoreErrorKind.sessionExpired);
+      if (_isUnknownToken) {
         PerfTrace.authEvent('auth_lost', param: 'sync');
       }
       if (_checkSessionEnded()) return;
