@@ -28,20 +28,24 @@ def test_id_comes_from_the_generated_schema():
 
 def test_room_row_with_a_suffixed_name_is_found_by_id():
     # The 1a22fe33 break: a test that looked the row up by its exact name missed once the app
-    # appended a hint to the accessible name. The id is unchanged, so id-first still finds it.
-    named = "SCEN-2: last message preview"
-    nodes = [node(named), node("SCEN-1"), node("SCEN-2 header", nid="", kind="Text")]
-    assert [n for n in nodes if n["name"] == "SCEN-2"] == []  # exact-name lookup is what broke
-    hit, why = F.room_row(nodes, "SCEN-2")
+    # appended a hint to the accessible name. The id is unchanged, so id-first still finds it —
+    # the name is not a hit condition on the id path.
+    named = "scen-18071535. Открыть чат"  # the tooltip suffix that broke the exact-name lookup
+    nodes = [node(named), node("SCEN-1", nid="other"), node("SCEN-2 header", nid="", kind="Text")]
+    assert [n for n in nodes if n["name"] == "scen-18071535"] == []  # exact-name lookup is what broke
+    hit, why = F.room_row(nodes, "scen-18071535")
     assert why is None and hit is nodes[0]
 
 
-def test_name_only_narrows_id_hits_not_creates_them():
+def test_name_is_never_a_hit_condition_on_the_id_path():
+    # One id hit wins even when the name no longer matches at all.
+    row = node("a tooltip-changed name")
+    hit, why = F.room_row([row], "SCEN-2")
+    assert why is None and hit is row
+    # Several id hits are reported, not guessed by name.
     nodes = [node("SCEN-1: a"), node("SCEN-2: b")]
     hit, why = F.room_row(nodes, "SCEN-2")
-    assert why is None and hit is nodes[1]
-    hit, why = F.room_row(nodes, "SCEN-9")
-    assert hit is None and "2 hit(s)" in why and "name /SCEN-9/: 0 of them" in why
+    assert hit is None and "id chatlist.room-row: 2 hit(s)" in why
 
 
 def test_a_node_without_id_is_a_miss_that_names_the_id_and_the_screen():

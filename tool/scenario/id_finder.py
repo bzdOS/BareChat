@@ -78,31 +78,29 @@ def screen_summary(nodes, limit=12):
     return "[%s]" % "; ".join(shown)
 
 
-def _miss(sid, name, id_hits, narrowed, fallback, nodes):
+def _miss(sid, name, id_hits, fallback, nodes):
     reason = "id %s: %d hit(s)" % (sid, id_hits)
-    if name is not None:
-        reason += "; name /%s/: %d of them" % (name, narrowed)
     if fallback is not None:
-        reason += "; MSAA name fallback: %d hit(s)" % fallback
+        reason += "; MSAA name /%s/: %d hit(s)" % (name, fallback)
     return None, "%s; screen: %s" % (reason, screen_summary(nodes))
 
 
 def find(nodes, sid, *, name=None, msaa=False, visible_only=True):
     """Find a node by semantics id; return (node, None) or (None, reason).
 
-    `sid` is a generated id string or a (group, key) pair. `name`, when given,
-    only narrows the nodes already matched by id — it never makes a hit by itself.
-    Only when the caller explicitly passes `msaa=True` (a reader with no ids) may
-    a visible, id-less, non-Text/Edit node of that name be a fallback hit."""
+    `sid` is a generated id string or a (group, key) pair. A single id hit wins
+    on its own — the name is never a hit condition on the id path, so a suffix
+    the app adds to the accessible name cannot turn an id hit into a miss. `name`
+    is used only as an EXPLICIT fallback: with `msaa=True` (a reader that exports
+    no id) a visible, id-less, non-Text/Edit node of that name is a hit. A miss
+    names the id and what was on screen; it is a fact about the read, not a
+    verdict about the app."""
     if isinstance(sid, (tuple, list)):
         sid = semantics_id(sid[0], sid[1])
     pool = [n for n in nodes if not visible_only or _node_visible(n)]
     id_hits = [n for n in pool if _id_match(_node_id(n), sid)]
-    cand = id_hits
-    if name is not None:
-        cand = [n for n in cand if _name_match(_node_name(n), name)]
-    if len(cand) == 1:
-        return cand[0], None
+    if len(id_hits) == 1:
+        return id_hits[0], None
     fallback = None
     if msaa and not id_hits and name is not None:
         fb = [n for n in pool if not _node_id(n) and _name_match(_node_name(n), name)
@@ -110,7 +108,7 @@ def find(nodes, sid, *, name=None, msaa=False, visible_only=True):
         if len(fb) == 1:
             return fb[0], None
         fallback = len(fb)
-    return _miss(sid, name, len(id_hits), len(cand), fallback, nodes)
+    return _miss(sid, name, len(id_hits), fallback, nodes)
 
 
 def room_row(nodes, room, *, msaa=False, visible_only=True):
