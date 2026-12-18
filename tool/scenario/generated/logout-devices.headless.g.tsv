@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-more-menu	tap	chatlist.popup-room-options	-	-	-	-	key	yes
+choose-logout-devices	tap	chatlist.menu-logout-devices	-	-	-	-	key	yes
+expect-confirm-question	expect-text	-	-	areYouSureYouWantToLogout	-	-	-	yes
+confirm-logout-devices	tap	dialog.confirm	-	-	-	-	-	yes
+expect-login-screen	expect-present	login.sign-in	-	-	-	-	-	yes

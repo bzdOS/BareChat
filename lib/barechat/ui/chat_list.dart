@@ -2144,6 +2144,25 @@ class BCChatListController extends BCChatListState
     context.go('/bc/login');
   }
 
+  Future<void> _logoutOtherDevices() async {
+    final l10n = L10n.of(context);
+    final confirm = await confirmDialog(
+      context,
+      title: l10n.logout,
+      message: l10n.areYouSureYouWantToLogout,
+      confirmLabel: l10n.logout,
+      destructive: true,
+    );
+    if (!confirm) return;
+    final userId = _backend.userId;
+    await _backend.wipeStore();
+    await _backend.logout();
+    PerfTrace.authEvent('logout_done', param: 'other-devices');
+    if (userId != null) await AccountManager().removeAccountByUserId(userId);
+    if (!mounted) return;
+    context.go('/bc/login');
+  }
+
   /// Renders the filtered rooms with a "New activity" divider inserted before
   /// the first room with unread content that follows a read room.
   ///
@@ -2882,6 +2901,8 @@ class BCChatListController extends BCChatListState
                     );
                   case 'shortcuts':
                     _showShortcuts();
+                  case 'logout-devices':
+                    _logoutOtherDevices();
                   case 'logout':
                     _logout();
                 }
@@ -2975,6 +2996,14 @@ class BCChatListController extends BCChatListState
                     leading: const Icon(Icons.keyboard),
                     title: Text(l10n.chatViewShortcutsTitle),
                   ),
+                ),
+                PopupMenuItem(
+                  key: ChatlistKeys.menuLogoutDevices,
+                  value: 'logout-devices',
+                  child: withSemanticsId(ChatlistIds.menuLogoutDevices, ListTile(
+                    leading: const Icon(Icons.devices),
+                    title: Text(l10n.logout),
+                  )),
                 ),
                 PopupMenuItem(
                   key: ChatlistKeys.menuLogout,

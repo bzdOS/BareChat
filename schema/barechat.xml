@@ -48,6 +48,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="room-preview" kind="text" semantics-id="chatlist.room-preview"/>
     <widget id="room-row" kind="button" semantics-id="chatlist.room-row"/>
     <widget id="menu-logout" kind="button" semantics-id="chatlist.menu-logout" key="chatlist_menu_logout"/>
+    <widget id="menu-logout-devices" kind="button" semantics-id="chatlist.menu-logout-devices" key="chatlist_menu_logout_devices"/>
     <widget id="search-field" kind="text-field" semantics-id="chatlist.search-field" key="chat_list_search_field"/>
     <widget id="search-summary" kind="text" semantics-id="chatlist.search-summary" key="chat_list_search_summary"/>
   </screen>
@@ -231,6 +232,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="choose-logout" action="tap" semantics-id="chatlist.menu-logout" by="key" platforms="headless"/>
     <step id="expect-confirm-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless"/>
     <step id="confirm-logout" action="tap" semantics-id="dialog.confirm" platforms="headless"/>
+    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless logout-devices scenario: server-side logout of other sessions makes the app return to login -->
+  <scenario id="logout-devices">
+    <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless"/>
+    <step id="choose-logout-devices" action="tap" semantics-id="chatlist.menu-logout-devices" by="key" platforms="headless"/>
+    <step id="expect-confirm-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless"/>
+    <step id="confirm-logout-devices" action="tap" semantics-id="dialog.confirm" platforms="headless"/>
     <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
   </scenario>
 

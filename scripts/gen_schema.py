@@ -358,6 +358,8 @@ HEADLESS_SCENARIOS = {
         "    await tester.pump(const Duration(seconds: 1));"]),
     "logout": (HEADLESS_LOGOUT_HEADER, HEADLESS_LOGOUT_PROLOGUE, [
         "    await tester.pumpAndSettle();"]),
+    "logout-devices": (HEADLESS_LOGOUT_HEADER, HEADLESS_LOGOUT_PROLOGUE, [
+        "    await tester.pumpAndSettle();"]),
 }
 
 
@@ -461,7 +463,7 @@ def generate_headless(xml):
                 raise SystemExit("step %s: action %s is not supported headless" % (st.get("id"), act))
         if scn.get("id") in DRIVER_ONLY_SCENARIOS:
             continue
-        out["%s_scenario_g_test.dart" % scn.get("id")] = (
+        out["%s_scenario_g_test.dart" % scn.get("id").replace("-", "_")] = (
             header + prologue.replace("SCN", scn.get("id"))
             + "\n".join(body) + "\n    handle.dispose();\n  });\n}\n")
     return out

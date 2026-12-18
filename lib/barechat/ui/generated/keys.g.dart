@@ -78,6 +78,7 @@ abstract final class ChatlistIds {
   static const roomPreview = 'chatlist.room-preview';
   static const roomRow = 'chatlist.room-row';
   static const menuLogout = 'chatlist.menu-logout';
+  static const menuLogoutDevices = 'chatlist.menu-logout-devices';
   static const searchField = 'chatlist.search-field';
   static const searchSummary = 'chatlist.search-summary';
 }
@@ -103,6 +104,8 @@ abstract final class ChatlistKeys {
   static const menuHideEmpty = ValueKey<String>('chatlist_menu_hide_empty');
   static const menuManualOrder = ValueKey<String>('chatlist_menu_manual_order');
   static const menuLogout = ValueKey<String>('chatlist_menu_logout');
+  static const menuLogoutDevices =
+      ValueKey<String>('chatlist_menu_logout_devices');
   static const searchField = ValueKey<String>('chat_list_search_field');
   static const searchSummary = ValueKey<String>('chat_list_search_summary');
 }

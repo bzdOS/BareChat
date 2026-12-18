@@ -657,6 +657,48 @@ async fn cmd_prune_devices(hs: &str, user: &str, pass: &str, device_id: Option<&
     Ok(())
 }
 
+/// Log out all OTHER devices for the account, keeping this console session alive.
+/// This invalidates sessions on other devices (e.g. the app) so they get 401.
+async fn cmd_logout_devices(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let uid = client.user_id().ok_or("not logged in")?.to_string();
+    let current = client.device_id().map(|d| d.to_string()).unwrap_or_default();
+    let listed = client.devices().await.map_err(|e| e.to_string())?.devices;
+    let others: Vec<ruma::OwnedDeviceId> = listed
+        .iter()
+        .map(|d| d.device_id.clone())
+        .filter(|d| d.as_str() != current)
+        .collect();
+    let mut deleted = 0usize;
+    if !others.is_empty() {
+        for chunk in others.chunks(50) {
+            let ids: Vec<ruma::OwnedDeviceId> = chunk.to_vec();
+            match client.delete_devices(&ids, None).await {
+                Ok(_) => {}
+                Err(e) => {
+                    let Some(info) = e.as_uiaa_response() else {
+                        return Err(e.to_string().replace(pass, "<password>"));
+                    };
+                    let mut auth = ruma::api::client::uiaa::Password::new(
+                        ruma::api::client::uiaa::UserIdentifier::Matrix(
+                            ruma::api::client::uiaa::MatrixUserIdentifier::new(uid.clone()),
+                        ),
+                        pass.to_owned(),
+                    );
+                    auth.session = info.session.clone();
+                    client
+                        .delete_devices(&ids, Some(ruma::api::client::uiaa::AuthData::Password(auth)))
+                        .await
+                        .map_err(|e| e.to_string().replace(pass, "<password>"))?;
+                }
+            }
+            deleted += chunk.len();
+        }
+    }
+    out(&serde_json::json!({"ok": true, "op": "logout-devices", "listed": listed.len(), "deleted": deleted, "kept": current}));
+    Ok(())
+}
+
 /// `prune-rooms <user> <pass> [--older-than-hours N] [--peer <user>]... [--dry-run] [--logout-self]`: leaves and forgets every
 /// joined or invited room created by the account or by a named peer whose last activity is older than N hours
 /// (default 24). Rooms of anyone else are never touched. Prints one JSON line of counts (no ids, no names).
@@ -914,7 +956,7 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
@@ -933,7 +975,7 @@ fn usage() -> ! {
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms> [args...]");
+    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
@@ -1812,6 +1854,7 @@ async fn real_main() {
         }
         "prune-rooms" => cmd_prune_rooms(&hs, get(0, "user"), get(1, "pass"), device_id, &pos[pos.len().min(2)..]).await,
         "prune-devices" => cmd_prune_devices(&hs, get(0, "user"), get(1, "pass"), device_id, &pos[pos.len().min(2)..]).await,
+        "logout-devices" => cmd_logout_devices(&hs, get(0, "user"), get(1, "pass"), device_id).await,
         "ensure-backup" => cmd_ensure_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
         "reset-backup" => cmd_reset_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
         "recover-backup" => cmd_recover_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key")).await,
