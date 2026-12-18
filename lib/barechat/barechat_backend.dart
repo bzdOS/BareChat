@@ -333,7 +333,7 @@ class BareChatBackend extends ChangeNotifier {
   // END_OBTAIN_STORE_KEY
   Future<String> _obtainStoreKey(String dbPath) async {
     final b = _backend;
-    final String Function(int n)? rand = b is RustSdkBackend ? b.randomBytesBase64 : null;
+    final rand = b is RustSdkBackend ? b.randomBytesBase64 : null;
     final pending = _pendingStoreKeys[dbPath] ??= _storeKeys
         .keyFor(dbPath, randomB64: rand)
         .whenComplete(() {
