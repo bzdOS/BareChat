@@ -1,0 +1,22 @@
+{
+ "comment": "Single source of the second-account scenario's wire ids and symbolic markers, shared by the Linux and Windows stand harnesses. Every id is a semantics id from schema/barechat.xml (the app's generated keys), never a caption: the account-switch sheet titles its rows by user id, so a text finder hits the wrong row (owner 18.12). Server addresses and credentials are NOT here: the scenario reads them from its own environment. REQ-AUTH-032 needs two genuinely different homeservers, so the scenario has no headless steps/table: the headless harness has one stand and no backend-emit.",
+ "add_account": "local-home.local-add-account-action",
+ "signin_homeserver": "login.homeserver",
+ "signin_username": "login.username",
+ "signin_password": "login.password",
+ "signin_submit": "login.sign-in",
+ "chat_row": "chatlist.room-row",
+ "message_bubble": "chat.message-bubble",
+ "server_a_env": "BARECHAT_HS",
+ "server_b_env": "BARECHAT_HS_SECOND",
+ "account_a_env": "WL_USER_A",
+ "account_b_env": "WL_USER_B",
+ "switch_to_a": "SWITCH_TO_A",
+ "switch_to_b": "SWITCH_TO_B",
+ "b_to_a": "SECOND_ACCOUNT_B_TO_A",
+ "a_to_b": "SECOND_ACCOUNT_A_TO_B",
+ "placeholder_server": "SECOND_SERVER_FROM_ENV",
+ "placeholder_user": "ACCOUNT_B_FROM_ENV",
+ "placeholder_password": "PASSWORD_B_FROM_ENV",
+ "table": "generated/add-second-account.linux.g.tsv"
+}

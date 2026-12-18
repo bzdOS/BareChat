@@ -244,6 +244,35 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
   </scenario>
 
+  <!-- Second account (REQ-AUTH-032): signed-in A opens "add account", signs in B on a second
+       server, switches A<->B, and each sees a message from the other side in their own list. The
+       stand and the two accounts come from the scenario's environment, never from this file: the
+       enter-text values are placeholders the driver ignores, and the message markers are the
+       shared tokens in tool/scenario/second_account_steps.json. The switch and message legs are
+       driver-only steps, run by the console driver on each platform's stand. REQ-AUTH-032 asks for
+       two genuinely different homeservers: only the linux/windows stands give the scenario a second
+       server (BARECHAT_HS_SECOND). The headless harness has one stub backend/one stand and no
+       backend-emit, so it can only fake that leg — the scenario has no headless steps and no
+       headless table, the same way chat-open-toolbar is linux/windows only. -->
+  <scenario id="add-second-account">
+    <step id="expect-account-a" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows"/>
+    <step id="open-add-account" action="tap" semantics-id="local-home.local-add-account-action" platforms="linux windows"/>
+    <step id="expect-second-signin" action="expect-present" semantics-id="login.homeserver" platforms="linux windows"/>
+    <step id="enter-b-homeserver" action="enter-text" semantics-id="login.homeserver" value="SECOND_SERVER_FROM_ENV" platforms="linux windows"/>
+    <step id="enter-b-username" action="enter-text" semantics-id="login.username" value="ACCOUNT_B_FROM_ENV" platforms="linux windows"/>
+    <step id="enter-b-password" action="enter-text" semantics-id="login.password" value="PASSWORD_B_FROM_ENV" platforms="linux windows"/>
+    <step id="sign-in-b" action="tap" semantics-id="login.sign-in" platforms="linux windows"/>
+    <step id="expect-b-chat-list" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows"/>
+    <step id="switch-to-a" action="backend-emit" value="SWITCH_TO_A" platforms="linux windows"/>
+    <step id="expect-a-chat-list" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows"/>
+    <step id="switch-to-b" action="backend-emit" value="SWITCH_TO_B" platforms="linux windows"/>
+    <step id="expect-b-chat-list-again" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows"/>
+    <step id="b-sends-to-a" action="backend-emit" value="SECOND_ACCOUNT_B_TO_A" platforms="linux windows"/>
+    <step id="a-sees-b-message" action="expect-text" semantics-id="chat.message-bubble" value="SECOND_ACCOUNT_B_TO_A" platforms="linux windows"/>
+    <step id="a-sends-to-b" action="backend-emit" value="SECOND_ACCOUNT_A_TO_B" platforms="linux windows"/>
+    <step id="b-sees-a-message" action="expect-text" semantics-id="chat.message-bubble" value="SECOND_ACCOUNT_A_TO_B" platforms="linux windows"/>
+  </scenario>
+
   <!-- Headless logout-devices scenario: server-side logout of other sessions makes the app return to login -->
   <scenario id="logout-devices">
     <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless"/>
