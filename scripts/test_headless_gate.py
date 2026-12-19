@@ -261,6 +261,19 @@ def test_core_tests_red_paints_line_with_first_failed(tmp_path):
     assert "core test failed: beta" in last(p)
 
 
+def test_core_tests_timeout_is_named_not_a_hang(tmp_path):
+    # a suite that runs past HG_CORE_TESTS_TIMEOUT is reported as a timeout of the
+    # core-tests part, so the red line names the leg instead of the harness's step=-
+    slow = tmp_path / "slowtests"
+    slow.write_text("#!/bin/sh\nsleep 5\n")
+    os.chmod(slow, 0o755)
+    p, _ = run(tmp_path, ["--app", "skip", "--core", "skip"],
+               env={"HG_CORE_TESTS_CMD": str(slow), "HG_CORE_TESTS_TIMEOUT": "1"})
+    assert p.returncode == 1
+    assert "HEADLESS GATE: FAIL part=core-tests" in last(p)
+    assert "core tests timed out after 1s" in last(p)
+
+
 def test_core_tests_switch_skips_step(tmp_path):
     p, logs = run(tmp_path, ["--app", "skip", "--core", "skip", "--core-tests", "skip"])
     assert p.returncode == 0

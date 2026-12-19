@@ -2099,7 +2099,10 @@ windows_step() { # sha branch dir task
 #   and write one row to <branch dir>/headless.line. Logs go to <branch dir>/headless/.
 # intent: Informational fourth row; it never changes the run verdict. Runs after the platform stages,
 #   so it never overlaps the stand scenarios. `off` when it could not run (PB_HEADLESS=0, gate script
-#   missing, exit 2); FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 1800 s).
+#   missing, exit 2); FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 3900 s).
+#   The budget follows the measured parts plus a margin: the core lib suite ran 1414 s for 449
+#   of 807 tests on 19.12 (about 2500 s extrapolated for the suite), the app and console parts
+#   add a few minutes; the old 1800 s predates the suite joining the gate and cut a green run short.
 #   --core console only when BC_CONSOLE_BIN is an executable. PB_HEADLESS_CMD replaces the gate (tests).
 # END_HEADLESS_STEP
 headless_step() { # dir
@@ -2122,12 +2125,12 @@ headless_step() { # dir
   # one gate at a time over all runs (wait is outside its timeout)
   lane_acquire headless "$STATE/headless.lock" ""
   echo "STAGE headless waited ${LANE_WAITED}s for headless" > "$hd/lane.log"
-  ( cd "$WT" && HG_OUT="$hd" flutter_lock timeout "${PB_HEADLESS_TIMEOUT:-1800}" $gate "${args[@]}" ) > "$hd/gate.out" 2> "$hd/gate.err" < /dev/null; rc=$?
+  ( cd "$WT" && HG_OUT="$hd" flutter_lock timeout "${PB_HEADLESS_TIMEOUT:-3900}" $gate "${args[@]}" ) > "$hd/gate.out" 2> "$hd/gate.err" < /dev/null; rc=$?
   lane_release headless
   last="$(grep -v '^[[:space:]]*$' "$hd/gate.out" 2>/dev/null | tail -n 1 | tr -d '\t' | cutc 300)"
   case $rc in
     0) v=OK; [ -n "$last" ] || last="gate exit 0, no output" ;;
-    124) v=FAIL; last="timeout after ${PB_HEADLESS_TIMEOUT:-1800}s${last:+ ($last)}" ;;
+    124) v=FAIL; last="timeout after ${PB_HEADLESS_TIMEOUT:-3900}s${last:+ ($last)}" ;;
     2) v=off; last="gate could not run (exit 2): ${last:-$(tail -n 1 "$hd/gate.err" 2>/dev/null | cutc 200)}" ;;
     *) v=FAIL; [ -n "$last" ] || last="gate exit $rc, no output" ;;
   esac

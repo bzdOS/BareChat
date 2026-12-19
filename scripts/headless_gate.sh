@@ -11,6 +11,9 @@
 #      default run), HG_CORE_TESTS_CMD (core unit-test command, default "cargo test --offline
 #      -p barechat_core --lib", run in native/barechat_core with the same target dir; the script
 #      appends "-- --test-threads=1" and the named skips of CORE_TEST_SKIP),
+#      HG_CORE_TESTS_TIMEOUT (seconds the core unit tests may run, default 3300; the lib suite
+#      extrapolated to about 2500 s for 807 tests on 19.12, so a hung test is named instead of
+#      eating the whole gate's budget),
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
 #      dir, default native/barechat_core/target; <dir>/release goes to flutter's LD_LIBRARY_PATH),
@@ -34,6 +37,7 @@ HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-$ROOT/native/barechat_core/target}"
 HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matrix-hs}}"
 HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console}"
 HG_CORE_TESTS_CMD="${HG_CORE_TESTS_CMD:-cargo test --offline -p barechat_core --lib}"
+HG_CORE_TESTS_TIMEOUT="${HG_CORE_TESTS_TIMEOUT:-3300}"
 HG_CORE_TESTS="${HG_CORE_TESTS:-run}"
 # Remember whether the caller supplied a console binary. The fallback path below is only
 # for auto-detect; --core console must never silently fall back to a stale installed binary.
@@ -119,7 +123,7 @@ CORE_TEST_SKIP=()
 # purpose: run the core library unit tests (cargo test --lib, one thread) and count them.
 # intent: red core tests must paint the autobuild line instead of living unnoticed for
 #   days; known-red tests are skipped by name with a reason, never by a mask.
-# input: CORE_TESTS (run|skip), HG_CORE_TESTS_CMD, HG_CORE_TARGET_DIR, CORE_TEST_SKIP.
+# input: CORE_TESTS (run|skip), HG_CORE_TESTS_CMD, HG_CORE_TESTS_TIMEOUT, HG_CORE_TARGET_DIR, CORE_TEST_SKIP.
 # output: sets CORE_TESTS_STATUS (ok|fail|skip), CORE_TESTS_COUNT, CORE_TESTS_REASON.
 # sideEffects: compiles the test binary in HG_CORE_TARGET_DIR, writes $OUT/core-tests.log.
 run_core_tests() {
@@ -132,13 +136,16 @@ run_core_tests() {
   # shellcheck disable=SC2086
   (cd "$ROOT/native/barechat_core" && . "$ROOT/scripts/core_remap_flags.sh" && core_remap_apply "$ROOT" \
     && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
-    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" $HG_CORE_TESTS_CMD \
+    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" timeout --kill-after=30 "$HG_CORE_TESTS_TIMEOUT" $HG_CORE_TESTS_CMD \
     -- --test-threads=1 "${skip[@]}") >"$log" 2>&1
   rc=$?
   # the libtest summary line carries passed and failed: the count is both.
   CORE_TESTS_COUNT="$(sed -n 's/^test result: \(ok\|FAILED\)\. \([0-9][0-9]*\) passed; \([0-9][0-9]*\) failed;.*/\2 \3/p' "$log" \
     | awk '{p+=$1; f+=$2} END {print p+f+0}')"
-  if [ $rc -ne 0 ]; then
+  if [ $rc -eq 124 ]; then
+    CORE_TESTS_STATUS=fail
+    CORE_TESTS_REASON="core tests timed out after ${HG_CORE_TESTS_TIMEOUT}s"
+  elif [ $rc -ne 0 ]; then
     CORE_TESTS_STATUS=fail
     first="$(sed -n 's/^test \([^ ]*\) \.\.\. FAILED$/\1/p' "$log" | head -n 1)"
     if [ -n "$first" ]; then
