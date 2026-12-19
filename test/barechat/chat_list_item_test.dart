@@ -251,6 +251,56 @@ void main() {
     }
   });
 
+  // The invite row is the one row whose name also carries a state word: the
+  // frozen Android acceptance scenario finds the Accept button of a wanted
+  // room by reading the invite badge off the row button
+  // (tool/android_scenario/scenario_lib.py invite_row_name). With
+  // explicitChildNodes the badge text is its own node, so the row name must
+  // carry it too; the first line stays the room name for exact-name matchers.
+  testWidgets('invite row button name is the room plus the invite badge', (
+    tester,
+  ) async {
+    final room = BCRoom(
+      '!r:server.org',
+      name: 'Invite Room',
+      membership: BCMembership.invite,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(
+            room: room,
+            onTap: () {},
+            onInviteInfo: () {},
+            onAccept: () {},
+            onDecline: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final handle = tester.ensureSemantics();
+    try {
+      final row = _nodeById(_semanticsRoot(tester), ChatlistIds.roomRow);
+      expect(row, isNotNull, reason: 'room row semantics node must exist');
+      final label = row!.getSemanticsData().label;
+      final badge = L10nEn().chatListInviteBadge.toUpperCase();
+      expect(label.split('\n').first, 'Invite Room',
+          reason: 'the first line stays the room name, so exact-name '
+              'matchers keep reading the room');
+      expect(label.toUpperCase(), contains(badge),
+          reason: 'the invite badge rides on the row name; its own text node '
+              'is a child the scenario does not read');
+      expect(label, isNot(contains(L10nEn().noMessagesYet)),
+          reason: 'the preview stays an explicit child, not merged in');
+    } finally {
+      handle.dispose();
+    }
+  });
+
   // covers: REQ-ROOM-021
   testWidgets('REQ-ROOM-021: scrolling a tooltip-wrapped list moves it, and '
       'rows underneath stay tappable', (tester) async {

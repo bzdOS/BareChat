@@ -238,9 +238,18 @@ class BCChatListItem extends StatelessWidget {
         // waits for a room that is on screen.
         explicitChildNodes: true,
         selected: selected,
-        label: disambiguator == null
-            ? displayName
-            : '$displayName, $disambiguator',
+        // The invite badge is part of the row's own name: with
+        // explicitChildNodes the badge text is a separate node, and the
+        // Android acceptance scenario names an invite row by the badge on the
+        // row button (tool/android_scenario/scenario_lib.py invite_row_name,
+        // rows 8 and 59 of the trunk run). The first line stays the room name
+        // (plus the disambiguator), so the Windows UIA row matcher
+        // (tool/windows/uia_reader.py room_row) still reads the room.
+        label: [
+          if (disambiguator == null) displayName
+          else '$displayName, $disambiguator',
+          if (isInvite) l10n.chatListInviteBadge.toUpperCase(),
+        ].join('\n'),
         onTap: isInvite ? onInviteInfo : onTap,
         onLongPress: onLongPress == null
             ? null
