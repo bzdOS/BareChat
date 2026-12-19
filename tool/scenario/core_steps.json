@@ -11,7 +11,8 @@
   {"name": "send_after_restore", "platform_names": {"linux": "send_after", "windows": "send_after_restore", "android": "net_phone_message_after_restore"}},
   {"name": "receive_after_restore", "platform_names": {"linux": "recv_after", "windows": "recv_after_restore", "android": "net_peer_message_after_restore"}},
   {"name": "join_encryption_state", "platform_names": {}},
-  {"name": "invite_join_membership", "platform_names": {"linux": "join_a", "windows": "b_join", "android": "accept_invite"}}
+  {"name": "invite_join_membership", "platform_names": {"linux": "join_a", "windows": "b_join", "android": "accept_invite"}},
+  {"name": "unread_before_restart", "platform_names": {"windows": "unread_before_restart"}}
  ],
  "conflicts": [
   "login: linux login_a, windows and android login",
@@ -19,7 +20,8 @@
   "send_a_to_b / receive_b_to_a: three names each (a_to_b, send_ab, encrypted_phone_to_peer; b_to_a, recv_ba, encrypted_peer_to_phone)",
   "restart_app: linux restart_a, windows restart, android relaunch_session_kept; windows also has restart_history and e2ee_preview_after_restart, android preview_after_restart (a preview step, not a restart)",
   "send_after_restore / receive_after_restore: linux send_after / recv_after, windows send_after_restore / recv_after_restore, android net_phone_message_after_restore / net_peer_message_after_restore",
-  "linux steps with no counterpart elsewhere by name: start_a, invite_a, room_state, restart_chat; windows chat_list, encrypt, settings, unread_before_restart; android new_room_*, cold_start_*",
-  "invite/accept/join now share the console twin invite_join_membership: linux join_a, windows b_join, android accept_invite (invite_a is the invite leg on A, b_join is the join leg on the Windows peer)"
+  "linux steps with no counterpart elsewhere by name: start_a, invite_a, room_state, restart_chat; windows chat_list, encrypt, settings; android new_room_*, cold_start_*",
+  "invite/accept/join now share the console twin invite_join_membership: linux join_a, windows b_join, android accept_invite (invite_a is the invite leg on A, b_join is the join leg on the Windows peer)",
+  "unread/restart now share the console twin unread_before_restart: windows unread_before_restart -> restart -> e2ee_preview_after_restart (the console reads the core's room rows before and after the restart)"
  ]
 }

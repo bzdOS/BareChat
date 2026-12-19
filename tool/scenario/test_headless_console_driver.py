@@ -631,3 +631,38 @@ def test_join_encryption_state_fails_when_room_info_says_plain(stand, monkeypatc
     monkeypatch.setattr(d, "_call", lambda verb, *a, **k: (
         {"rooms": [{"room_id": "!r1:x"}]} if verb == "rooms" else {"room_id": "!r1:x", "encrypted": True}))
     assert d.do("join-encryption-state", "", {}) is True, d.why
+
+
+
+# --- the unread-before-restart twin: the core's room rows, before and after a restart --------------
+
+def test_unread_before_restart_sends_probe_as_b_and_keeps_the_count(stand):
+    env, tmp = stand
+    drv = opened(env)
+    assert drv.do("unread-before-restart", "", {}) is True, drv.why
+    verbs = [c["argv"][0] for c in calls(tmp)]
+    # opened(): rooms + open-room; the twin: baseline rows, B's probe, rows, rows after the restart
+    assert verbs == ["rooms", "open-room", "rooms", "send", "rooms", "rooms"]
+    sent = [c for c in calls(tmp) if c["argv"][0] == "send"][-1]
+    assert sent["argv"][1] == "bc_lin_fixb" and sent["argv"][4] == hr.UNREAD_PROBE
+
+
+def test_unread_before_restart_fails_when_the_probe_is_not_unread(stand, monkeypatch):
+    env, tmp = stand
+    env["FAKE_MODE"] = "nounread"
+    clock = {"t": 0.0}
+    real = hr.UR.check_unread_survives_restart
+    monkeypatch.setattr(hr.UR, "check_unread_survives_restart",
+                        lambda *a, **k: real(*a, sleep=lambda s: clock.__setitem__("t", clock["t"] + s),
+                                             now=lambda: clock["t"], **k))
+    drv = opened(env)
+    assert drv.do("unread-before-restart", "", {}) is False
+    assert "did not show as unread" in drv.why
+
+
+def test_unread_before_restart_without_a_room_fails_without_a_call(stand):
+    env, tmp = stand
+    drv = hr.ConsoleDriver(env=env)
+    assert drv.do("unread-before-restart", "", {}) is False
+    assert "no room is open" in drv.why
+    assert calls(tmp) == []

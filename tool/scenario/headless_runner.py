@@ -35,6 +35,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import join_state_core as J  # noqa: E402
 import invite_join_core as IJ  # noqa: E402
+import unread_restart_core as UR  # noqa: E402
 import peer_core as _pc  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
@@ -257,6 +258,7 @@ CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
+UNREAD_PROBE = "unread probe"  # text side B sends in the unread-before-restart twin
 
 
 # The pickable document fixture, byte for byte the same file the widget-side
@@ -363,6 +365,8 @@ class ConsoleDriver(Driver):
                                     server's joined members must then agree (invite_join_core)
       tap chatlist.room-row         `rooms`, then `open-room` on the seeded room
       send-as-b <text>              `send` into the common room as B (a real peer message)
+            shutil.rmtree(self._tmpdir, ignore_errors=True)
+        self._tmpdir = None
       tap member-list.ignore-user   `ignore` B's full matrix id on the account
       tap member-list.unignore-user `unignore` B's full matrix id on the account
       enter-text chat composer      remembered; tap chat send button -> `send`
@@ -735,7 +739,7 @@ class ConsoleDriver(Driver):
                 subprocess.run(cmd, shell=True, check=False)
             return True
         if action == "relaunch-app":
-            return True  # every verb is a fresh process; TODO restart on the same store dir
+            return True
         if action == "send-as-b":
             # The peer really sends into the common room: the marker reaches A's feed and
             # preview through the server, never through a scripted backend emit.
@@ -1026,6 +1030,26 @@ class ConsoleDriver(Driver):
                 return rows if isinstance(rows, list) else []
 
             IJ.check_join_membership(_read_joined, _read_rows, a_id, room)
+            return True
+        elif action == "unread-before-restart":
+            # Console twin of the GUI unread_before_restart -> restart -> e2ee_preview_after_restart
+            # (windows): B's probe must show as unread on A's room row and survive a restart. A
+            # GUI-only failure (the row or its badge not drawn) cannot hide here.
+            if self.room_id is None:
+                raise RuntimeError("unread-before-restart: no room is open")
+            if not self.b_suffix:
+                raise RuntimeError("unread-before-restart: no WL_USER_B: the probe has no sender")
+
+            def _read_rows():
+                v = self._call("rooms")
+                rows = v.get("rooms")
+                return rows if isinstance(rows, list) else []
+
+            def _send_probe():
+                self._call("send", self.room_id, UNREAD_PROBE, user=self.b_suffix)
+
+            UR.check_unread_survives_restart(
+                _read_rows, _send_probe, lambda: self.do("relaunch-app", None, {}), self.room_id)
             return True
         elif action == "expect-backend-call":
             kind, _, arg = (row.get("value") or "").partition(":")
