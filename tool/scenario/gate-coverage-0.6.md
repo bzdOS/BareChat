@@ -77,8 +77,8 @@ console gate.
 | --- | --- | --- |
 | edit / next_after_edit (the edited event is a new event) | missing (console driver supports the actions, no scenario) | `edit-own` |
 | reply | missing | - |
-| e2ee_reaction / reaction_input_phone | missing | `reaction` |
-| e2ee_reaction_withdraw | missing | `reaction` (un-react) |
+| e2ee_reaction / reaction_input_phone | gate: `reaction-console` (react on a peer message, chip key and count) | `reaction` |
+| e2ee_reaction_withdraw | gate: `reaction-console` (un-react redacts the chip away) | `reaction` (un-react) |
 | delete_message_both_sides | missing | `delete-own` |
 | reaction_redacted_no_trace(_after_restart), reaction_no_empty_own_bubble, reaction_visible_both_sides | missing | - |
 
@@ -108,7 +108,7 @@ console gate.
 | encrypt (windows), open_encrypted_chat (android) | partly: `join-state` checks A's row flag; opening an encrypted room as such no |
 | join_a (linux), accept_invite (android) | no before this change; `invite-join` covers the invite/accept/join membership now |
 | send_ab (windows) | no (headless `send-message` only) |
-| e2ee_reaction (windows) | no (headless `reaction` only) |
+| e2ee_reaction (windows) | yes now: `reaction-console` (react + withdraw on a peer message) |
 | media_send_sticker, media_send_file, media_send_video, media_send_video_note, media_recv_video_note, media_cancel_upload, media_autosave_gallery | no (media is not in the console gate) |
 | unread_before_restart (windows) | no (restart is not in the console gate) |
 | android media_send_* (18.12) | not counted: the cause was the environment (adbd as root on the device), not the code |
@@ -124,7 +124,11 @@ console gate.
   `accept_invite`) and needs no frame.
 - `invite-join-membership` added to `schema/barechat.xsd` (the step action list)
   and the step table generated from the schema.
+- `reaction-console` (console): react on a peer message, the chip shows the key
+  and its count after a sync, un-react redacts it away. It is the console twin
+  of the headless `reaction` and closes the `e2ee_reaction` red of 19.12
+  (windows) without a frame.
 
 Still open (next slices): a console twin for the A->B send/receive, for
-reaction/edit/delete, then media; the offline queue and restart need new console
-driver actions first (network cut, restart on the same store).
+edit/delete, then media; the offline queue and restart need new console driver
+actions first (network cut, restart on the same store).

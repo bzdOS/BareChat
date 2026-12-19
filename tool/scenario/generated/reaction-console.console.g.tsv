@@ -1,0 +1,13 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-room	tap	chatlist.room-row	-	-	-	-	-	yes
+expect-no-chip-yet	expect-absent	chat.reaction-chip	-	-	-	-	-	yes
+long-press-bubble	long-press	chat.message-bubble	-	-	-	body number 0	-	yes
+pick-quick-reaction	tap	chat.quick-reaction	-	-	-	👍	-	yes
+expect-chip-emoji	expect-text	chat.reaction-chip	-	-	-	👍	-	yes
+expect-chip-count	expect-text	chat.reaction-chip	-	-	-	1	-	yes
+backend-reflects-reaction	wait-sync	-	-	-	-	-	-	yes
+expect-chip-count-after-sync	expect-text	chat.reaction-chip	-	-	-	1	-	yes
+tap-chip-again	tap	chat.reaction-chip	-	-	-	-	-	yes
+backend-syncs-redaction	wait-sync	-	-	-	-	-	-	yes
+expect-chip-gone	expect-absent	chat.reaction-chip	-	-	-	-	-	yes

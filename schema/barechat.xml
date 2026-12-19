@@ -308,6 +308,26 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-chip-gone" action="expect-absent" semantics-id="chat.reaction-chip" platforms="headless" />
   </scenario>
 
+  <!-- Console reaction scenario: the console twin of the headless `reaction` run (react on a
+       peer message, the chip shows the key and its count, un-react redacts it away). It is the
+       same client-core path the screen harnesses' e2ee_reaction / reaction_input_phone steps
+       take, so a defect in the reaction path paints the console gate too. No frame and no OCR:
+       every step is a bc_console verb or a read of the core's timeline. Run by the console core
+       gate (scripts/headless_gate.sh). -->
+  <scenario id="reaction-console">
+    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="console"/>
+    <step id="expect-no-chip-yet" action="expect-absent" semantics-id="chat.reaction-chip" platforms="console"/>
+    <step id="long-press-bubble" action="long-press" semantics-id="chat.message-bubble" value="body number 0" platforms="console"/>
+    <step id="pick-quick-reaction" action="tap" semantics-id="chat.quick-reaction" value="👍" platforms="console"/>
+    <step id="expect-chip-emoji" action="expect-text" semantics-id="chat.reaction-chip" value="👍" platforms="console"/>
+    <step id="expect-chip-count" action="expect-text" semantics-id="chat.reaction-chip" value="1" platforms="console"/>
+    <step id="backend-reflects-reaction" action="wait-sync" platforms="console"/>
+    <step id="expect-chip-count-after-sync" action="expect-text" semantics-id="chat.reaction-chip" value="1" platforms="console"/>
+    <step id="tap-chip-again" action="tap" semantics-id="chat.reaction-chip" platforms="console"/>
+    <step id="backend-syncs-redaction" action="wait-sync" platforms="console"/>
+    <step id="expect-chip-gone" action="expect-absent" semantics-id="chat.reaction-chip" platforms="console"/>
+  </scenario>
+
   
   <scenario id="delete-own">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
