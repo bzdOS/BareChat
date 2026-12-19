@@ -256,7 +256,8 @@ void main() {
   // room by reading the invite badge off the row button
   // (tool/android_scenario/scenario_lib.py invite_row_name). With
   // explicitChildNodes the badge text is its own node, so the row name must
-  // carry it too; the first line stays the room name for exact-name matchers.
+  // carry it too; the first line stays the room name, which is the line
+  // invite_row_name reads.
   testWidgets('invite row button name is the room plus the invite badge', (
     tester,
   ) async {
@@ -289,8 +290,8 @@ void main() {
       final label = row!.getSemanticsData().label;
       final badge = L10nEn().chatListInviteBadge.toUpperCase();
       expect(label.split('\n').first, 'Invite Room',
-          reason: 'the first line stays the room name, so exact-name '
-              'matchers keep reading the room');
+          reason: 'the first line stays the room name: invite_row_name '
+              'reads splitlines()[0] and compares it with the room');
       expect(label.toUpperCase(), contains(badge),
           reason: 'the invite badge rides on the row name; its own text node '
               'is a child the scenario does not read');

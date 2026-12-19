@@ -242,9 +242,10 @@ class BCChatListItem extends StatelessWidget {
         // explicitChildNodes the badge text is a separate node, and the
         // Android acceptance scenario names an invite row by the badge on the
         // row button (tool/android_scenario/scenario_lib.py invite_row_name,
-        // rows 8 and 59 of the trunk run). The first line stays the room name
-        // (plus the disambiguator), so the Windows UIA row matcher
-        // (tool/windows/uia_reader.py room_row) still reads the room.
+        // which reads splitlines()[0]). The first line stays the room name
+        // (plus the disambiguator). The Windows scenario matches an invite row
+        // by its Accept button and only matches a row by name once the room is
+        // joined (no badge), so the extra line changes none of its lookups.
         label: [
           if (disambiguator == null) displayName
           else '$displayName, $disambiguator',
