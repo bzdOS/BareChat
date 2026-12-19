@@ -246,6 +246,8 @@ class BCChatListItem extends StatelessWidget {
             ? null
             : onLongPressWithHaptics,
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onSecondaryTapDown: onLongPress == null
               ? null
               : (d) => onLongPress!(),
@@ -815,6 +817,8 @@ class BCChatListItem extends StatelessWidget {
                                 ),
                               Flexible(
                                 child: Semantics(
+                                  container: true,
+                                  explicitChildNodes: true,
                                   identifier: ChatlistIds.roomPreview,
                                   child: Text(
                                   previewText,
