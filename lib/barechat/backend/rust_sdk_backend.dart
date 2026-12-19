@@ -1130,12 +1130,14 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     if (Platform.isLinux) {
       final candidates = [
         // Bare name first: resolved through the bundle's own RUNPATH, which is
-        // how an INSTALLED build finds it. The two relative paths below only
-        // resolve inside a developer checkout, and for a long time they were
-        // the only ones that ever did.
+        // how an INSTALLED build finds it. The relative paths below only resolve
+        // inside a developer checkout, and for a long time they were the only
+        // ones that ever did.
         'libbarechat_core.so',
         'native/barechat_core/target/debug/libbarechat_core.so',
+        'native/barechat_core/target/debug/deps/libbarechat_core.so',
         'native/barechat_core/target/release/libbarechat_core.so',
+        'native/barechat_core/target/release/deps/libbarechat_core.so',
         '/usr/local/lib/libbarechat_core.so',
       ];
       for (final path in candidates) {
