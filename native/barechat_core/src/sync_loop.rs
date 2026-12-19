@@ -13,17 +13,12 @@ pub(crate) fn spawn_redecrypt_listener(bc: &mut BareChatClient, client: Client) 
     let buf = bc.redecrypted.clone();
     bc.redecrypt_task = Some(bc.rt.spawn(async move {
         use futures_util::StreamExt;
-        // the stream borrows the EventCache handle, so subscribe inside the task
         let Some(event_cache) = client.event_cache() else { return; };
-        let mut reports = event_cache.subscribe_to_room_generic_updates(); // 0.21: decryption reports API changed; TODO adapt
-        while let Ok(report) = reports.recv().await {
-            let _ = report; // 0.21: RoomEventCacheGenericUpdate, not RedecryptorReport
-            continue;
-            #[allow(unreachable_code)]
-            let (room_id, events): (ruma::OwnedRoomId, Vec<ruma::OwnedEventId>) = unreachable!();
-            let Some(room) = client.get_room(&room_id) else { continue };
+        let mut reports = Box::pin(event_cache.subscribe_to_decryption_reports());
+        while let Some(report) = reports.next().await {
+            let Ok(matrix_sdk::event_cache::RedecryptorReport::ResolvedUtds { room_id, events }) = report else { continue };
             let Some(ec) = client.event_cache() else { continue };
-            let Ok((cache, _h)) = ec.room(room.room_id()).await else { continue };
+            let Ok((cache, _h)) = ec.room(&room_id).await else { continue };
             for event_id in events {
                 if let Ok(Some(ev)) = cache.find_event(&event_id).await {
                     if let Some(j) = timeline_event_to_json(&ev) {
