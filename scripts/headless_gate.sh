@@ -3,10 +3,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # One-command trunk/tag gate: the headless schema run (no display, no OCR).
-# Usage: scripts/headless_gate.sh [--core model|console|skip] [--app run|skip]
+# Usage: scripts/headless_gate.sh [--core model|console|skip] [--app run|skip] [--core-tests run|skip]
 # Last stdout line is the single verdict: "HEADLESS GATE: OK ..." or "... FAIL ...".
+# The verdict carries core_tests=<N> (the core unit tests that ran) or core_tests=skip.
 # Exit: 0 OK, 1 FAIL, 2 usage error.
-# Env: HG_FLUTTER (flutter), HG_PYTHON (python3), HG_OUT (log dir),
+# Env: HG_FLUTTER (flutter), HG_PYTHON (python3), HG_OUT (log dir), HG_CORE_TESTS (run|skip,
+#      default run), HG_CORE_TESTS_CMD (core unit-test command, default "cargo test --offline
+#      -p barechat_core --lib", run in native/barechat_core with the same target dir; the script
+#      appends "-- --test-threads=1" and the named skips of CORE_TEST_SKIP),
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
 #      dir, default native/barechat_core/target; <dir>/release goes to flutter's LD_LIBRARY_PATH),
@@ -29,6 +33,8 @@ HG_CORE_BUILD_CMD="${HG_CORE_BUILD_CMD:-cargo build --offline --release --lib}"
 HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-$ROOT/native/barechat_core/target}"
 HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matrix-hs}}"
 HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console}"
+HG_CORE_TESTS_CMD="${HG_CORE_TESTS_CMD:-cargo test --offline -p barechat_core --lib}"
+HG_CORE_TESTS="${HG_CORE_TESTS:-run}"
 # Remember whether the caller supplied a console binary. The fallback path below is only
 # for auto-detect; --core console must never silently fall back to a stale installed binary.
 BC_CONSOLE_BIN_SUPPLIED=0
@@ -39,7 +45,7 @@ BC_CONSOLE_BIN="${BC_CONSOLE_BIN:-/var/lib/barechat-autobuild/console/bc_console
 # intent: bad arguments or env must never look like a gate verdict.
 usage_error() {
   echo "headless_gate: $1" >&2
-  echo "usage: scripts/headless_gate.sh [--core model|console|skip] [--app run|skip]" >&2
+  echo "usage: scripts/headless_gate.sh [--core model|console|skip] [--app run|skip] [--core-tests run|skip]" >&2
   exit 2
 }
 
@@ -60,10 +66,12 @@ parse_args() {
   CORE=""
   APP=run
   APP_SET=0
+  CORE_TESTS="$HG_CORE_TESTS"
   while [ $# -gt 0 ]; do
     case "$1" in
       --core) [ $# -ge 2 ] || usage_error "--core needs a value"; CORE="$2"; shift 2 ;;
       --app) [ $# -ge 2 ] || usage_error "--app needs a value"; APP="$2"; APP_SET=1; shift 2 ;;
+      --core-tests) [ $# -ge 2 ] || usage_error "--core-tests needs a value"; CORE_TESTS="$2"; shift 2 ;;
       *) usage_error "unknown argument: $1" ;;
     esac
   done
@@ -76,6 +84,7 @@ parse_args() {
   fi
   case "$CORE" in model | console | skip) ;; *) usage_error "bad --core value" ;; esac
   case "$APP" in run | skip) ;; *) usage_error "bad --app value" ;; esac
+  case "$CORE_TESTS" in run | skip) ;; *) usage_error "bad --core-tests value" ;; esac
   # --core console is self-contained and does not need the app part (avoids cargo/flutter under freeze).
   if [ "$CORE" = console ] && [ "$APP_SET" -eq 0 ]; then APP=skip; fi
 }
@@ -98,6 +107,53 @@ build_core_lib() {
     CORE_LIB_ERR="core library missing after build: $lib"
   fi
 }
+
+# Tests excluded from the gate by NAME only, each with its reason. No masks:
+# a new red test must paint the line, not hide behind a pattern.
+# Empty on Linux: three serial runs of the whole lib suite on trunk were green
+# (777 passed, 26 ignored, 0 failed, 1526-1677 s each), destroy tests and
+# tests_room_probe_late_join included.
+CORE_TEST_SKIP=()
+
+# START_RUN_CORE_TESTS
+# purpose: run the core library unit tests (cargo test --lib, one thread) and count them.
+# intent: red core tests must paint the autobuild line instead of living unnoticed for
+#   days; known-red tests are skipped by name with a reason, never by a mask.
+# input: CORE_TESTS (run|skip), HG_CORE_TESTS_CMD, HG_CORE_TARGET_DIR, CORE_TEST_SKIP.
+# output: sets CORE_TESTS_STATUS (ok|fail|skip), CORE_TESTS_COUNT, CORE_TESTS_REASON.
+# sideEffects: compiles the test binary in HG_CORE_TARGET_DIR, writes $OUT/core-tests.log.
+run_core_tests() {
+  CORE_TESTS_STATUS=skip
+  CORE_TESTS_COUNT=0
+  CORE_TESTS_REASON=""
+  [ "$CORE_TESTS" = run ] || return 0
+  local log="$OUT/core-tests.log" rc first t skip=()
+  for t in "${CORE_TEST_SKIP[@]}"; do skip+=(--skip "$t"); done
+  # shellcheck disable=SC2086
+  (cd "$ROOT/native/barechat_core" && . "$ROOT/scripts/core_remap_flags.sh" && core_remap_apply "$ROOT" \
+    && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
+    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" $HG_CORE_TESTS_CMD \
+    -- --test-threads=1 "${skip[@]}") >"$log" 2>&1
+  rc=$?
+  # the libtest summary line carries passed and failed: the count is both.
+  CORE_TESTS_COUNT="$(sed -n 's/^test result: \(ok\|FAILED\)\. \([0-9][0-9]*\) passed; \([0-9][0-9]*\) failed;.*/\2 \3/p' "$log" \
+    | awk '{p+=$1; f+=$2} END {print p+f+0}')"
+  if [ $rc -ne 0 ]; then
+    CORE_TESTS_STATUS=fail
+    first="$(sed -n 's/^test \([^ ]*\) \.\.\. FAILED$/\1/p' "$log" | head -n 1)"
+    if [ -n "$first" ]; then
+      CORE_TESTS_REASON="core test failed: $first"
+    else
+      CORE_TESTS_REASON="core tests failed (exit $rc): $(tail -n 1 "$log" | cut -c1-160)"
+    fi
+  elif [ "$CORE_TESTS_COUNT" -le 0 ]; then
+    CORE_TESTS_STATUS=fail
+    CORE_TESTS_REASON="core tests: 0 tests counted in $log"
+  else
+    CORE_TESTS_STATUS=ok
+  fi
+}
+# END_RUN_CORE_TESTS
 
 # purpose: build bc_console of THIS tree into HG_CORE_TARGET_DIR and return its path.
 # intent: --core console must exercise the branch's own verbs, not an installed trunk binary
@@ -324,16 +380,19 @@ run_core() {
 
 # purpose: print the single verdict line and exit with its code.
 verdict() {
-  local n core_tag
+  local n core_tag tests_tag
   n="$(find "$ROOT/tool/scenario/generated" -maxdepth 1 -name '*.headless.g.tsv' 2>/dev/null | wc -l)"
   core_tag="$CORE:$CORE_STATUS"
-  if [ "$APP_STATUS" != fail ] && [ "$CORE_STATUS" != fail ]; then
-    echo "HEADLESS GATE: OK app=$APP_STATUS core=$core_tag scenarios=$n log=$OUT"
+  if [ "$CORE_TESTS_STATUS" = skip ]; then tests_tag=skip; else tests_tag="$CORE_TESTS_COUNT"; fi
+  if [ "$APP_STATUS" != fail ] && [ "$CORE_STATUS" != fail ] && [ "$CORE_TESTS_STATUS" != fail ]; then
+    echo "HEADLESS GATE: OK app=$APP_STATUS core=$core_tag scenarios=$n core_tests=$tests_tag log=$OUT"
     exit 0
   fi
   local part reason
-  if [ "$APP_STATUS" = fail ]; then part=app; reason="$APP_REASON"; else part=core; reason="$CORE_REASON"; fi
-  echo "HEADLESS GATE: FAIL part=$part app=$APP_STATUS core=$core_tag reason=$reason log=$OUT"
+  if [ "$APP_STATUS" = fail ]; then part=app; reason="$APP_REASON"
+  elif [ "$CORE_STATUS" = fail ]; then part=core; reason="$CORE_REASON"
+  else part=core-tests; reason="$CORE_TESTS_REASON"; fi
+  echo "HEADLESS GATE: FAIL part=$part app=$APP_STATUS core=$core_tag core_tests=$tests_tag reason=$reason log=$OUT"
   exit 1
 }
 
@@ -345,6 +404,7 @@ main() {
   set_prefix
   run_app
   run_core
+  run_core_tests
   verdict
 }
 

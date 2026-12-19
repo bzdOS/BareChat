@@ -71,15 +71,46 @@ def fake_console_build(path, create=True, code=0):
     return log
 
 
-def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, console_build=None):
-    fl, py, bd, cb = (tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild",
-                      tmp_path / "fconbuild")
+GREEN_TESTS = (
+    "running 3 tests\n"
+    "test alpha ... ok\n"
+    "test beta ... ok\n"
+    "test gamma ... ok\n"
+    "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n"
+)
+RED_TESTS = (
+    "running 3 tests\n"
+    "test alpha ... ok\n"
+    "test beta ... FAILED\n"
+    "test gamma ... ok\n"
+    "test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n"
+)
+
+
+def fake_tests(path, code=0, out=GREEN_TESTS):
+    """Stub the core unit-test command: record its argv and print a libtest summary."""
+    log = str(path) + ".argv"
+    with open(path, "w") as f:
+        f.write('#!/bin/sh\necho "$@" >> "%s"\n' % log)
+        for line in out.splitlines():
+            f.write("echo '%s'\n" % line)
+        f.write("exit %d\n" % code)
+    os.chmod(path, 0o755)
+    return log
+
+
+def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, console_build=None,
+        core_tests=(0, GREEN_TESTS)):
+    fl, py, bd, cb, ct = (tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild",
+                         tmp_path / "fconbuild", tmp_path / "ftests")
     logs = {"flutter": fake(fl, *flutter), "python": fake(py, *python),
             "build": fake_build(bd, **(build or {})),
             "console_build": fake_console_build(cb, **(console_build or {})),
+            "tests": fake_tests(ct, *core_tests),
             "target": str(tmp_path / "target")}
     e = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
          "HG_CORE_BUILD_CMD": str(bd), "HG_CONSOLE_BUILD_CMD": str(cb),
+         "HG_CORE_TESTS_CMD": str(ct),
          "HG_CORE_TARGET_DIR": logs["target"],
          "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
     e.update(env or {})
@@ -212,3 +243,37 @@ def test_console_stale_binary_refused_loudly(tmp_path):
     assert p.returncode == 1
     assert "lacks ignore/unignore verbs" in last(p)
     assert str(stale) in last(p)
+
+
+def test_core_tests_green_counted_in_line(tmp_path):
+    p, logs = run(tmp_path, ["--app", "skip", "--core", "skip"])
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "core_tests=3" in last(p)
+    assert "--test-threads=1" in argv(logs["tests"])
+
+
+def test_core_tests_red_paints_line_with_first_failed(tmp_path):
+    p, _ = run(tmp_path, ["--app", "skip", "--core", "skip"], core_tests=(1, RED_TESTS))
+    assert p.returncode == 1
+    assert "HEADLESS GATE: FAIL part=core-tests" in last(p)
+    assert "core test failed: beta" in last(p)
+
+
+def test_core_tests_switch_skips_step(tmp_path):
+    p, logs = run(tmp_path, ["--app", "skip", "--core", "skip", "--core-tests", "skip"])
+    assert p.returncode == 0
+    assert "core_tests=skip" in last(p)
+    assert argv(logs["tests"]) is None
+
+
+def test_core_tests_env_switch_skips_step(tmp_path):
+    p, logs = run(tmp_path, ["--app", "skip", "--core", "skip"], env={"HG_CORE_TESTS": "skip"})
+    assert p.returncode == 0
+    assert "core_tests=skip" in last(p)
+    assert argv(logs["tests"]) is None
+
+
+def test_core_tests_bad_switch_is_usage_error(tmp_path):
+    p, logs = run(tmp_path, ["--core-tests", "maybe"])
+    assert p.returncode == 2
+    assert argv(logs["tests"]) is None
