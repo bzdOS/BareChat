@@ -233,9 +233,19 @@ class WindowsDriver:
         self.sleep(1)
 
     def scroll_top(self):
+        # the settings frame must carry neither the session block (it shows the
+        # user's mxid and the stand server address) nor an empty footer: scroll
+        # down until the session block is gone and a lower section is on screen
+        # (the linux shooter's anchor rule)
         x0, y0, x1, y1 = self.rect()
-        self.gi('scroll', '--up', (x0 + x1) // 2, (y0 + y1) // 2, 30)
-        self.sleep(1)
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+        for _ in range(15):
+            self.gi('scroll', cx, cy, 3)
+            self.sleep(1)
+            text = ' '.join(n['name'] for n in self.nodes())
+            if ('Сессия' not in text and '@' not in text
+                    and any(a in text for a in ('Тема', 'Язык', 'Уведомл'))):
+                return
 
     def frame(self, path):
         x0, y0, x1, y1 = self.rect()
@@ -404,7 +414,7 @@ def check_dir(out):
 
 def real_driver(platform, serial):
     if platform == 'windows':
-        import guest_agent, uia_reader
+        import guest_input, uia_reader
 
         def gi(*args, stdin=None):
             r = subprocess.run([sys.executable, os.path.join(TOOL, 'windows', 'guest_input.py'),
@@ -416,7 +426,10 @@ def real_driver(platform, serial):
             return line
 
         def ps(script):
-            return guest_agent.guest_ps(script, timeout=120)
+            # session 1: the app and its UI Automation tree live in the guest's
+            # interactive session; the agent's own session 0 sees an empty
+            # desktop (same contract as stand_scenario.ps1)
+            return guest_input.run_session1_text(script)
 
         return WindowsDriver(gi, ps, lambda: uia_reader.read_tree(ps))
 

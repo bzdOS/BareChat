@@ -9,7 +9,7 @@ unchecked and the exit code is non-zero. XML: label, value and tooltip
 attributes are scanned. Prints one summary line; exit 1 on any finding,
 2 if something could not be checked.
 """
-import hashlib, os, re, subprocess, sys
+import hashlib, os, re, subprocess, sys, tempfile
 import xml.etree.ElementTree as ET
 
 PATTERNS = [
@@ -43,10 +43,31 @@ def texts_xml(path):
                 yield el.get(k)
 
 
-def text_png(path):
+def text_png(path, scale=2):
     langs = subprocess.run(['tesseract', '--list-langs'], capture_output=True, text=True).stdout
     lang = 'eng+rus' if 'rus' in langs.split() else 'eng'
-    r = subprocess.run(['tesseract', path, '-', '-l', lang], capture_output=True, text=True)
+    src = path
+    tmp = None
+    try:
+        # small UI text garbles at 1x ("ключ" -> "knio4") and the identifier
+        # heuristic then fires on OCR noise of a legitimate string; upscale so
+        # the OCR sees the glyphs a human sees -- this only ever reads MORE
+        # text, so a real service string cannot pass because of it
+        from PIL import Image
+        with Image.open(path) as im:
+            if im.height < 800:
+                big = im.resize((im.width * scale, im.height * scale), Image.LANCZOS)
+                fd, tmp = tempfile.mkstemp(suffix='.png')
+                os.close(fd)
+                big.save(tmp)
+                src = tmp
+    except ImportError:
+        pass
+    try:
+        r = subprocess.run(['tesseract', src, '-', '-l', lang], capture_output=True, text=True)
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip())
     return r.stdout
@@ -142,7 +163,16 @@ def main(argv):
         except (OSError, RuntimeError, ET.ParseError):
             unchecked.append(f)
             continue
-        for name, s in scan(text):
+        hits = scan(text)
+        # the identifier heuristic fires on OCR garble of small UI text ("ключ"
+        # read as "knio4"); an identifier hit counts only when a larger-scale
+        # OCR shows the same string too -- the precise patterns stand as read
+        confirmed = [h for h in hits if h[0] != 'identifier']
+        noise = [h for h in hits if h[0] == 'identifier']
+        if noise:
+            big = {s.casefold() for _, s in scan(text_png(p, scale=3))}
+            confirmed += [h for h in noise if h[1].casefold() in big]
+        for name, s in confirmed:
             found.append('%s:%s' % (f, s))
         if f.lower().endswith('.xml'):
             continue

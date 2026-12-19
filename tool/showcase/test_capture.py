@@ -162,14 +162,16 @@ class WindowsTest(unittest.TestCase):
             x, y = int(prev[2]), int(prev[3])
             self.assertFalse(RECT[0] <= x < RECT[2] and RECT[1] <= y < RECT[3])
 
-    def test_settings_frame_preceded_by_scroll_to_top(self):
+    def test_settings_frame_preceded_by_scroll_down_to_anchor(self):
         calls = self.g.calls
         last_shot = [i for i, c in enumerate(calls) if c[:2] == ('gi', 'screenshot')][-1]
         ups = [i for i, c in enumerate(calls) if c[:3] == ('gi', 'scroll', '--up')]
-        self.assertTrue(ups and ups[-1] < last_shot)
-        # and no earlier frame is preceded by a scroll-up
+        self.assertEqual(ups, [])   # settings is reached by scrolling down, never up
+        downs = [i for i, c in enumerate(calls) if c[:2] == ('gi', 'scroll') and c[-1] != '0']
+        self.assertTrue(downs and downs[-1] < last_shot)
+        # and no earlier frame is preceded by such a scroll
         first_shots = [i for i, c in enumerate(calls) if c[:2] == ('gi', 'screenshot')][:4]
-        self.assertTrue(all(u > first_shots[-1] for u in ups))
+        self.assertTrue(all(d > first_shots[-1] for d in downs))
 
     def test_login_frame_has_seed_server_and_display_name_before_screenshot(self):
         calls = self.g.calls
