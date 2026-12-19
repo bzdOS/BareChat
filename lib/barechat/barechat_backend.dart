@@ -47,8 +47,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// this process — see AuthUseCase.homeserver's doc comment for why that
 /// can be null even for a genuinely logged-in account).
 /// REQ-MEDIA-039/041: uses the authenticated media endpoint
-/// (`/_matrix/client/v1/media/download/...`, Matrix spec v1.11+) rather
-/// than the legacy unauthenticated `/_matrix/media/v3/download/...` this
+/// (the client v1 media download route, Matrix spec v1.11+) rather
+/// than the legacy unauthenticated media v3 download route this
 /// used to build. Confirmed live against this project's own test
 /// homeserver (Synapse 1.157.2, default config): the legacy path 404s
 /// outright ("M_NOT_FOUND") the moment authenticated media is enabled —

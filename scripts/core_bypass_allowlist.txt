@@ -7,14 +7,9 @@
 # remove a row as that bypass migrates into the core; a new hit, a count drift
 # or a removed row fails the gate. Keep this file free of host paths, task
 # numbers and people: it is tracked in the public repository.
-lib/barechat/barechat_backend.dart	3	REQ-ARCH-001
-lib/barechat/domain/matrix_backend.dart	3	REQ-ARCH-001
-lib/barechat/domain/models.dart	1	REQ-ARCH-001
+lib/barechat/barechat_backend.dart	1	REQ-ARCH-001
 lib/barechat/domain/tenor_gif_service.dart	1	REQ-ARCH-001
-lib/barechat/domain/translate.dart	1	REQ-ARCH-001
 lib/barechat/features/onnx_runtime_fetch.dart	1	REQ-ARCH-001
-lib/barechat/ui/chat_controller.dart	1	REQ-ARCH-001
-lib/barechat/ui/devices_page.dart	1	REQ-ARCH-001
 lib/barechat/ui/login.dart	1	REQ-ARCH-001
 lib/barechat/ui/user_settings.dart	1	REQ-ARCH-001
 lib/barechat/ui/widgets/url_preview.dart	1	REQ-ARCH-001

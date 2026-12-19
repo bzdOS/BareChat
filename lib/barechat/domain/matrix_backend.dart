@@ -357,7 +357,7 @@ class RegisterUiaRequiredException implements Exception {
 /// "Fallback" mechanism works, which this app already implements for
 /// registration (REQ-AUTH-009, `_completeGenericUiaFallback` in
 /// lib/barechat/ui/login.dart): open the homeserver's own
-/// `/_matrix/client/v3/auth/m.login.sso/fallback/web?session=...` page in a
+/// SSO fallback web page (`auth/m.login.sso/fallback/web?session=...`) in a
 /// browser, let the user complete SSO there, then acknowledge with a bare
 /// `{"session":...}` via [MatrixBackend.deactivateAccountWithAuth].
 ///
@@ -533,7 +533,7 @@ abstract class MatrixBackend {
   Future<Map<String, dynamic>> resolveMentions(String text, List<BCUser> members);
 
   /// REQ-FIND-011 (#1574): search the homeserver's user directory by
-  /// display name/user id (`/_matrix/client/v3/user_directory/search`) —
+  /// display name/user id (the user directory search endpoint) —
   /// unlike [getMembers], not scoped to any one room and always a real
   /// network round-trip (job-polled), so a person can be found to start a
   /// new DM without already knowing their exact Matrix ID.
@@ -946,8 +946,8 @@ abstract class MatrixBackend {
   /// doesn't need to be async. Needed for REQ-MEDIA-039/041: authenticated
   /// media (Matrix spec v1.11+, the default on any reasonably current
   /// Synapse — confirmed live against this project's own test homeserver,
-  /// Synapse 1.157.2) requires a bearer token on every `GET
-  /// /_matrix/client/v1/media/...` request, and Flutter's `Image.network`/
+  /// Synapse 1.157.2) requires a bearer token on every media GET,
+  /// and Flutter's `Image.network`/
   /// `NetworkImage` need their `headers` map available synchronously at
   /// widget-build time, not as a `Future`.
   String? getAccessTokenSync();

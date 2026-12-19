@@ -3728,7 +3728,7 @@ const int maxAttachmentBytes = 200 * 1024 * 1024;
 /// [limitBytes]; a no-op otherwise, including exactly at the limit.
 ///
 /// [serverLimitBytes] is the homeserver's `m.upload.size` (from
-/// `GET /_matrix/client/v1/media/config`) when a caller knows it; the
+/// the media config endpoint) when a caller knows it; the
 /// effective limit is the smaller of it and [limitBytes]. Null or a
 /// non-positive value (server reports no limit) leaves [limitBytes] alone.
 void checkAttachmentSize(

@@ -89,7 +89,7 @@ class BCSpaceChild {
 }
 
 /// A room of a space hierarchy as the server lists it
-/// (`GET /_matrix/client/v1/rooms/{roomId}/hierarchy`), joined or not.
+/// (`GET rooms/{roomId}/hierarchy`), joined or not.
 class BCHierarchyRoom {
   final String roomId;
   final String? name;

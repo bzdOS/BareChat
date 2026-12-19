@@ -4693,7 +4693,11 @@ class BCChatViewController extends BCChatViewState
   Future<void> _translateEvent(BCEvent event) async {
     final text = event.body;
     if (text == null || text.isEmpty) return;
-    final translator = Translator();
+    final b = BareChatBackend();
+    final backend = b.isInitialized ? b.backend : null;
+    final translator = Translator(
+      fetch: backend is RustSdkBackend ? backend.agentHttp : null,
+    );
     String translated;
     try {
       translated = await translator.translate(text);

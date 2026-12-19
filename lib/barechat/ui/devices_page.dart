@@ -153,7 +153,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
 
   /// REQ-E2EE-009: renames [device] server-side via
   /// [BareChatBackend.renameDevice] (matrix-sdk's `Client::rename_device`,
-  /// `PUT /_matrix/client/v3/devices/{deviceId}`) so the new name is visible
+  /// `PUT devices/{deviceId}`) so the new name is visible
   /// to every client, not just this one. Used to only write a local
   /// SharedPreferences override — that override is now applied only as an
   /// optimistic, instant UI update while the real request is in flight, and

@@ -30,12 +30,21 @@ void main() {
     // that was already in the target language (chat_view.dart's caller only
     // checked `translated != text`), so a broken translate tap looked like
     // nothing happened. translate() now throws on failure instead; see
-    // translate_test.dart for full coverage via an injected mock client, and
-    // chat_view.dart's `_translateEvent` for how the caller surfaces this.
+    // translate_test.dart for full coverage via an injected fake transport,
+    // and chat_view.dart's `_translateEvent` for how the caller surfaces this.
     test(
-      'translate throws (never silently returns the input) on a connection failure',
+      'translate throws (never silently returns the input) on a transport failure',
       () async {
-        final t = Translator(apiUrl: 'http://localhost:99999/translate');
+        final t = Translator(
+          apiUrl: 'https://translate.invalid/translate',
+          fetch: (request) async => {
+            'ok': false,
+            'status': null,
+            'body': null,
+            'error_kind': 'network',
+            'error_detail': 'connect',
+          },
+        );
         await expectLater(t.translate('hello', to: 'es'), throwsA(anything));
       },
     );

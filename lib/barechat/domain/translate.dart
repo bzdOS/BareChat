@@ -3,19 +3,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_TRANSLATE
-/// purpose: Message translation via LibreTranslate API (#2603)
+/// purpose: Message translation via LibreTranslate API (#2603), the HTTP call
+///   made by the native core through an injected [TranslateFetch].
 // END_TRANSLATE
-import 'dart:convert';
-import 'package:http/http.dart' as http;
+
+/// purpose: The one-request transport under [Translator]: it takes the
+///   request JSON of the core's `barechat_agent_http_start` (`method`, `url`,
+///   `headers`, `body`, `headers_timeout_ms`, `idle_timeout_ms`) and answers
+///   its result JSON (`ok`, `status`, `body`, `error_kind`, `error_detail`).
+///   Tests inject a fake; the app passes `RustSdkBackend.agentHttp`.
+typedef TranslateFetch =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> request);
 
 class Translator {
   final String apiUrl;
-  final http.Client _client;
+  final TranslateFetch? _fetch;
+
+  /// One translation is a short JSON round trip, not a streamed LLM reply:
+  /// the core waits this long for the response headers and this long between
+  /// two body chunks before it gives up.
+  static const _headersTimeout = Duration(seconds: 30);
+  static const _idleTimeout = Duration(seconds: 30);
 
   Translator({
     this.apiUrl = 'https://libretranslate.de/translate',
-    http.Client? client,
-  }) : _client = client ?? http.Client();
+    TranslateFetch? fetch,
+  }) : _fetch = fetch;
 
   /// Throws on any failure (non-200 response, network error, malformed
   /// body) instead of silently returning [text] unchanged. That used to be
@@ -26,18 +39,29 @@ class Translator {
   /// tapped "Translate". Let the caller tell those two cases apart and
   /// report a real failure instead of staying silent.
   Future<String> translate(String text, {String to = 'en'}) async {
-    final resp = await _client.post(
-      Uri.parse(apiUrl),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'q': text, 'source': 'auto', 'target': to}),
-    );
-    if (resp.statusCode != 200) {
+    final fetch = _fetch;
+    if (fetch == null) {
+      throw Exception('translate transport is not available');
+    }
+    final resp = await fetch({
+      'method': 'POST',
+      'url': apiUrl,
+      'headers': {'Content-Type': 'application/json'},
+      'body': {'q': text, 'source': 'auto', 'target': to},
+      'headers_timeout_ms': _headersTimeout.inMilliseconds,
+      'idle_timeout_ms': _idleTimeout.inMilliseconds,
+    });
+    final status = resp['status'];
+    final errorKind = resp['error_kind'];
+    if (resp['ok'] != true || status != 200) {
       throw Exception(
-        'translate request failed with status ${resp.statusCode}',
+        errorKind == null
+            ? 'translate request failed with status $status'
+            : 'translate request failed: $errorKind (${resp['error_detail']})',
       );
     }
-    final data = jsonDecode(resp.body);
-    final translated = data['translatedText'];
+    final data = resp['body'];
+    final translated = data is Map ? data['translatedText'] : null;
     if (translated is! String) {
       throw Exception('translate response had no translatedText field');
     }
