@@ -76,6 +76,7 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="expect-media"/>
       <xs:enumeration value="restart-app"/>
       <xs:enumeration value="connect"/>
+      <xs:enumeration value="join-encryption-state"/>
     </xs:restriction>
   </xs:simpleType>
 

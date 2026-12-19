@@ -363,7 +363,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="preview-shown-after-unignore" action="expect-text" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console" />
   </scenario>
 
-  
+  <!-- Console join-state scenario (REQ-E2EE, the core's join_encryption_state step): open the
+       room the gate's stand has, then check the core's room-list rows for it against the
+       server's own m.room.encryption state (tool/scenario/join_state_core.py). The check is on
+       the core's data by semantics, no frame and no OCR. A row that says is_encrypted:false
+       while the server holds the room encrypted fails the step; a plain room is not this
+       step's business. Run by the console core gate (scripts/headless_gate.sh). -->
+  <scenario id="join-state">
+    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="console"/>
+    <step id="join-state" action="join-encryption-state" platforms="console"/>
+  </scenario>
+
   <scenario id="edit-own">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless" />
