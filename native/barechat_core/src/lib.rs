@@ -315,6 +315,8 @@ mod tests_multi_account_two_servers;
 mod tests_offline_queue_key_share;
 #[cfg(test)]
 mod tests_crypto_lock_order;
+#[cfg(test)]
+mod tests_job_slots;
 
 pub use e2ee_guard::*;
 pub use client_types::*;
