@@ -1834,6 +1834,7 @@ mod slot_drain_wait_tests {
             result: Some("undrained".to_owned()),
             error: None,
             status: Default::default(),
+            wake_port: 0,
         });
         let hog = tokio::spawn(async {
             loop {
@@ -1853,7 +1854,7 @@ mod slot_drain_wait_tests {
     #[tokio::test(flavor = "current_thread")]
     async fn slot_wait_returns_when_the_slot_is_empty() {
         let state = Mutex::new(SyncState {
-            next_batch: None, result: None, error: None, status: Default::default(),
+            next_batch: None, result: None, error: None, status: Default::default(), wake_port: 0,
         });
         let started = std::time::Instant::now();
         wait_slot_drained(&state, Duration::from_secs(5)).await;

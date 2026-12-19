@@ -250,7 +250,7 @@ mod member_count_after_join_tests {
         let room = r.client.get_room(&id).unwrap();
         assert!(member_fetch_wanted(&room, resp.rooms.joined.get(&id).unwrap(), &tick), "tick row {tick}");
         let st = AccountState::shared();
-        let slot = Arc::new(Mutex::new(SyncState { next_batch: Some("s2".into()), result: None, error: None, status: Default::default() }));
+        let slot = Arc::new(Mutex::new(SyncState { next_batch: Some("s2".into()), result: None, error: None, status: Default::default(), wake_port: 0 }));
         let t0 = std::time::Instant::now();
         let handle = crate::sync_loop::spawn_member_recount(st.clone(), r.client.clone(), id.clone(), Some(slot.clone()), None)
             .expect("first recount starts");
