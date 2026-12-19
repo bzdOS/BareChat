@@ -41,6 +41,8 @@ def add(ev):
     return ev["event_id"]
 if verb == "login":
     out = {"ok": True, "op": "login", "session": {"user_id": "@" + sys.argv[2] + ":x"}}
+elif verb == "create-room":
+    out = {"ok": True, "op": verb, "room_id": "!r1:x"}
 elif verb == "rooms":
     shown = [e for e in reversed(evs) if e["type"] == "m.room.message" and not e["redacted"]
              and e["sender"] not in state.get("ignored", [])]
@@ -558,3 +560,25 @@ def test_make_driver_hub_only_needs_the_console(tmp_path, monkeypatch):
         monkeypatch.delenv(v, raising=False)
     rows = hub_scenario()
     assert isinstance(hr.make_driver("console", rows), hr.ConsoleDriver)
+
+
+def _join_twin_driver(stand, monkeypatch, joined):
+    env, tmp = stand
+    monkeypatch.setattr(hr.ConsoleDriver, "_token", lambda self, suffix=None: "tok")
+    monkeypatch.setattr(hr._pc, "http_call",
+                        lambda *a, **k: (200, {"joined": joined}))
+    return hr.ConsoleDriver(env=env), tmp
+
+
+def test_invite_join_membership_maps_create_invite_join_rooms(stand, monkeypatch):
+    d, tmp = _join_twin_driver(stand, monkeypatch, {"@bc_lin_fixa:x": {}})
+    assert d.do("invite-join-membership", "", {}) is True, d.why
+    verbs = [c["argv"][0] for c in calls(tmp)]
+    assert verbs == ["login", "create-room", "invite", "join", "rooms"]
+    assert d.room_id == "!r1:x"
+
+
+def test_invite_join_membership_fails_when_the_server_never_joins(stand, monkeypatch):
+    d, tmp = _join_twin_driver(stand, monkeypatch, {})
+    assert d.do("invite-join-membership", "", {}) is False
+    assert "joined members" in d.why

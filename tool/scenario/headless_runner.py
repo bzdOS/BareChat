@@ -33,6 +33,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import join_state_core as J  # noqa: E402
+import invite_join_core as IJ  # noqa: E402
 import peer_core as _pc  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
@@ -265,6 +266,8 @@ class ConsoleDriver(Driver):
       tap login.sign-in             `login`
       seed (runner, before the tsv) A `create-room`s a plain room, invites B, B `join`s and
                                     sends the stub message; the room-row tap opens it
+      invite-join-membership        B `create-room`s, invites A, A `join`s; core rows and the
+                                    server's joined members must then agree (invite_join_core)
       tap chatlist.room-row         `rooms`, then `open-room` on the seeded room
       send-as-b <text>              `send` into the common room as B (a real peer message)
       tap member-list.ignore-user   `ignore` B's full matrix id on the account
@@ -789,6 +792,37 @@ class ConsoleDriver(Driver):
                 st, js = _pc.mx_room_state(lambda m, p, t, body=None, timeout=30: _pc.http_call(self.hs, m, p, t, body, timeout), tok, self.room_id)
                 return js if st == 200 and isinstance(js, list) else []
             J.check_join_encryption(_read_rows, _read_server_state, self.room_id)
+            return True
+        elif action == "invite-join-membership":
+            # Console twin of the GUI invite/accept/join steps (linux join_a, android accept_invite,
+            # windows b_join): B creates a room and invites A, A accepts through `join`, then
+            # invite_join_core checks the server's joined members and A's own room rows agree.
+            # A GUI-only failure (a room row absent from the frame) cannot hide here.
+            if not self.b_suffix:
+                raise RuntimeError("invite-join-membership: no WL_USER_B: the invite leg has no sender")
+            a = self._call("login")
+            a_id = (a.get("session") or {}).get("user_id")
+            if not a_id:
+                raise RuntimeError("invite-join-membership: login A: no user_id in the session")
+            created = self._call("create-room", "invite join console", user=self.b_suffix)
+            room = created.get("room_id")
+            if not room:
+                raise RuntimeError("invite-join-membership: create-room: no room_id in the answer")
+            self._call("invite", room, a_id, user=self.b_suffix)
+            self._call("join", room, user=self.suffix)
+            self.room_id = room
+            tok = self._token()
+
+            def _read_joined(rid):
+                st, js = _pc.http_call(self.hs, "GET", _pc.API + _pc.path("joined_members", rid), tok)
+                return list((js or {}).get("joined", {})) if st == 200 else []
+
+            def _read_rows():
+                v = self._call("rooms")
+                rows = v.get("rooms")
+                return rows if isinstance(rows, list) else []
+
+            IJ.check_join_membership(_read_joined, _read_rows, a_id, room)
             return True
         elif action == "expect-backend-call":
             kind, _, arg = (row.get("value") or "").partition(":")

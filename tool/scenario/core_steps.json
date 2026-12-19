@@ -10,7 +10,8 @@
   {"name": "network_restore", "platform_names": {"linux": "net_up", "windows": "net_restore", "android": "net_restore"}},
   {"name": "send_after_restore", "platform_names": {"linux": "send_after", "windows": "send_after_restore", "android": "net_phone_message_after_restore"}},
   {"name": "receive_after_restore", "platform_names": {"linux": "recv_after", "windows": "recv_after_restore", "android": "net_peer_message_after_restore"}},
-  {"name": "join_encryption_state", "platform_names": {}}
+  {"name": "join_encryption_state", "platform_names": {}},
+  {"name": "invite_join_membership", "platform_names": {"linux": "join_a", "windows": "b_join", "android": "accept_invite"}}
  ],
  "conflicts": [
   "login: linux login_a, windows and android login",
@@ -18,6 +19,7 @@
   "send_a_to_b / receive_b_to_a: three names each (a_to_b, send_ab, encrypted_phone_to_peer; b_to_a, recv_ba, encrypted_peer_to_phone)",
   "restart_app: linux restart_a, windows restart, android relaunch_session_kept; windows also has restart_history and e2ee_preview_after_restart, android preview_after_restart (a preview step, not a restart)",
   "send_after_restore / receive_after_restore: linux send_after / recv_after, windows send_after_restore / recv_after_restore, android net_phone_message_after_restore / net_peer_message_after_restore",
-  "linux steps with no counterpart elsewhere by name: start_a, join_a, invite_a, room_state, restart_chat; windows chat_list, encrypt, b_join, settings, unread_before_restart; android accept_invite, new_room_*, cold_start_*"
+  "linux steps with no counterpart elsewhere by name: start_a, invite_a, room_state, restart_chat; windows chat_list, encrypt, settings, unread_before_restart; android new_room_*, cold_start_*",
+  "invite/accept/join now share the console twin invite_join_membership: linux join_a, windows b_join, android accept_invite (invite_a is the invite leg on A, b_join is the join leg on the Windows peer)"
  ]
 }
