@@ -5,6 +5,7 @@
 // START_LOGIN
 /// purpose: Login and registration screen — server check, credentials, SSO.
 // END_LOGIN
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
 import 'dart:convert';
 
@@ -2013,7 +2014,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           border: Border.all(
                             color: _signInFocusNode.hasFocus
                                 ? theme.colorScheme.primary
-                                : Colors.transparent,
+                                : BCPalette.of(context).transparent,
                             width: 2,
                           ),
                           borderRadius: BorderRadius.circular(28),

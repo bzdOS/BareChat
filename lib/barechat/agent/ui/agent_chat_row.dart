@@ -57,7 +57,7 @@ class AgentChatRow extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? p.accSoft : Colors.transparent,
+        color: selected ? p.accSoft : p.transparent,
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,

@@ -50,6 +50,7 @@ lib/barechat/generated/design_tokens.g.dart.
     <color id="oledBg3" role="OLED near-black surface high" light="#0F0F0F" dark="#0F0F0F"/>
     <color id="oledBg4" role="OLED near-black surface highest" light="#141414" dark="#141414"/>
     <color id="scrim" role="dimming behind dialogs" light="rgba(24,28,24,.5)" dark="rgba(0,0,0,.66)"/>
+    <color id="transparent" role="fully transparent, for hit targets and invisible fills" light="rgba(0,0,0,0)" dark="rgba(0,0,0,0)"/>
   </colors>
   <fonts>
     <font id="text" family="Inter">

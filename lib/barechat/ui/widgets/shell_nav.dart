@@ -89,7 +89,7 @@ class _ShellDestination extends StatelessWidget {
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: selected ? p.accSoft : Colors.transparent,
+                    color: selected ? p.accSoft : p.transparent,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Padding(
@@ -280,7 +280,7 @@ class _RailAvatarState extends State<_RailAvatar> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: widget.selected ? p.acc : Colors.transparent,
+                color: widget.selected ? p.acc : p.transparent,
                 width: 2,
               ),
             ),

@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:flutter/material.dart';
 
@@ -36,7 +37,7 @@ class ComposerFocusRing extends StatelessWidget {
               bottom: BorderSide(
                 color: focusNode.hasFocus
                     ? Theme.of(context).colorScheme.outline
-                    : Colors.transparent,
+                    : BCPalette.of(context).transparent,
                 width: 1,
               ),
             ),

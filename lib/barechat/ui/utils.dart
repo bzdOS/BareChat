@@ -721,8 +721,8 @@ List<TextSpan> parseSpoilers(String text, TextStyle baseStyle) {
         style: baseStyle.copyWith(
           // Fixed on purpose: an opaque black bar hides the spoiler text in
           // every theme (also over the black full-screen story viewer).
-          backgroundColor: Colors.black,
-          color: Colors.transparent,
+          backgroundColor: const Color(0xFF000000),
+          color: const Color(0x00000000),
         ),
       ),
     );

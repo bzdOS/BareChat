@@ -3402,7 +3402,7 @@ class _InactiveSectionHeader extends StatelessWidget {
     final l10n = L10n.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
     return Material(
-      color: Colors.transparent,
+      color: BCPalette.of(context).transparent,
       child: InkWell(
         onTap: onToggle,
         child: Padding(
@@ -3455,7 +3455,7 @@ class _FavouritesSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Material(
-      color: Colors.transparent,
+      color: BCPalette.of(context).transparent,
       child: InkWell(
         onTap: onToggle,
         child: Padding(

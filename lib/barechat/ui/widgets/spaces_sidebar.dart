@@ -45,6 +45,7 @@
 ///    `/bc/spaces/:spaceid` — settings/directory/media-library screens
 ///    still don't carry it.
 // END_SPACES_SIDEBAR
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
 
 import 'package:barechat/barechat/ui/room_location.dart';
@@ -612,7 +613,7 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
           top: 8,
           left: width - 4,
           child: Material(
-            color: Colors.transparent,
+            color: BCPalette.of(context).transparent,
             child: withSemanticsIdAndTooltip(SpacesSidebarIds.railCollapseButton, (maybeL10n(context)?.hideSpacesSidebarTooltip ?? 'Hide spaces sidebar'), IconButton(
               key: SpacesSidebarKeys.railCollapseButton,
               tooltip: (maybeL10n(context)?.hideSpacesSidebarTooltip ?? 'Hide spaces sidebar'),

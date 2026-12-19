@@ -200,7 +200,7 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble> {
                       _errored ? Icons.error_outline : Icons.play_circle_fill,
                       size: 48,
                       // Fixed on purpose: white play glyph over a video thumbnail.
-                      color: Colors.white,
+                      color: const Color(0xFFFFFFFF),
                     ),
             ),
         ],

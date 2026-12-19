@@ -6,6 +6,7 @@
 /// purpose: Shared avatar widget — resolves an mxc:// url and falls back
 ///   to the first letter of the name when there's no avatar.
 // END_BC_AVATAR
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:math' as math;
 
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -94,7 +95,7 @@ class BCAvatar extends StatelessWidget {
       // whenever we actually have an image to draw — the letter-fallback
       // case below still gets CircleAvatar's normal themed fill since it has
       // no image to show through.
-      backgroundColor: resolved != null ? Colors.transparent : null,
+      backgroundColor: resolved != null ? BCPalette.of(context).transparent : null,
       backgroundImage: resolved != null
           ? _resized(resolved, radius, MediaQuery.of(context).devicePixelRatio)
           : null,

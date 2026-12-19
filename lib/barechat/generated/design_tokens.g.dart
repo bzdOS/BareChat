@@ -51,6 +51,7 @@ abstract final class BCTokens {
     oledBg3: Color(0xFF0F0F0F),
     oledBg4: Color(0xFF141414),
     scrim: Color.fromRGBO(24, 28, 24, 0.5),
+    transparent: Color.fromRGBO(0, 0, 0, 0.0),
   );
 
   /// Colours of the dark theme.
@@ -94,6 +95,7 @@ abstract final class BCTokens {
     oledBg3: Color(0xFF0F0F0F),
     oledBg4: Color(0xFF141414),
     scrim: Color.fromRGBO(0, 0, 0, 0.66),
+    transparent: Color.fromRGBO(0, 0, 0, 0.0),
   );
 
   static const String fontText = 'Inter';
@@ -163,6 +165,7 @@ class BCPalette extends ThemeExtension<BCPalette> {
     required this.oledBg3,
     required this.oledBg4,
     required this.scrim,
+    required this.transparent,
   });
 
   /// app background
@@ -282,6 +285,9 @@ class BCPalette extends ThemeExtension<BCPalette> {
   /// dimming behind dialogs
   final Color scrim;
 
+  /// fully transparent, for hit targets and invisible fills
+  final Color transparent;
+
   /// The palette of the nearest [Theme]; the light tokens when it has none.
   static BCPalette of(BuildContext context) =>
       Theme.of(context).extension<BCPalette>() ?? BCTokens.light;
@@ -327,6 +333,7 @@ class BCPalette extends ThemeExtension<BCPalette> {
     Color? oledBg3,
     Color? oledBg4,
     Color? scrim,
+    Color? transparent,
   }) => BCPalette(
     bg: bg ?? this.bg,
     bg1: bg1 ?? this.bg1,
@@ -367,6 +374,7 @@ class BCPalette extends ThemeExtension<BCPalette> {
     oledBg3: oledBg3 ?? this.oledBg3,
     oledBg4: oledBg4 ?? this.oledBg4,
     scrim: scrim ?? this.scrim,
+    transparent: transparent ?? this.transparent,
   );
 
   @override
@@ -411,7 +419,8 @@ class BCPalette extends ThemeExtension<BCPalette> {
           other.oledBg2 == oledBg2 &&
           other.oledBg3 == oledBg3 &&
           other.oledBg4 == oledBg4 &&
-          other.scrim == scrim);
+          other.scrim == scrim &&
+          other.transparent == transparent);
 
   @override
   int get hashCode => Object.hashAll([
@@ -454,6 +463,7 @@ class BCPalette extends ThemeExtension<BCPalette> {
     oledBg3,
     oledBg4,
     scrim,
+    transparent,
   ]);
 
   @override
@@ -499,6 +509,7 @@ class BCPalette extends ThemeExtension<BCPalette> {
       oledBg3: Color.lerp(oledBg3, other.oledBg3, t)!,
       oledBg4: Color.lerp(oledBg4, other.oledBg4, t)!,
       scrim: Color.lerp(scrim, other.scrim, t)!,
+      transparent: Color.lerp(transparent, other.transparent, t)!,
     );
   }
 }

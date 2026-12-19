@@ -13,6 +13,7 @@
 ///   accent color) instead of looking like a bespoke, unstyled screen
 ///   (REQ-THEME-008 / REQ-THEME-009).
 /// END_PIN_PAD
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -43,6 +44,7 @@ class PinPad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = BCPalette.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -58,7 +60,7 @@ class PinPad extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: i < length
                       ? theme.colorScheme.primary
-                      : Colors.transparent,
+                      : p.transparent,
                   border: Border.all(
                     color: theme.colorScheme.outline,
                     width: 1.5,

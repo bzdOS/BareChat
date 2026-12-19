@@ -40,6 +40,7 @@
 /// has no horizontal slide component to mirror in the first place) — not
 /// part of this fix's scope.
 /// END_RTL_PAGE_TRANSITIONS
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'package:flutter/material.dart';
 
 /// A [PageTransitionsBuilder] for [TargetPlatform.android] that mirrors
@@ -247,7 +248,7 @@ Widget _secondaryRouteTransition(
   return ColoredBox(
     color: secondaryAnimation.isAnimating
         ? backgroundColor ?? Theme.of(context).colorScheme.surface
-        : Colors.transparent,
+        : BCPalette.of(context).transparent,
     child: builder,
   );
 }

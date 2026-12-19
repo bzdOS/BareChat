@@ -6,6 +6,7 @@
 /// purpose: The user settings screen: profile, account, security, privacy
 ///   and story visibility entries for the signed-in account.
 // END_USER_SETTINGS
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
 import 'dart:io';
 
@@ -1317,7 +1318,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           message: l10n.changeYourAvatar,
                           child: Material(
                             type: MaterialType.circle,
-                            color: Colors.transparent,
+                            color: BCPalette.of(context).transparent,
                             child: InkWell(
                               customBorder: const CircleBorder(),
                               onTap: _pickAvatar,
@@ -1441,7 +1442,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         child: Tooltip(
                           message: l10n.memberListCopyUserId,
                           child: Material(
-                            color: Colors.transparent,
+                            color: BCPalette.of(context).transparent,
                             child: InkWell(
                               onTap: () async {
                                 final messenger = ScaffoldMessenger.of(context);

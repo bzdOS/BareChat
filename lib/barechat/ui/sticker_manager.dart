@@ -243,7 +243,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
       button: true,
       label: label,
       child: Material(
-        color: Colors.transparent,
+        color: BCPalette.of(context).transparent,
         child: InkWell(onTap: onTap, onLongPress: onLongPress, child: child),
       ),
     );
@@ -1025,7 +1025,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                 child: Tooltip(
                                   message: message,
                                   child: Material(
-                                    color: Colors.transparent,
+                                    color: BCPalette.of(context).transparent,
                                     child: InkWell(
                                       onTap: () {
                                         widget.onSend?.call(url);
@@ -1128,7 +1128,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                 child: Tooltip(
                                   message: l10n.sendSavedSticker,
                                   child: Material(
-                                    color: Colors.transparent,
+                                    color: BCPalette.of(context).transparent,
                                     child: InkWell(
                                       onTap: () {
                                         _addRecent(url);

@@ -320,7 +320,8 @@ class _MediaTile extends StatelessWidget {
                 bottom: 4,
                 child: Icon(
                   Icons.play_circle_fill,
-                  color: Colors.white,
+                  // Fixed on purpose: white glyph over a thumbnail in every theme.
+                  color: Color(0xFFFFFFFF),
                   size: 20,
                 ),
               ),
@@ -339,7 +340,7 @@ class _MediaTile extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     // Fixed on purpose: black scrim with white glyphs over a thumbnail in every theme.
-                    color: Colors.black54,
+                    color: Color(0x8A000000),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -347,7 +348,7 @@ class _MediaTile extends StatelessWidget {
                       event.originServerTs,
                       Localizations.maybeLocaleOf(context),
                     ),
-                    style: const TextStyle(color: Colors.white, fontSize: 10),
+                    style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 10),
                   ),
                 ),
               ),
