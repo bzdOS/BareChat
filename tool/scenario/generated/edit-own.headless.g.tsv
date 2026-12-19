@@ -34,3 +34,32 @@ expect-attach-live-location	expect-present	chat.attach-sheet-live-location	-	-	-
 expect-attach-gif	expect-present	chat.attach-sheet-gif	-	-	-	-	key	yes
 open-files-from-sheet	tap	chat.attach-sheet-files	-	-	-	-	key	yes
 expect-recent-files-browse	expect-present	chat.recent-files-browse	-	-	-	-	key	yes
+expect-recent-files-item	expect-present	chat.recent-files-item	-	-	-	-	-	yes
+close-recent-files	tap-text	-	-	-	-	Browse files…	-	yes
+open-attach-sheet-for-meta	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
+tap-files-tile-meta	tap-text	-	-	files	-	-	-	yes
+tap-browse-meta	tap-text	-	-	-	-	Browse files…	-	yes
+expect-remove-metadata-toggle	expect-present	chat.remove-metadata-toggle	-	-	-	-	key	yes
+send-pending-file	tap	chat.chat-send-button	-	-	-	-	-	yes
+wait-pending-file	wait-sync	-	-	-	-	-	-	yes
+open-emoji-menu	tap	chat.chat-composer-emoji-stickers	-	-	-	-	-	yes
+expect-emoji-entry	expect-present	chat.chat-composer-emoji-entry	-	-	-	-	key	yes
+close-emoji-menu	tap	chat.chat-composer-emoji-entry	-	-	-	-	key	yes
+open-edit-history	tap	chat.x-edit-history-open	-	-	-	-	key	yes
+expect-edit-history-dialog	expect-present	chat.x-edit-history-dialog	-	-	-	-	key	yes
+expect-edit-version	expect-present	chat.x-edit-version	-	-	-	-	-	yes
+close-edit-history	tap-text	-	-	-	-	Close	-	yes
+expect-timestamp-text	expect-present	chat.bc-timestamp-text	-	-	-	-	key	yes
+backend-marks-delivered	backend-emit	-	-	-	-	peer delivered ping	-	yes
+refresh-delivered	wait-sync	-	-	-	-	-	-	yes
+expect-tick-delivered	expect-present	chat.x-tick-delivered	-	-	-	-	key	yes
+backend-emits-video-note	backend-emit	-	-	-	-	m.video|note.mp4|video/mp4|2072|w=64|h=64|duration=2000|videoNote=1	-	yes
+expect-video-note-bubble	expect-present	chat.video-note-bubble	-	-	-	-	key	yes
+backend-emits-url	backend-emit	-	-	-	-	see https://example.org/page	-	yes
+wait-url	wait-sync	-	-	-	-	-	-	yes
+expect-url-preview-stack	expect-absent	chat.url-preview-stack	-	-	-	-	-	yes
+arm-fail-send	backend-emit	-	-	-	-	control:fail-next-send	-	yes
+enter-fail-message	enter-text	chat.chat-composer-field	-	-	-	will fail	-	yes
+tap-send-fail	tap	chat.chat-send-button	-	-	-	-	-	yes
+wait-fail	wait-sync	-	-	-	-	-	-	yes
+expect-message-retry	expect-present	chat.message-retry	-	-	-	-	-	yes

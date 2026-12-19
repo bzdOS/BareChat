@@ -30,6 +30,7 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
+import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -57,6 +58,7 @@ import 'agent_fake_core.dart';
 import 'support/finders.g.dart';
 import 'support/media_scenario_fixtures.dart';
 import 'support/sticker_scenario_fixtures.dart';
+import 'package:barechat/barechat/features/sent_file_history.dart';
 
 const _stepsDir = 'tool/scenario/generated';
 const _enArb = 'lib/l10n/intl_en.arb';
@@ -154,8 +156,45 @@ class _ChatBackend implements MatrixBackend {
   /// the next [syncPoll] hands them over once.
   final List<String> _incoming = [];
   int _incomingSeq = 0;
+  String? _readUpToEventId;
+  bool _forceFailSend = false;
+  bool _hangUpload = false;
+  int _syncBump = 0;
 
-  void emit(String body) => _incoming.add(body);
+  void emit(String body) {
+    if (body.startsWith('control:')) {
+      final cmd = body.substring('control:'.length);
+      if (cmd.startsWith('read:')) {
+        _readUpToEventId = cmd.substring('read:'.length);
+      } else if (cmd == 'read-last-sent') {
+        _readUpToEventId = sent.isEmpty ? null : '\$sent${sent.length}';
+        _incoming.add('__sync__');
+      } else if (cmd == 'fail-next-send') {
+        _forceFailSend = true;
+      } else if (cmd == 'hang-upload') {
+        _hangUpload = true;
+      } else if (cmd == 'unhang-upload') {
+        _hangUpload = false;
+      } else if (cmd.startsWith('delete-remote:')) {
+        final id = cmd.substring('delete-remote:'.length);
+        remoteDeleted.add(id);
+        final idx = sent.indexWhere((_) => '\$sent${sent.indexOf(_)+1}' == id);
+        if (idx >= 0) _reflected.add(_ownEvent(idx));
+        _incoming.add('__sync__');
+      } else if (cmd == 'delete-remote-last-sent') {
+        if (sent.isNotEmpty) {
+          final idx = sent.length - 1;
+          remoteDeleted.add('\$sent${sent.length}');
+          _reflected.add(_ownEvent(idx));
+        }
+        _incoming.add('__sync__');
+      } else {
+        throw StateError('unknown control: $cmd');
+      }
+      return;
+    }
+    _incoming.add(body);
+  }
 
   static final _mediaSpec = RegExp(r'^m\.(image|file|video|audio|sticker)\|');
 
@@ -169,10 +208,10 @@ class _ChatBackend implements MatrixBackend {
   }
 
   /// The event of a media spec `<msgtype>|<body>|<mimetype>|<size>` plus
-  /// optional `w=`, `h=`, `duration=` (ms), `voice=1` and `poster=1` (a video
-  /// thumbnail) pairs. The attachment is an encrypted one (`content.file`), as
-  /// in the encrypted room of this fixture; its url names the kind, which is
-  /// how [decryptMedia] picks the file it hands back.
+  /// optional `w=`, `h=`, `duration=` (ms), `voice=1`, `poster=1` (a video
+  /// thumbnail) and `videoNote=1` pairs. The attachment is an encrypted one
+  /// (`content.file`), as in the encrypted room of this fixture; its url names
+  /// the kind, which is how [decryptMedia] picks the file it hands back.
   BCEvent _mediaEvent(String spec, int seq) {
     final f = spec.split('|');
     if (f.length < 4) throw StateError('media spec needs 4 fields: $spec');
@@ -203,6 +242,8 @@ class _ChatBackend implements MatrixBackend {
         case 'poster':
           info['thumbnail_file'] = encrypted('poster');
           info['thumbnail_info'] = {'mimetype': 'image/jpeg', 'w': 16, 'h': 12};
+        case 'videoNote':
+          content['org.barechat.video_note'] = true;
         default:
           throw StateError('unknown media spec key $k in $spec');
       }
@@ -237,6 +278,8 @@ class _ChatBackend implements MatrixBackend {
 
   /// Event ids the app redacted; [getMessages] serves them as removed.
   final Set<String> redacted = {};
+  /// Event ids reported as deleted by the other side (shows x-tick-deleted).
+  final Set<String> remoteDeleted = {};
 
   /// Own sent events the next sync answer confirms (the echo of the send).
   final List<BCEvent> _confirmations = [];
@@ -353,6 +396,9 @@ class _ChatBackend implements MatrixBackend {
     calls.add('sendMedia:$filename|${data.length}|${sha256Hex(data)}');
     calls.add('sendMedia-mime:$filename|$mimeType');
     calls.add('sendMedia-flags:$filename|voice=$isVoice|videoNote=$videoNote');
+    while (_hangUpload) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
     final n = ++_mediaSent;
     return {
       'event_id': '\$media$n',
@@ -394,6 +440,11 @@ class _ChatBackend implements MatrixBackend {
   Future<String?> sendMessage(String roomId, String contentJson, {String? sendToken}) async {
     final content = jsonDecode(contentJson) as Map<String, dynamic>;
     final body = content['body'] as String;
+    if (_forceFailSend) {
+      _forceFailSend = false;
+      calls.add('send:$body');
+      throw Exception('simulated send failure');
+    }
     sent.add(body);
     calls.add('send:$body');
     _confirmations.add(_ownEvent(sent.length - 1));
@@ -426,12 +477,13 @@ class _ChatBackend implements MatrixBackend {
   Future<void> setTyping(String roomId, bool typing) async {}
   @override
   Future<BCSyncResult?> syncPoll() async {
-    final bodies = List<String>.of(_incoming);
+    final bodies = List<String>.of(_incoming.where((b) => b != '__sync__'));
+    final hadSync = _incoming.contains('__sync__');
     _incoming.clear();
     final reflected = [..._confirmations, ..._reflected];
     _confirmations.clear();
     _reflected.clear();
-    if (!signedIn && bodies.isEmpty && reflected.isEmpty) return BCSyncResult('b', rooms: const []);
+    if (!signedIn && bodies.isEmpty && reflected.isEmpty && !hadSync) return BCSyncResult('b', rooms: const []);
     return BCSyncResult(
       'b${++_incomingSeq}',
       rooms: [
@@ -474,6 +526,7 @@ class _ChatBackend implements MatrixBackend {
       originServerTs: _t0 + 100000 + i * 1000,
       redacted: redacted.contains(id),
       status: BCEventStatus.sent,
+      content: remoteDeleted.contains(id) ? {'x_remote_deleted': true} : null,
     );
   }
 
@@ -516,6 +569,18 @@ class _ChatBackend implements MatrixBackend {
   Future<List<BCUser>> getMembers(String roomId) async => const [];
   @override
   String? getAccessTokenSync() => null;
+
+  @override
+  Future<Map<String, dynamic>> getReadUpTo(String roomId) async =>
+      {'read_up_to_event_id': _readUpToEventId};
+
+  /// Pre-computed preview so headless tests do not hit the network.
+  @override
+  Future<Map<String, dynamic>?> fetchUrlPreview(String url) async => {
+        'url': url,
+        'title': 'Example page',
+        'description': 'A preview',
+      };
   /// A file with known bytes for the attachment the url names: a picture for
   /// an image and a video poster, the sticker picture, a plain blob else.
   @override
@@ -640,7 +705,7 @@ Fixture _memberListFixture() {
   }, _settle, calls: () => backend.calls);
 }
 
-Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false}) {
+Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false}) {
   final backend = _ChatBackend();
   final armed = PickerArm();
   FilePicker? savedPicker;
@@ -660,6 +725,12 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
       LinuxFilePickerWithParent.debugPickerOverride = fake;
       savedImagePicker = ImagePickerPlatform.instance;
       ImagePickerPlatform.instance = ArmedImagePicker(armed);
+    }
+    if (seedRecent) {
+      final dir = Directory.systemTemp.createTempSync('bc_recent');
+      final f = File('${dir.path}/recent.txt')..writeAsStringSync('hello');
+      addTearDown(() { if (dir.existsSync()) dir.deleteSync(recursive: true); });
+      await SentFileHistory.record(f.path, 'recent.txt', 'text/plain');
     }
     _bigView(tester, const Size(800, 1600));
     BareChatBackend.injectTestBackend(backend);
@@ -945,7 +1016,7 @@ final Map<String, Fixture> fixtures = {
   // a saved session: the real route table opens the chat list, not the login
   'restart': _restartFixture(),
   // a sent message is edited through its menu; the backend records the edit and reflects it
-  'edit-own': _chatListToRoomFixture(),
+  'edit-own': _chatListToRoomFixture(pickers: true, seedRecent: true),
   // a sent message is reported through its menu + reason dialog; the backend records the reason
   'report-message': _chatListToRoomFixture(),
   // a member's long-press menu records the ignore/unignore backend calls
@@ -1122,6 +1193,10 @@ Future<void> runStep(
         }
         final body = _text(s, english);
         send(body);
+        if (body.startsWith('control:')) {
+          await afterTap(tester);
+          return;
+        }
         if (RegExp(r'^m\.(image|file|video|audio|sticker)\|').hasMatch(body)) {
           // a media event shows no text of its own to wait for: let the sync answer arrive
           final drive = sync;

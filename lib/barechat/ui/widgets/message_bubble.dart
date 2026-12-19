@@ -2582,11 +2582,11 @@ class BCMessageBubble extends StatelessWidget {
                                                     'This message was edited at $editTimeTooltip')
                                               : (l10n?.chatViewEditedTooltip ??
                                                     'This message was edited'),
-                                          child: Semantics(identifier: ChatIds.xEditHistoryOpen, child: InkWell(
+                                          child: Semantics(
+                                            identifier: ChatIds.xEditHistoryOpen,
+                                            child: InkWell(
                                             key: ChatKeys.xEditHistoryOpen,
-                                            onTap: event.editHistory.isEmpty
-                                                ? null
-                                                : () => showEditHistoryDialog(context, event),
+                                            onTap: () => showEditHistoryDialog(context, event),
                                             child: Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 6,
@@ -10008,12 +10008,15 @@ Future<void> showEditHistoryDialog(BuildContext context, BCEvent event) {
           shrinkWrap: true,
           children: [
             for (var i = 0; i < versions.length; i++)
-              ListTile(
-                key: ChatKeys.xEditVersion(i),
-                title: Text('${versions[i]['body']}'),
-                subtitle: i == 0
-                    ? Text(l10n?.chatViewEditHistoryOriginal ?? 'Original')
-                    : null,
+              Semantics(
+                identifier: ChatIds.xEditVersion,
+                child: ListTile(
+                  key: ChatKeys.xEditVersion(i),
+                  title: Text('${versions[i]['body']}'),
+                  subtitle: i == 0
+                      ? Text(l10n?.chatViewEditHistoryOriginal ?? 'Original')
+                      : null,
+                ),
               ),
           ],
         ),

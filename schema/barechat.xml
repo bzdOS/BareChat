@@ -447,6 +447,35 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-attach-gif" action="expect-present" semantics-id="chat.attach-sheet-gif" by="key" platforms="headless"/>
     <step id="open-files-from-sheet" action="tap" semantics-id="chat.attach-sheet-files" by="key" platforms="headless"/>
     <step id="expect-recent-files-browse" action="expect-present" semantics-id="chat.recent-files-browse" by="key" platforms="headless"/>
+    <step id="expect-recent-files-item" action="expect-present" semantics-id="chat.recent-files-item" platforms="headless"/>
+    <step id="close-recent-files" action="tap-text" value="Browse files…" platforms="headless"/>
+    <step id="open-attach-sheet-for-meta" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
+    <step id="tap-files-tile-meta" action="tap-text" l10n-key="files" platforms="headless"/>
+    <step id="tap-browse-meta" action="tap-text" value="Browse files…" platforms="headless"/>
+    <step id="expect-remove-metadata-toggle" action="expect-present" semantics-id="chat.remove-metadata-toggle" by="key" platforms="headless"/>
+    <step id="send-pending-file" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="wait-pending-file" action="wait-sync" platforms="headless"/>
+    <step id="open-emoji-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless"/>
+    <step id="expect-emoji-entry" action="expect-present" semantics-id="chat.chat-composer-emoji-entry" by="key" platforms="headless"/>
+    <step id="close-emoji-menu" action="tap" semantics-id="chat.chat-composer-emoji-entry" by="key" platforms="headless"/>
+    <step id="open-edit-history" action="tap" semantics-id="chat.x-edit-history-open" by="key" platforms="headless"/>
+    <step id="expect-edit-history-dialog" action="expect-present" semantics-id="chat.x-edit-history-dialog" by="key" platforms="headless"/>
+    <step id="expect-edit-version" action="expect-present" semantics-id="chat.x-edit-version" platforms="headless"/>
+    <step id="close-edit-history" action="tap-text" value="Close" platforms="headless"/>
+    <step id="expect-timestamp-text" action="expect-present" semantics-id="chat.bc-timestamp-text" by="key" platforms="headless"/>
+    <step id="backend-marks-delivered" action="backend-emit" value="peer delivered ping" platforms="headless"/>
+    <step id="refresh-delivered" action="wait-sync" platforms="headless"/>
+    <step id="expect-tick-delivered" action="expect-present" semantics-id="chat.x-tick-delivered" by="key" platforms="headless"/>
+    <step id="backend-emits-video-note" action="backend-emit" value="m.video|note.mp4|video/mp4|2072|w=64|h=64|duration=2000|videoNote=1" platforms="headless"/>
+    <step id="expect-video-note-bubble" action="expect-present" semantics-id="chat.video-note-bubble" by="key" platforms="headless"/>
+    <step id="backend-emits-url" action="backend-emit" value="see https://example.org/page" platforms="headless"/>
+    <step id="wait-url" action="wait-sync" platforms="headless"/>
+    <step id="expect-url-preview-stack" action="expect-absent" semantics-id="chat.url-preview-stack" platforms="headless"/>
+    <step id="arm-fail-send" action="backend-emit" value="control:fail-next-send" platforms="headless"/>
+    <step id="enter-fail-message" action="enter-text" semantics-id="chat.chat-composer-field" value="will fail" platforms="headless"/>
+    <step id="tap-send-fail" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="wait-fail" action="wait-sync" platforms="headless"/>
+    <step id="expect-message-retry" action="expect-present" semantics-id="chat.message-retry" platforms="headless"/>
   </scenario>
 
   <!-- Headless agent scenarios. The chat list's agent row (with an API key saved) opens the agent
