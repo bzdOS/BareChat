@@ -582,3 +582,47 @@ def test_invite_join_membership_fails_when_the_server_never_joins(stand, monkeyp
     d, tmp = _join_twin_driver(stand, monkeypatch, {})
     assert d.do("invite-join-membership", "", {}) is False
     assert "joined members" in d.why
+
+
+def test_token_login_call_adapter_takes_a_login_without_a_token(stand, monkeypatch):
+    # mx_login calls the adapter with no token; a required token parameter was the
+    # console join-state crash the gate saw (TypeError: missing 't').
+    env, _ = stand
+    seen = {}
+
+    def fake_http(base, method, path, token=None, body=None, timeout=20):
+        seen.update(base=base, method=method, path=path, token=token, body=body)
+        return 200, {"access_token": "tok-1", "user_id": "@bc_lin_fixa:x"}
+
+    monkeypatch.setattr(hr._pc, "http_call", fake_http)
+    d = hr.ConsoleDriver(env=env)
+    assert d._token() == "tok-1"
+    assert seen["base"] == "http://stand.invalid"
+    assert seen["method"] == "POST" and seen["path"] == hr._pc.API + hr._pc.path("login")
+    assert seen["token"] is None
+    assert seen["body"]["password"] == PW
+
+
+def test_join_encryption_state_fails_when_room_info_says_plain(stand, monkeypatch):
+    # rooms lists the room without a flag and room-info says encrypted:false: the flag
+    # must reach the check on that same row, or a server-encrypted room looks unchecked.
+    env, _ = stand
+    d = hr.ConsoleDriver(env=env)
+    d.room_id = "!r1:x"
+
+    def fake_call(verb, *a, **k):
+        if verb == "rooms":
+            return {"rooms": [{"room_id": "!r1:x"}]}
+        if verb == "room-info":
+            return {"room_id": "!r1:x", "encrypted": False}
+        raise AssertionError("unexpected verb %r" % verb)
+
+    monkeypatch.setattr(d, "_call", fake_call)
+    monkeypatch.setattr(d, "_token", lambda suffix=None: "tok")
+    monkeypatch.setattr(hr._pc, "http_call", lambda *a, **k: (200, [{"type": "m.room.encryption"}]))
+    assert d.do("join-encryption-state", "", {}) is False
+    assert "is_encrypted:false" in d.why
+    # and the same row with the server's true flag passes
+    monkeypatch.setattr(d, "_call", lambda verb, *a, **k: (
+        {"rooms": [{"room_id": "!r1:x"}]} if verb == "rooms" else {"room_id": "!r1:x", "encrypted": True}))
+    assert d.do("join-encryption-state", "", {}) is True, d.why

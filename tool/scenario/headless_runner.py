@@ -400,7 +400,9 @@ class ConsoleDriver(Driver):
         if not self.hs:
             raise RuntimeError("no BARECHAT_HS: server check not possible")
         user, pw = self._account(suffix)
-        tok = _pc.mx_login(lambda m, p, t, body=None, timeout=30: _pc.http_call(self.hs, m, p, t, body, timeout), user, pw)
+        status, answer = _pc.mx_login(
+            lambda m, p, t=None, body=None, timeout=30: _pc.http_call(self.hs, m, _pc.API + p, t, body, timeout), user, pw)
+        tok = answer.get("access_token") if status == 200 and isinstance(answer, dict) else None
         if not tok:
             raise RuntimeError("login for server check failed")
         return tok
@@ -469,15 +471,17 @@ class ConsoleDriver(Driver):
             raise RuntimeError("%s: %s" % (verb, reason))
         return v
 
-    def seed(self, label):
-        """Seed one scene before a tsv runs: A creates a plain room, invites B,
-        B joins and sends the stub message. A plain (not encrypted) room on
-        purpose: every verb is a fresh process with no shared store, so the
-        E2EE key exchange of run_scenarios.sh S9 is not reproducible here.
-        The room is remembered, so the scenario's room-row tap opens it."""
+    def seed(self, label, encrypt=False):
+        """Seed one scene before a tsv runs: A creates a room, invites B, B joins
+        and (in a plain room) sends the stub message. A scenario that checks
+        encryption gets an encrypted room and no stub send: a plain room is the
+        default on purpose, because every verb is a fresh process with no shared
+        store, so the E2EE key exchange of run_scenarios.sh S9 is not
+        reproducible here. The room is remembered, so the scenario's room-row
+        tap opens it."""
         self._account()
         _, bpw = self._account(self.b_suffix)
-        v = self._call("create-room", "scenario " + label)
+        v = self._call("create-room", "scenario " + label, *(["--encrypt"] if encrypt else []))
         room = v.get("room_id")
         if not room:
             raise RuntimeError("create-room: no room_id in the answer")
@@ -487,7 +491,8 @@ class ConsoleDriver(Driver):
             raise RuntimeError("login B: no user_id in the session")
         self._call("invite", room, b_id)
         self._call("join", room, user=self.b_suffix)
-        self._call("send", room, SEED_BODY, user=self.b_suffix)
+        if not encrypt:
+            self._call("send", room, SEED_BODY, user=self.b_suffix)
         self.b_user_id = b_id
         self.room_id = room
         return room
@@ -777,19 +782,26 @@ class ConsoleDriver(Driver):
                     if "is_encrypted" in r:
                         row["is_encrypted"] = r["is_encrypted"]
                     out.append(row)
-                # room-info gives the authoritative per-room flag when rooms lacks it
+                # room-info gives the authoritative per-room flag when rooms lacks it;
+                # set it on that room's row (a second row for the same id would be
+                # shadowed: join_state_core reads the first row of the room)
                 info = self._call("room-info", self.room_id)
                 if isinstance(info, dict):
-                    row = {"id": info.get("room_id") or self.room_id}
-                    if "encrypted" in info and info["encrypted"] is not None:
-                        row["is_encrypted"] = info["encrypted"]
-                    out.append(row)
+                    rid = info.get("room_id") or self.room_id
+                    flag = info.get("encrypted")
+                    if flag is not None:
+                        for row in out:
+                            if row.get("id") == rid:
+                                row["is_encrypted"] = flag
+                                break
+                        else:
+                            out.append({"id": rid, "is_encrypted": flag})
                 return out
             def _read_server_state():
                 tok = self._token()
                 if not tok:
                     return []
-                st, js = _pc.mx_room_state(lambda m, p, t, body=None, timeout=30: _pc.http_call(self.hs, m, p, t, body, timeout), tok, self.room_id)
+                st, js = _pc.mx_room_state(lambda m, p, t=None, body=None, timeout=30: _pc.http_call(self.hs, m, _pc.API + p, t, body, timeout), tok, self.room_id)
                 return js if st == 200 and isinstance(js, list) else []
             J.check_join_encryption(_read_rows, _read_server_state, self.room_id)
             return True
@@ -1291,9 +1303,10 @@ def main(argv):
         drv = make_driver(name, rows)
         if name == "console" and any(r["action"] == "tap" and r["semantics-id"] == _IDS["chatlist"]["room-row"]
                                      for r in rows):
-            # the scenario opens a room row: seed a scene for it first
+            # the scenario opens a room row: seed a scene for it first, encrypted
+            # when the scenario checks the room's encryption state
             try:
-                drv.seed(os.path.basename(f))
+                drv.seed(os.path.basename(f), encrypt=any(r["action"] == "join-encryption-state" for r in rows))
             except (RuntimeError, OSError, subprocess.SubprocessError) as ex:
                 print("%s\tseed\tfail\t%s" % (os.path.basename(f), drv._scrub(str(ex), (getattr(drv, "_pw", None),))))
                 bad += 1

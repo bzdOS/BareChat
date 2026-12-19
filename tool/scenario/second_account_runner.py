@@ -181,8 +181,9 @@ class HttpDriver(Driver):
     def _token(self, side):
         if side not in self.tokens:
             user, pw = self._account(side)
-            tok = self.PC.mx_login(lambda m, p, t, body=None, timeout=30:
-                                   self._call(self.urls[side], m, p, t, body), user, pw)
+            status, answer = self.PC.mx_login(lambda m, p, t=None, body=None, timeout=30:
+                                              self._call(self.urls[side], m, self.PC.API + p, t, body), user, pw)
+            tok = answer.get("access_token") if status == 200 and isinstance(answer, dict) else None
             if not tok:
                 raise RuntimeError("login failed for side %s" % side)
             self.tokens[side] = tok
