@@ -77,6 +77,7 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="restart-app"/>
       <xs:enumeration value="connect"/>
       <xs:enumeration value="join-encryption-state"/>
+      <xs:enumeration value="invite-join-membership"/>
     </xs:restriction>
   </xs:simpleType>
 

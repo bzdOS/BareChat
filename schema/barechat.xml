@@ -374,6 +374,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="join-state" action="join-encryption-state" platforms="console"/>
   </scenario>
 
+  <!-- Console invite/accept/join scenario: the console twin of the screen harnesses' invite
+       leg (the sender invites, the other side accepts, the room opens): B creates a room and
+       invites A, A joins it through the client core, then the server's joined members and A's
+       own room rows are compared (tool/scenario/invite_join_core.py). No frame and no OCR: a
+       GUI-only failure cannot hide here, and a membership the rows do not show fails the step.
+       Run by the console core gate (scripts/headless_gate.sh). -->
+  <scenario id="invite-join">
+    <step id="invite-join" action="invite-join-membership" platforms="console"/>
+  </scenario>
+
   <scenario id="edit-own">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless" />
