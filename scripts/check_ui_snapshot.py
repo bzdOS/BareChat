@@ -76,7 +76,9 @@ Usage: python3 scripts/check_ui_snapshot.py [--snap-dir DIR]
 Exit 0 = every snapshot passes, or none exists yet (soft pass, stated as such).
 Exit 1 = at least one unexplained finding, a PARTIAL capture, or a feed/list
          snapshot with no content and no empty state (EMPTY_CONTENT).
-Exit 2 = snapshots exist but cannot be parsed or are stale — loud, never vacuous.
+Exit 2 = snapshots exist but cannot be parsed, are stale, or were captured from
+         a build that is not the base they stand on (buildId) — loud, never
+         vacuous.
 """
 import argparse
 import datetime
@@ -108,6 +110,44 @@ HINT_RUN = 4
 # screen, so content below that line is uncaptured and its absence proves
 # nothing. Scroll-offer (scrollUp/scrollDown) alone is NOT the criterion.
 PARTIAL_DEPTH = 0.9
+
+# --- build provenance: buildId names the base -------------------------------
+#
+# START_BUILD_PROVENANCE
+# purpose: Refuse a snapshot set captured from a build that is not the base
+#   its branch stands on.
+# intent: capturedAt is the CAPTURE time, not the build's, so the staleness
+#   rule cannot see an old build behind a fresh capture; buildId is the one
+#   field that names the code.
+# context: The base is HEAD's merge-base with integration/trunk or master;
+#   android snapshots are checked; a refusal names file, expected sha and
+#   buildId and exits 2.
+# END_BUILD_PROVENANCE
+#
+# A snapshot describes ONE build, and capturedAt is the CAPTURE time, not the
+# build's. A set captured from an older commit therefore looks fresh: on
+# 2026-12-19 five android snapshots carried buildId 20d31687 (a commit behind
+# the branch's base 791edb98) with capturedAt of the capture itself, passed the
+# staleness rule and were rejected by hand three times. The buildId is the one
+# field that names the code, so it is checked against the base the branch
+# stands on.
+#
+# The base is the merge-base of HEAD with a base line of this repository:
+# integration/trunk (0.7.0) or master (0.6.x). Both are bases here, so both are
+# candidates; when one fork point is a descendant of the other, the descendant
+# is the nearest base and wins. BASE.txt is not used: it is a build-bundle
+# artifact outside the repository and a snapshot set has none.
+BASE_REFS = ('origin/integration/trunk', 'origin/master')
+# The android captures are the set a stamped APK produces, and the set this
+# rule was asked for. The desktop writer appends "@<build time>" to its sha;
+# that suffix is stripped before the comparison either way.
+BUILD_ID_SUFFIX = '-android.xml'
+UNKNOWN_BUILD_ID = 'unknown'
+# git's own limits for an abbreviated object name (core.abbrev decides the
+# actual length, so the sha is compared as a PREFIX, never as an equal short
+# string).
+MIN_ABBREV = 4
+SHA_LEN = 40
 
 # Screens whose full content legitimately fits above PARTIAL_DEPTH: a short,
 # non-scrollable screen (e.g. the login form) reports a deepest bottom below
@@ -523,6 +563,127 @@ def snapshot_capture_time(path: str) -> tuple:
     return when.timestamp(), screen, f'capturedAt {stamp.group(1)}'
 
 
+# START_GIT
+# purpose: One git query, never raising on a git-level failure.
+# input: repo: str — directory inside a work tree; args: git arguments.
+# output: subprocess.CompletedProcess with captured text stdout/stderr.
+# END_GIT
+def _git(repo: str, *args: str) -> 'subprocess.CompletedProcess':
+    return subprocess.run(['git', '-C', repo, *args],
+                          capture_output=True, text=True, timeout=20)
+
+
+# START_SNAPSHOT_REPO
+# purpose: Find the repository a snapshot set belongs to.
+# input: snap_dir: str — directory of *.xml snapshots.
+# output: str — the work tree's top level, ROOT when snap_dir is in none.
+# sideEffects: runs git rev-parse.
+# END_SNAPSHOT_REPO
+def snapshot_repo(snap_dir: str) -> str:
+    """The git work tree the snapshot directory lives in (ROOT when none).
+
+    The base a snapshot stands on is a fact of the repository it is committed
+    to, so a fixture repository answers for its own snapshots instead of this
+    checkout answering for them.
+    """
+    try:
+        out = _git(snap_dir, 'rev-parse', '--show-toplevel')
+    except (OSError, subprocess.SubprocessError):
+        return ROOT
+    top = out.stdout.strip()
+    return top if out.returncode == 0 and top else ROOT
+
+
+# START_IS_ANCESTOR
+# purpose: Whether commit a is reachable from b.
+# input: repo: str; a, b: full commit shas.
+# output: bool.
+# END_IS_ANCESTOR
+def _is_ancestor(repo: str, a: str, b: str) -> bool:
+    return _git(repo, 'merge-base', '--is-ancestor', a, b).returncode == 0
+
+
+# START_SNAPSHOT_BASE
+# purpose: Resolve the commit a snapshot set must describe.
+# input: repo: str — work tree.
+# output: tuple[str, str] | tuple[None, str] — (full sha, ref) or (None, why).
+# sideEffects: runs git merge-base / rev-parse.
+# END_SNAPSHOT_BASE
+def snapshot_base(repo: str) -> tuple:
+    """(full sha, ref) of the commit the snapshots must describe, or (None, why).
+
+    The base is HEAD's merge-base with a base line (BASE_REFS). With two lines
+    the nearer fork point is the one that is a descendant of the other; truly
+    diverged lines keep the first ref's base, and the refusal names it, so the
+    reader can see which anchor was applied.
+    """
+    refs = [r for r in BASE_REFS
+            if _git(repo, 'rev-parse', '--verify', '--quiet', r).returncode == 0]
+    if not refs:
+        return None, 'neither ' + ' nor '.join(BASE_REFS) + ' resolves here'
+    bases = []
+    for ref in refs:
+        out = _git(repo, 'merge-base', 'HEAD', ref)
+        if out.returncode == 0 and out.stdout.strip():
+            bases.append((out.stdout.strip(), ref))
+    if not bases:
+        return None, 'merge-base with HEAD failed'
+    if len(bases) > 1:
+        (a, a_ref), (b, b_ref) = bases[0], bases[1]
+        if _is_ancestor(repo, a, b):
+            bases = [(b, b_ref)]
+        elif _is_ancestor(repo, b, a):
+            bases = [(a, a_ref)]
+    return bases[0]
+
+
+# START_SNAPSHOT_BUILD_ID
+# purpose: Read the buildId a snapshot was stamped with.
+# input: path: str — one snapshot file.
+# output: tuple[str, str | None] — (screen name, buildId).
+# sideEffects: reads at most 8 KiB of the file.
+# END_SNAPSHOT_BUILD_ID
+def snapshot_build_id(path: str) -> tuple:
+    """(screen, buildId or None) from the <screen> root of one snapshot."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            head = fh.read(8192)
+    except OSError:
+        return os.path.basename(path), None
+    root = re.search(r'<screen\b[^>]*>', head)
+    if not root:
+        return os.path.basename(path), None
+    name = re.search(r'\bname="([^"]*)"', root.group(0))
+    bid = re.search(r'\bbuildId="([^"]*)"', root.group(0))
+    screen = name.group(1) if name else os.path.basename(path)
+    return screen, (bid.group(1) if bid else None)
+
+
+# START_BUILD_ID_MISMATCH
+# purpose: Say why a buildId does not name the base commit, or that it does.
+# input: build_id: str | None; base_sha: str — full sha of the base.
+# output: str | None — the refusal's reason, None when the id is the base.
+# END_BUILD_ID_MISMATCH
+def build_id_mismatch(build_id, base_sha: str):
+    """Why buildId does not name the base commit, or None when it does.
+
+    buildId is "<short sha>" (the desktop writer appends "@<build time>"), and
+    the short sha's LENGTH is a git setting (core.abbrev): it is accepted as a
+    PREFIX of the base's full sha, never compared as an equal short string.
+    A missing or "unknown" buildId is a refusal, not a note: an unstamped
+    artifact is how a snapshot stops being tied to any code at all, and a
+    guard fails when its subject disappears.
+    """
+    if not build_id or build_id == UNKNOWN_BUILD_ID:
+        return 'no buildId (missing or unknown)'
+    sha = build_id.split('@', 1)[0]
+    if not re.fullmatch(r'[0-9a-f]{%d,%d}' % (MIN_ABBREV, SHA_LEN), sha):
+        return f'buildId {build_id!r} is not an abbreviated commit sha'
+    if not base_sha.startswith(sha):
+        return f'buildId {build_id} does not name the base'
+    return None
+
+
 def arb_strings() -> set:
     try:
         with open(ARB, encoding='utf-8') as fh:
@@ -914,6 +1075,40 @@ def main(argv=None) -> int:
             print(f'  {screen}  {os.path.relpath(p, ROOT)}  {clock}  '
                   f'< {src_label} ({_stamp(newest_src)})')
         print('\nRe-capture, then re-run.')
+        return 2
+
+    # Provenance of the BUILD, not of the capture: capturedAt above can be
+    # fresh while the build behind the snapshot is an old commit.
+    # START_BUILD_ID_CHECK
+    # purpose: Refuse the run when a snapshot's buildId is not the base commit.
+    # input: snaps: list[str]; the repository of snap_dir.
+    # output: int | None — 2 with the refusal printed, None to go on.
+    # END_BUILD_ID_CHECK
+    repo = snapshot_repo(snap_dir)
+    base_sha, base_ref = snapshot_base(repo)
+    if base_sha is None:
+        print(f'check_ui_snapshot: CANNOT VERIFY BUILD ID — {base_ref}. '
+              'The snapshots cannot be tied to the code they describe, so '
+              'nothing here is a measurement of this tree.')
+        return 2
+    wrong = []
+    for p in snaps:
+        if not os.path.basename(p).endswith(BUILD_ID_SUFFIX):
+            continue
+        screen, bid = snapshot_build_id(p)
+        why = build_id_mismatch(bid, base_sha)
+        if why:
+            wrong.append((screen, p, bid, why))
+    if wrong:
+        print('check_ui_snapshot: BUILD ID MISMATCH — these snapshots were '
+              'captured from a build that is not the base they stand on, so '
+              'they describe code that is not here (a fresh capturedAt cannot '
+              'show this):')
+        for screen, p, bid, why in wrong:
+            print(f'  {screen}  {os.path.relpath(p, ROOT)}  '
+                  f'buildId={bid or "(none)"}  {why}  '
+                  f'(base {base_ref} {base_sha})')
+        print('\nRe-capture on the base commit, then re-run.')
         return 2
 
     arb = arb_strings()

@@ -84,15 +84,35 @@ def gate_run(snap_dir: Path) -> tuple[int, str]:
 
 
 def restamped_copy(snap_dir: Path) -> str:
-    """The fixture files in a temp directory, capturedAt set to now."""
+    """The fixture files in a temp directory, capturedAt set to now, buildId to
+    the base this checkout stands on.
+
+    Restamped because both provenance rules are about real captures and would
+    otherwise judge these inputs to the check: staleness by the capture time,
+    and the buildId rule by the build the snapshot names. Each test below is
+    about one other rule, so the provenance has to be right for it to be seen.
+    """
     now = datetime.datetime.now().replace(microsecond=0).isoformat()
+    stamp = base_build_id()
     tmp = Path(tempfile.mkdtemp(prefix='ui-snap-fixture-'))
     for xml in sorted(snap_dir.glob('*.xml')):
         text = xml.read_text(encoding='utf-8')
         text = re.sub(r'capturedAt="[^"]*"',
                       f'capturedAt="{now}"', text, count=1)
+        text = re.sub(r'buildId="[^"]*"',
+                      f'buildId="{stamp}"', text, count=1)
         (tmp / xml.name).write_text(text, encoding='utf-8')
     return str(tmp)
+
+
+def base_build_id() -> str:
+    """The buildId a capture on this checkout's base would stamp (short sha)."""
+    base, ref = gate.snapshot_base(str(REPO))
+    if base is None:
+        raise unittest.SkipTest(f'no base to stamp fixtures with: {ref}')
+    out = subprocess.run(['git', '-C', str(REPO), 'rev-parse', '--short', base],
+                         capture_output=True, text=True, timeout=20)
+    return out.stdout.strip()
 
 
 def findings_in(output: str) -> list:
@@ -268,9 +288,98 @@ class DuplicateOfParentIsNotAFinding(unittest.TestCase):
                          f'the duplicate was counted as a finding:\n{out}')
 
 
+# START_BUILD_ID_MUST_NAME_THE_BASE
+# purpose: Tests of the buildId rule in check_ui_snapshot.py.
+# intent: A snapshot captured from another commit must be refused even when
+#   its capturedAt is fresh, because a fresh capture time is exactly what hid
+#   an old build on 2026-12-19.
+# context: Each case builds its own temporary git repository; run with
+#   python3 scripts/test_check_ui_snapshot.py.
+# END_BUILD_ID_MUST_NAME_THE_BASE
+class BuildIdMustNameTheBase(unittest.TestCase):
+    """A snapshot captured from another commit is not evidence about this one.
+
+    Each fixture is its own git repository and is freshly captured
+    (capturedAt now), so the staleness rule is silent and only the buildId can
+    make the gate fail. That is exactly how the 2026-12-19 set passed while
+    describing 20d31687 on a branch standing on 791edb98: capturedAt was the
+    capture time, so it looked fresh.
+    """
+
+    def _repo(self, build_id) -> tuple:
+        """(repo, base sha) with one fresh android snapshot committed above base.
+
+        build_id is a string, None for no attribute at all, or a callable that
+        gets the base's short sha and returns the id to stamp.
+        """
+        repo = Path(tempfile.mkdtemp(prefix='ui-snap-buildid-'))
+
+        def g(*args):
+            return subprocess.run(['git', '-C', str(repo), *args], check=True,
+                                  capture_output=True, text=True,
+                                  timeout=60).stdout.strip()
+
+        g('init', '-q')
+        g('config', 'user.name', 'fixture')
+        g('config', 'user.email', 'fixture@example.invalid')
+        (repo / 'base.txt').write_text('base\n', encoding='utf-8')
+        g('add', 'base.txt')
+        g('commit', '-qm', 'base')
+        base = g('rev-parse', 'HEAD')
+        g('update-ref', 'refs/remotes/origin/integration/trunk', base)
+        short = g('rev-parse', '--short', base)
+        if callable(build_id):
+            build_id = build_id(short)
+        snaps = repo / 'snapshots'
+        snaps.mkdir()
+        now = datetime.datetime.now().replace(microsecond=0).isoformat()
+        attr = '' if build_id is None else f' buildId="{build_id}"'
+        (snaps / 'login-android.xml').write_text(
+            "<?xml version='1.0' encoding='utf-8'?>\n"
+            f'<screen name="login-android"{attr} capturedAt="{now}" '
+            'nodeCount="1" windowW="400.0" windowH="400.0" '
+            'devicePixelRatio="1.0">\n'
+            '  <node id="1" depth="1" rect="0.0,0.0,400.0,400.0" w="400.0" '
+            'h="400.0" label="Hi" />\n'
+            '</screen>\n', encoding='utf-8')
+        g('add', 'snapshots')
+        g('commit', '-qm', 'snapshots')
+        return repo, base
+
+    def test_matching_build_id_passes(self):
+        repo, _ = self._repo(lambda short: short)
+        rc, out = gate_run(repo / 'snapshots')
+        # The run may still exit 1 for reasons unrelated to this rule (a
+        # one-screen fixture leaves baseline screens unmeasured); the buildId
+        # must not be one of them.
+        self.assertNotEqual(rc, 2, f'a snapshot of the base was refused:\n{out}')
+        self.assertNotIn('BUILD ID', out)
+
+    def test_a_build_from_another_commit_is_refused(self):
+        repo, base = self._repo(
+            lambda short: short[:-1] + ('0' if short[-1] != '0' else '1'))
+        rc, out = gate_run(repo / 'snapshots')
+        self.assertEqual(rc, 2, f'an old build passed:\n{out}')
+        self.assertIn('BUILD ID MISMATCH', out)
+        self.assertIn('login-android', out)
+        self.assertIn(base, out, 'the expected base is not named')
+        self.assertIn('buildId=', out)
+
+    def test_missing_or_unknown_build_id_is_refused(self):
+        for build_id in (None, 'unknown'):
+            with self.subTest(build_id=build_id):
+                repo, _ = self._repo(build_id)
+                rc, out = gate_run(repo / 'snapshots')
+                self.assertEqual(rc, 2, f'buildId={build_id} passed:\n{out}')
+                self.assertIn('no buildId', out)
+
+
 class CommittedSnapshotsGainNoFindings(unittest.TestCase):
     def test_new_rules_add_no_findings(self):
-        rc, out = gate_run(SNAPSHOTS)
+        # A re-stamped copy: the provenance rules judge the live set separately
+        # (it is STALE on this tip, which is a fact about the snapshots, not
+        # about the rules this test pins).
+        rc, out = gate_run(Path(restamped_copy(SNAPSHOTS)))
         self.assertIn(rc, (0, 1), f'gate crashed or went stale:\n{out}')
         self.assertNotIn('EMPTY_CONTENT', out,
                          'EMPTY_CONTENT fired on a committed snapshot')
