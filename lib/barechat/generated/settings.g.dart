@@ -418,17 +418,6 @@ const List<BcSettingRow> kSettings = [
     page: 'notifications',
   ),
   BcSettingRow(
-    key: 'pollIntervalSeconds',
-    type: 'double',
-    defaultValue: 1,
-    min: 1,
-    max: 10,
-    divisions: 9,
-    label: 'Sync check interval (seconds)',
-    icon: 'schedule',
-    page: 'notifications',
-  ),
-  BcSettingRow(
     key: 'showUnverifiedDevicesWarning',
     type: 'bool',
     defaultValue: 1,
@@ -567,7 +556,6 @@ abstract final class SettingKeys {
   static const String notifyDirectMessages = 'notifyDirectMessages';
   static const String notifyGroupRooms = 'notifyGroupRooms';
   static const String notifyFirstUnreadOnly = 'notifyFirstUnreadOnly';
-  static const String pollIntervalSeconds = 'pollIntervalSeconds';
   static const String showUnverifiedDevicesWarning =
       'showUnverifiedDevicesWarning';
   static const String compactUnverifiedDevicesWarning =

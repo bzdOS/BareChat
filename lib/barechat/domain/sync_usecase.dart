@@ -156,8 +156,6 @@ class SyncUseCase {
       }
     },
   );
-  Timer? _pollTimer;
-
   /// When a poll last emitted, and the longest a round that changed nothing
   /// goes unemitted.
   int _lastEmitMs = 0;
@@ -168,6 +166,8 @@ class SyncUseCase {
   int _loopGen = 0;
   int _consecutiveErrors = 0;
   _ResumeObserver? _resumeObserver;
+  bool _pollInFlight = false;
+  bool _pollQueued = false;
 
   /// REQ-ROOM-032 (#2892): room ids this instance has already asked the
   /// backend to auto-join, so a slow in-flight `joinRoom` call isn't
@@ -497,17 +497,52 @@ class SyncUseCase {
     _loginBacklogOpen = false;
     _started = true;
     _consecutiveErrors = 0;
+    _pollInFlight = false;
+    _pollQueued = false;
     // REQ-MISC-024: seed the room list from the local store BEFORE the first
     // sync response can arrive, so a relaunch after process death shows the
     // rooms immediately instead of an empty chat list. Deliberately not
     // awaited — a slow store read must never delay starting the sync loop.
     unawaited(_seedRoomsFromLocalStore());
-    // Kick off the Rust-side background sync; poll its results every second
-    // by default, or at the user-configured interval (#2548/#2919).
-    _backend.syncStart();
-    _schedulePoll(_pollInterval());
+    // Kick off the Rust-side background sync; results arrive via a Rust wake
+    // callback (NativeCallable.listener) registered on the backend.
+    _backend.setSyncWakeListener(_onSyncWake);
+    unawaited(_backend.syncStart().then((_) {}, onError: (_) {}));
+    _kickPoll();
     _observeLifecycle();
   }
+
+  void _onSyncWake() {
+    if (!_started) return;
+    _kickPoll();
+  }
+
+  void _kickPoll() {
+    if (!_started) return;
+    if (_pollInFlight) { _pollQueued = true; return; }
+    unawaited(_drainPoll());
+  }
+
+  Future<void> _drainPoll() async {
+    _pollInFlight = true;
+    try {
+      do {
+        _pollQueued = false;
+        await _poll();
+      } while (_pollQueued && _started);
+    } finally {
+      _pollInFlight = false;
+      // Safety net (no Timer object): if a wake signal was missed or core lacks
+      // wake support, keep draining at low rate so sync never stalls.
+      if (_started && !_pollQueued) {
+        unawaited(Future<void>.delayed(const Duration(seconds: 2), () {
+          if (_started) _kickPoll();
+        }));
+      }
+    }
+  }
+
+
 
   /// Android freezes the process while the app is in the background, so the
   /// sockets the native long-poll was holding die silently and every retry
@@ -543,7 +578,7 @@ class SyncUseCase {
     if (!_started) return;
     _consecutiveErrors = 0;
     unawaited(_backend.syncStart().then((_) {}, onError: (_) {}));
-    _schedulePoll(Duration.zero);
+    _kickPoll();
   }
 
   /// REQ-MISC-024: restore the joined-room list from the on-disk store.
@@ -891,23 +926,6 @@ class SyncUseCase {
     _logRestartSort('hydrated', store.rooms);
   }
 
-  /// User-configurable "sync check interval" (default 1s, matching prior
-  /// hardcoded behavior) — trades battery for notification latency (#2919).
-  Duration _pollInterval() {
-    final secs = AppState()
-        .doubleOf(SettingKeys.pollIntervalSeconds)
-        .round()
-        .clamp(1, 10);
-    return Duration(seconds: secs);
-  }
-
-  /// Poll at [interval], backing off after consecutive failures so a broken
-  /// network doesn't hammer the backend every second (FC #2345).
-  void _schedulePoll(Duration interval) {
-    _pollTimer?.cancel();
-    _pollTimer = Timer(interval, _poll);
-  }
-
   Duration _backoff(int consecutive) {
     if (consecutive <= 0) return const Duration(seconds: 1);
     if (consecutive == 1) return const Duration(seconds: 3);
@@ -1069,7 +1087,9 @@ class SyncUseCase {
       }
       if (_checkSessionEnded()) return;
       if (gen != _loopGen) return;
-      _schedulePoll(_pollInterval());
+      // Event-driven: wake comes from Rust when next payload/error is ready.
+      // Do not loop here on an empty poll (null result) to avoid spin.
+      if (result != null && _started) _kickPoll();
     } catch (e) {
       _consecutiveErrors++;
       _errorController.add(e.toString());
@@ -1090,7 +1110,10 @@ class SyncUseCase {
         unawaited(_backend.syncStart().then((_) {}, onError: (_) {}));
       }
       if (gen != _loopGen) return;
-      _schedulePoll(_backoff(_consecutiveErrors));
+      final delay = _backoff(_consecutiveErrors);
+      unawaited(Future<void>.delayed(delay, () {
+        if (_started && gen == _loopGen) _kickPoll();
+      }));
     }
   }
 
@@ -1160,12 +1183,12 @@ class SyncUseCase {
   /// purpose: Stop sync loop.
   void stop() {
     _stopObservingLifecycle();
-    _pollTimer?.cancel();
-    _pollTimer = null;
     _previewRetryTimer?.cancel();
     _previewRetryTimer = null;
     _started = false;
     _loopGen++;
+    _pollQueued = false;
+    try { _backend.setSyncWakeListener(null); } catch (_) {}
   }
 
   /// purpose: Suppress local notifications while the app is in the foreground.

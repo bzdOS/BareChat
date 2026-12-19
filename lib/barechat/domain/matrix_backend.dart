@@ -467,6 +467,10 @@ abstract class MatrixBackend {
   Future<BCSyncResult> sync({String? since});
   Future<void> syncStart({String? since});
   Future<BCSyncResult?> syncPoll();
+  /// Register a callback invoked (on the Dart mutator isolate) when Rust has a
+  /// sync result/error ready. No-op on backends that do not support it.
+  void setSyncWakeListener(void Function()? onWake) {}
+  bool get syncWakeSupported => false;
 
   /// Send a text message. Returns the real server event id once the send is
   /// CONFIRMED. REQ-CHAT-064/065: a message that could only be durably

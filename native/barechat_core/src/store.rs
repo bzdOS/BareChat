@@ -238,7 +238,7 @@ pub extern "C" fn barechat_init(
         db_path: path_opt,
         store_key,
         last_error: Default::default(),
-        sync: Arc::new(Mutex::new(SyncState { next_batch: None, result: None, error: None, status: Default::default() })),
+        sync: Arc::new(Mutex::new(SyncState { next_batch: None, result: None, error: None, status: Default::default(), wake_port: 0 })),
         sync_task: None,
         crypto_flusher: None,
         redecrypted: Arc::new(Mutex::new(Vec::new())),

@@ -542,17 +542,6 @@ void main() {
     },
   );
 
-  test(
-    'pollIntervalSeconds defaults to 1s and persists a change (#2919)',
-    () async {
-      final state = AppState();
-      expect(state.doubleOf(SettingKeys.pollIntervalSeconds), 1);
-      await state.setDouble(SettingKeys.pollIntervalSeconds, 5);
-      expect(state.doubleOf(SettingKeys.pollIntervalSeconds), 5);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getDouble(SettingKeys.pollIntervalSeconds), 5);
-    },
-  );
 
   // REQ-PUSH-003/REQ-PUSH-017: app-wide + per-room sound choice.
   test(

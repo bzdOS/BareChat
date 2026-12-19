@@ -189,8 +189,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       label="Notify for group rooms" icon="forum" issue="FC #2878" />
     <setting key="notifyFirstUnreadOnly" type="bool" default="false" page="notifications"
       label="Notify for first unread message only" icon="mark_email_unread" issue="FC #2548" />
-    <setting key="pollIntervalSeconds" type="double" default="1" min="1" max="10" divisions="9" page="notifications"
-      label="Sync check interval (seconds)" icon="schedule" issue="FC #2919" />
     <setting key="showUnverifiedDevicesWarning" type="bool" default="true"
       label="Warn about unverified devices" icon="verified_user" issue="FC #3185" />
     <!-- REQ-E2EE-012: a middle ground between the full sentence-length

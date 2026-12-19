@@ -231,6 +231,13 @@ pub struct SyncState {
     pub error: Option<String>,
     /// What `barechat_sync_state` reports (see sync_state.rs).
     pub status: crate::sync_state::SyncStatus,
+    /// Dart callback pointer (NativeCallable.listener nativeFunction) to signal
+    /// when a poll result or error becomes readable. 0 means none.
+    pub wake_port: i64,
+}
+
+impl SyncState {
+    pub fn wake_port(&self) -> i64 { self.wake_port }
 }
 
 /// One in-flight async job (upload, pagination, ...) — the generic non-blocking
@@ -238,6 +245,9 @@ pub struct SyncState {
 pub struct JobState {
     pub result: Option<String>,
     pub error: Option<String>,
+    /// Dart callback pointer (NativeCallable.listener nativeFunction) to signal
+    /// when this job finishes. 0 means none.
+    pub wake_port: i64,
 }
 
 // ──────────────── interactive SAS verification (REQ-E2EE-001) ────────────────
@@ -387,13 +397,13 @@ pub fn spawn_async_job<F>(bc: &BareChatClient, op: &str, fut: F) -> i32
 where
     F: Future<Output = Result<String, String>> + Send + 'static,
 {
-    let state = Arc::new(Mutex::new(JobState { result: None, error: None }));
+    let state = Arc::new(Mutex::new(JobState { result: None, error: None, wake_port: 0 }));
     let st = state.clone();
     let op_name = op.to_owned();
     let task = bc.rt.spawn(async move {
         match fut.await {
-            Ok(json) => { st.lock().unwrap().result = Some(json); }
-            Err(e) => { st.lock().unwrap().error = Some(e); }
+            Ok(json) => { let mut s = st.lock().unwrap(); s.result = Some(json); let p = s.wake_port; drop(s); crate::sync_loop::post_dart_signal_pub(p); }
+            Err(e) => { let mut s = st.lock().unwrap(); s.error = Some(e); let p = s.wake_port; drop(s); crate::sync_loop::post_dart_signal_pub(p); }
         }
     });
     if let Ok(mut jobs) = bc.jobs.lock() {

@@ -119,13 +119,9 @@ class BareChatBackend extends ChangeNotifier {
   /// Test-only: restore default (real) backend state.
   ///
   /// Also stops any sync loop [injectTestBackend] (or a test calling
-  /// [startSync] directly) may have started: [SyncUseCase.start] schedules
-  /// a real, periodic `Timer` (`_pollTimer`), and a `testWidgets` test's
-  /// fake-async zone fails its own end-of-test invariant check
-  /// ("A Timer is still pending even after the widget tree was disposed")
-  /// if that Timer outlives the test — every test using this reset path
-  /// gets that cleanup for free instead of each having to remember to call
-  /// `stopSync()` itself. Safe to call even when no sync was ever started.
+  /// [startSync] directly) may have started, so a `testWidgets` test's
+  /// fake-async zone does not fail on pending work left behind. Safe to call
+  /// even when no sync was ever started.
   @visibleForTesting
   static void resetBackend() {
     // [_sync] and [_auth] are assigned by [init]; stopping a sync that never

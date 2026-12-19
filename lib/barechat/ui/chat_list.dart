@@ -1417,9 +1417,8 @@ class BCChatListController extends BCChatListState
   /// REQ-MISC-003 (FC #784): refreshes [_dmPresence] for the user's direct
   /// chats. Throttled to at most once every 15s — `getMembers`/`getPresence`
   /// are local-cache reads (no network round trip), but `_onData` can fire
-  /// every sync poll (as often as every second, per the `pollIntervalSeconds`
-  /// setting), and presence realistically doesn't change that fast. Capped
-  /// to the first 30 direct rooms, same limit/rationale as chat_view.dart's
+  /// on every sync update, and presence realistically doesn't change that fast.
+  /// Capped to the first 30 direct rooms, same limit/rationale as chat_view.dart's
   /// own per-member presence load (`_loadMemberPresence`) — bounds the
   /// number of FFI round trips per refresh regardless of how many DMs exist.
   Future<void> _maybeLoadDirectPresence() async {

@@ -102,8 +102,6 @@ String settingLabel(L10n l10n, BcSettingRow row) {
       return l10n.settingLabelNotifyGroupRooms;
     case SettingKeys.notifyFirstUnreadOnly:
       return l10n.settingLabelNotifyFirstUnreadOnly;
-    case SettingKeys.pollIntervalSeconds:
-      return l10n.settingLabelPollIntervalSeconds;
     case SettingKeys.showUnverifiedDevicesWarning:
       return l10n.settingLabelShowUnverifiedDevicesWarning;
     case SettingKeys.compactUnverifiedDevicesWarning:

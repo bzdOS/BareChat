@@ -4,6 +4,18 @@
 
 use super::*;
 
+/// Wake callback registered by Dart (NativeCallable.listener). The pointer is
+/// a Dart-native function that posts onto the Dart mutator isolate; safe to call
+/// from any thread. 0 means no listener.
+pub type WakeCb = unsafe extern "C" fn(i32);
+fn post_dart_signal(cb: i64) {
+    if cb == 0 { return; }
+    let f: WakeCb = unsafe { std::mem::transmute(cb as usize) };
+    unsafe { f(1); }
+}
+pub(crate) fn post_dart_signal_pub(cb: i64) { post_dart_signal(cb); }
+
+
 /// Listen to the SDK's own decryption reports and queue every event the
 /// redecryptor resolved, so a reaction (or message) that arrived undecrypted
 /// is delivered to Dart once its key shows up. /sync never repeats such an
@@ -100,6 +112,9 @@ pub(crate) fn spawn_member_recount(
                 Some(old) => merge_sync_payload(&old, &p),
                 None => p,
             });
+            let wp = st.wake_port;
+            drop(st);
+            post_dart_signal(wp);
         }
     }))
 }
@@ -1328,6 +1343,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     {
                         let mut st = state.lock().unwrap();
                         st.error = Some(e.to_string());
+                        let wp = st.wake_port;
+                        drop(st);
+                        post_dart_signal(wp);
                     }
                     let err_kind = classify_sync_error(e.client_api_error_kind(), server_answered);
                     // Only a round the server never answered means the network
@@ -1359,6 +1377,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         if session_is_hard_ended(&account) {
                             startup_progress_update(&account, |p| p.sync_session_ended());
                         }
+                        let wp = { let st = state.lock().unwrap(); st.wake_port };
+                        post_dart_signal(wp);
                         loop_guard.set_reason("session_ended");
                         break;
                     }
@@ -1373,6 +1393,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         let mut st = state.lock().unwrap();
                         st.error =
                             Some("sync round timed out; network unreachable".to_string());
+                        let wp = st.wake_port;
+                        drop(st);
+                        post_dart_signal(wp);
                     }
                     round_error = sync_error_log_suffix(SyncErrorKind::Network, "sync round timed out; network unreachable");
                     session_event(&account, crate::session_model::SessionEvent::SyncError { now_ms: unix_ms_now(), failure: crate::session_model::SyncFailure::Timeout });
@@ -1398,6 +1421,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     // (invites are not rebuilt in an echo round, so it holds
                     // only next_batch and the empty rooms) so "Synced" stays
                     // fresh. A still-undrained slot is never overwritten.
+                    let mut did_publish = false;
                     if echo_publishes(echo_round, last_published.elapsed())
                         && (!echo_round || st.result.is_none())
                     {
@@ -1408,8 +1432,12 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             None => p,
                         });
                         last_published = std::time::Instant::now();
+                        did_publish = true;
                     }
                     st.next_batch = Some(n);
+                    let wp = st.wake_port;
+                    drop(st);
+                    if did_publish { post_dart_signal(wp); }
                 }
                 for id in recount.drain(..) {
                     spawn_member_recount(account.clone(), client.clone(), id, Some(state.clone()), Some(unread.clone()));
@@ -1461,6 +1489,20 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         SyncLoopSlot { id: loop_id, abort: task.abort_handle(), ended: loop_ended, reason: loop_reason },
     );
     bc.sync_task = Some(task);
+    0
+}
+
+/// Register a Dart NativePort to be signaled when sync has a result/error ready.
+/// Pass port=0 to clear. Thread-safe; signal is an int64 Dart message.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_sync_register_wake(handle: *mut BareChatClient, port: i64) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let mut st = match bc.sync.lock() { Ok(s) => s, Err(_) => return -1 };
+    st.wake_port = port;
+    // If something is already ready, wake immediately so Dart doesn't miss it.
+    let ready = st.result.is_some() || st.error.is_some();
+    drop(st);
+    if ready && port != 0 { post_dart_signal(port); }
     0
 }
 
@@ -1645,6 +1687,25 @@ mod sync_backoff_nudge_tests {
 }
 
 // ──────────────── generic async job poll ────────────────
+
+/// Register a Dart NativePort to be signaled when a job slot finishes.
+/// Pass port=0 to clear. If the job is already finished, signals immediately.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_job_register_wake(handle: *mut BareChatClient, op: *const c_char, port: i64) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let slot = match bc.jobs.lock() {
+        Ok(jobs) => jobs.get(&op_name).map(|s| s.state.clone()),
+        Err(_) => return -1,
+    };
+    let Some(state) = slot else { return -1; };
+    let mut st = match state.lock() { Ok(s) => s, Err(_) => return -1 };
+    st.wake_port = port;
+    let ready = st.error.is_some() || st.result.is_some();
+    drop(st);
+    if ready && port != 0 { post_dart_signal(port); }
+    0
+}
 
 /// Poll the result of a background async job started via spawn_async_job.
 /// Returns the JSON result, or `{"error":"..."}` on failure, or `{}` while
