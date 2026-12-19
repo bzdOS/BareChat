@@ -232,7 +232,9 @@ def test_console_builds_from_tree_and_runs_that_binary(tmp_path):
     assert argv(logs["console_build"]) is not None
     built = logs["target"] + "/release/bc_console"
     assert os.path.exists(built)
-    assert open(logs["python"] + ".bcc").read().strip() == built
+    # one runner call per console scenario: every call must get the tree's binary
+    bcc = [l for l in open(logs["python"] + ".bcc").read().splitlines() if l]
+    assert bcc and set(bcc) == {built}
 
 
 def test_console_stale_binary_refused_loudly(tmp_path):
