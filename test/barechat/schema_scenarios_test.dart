@@ -158,7 +158,7 @@ class _ChatBackend implements MatrixBackend {
   int _incomingSeq = 0;
   String? _readUpToEventId;
   bool _forceFailSend = false;
-  bool _hangUpload = false;
+  Completer<void>? _hangUpload;
   int _syncBump = 0;
 
   void emit(String body) {
@@ -172,13 +172,14 @@ class _ChatBackend implements MatrixBackend {
       } else if (cmd == 'fail-next-send') {
         _forceFailSend = true;
       } else if (cmd == 'hang-upload') {
-        _hangUpload = true;
+        _hangUpload ??= Completer<void>();
       } else if (cmd == 'unhang-upload') {
-        _hangUpload = false;
+        _hangUpload?.complete();
+        _hangUpload = null;
       } else if (cmd.startsWith('delete-remote:')) {
         final id = cmd.substring('delete-remote:'.length);
         remoteDeleted.add(id);
-        final idx = sent.indexWhere((_) => '\$sent${sent.indexOf(_)+1}' == id);
+        final idx = sent.indexWhere((m) => '\$sent${sent.indexOf(m) + 1}' == id);
         if (idx >= 0) _reflected.add(_ownEvent(idx));
         _incoming.add('__sync__');
       } else if (cmd == 'delete-remote-last-sent') {
@@ -396,9 +397,8 @@ class _ChatBackend implements MatrixBackend {
     calls.add('sendMedia:$filename|${data.length}|${sha256Hex(data)}');
     calls.add('sendMedia-mime:$filename|$mimeType');
     calls.add('sendMedia-flags:$filename|voice=$isVoice|videoNote=$videoNote');
-    while (_hangUpload) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
+    final hang = _hangUpload;
+    if (hang != null) await hang.future;
     final n = ++_mediaSent;
     return {
       'event_id': '\$media$n',
@@ -484,8 +484,10 @@ class _ChatBackend implements MatrixBackend {
     _confirmations.clear();
     _reflected.clear();
     if (!signedIn && bodies.isEmpty && reflected.isEmpty && !hadSync) return BCSyncResult('b', rooms: const []);
+    final next = 'b${++_incomingSeq}';
+    if (hadSync) _syncBump++;
     return BCSyncResult(
-      'b${++_incomingSeq}',
+      next,
       rooms: [
         BCRoom(
           '!r:localhost',
@@ -494,6 +496,8 @@ class _ChatBackend implements MatrixBackend {
           memberCount: 3,
           isEncrypted: true,
           latestEventTime: _t0 + 200000,
+          notificationCount: _syncBump,
+          hasNewMessages: hadSync,
           newEvents: [
             ...reflected,
             for (final b in bodies)
@@ -769,7 +773,7 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
       if (savedImagePicker != null) ImagePickerPlatform.instance = savedImagePicker!;
     }
   },
-      emit: canEmit ? backend.emit : null,
+      emit: backend.emit,
       arm: pickers
           ? (spec) {
               final i = spec.indexOf(':');

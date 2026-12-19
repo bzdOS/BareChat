@@ -10009,7 +10009,7 @@ Future<void> showEditHistoryDialog(BuildContext context, BCEvent event) {
           children: [
             for (var i = 0; i < versions.length; i++)
               Semantics(
-                identifier: ChatIds.xEditVersion,
+                identifier: i == 0 ? ChatIds.xEditVersion : null,
                 child: ListTile(
                   key: ChatKeys.xEditVersion(i),
                   title: Text('${versions[i]['body']}'),
