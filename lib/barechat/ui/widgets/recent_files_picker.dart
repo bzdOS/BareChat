@@ -168,22 +168,30 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                       itemCount: filtered.length,
                       itemBuilder: (context, i) {
                         final entry = filtered[i];
-                        return ListTile(
-                          key: ChatKeys.recentFilesItem(i),
-                          leading: Icon(_iconFor(entry)),
-                          title: Text(
-                            entry.filename,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            DateFormat.yMMMd().add_jm().format(entry.sentAt),
-                          ),
-                          onTap: () => Navigator.pop(context, entry),
-                          trailing: IconButton(
-                            tooltip: (maybeL10n(context)?.recentFilesRemove ?? 'Remove from recent files'),
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () => _remove(entry),
+                        // START_RECENT_FILE_ITEM_SEMA
+                        /// purpose: A remembered-file row carries its schema
+                        ///   semantics id so the harness asserts it by id, not
+                        ///   by caption.
+                        // END_RECENT_FILE_ITEM_SEMA
+                        return Semantics(
+                          identifier: ChatIds.recentFilesItem,
+                          child: ListTile(
+                            key: ChatKeys.recentFilesItem(i),
+                            leading: Icon(_iconFor(entry)),
+                            title: Text(
+                              entry.filename,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              DateFormat.yMMMd().add_jm().format(entry.sentAt),
+                            ),
+                            onTap: () => Navigator.pop(context, entry),
+                            trailing: IconButton(
+                              tooltip: (maybeL10n(context)?.recentFilesRemove ?? 'Remove from recent files'),
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () => _remove(entry),
+                            ),
                           ),
                         );
                       },

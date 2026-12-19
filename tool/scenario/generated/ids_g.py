@@ -140,6 +140,7 @@ SEMANTICS_IDS = {
         'cancel-upload': 'chat.cancel-upload',
         'video-note-bubble': 'chat.video-note-bubble',
         'attach-video-note': 'chat.attach-video-note',
+        'room-options': 'chat.room-options',
         'menu-room-settings': 'chat.menu-room-settings',
     },
     'sticker-manager': {

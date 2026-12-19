@@ -151,6 +151,7 @@ pub mod chat {
     pub const CANCEL_UPLOAD: &str = "chat.cancel-upload";
     pub const VIDEO_NOTE_BUBBLE: &str = "chat.video-note-bubble";
     pub const ATTACH_VIDEO_NOTE: &str = "chat.attach-video-note";
+    pub const ROOM_OPTIONS: &str = "chat.room-options";
     pub const MENU_ROOM_SETTINGS: &str = "chat.menu-room-settings";
 }
 

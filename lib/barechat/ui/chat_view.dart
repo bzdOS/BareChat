@@ -5645,7 +5645,14 @@ class BCChatViewController extends BCChatViewState
       if (!c.selectionMode)
         withHoverTooltip(
           l10n.chatViewRoomOptionsTooltip,
+          // START_ROOM_OPTIONS_A11Y
+          /// purpose: The room-options overflow button carries its schema
+          ///   semantics id and generated key, so the harness opens it by key
+          ///   instead of by caption.
+          // END_ROOM_OPTIONS_A11Y
           Semantics(
+            key: ChatKeys.roomOptions,
+            identifier: ChatIds.roomOptions,
             button: true,
             label: l10n.chatViewRoomOptionsTooltip,
             tooltip: l10n.chatViewRoomOptionsTooltip,

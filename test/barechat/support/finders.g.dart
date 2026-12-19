@@ -382,6 +382,9 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.attachVideoNote);
   static Finder get attachVideoNoteByKey =>
       find.byKey(ChatKeys.attachVideoNote);
+  static Finder get roomOptions =>
+      find.bySemanticsIdentifier(ChatIds.roomOptions);
+  static Finder get roomOptionsByKey => find.byKey(ChatKeys.roomOptions);
   static Finder get menuRoomSettings =>
       find.bySemanticsIdentifier(ChatIds.menuRoomSettings);
   static Finder get menuRoomSettingsByKey =>
@@ -1003,6 +1006,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.cancelUpload: ChatKeys.cancelUpload,
   ChatIds.videoNoteBubble: ChatKeys.videoNoteBubble,
   ChatIds.attachVideoNote: ChatKeys.attachVideoNote,
+  ChatIds.roomOptions: ChatKeys.roomOptions,
   ChatIds.menuRoomSettings: ChatKeys.menuRoomSettings,
   StartupErrorIds.title: StartupErrorKeys.title,
   StartupErrorIds.details: StartupErrorKeys.details,

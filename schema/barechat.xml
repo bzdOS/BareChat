@@ -6,947 +6,847 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <barechat>
   <screen id="login">
-    <widget id="homeserver" kind="text-field" semantics-id="login.homeserver" key="login_homeserver_field" l10n-key="loginHomeserverFieldLabel"/>
-    <widget id="username" kind="text-field" semantics-id="login.username" key="login_username_field" l10n-key="loginUsernameFieldLabel"/>
-    <widget id="password" kind="text-field" semantics-id="login.password" key="login_password_field" l10n-key="password"/>
-    <widget id="sign-in" kind="button" semantics-id="login.sign-in" key="login_sign_in_button" l10n-key="signIn"/>
-    <widget id="forgot-password" kind="link" semantics-id="login.forgot-password" l10n-key="loginForgotPasswordTitle"/>
-    <widget id="register" kind="link" semantics-id="login.register" l10n-key="loginNoAccountRegister"/>
-    <widget id="error" kind="text" semantics-id="login.error"/>
-    <widget id="logo" kind="image" semantics-id="login.logo" key="login_logo"/>
-    <widget id="add-account-close" kind="button" semantics-id="login.add-account-close" key="login_add_account_close" l10n-key="close"/>
-    <widget id="continue-without-account" kind="button" semantics-id="login.continue-without-account" key="login_continue_without_account" l10n-key="loginContinueWithoutAccount"/>
-    <widget id="add-account-note" kind="text" semantics-id="login.add-account-note" key="login_add_account_note" l10n-key="loginAddAccountStaysNote"/>
-    <widget id="sign-in-focus-ring" kind="button" semantics-id="login.sign-in-focus-ring" key="login_sign_in_focus_ring"/>
-    <widget id="connection-note" kind="text" semantics-id="login.connection-note" key="login_connection_note"/>
-    <widget id="connection-warning" kind="text" semantics-id="login.connection-warning" key="login_connection_warning"/>
-    <widget id="wide-form" kind="list" semantics-id="login.wide-form" key="login_wide_form"/>
+    <widget id="homeserver" kind="text-field" semantics-id="login.homeserver" key="login_homeserver_field" l10n-key="loginHomeserverFieldLabel" />
+    <widget id="username" kind="text-field" semantics-id="login.username" key="login_username_field" l10n-key="loginUsernameFieldLabel" />
+    <widget id="password" kind="text-field" semantics-id="login.password" key="login_password_field" l10n-key="password" />
+    <widget id="sign-in" kind="button" semantics-id="login.sign-in" key="login_sign_in_button" l10n-key="signIn" />
+    <widget id="forgot-password" kind="link" semantics-id="login.forgot-password" l10n-key="loginForgotPasswordTitle" />
+    <widget id="register" kind="link" semantics-id="login.register" l10n-key="loginNoAccountRegister" />
+    <widget id="error" kind="text" semantics-id="login.error" />
+    <widget id="logo" kind="image" semantics-id="login.logo" key="login_logo" />
+    <widget id="add-account-close" kind="button" semantics-id="login.add-account-close" key="login_add_account_close" l10n-key="close" />
+    <widget id="continue-without-account" kind="button" semantics-id="login.continue-without-account" key="login_continue_without_account" l10n-key="loginContinueWithoutAccount" />
+    <widget id="add-account-note" kind="text" semantics-id="login.add-account-note" key="login_add_account_note" l10n-key="loginAddAccountStaysNote" />
+    <widget id="sign-in-focus-ring" kind="button" semantics-id="login.sign-in-focus-ring" key="login_sign_in_focus_ring" />
+    <widget id="connection-note" kind="text" semantics-id="login.connection-note" key="login_connection_note" />
+    <widget id="connection-warning" kind="text" semantics-id="login.connection-warning" key="login_connection_warning" />
+    <widget id="wide-form" kind="list" semantics-id="login.wide-form" key="login_wide_form" />
   </screen>
 
   <screen id="user-settings">
-    <widget id="loading-profile" kind="text" semantics-id="user-settings.loading-profile" key="user_settings_loading_profile" l10n-key="userSettingsLoadingProfile"/>
-    <widget id="server-unavailable" kind="text" semantics-id="user-settings.server-unavailable" key="user_settings_server_unavailable" l10n-key="userSettingsServerUnavailableBanner"/>
-    <widget id="custom-fields-timed-out" kind="text" semantics-id="user-settings.custom-fields-timed-out" key="user_settings_custom_fields_timed_out" l10n-key="userSettingsCustomFieldsTimedOut"/>
-    <widget id="danger-zone" kind="text" semantics-id="user-settings.danger-zone" key="user_settings_danger_zone" l10n-key="userSettingsDangerZone"/>
-    <widget id="app-settings" kind="button" semantics-id="user-settings.app-settings" key="app_settings_button"/>
+    <widget id="loading-profile" kind="text" semantics-id="user-settings.loading-profile" key="user_settings_loading_profile" l10n-key="userSettingsLoadingProfile" />
+    <widget id="server-unavailable" kind="text" semantics-id="user-settings.server-unavailable" key="user_settings_server_unavailable" l10n-key="userSettingsServerUnavailableBanner" />
+    <widget id="custom-fields-timed-out" kind="text" semantics-id="user-settings.custom-fields-timed-out" key="user_settings_custom_fields_timed_out" l10n-key="userSettingsCustomFieldsTimedOut" />
+    <widget id="danger-zone" kind="text" semantics-id="user-settings.danger-zone" key="user_settings_danger_zone" l10n-key="userSettingsDangerZone" />
+    <widget id="app-settings" kind="button" semantics-id="user-settings.app-settings" key="app_settings_button" />
   </screen>
 
   <screen id="chatlist">
-    <widget id="room-tooltip" kind="list" semantics-id="chatlist.room-tooltip" key="tt_" param="roomId"/>
-    <widget id="bc-chat-list-item-highlight-container" kind="list" semantics-id="chatlist.bc-chat-list-item-highlight-container" key="bc_chat_list_item_highlight_container"/>
-    <widget id="chat-list-item-disambiguator" kind="text" semantics-id="chatlist.chat-list-item-disambiguator" key="chat_list_item_disambiguator"/>
-    <widget id="more-filters" kind="button" semantics-id="chatlist.more-filters" key="chat_list_more_filters"/>
-    <widget id="favourites-section-header" kind="button" semantics-id="chatlist.favourites-section-header" key="favourites_section_header"/>
-    <widget id="inactive-section-header" kind="button" semantics-id="chatlist.inactive-section-header" key="inactive_section_header"/>
-    <widget id="popup-room-options" kind="button" semantics-id="chatlist.popup-room-options" key="chatlist_popup_room_options"/>
-    <widget id="menu-join-room" kind="button" semantics-id="chatlist.menu-join-room" key="chatlist_menu_join_room"/>
-    <widget id="menu-new-dm" kind="button" semantics-id="chatlist.menu-new-dm" key="chatlist_menu_new_dm"/>
-    <widget id="menu-new-group" kind="button" semantics-id="chatlist.menu-new-group" key="chatlist_menu_new_group"/>
-    <widget id="menu-new-space" kind="button" semantics-id="chatlist.menu-new-space" key="chatlist_menu_new_space"/>
-    <widget id="menu-hide-empty" kind="button" semantics-id="chatlist.menu-hide-empty" key="chatlist_menu_hide_empty"/>
-    <widget id="menu-manual-order" kind="button" semantics-id="chatlist.menu-manual-order" key="chatlist_menu_manual_order"/>
-    <widget id="room-preview" kind="text" semantics-id="chatlist.room-preview"/>
-    <widget id="room-row" kind="button" semantics-id="chatlist.room-row"/>
-    <widget id="menu-logout" kind="button" semantics-id="chatlist.menu-logout" key="chatlist_menu_logout"/>
-    <widget id="menu-logout-devices" kind="button" semantics-id="chatlist.menu-logout-devices" key="chatlist_menu_logout_devices"/>
-    <widget id="search-field" kind="text-field" semantics-id="chatlist.search-field" key="chat_list_search_field"/>
-    <widget id="search-summary" kind="text" semantics-id="chatlist.search-summary" key="chat_list_search_summary"/>
+    <widget id="room-tooltip" kind="list" semantics-id="chatlist.room-tooltip" key="tt_" param="roomId" />
+    <widget id="bc-chat-list-item-highlight-container" kind="list" semantics-id="chatlist.bc-chat-list-item-highlight-container" key="bc_chat_list_item_highlight_container" />
+    <widget id="chat-list-item-disambiguator" kind="text" semantics-id="chatlist.chat-list-item-disambiguator" key="chat_list_item_disambiguator" />
+    <widget id="more-filters" kind="button" semantics-id="chatlist.more-filters" key="chat_list_more_filters" />
+    <widget id="favourites-section-header" kind="button" semantics-id="chatlist.favourites-section-header" key="favourites_section_header" />
+    <widget id="inactive-section-header" kind="button" semantics-id="chatlist.inactive-section-header" key="inactive_section_header" />
+    <widget id="popup-room-options" kind="button" semantics-id="chatlist.popup-room-options" key="chatlist_popup_room_options" />
+    <widget id="menu-join-room" kind="button" semantics-id="chatlist.menu-join-room" key="chatlist_menu_join_room" />
+    <widget id="menu-new-dm" kind="button" semantics-id="chatlist.menu-new-dm" key="chatlist_menu_new_dm" />
+    <widget id="menu-new-group" kind="button" semantics-id="chatlist.menu-new-group" key="chatlist_menu_new_group" />
+    <widget id="menu-new-space" kind="button" semantics-id="chatlist.menu-new-space" key="chatlist_menu_new_space" />
+    <widget id="menu-hide-empty" kind="button" semantics-id="chatlist.menu-hide-empty" key="chatlist_menu_hide_empty" />
+    <widget id="menu-manual-order" kind="button" semantics-id="chatlist.menu-manual-order" key="chatlist_menu_manual_order" />
+    <widget id="room-preview" kind="text" semantics-id="chatlist.room-preview" />
+    <widget id="room-row" kind="button" semantics-id="chatlist.room-row" />
+    <widget id="menu-logout" kind="button" semantics-id="chatlist.menu-logout" key="chatlist_menu_logout" />
+    <widget id="menu-logout-devices" kind="button" semantics-id="chatlist.menu-logout-devices" key="chatlist_menu_logout_devices" />
+    <widget id="search-field" kind="text-field" semantics-id="chatlist.search-field" key="chat_list_search_field" />
+    <widget id="search-summary" kind="text" semantics-id="chatlist.search-summary" key="chat_list_search_summary" />
   </screen>
 
   <screen id="app-settings">
-    <widget id="agent-settings-tile" kind="button" semantics-id="app-settings.agent-settings-tile" key="agent_settings_tile"/>
-    <widget id="agent-mcp-tile" kind="button" semantics-id="app-settings.agent-mcp-tile" key="agent_mcp_tile"/>
-    <widget id="back" kind="button" semantics-id="app-settings.back" l10n-key="back"/>
-    <widget id="clear-recent-emoji" kind="button" semantics-id="app-settings.clear-recent-emoji" l10n-key="clearRecentEmoji"/>
-    <widget id="clear-recent-stickers" kind="button" semantics-id="app-settings.clear-recent-stickers" l10n-key="clearRecentStickers"/>
-    <widget id="about" kind="button" semantics-id="app-settings.about"/>
-    <widget id="source-code" kind="link" semantics-id="app-settings.source-code" l10n-key="sourceCode"/>
-    <widget id="bug-report" kind="button" semantics-id="app-settings.bug-report" l10n-key="bugReportPageTitle"/>
-    <widget id="website" kind="link" semantics-id="app-settings.website" l10n-key="website"/>
-    <widget id="edit-string-field" kind="text-field" semantics-id="app-settings.edit-string-field"/>
-    <widget id="edit-cancel" kind="button" semantics-id="app-settings.edit-cancel" l10n-key="cancel"/>
-    <widget id="edit-save" kind="button" semantics-id="app-settings.edit-save" l10n-key="save"/>
+    <widget id="agent-settings-tile" kind="button" semantics-id="app-settings.agent-settings-tile" key="agent_settings_tile" />
+    <widget id="agent-mcp-tile" kind="button" semantics-id="app-settings.agent-mcp-tile" key="agent_mcp_tile" />
+    <widget id="back" kind="button" semantics-id="app-settings.back" l10n-key="back" />
+    <widget id="clear-recent-emoji" kind="button" semantics-id="app-settings.clear-recent-emoji" l10n-key="clearRecentEmoji" />
+    <widget id="clear-recent-stickers" kind="button" semantics-id="app-settings.clear-recent-stickers" l10n-key="clearRecentStickers" />
+    <widget id="about" kind="button" semantics-id="app-settings.about" />
+    <widget id="source-code" kind="link" semantics-id="app-settings.source-code" l10n-key="sourceCode" />
+    <widget id="bug-report" kind="button" semantics-id="app-settings.bug-report" l10n-key="bugReportPageTitle" />
+    <widget id="website" kind="link" semantics-id="app-settings.website" l10n-key="website" />
+    <widget id="edit-string-field" kind="text-field" semantics-id="app-settings.edit-string-field" />
+    <widget id="edit-cancel" kind="button" semantics-id="app-settings.edit-cancel" l10n-key="cancel" />
+    <widget id="edit-save" kind="button" semantics-id="app-settings.edit-save" l10n-key="save" />
   </screen>
 
   <screen id="media-settings">
-    <widget id="media-archive-tile" kind="button" semantics-id="media-settings.media-archive-tile" key="media-archive-tile"/>
-    <widget id="media-archive-delete" kind="button" semantics-id="media-settings.media-archive-delete" key="media-archive-delete"/>
-    <widget id="auto-load-images" kind="toggle" semantics-id="media-settings.auto-load-images" l10n-key="autoLoadImages"/>
-    <widget id="link-previews" kind="toggle" semantics-id="media-settings.link-previews" l10n-key="showLinkPreviews"/>
-    <widget id="show-captions" kind="toggle" semantics-id="media-settings.show-captions" l10n-key="showImageCaptions"/>
-    <widget id="clear-media-cache" kind="button" semantics-id="media-settings.clear-media-cache" l10n-key="clearMediaCacheNow"/>
-    <widget id="delete-dialog-cancel" kind="button" semantics-id="media-settings.delete-dialog-cancel" l10n-key="cancel"/>
-    <widget id="delete-dialog-confirm" kind="button" semantics-id="media-settings.delete-dialog-confirm" l10n-key="deleteMediaArchive"/>
-    <widget id="font-size-slider" kind="slider" semantics-id="media-settings.font-size-slider" l10n-key="messageFontSize"/>
-    <widget id="sticker-size-slider" kind="slider" semantics-id="media-settings.sticker-size-slider" l10n-key="stickerSize"/>
-    <widget id="preview-lines-slider" kind="slider" semantics-id="media-settings.preview-lines-slider" l10n-key="messagePreviewLines"/>
-    <widget id="bubble-radius-slider" kind="slider" semantics-id="media-settings.bubble-radius-slider" l10n-key="bubbleRadius"/>
+    <widget id="media-archive-tile" kind="button" semantics-id="media-settings.media-archive-tile" key="media-archive-tile" />
+    <widget id="media-archive-delete" kind="button" semantics-id="media-settings.media-archive-delete" key="media-archive-delete" />
+    <widget id="auto-load-images" kind="toggle" semantics-id="media-settings.auto-load-images" l10n-key="autoLoadImages" />
+    <widget id="link-previews" kind="toggle" semantics-id="media-settings.link-previews" l10n-key="showLinkPreviews" />
+    <widget id="show-captions" kind="toggle" semantics-id="media-settings.show-captions" l10n-key="showImageCaptions" />
+    <widget id="clear-media-cache" kind="button" semantics-id="media-settings.clear-media-cache" l10n-key="clearMediaCacheNow" />
+    <widget id="delete-dialog-cancel" kind="button" semantics-id="media-settings.delete-dialog-cancel" l10n-key="cancel" />
+    <widget id="delete-dialog-confirm" kind="button" semantics-id="media-settings.delete-dialog-confirm" l10n-key="deleteMediaArchive" />
+    <widget id="font-size-slider" kind="slider" semantics-id="media-settings.font-size-slider" l10n-key="messageFontSize" />
+    <widget id="sticker-size-slider" kind="slider" semantics-id="media-settings.sticker-size-slider" l10n-key="stickerSize" />
+    <widget id="preview-lines-slider" kind="slider" semantics-id="media-settings.preview-lines-slider" l10n-key="messagePreviewLines" />
+    <widget id="bubble-radius-slider" kind="slider" semantics-id="media-settings.bubble-radius-slider" l10n-key="bubbleRadius" />
   </screen>
 
   <screen id="room-settings">
-    <widget id="auto-save-media" kind="toggle" semantics-id="room-settings.auto-save-media" key="room_settings_auto_save_media"/>
-    <widget id="back" kind="button" semantics-id="room-settings.back" l10n-key="back"/>
-    <widget id="change-avatar" kind="button" semantics-id="room-settings.change-avatar" l10n-key="roomSettingsChangeAvatar"/>
-    <widget id="member-search" kind="text-field" semantics-id="room-settings.member-search" l10n-key="roomSettingsSearchMembers"/>
-    <widget id="invite-member" kind="button" semantics-id="room-settings.invite-member" l10n-key="memberListInviteMember"/>
-    <widget id="is-direct" kind="toggle" semantics-id="room-settings.is-direct" l10n-key="chatViewDirectMessage"/>
-    <widget id="mentions-only" kind="toggle" semantics-id="room-settings.mentions-only" l10n-key="chatViewMentionsOnlyItem"/>
-    <widget id="muted" kind="toggle" semantics-id="room-settings.muted" l10n-key="roomSettingsNotificationsMuted"/>
-    <widget id="enable-encryption" kind="button" semantics-id="room-settings.enable-encryption" l10n-key="enableEncryption"/>
-    <widget id="reset-encryption-keys" kind="button" semantics-id="room-settings.reset-encryption-keys" l10n-key="roomSettingsResetEncryptionKeys"/>
-    <widget id="clear-local-cache" kind="button" semantics-id="room-settings.clear-local-cache" l10n-key="roomSettingsClearLocalTimelineCache"/>
-    <widget id="clear-all-messages" kind="button" semantics-id="room-settings.clear-all-messages" l10n-key="roomSettingsClearEntireRoomMessages"/>
-    <widget id="leave-room" kind="button" semantics-id="room-settings.leave-room" l10n-key="chatViewLeaveRoomTitle"/>
-    <widget id="forget-room" kind="button" semantics-id="room-settings.forget-room" l10n-key="roomSettingsForgetRoom"/>
-    <widget id="confirm-field" kind="text-field" semantics-id="room-settings.confirm-field"/>
-    <widget id="confirm-cancel" kind="button" semantics-id="room-settings.confirm-cancel" l10n-key="cancel"/>
-    <widget id="confirm-clear" kind="button" semantics-id="room-settings.confirm-clear" l10n-key="roomSettingsClearAllMessages"/>
-    <widget id="name-field" kind="text-field" semantics-id="room-settings.name-field" l10n-key="roomSettingsRoomName"/>
-    <widget id="topic-field" kind="text-field" semantics-id="room-settings.topic-field" l10n-key="roomSettingsTopicLabel"/>
-    <widget id="copy-room-name" kind="button" semantics-id="room-settings.copy-room-name" l10n-key="roomSettingsCopyTheRoomName"/>
-    <widget id="copy-room-id" kind="button" semantics-id="room-settings.copy-room-id" l10n-key="chatViewShortcutCopyRoomId"/>
-    <widget id="copy-topic" kind="button" semantics-id="room-settings.copy-topic" l10n-key="chatViewCopyTopic"/>
-    <widget id="save-name-topic" kind="button" semantics-id="room-settings.save-name-topic" l10n-key="save"/>
-    <widget id="acl-add" kind="button" semantics-id="room-settings.acl-add" l10n-key="roomSettingsBlockAServer"/>
+    <widget id="auto-save-media" kind="toggle" semantics-id="room-settings.auto-save-media" key="room_settings_auto_save_media" />
+    <widget id="back" kind="button" semantics-id="room-settings.back" l10n-key="back" />
+    <widget id="change-avatar" kind="button" semantics-id="room-settings.change-avatar" l10n-key="roomSettingsChangeAvatar" />
+    <widget id="member-search" kind="text-field" semantics-id="room-settings.member-search" l10n-key="roomSettingsSearchMembers" />
+    <widget id="invite-member" kind="button" semantics-id="room-settings.invite-member" l10n-key="memberListInviteMember" />
+    <widget id="is-direct" kind="toggle" semantics-id="room-settings.is-direct" l10n-key="chatViewDirectMessage" />
+    <widget id="mentions-only" kind="toggle" semantics-id="room-settings.mentions-only" l10n-key="chatViewMentionsOnlyItem" />
+    <widget id="muted" kind="toggle" semantics-id="room-settings.muted" l10n-key="roomSettingsNotificationsMuted" />
+    <widget id="enable-encryption" kind="button" semantics-id="room-settings.enable-encryption" l10n-key="enableEncryption" />
+    <widget id="reset-encryption-keys" kind="button" semantics-id="room-settings.reset-encryption-keys" l10n-key="roomSettingsResetEncryptionKeys" />
+    <widget id="clear-local-cache" kind="button" semantics-id="room-settings.clear-local-cache" l10n-key="roomSettingsClearLocalTimelineCache" />
+    <widget id="clear-all-messages" kind="button" semantics-id="room-settings.clear-all-messages" l10n-key="roomSettingsClearEntireRoomMessages" />
+    <widget id="leave-room" kind="button" semantics-id="room-settings.leave-room" l10n-key="chatViewLeaveRoomTitle" />
+    <widget id="forget-room" kind="button" semantics-id="room-settings.forget-room" l10n-key="roomSettingsForgetRoom" />
+    <widget id="confirm-field" kind="text-field" semantics-id="room-settings.confirm-field" />
+    <widget id="confirm-cancel" kind="button" semantics-id="room-settings.confirm-cancel" l10n-key="cancel" />
+    <widget id="confirm-clear" kind="button" semantics-id="room-settings.confirm-clear" l10n-key="roomSettingsClearAllMessages" />
+    <widget id="name-field" kind="text-field" semantics-id="room-settings.name-field" l10n-key="roomSettingsRoomName" />
+    <widget id="topic-field" kind="text-field" semantics-id="room-settings.topic-field" l10n-key="roomSettingsTopicLabel" />
+    <widget id="copy-room-name" kind="button" semantics-id="room-settings.copy-room-name" l10n-key="roomSettingsCopyTheRoomName" />
+    <widget id="copy-room-id" kind="button" semantics-id="room-settings.copy-room-id" l10n-key="chatViewShortcutCopyRoomId" />
+    <widget id="copy-topic" kind="button" semantics-id="room-settings.copy-topic" l10n-key="chatViewCopyTopic" />
+    <widget id="save-name-topic" kind="button" semantics-id="room-settings.save-name-topic" l10n-key="save" />
+    <widget id="acl-add" kind="button" semantics-id="room-settings.acl-add" l10n-key="roomSettingsBlockAServer" />
   </screen>
 
   <screen id="chat">
-    <widget id="message-list" kind="list" semantics-id="chat.message-list"/>
-    <widget id="message-bubble" kind="list" semantics-id="chat.message-bubble"/>
-    <widget id="quick-reaction" kind="button" semantics-id="chat.quick-reaction"/>
-    <widget id="reaction-chip" kind="button" semantics-id="chat.reaction-chip"/>
-    <widget id="message-retry" kind="button" semantics-id="chat.message-retry"/>
-    <widget id="url-preview-stack" kind="list" semantics-id="chat.url-preview-stack" key="bc-url-preview-stack-" param="url"/>
-    <widget id="x-edit-version" kind="list" semantics-id="chat.x-edit-version" key="x_edit_version_" param="index" param-type="int"/>
-    <widget id="bc-timestamp-text" kind="text" semantics-id="chat.bc-timestamp-text" key="bc-timestamp-text"/>
-    <widget id="chat-header-room-name" kind="text" semantics-id="chat.chat-header-room-name" key="chatHeaderRoomName"/>
-    <widget id="chat-header-subtitle" kind="text" semantics-id="chat.chat-header-subtitle" key="chatHeaderSubtitle"/>
-    <widget id="chat-composer-attach-file" kind="button" semantics-id="chat.chat-composer-attach-file" key="chat_composer_attach_file"/>
-    <widget id="attach-sheet-camera" kind="button" semantics-id="chat.attach-sheet-camera" key="attach_sheet_camera"/>
-    <widget id="attach-sheet-photos" kind="button" semantics-id="chat.attach-sheet-photos" key="attach_sheet_photos"/>
-    <widget id="attach-sheet-files" kind="button" semantics-id="chat.attach-sheet-files" key="attach_sheet_files"/>
-    <widget id="attach-sheet-location" kind="button" semantics-id="chat.attach-sheet-location" key="attach_sheet_location"/>
-    <widget id="attach-sheet-live-location" kind="button" semantics-id="chat.attach-sheet-live-location" key="attach_sheet_live_location"/>
-    <widget id="attach-sheet-gif" kind="button" semantics-id="chat.attach-sheet-gif" key="attach_sheet_gif"/>
-    <widget id="recent-files-browse" kind="button" semantics-id="chat.recent-files-browse" key="recent_files_browse"/>
-    <widget id="recent-files-item" kind="list" semantics-id="chat.recent-files-item" key="recent_files_item_" param="index" param-type="int"/>
-    <widget id="chat-composer-emoji-entry" kind="button" semantics-id="chat.chat-composer-emoji-entry" key="chat_composer_emoji_entry"/>
-    <widget id="chat-composer-field" kind="text-field" semantics-id="chat.chat-composer-field" key="chat_composer_field"/>
-    <widget id="chat-composer-emoji-stickers" kind="button" semantics-id="chat.chat-composer-emoji-stickers" l10n-key="chatInputEmojiStickersTooltip"/>
-    <widget id="chat-composer-sticker-entry" kind="button" semantics-id="chat.chat-composer-sticker-entry" key="chat_composer_sticker_entry"/>
-    <widget id="chat-send-button" kind="button" semantics-id="chat.chat-send-button" key="chat_send_button"/>
-    <widget id="remove-metadata-toggle" kind="toggle" semantics-id="chat.remove-metadata-toggle" key="remove-metadata-toggle"/>
-    <widget id="timeline-box" kind="list" semantics-id="chat.timeline-box" key="timelineBox"/>
-    <widget id="x-edit-history-dialog" kind="list" semantics-id="chat.x-edit-history-dialog" key="x_edit_history_dialog"/>
-    <widget id="x-edit-history-open" kind="button" semantics-id="chat.x-edit-history-open" key="x_edit_history_open"/>
-    <widget id="chat-menu-edit" kind="button" semantics-id="chat.chat-menu-edit" key="chat_menu_edit"/>
-    <widget id="chat-menu-delete" kind="button" semantics-id="chat.chat-menu-delete" key="chat_menu_delete"/>
-    <widget id="chat-menu-report" kind="button" semantics-id="chat.chat-menu-report" key="chat_menu_report"/>
-    <widget id="chat-delete-confirm" kind="button" semantics-id="chat.chat-delete-confirm" key="chat_delete_confirm"/>
-    <widget id="x-tick-deleted" kind="icon" semantics-id="chat.x-tick-deleted" key="x_tick_deleted"/>
-    <widget id="x-tick-delivered" kind="icon" semantics-id="chat.x-tick-delivered" key="x_tick_delivered"/>
-    <widget id="x-tick-read" kind="icon" semantics-id="chat.x-tick-read" key="x_tick_read"/>
-    <widget id="x-tick-sent" kind="icon" semantics-id="chat.x-tick-sent" key="x_tick_sent"/>
-    <widget id="cancel-upload" kind="button" semantics-id="chat.cancel-upload" key="cancel_upload" l10n-key="chatViewCancelUpload"/>
-    <widget id="video-note-bubble" kind="button" semantics-id="chat.video-note-bubble" key="video_note_bubble"/>
-    <widget id="attach-video-note" kind="button" semantics-id="chat.attach-video-note" key="attach_video_note"/>
-    <widget id="menu-room-settings" kind="button" semantics-id="chat.menu-room-settings" key="chat_menu_room_settings" l10n-key="roomSettingsTitle"/>
+    <widget id="message-list" kind="list" semantics-id="chat.message-list" />
+    <widget id="message-bubble" kind="list" semantics-id="chat.message-bubble" />
+    <widget id="quick-reaction" kind="button" semantics-id="chat.quick-reaction" />
+    <widget id="reaction-chip" kind="button" semantics-id="chat.reaction-chip" />
+    <widget id="message-retry" kind="button" semantics-id="chat.message-retry" />
+    <widget id="url-preview-stack" kind="list" semantics-id="chat.url-preview-stack" key="bc-url-preview-stack-" param="url" />
+    <widget id="x-edit-version" kind="list" semantics-id="chat.x-edit-version" key="x_edit_version_" param="index" param-type="int" />
+    <widget id="bc-timestamp-text" kind="text" semantics-id="chat.bc-timestamp-text" key="bc-timestamp-text" />
+    <widget id="chat-header-room-name" kind="text" semantics-id="chat.chat-header-room-name" key="chatHeaderRoomName" />
+    <widget id="chat-header-subtitle" kind="text" semantics-id="chat.chat-header-subtitle" key="chatHeaderSubtitle" />
+    <widget id="chat-composer-attach-file" kind="button" semantics-id="chat.chat-composer-attach-file" key="chat_composer_attach_file" />
+    <widget id="attach-sheet-camera" kind="button" semantics-id="chat.attach-sheet-camera" key="attach_sheet_camera" />
+    <widget id="attach-sheet-photos" kind="button" semantics-id="chat.attach-sheet-photos" key="attach_sheet_photos" />
+    <widget id="attach-sheet-files" kind="button" semantics-id="chat.attach-sheet-files" key="attach_sheet_files" />
+    <widget id="attach-sheet-location" kind="button" semantics-id="chat.attach-sheet-location" key="attach_sheet_location" />
+    <widget id="attach-sheet-live-location" kind="button" semantics-id="chat.attach-sheet-live-location" key="attach_sheet_live_location" />
+    <widget id="attach-sheet-gif" kind="button" semantics-id="chat.attach-sheet-gif" key="attach_sheet_gif" />
+    <widget id="recent-files-browse" kind="button" semantics-id="chat.recent-files-browse" key="recent_files_browse" />
+    <widget id="recent-files-item" kind="list" semantics-id="chat.recent-files-item" key="recent_files_item_" param="index" param-type="int" />
+    <widget id="chat-composer-emoji-entry" kind="button" semantics-id="chat.chat-composer-emoji-entry" key="chat_composer_emoji_entry" />
+    <widget id="chat-composer-field" kind="text-field" semantics-id="chat.chat-composer-field" key="chat_composer_field" />
+    <widget id="chat-composer-emoji-stickers" kind="button" semantics-id="chat.chat-composer-emoji-stickers" l10n-key="chatInputEmojiStickersTooltip" />
+    <widget id="chat-composer-sticker-entry" kind="button" semantics-id="chat.chat-composer-sticker-entry" key="chat_composer_sticker_entry" />
+    <widget id="chat-send-button" kind="button" semantics-id="chat.chat-send-button" key="chat_send_button" />
+    <widget id="remove-metadata-toggle" kind="toggle" semantics-id="chat.remove-metadata-toggle" key="remove-metadata-toggle" />
+    <widget id="timeline-box" kind="list" semantics-id="chat.timeline-box" key="timelineBox" />
+    <widget id="x-edit-history-dialog" kind="list" semantics-id="chat.x-edit-history-dialog" key="x_edit_history_dialog" />
+    <widget id="x-edit-history-open" kind="button" semantics-id="chat.x-edit-history-open" key="x_edit_history_open" />
+    <widget id="chat-menu-edit" kind="button" semantics-id="chat.chat-menu-edit" key="chat_menu_edit" />
+    <widget id="chat-menu-delete" kind="button" semantics-id="chat.chat-menu-delete" key="chat_menu_delete" />
+    <widget id="chat-menu-report" kind="button" semantics-id="chat.chat-menu-report" key="chat_menu_report" />
+    <widget id="chat-delete-confirm" kind="button" semantics-id="chat.chat-delete-confirm" key="chat_delete_confirm" />
+    <widget id="x-tick-deleted" kind="icon" semantics-id="chat.x-tick-deleted" key="x_tick_deleted" />
+    <widget id="x-tick-delivered" kind="icon" semantics-id="chat.x-tick-delivered" key="x_tick_delivered" />
+    <widget id="x-tick-read" kind="icon" semantics-id="chat.x-tick-read" key="x_tick_read" />
+    <widget id="x-tick-sent" kind="icon" semantics-id="chat.x-tick-sent" key="x_tick_sent" />
+    <widget id="cancel-upload" kind="button" semantics-id="chat.cancel-upload" key="cancel_upload" l10n-key="chatViewCancelUpload" />
+    <widget id="video-note-bubble" kind="button" semantics-id="chat.video-note-bubble" key="video_note_bubble" />
+    <widget id="attach-video-note" kind="button" semantics-id="chat.attach-video-note" key="attach_video_note" />
+    <widget id="room-options" kind="button" semantics-id="chat.room-options" key="chat_room_options" l10n-key="chatViewRoomOptionsTooltip" /><widget id="menu-room-settings" kind="button" semantics-id="chat.menu-room-settings" key="chat_menu_room_settings" l10n-key="roomSettingsTitle" />
   </screen>
 
   <screen id="sticker-manager">
-    <widget id="import-pack" kind="button" semantics-id="sticker-manager.import-pack" l10n-key="importStickerPackTooltip"/>
-    <widget id="import-photos" kind="button" semantics-id="sticker-manager.import-photos" l10n-key="importPhotosTooltip"/>
-    <widget id="sticker-tile" kind="button" semantics-id="sticker-manager.sticker-tile"/>
+    <widget id="import-pack" kind="button" semantics-id="sticker-manager.import-pack" l10n-key="importStickerPackTooltip" />
+    <widget id="import-photos" kind="button" semantics-id="sticker-manager.import-photos" l10n-key="importPhotosTooltip" />
+    <widget id="sticker-tile" kind="button" semantics-id="sticker-manager.sticker-tile" />
   </screen>
 
-  <!-- the shared confirmDialog helper's two buttons (lib/barechat/ui/utils.dart) -->
+  
   <screen id="startup-error">
-    <widget id="title" kind="text" semantics-id="startup-error.title" key="startup_error_title" l10n-key="startupErrorTitle"/>
-    <widget id="details" kind="text" semantics-id="startup-error.details" key="startup_error_details"/>
-    <widget id="retry" kind="button" semantics-id="startup-error.retry" key="startup_error_retry_button" l10n-key="retry"/>
-    <widget id="reset" kind="button" semantics-id="startup-error.reset" key="startup_error_reset_button" l10n-key="startupResetButton"/>
+    <widget id="title" kind="text" semantics-id="startup-error.title" key="startup_error_title" l10n-key="startupErrorTitle" />
+    <widget id="details" kind="text" semantics-id="startup-error.details" key="startup_error_details" />
+    <widget id="retry" kind="button" semantics-id="startup-error.retry" key="startup_error_retry_button" l10n-key="retry" />
+    <widget id="reset" kind="button" semantics-id="startup-error.reset" key="startup_error_reset_button" l10n-key="startupResetButton" />
   </screen>
 
   <screen id="dialog">
-    <widget id="confirm" kind="button" semantics-id="dialog.confirm"/>
-    <widget id="cancel" kind="button" semantics-id="dialog.cancel"/>
-    <widget id="close" kind="button" semantics-id="dialog.close" l10n-key="close"/>
-    <widget id="recovery-close" kind="button" semantics-id="dialog.recovery-close" l10n-key="close"/>
-    <widget id="new-group-encrypt-switch" kind="toggle" semantics-id="dialog.new-group-encrypt-switch" key="newGroupEncryptSwitch" l10n-key="newGroupEncryptLabel"/>
-    <widget id="report-reason-field" kind="text-field" semantics-id="dialog.report-reason-field" l10n-key="chatViewReportReasonHint"/>
-    <widget id="report-confirm" kind="button" semantics-id="dialog.report-confirm" key="dialog_report_confirm" l10n-key="report"/>
+    <widget id="confirm" kind="button" semantics-id="dialog.confirm" />
+    <widget id="cancel" kind="button" semantics-id="dialog.cancel" />
+    <widget id="close" kind="button" semantics-id="dialog.close" l10n-key="close" />
+    <widget id="recovery-close" kind="button" semantics-id="dialog.recovery-close" l10n-key="close" />
+    <widget id="new-group-encrypt-switch" kind="toggle" semantics-id="dialog.new-group-encrypt-switch" key="newGroupEncryptSwitch" l10n-key="newGroupEncryptLabel" />
+    <widget id="report-reason-field" kind="text-field" semantics-id="dialog.report-reason-field" l10n-key="chatViewReportReasonHint" />
+    <widget id="report-confirm" kind="button" semantics-id="dialog.report-confirm" key="dialog_report_confirm" l10n-key="report" />
   </screen>
 
   <screen id="member-list">
-    <widget id="member-row" kind="list" semantics-id="member-list.member-row"/>
-    <widget id="ignore-user" kind="button" semantics-id="member-list.ignore-user" key="member_list_ignore_user" l10n-key="devicesIgnoreButton"/>
-    <widget id="unignore-user" kind="button" semantics-id="member-list.unignore-user" key="member_list_unignore_user" l10n-key="memberListUnignore"/>
+    <widget id="member-row" kind="list" semantics-id="member-list.member-row" />
+    <widget id="ignore-user" kind="button" semantics-id="member-list.ignore-user" key="member_list_ignore_user" l10n-key="devicesIgnoreButton" />
+    <widget id="unignore-user" kind="button" semantics-id="member-list.unignore-user" key="member_list_unignore_user" l10n-key="memberListUnignore" />
   </screen>
 
-  <frame id="01-start-a" screen="login"/>
-  <frame id="01b-bad-addr-settled" screen="login"/>
-  <frame id="01c-http-warn-settled" screen="login"/>
-  <frame id="04-list-a"/>
-  <frame id="05-chat-a"/>
-  <frame id="07-b-to-a"/>
-  <frame id="08-a-to-b"/>
-  <frame id="08-hover-a"/>
-  <frame id="09-react-a"/>
-  <frame id="12-net-up"/>
-  <frame id="15-del-a"/>
+  <frame id="01-start-a" screen="login" />
+  <frame id="01b-bad-addr-settled" screen="login" />
+  <frame id="01c-http-warn-settled" screen="login" />
+  <frame id="04-list-a" />
+  <frame id="05-chat-a" />
+  <frame id="07-b-to-a" />
+  <frame id="08-a-to-b" />
+  <frame id="08-hover-a" />
+  <frame id="09-react-a" />
+  <frame id="12-net-up" />
+  <frame id="15-del-a" />
 
-  <!-- Scenario steps, generated into tool/scenario/generated/<scenario>.<platform>.g.tsv by
-       scripts/gen_schema.py. A check step names the semantics id it reads; the generator marks
-       a step wired=yes only when a screen widget carries that id, otherwise the runner reports
-       the step as unwired and does not fall back to OCR. chat-open-toolbar: after Alt+F4 and a relaunch the
-       E2EE room preview is not the empty placeholder, and a message can be left-clicked. The
-       former last step (the message toolbar inside the list viewport) was removed: lib has no
-       message toolbar widget (selection actions are flat AppBar actions, chat_view.dart roomHeaderActions). -->
+  
   <scenario id="chat-open-toolbar">
-    <step id="relaunch" action="relaunch-app" platforms="linux windows"/>
-    <step id="preview-not-placeholder" action="check" semantics-id="chatlist.room-preview" assert="text-not-equals" l10n-key="noMessagesYet" platforms="linux windows"/>
-    <step id="click-message" action="click-left" semantics-id="chat.message-bubble" platforms="linux windows"/>
+    <step id="relaunch" action="relaunch-app" platforms="linux windows" />
+    <step id="preview-not-placeholder" action="check" semantics-id="chatlist.room-preview" assert="text-not-equals" l10n-key="noMessagesYet" platforms="linux windows" />
+    <step id="click-message" action="click-left" semantics-id="chat.message-bubble" platforms="linux windows" />
   </scenario>
 
-  <!-- Headless widget scenario for the login screen, generated into
-       test/barechat/generated/login_scenario_g_test.dart. Steps find widgets by the semantics ids
-       above; the error text is the l10n string named by l10n-key. The password is a fake value. -->
+  
   <scenario id="login">
-    <step id="enter-homeserver" action="enter-text" semantics-id="login.homeserver" value="https://example.org" platforms="headless"/>
-    <step id="enter-username" action="enter-text" semantics-id="login.username" value="alice" platforms="headless"/>
-    <step id="enter-password" action="enter-text" semantics-id="login.password" value="wrong" platforms="headless"/>
-    <step id="tap-sign-in" action="tap" semantics-id="login.sign-in" platforms="headless"/>
-    <step id="expect-wrong-password" action="expect-text" semantics-id="login.error" l10n-key="loginErrorWrongPassword" platforms="headless"/>
+    <step id="enter-homeserver" action="enter-text" semantics-id="login.homeserver" value="https://example.org" platforms="headless" />
+    <step id="enter-username" action="enter-text" semantics-id="login.username" value="alice" platforms="headless" />
+    <step id="enter-password" action="enter-text" semantics-id="login.password" value="wrong" platforms="headless" />
+    <step id="tap-sign-in" action="tap" semantics-id="login.sign-in" platforms="headless" />
+    <step id="expect-wrong-password" action="expect-text" semantics-id="login.error" l10n-key="loginErrorWrongPassword" platforms="headless" />
   </scenario>
 
-  <!-- Headless registration scenario: the sign-in form switched to "no account? register", a
-       homeserver, user name and password, submit: the backend gets one register call for that
-       homeserver and user, and the form gives way to the chat list. -->
+  
   <scenario id="register">
-    <step id="tap-register-toggle" action="tap" semantics-id="login.register" platforms="headless"/>
-    <step id="enter-homeserver" action="enter-text" semantics-id="login.homeserver" value="https://example.org" platforms="headless"/>
-    <step id="enter-username" action="enter-text" semantics-id="login.username" value="newuser" platforms="headless"/>
-    <step id="enter-password" action="enter-text" semantics-id="login.password" value="s3cret-pass" platforms="headless"/>
-    <step id="tap-submit" action="tap" semantics-id="login.sign-in" platforms="headless"/>
-    <step id="expect-one-register" action="expect-backend-call" value="count:register:=1" platforms="headless"/>
-    <step id="expect-register-call" action="expect-backend-call" value="register:https://example.org|newuser" platforms="headless"/>
-    <step id="expect-form-gone" action="expect-absent" semantics-id="login.sign-in" platforms="headless"/>
-    <step id="expect-chat-list-page" action="expect-text" value="rooms page" platforms="headless"/>
+    <step id="tap-register-toggle" action="tap" semantics-id="login.register" platforms="headless" />
+    <step id="enter-homeserver" action="enter-text" semantics-id="login.homeserver" value="https://example.org" platforms="headless" />
+    <step id="enter-username" action="enter-text" semantics-id="login.username" value="newuser" platforms="headless" />
+    <step id="enter-password" action="enter-text" semantics-id="login.password" value="s3cret-pass" platforms="headless" />
+    <step id="tap-submit" action="tap" semantics-id="login.sign-in" platforms="headless" />
+    <step id="expect-one-register" action="expect-backend-call" value="count:register:=1" platforms="headless" />
+    <step id="expect-register-call" action="expect-backend-call" value="register:https://example.org|newuser" platforms="headless" />
+    <step id="expect-form-gone" action="expect-absent" semantics-id="login.sign-in" platforms="headless" />
+    <step id="expect-chat-list-page" action="expect-text" value="rooms page" platforms="headless" />
   </scenario>
 
-  <!-- Headless logout scenario: open the chat list's more menu, choose Logout, the confirmation
-       dialog asks the question, confirm, and the login screen is shown. -->
+  
   <scenario id="logout">
-    <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless"/>
-    <step id="choose-logout" action="tap" semantics-id="chatlist.menu-logout" by="key" platforms="headless"/>
-    <step id="expect-confirm-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless"/>
-    <step id="confirm-logout" action="tap" semantics-id="dialog.confirm" platforms="headless"/>
-    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
+    <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless" />
+    <step id="choose-logout" action="tap" semantics-id="chatlist.menu-logout" by="key" platforms="headless" />
+    <step id="expect-confirm-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless" />
+    <step id="confirm-logout" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless" />
   </scenario>
 
-  <!-- Second account (REQ-AUTH-032): signed-in A opens "add account", signs in B on a second
-       server, switches A<->B, and each sees a message from the other side in their own list. The
-       stand and the two accounts come from the scenario's environment, never from this file: the
-       enter-text values are placeholders the driver ignores, and the message markers are the
-       shared tokens in tool/scenario/second_account_steps.json. The switch and message legs are
-       driver-only steps, run by the console driver on each platform's stand. REQ-AUTH-032 asks for
-       two genuinely different homeservers: only the linux/windows stands give the scenario a second
-       server (BARECHAT_HS_SECOND). The headless harness has one stub backend/one stand and no
-       backend-emit, so it can only fake that leg — the scenario has no headless steps and no
-       headless table, the same way chat-open-toolbar is linux/windows only. -->
+  
   <scenario id="add-second-account">
-    <step id="expect-account-a" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows"/>
-    <step id="open-add-account" action="tap" semantics-id="local-home.local-add-account-action" platforms="linux windows"/>
-    <step id="expect-second-signin" action="expect-present" semantics-id="login.homeserver" platforms="linux windows"/>
-    <step id="enter-b-homeserver" action="enter-text" semantics-id="login.homeserver" value="SECOND_SERVER_FROM_ENV" platforms="linux windows"/>
-    <step id="enter-b-username" action="enter-text" semantics-id="login.username" value="ACCOUNT_B_FROM_ENV" platforms="linux windows"/>
-    <step id="enter-b-password" action="enter-text" semantics-id="login.password" value="PASSWORD_B_FROM_ENV" platforms="linux windows"/>
-    <step id="sign-in-b" action="tap" semantics-id="login.sign-in" platforms="linux windows"/>
-    <step id="expect-b-chat-list" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows"/>
-    <step id="switch-to-a" action="backend-emit" value="SWITCH_TO_A" platforms="linux windows"/>
-    <step id="expect-a-chat-list" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows"/>
-    <step id="switch-to-b" action="backend-emit" value="SWITCH_TO_B" platforms="linux windows"/>
-    <step id="expect-b-chat-list-again" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows"/>
-    <step id="b-sends-to-a" action="backend-emit" value="SECOND_ACCOUNT_B_TO_A" platforms="linux windows"/>
-    <step id="a-sees-b-message" action="expect-text" semantics-id="chat.message-bubble" value="SECOND_ACCOUNT_B_TO_A" platforms="linux windows"/>
-    <step id="a-sends-to-b" action="backend-emit" value="SECOND_ACCOUNT_A_TO_B" platforms="linux windows"/>
-    <step id="b-sees-a-message" action="expect-text" semantics-id="chat.message-bubble" value="SECOND_ACCOUNT_A_TO_B" platforms="linux windows"/>
+    <step id="expect-account-a" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows" />
+    <step id="open-add-account" action="tap" semantics-id="local-home.local-add-account-action" platforms="linux windows" />
+    <step id="expect-second-signin" action="expect-present" semantics-id="login.homeserver" platforms="linux windows" />
+    <step id="enter-b-homeserver" action="enter-text" semantics-id="login.homeserver" value="SECOND_SERVER_FROM_ENV" platforms="linux windows" />
+    <step id="enter-b-username" action="enter-text" semantics-id="login.username" value="ACCOUNT_B_FROM_ENV" platforms="linux windows" />
+    <step id="enter-b-password" action="enter-text" semantics-id="login.password" value="PASSWORD_B_FROM_ENV" platforms="linux windows" />
+    <step id="sign-in-b" action="tap" semantics-id="login.sign-in" platforms="linux windows" />
+    <step id="expect-b-chat-list" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows" />
+    <step id="switch-to-a" action="backend-emit" value="SWITCH_TO_A" platforms="linux windows" />
+    <step id="expect-a-chat-list" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows" />
+    <step id="switch-to-b" action="backend-emit" value="SWITCH_TO_B" platforms="linux windows" />
+    <step id="expect-b-chat-list-again" action="expect-present" semantics-id="chatlist.room-row" platforms="linux windows" />
+    <step id="b-sends-to-a" action="backend-emit" value="SECOND_ACCOUNT_B_TO_A" platforms="linux windows" />
+    <step id="a-sees-b-message" action="expect-text" semantics-id="chat.message-bubble" value="SECOND_ACCOUNT_B_TO_A" platforms="linux windows" />
+    <step id="a-sends-to-b" action="backend-emit" value="SECOND_ACCOUNT_A_TO_B" platforms="linux windows" />
+    <step id="b-sees-a-message" action="expect-text" semantics-id="chat.message-bubble" value="SECOND_ACCOUNT_A_TO_B" platforms="linux windows" />
   </scenario>
 
-  <!-- Headless logout-devices scenario: server-side logout of other sessions makes the app return to login -->
+  
   <scenario id="logout-devices">
-    <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless"/>
-    <step id="choose-logout-devices" action="tap" semantics-id="chatlist.menu-logout-devices" by="key" platforms="headless"/>
-    <step id="expect-confirm-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless"/>
-    <step id="confirm-logout-devices" action="tap" semantics-id="dialog.confirm" platforms="headless"/>
-    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
+    <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless" />
+    <step id="choose-logout-devices" action="tap" semantics-id="chatlist.menu-logout-devices" by="key" platforms="headless" />
+    <step id="expect-confirm-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless" />
+    <step id="confirm-logout-devices" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless" />
   </scenario>
 
-  <!-- Headless open-room scenario: from the chat list tap the room row; the chat opens with its
-       message list, and a message the stub backend serves is in a bubble. Run by the generic widget
-       test (test/barechat/schema_scenarios_test.dart); expect-text with a value compares that literal. -->
+  
   <scenario id="open-room">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-message-list" action="expect-present" semantics-id="chat.message-list" platforms="headless"/>
-    <step id="expect-stub-message" action="expect-text" semantics-id="chat.message-bubble" value="body number 0" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-message-list" action="expect-present" semantics-id="chat.message-list" platforms="headless" />
+    <step id="expect-stub-message" action="expect-text" semantics-id="chat.message-bubble" value="body number 0" platforms="headless" />
   </scenario>
 
-  <!-- Headless send-message scenario: from the chat list open the room, type a text into the
-       composer field, tap the send button; the stub backend takes the text and the message list
-       shows it as a bubble. Run by the generic widget test (test/barechat/schema_scenarios_test.dart). -->
+  
   <scenario id="send-message">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="hello headless" platforms="headless"/>
-    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="hello headless" platforms="headless"/>
-    <step id="expect-backend-got-send" action="expect-backend-call" value="send:hello headless" platforms="headless"/>
-    <step id="backend-confirms" action="wait-sync" platforms="headless"/>
-    <step id="expect-sent-message-after-confirm" action="expect-text" semantics-id="chat.message-bubble" value="hello headless" platforms="headless"/>
-    <step id="expect-one-bubble-per-message" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="hello headless" platforms="headless" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="hello headless" platforms="headless" />
+    <step id="expect-backend-got-send" action="expect-backend-call" value="send:hello headless" platforms="headless" />
+    <step id="backend-confirms" action="wait-sync" platforms="headless" />
+    <step id="expect-sent-message-after-confirm" action="expect-text" semantics-id="chat.message-bubble" value="hello headless" platforms="headless" />
+    <step id="expect-one-bubble-per-message" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless" />
   </scenario>
 
-  <!-- Headless receive-message scenario: the room is open; the other side's message is emitted by
-       the scripted backend (backend-emit, value = the body) with its next sync answer, and a bubble
-       with that text appears. Run by the generic widget test. -->
+  
   <scenario id="receive-message">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-no-incoming-yet" action="expect-absent" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless"/>
-    <step id="expect-sender-not-shown-yet" action="expect-absent" value="yuki" platforms="headless"/>
-    <step id="backend-emits-message" action="backend-emit" value="hello from the other side" platforms="headless"/>
-    <step id="expect-incoming-message" action="expect-text" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless"/>
-    <step id="expect-incoming-sender-name" action="expect-text" value="yuki" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-no-incoming-yet" action="expect-absent" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless" />
+    <step id="expect-sender-not-shown-yet" action="expect-absent" value="yuki" platforms="headless" />
+    <step id="backend-emits-message" action="backend-emit" value="hello from the other side" platforms="headless" />
+    <step id="expect-incoming-message" action="expect-text" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless" />
+    <step id="expect-incoming-sender-name" action="expect-text" value="yuki" platforms="headless" />
   </scenario>
 
-  <!-- Headless reaction scenario: the room is open; a long-press on a bubble (value = a text inside
-       it) opens the message menu, the quick reaction whose emoji is the value of the tap step is
-       chosen, and the scripted backend records it and reflects it back; the reaction chip with the
-       count 1 shows (expect-text inside the chip). Run by the generic widget test. -->
+  
   <scenario id="reaction">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-no-chip-yet" action="expect-absent" semantics-id="chat.reaction-chip" platforms="headless"/>
-    <step id="long-press-bubble" action="long-press" semantics-id="chat.message-bubble" value="body number 0" platforms="headless"/>
-    <step id="pick-quick-reaction" action="tap" semantics-id="chat.quick-reaction" value="👍" platforms="headless"/>
-    <step id="expect-chip-emoji" action="expect-text" semantics-id="chat.reaction-chip" value="👍" platforms="headless"/>
-    <step id="expect-chip-count" action="expect-text" semantics-id="chat.reaction-chip" value="1" platforms="headless"/>
-    <step id="expect-backend-got-reaction" action="expect-backend-call" value="react:$e0 👍" platforms="headless"/>
-    <step id="backend-reflects-reaction" action="wait-sync" platforms="headless"/>
-    <step id="expect-chip-count-after-sync" action="expect-text" semantics-id="chat.reaction-chip" value="1" platforms="headless"/>
-    <step id="tap-chip-again" action="tap" semantics-id="chat.reaction-chip" platforms="headless"/>
-    <step id="expect-backend-got-unreact" action="expect-backend-call" value="redact:$react1" platforms="headless"/>
-    <step id="backend-syncs-redaction" action="wait-sync" platforms="headless"/>
-    <step id="expect-chip-gone" action="expect-absent" semantics-id="chat.reaction-chip" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-no-chip-yet" action="expect-absent" semantics-id="chat.reaction-chip" platforms="headless" />
+    <step id="long-press-bubble" action="long-press" semantics-id="chat.message-bubble" value="body number 0" platforms="headless" />
+    <step id="pick-quick-reaction" action="tap" semantics-id="chat.quick-reaction" value="👍" platforms="headless" />
+    <step id="expect-chip-emoji" action="expect-text" semantics-id="chat.reaction-chip" value="👍" platforms="headless" />
+    <step id="expect-chip-count" action="expect-text" semantics-id="chat.reaction-chip" value="1" platforms="headless" />
+    <step id="expect-backend-got-reaction" action="expect-backend-call" value="react:$e0 👍" platforms="headless" />
+    <step id="backend-reflects-reaction" action="wait-sync" platforms="headless" />
+    <step id="expect-chip-count-after-sync" action="expect-text" semantics-id="chat.reaction-chip" value="1" platforms="headless" />
+    <step id="tap-chip-again" action="tap" semantics-id="chat.reaction-chip" platforms="headless" />
+    <step id="expect-backend-got-unreact" action="expect-backend-call" value="redact:$react1" platforms="headless" />
+    <step id="backend-syncs-redaction" action="wait-sync" platforms="headless" />
+    <step id="expect-chip-gone" action="expect-absent" semantics-id="chat.reaction-chip" platforms="headless" />
   </scenario>
 
-  <!-- Headless delete-own scenario: a message sent from the composer is deleted through its
-       message menu; the confirmation dialog is confirmed, the scripted backend records the
-       redaction of the real event id (the id its send answer returned), and the bubble shows the
-       removed-message label instead of the text. Run by the generic widget test. -->
+  
   <scenario id="delete-own">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="delete me" platforms="headless"/>
-    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="backend-confirms" action="wait-sync" platforms="headless"/>
-    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="delete me" platforms="headless"/>
-    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="delete me" platforms="headless"/>
-    <step id="choose-delete" action="tap" semantics-id="chat.chat-menu-delete" by="key" platforms="headless"/>
-    <step id="confirm-delete" action="tap" semantics-id="chat.chat-delete-confirm" by="key" platforms="headless"/>
-    <step id="expect-backend-got-redact" action="expect-backend-call" value="redact:$sent1" platforms="headless"/>
-    <step id="expect-text-gone" action="expect-absent" semantics-id="chat.message-bubble" value="delete me" platforms="headless"/>
-    <step id="expect-removed-label" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewMessageRemovedLabel" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="delete me" platforms="headless" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="backend-confirms" action="wait-sync" platforms="headless" />
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="delete me" platforms="headless" />
+    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="delete me" platforms="headless" />
+    <step id="choose-delete" action="tap" semantics-id="chat.chat-menu-delete" by="key" platforms="headless" />
+    <step id="confirm-delete" action="tap" semantics-id="chat.chat-delete-confirm" by="key" platforms="headless" />
+    <step id="expect-backend-got-redact" action="expect-backend-call" value="redact:$sent1" platforms="headless" />
+    <step id="expect-text-gone" action="expect-absent" semantics-id="chat.message-bubble" value="delete me" platforms="headless" />
+    <step id="expect-removed-label" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewMessageRemovedLabel" platforms="headless" />
   </scenario>
 
-  <!-- Headless report-message scenario: a sent message is reported through its message menu.
-       The Report tile opens the reason dialog; a reason is entered and confirmed; the scripted
-       backend records reportContent with that reason and the app shows the reported snackbar.
-       Run by the generic widget test. -->
+  
   <scenario id="report-message">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="report me" platforms="headless"/>
-    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="backend-confirms" action="wait-sync" platforms="headless"/>
-    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="report me" platforms="headless"/>
-    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="report me" platforms="headless"/>
-    <step id="choose-report" action="tap" semantics-id="chat.chat-menu-report" by="key" platforms="headless"/>
-    <step id="expect-reason-field" action="expect-present" semantics-id="dialog.report-reason-field" platforms="headless"/>
-    <step id="enter-reason" action="enter-text" semantics-id="dialog.report-reason-field" value="spam" platforms="headless"/>
-    <step id="confirm-report" action="tap" semantics-id="dialog.report-confirm" by="key" platforms="headless"/>
-    <step id="expect-backend-got-report" action="expect-backend-call" value="report:spam" platforms="headless"/>
-    <step id="expect-reported-label" action="expect-text" l10n-key="chatViewMessageReported" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="report me" platforms="headless" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="backend-confirms" action="wait-sync" platforms="headless" />
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="report me" platforms="headless" />
+    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="report me" platforms="headless" />
+    <step id="choose-report" action="tap" semantics-id="chat.chat-menu-report" by="key" platforms="headless" />
+    <step id="expect-reason-field" action="expect-present" semantics-id="dialog.report-reason-field" platforms="headless" />
+    <step id="enter-reason" action="enter-text" semantics-id="dialog.report-reason-field" value="spam" platforms="headless" />
+    <step id="confirm-report" action="tap" semantics-id="dialog.report-confirm" by="key" platforms="headless" />
+    <step id="expect-backend-got-report" action="expect-backend-call" value="report:spam" platforms="headless" />
+    <step id="expect-reported-label" action="expect-text" l10n-key="chatViewMessageReported" platforms="headless" />
   </scenario>
 
-  <!-- Headless ignore-user scenario: a member's long-press menu offers Ignore and Unignore.
-       Each is tapped and the scripted backend records ignoreUser/unignoreUser with that member id.
-       Run by the generic widget test. -->
+  
   <scenario id="ignore-user">
-    <step id="long-press-member" action="long-press" semantics-id="member-list.member-row" platforms="headless"/>
-    <step id="choose-ignore" action="tap" semantics-id="member-list.ignore-user" by="key" platforms="headless"/>
-    <step id="expect-backend-got-ignore" action="expect-backend-call" value="ignore:@yuki:localhost" platforms="headless"/>
-    <step id="long-press-member-again" action="long-press" semantics-id="member-list.member-row" platforms="headless"/>
-    <step id="choose-unignore" action="tap" semantics-id="member-list.unignore-user" by="key" platforms="headless"/>
-    <step id="expect-backend-got-unignore" action="expect-backend-call" value="unignore:@yuki:localhost" platforms="headless"/>
+    <step id="long-press-member" action="long-press" semantics-id="member-list.member-row" platforms="headless" />
+    <step id="choose-ignore" action="tap" semantics-id="member-list.ignore-user" by="key" platforms="headless" />
+    <step id="expect-backend-got-ignore" action="expect-backend-call" value="ignore:@yuki:localhost" platforms="headless" />
+    <step id="long-press-member-again" action="long-press" semantics-id="member-list.member-row" platforms="headless" />
+    <step id="choose-unignore" action="tap" semantics-id="member-list.unignore-user" by="key" platforms="headless" />
+    <step id="expect-backend-got-unignore" action="expect-backend-call" value="unignore:@yuki:localhost" platforms="headless" />
   </scenario>
 
-  <!-- Console visibility guard for the same ignore/unignore leg: B really sends a marker into
-       the common room, and after A ignores B the marker must be gone from both the room feed
-       (chat.message-bubble) and the chat-list preview (chatlist.room-preview); unignoring B
-       shows it in both again. Every element is named by its schema semantics id, never by a
-       caption (law 18.12). A system notification is not observable on the console — bc_console
-       draws none — so there is no notification step: the runner cannot assert what no client
-       ever shows. The visibility itself is enforced in the core from the single ignored-user
-       list (social.rs), which the feed and preview readers of bc_console now use too. -->
+  
   <scenario id="ignore-user-visibility">
-    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="console"/>
-    <step id="b-sends-marker" action="send-as-b" value="marker from ignored sender" platforms="console"/>
-    <step id="marker-in-feed" action="expect-text" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console"/>
-    <step id="marker-in-preview" action="expect-text" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console"/>
-    <step id="ignore-b" action="tap" semantics-id="member-list.ignore-user" by="key" platforms="console"/>
-    <step id="feed-hidden-after-ignore" action="expect-absent" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console"/>
-    <step id="preview-hidden-after-ignore" action="expect-absent" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console"/>
-    <step id="unignore-b" action="tap" semantics-id="member-list.unignore-user" by="key" platforms="console"/>
-    <step id="feed-shown-after-unignore" action="expect-text" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console"/>
-    <step id="preview-shown-after-unignore" action="expect-text" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console"/>
+    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="console" />
+    <step id="b-sends-marker" action="send-as-b" value="marker from ignored sender" platforms="console" />
+    <step id="marker-in-feed" action="expect-text" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console" />
+    <step id="marker-in-preview" action="expect-text" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console" />
+    <step id="ignore-b" action="tap" semantics-id="member-list.ignore-user" by="key" platforms="console" />
+    <step id="feed-hidden-after-ignore" action="expect-absent" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console" />
+    <step id="preview-hidden-after-ignore" action="expect-absent" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console" />
+    <step id="unignore-b" action="tap" semantics-id="member-list.unignore-user" by="key" platforms="console" />
+    <step id="feed-shown-after-unignore" action="expect-text" semantics-id="chat.message-bubble" value="marker from ignored sender" platforms="console" />
+    <step id="preview-shown-after-unignore" action="expect-text" semantics-id="chatlist.room-preview" value="marker from ignored sender" platforms="console" />
   </scenario>
 
-  <!-- Headless edit-own scenario: a message sent from the composer is edited through its message
-       menu: Edit puts its text back into the composer, the new text is sent, the scripted backend
-       records the edit of the real event id (the id its send answer returned) and reflects it back
-       as an m.replace event; the bubble shows the new text (once) and the "edited" mark, and the
-       old text is gone. Run by the generic widget test. -->
+  
   <scenario id="edit-own">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless"/>
-    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="backend-confirms" action="wait-sync" platforms="headless"/>
-    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
-    <step id="expect-header-room-name" action="expect-present" semantics-id="chat.chat-header-room-name" by="key" platforms="headless"/>
-    <step id="expect-header-subtitle" action="expect-present" semantics-id="chat.chat-header-subtitle" by="key" platforms="headless"/>
-    <step id="expect-timeline-box" action="expect-present" semantics-id="chat.timeline-box" by="key" platforms="headless"/>
-    <step id="expect-tick-sent" action="expect-present" semantics-id="chat.x-tick-sent" by="key" platforms="headless"/>
-    <step id="expect-not-edited-yet" action="expect-absent" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless"/>
-    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
-    <step id="choose-edit" action="tap" semantics-id="chat.chat-menu-edit" by="key" platforms="headless"/>
-    <step id="expect-composer-has-old-text" action="expect-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless"/>
-    <step id="enter-new-text" action="enter-text" semantics-id="chat.chat-composer-field" value="the original" platforms="headless"/>
-    <step id="tap-send-edit" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="expect-backend-got-edit" action="expect-backend-call" value="edit:$sent1 the original" platforms="headless"/>
-    <step id="expect-no-second-send" action="expect-backend-call" value="count:send:=1" platforms="headless"/>
-    <step id="expect-new-text" action="expect-text" semantics-id="chat.message-bubble" value="the original" platforms="headless"/>
-    <step id="expect-edited-mark" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless"/>
-    <step id="expect-old-text-gone" action="expect-absent" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
-    <step id="backend-reflects-edit" action="wait-sync" platforms="headless"/>
-    <step id="expect-new-text-after-sync" action="expect-text" semantics-id="chat.message-bubble" value="the original" platforms="headless"/>
-    <step id="expect-edited-mark-after-sync" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless"/>
-    <step id="expect-old-text-gone-after-sync" action="expect-absent" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
-    <step id="expect-one-bubble-per-message" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
-    <step id="open-attach-sheet" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
-    <step id="expect-attach-camera" action="expect-present" semantics-id="chat.attach-sheet-camera" by="key" platforms="headless"/>
-    <step id="expect-attach-photos" action="expect-present" semantics-id="chat.attach-sheet-photos" by="key" platforms="headless"/>
-    <step id="expect-attach-files" action="expect-present" semantics-id="chat.attach-sheet-files" by="key" platforms="headless"/>
-    <step id="expect-attach-location" action="expect-present" semantics-id="chat.attach-sheet-location" by="key" platforms="headless"/>
-    <step id="expect-attach-live-location" action="expect-present" semantics-id="chat.attach-sheet-live-location" by="key" platforms="headless"/>
-    <step id="expect-attach-gif" action="expect-present" semantics-id="chat.attach-sheet-gif" by="key" platforms="headless"/>
-    <step id="open-files-from-sheet" action="tap" semantics-id="chat.attach-sheet-files" by="key" platforms="headless"/>
-    <step id="expect-recent-files-browse" action="expect-present" semantics-id="chat.recent-files-browse" by="key" platforms="headless"/>
-    <step id="expect-recent-files-item" action="expect-present" semantics-id="chat.recent-files-item" platforms="headless"/>
-    <step id="close-recent-files" action="tap-text" value="Browse files…" platforms="headless"/>
-    <step id="open-attach-sheet-for-meta" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
-    <step id="tap-files-tile-meta" action="tap-text" l10n-key="files" platforms="headless"/>
-    <step id="tap-browse-meta" action="tap-text" value="Browse files…" platforms="headless"/>
-    <step id="expect-remove-metadata-toggle" action="expect-present" semantics-id="chat.remove-metadata-toggle" by="key" platforms="headless"/>
-    <step id="send-pending-file" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="wait-pending-file" action="wait-sync" platforms="headless"/>
-    <step id="open-emoji-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless"/>
-    <step id="expect-emoji-entry" action="expect-present" semantics-id="chat.chat-composer-emoji-entry" by="key" platforms="headless"/>
-    <step id="close-emoji-menu" action="tap" semantics-id="chat.chat-composer-emoji-entry" by="key" platforms="headless"/>
-    <step id="open-edit-history" action="tap" semantics-id="chat.x-edit-history-open" by="key" platforms="headless"/>
-    <step id="expect-edit-history-dialog" action="expect-present" semantics-id="chat.x-edit-history-dialog" by="key" platforms="headless"/>
-    <step id="expect-edit-version" action="expect-present" semantics-id="chat.x-edit-version" platforms="headless"/>
-    <step id="close-edit-history" action="tap-text" value="Close" platforms="headless"/>
-    <step id="expect-timestamp-text" action="expect-present" semantics-id="chat.bc-timestamp-text" by="key" platforms="headless"/>
-    <step id="backend-marks-delivered" action="backend-emit" value="peer delivered ping" platforms="headless"/>
-    <step id="refresh-delivered" action="wait-sync" platforms="headless"/>
-    <step id="expect-tick-delivered" action="expect-present" semantics-id="chat.x-tick-delivered" by="key" platforms="headless"/>
-    <step id="backend-emits-video-note" action="backend-emit" value="m.video|note.mp4|video/mp4|2072|w=64|h=64|duration=2000|videoNote=1" platforms="headless"/>
-    <step id="expect-video-note-bubble" action="expect-present" semantics-id="chat.video-note-bubble" by="key" platforms="headless"/>
-    <step id="backend-emits-url" action="backend-emit" value="see https://example.org/page" platforms="headless"/>
-    <step id="wait-url" action="wait-sync" platforms="headless"/>
-    <step id="expect-url-preview-stack" action="expect-absent" semantics-id="chat.url-preview-stack" platforms="headless"/>
-    <step id="arm-fail-send" action="backend-emit" value="control:fail-next-send" platforms="headless"/>
-    <step id="enter-fail-message" action="enter-text" semantics-id="chat.chat-composer-field" value="will fail" platforms="headless"/>
-    <step id="tap-send-fail" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="wait-fail" action="wait-sync" platforms="headless"/>
-    <step id="expect-message-retry" action="expect-present" semantics-id="chat.message-retry" platforms="headless"/>
-  </scenario>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="backend-confirms" action="wait-sync" platforms="headless" />
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="teh original" platforms="headless" />
+    <step id="expect-header-room-name" action="expect-present" semantics-id="chat.chat-header-room-name" by="key" platforms="headless" />
+    <step id="expect-header-subtitle" action="expect-present" semantics-id="chat.chat-header-subtitle" by="key" platforms="headless" />
+    <step id="expect-timeline-box" action="expect-present" semantics-id="chat.timeline-box" by="key" platforms="headless" />
+    <step id="expect-tick-sent" action="expect-present" semantics-id="chat.x-tick-sent" by="key" platforms="headless" />
+    <step id="expect-not-edited-yet" action="expect-absent" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless" />
+    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="teh original" platforms="headless" />
+    <step id="choose-edit" action="tap" semantics-id="chat.chat-menu-edit" by="key" platforms="headless" />
+    <step id="expect-composer-has-old-text" action="expect-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless" />
+    <step id="enter-new-text" action="enter-text" semantics-id="chat.chat-composer-field" value="the original" platforms="headless" />
+    <step id="tap-send-edit" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="expect-backend-got-edit" action="expect-backend-call" value="edit:$sent1 the original" platforms="headless" />
+    <step id="expect-no-second-send" action="expect-backend-call" value="count:send:=1" platforms="headless" />
+    <step id="expect-new-text" action="expect-text" semantics-id="chat.message-bubble" value="the original" platforms="headless" />
+    <step id="expect-edited-mark" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless" />
+    <step id="expect-old-text-gone" action="expect-absent" semantics-id="chat.message-bubble" value="teh original" platforms="headless" />
+    <step id="backend-reflects-edit" action="wait-sync" platforms="headless" />
+    <step id="expect-new-text-after-sync" action="expect-text" semantics-id="chat.message-bubble" value="the original" platforms="headless" />
+    <step id="expect-edited-mark-after-sync" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless" />
+    <step id="expect-old-text-gone-after-sync" action="expect-absent" semantics-id="chat.message-bubble" value="teh original" platforms="headless" />
+    <step id="expect-one-bubble-per-message" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless" />
+    <step id="open-attach-sheet" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless" />
+    <step id="expect-attach-camera" action="expect-present" semantics-id="chat.attach-sheet-camera" by="key" platforms="headless" />
+    <step id="expect-attach-photos" action="expect-present" semantics-id="chat.attach-sheet-photos" by="key" platforms="headless" />
+    <step id="expect-attach-files" action="expect-present" semantics-id="chat.attach-sheet-files" by="key" platforms="headless" />
+    <step id="expect-attach-location" action="expect-present" semantics-id="chat.attach-sheet-location" by="key" platforms="headless" />
+    <step id="expect-attach-live-location" action="expect-present" semantics-id="chat.attach-sheet-live-location" by="key" platforms="headless" />
+    <step id="expect-attach-gif" action="expect-present" semantics-id="chat.attach-sheet-gif" by="key" platforms="headless" />
+    <step id="open-files-from-sheet" action="tap" semantics-id="chat.attach-sheet-files" by="key" platforms="headless" />
+    <step id="expect-recent-files-browse" action="expect-present" semantics-id="chat.recent-files-browse" by="key" platforms="headless" />
+    <step id="expect-recent-files-item" action="expect-present" semantics-id="chat.recent-files-item" platforms="headless" />
+    <step id="close-recent-files" action="tap-text" value="Browse files…" platforms="headless" />
+    <step id="open-attach-sheet-for-meta" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless" />
+    <step id="tap-files-tile-meta" action="tap-text" l10n-key="files" platforms="headless" />
+    <step id="arm-meta-file" action="arm-picker" value="files:отчёт 2026.pdf" platforms="headless" />
+    <step id="tap-browse-meta" action="tap-text" value="Browse files…" platforms="headless" />
+    <step id="expect-remove-metadata-toggle" action="expect-present" semantics-id="chat.remove-metadata-toggle" by="key" platforms="headless" />
+    <step id="send-pending-file" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="wait-pending-file" action="wait-sync" platforms="headless" />
+    <step id="open-emoji-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless" />
+    <step id="expect-emoji-entry" action="expect-present" semantics-id="chat.chat-composer-emoji-entry" by="key" platforms="headless" />
+    <step id="close-emoji-menu" action="tap" semantics-id="chat.chat-header-room-name" by="key" platforms="headless" />
+    <step id="open-edit-history" action="tap" semantics-id="chat.x-edit-history-open" by="key" platforms="headless" />
+    <step id="expect-edit-history-dialog" action="expect-present" semantics-id="chat.x-edit-history-dialog" by="key" platforms="headless" />
+    <step id="expect-no-version-row-own-edit" action="expect-absent" semantics-id="chat.x-edit-version" platforms="headless" />
+    <step id="close-edit-history" action="tap-text" value="Close" platforms="headless" />
+    <step id="expect-timestamp-text" action="expect-present" semantics-id="chat.bc-timestamp-text" by="key" platforms="headless" />
+    <step id="backend-marks-delivered" action="backend-emit" value="peer delivered ping" platforms="headless" />
+    <step id="refresh-delivered" action="wait-sync" platforms="headless" />
+    <step id="expect-tick-delivered" action="expect-present" semantics-id="chat.x-tick-delivered" by="key" platforms="headless" />
+    <step id="backend-emits-video-note" action="backend-emit" value="m.video|note.mp4|video/mp4|2072|w=64|h=64|duration=2000|videoNote=1" platforms="headless" />
+    <step id="expect-video-note-bubble" action="expect-present" semantics-id="chat.video-note-bubble" by="key" platforms="headless" />
+    <step id="backend-emits-url" action="backend-emit" value="see https://example.org/page" platforms="headless" />
+    <step id="wait-url" action="wait-sync" platforms="headless" />
+    <step id="expect-url-preview-stack" action="expect-absent" semantics-id="chat.url-preview-stack" platforms="headless" />
+    <step id="show-pending-upload" action="backend-emit" value="control:pending-upload" platforms="headless" /><step id="expect-cancel-upload" action="expect-present" semantics-id="chat.cancel-upload" by="key" platforms="headless" /><step id="clear-pending-upload" action="backend-emit" value="control:clear-pending-upload" platforms="headless" /><step id="wait-clear-pending-upload" action="wait-sync" platforms="headless" /><step id="arm-fail-send" action="backend-emit" value="control:fail-next-send" platforms="headless" />
+    <step id="enter-fail-message" action="enter-text" semantics-id="chat.chat-composer-field" value="will fail" platforms="headless" />
+    <step id="tap-send-fail" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="wait-fail" action="wait-sync" platforms="headless" />
+    <step id="expect-message-retry" action="expect-present" semantics-id="chat.message-retry" platforms="headless" />
+  <step id="backend-marks-read" action="backend-emit" value="control:read-last-sent" platforms="headless" /><step id="refresh-read" action="wait-sync" platforms="headless" /><step id="expect-tick-read" action="expect-present" semantics-id="chat.x-tick-read" by="key" platforms="headless" /><step id="backend-delete-remote" action="backend-emit" value="control:delete-remote-last-sent" platforms="headless" /><step id="refresh-deleted" action="wait-sync" platforms="headless" /><step id="expect-tick-deleted" action="expect-present" semantics-id="chat.x-tick-deleted" by="key" platforms="headless" /><step id="open-room-options" action="tap" semantics-id="chat.room-options" by="key" platforms="headless" /><step id="expect-menu-room-settings" action="expect-present" semantics-id="chat.menu-room-settings" by="key" platforms="headless" /></scenario>
 
-  <!-- Headless agent scenarios. The chat list's agent row (with an API key saved) opens the agent
-       conversation; the model provider is the scripted core boundary of the test (the core's
-       agent HTTP call), which answers "answer from <model>" with the model the request named and
-       records "agent-model:<model>". agent-model-switch: one question is answered by the default
-       model, the model chip opens the picker, another model is picked, the chip shows it, and the
-       next answer comes from the picked model. agent-conversation-kept: after one exchange the
-       conversation is a row with its title and its last answer as preview; restart-app drops the
-       whole widget tree and the in-memory state and starts the app again on what was stored; the
-       row is still there with the same preview, and opening it shows the exchange. Run by the
-       generic widget test. -->
+  
   <scenario id="agent-model-switch">
-    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless"/>
-    <step id="expect-default-model-in-chip" action="expect-text" semantics-id="agent-chat.agent-model-chip" value="Anthropic · claude-sonnet-5-5" platforms="headless"/>
-    <step id="enter-first-question" action="enter-text" semantics-id="agent-chat.agent-input" value="first question" platforms="headless"/>
-    <step id="send-first-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
-    <step id="expect-answer-of-default-model" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
-    <step id="open-model-menu" action="tap" semantics-id="agent-chat.agent-model-chip" platforms="headless"/>
-    <step id="expect-model-menu" action="expect-present" semantics-id="agent-chat.agent-model-picker" platforms="headless"/>
-    <step id="pick-other-model" action="tap" semantics-id="agent-chat.agent-model-option" value="claude-haiku-5-5" platforms="headless"/>
-    <step id="expect-picked-model-in-chip" action="expect-text" semantics-id="agent-chat.agent-model-chip" value="Anthropic · claude-haiku-5-5" platforms="headless"/>
-    <step id="enter-second-question" action="enter-text" semantics-id="agent-chat.agent-input" value="second question" platforms="headless"/>
-    <step id="send-second-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
-    <step id="expect-answer-of-picked-model" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-haiku-5-5" platforms="headless"/>
-    <step id="expect-core-asked-default-model-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless"/>
-    <step id="expect-core-asked-picked-model-once" action="expect-backend-call" value="count:agent-model:claude-haiku-5-5=1" platforms="headless"/>
+    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
+    <step id="expect-default-model-in-chip" action="expect-text" semantics-id="agent-chat.agent-model-chip" value="Anthropic · claude-sonnet-5-5" platforms="headless" />
+    <step id="enter-first-question" action="enter-text" semantics-id="agent-chat.agent-input" value="first question" platforms="headless" />
+    <step id="send-first-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="expect-answer-of-default-model" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless" />
+    <step id="open-model-menu" action="tap" semantics-id="agent-chat.agent-model-chip" platforms="headless" />
+    <step id="expect-model-menu" action="expect-present" semantics-id="agent-chat.agent-model-picker" platforms="headless" />
+    <step id="pick-other-model" action="tap" semantics-id="agent-chat.agent-model-option" value="claude-haiku-5-5" platforms="headless" />
+    <step id="expect-picked-model-in-chip" action="expect-text" semantics-id="agent-chat.agent-model-chip" value="Anthropic · claude-haiku-5-5" platforms="headless" />
+    <step id="enter-second-question" action="enter-text" semantics-id="agent-chat.agent-input" value="second question" platforms="headless" />
+    <step id="send-second-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="expect-answer-of-picked-model" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-haiku-5-5" platforms="headless" />
+    <step id="expect-core-asked-default-model-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless" />
+    <step id="expect-core-asked-picked-model-once" action="expect-backend-call" value="count:agent-model:claude-haiku-5-5=1" platforms="headless" />
   </scenario>
 
-  <!-- Headless agent scenario without an account: a fresh start shows the login screen with a
-       button "Continue without an account"; it opens the same shell as the signed-in app (the chat
-       list with the add-account row), the agent's row opens a conversation, and a question is
-       answered by the model (the scripted core). Run by the generic widget test. -->
+  
   <scenario id="agent-without-login">
-    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
-    <step id="continue-without-account" action="tap" semantics-id="login.continue-without-account" platforms="headless"/>
-    <step id="expect-add-account-row" action="expect-present" semantics-id="local-home.local-add-account" platforms="headless"/>
-    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless"/>
-    <step id="expect-signed-out-note" action="expect-present" semantics-id="agent-chat.agent-signed-out-note" platforms="headless"/>
-    <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="what is the time" platforms="headless"/>
-    <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
-    <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
-    <step id="expect-core-asked-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless"/>
+    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless" />
+    <step id="continue-without-account" action="tap" semantics-id="login.continue-without-account" platforms="headless" />
+    <step id="expect-add-account-row" action="expect-present" semantics-id="local-home.local-add-account" platforms="headless" />
+    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
+    <step id="expect-signed-out-note" action="expect-present" semantics-id="agent-chat.agent-signed-out-note" platforms="headless" />
+    <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="what is the time" platforms="headless" />
+    <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless" />
+    <step id="expect-core-asked-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless" />
   </scenario>
 
   <scenario id="agent-conversation-kept">
-    <step id="expect-no-conversation-row-yet" action="expect-absent" semantics-id="agent-list-entry.agent-list-chat" platforms="headless"/>
-    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless"/>
-    <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="plan my week" platforms="headless"/>
-    <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless"/>
-    <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
-    <step id="restart" action="restart-app" platforms="headless"/>
-    <step id="expect-one-conversation-row" action="expect-count" semantics-id="agent-list-entry.agent-list-chat" value="1" platforms="headless"/>
-    <step id="expect-row-title" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="AI agent: plan my week" platforms="headless"/>
-    <step id="expect-row-preview" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="answer from claude-sonnet-5-5" platforms="headless"/>
-    <step id="open-kept-conversation" action="tap" semantics-id="agent-list-entry.agent-list-chat" platforms="headless"/>
-    <step id="expect-kept-question" action="expect-text" value="plan my week" platforms="headless"/>
-    <step id="expect-kept-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless"/>
+    <step id="expect-no-conversation-row-yet" action="expect-absent" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
+    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
+    <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="plan my week" platforms="headless" />
+    <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless" />
+    <step id="restart" action="restart-app" platforms="headless" />
+    <step id="expect-one-conversation-row" action="expect-count" semantics-id="agent-list-entry.agent-list-chat" value="1" platforms="headless" />
+    <step id="expect-row-title" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="AI agent: plan my week" platforms="headless" />
+    <step id="expect-row-preview" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="answer from claude-sonnet-5-5" platforms="headless" />
+    <step id="open-kept-conversation" action="tap" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
+    <step id="expect-kept-question" action="expect-text" value="plan my week" platforms="headless" />
+    <step id="expect-kept-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless" />
   </scenario>
 
-  <!-- Headless restart scenario: the app starts from the real route table with a saved session
-       (the scripted backend reports a signed-in user); no login screen is shown and the chat list
-       has the room row. Run by the generic widget test. -->
+  
   <scenario id="restart">
-    <step id="expect-no-login-screen" action="expect-absent" semantics-id="login.sign-in" platforms="headless"/>
-    <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-room-name" action="expect-text" semantics-id="chatlist.room-row" value="Room" platforms="headless"/>
+    <step id="expect-no-login-screen" action="expect-absent" semantics-id="login.sign-in" platforms="headless" />
+    <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-room-name" action="expect-text" semantics-id="chatlist.room-row" value="Room" platforms="headless" />
   </scenario>
 
-  <!-- Headless media scenarios (REQ-MEDIA-073). The bytes and names are fixed in
-       test/barechat/support/media_scenario_fixtures.dart; the expected sha256 values below were computed
-       from those bytes with python3 hashlib, not by the test. Run by the generic widget test.
-       send-file / send-image: arm-picker sets what the fake document picker (files:) or photo picker
-       (media:) returns next; the sheet tiles have no semantics id, so tap-text taps them by their text;
-       expect-backend-call "sendMedia:<name>|<bytes length>|<sha256>" is the upload call the scripted core
-       got ("count:<prefix>=<n>" counts the recorded calls that start with the prefix);
-       "sendMedia-mime:<name>|<mimetype>" is its mimetype. Images are sent as originals: the sha256 of
-       what went out is the sha256 of the picked JPEG, EXIF block included.
-       receive-*: backend-emit value "<msgtype>|<body>|<mimetype>|<size>[|w=..|h=..|duration=<ms>|voice=1|poster=1]"
-       is a media event (an encrypted attachment) from the other side; expect-media checks the kind shown in
-       the bubble, and for a picture that the file the core handed back (sha256) is the one drawn. -->
+  
   <scenario id="send-file">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="arm-document" action="arm-picker" value="files:отчёт 2026.pdf" platforms="headless"/>
-    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
-    <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless"/>
-    <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless"/>
-    <step id="expect-staged-name" action="expect-text" value="отчёт 2026.pdf" platforms="headless"/>
-    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="expect-backend-got-file" action="expect-backend-call" value="sendMedia:отчёт 2026.pdf|1069|1e133dfe1576993e2992b99bc81dd616bb77ae6efc8b354c6228c9fb67d5b5cc" platforms="headless"/>
-    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless"/>
-    <step id="expect-sent-file-bubble" action="expect-text" semantics-id="chat.message-bubble" value="отчёт 2026.pdf" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="arm-document" action="arm-picker" value="files:отчёт 2026.pdf" platforms="headless" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless" />
+    <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless" />
+    <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless" />
+    <step id="expect-staged-name" action="expect-text" value="отчёт 2026.pdf" platforms="headless" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="expect-backend-got-file" action="expect-backend-call" value="sendMedia:отчёт 2026.pdf|1069|1e133dfe1576993e2992b99bc81dd616bb77ae6efc8b354c6228c9fb67d5b5cc" platforms="headless" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless" />
+    <step id="expect-sent-file-bubble" action="expect-text" semantics-id="chat.message-bubble" value="отчёт 2026.pdf" platforms="headless" />
   </scenario>
   <scenario id="send-image">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="arm-two-photos" action="arm-picker" value="media:photo1.jpg,photo2.jpg" platforms="headless"/>
-    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
-    <step id="tap-photos-tile" action="tap-text" l10n-key="photos" platforms="headless"/>
-    <step id="expect-first-staged" action="expect-text" value="photo1.jpg" platforms="headless"/>
-    <step id="expect-second-staged" action="expect-text" value="photo2.jpg" platforms="headless"/>
-    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
-    <step id="expect-two-uploads" action="expect-backend-call" value="count:sendMedia:=2" platforms="headless"/>
-    <step id="expect-backend-got-first" action="expect-backend-call" value="sendMedia:photo1.jpg|695|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="headless"/>
-    <step id="expect-backend-got-second" action="expect-backend-call" value="sendMedia:photo2.jpg|695|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade" platforms="headless"/>
-    <step id="expect-first-mime" action="expect-backend-call" value="sendMedia-mime:photo1.jpg|image/jpeg" platforms="headless"/>
-    <step id="expect-second-mime" action="expect-backend-call" value="sendMedia-mime:photo2.jpg|image/jpeg" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="arm-two-photos" action="arm-picker" value="media:photo1.jpg,photo2.jpg" platforms="headless" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless" />
+    <step id="tap-photos-tile" action="tap-text" l10n-key="photos" platforms="headless" />
+    <step id="expect-first-staged" action="expect-text" value="photo1.jpg" platforms="headless" />
+    <step id="expect-second-staged" action="expect-text" value="photo2.jpg" platforms="headless" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="expect-two-uploads" action="expect-backend-call" value="count:sendMedia:=2" platforms="headless" />
+    <step id="expect-backend-got-first" action="expect-backend-call" value="sendMedia:photo1.jpg|695|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="headless" />
+    <step id="expect-backend-got-second" action="expect-backend-call" value="sendMedia:photo2.jpg|695|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade" platforms="headless" />
+    <step id="expect-first-mime" action="expect-backend-call" value="sendMedia-mime:photo1.jpg|image/jpeg" platforms="headless" />
+    <step id="expect-second-mime" action="expect-backend-call" value="sendMedia-mime:photo2.jpg|image/jpeg" platforms="headless" />
   </scenario>
-  <!-- send-video-note: the attach sheet's video-note tile records from the (fake) front camera;
-       the recording goes out as one upload named video-note.mp4, type video/mp4, with the video-note
-       flag, bytes unchanged (size and sha256 computed by python3 hashlib from the fixture bytes). -->
+  
   <scenario id="send-video-note">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="arm-front-camera" action="arm-picker" value="camera:note.mp4" platforms="headless"/>
-    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
-    <step id="tap-video-note-tile" action="tap" semantics-id="chat.attach-video-note" by="key" platforms="headless"/>
-    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless"/>
-    <step id="expect-backend-got-note" action="expect-backend-call" value="sendMedia:video-note.mp4|2072|9cea438ad29d0ecc082410067833da2ad13e3e7d9d1a76423a49e977dc64b902" platforms="headless"/>
-    <step id="expect-note-mime" action="expect-backend-call" value="sendMedia-mime:video-note.mp4|video/mp4" platforms="headless"/>
-    <step id="expect-note-flag" action="expect-backend-call" value="sendMedia-flags:video-note.mp4|voice=false|videoNote=true" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="arm-front-camera" action="arm-picker" value="camera:note.mp4" platforms="headless" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless" />
+    <step id="tap-video-note-tile" action="tap" semantics-id="chat.attach-video-note" by="key" platforms="headless" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless" />
+    <step id="expect-backend-got-note" action="expect-backend-call" value="sendMedia:video-note.mp4|2072|9cea438ad29d0ecc082410067833da2ad13e3e7d9d1a76423a49e977dc64b902" platforms="headless" />
+    <step id="expect-note-mime" action="expect-backend-call" value="sendMedia-mime:video-note.mp4|video/mp4" platforms="headless" />
+    <step id="expect-note-flag" action="expect-backend-call" value="sendMedia-flags:video-note.mp4|voice=false|videoNote=true" platforms="headless" />
   </scenario>
   <scenario id="receive-file">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-no-file-yet" action="expect-absent" value="отчёт 2026.pdf" platforms="headless"/>
-    <step id="backend-emits-media" action="backend-emit" value="m.file|отчёт 2026.pdf|application/pdf|1048576" platforms="headless"/>
-    <step id="expect-file-row" action="expect-media" semantics-id="chat.message-bubble" value="file" platforms="headless"/>
-    <step id="expect-file-name" action="expect-text" semantics-id="chat.message-bubble" value="отчёт 2026.pdf" platforms="headless"/>
-    <step id="expect-file-type-and-size" action="expect-text" semantics-id="chat.message-bubble" value="PDF · 1.0 MB" platforms="headless"/>
-    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-no-file-yet" action="expect-absent" value="отчёт 2026.pdf" platforms="headless" />
+    <step id="backend-emits-media" action="backend-emit" value="m.file|отчёт 2026.pdf|application/pdf|1048576" platforms="headless" />
+    <step id="expect-file-row" action="expect-media" semantics-id="chat.message-bubble" value="file" platforms="headless" />
+    <step id="expect-file-name" action="expect-text" semantics-id="chat.message-bubble" value="отчёт 2026.pdf" platforms="headless" />
+    <step id="expect-file-type-and-size" action="expect-text" semantics-id="chat.message-bubble" value="PDF · 1.0 MB" platforms="headless" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless" />
   </scenario>
   <scenario id="receive-image">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-no-picture-yet" action="expect-absent" semantics-id="chat.message-bubble" value="16 × 12 px" platforms="headless"/>
-    <step id="backend-emits-media" action="backend-emit" value="m.image|photo1.jpg|image/jpeg|695|w=16|h=12" platforms="headless"/>
-    <step id="expect-image-shown" action="expect-media" semantics-id="chat.message-bubble" value="image|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="headless"/>
-    <step id="expect-image-size" action="expect-text" semantics-id="chat.message-bubble" value="695 B" platforms="headless"/>
-    <step id="expect-image-dimensions" action="expect-text" semantics-id="chat.message-bubble" value="16 × 12 px" platforms="headless"/>
-    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-no-picture-yet" action="expect-absent" semantics-id="chat.message-bubble" value="16 × 12 px" platforms="headless" />
+    <step id="backend-emits-media" action="backend-emit" value="m.image|photo1.jpg|image/jpeg|695|w=16|h=12" platforms="headless" />
+    <step id="expect-image-shown" action="expect-media" semantics-id="chat.message-bubble" value="image|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="headless" />
+    <step id="expect-image-size" action="expect-text" semantics-id="chat.message-bubble" value="695 B" platforms="headless" />
+    <step id="expect-image-dimensions" action="expect-text" semantics-id="chat.message-bubble" value="16 × 12 px" platforms="headless" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless" />
   </scenario>
   <scenario id="receive-video">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-no-video-yet" action="expect-absent" semantics-id="chat.message-bubble" value="0:07" platforms="headless"/>
-    <step id="backend-emits-media" action="backend-emit" value="m.video|clip.mp4|video/mp4|2097152|w=1280|h=720|duration=7000|poster=1" platforms="headless"/>
-    <step id="expect-video-poster" action="expect-media" semantics-id="chat.message-bubble" value="video|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade" platforms="headless"/>
-    <step id="expect-video-duration" action="expect-text" semantics-id="chat.message-bubble" value="0:07" platforms="headless"/>
-    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-no-video-yet" action="expect-absent" semantics-id="chat.message-bubble" value="0:07" platforms="headless" />
+    <step id="backend-emits-media" action="backend-emit" value="m.video|clip.mp4|video/mp4|2097152|w=1280|h=720|duration=7000|poster=1" platforms="headless" />
+    <step id="expect-video-poster" action="expect-media" semantics-id="chat.message-bubble" value="video|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade" platforms="headless" />
+    <step id="expect-video-duration" action="expect-text" semantics-id="chat.message-bubble" value="0:07" platforms="headless" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless" />
   </scenario>
   <scenario id="receive-voice">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-no-voice-yet" action="expect-absent" semantics-id="chat.message-bubble" l10n-key="voiceMessage" platforms="headless"/>
-    <step id="backend-emits-media" action="backend-emit" value="m.audio|voice-message.ogg|audio/ogg|20480|duration=4000|voice=1" platforms="headless"/>
-    <step id="expect-voice-player" action="expect-media" semantics-id="chat.message-bubble" value="audio" platforms="headless"/>
-    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-no-voice-yet" action="expect-absent" semantics-id="chat.message-bubble" l10n-key="voiceMessage" platforms="headless" />
+    <step id="backend-emits-media" action="backend-emit" value="m.audio|voice-message.ogg|audio/ogg|20480|duration=4000|voice=1" platforms="headless" />
+    <step id="expect-voice-player" action="expect-media" semantics-id="chat.message-bubble" value="audio" platforms="headless" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless" />
   </scenario>
   <scenario id="receive-sticker">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="chat.message-bubble" value="smile.png" platforms="headless"/>
-    <step id="backend-emits-media" action="backend-emit" value="m.sticker|smile.png|image/png|79|w=8|h=8" platforms="headless"/>
-    <step id="expect-sticker-shown" action="expect-media" semantics-id="chat.message-bubble" value="sticker|868ab73e6169c96e4da1469c3e5aebfd373d174d6453baa3f1fdb5a8682cfb03" platforms="headless"/>
-    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="chat.message-bubble" value="smile.png" platforms="headless" />
+    <step id="backend-emits-media" action="backend-emit" value="m.sticker|smile.png|image/png|79|w=8|h=8" platforms="headless" />
+    <step id="expect-sticker-shown" action="expect-media" semantics-id="chat.message-bubble" value="sticker|868ab73e6169c96e4da1469c3e5aebfd373d174d6453baa3f1fdb5a8682cfb03" platforms="headless" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless" />
   </scenario>
-  <!-- send-sticker-own-photo: the user's own photo as a sticker. The sticker picker's "import pack"
-       button takes a .zip (REQ-EMOJI-004: there is no photo route, only the zip one); the fake document
-       picker hands a zip holding one PNG, my-photo.png (1680 bytes, sha256 below, computed with python3
-       hashlib from the PNG written by python3, not by the Dart fixture). The background-removal question is
-       answered Skip, so the PNG bytes are uploaded unchanged. Backend call records: "uploadMedia:<name>|<len>|<sha>|<mime>"
-       is the plain upload the import made, "sendSticker:<url>|uploaded=<bool>" the m.sticker event the stub got and whether its url is
-       one the stub handed out for an upload. -->
+  
   <scenario id="send-sticker-own-photo">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="arm-photo-pack" action="arm-picker" value="files:my-photo-pack.zip" platforms="headless"/>
-    <step id="open-emoji-stickers-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless"/>
-    <step id="pick-stickers" action="tap" semantics-id="chat.chat-composer-sticker-entry" platforms="headless"/>
-    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="sticker-manager.sticker-tile" platforms="headless"/>
-    <step id="tap-import-pack" action="tap" semantics-id="sticker-manager.import-pack" platforms="headless"/>
-    <step id="confirm-pack-name" action="tap-text" value="Ok" platforms="headless"/>
-    <step id="answer-no-background-removal" action="tap-text" l10n-key="skip" platforms="headless"/>
-    <step id="expect-backend-got-photo-bytes" action="expect-backend-call" value="uploadMedia:my-photo.png|1680|48b5463f6d1378d4758c54efd099a71ec3a8b0f43ec5da1cc9a0c2a500414b64|image/png" platforms="headless"/>
-    <step id="expect-one-upload" action="expect-backend-call" value="count:uploadMedia:=1" platforms="headless"/>
-    <step id="expect-sticker-in-picker" action="expect-count" semantics-id="sticker-manager.sticker-tile" value="1" platforms="headless"/>
-    <step id="tap-new-sticker" action="tap" semantics-id="sticker-manager.sticker-tile" platforms="headless"/>
-    <step id="expect-backend-got-m-sticker" action="expect-backend-call" value="sendSticker:mxc://localhost/upload-1|uploaded=true" platforms="headless"/>
-    <step id="expect-one-sticker-event" action="expect-backend-call" value="count:sendSticker:=1" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="arm-photo-pack" action="arm-picker" value="files:my-photo-pack.zip" platforms="headless" />
+    <step id="open-emoji-stickers-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless" />
+    <step id="pick-stickers" action="tap" semantics-id="chat.chat-composer-sticker-entry" platforms="headless" />
+    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="sticker-manager.sticker-tile" platforms="headless" />
+    <step id="tap-import-pack" action="tap" semantics-id="sticker-manager.import-pack" platforms="headless" />
+    <step id="confirm-pack-name" action="tap-text" value="Ok" platforms="headless" />
+    <step id="answer-no-background-removal" action="tap-text" l10n-key="skip" platforms="headless" />
+    <step id="expect-backend-got-photo-bytes" action="expect-backend-call" value="uploadMedia:my-photo.png|1680|48b5463f6d1378d4758c54efd099a71ec3a8b0f43ec5da1cc9a0c2a500414b64|image/png" platforms="headless" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:uploadMedia:=1" platforms="headless" />
+    <step id="expect-sticker-in-picker" action="expect-count" semantics-id="sticker-manager.sticker-tile" value="1" platforms="headless" />
+    <step id="tap-new-sticker" action="tap" semantics-id="sticker-manager.sticker-tile" platforms="headless" />
+    <step id="expect-backend-got-m-sticker" action="expect-backend-call" value="sendSticker:mxc://localhost/upload-1|uploaded=true" platforms="headless" />
+    <step id="expect-one-sticker-event" action="expect-backend-call" value="count:sendSticker:=1" platforms="headless" />
   </scenario>
-  <!-- send-sticker-from-jpeg-photo: stickers from the user's own JPEG photos through the sticker manager's
-       "from photos" action (the second import button, next to the zip one). The fake document picker hands two
-       JPEGs, beach.jpg (1167 bytes) and Cat.JPG (1115 bytes, upper-case extension), written by python3 PIL; the sha256 values
-       below are computed with python3 hashlib from those files, not by the Dart fixture. The background-removal
-       question is answered Skip, so the JPEG bytes are uploaded unchanged as image/jpeg. -->
+  
   <scenario id="send-sticker-from-jpeg-photo">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
-    <step id="arm-photos" action="arm-picker" value="files:beach.jpg,Cat.JPG" platforms="headless"/>
-    <step id="open-emoji-stickers-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless"/>
-    <step id="pick-stickers" action="tap" semantics-id="chat.chat-composer-sticker-entry" platforms="headless"/>
-    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="sticker-manager.sticker-tile" platforms="headless"/>
-    <step id="tap-import-photos" action="tap" semantics-id="sticker-manager.import-photos" platforms="headless"/>
-    <step id="confirm-pack-name" action="tap-text" value="Ok" platforms="headless"/>
-    <step id="answer-no-background-removal" action="tap-text" l10n-key="skip" platforms="headless"/>
-    <step id="expect-backend-got-first-photo" action="expect-backend-call" value="uploadMedia:beach.jpg|1167|a4bfa883e9e377ece44c5f78c91e226c243b6e54aa4a43de82095e9042e11ace|image/jpeg" platforms="headless"/>
-    <step id="expect-backend-got-second-photo" action="expect-backend-call" value="uploadMedia:Cat.JPG|1115|52e8dbbaeb9f86a53bbf3f86f1f534169ea328a35078bfa349a7683f604e9745|image/jpeg" platforms="headless"/>
-    <step id="expect-two-uploads" action="expect-backend-call" value="count:uploadMedia:=2" platforms="headless"/>
-    <step id="expect-two-stickers-in-picker" action="expect-count" semantics-id="sticker-manager.sticker-tile" value="2" platforms="headless"/>
-    <step id="tap-new-sticker" action="tap" semantics-id="sticker-manager.sticker-tile" value="nth:0" platforms="headless"/>
-    <step id="expect-backend-got-m-sticker" action="expect-backend-call" value="sendSticker:mxc://localhost/upload-1|uploaded=true" platforms="headless"/>
-    <step id="expect-one-sticker-event" action="expect-backend-call" value="count:sendSticker:=1" platforms="headless"/>
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="arm-photos" action="arm-picker" value="files:beach.jpg,Cat.JPG" platforms="headless" />
+    <step id="open-emoji-stickers-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless" />
+    <step id="pick-stickers" action="tap" semantics-id="chat.chat-composer-sticker-entry" platforms="headless" />
+    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="sticker-manager.sticker-tile" platforms="headless" />
+    <step id="tap-import-photos" action="tap" semantics-id="sticker-manager.import-photos" platforms="headless" />
+    <step id="confirm-pack-name" action="tap-text" value="Ok" platforms="headless" />
+    <step id="answer-no-background-removal" action="tap-text" l10n-key="skip" platforms="headless" />
+    <step id="expect-backend-got-first-photo" action="expect-backend-call" value="uploadMedia:beach.jpg|1167|a4bfa883e9e377ece44c5f78c91e226c243b6e54aa4a43de82095e9042e11ace|image/jpeg" platforms="headless" />
+    <step id="expect-backend-got-second-photo" action="expect-backend-call" value="uploadMedia:Cat.JPG|1115|52e8dbbaeb9f86a53bbf3f86f1f534169ea328a35078bfa349a7683f604e9745|image/jpeg" platforms="headless" />
+    <step id="expect-two-uploads" action="expect-backend-call" value="count:uploadMedia:=2" platforms="headless" />
+    <step id="expect-two-stickers-in-picker" action="expect-count" semantics-id="sticker-manager.sticker-tile" value="2" platforms="headless" />
+    <step id="tap-new-sticker" action="tap" semantics-id="sticker-manager.sticker-tile" value="nth:0" platforms="headless" />
+    <step id="expect-backend-got-m-sticker" action="expect-backend-call" value="sendSticker:mxc://localhost/upload-1|uploaded=true" platforms="headless" />
+    <step id="expect-one-sticker-event" action="expect-backend-call" value="count:sendSticker:=1" platforms="headless" />
   </scenario>
-  <!-- receive-video-note goes here once the video note lands (an m.video with
-       "org.barechat.video_note": true, shown as a round player instead of the poster). It needs a
-       backend-emit key for the flag (like voice=1) and an expect-media kind for the round player; the
-       send side has no picker, the note is recorded. Not added yet: the widget is still being built. -->
+  
 
-  <persona id="anna" display-name="Анна Соколова"/>
-  <persona id="ilya" display-name="Илья Воронов"/>
-  <persona id="marina" display-name="Марина Белова"/>
-  <persona id="timur" display-name="Тимур Касымов"/>
+  <persona id="anna" display-name="Анна Соколова" />
+  <persona id="ilya" display-name="Илья Воронов" />
+  <persona id="marina" display-name="Марина Белова" />
+  <persona id="timur" display-name="Тимур Касымов" />
 
-  <stand-role id="linux" prefix="bc_lin_"/>
-  <stand-role id="android" prefix="bc_and_"/>
-  <stand-role id="windows" prefix="bc_win_"/>
+  <stand-role id="linux" prefix="bc_lin_" />
+  <stand-role id="android" prefix="bc_and_" />
+  <stand-role id="windows" prefix="bc_win_" />
 
   <screen id="story-viewer">
-    <widget id="story-media" kind="image" semantics-id="story-viewer.story-media" key="story-media-" param="eventId"/>
-    <widget id="story-header" kind="list" semantics-id="story-viewer.story-header" key="story-header"/>
-    <widget id="story-progress-bar" kind="list" semantics-id="story-viewer.story-progress-bar" key="story-progress-bar"/>
-    <widget id="story-delete-button" kind="button" semantics-id="story-viewer.story-delete-button" key="story-delete-button"/>
-    <widget id="story-overlay-text" kind="text" semantics-id="story-viewer.story-overlay-text" key="story-overlay-text"/>
-    <widget id="story-reply-affordance" kind="button" semantics-id="story-viewer.story-reply-affordance" key="story-reply-affordance"/>
+    <widget id="story-media" kind="image" semantics-id="story-viewer.story-media" key="story-media-" param="eventId" />
+    <widget id="story-header" kind="list" semantics-id="story-viewer.story-header" key="story-header" />
+    <widget id="story-progress-bar" kind="list" semantics-id="story-viewer.story-progress-bar" key="story-progress-bar" />
+    <widget id="story-delete-button" kind="button" semantics-id="story-viewer.story-delete-button" key="story-delete-button" />
+    <widget id="story-overlay-text" kind="text" semantics-id="story-viewer.story-overlay-text" key="story-overlay-text" />
+    <widget id="story-reply-affordance" kind="button" semantics-id="story-viewer.story-reply-affordance" key="story-reply-affordance" />
   </screen>
 
   <screen id="stories-bar">
-    <widget id="story-avatar" kind="button" semantics-id="stories-bar.story-avatar" key="story-avatar-" param="roomId"/>
-    <widget id="story-ring" kind="image" semantics-id="stories-bar.story-ring" key="story-ring"/>
-    <widget id="add-story-slot" kind="button" semantics-id="stories-bar.add-story-slot" key="add-story-slot"/>
+    <widget id="story-avatar" kind="button" semantics-id="stories-bar.story-avatar" key="story-avatar-" param="roomId" />
+    <widget id="story-ring" kind="image" semantics-id="stories-bar.story-ring" key="story-ring" />
+    <widget id="add-story-slot" kind="button" semantics-id="stories-bar.add-story-slot" key="add-story-slot" />
   </screen>
 
   <screen id="url-preview">
-    <widget id="preview" kind="list" semantics-id="url-preview.preview" key="bc-url-preview-" param="url"/>
+    <widget id="preview" kind="list" semantics-id="url-preview.preview" key="bc-url-preview-" param="url" />
   </screen>
 
   <screen id="spaces-sidebar">
-    <widget id="row" kind="button" semantics-id="spaces-sidebar.row" key="spaces-sidebar-row-" param="roomId"/>
-    <widget id="toggle" kind="button" semantics-id="spaces-sidebar.toggle" key="spaces-sidebar-toggle-" param="roomId"/>
-    <widget id="rail-resize-handle" kind="button" semantics-id="spaces-sidebar.rail-resize-handle" key="spaces-rail-resize-handle"/>
-    <widget id="rail-collapse-button" kind="button" semantics-id="spaces-sidebar.rail-collapse-button" key="spaces-rail-collapse-button"/>
+    <widget id="row" kind="button" semantics-id="spaces-sidebar.row" key="spaces-sidebar-row-" param="roomId" />
+    <widget id="toggle" kind="button" semantics-id="spaces-sidebar.toggle" key="spaces-sidebar-toggle-" param="roomId" />
+    <widget id="rail-resize-handle" kind="button" semantics-id="spaces-sidebar.rail-resize-handle" key="spaces-rail-resize-handle" />
+    <widget id="rail-collapse-button" kind="button" semantics-id="spaces-sidebar.rail-collapse-button" key="spaces-rail-collapse-button" />
   </screen>
 
   <screen id="agent-chat">
-    <widget id="agent-tool-row" kind="list" semantics-id="agent-chat.agent-tool-row" key="agent_tool_row"/>
-    <widget id="agent-confirm-card" kind="list" semantics-id="agent-chat.agent-confirm-card" key="agent_confirm_card"/>
-    <widget id="agent-confirm-decline" kind="button" semantics-id="agent-chat.agent-confirm-decline" key="agent_confirm_decline"/>
-    <widget id="agent-confirm-send" kind="button" semantics-id="agent-chat.agent-confirm-send" key="agent_confirm_send"/>
-    <widget id="agent-input" kind="text-field" semantics-id="agent-chat.agent-input" key="agent_input"/>
-    <widget id="agent-send" kind="button" semantics-id="agent-chat.agent-send" key="agent_send"/>
-    <widget id="agent-clear" kind="button" semantics-id="agent-chat.agent-clear" key="agent_clear"/>
-    <widget id="agent-new-chat" kind="button" semantics-id="agent-chat.agent-new-chat" key="agent_new_chat"/>
-    <widget id="agent-mcp" kind="button" semantics-id="agent-chat.agent-mcp" key="agent_mcp"/>
-    <widget id="agent-confirm-text" kind="text" semantics-id="agent-chat.agent-confirm-text" key="agent_confirm_text"/>
-    <widget id="agent-model-chip" kind="button" semantics-id="agent-chat.agent-model-chip" key="agent_model_chip"/>
-    <widget id="agent-provider-select" kind="button" semantics-id="agent-chat.agent-provider-select" key="agent_chat_provider_select"/>
-    <widget id="agent-model-option" kind="list" semantics-id="agent-chat.agent-model-option" key="agent_model_option_" param="model"/>
-    <widget id="agent-model-manual" kind="text-field" semantics-id="agent-chat.agent-model-manual" key="agent_model_manual"/>
-    <widget id="agent-model-use" kind="button" semantics-id="agent-chat.agent-model-use" key="agent_model_use"/>
-    <widget id="agent-effort-select" kind="button" semantics-id="agent-chat.agent-effort-select" key="agent_effort_select"/>
-    <widget id="agent-hub-task" kind="button" semantics-id="agent-chat.agent-hub-task" key="agent_hub_task"/>
-    <widget id="agent-hub-overview" kind="button" semantics-id="agent-chat.agent-hub-overview" key="agent_hub_overview"/>
-    <widget id="agent-typing" kind="text" semantics-id="agent-chat.agent-typing" key="agent_typing"/>
-    <widget id="agent-model-picker" kind="text" semantics-id="agent-chat.agent-model-picker" key="agent_model_picker"/>
-    <widget id="agent-effort-option-auto" kind="list" semantics-id="agent-chat.agent-effort-option-auto" key="agent_effort_option_auto"/>
-    <widget id="agent-effort-option-low" kind="list" semantics-id="agent-chat.agent-effort-option-low" key="agent_effort_option_low"/>
-    <widget id="agent-effort-option-medium" kind="list" semantics-id="agent-chat.agent-effort-option-medium" key="agent_effort_option_medium"/>
-    <widget id="agent-effort-option-high" kind="list" semantics-id="agent-chat.agent-effort-option-high" key="agent_effort_option_high"/>
-    <widget id="agent-effort-option-xhigh" kind="list" semantics-id="agent-chat.agent-effort-option-xhigh" key="agent_effort_option_xhigh"/>
-    <widget id="agent-effort-option-max" kind="list" semantics-id="agent-chat.agent-effort-option-max" key="agent_effort_option_max"/>
-    <widget id="agent-empty-chat" kind="text" semantics-id="agent-chat.agent-empty-chat" key="agent_empty_chat"/>
-    <widget id="agent-back" kind="button" semantics-id="agent-chat.agent-back" key="agent_back" l10n-key="back"/>
-    <widget id="agent-signed-out-note" kind="text" semantics-id="agent-chat.agent-signed-out-note" key="agent_signed_out_note" l10n-key="agentSignedOutNote"/>
-    <widget id="agent-reply" kind="text" semantics-id="agent-chat.agent-reply" key="agent_reply"/>
-    <widget id="agent-error" kind="text" semantics-id="agent-chat.agent-error" key="agent_error"/>
+    <widget id="agent-tool-row" kind="list" semantics-id="agent-chat.agent-tool-row" key="agent_tool_row" />
+    <widget id="agent-confirm-card" kind="list" semantics-id="agent-chat.agent-confirm-card" key="agent_confirm_card" />
+    <widget id="agent-confirm-decline" kind="button" semantics-id="agent-chat.agent-confirm-decline" key="agent_confirm_decline" />
+    <widget id="agent-confirm-send" kind="button" semantics-id="agent-chat.agent-confirm-send" key="agent_confirm_send" />
+    <widget id="agent-input" kind="text-field" semantics-id="agent-chat.agent-input" key="agent_input" />
+    <widget id="agent-send" kind="button" semantics-id="agent-chat.agent-send" key="agent_send" />
+    <widget id="agent-clear" kind="button" semantics-id="agent-chat.agent-clear" key="agent_clear" />
+    <widget id="agent-new-chat" kind="button" semantics-id="agent-chat.agent-new-chat" key="agent_new_chat" />
+    <widget id="agent-mcp" kind="button" semantics-id="agent-chat.agent-mcp" key="agent_mcp" />
+    <widget id="agent-confirm-text" kind="text" semantics-id="agent-chat.agent-confirm-text" key="agent_confirm_text" />
+    <widget id="agent-model-chip" kind="button" semantics-id="agent-chat.agent-model-chip" key="agent_model_chip" />
+    <widget id="agent-provider-select" kind="button" semantics-id="agent-chat.agent-provider-select" key="agent_chat_provider_select" />
+    <widget id="agent-model-option" kind="list" semantics-id="agent-chat.agent-model-option" key="agent_model_option_" param="model" />
+    <widget id="agent-model-manual" kind="text-field" semantics-id="agent-chat.agent-model-manual" key="agent_model_manual" />
+    <widget id="agent-model-use" kind="button" semantics-id="agent-chat.agent-model-use" key="agent_model_use" />
+    <widget id="agent-effort-select" kind="button" semantics-id="agent-chat.agent-effort-select" key="agent_effort_select" />
+    <widget id="agent-hub-task" kind="button" semantics-id="agent-chat.agent-hub-task" key="agent_hub_task" />
+    <widget id="agent-hub-overview" kind="button" semantics-id="agent-chat.agent-hub-overview" key="agent_hub_overview" />
+    <widget id="agent-typing" kind="text" semantics-id="agent-chat.agent-typing" key="agent_typing" />
+    <widget id="agent-model-picker" kind="text" semantics-id="agent-chat.agent-model-picker" key="agent_model_picker" />
+    <widget id="agent-effort-option-auto" kind="list" semantics-id="agent-chat.agent-effort-option-auto" key="agent_effort_option_auto" />
+    <widget id="agent-effort-option-low" kind="list" semantics-id="agent-chat.agent-effort-option-low" key="agent_effort_option_low" />
+    <widget id="agent-effort-option-medium" kind="list" semantics-id="agent-chat.agent-effort-option-medium" key="agent_effort_option_medium" />
+    <widget id="agent-effort-option-high" kind="list" semantics-id="agent-chat.agent-effort-option-high" key="agent_effort_option_high" />
+    <widget id="agent-effort-option-xhigh" kind="list" semantics-id="agent-chat.agent-effort-option-xhigh" key="agent_effort_option_xhigh" />
+    <widget id="agent-effort-option-max" kind="list" semantics-id="agent-chat.agent-effort-option-max" key="agent_effort_option_max" />
+    <widget id="agent-empty-chat" kind="text" semantics-id="agent-chat.agent-empty-chat" key="agent_empty_chat" />
+    <widget id="agent-back" kind="button" semantics-id="agent-chat.agent-back" key="agent_back" l10n-key="back" />
+    <widget id="agent-signed-out-note" kind="text" semantics-id="agent-chat.agent-signed-out-note" key="agent_signed_out_note" l10n-key="agentSignedOutNote" />
+    <widget id="agent-reply" kind="text" semantics-id="agent-chat.agent-reply" key="agent_reply" />
+    <widget id="agent-error" kind="text" semantics-id="agent-chat.agent-error" key="agent_error" />
   </screen>
 
   <screen id="agent-mcp">
-    <widget id="mcp-command" kind="text-field" semantics-id="agent-mcp.mcp-command" key="mcp_command"/>
-    <widget id="mcp-args" kind="text-field" semantics-id="agent-mcp.mcp-args" key="mcp_args"/>
-    <widget id="mcp-connect" kind="button" semantics-id="agent-mcp.mcp-connect" key="mcp_connect"/>
-    <widget id="mcp-error" kind="text" semantics-id="agent-mcp.mcp-error" key="mcp_error"/>
-    <widget id="mcp-result" kind="text" semantics-id="agent-mcp.mcp-result" key="mcp_result"/>
-    <widget id="mcp-confirm-dialog" kind="list" semantics-id="agent-mcp.mcp-confirm-dialog" key="mcp_confirm_dialog"/>
-    <widget id="mcp-confirm-yes" kind="button" semantics-id="agent-mcp.mcp-confirm-yes" key="mcp_confirm_yes"/>
-    <widget id="mcp-confirm-no" kind="button" semantics-id="agent-mcp.mcp-confirm-no" key="mcp_confirm_no"/>
-    <widget id="mcp-args-input" kind="text-field" semantics-id="agent-mcp.mcp-args-input" key="mcp_args_input"/>
-    <widget id="mcp-args-ok" kind="button" semantics-id="agent-mcp.mcp-args-ok" key="mcp_args_ok"/>
-    <widget id="mcp-tool" kind="list" semantics-id="agent-mcp.mcp-tool" key="mcp_tool_" param="toolName"/>
+    <widget id="mcp-command" kind="text-field" semantics-id="agent-mcp.mcp-command" key="mcp_command" />
+    <widget id="mcp-args" kind="text-field" semantics-id="agent-mcp.mcp-args" key="mcp_args" />
+    <widget id="mcp-connect" kind="button" semantics-id="agent-mcp.mcp-connect" key="mcp_connect" />
+    <widget id="mcp-error" kind="text" semantics-id="agent-mcp.mcp-error" key="mcp_error" />
+    <widget id="mcp-result" kind="text" semantics-id="agent-mcp.mcp-result" key="mcp_result" />
+    <widget id="mcp-confirm-dialog" kind="list" semantics-id="agent-mcp.mcp-confirm-dialog" key="mcp_confirm_dialog" />
+    <widget id="mcp-confirm-yes" kind="button" semantics-id="agent-mcp.mcp-confirm-yes" key="mcp_confirm_yes" />
+    <widget id="mcp-confirm-no" kind="button" semantics-id="agent-mcp.mcp-confirm-no" key="mcp_confirm_no" />
+    <widget id="mcp-args-input" kind="text-field" semantics-id="agent-mcp.mcp-args-input" key="mcp_args_input" />
+    <widget id="mcp-args-ok" kind="button" semantics-id="agent-mcp.mcp-args-ok" key="mcp_args_ok" />
+    <widget id="mcp-tool" kind="list" semantics-id="agent-mcp.mcp-tool" key="mcp_tool_" param="toolName" />
   </screen>
 
-  <!-- The shell without a Matrix account: the chat list, discover and settings tabs the signed-in
-       app has, holding the conversations with the agent and the ways to add an account. -->
+  
   <screen id="local-home">
-    <widget id="local-search" kind="text-field" semantics-id="local-home.local-search" key="local_search" l10n-key="chatListSearchChatsSemantics"/>
-    <widget id="local-add-account" kind="list" semantics-id="local-home.local-add-account" key="local_add_account"/>
-    <widget id="local-add-account-action" kind="button" semantics-id="local-home.local-add-account-action" key="local_add_account_action" l10n-key="addAccount"/>
-    <widget id="local-directory-note" kind="text" semantics-id="local-home.local-directory-note" key="local_directory_note" l10n-key="localDirectoryNote"/>
-    <widget id="local-directory-add-account" kind="button" semantics-id="local-home.local-directory-add-account" key="local_directory_add_account" l10n-key="addAccount"/>
-    <widget id="local-settings-add-account" kind="list" semantics-id="local-home.local-settings-add-account" key="local_settings_add_account"/>
-    <widget id="local-settings-agent" kind="list" semantics-id="local-home.local-settings-agent" key="local_settings_agent" l10n-key="agentSettingsTitle"/>
-    <widget id="local-settings-app" kind="list" semantics-id="local-home.local-settings-app" key="local_settings_app" l10n-key="appSettingsTitle"/>
-    <widget id="local-settings-about" kind="list" semantics-id="local-home.local-settings-about" key="local_settings_about" l10n-key="about"/>
+    <widget id="local-search" kind="text-field" semantics-id="local-home.local-search" key="local_search" l10n-key="chatListSearchChatsSemantics" />
+    <widget id="local-add-account" kind="list" semantics-id="local-home.local-add-account" key="local_add_account" />
+    <widget id="local-add-account-action" kind="button" semantics-id="local-home.local-add-account-action" key="local_add_account_action" l10n-key="addAccount" />
+    <widget id="local-directory-note" kind="text" semantics-id="local-home.local-directory-note" key="local_directory_note" l10n-key="localDirectoryNote" />
+    <widget id="local-directory-add-account" kind="button" semantics-id="local-home.local-directory-add-account" key="local_directory_add_account" l10n-key="addAccount" />
+    <widget id="local-settings-add-account" kind="list" semantics-id="local-home.local-settings-add-account" key="local_settings_add_account" />
+    <widget id="local-settings-agent" kind="list" semantics-id="local-home.local-settings-agent" key="local_settings_agent" l10n-key="agentSettingsTitle" />
+    <widget id="local-settings-app" kind="list" semantics-id="local-home.local-settings-app" key="local_settings_app" l10n-key="appSettingsTitle" />
+    <widget id="local-settings-about" kind="list" semantics-id="local-home.local-settings-about" key="local_settings_about" l10n-key="about" />
   </screen>
 
-  <!-- The switch-account sheet: one key on the rows container (the rows
-       themselves are dynamic and are chosen by index, never by text), plus
-       the add-account and logout buttons. -->
+  
   <screen id="account-switch">
-    <widget id="account-switch-rows" kind="list" semantics-id="account-switch.account-switch-rows" key="account_switch_rows"/>
-    <widget id="account-switch-add-account" kind="button" semantics-id="account-switch.account-switch-add-account" key="account_switch_add_account" l10n-key="addAccount"/>
-    <widget id="account-switch-logout" kind="button" semantics-id="account-switch.account-switch-logout" key="account_switch_logout" l10n-key="logout"/>
+    <widget id="account-switch-rows" kind="list" semantics-id="account-switch.account-switch-rows" key="account_switch_rows" />
+    <widget id="account-switch-add-account" kind="button" semantics-id="account-switch.account-switch-add-account" key="account_switch_add_account" l10n-key="addAccount" />
+    <widget id="account-switch-logout" kind="button" semantics-id="account-switch.account-switch-logout" key="account_switch_logout" l10n-key="logout" />
   </screen>
 
-  <!-- The v2 (hybrid) key-backup choice. Every control is addressed by its
-       schema semantics id, never by caption (owner 18.12); the warning is a
-       text node so a scenario can assert it is visible. -->
+  
   <screen id="backup">
-    <widget id="backup-hybrid-toggle" kind="toggle" semantics-id="backup.backup-hybrid-toggle" key="backup_hybrid_toggle" l10n-key="backupHybridToggleLabel"/>
-    <widget id="backup-hybrid-warning" kind="text" semantics-id="backup.backup-hybrid-warning" key="backup_hybrid_warning" l10n-key="backupHybridV2Warning"/>
-    <widget id="backup-enable" kind="button" semantics-id="backup.backup-enable" key="backup_enable" l10n-key="backupEnableButton"/>
+    <widget id="backup-hybrid-toggle" kind="toggle" semantics-id="backup.backup-hybrid-toggle" key="backup_hybrid_toggle" l10n-key="backupHybridToggleLabel" />
+    <widget id="backup-hybrid-warning" kind="text" semantics-id="backup.backup-hybrid-warning" key="backup_hybrid_warning" l10n-key="backupHybridV2Warning" />
+    <widget id="backup-enable" kind="button" semantics-id="backup.backup-enable" key="backup_enable" l10n-key="backupEnableButton" />
   </screen>
 
   <screen id="agent-list-entry">
-    <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry"/>
-    <widget id="agent-list-entry-setup" kind="list" semantics-id="agent-list-entry.agent-list-entry-setup" key="agent_list_entry_setup"/>
-    <widget id="agent-list-chat" kind="list" semantics-id="agent-list-entry.agent-list-chat" key="agent_list_chat_" param="chatId"/>
-    <widget id="agent-list-new-chat" kind="list" semantics-id="agent-list-entry.agent-list-new-chat" key="agent_list_new_chat"/>
-    <widget id="agent-list-delete-confirm" kind="button" semantics-id="agent-list-entry.agent-list-delete-confirm" key="agent_list_delete_confirm"/>
-    <widget id="agent-list-rename" kind="button" semantics-id="agent-list-entry.agent-list-rename" key="agent_list_rename"/>
-    <widget id="agent-list-delete" kind="button" semantics-id="agent-list-entry.agent-list-delete" key="agent_list_delete"/>
-    <widget id="agent-list-rename-field" kind="text-field" semantics-id="agent-list-entry.agent-list-rename-field" key="agent_list_rename_field"/>
-    <widget id="agent-list-rename-confirm" kind="button" semantics-id="agent-list-entry.agent-list-rename-confirm" key="agent_list_rename_confirm"/>
+    <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry" />
+    <widget id="agent-list-entry-setup" kind="list" semantics-id="agent-list-entry.agent-list-entry-setup" key="agent_list_entry_setup" />
+    <widget id="agent-list-chat" kind="list" semantics-id="agent-list-entry.agent-list-chat" key="agent_list_chat_" param="chatId" />
+    <widget id="agent-list-new-chat" kind="list" semantics-id="agent-list-entry.agent-list-new-chat" key="agent_list_new_chat" />
+    <widget id="agent-list-delete-confirm" kind="button" semantics-id="agent-list-entry.agent-list-delete-confirm" key="agent_list_delete_confirm" />
+    <widget id="agent-list-rename" kind="button" semantics-id="agent-list-entry.agent-list-rename" key="agent_list_rename" />
+    <widget id="agent-list-delete" kind="button" semantics-id="agent-list-entry.agent-list-delete" key="agent_list_delete" />
+    <widget id="agent-list-rename-field" kind="text-field" semantics-id="agent-list-entry.agent-list-rename-field" key="agent_list_rename_field" />
+    <widget id="agent-list-rename-confirm" kind="button" semantics-id="agent-list-entry.agent-list-rename-confirm" key="agent_list_rename_confirm" />
   </screen>
 
   <screen id="agent-settings">
-    <widget id="agent-key-input" kind="text-field" semantics-id="agent-settings.agent-key-input" key="agent_key_input_" param="providerId"/>
-    <widget id="agent-key-save" kind="button" semantics-id="agent-settings.agent-key-save" key="agent_key_save_" param="providerId"/>
-    <widget id="agent-key-masked" kind="text" semantics-id="agent-settings.agent-key-masked" key="agent_key_masked_" param="providerId"/>
-    <widget id="agent-key-remove" kind="button" semantics-id="agent-settings.agent-key-remove" key="agent_key_remove_" param="providerId"/>
-    <widget id="agent-provider-row" kind="list" semantics-id="agent-settings.agent-provider-row" key="agent_provider_row_" param="providerId"/>
-    <widget id="agent-provider-active" kind="text" semantics-id="agent-settings.agent-provider-active" key="agent_provider_active_" param="providerId"/>
-    <widget id="agent-provider-select" kind="button" semantics-id="agent-settings.agent-provider-select" key="agent_provider_select"/>
-    <widget id="agent-custom-base" kind="text-field" semantics-id="agent-settings.agent-custom-base" key="agent_custom_base"/>
-    <widget id="agent-model-field" kind="text-field" semantics-id="agent-settings.agent-model-field" key="agent_model_field"/>
-    <widget id="agent-model-load" kind="button" semantics-id="agent-settings.agent-model-load" key="agent_model_load"/>
-    <widget id="agent-effort-select" kind="button" semantics-id="agent-settings.agent-effort-select" key="agent_effort_select"/>
-    <widget id="agent-max-tokens-field" kind="text-field" semantics-id="agent-settings.agent-max-tokens-field" key="agent_max_tokens_field"/>
-    <widget id="agent-access-room" kind="list" semantics-id="agent-settings.agent-access-room" key="agent_access_room_" param="roomId"/>
-    <widget id="agent-access-revoke" kind="button" semantics-id="agent-settings.agent-access-revoke" key="agent_access_revoke_" param="roomId"/>
-    <widget id="agent-access-empty" kind="text" semantics-id="agent-settings.agent-access-empty" key="agent_access_empty"/>
+    <widget id="agent-key-input" kind="text-field" semantics-id="agent-settings.agent-key-input" key="agent_key_input_" param="providerId" />
+    <widget id="agent-key-save" kind="button" semantics-id="agent-settings.agent-key-save" key="agent_key_save_" param="providerId" />
+    <widget id="agent-key-masked" kind="text" semantics-id="agent-settings.agent-key-masked" key="agent_key_masked_" param="providerId" />
+    <widget id="agent-key-remove" kind="button" semantics-id="agent-settings.agent-key-remove" key="agent_key_remove_" param="providerId" />
+    <widget id="agent-provider-row" kind="list" semantics-id="agent-settings.agent-provider-row" key="agent_provider_row_" param="providerId" />
+    <widget id="agent-provider-active" kind="text" semantics-id="agent-settings.agent-provider-active" key="agent_provider_active_" param="providerId" />
+    <widget id="agent-provider-select" kind="button" semantics-id="agent-settings.agent-provider-select" key="agent_provider_select" />
+    <widget id="agent-custom-base" kind="text-field" semantics-id="agent-settings.agent-custom-base" key="agent_custom_base" />
+    <widget id="agent-model-field" kind="text-field" semantics-id="agent-settings.agent-model-field" key="agent_model_field" />
+    <widget id="agent-model-load" kind="button" semantics-id="agent-settings.agent-model-load" key="agent_model_load" />
+    <widget id="agent-effort-select" kind="button" semantics-id="agent-settings.agent-effort-select" key="agent_effort_select" />
+    <widget id="agent-max-tokens-field" kind="text-field" semantics-id="agent-settings.agent-max-tokens-field" key="agent_max_tokens_field" />
+    <widget id="agent-access-room" kind="list" semantics-id="agent-settings.agent-access-room" key="agent_access_room_" param="roomId" />
+    <widget id="agent-access-revoke" kind="button" semantics-id="agent-settings.agent-access-revoke" key="agent_access_revoke_" param="roomId" />
+    <widget id="agent-access-empty" kind="text" semantics-id="agent-settings.agent-access-empty" key="agent_access_empty" />
   </screen>
 
   <screen id="story-composer">
-    <widget id="story-pick-camera" kind="button" semantics-id="story-composer.story-pick-camera" key="story_pick_camera"/>
-    <widget id="story-pick-photo" kind="button" semantics-id="story-composer.story-pick-photo" key="story_pick_photo"/>
-    <widget id="story-pick-video" kind="button" semantics-id="story-composer.story-pick-video" key="story_pick_video"/>
-    <widget id="story-preview-gesture" kind="image" semantics-id="story-composer.story-preview-gesture" key="story_preview_gesture"/>
-    <widget id="story-caption-field" kind="text-field" semantics-id="story-composer.story-caption-field" key="story_caption_field"/>
-    <widget id="story-post-button" kind="button" semantics-id="story-composer.story-post-button" key="story_post_button"/>
-    <widget id="story-change-media" kind="button" semantics-id="story-composer.story-change-media" key="story_change_media"/>
+    <widget id="story-pick-camera" kind="button" semantics-id="story-composer.story-pick-camera" key="story_pick_camera" />
+    <widget id="story-pick-photo" kind="button" semantics-id="story-composer.story-pick-photo" key="story_pick_photo" />
+    <widget id="story-pick-video" kind="button" semantics-id="story-composer.story-pick-video" key="story_pick_video" />
+    <widget id="story-preview-gesture" kind="image" semantics-id="story-composer.story-preview-gesture" key="story_preview_gesture" />
+    <widget id="story-caption-field" kind="text-field" semantics-id="story-composer.story-caption-field" key="story_caption_field" />
+    <widget id="story-post-button" kind="button" semantics-id="story-composer.story-post-button" key="story_post_button" />
+    <widget id="story-change-media" kind="button" semantics-id="story-composer.story-change-media" key="story_change_media" />
   </screen>
 
   <screen id="adaptive-shell">
-    <widget id="sidebar-resize-handle" kind="button" semantics-id="adaptive-shell.sidebar-resize-handle" key="sidebar-resize-handle"/>
-    <widget id="sidebar-collapse-button" kind="button" semantics-id="adaptive-shell.sidebar-collapse-button" key="sidebar-collapse-button"/>
+    <widget id="sidebar-resize-handle" kind="button" semantics-id="adaptive-shell.sidebar-resize-handle" key="sidebar-resize-handle" />
+    <widget id="sidebar-collapse-button" kind="button" semantics-id="adaptive-shell.sidebar-collapse-button" key="sidebar-collapse-button" />
   </screen>
 
-  <!-- Design system 0.9 app shell: desktop rail (three columns) and phone bottom tabs. -->
-  <!-- Fleet hub as the client shows it: the space, the project rooms and the
-       agent contacts. The configuration K1-K4 is chosen by the runner's
-       config option, never by a scenario file, so one scenario runs on all of them. -->
+  
+  
   <screen id="fleet-hub">
-    <widget id="space" kind="list" semantics-id="fleet-hub.space" key="fleet_hub_space"/>
-    <widget id="sync" kind="text" semantics-id="fleet-hub.sync"/>
-    <widget id="project-room" kind="list" semantics-id="fleet-hub.project-room" key="fleet_hub_project_room"/>
-    <widget id="agent-contact" kind="list" semantics-id="fleet-hub.agent-contact" key="fleet_hub_agent_contact"/>
-    <widget id="task-card" kind="list" semantics-id="fleet-hub.task-card"/>
-    <widget id="task-status" kind="button" semantics-id="fleet-hub.task-status"/>
-    <widget id="task-thread" kind="button" semantics-id="fleet-hub.task-thread"/>
-    <widget id="agent-step" kind="list" semantics-id="fleet-hub.agent-step"/>
-    <widget id="hub-board" kind="list" semantics-id="fleet-hub.hub-board"/>
-    <widget id="hub-task-button" kind="button" semantics-id="fleet-hub.hub-task-button"/>
-    <widget id="create-screen" kind="button" semantics-id="fleet-hub.create-screen"/>
+    <widget id="space" kind="list" semantics-id="fleet-hub.space" key="fleet_hub_space" />
+    <widget id="sync" kind="text" semantics-id="fleet-hub.sync" />
+    <widget id="project-room" kind="list" semantics-id="fleet-hub.project-room" key="fleet_hub_project_room" />
+    <widget id="agent-contact" kind="list" semantics-id="fleet-hub.agent-contact" key="fleet_hub_agent_contact" />
+    <widget id="task-card" kind="list" semantics-id="fleet-hub.task-card" />
+    <widget id="task-status" kind="button" semantics-id="fleet-hub.task-status" />
+    <widget id="task-thread" kind="button" semantics-id="fleet-hub.task-thread" />
+    <widget id="agent-step" kind="list" semantics-id="fleet-hub.agent-step" />
+    <widget id="hub-board" kind="list" semantics-id="fleet-hub.hub-board" />
+    <widget id="hub-task-button" kind="button" semantics-id="fleet-hub.hub-task-button" />
+    <widget id="create-screen" kind="button" semantics-id="fleet-hub.create-screen" />
   </screen>
 
-  <!-- Hub scenarios: one file per scenario and platform, generated from here into
-       tool/scenario/generated/<scenario>.<platform>.g.tsv. The hub platform runs the
-       same steps on the hub a K-fixture exported; the scenario never names K.
-       Scenarios 2-8 of the K1-K4 matrix (10.12): a write is a hub-side action the
-       fixture's hub records, and the client observes the result in its catalog view. -->
+  
   <scenario id="hub_catalog_view">
-    <step id="open-space" action="tap" semantics-id="fleet-hub.space" platforms="hub"/>
-    <step id="expect-space-name" action="expect-text" semantics-id="fleet-hub.space" value="Флот" platforms="hub"/>
-    <step id="expect-project-room" action="expect-present" semantics-id="fleet-hub.project-room" platforms="hub"/>
-    <step id="expect-agent-contact" action="expect-present" semantics-id="fleet-hub.agent-contact" platforms="hub"/>
-    <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub"/>
+    <step id="open-space" action="tap" semantics-id="fleet-hub.space" platforms="hub" />
+    <step id="expect-space-name" action="expect-text" semantics-id="fleet-hub.space" value="Флот" platforms="hub" />
+    <step id="expect-project-room" action="expect-present" semantics-id="fleet-hub.project-room" platforms="hub" />
+    <step id="expect-agent-contact" action="expect-present" semantics-id="fleet-hub.agent-contact" platforms="hub" />
+    <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub" />
   </scenario>
   <scenario id="task_card_status">
-    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub"/>
-    <step id="edit-status" action="tap" semantics-id="fleet-hub.task-status" value="high" platforms="hub"/>
-    <step id="expect-new-status" action="expect-text" semantics-id="fleet-hub.task-status" value="high" platforms="hub"/>
+    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub" />
+    <step id="edit-status" action="tap" semantics-id="fleet-hub.task-status" value="high" platforms="hub" />
+    <step id="expect-new-status" action="expect-text" semantics-id="fleet-hub.task-status" value="high" platforms="hub" />
   </scenario>
   <scenario id="thread_details">
-    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub"/>
-    <step id="open-thread" action="tap" semantics-id="fleet-hub.task-thread" platforms="hub"/>
-    <step id="expect-thread-line" action="expect-text" semantics-id="fleet-hub.task-thread" value="seed-note" platforms="hub"/>
+    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub" />
+    <step id="open-thread" action="tap" semantics-id="fleet-hub.task-thread" platforms="hub" />
+    <step id="expect-thread-line" action="expect-text" semantics-id="fleet-hub.task-thread" value="seed-note" platforms="hub" />
   </scenario>
   <scenario id="reaction_decision">
-    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub decision task" platforms="hub"/>
-    <step id="react-accept" action="tap" semantics-id="fleet-hub.task-status" value="✅" platforms="hub"/>
-    <step id="expect-decision" action="expect-text" semantics-id="fleet-hub.hub-board" value="approved" platforms="hub"/>
+    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub decision task" platforms="hub" />
+    <step id="react-accept" action="tap" semantics-id="fleet-hub.task-status" value="✅" platforms="hub" />
+    <step id="expect-decision" action="expect-text" semantics-id="fleet-hub.hub-board" value="approved" platforms="hub" />
   </scenario>
   <scenario id="role_reply">
-    <step id="pick-role" action="tap" semantics-id="fleet-hub.agent-contact" value="fixture-role" platforms="hub"/>
-    <step id="owner-message" action="enter-text" semantics-id="fleet-hub.hub-board" value="hello from the owner" platforms="hub"/>
-    <step id="expect-reply-queued" action="expect-text" semantics-id="fleet-hub.agent-step" value="hello from the owner" platforms="hub"/>
+    <step id="pick-role" action="tap" semantics-id="fleet-hub.agent-contact" value="fixture-role" platforms="hub" />
+    <step id="owner-message" action="enter-text" semantics-id="fleet-hub.hub-board" value="hello from the owner" platforms="hub" />
+    <step id="expect-reply-queued" action="expect-text" semantics-id="fleet-hub.agent-step" value="hello from the owner" platforms="hub" />
   </scenario>
   <scenario id="agent_task_visible">
-    <step id="pick-project" action="tap" semantics-id="fleet-hub.project-room" value="hubfixture" platforms="hub"/>
-    <step id="agent-adds-task" action="tap" semantics-id="fleet-hub.hub-task-button" value="agent made this" platforms="hub"/>
-    <step id="sync-rooms" action="wait-sync" semantics-id="fleet-hub.space" platforms="hub"/>
-    <step id="expect-card" action="expect-present" semantics-id="fleet-hub.task-card" value="agent made this" platforms="hub"/>
+    <step id="pick-project" action="tap" semantics-id="fleet-hub.project-room" value="hubfixture" platforms="hub" />
+    <step id="agent-adds-task" action="tap" semantics-id="fleet-hub.hub-task-button" value="agent made this" platforms="hub" />
+    <step id="sync-rooms" action="wait-sync" semantics-id="fleet-hub.space" platforms="hub" />
+    <step id="expect-card" action="expect-present" semantics-id="fleet-hub.task-card" value="agent made this" platforms="hub" />
   </scenario>
   <scenario id="hub_silent_setup">
-    <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub"/>
-    <step id="expect-room" action="expect-present" semantics-id="fleet-hub.project-room" platforms="hub"/>
-    <step id="expect-no-create-screen" action="expect-absent" semantics-id="fleet-hub.create-screen" platforms="hub"/>
+    <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub" />
+    <step id="expect-room" action="expect-present" semantics-id="fleet-hub.project-room" platforms="hub" />
+    <step id="expect-no-create-screen" action="expect-absent" semantics-id="fleet-hub.create-screen" platforms="hub" />
   </scenario>
   <scenario id="sync_status">
-    <step id="expect-sync-field" action="expect-present" semantics-id="fleet-hub.sync" platforms="hub"/>
-    <step id="expect-sync-honest" action="expect-text" semantics-id="fleet-hub.sync" value="offline|synced" platforms="hub"/>
+    <step id="expect-sync-field" action="expect-present" semantics-id="fleet-hub.sync" platforms="hub" />
+    <step id="expect-sync-honest" action="expect-text" semantics-id="fleet-hub.sync" value="offline|synced" platforms="hub" />
   </scenario>
   <scenario id="connect_midrun">
-    <step id="offline-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub"/>
-    <step id="offline-status" action="tap" semantics-id="fleet-hub.task-status" value="high" platforms="hub"/>
-    <step id="offline-thread" action="tap" semantics-id="fleet-hub.task-thread" platforms="hub"/>
-    <step id="connect" action="connect" platforms="hub"/>
-    <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub"/>
-    <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub"/>
+    <step id="offline-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub" />
+    <step id="offline-status" action="tap" semantics-id="fleet-hub.task-status" value="high" platforms="hub" />
+    <step id="offline-thread" action="tap" semantics-id="fleet-hub.task-thread" platforms="hub" />
+    <step id="connect" action="connect" platforms="hub" />
+    <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub" />
+    <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub" />
   </scenario>
 
   <screen id="app-shell">
-    <widget id="root" kind="list" semantics-id="app-shell.root" key="app_shell_root"/>
-    <widget id="rail" kind="list" semantics-id="app-shell.rail" key="app_shell_rail"/>
-    <widget id="rail-new-chat" kind="button" semantics-id="app-shell.rail-new-chat" key="app_shell_rail_new_chat"/>
-    <widget id="rail-avatar" kind="button" semantics-id="app-shell.rail-avatar" key="app_shell_rail_avatar"/>
-    <widget id="rail-chats" kind="button" semantics-id="app-shell.rail-chats" key="app_shell_rail_chats"/>
-    <widget id="rail-directory" kind="button" semantics-id="app-shell.rail-directory" key="app_shell_rail_directory"/>
-    <widget id="rail-settings" kind="button" semantics-id="app-shell.rail-settings" key="app_shell_rail_settings"/>
-    <widget id="tab-bar" kind="list" semantics-id="app-shell.tab-bar" key="app_shell_tab_bar"/>
-    <widget id="tab-chats" kind="button" semantics-id="app-shell.tab-chats" key="app_shell_tab_chats"/>
-    <widget id="tab-directory" kind="button" semantics-id="app-shell.tab-directory" key="app_shell_tab_directory"/>
-    <widget id="tab-settings" kind="button" semantics-id="app-shell.tab-settings" key="app_shell_tab_settings"/>
-    <widget id="chat-pane" kind="list" semantics-id="app-shell.chat-pane" key="app_shell_chat_pane"/>
-    <widget id="chat-pane-empty" kind="text" semantics-id="app-shell.chat-pane-empty" key="app_shell_chat_pane_empty"/>
+    <widget id="root" kind="list" semantics-id="app-shell.root" key="app_shell_root" />
+    <widget id="rail" kind="list" semantics-id="app-shell.rail" key="app_shell_rail" />
+    <widget id="rail-new-chat" kind="button" semantics-id="app-shell.rail-new-chat" key="app_shell_rail_new_chat" />
+    <widget id="rail-avatar" kind="button" semantics-id="app-shell.rail-avatar" key="app_shell_rail_avatar" />
+    <widget id="rail-chats" kind="button" semantics-id="app-shell.rail-chats" key="app_shell_rail_chats" />
+    <widget id="rail-directory" kind="button" semantics-id="app-shell.rail-directory" key="app_shell_rail_directory" />
+    <widget id="rail-settings" kind="button" semantics-id="app-shell.rail-settings" key="app_shell_rail_settings" />
+    <widget id="tab-bar" kind="list" semantics-id="app-shell.tab-bar" key="app_shell_tab_bar" />
+    <widget id="tab-chats" kind="button" semantics-id="app-shell.tab-chats" key="app_shell_tab_chats" />
+    <widget id="tab-directory" kind="button" semantics-id="app-shell.tab-directory" key="app_shell_tab_directory" />
+    <widget id="tab-settings" kind="button" semantics-id="app-shell.tab-settings" key="app_shell_tab_settings" />
+    <widget id="chat-pane" kind="list" semantics-id="app-shell.chat-pane" key="app_shell_chat_pane" />
+    <widget id="chat-pane-empty" kind="text" semantics-id="app-shell.chat-pane-empty" key="app_shell_chat_pane_empty" />
   </screen>
 
 
-  <!-- Debug inspection server (lib/barechat/features/dev_inspect_server.dart). Generated into
-       lib/barechat/features/generated/inspect_endpoints.g.dart and tool/scenario/generated/inspect_g.py;
-       the method is what the handler enforces (a wrong method gets a 405 or similar). -->
-  <inspect-port value="9770"/>
-  <inspect-endpoint id="state" path="/state" method="GET"/>
-  <inspect-endpoint id="semantics" path="/semantics" method="GET"/>
-  <inspect-endpoint id="screenshot" path="/screenshot" method="GET"/>
-  <inspect-endpoint id="activate" path="/activate" method="POST"/>
-  <inspect-endpoint id="scroll" path="/scroll" method="POST"/>
-  <inspect-endpoint id="set-text" path="/setText" method="POST"/>
-  <inspect-endpoint id="login" path="/login" method="POST"/>
-  <inspect-endpoint id="trace" path="/trace" method="GET"/>
+  
+  <inspect-port value="9770" />
+  <inspect-endpoint id="state" path="/state" method="GET" />
+  <inspect-endpoint id="semantics" path="/semantics" method="GET" />
+  <inspect-endpoint id="screenshot" path="/screenshot" method="GET" />
+  <inspect-endpoint id="activate" path="/activate" method="POST" />
+  <inspect-endpoint id="scroll" path="/scroll" method="POST" />
+  <inspect-endpoint id="set-text" path="/setText" method="POST" />
+  <inspect-endpoint id="login" path="/login" method="POST" />
+  <inspect-endpoint id="trace" path="/trace" method="GET" />
 </barechat>

@@ -189,6 +189,21 @@ class _ChatBackend implements MatrixBackend {
           _reflected.add(_ownEvent(idx));
         }
         _incoming.add('__sync__');
+      } else if (cmd == 'pending-upload') {
+        _pendingUploadEventId = '\$pending-upload';
+        _reflected.add(BCEvent(
+          _pendingUploadEventId!,
+          senderId: '@me:localhost',
+          body: 'upload.bin',
+          messageType: 'm.file',
+          eventType: 'm.room.message',
+          originServerTs: _t0 + 500000,
+          status: BCEventStatus.sending,
+        ));
+        _incoming.add('__sync__');
+      } else if (cmd == 'clear-pending-upload') {
+        _pendingUploadEventId = null;
+        _incoming.add('__sync__');
       } else {
         throw StateError('unknown control: $cmd');
       }
@@ -281,6 +296,7 @@ class _ChatBackend implements MatrixBackend {
   final Set<String> redacted = {};
   /// Event ids reported as deleted by the other side (shows x-tick-deleted).
   final Set<String> remoteDeleted = {};
+  String? _pendingUploadEventId;
 
   /// Own sent events the next sync answer confirms (the echo of the send).
   final List<BCEvent> _confirmations = [];

@@ -222,6 +222,7 @@ abstract final class ChatIds {
   static const cancelUpload = 'chat.cancel-upload';
   static const videoNoteBubble = 'chat.video-note-bubble';
   static const attachVideoNote = 'chat.attach-video-note';
+  static const roomOptions = 'chat.room-options';
   static const menuRoomSettings = 'chat.menu-room-settings';
 }
 
@@ -267,6 +268,7 @@ abstract final class ChatKeys {
   static const cancelUpload = ValueKey<String>('cancel_upload');
   static const videoNoteBubble = ValueKey<String>('video_note_bubble');
   static const attachVideoNote = ValueKey<String>('attach_video_note');
+  static const roomOptions = ValueKey<String>('chat_room_options');
   static const menuRoomSettings = ValueKey<String>('chat_menu_room_settings');
 }
 
