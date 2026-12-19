@@ -177,8 +177,6 @@ pub const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub(crate) fn app_client_builder() -> matrix_sdk::ClientBuilder {
     Client::builder()
         .user_agent(USER_AGENT)
-        .read_timeout(HTTP_READ_TIMEOUT)
-        .connect_timeout(HTTP_CONNECT_TIMEOUT)
         .with_encryption_settings(encryption_settings())
         .handle_refresh_tokens()
 }

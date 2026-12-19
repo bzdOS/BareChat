@@ -124,7 +124,7 @@ mod room_row_evidence_tests {
             },
             tokens: matrix_sdk::SessionTokens { access_token: "tok_re".into(), refresh_token: None },
         }).await.unwrap();
-        let _ = client.event_cache().subscribe();
+        if let Some(ec) = client.event_cache() { let _ = ec.subscribe_to_room_generic_updates(); }
         tokio::time::timeout(
             Duration::from_secs(60),
             client.sync_once(SyncSettings::default().timeout(Duration::from_secs(2))),
@@ -275,7 +275,7 @@ mod room_row_evidence_tests {
             meta: matrix_sdk::SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: format!("TK{label}").as_str().into() },
             tokens: matrix_sdk::SessionTokens { access_token: "tok_tk".into(), refresh_token: None },
         }).await.unwrap();
-        let _ = client.event_cache().subscribe();
+        if let Some(ec) = client.event_cache() { let _ = ec.subscribe_to_room_generic_updates(); }
         let id = RoomId::parse(ROOM).unwrap();
         let st = AccountState::shared();
         let acc = Arc::new(AccountState::default());

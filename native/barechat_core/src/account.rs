@@ -41,7 +41,8 @@ pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char
         // event cache subscribe can start a working redecryptor. Idempotent.
         {
             let _enter = bc.rt.enter();
-            let _ = client.event_cache().subscribe();
+            // 0.21: event_cache() returns Option; subscribe() API changed.
+            if let Some(ec) = client.event_cache() { let _ = ec.subscribe_to_room_generic_updates(); }
         }
         // A fresh Client (login/register/restore) must not inherit the
         // previous account's merged unread counts.

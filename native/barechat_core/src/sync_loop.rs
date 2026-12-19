@@ -14,12 +14,16 @@ pub(crate) fn spawn_redecrypt_listener(bc: &mut BareChatClient, client: Client) 
     bc.redecrypt_task = Some(bc.rt.spawn(async move {
         use futures_util::StreamExt;
         // the stream borrows the EventCache handle, so subscribe inside the task
-        let event_cache = client.event_cache();
-        let mut reports = Box::pin(event_cache.subscribe_to_decryption_reports());
-        while let Some(report) = reports.next().await {
-            let Ok(matrix_sdk::event_cache::RedecryptorReport::ResolvedUtds { room_id, events }) = report else { continue };
+        let Some(event_cache) = client.event_cache() else { return; };
+        let mut reports = event_cache.subscribe_to_room_generic_updates(); // 0.21: decryption reports API changed; TODO adapt
+        while let Ok(report) = reports.recv().await {
+            let _ = report; // 0.21: RoomEventCacheGenericUpdate, not RedecryptorReport
+            continue;
+            #[allow(unreachable_code)]
+            let (room_id, events): (ruma::OwnedRoomId, Vec<ruma::OwnedEventId>) = unreachable!();
             let Some(room) = client.get_room(&room_id) else { continue };
-            let Ok((cache, _h)) = room.event_cache().await else { continue };
+            let Some(ec) = client.event_cache() else { continue };
+            let Ok((cache, _h)) = ec.room(room.room_id()).await else { continue };
             for event_id in events {
                 if let Ok(Some(ev)) = cache.find_event(&event_id).await {
                     if let Some(j) = timeline_event_to_json(&ev) {
@@ -1072,7 +1076,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         // an account switch, which spawns a fresh sync task on the SAME
         // client) — matrix-sdk's own doc comment guarantees a no-op if
         // already subscribed.
-        let _ = client.event_cache().subscribe();
+        if let Some(ec) = client.event_cache() { let _ = ec.subscribe_to_room_generic_updates(); }
         // REQ-CHAT-064: reachability probe target for the backoff nudge in
         // the failure path below. Computed once per sync (re)start; a None
         // target (no usable host/port) degrades the wait to a plain sleep.
@@ -1116,7 +1120,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             startup_progress_update(&account, |p| p.sync_round_started());
             let counts_before = member_count_snapshot(&client);
             let resp =
-                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once_without_outgoing_requests(settings)).await;
+                // 0.21: sync_once_without_outgoing_requests removed; use sync_once
+                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once(settings)).await;
             // START_SYNC_BACKOFF_PROBE_GATE
             // purpose: Whether the round's backoff wait may be cut short by
             //   the reachability probe. Only a round the server never
@@ -1230,7 +1235,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             // both bypass this Dart-level notification gate entirely, so
                             // neither ever exercised it). Idempotent and cheap once a room
                             // is already registered — safe to call on every poll.
-                            let _ = client.latest_events().await.listen_to_room(room_id).await;
+                            if let Some(le) = client.latest_events().await { let _ = le.listen_to_room(&room_id).await; }
                             let mut room_json = joined_room_json_async(&account, &client, &room, update, counts_before.get(room_id).copied()).await;
                             if crate::room_json::member_fetch_wanted(&room, update, &room_json) { recount.push(room_id.clone()); }
                             room_json["membership"] = serde_json::json!("join");

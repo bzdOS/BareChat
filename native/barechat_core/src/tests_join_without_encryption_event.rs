@@ -151,7 +151,7 @@ mod join_without_encryption_event {
             meta: SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: "JOINNOENCDEV".into() },
             tokens: SessionTokens { access_token: "tok_jn".into(), refresh_token: None },
         }).await.unwrap();
-        let _ = client.event_cache().subscribe();
+        if let Some(ec) = client.event_cache() { let _ = ec.subscribe_to_room_generic_updates(); }
         let st = AccountState::shared();
         register_probe_invalidation_handler(&client, st.clone());
         let id = RoomId::parse(ROOM).unwrap();

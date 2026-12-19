@@ -18,6 +18,8 @@ use std::collections::BTreeMap;
 
 use ruma::api::auth_scheme::SendAccessToken;
 use ruma::api::{Direction, OutgoingRequest, SupportedVersions};
+use ruma::api::OutgoingRequestExt as _;
+use ruma::api::OutgoingRequestAppserviceExt;
 use ruma::RoomId;
 use ruma_client_api::message::get_message_events;
 use ruma_client_api::state::get_state_events;

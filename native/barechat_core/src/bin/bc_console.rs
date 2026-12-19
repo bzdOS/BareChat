@@ -80,7 +80,7 @@ async fn token_client(hs: &str, token: &str) -> Result<Client, String> {
         tokens: SessionTokens { access_token: token.to_string(), refresh_token: None },
     };
     client.restore_session(session).await.map_err(|e| scrub(&e.to_string(), token))?;
-    let _ = client.event_cache().subscribe();
+    if let Some(ec)=client.event_cache(){ let _=ec.subscribe_to_room_generic_updates(); }
     Ok(client)
 }
 
@@ -144,7 +144,7 @@ async fn authed_client(hs: &str, user: &str, pass: &str, device_id: Option<&str>
         // any persisted request, which combined with the manual outbox flush
         // in cmd_sync produces duplicate server events. The manual outbox
         // path (send_text_message_checked) enables the queue itself as needed.
-        let _ = client.event_cache().subscribe();
+        if let Some(ec)=client.event_cache(){ let _=ec.subscribe_to_room_generic_updates(); }
         return Ok(client);
     }
     let client = barechat_core::make_client(hs, db.as_deref().map(|p| p.to_str().unwrap()), key.as_ref()).await?;
@@ -173,8 +173,7 @@ async fn cmd_versions(hs: &str) -> Result<(), String> {
     let client = barechat_core::make_client(hs, db.as_deref().map(|p| p.to_str().unwrap()), key.as_ref()).await?;
     // Лёгкая проверка живости через тот же HTTP-клиент ядра.
     let url = format!("{}/_matrix/client/versions", hs.trim_end_matches('/'));
-    let resp = client
-        .http_client()
+    let resp = reqwest::Client::new()
         .get(&url)
         .send()
         .await
@@ -436,21 +435,23 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
         }
         Err(_) => {
             // Offline fallback: read from event cache.
-            if let Ok((cache, _handles)) = room.event_cache().await {
-                if let Ok(cached) = cache.events().await {
-                    for e in cached.iter() {
-                        if let Some(v) = barechat_core::timeline_event_to_json(e) {
-                            let etype = v.get("event_type").and_then(|x| x.as_str()).unwrap_or("m.room.message");
-                            events.push(serde_json::json!({
-                                "type": etype,
-                                "sender": v.get("sender_id").and_then(|x| x.as_str()).unwrap_or(""),
-                                "body": v.get("body").and_then(|x| x.as_str()).unwrap_or(""),
-                                "event_id": v.get("id").and_then(|x| x.as_str()).unwrap_or(""),
-                                "redacted": v.get("redacted").and_then(|x| x.as_bool()).unwrap_or(false),
-                            }));
+            if let Some(ec) = client.event_cache() {
+                if let Ok((cache, _handles)) = ec.room(room.room_id()).await {
+                    if let Ok(cached) = cache.events().await {
+                        for e in cached.iter() {
+                            if let Some(v) = barechat_core::timeline_event_to_json(e) {
+                                let etype = v.get("event_type").and_then(|x| x.as_str()).unwrap_or("m.room.message");
+                                events.push(serde_json::json!({
+                                    "type": etype,
+                                    "sender": v.get("sender_id").and_then(|x| x.as_str()).unwrap_or(""),
+                                    "body": v.get("body").and_then(|x| x.as_str()).unwrap_or(""),
+                                    "event_id": v.get("id").and_then(|x| x.as_str()).unwrap_or(""),
+                                    "redacted": v.get("redacted").and_then(|x| x.as_bool()).unwrap_or(false),
+                                }));
+                            }
                         }
+                        if !events.is_empty() { from_cache = true; }
                     }
-                    if !events.is_empty() { from_cache = true; }
                 }
             }
             if !from_cache {

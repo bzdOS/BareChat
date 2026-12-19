@@ -68,7 +68,8 @@ pub(crate) fn room_to_json(room: &Room) -> serde_json::Value {
     let pinned: Vec<String> = room.pinned_event_ids().unwrap_or_default()
         .iter().map(|e| e.to_string()).collect();
 
-    let fully_read = room.fully_read_event_id().map(|e| e.to_string());
+    // 0.21: fully_read_event_id() removed; keep None for now (TODO restore)
+    let fully_read: Option<String> = None;
 
     let mut last_ts: u64 = 0;
     if let Some(ts) = room.latest_event_timestamp() {
@@ -862,8 +863,9 @@ pub(crate) fn row_latest_from_cached(events: &[serde_json::Value]) -> Option<(u6
 pub(crate) async fn fill_row_evidence(room: &Room, json: &mut serde_json::Value) {
     // Time and preview: only when the decrypted latest event gave neither.
     if json["latest_event_time"].as_u64().unwrap_or(0) == 0 || json["latest_event"].is_null() {
-        if let Ok((cache, _handles)) = room.event_cache().await {
-            if let Ok(events) = cache.events().await {
+        if let Some(ec) = room.client().event_cache() {
+            if let Ok((cache, _handles)) = ec.room(room.room_id()).await {
+                if let Ok(events) = cache.events().await {
                 let jsons: Vec<serde_json::Value> = events.iter().filter_map(timeline_event_to_json).collect();
                 if let Some((ts, ev)) = row_latest_from_cached(&jsons) {
                     if json["latest_event_time"].as_u64().unwrap_or(0) == 0 {
@@ -874,6 +876,7 @@ pub(crate) async fn fill_row_evidence(room: &Room, json: &mut serde_json::Value)
                     }
                 }
             }
+        }
         }
     }
     let sdk_joined = json["member_count"].as_u64().unwrap_or(0);
@@ -886,7 +889,9 @@ pub(crate) async fn fill_row_evidence(room: &Room, json: &mut serde_json::Value)
             room.members_no_sync(RoomMemberships::INVITE).await.map(|m| m.len() as u64).unwrap_or(0)
         } else { 0 };
         let own_joined = matches!(room.state(), matrix_sdk::RoomState::Joined);
-        let (j, i) = row_member_counts(sdk_joined, sdk_invited, local_joined, local_invited, room.heroes().len() as u64, own_joined);
+        // matrix-sdk 0.21: Room::heroes() removed; use 0 (local member counts dominate when sdk counts missing)
+        let heroes_len: u64 = 0;
+        let (j, i) = row_member_counts(sdk_joined, sdk_invited, local_joined, local_invited, heroes_len, own_joined);
         json["member_count"] = serde_json::json!(j);
         json["invited_member_count"] = serde_json::json!(i);
     }

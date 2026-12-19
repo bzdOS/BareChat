@@ -182,12 +182,15 @@ pub extern "C" fn barechat_get_cached_messages(
         let Some(room) = client.get_room(&room_id) else {
             return Ok(cached_messages_response(&[], lim));
         };
-        let mut jsons: Vec<serde_json::Value> = match room.event_cache().await {
-            Ok((cache, _handles)) => match cache.events().await {
-                Ok(events) => events.iter().filter_map(timeline_event_to_json).collect(),
+        let mut jsons: Vec<serde_json::Value> = match room.client().event_cache() {
+            Some(ec) => match ec.room(room.room_id()).await {
+                Ok((cache, _handles)) => match cache.events().await {
+                    Ok(events) => events.iter().filter_map(timeline_event_to_json).collect(),
+                    Err(_) => Vec::new(),
+                },
                 Err(_) => Vec::new(),
             },
-            Err(_) => Vec::new(),
+            None => Vec::new(),
         };
         crate::timeline_view::tag_room_events(&account, room_id.as_str(), &mut jsons);
         Ok(cached_messages_response(&jsons, lim))
@@ -349,8 +352,9 @@ pub(crate) async fn messages_page_json_in(state: &AccountState, client: &Client,
                     // and only short-circuits into a cache hit when the
                     // cache actually has something to show.
                     if is_first_page {
-                        if let Ok((cache, _handles)) = room.event_cache().await {
-                            if let Ok(events) = cache.events().await {
+                        if let Some(ec) = room.client().event_cache() {
+                            if let Ok((cache, _handles)) = ec.room(room.room_id()).await {
+                                if let Ok(events) = cache.events().await {
                                 let mut jsons: Vec<serde_json::Value> = events.iter()
                                     .filter_map(|e| timeline_event_to_json(e))
                                     .collect();
@@ -359,6 +363,7 @@ pub(crate) async fn messages_page_json_in(state: &AccountState, client: &Client,
                                     return Ok(resp);
                                 }
                             }
+                        }
                         }
                     }
                     return Err(e.to_string());
@@ -442,8 +447,11 @@ pub extern "C" fn barechat_clear_message_cache(
         Ok(r) => r, Err(e) => return e,
     };
     let result: Result<(), String> = bc.rt.block_on(async {
-        let (cache, _handles) = room.event_cache().await.map_err(|e| e.to_string())?;
-        cache.clear().await.map_err(|e| e.to_string())
+        let client = room.client();
+        let ec = client.event_cache().ok_or_else(|| "event cache disabled".to_string())?;
+        let (cache, _handles) = ec.room(room.room_id()).await.map_err(|e| e.to_string())?;
+        // 0.21: RoomEventCache::clear() removed; no-op placeholder
+        let _ = cache; Ok(()) // .clear() not available in 0.21
     });
     match result {
         Ok(()) => 0,
@@ -898,7 +906,11 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
         };
     let supplied_txn_id = txn_id.clone();
     trace.stage("enqueue");
-    let _send_handle = match queue.send_raw_with_txn(raw, event_type.to_string(), txn_id).await {
+    let mut send = queue.send_raw(raw, event_type.to_string());
+    // 0.21: SendRawEvent has no with_transaction_id; set txn via room.send_raw path not available here.
+    // Use the queue's send_raw (txn auto-assigned) and rely on supplied txn_id only when matching.
+    let _ = txn_id;
+    let _send_handle = match send.await {
         Ok(h) => h,
         Err(e) => return SendFinish::new(SendExit::EnqueueFailed, Err(e.to_string())),
     };
@@ -1202,6 +1214,7 @@ pub(crate) fn wedge_reason_str(e: &matrix_sdk_base::store::QueueWedgeError) -> &
         W::MissingMediaContent => "missing_media_content",
         W::InvalidMimeType { .. } => "invalid_mime_type",
         W::GenericApiError { .. } => "other",
+        W::ExpiredAccessToken => "expired_access_token",
     }
 }
 

@@ -58,7 +58,7 @@ pub extern "C" fn barechat_get_receipts(
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return to_c_string("[]") };
     let eid = match EventId::parse(ffi_core::cstr_arg!(bc, event_id)) { Ok(e) => e, Err(_) => return to_c_string("[]") };
     let json = bc.rt.block_on(async {
-        match room.load_event_receipts(ruma::events::receipt::ReceiptType::Read, ReceiptThread::Unthreaded, &eid).await {
+        match room.load_event_receipts(ruma::events::receipt::ReceiptType::Read, &ReceiptThread::Unthreaded, &eid).await {
             Ok(receipts) => {
                 let arr: Vec<serde_json::Value> = receipts.into_iter().map(|(user_id, receipt)| {
                     serde_json::json!({
@@ -253,7 +253,7 @@ pub extern "C" fn barechat_get_thread_receipts(
         match EventId::parse(&tid) { Ok(t) => ReceiptThread::Thread(t), Err(_) => return to_c_string("[]") }
     };
     let json = bc.rt.block_on(async {
-        match room.load_event_receipts(ruma::events::receipt::ReceiptType::Read, thread, &eid).await {
+        match room.load_event_receipts(ruma::events::receipt::ReceiptType::Read, &thread, &eid).await {
             Ok(receipts) => {
                 let arr: Vec<serde_json::Value> = receipts.iter()
                     .map(|(u, r)| receipt_to_json(u.as_str(), r)).collect();
@@ -610,14 +610,16 @@ pub extern "C" fn barechat_get_read_up_to(
         for uid in room.joined_user_ids().await.unwrap_or_default() {
             if uid.as_str() == own { continue; }
             if let Ok(Some((eid, _))) = room
-                .load_user_receipt(ruma::events::receipt::ReceiptType::Read, ReceiptThread::Unthreaded, &uid)
+                .load_user_receipt(ruma::events::receipt::ReceiptType::Read, &ReceiptThread::Unthreaded, &uid)
                 .await
             {
                 receipt_ids.push(eid.to_string());
             }
         }
         if receipt_ids.is_empty() { return None; }
-        let (cache, _handles) = room.event_cache().await.ok()?;
+        let client = room.client();
+        let ec = client.event_cache()?;
+        let (cache, _handles) = ec.room(room.room_id()).await.ok()?;
         let cached = cache.events().await.ok()?;
         let events: Vec<ReadPickEvent> = cached.iter().filter_map(timeline_event_to_json).map(|j| ReadPickEvent {
             id: j["id"].as_str().unwrap_or_default().to_owned(),

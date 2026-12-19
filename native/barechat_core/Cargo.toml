@@ -61,17 +61,17 @@ path = "examples/nat_probe.rs"
 
 [dependencies]
 ffi-core = { path = "../ffi-core" }
-matrix-sdk = { version = "0.18", features = ["sqlite", "e2e-encryption"] }
-matrix-sdk-common = "0.18"
-matrix-sdk-base = "0.18"
-ruma-common = { version = "0.19", features = ["rand"] }
-rusqlite = "0.37"
+matrix-sdk = { version = "0.21", features = ["sqlite", "e2e-encryption"] }
+matrix-sdk-common = "0.21"
+matrix-sdk-base = "0.21"
+ruma-common = { version = "0.21", features = ["rand"] }
+rusqlite = "0.43"
 # Pinned to the same 0.18 line matrix-sdk already pulls in transitively (see
 # `cargo tree -p matrix-sdk-crypto`) — added as a direct dependency only to
 # reach AttachmentEncryptor/AttachmentDecryptor/MediaEncryptionInfo for the
 # encrypted-attachment fix (media bytes in encrypted rooms were previously
 # uploaded/downloaded in plaintext; only the message envelope was E2EE'd).
-matrix-sdk-crypto = "0.18"
+matrix-sdk-crypto = "0.21"
 # "net"/"io-util" are added explicitly (rather than relying on them being
 # unified in transitively via matrix-sdk/hyper's own tokio feature requests)
 # so a plain `tokio::net::TcpListener` in this crate's own test code
@@ -81,7 +81,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net",
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
-ruma = "0.16"
+ruma = { version = "0.18", features = ["api", "events", "client-api-c"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # Direct use for the core's own info lines (join start/outcome); already in the
 # graph transitively at the same 0.1 line, so no new crate.
@@ -146,7 +146,7 @@ hkdf = "0.12"
 # below) rather than turned on unconditionally, so the Linux desktop build
 # keeps linking the system sqlite3 it already works with.
 [target.'cfg(target_os = "android")'.dependencies]
-rusqlite = { version = "=0.37.0", features = ["bundled"] }
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
 
 # Windows-only SQLite linkage fix. matrix-sdk's default "sqlite" feature
 # (above) resolves matrix-sdk-sqlite -> rusqlite -> libsqlite3-sys to plain
@@ -168,7 +168,7 @@ rusqlite = { version = "=0.37.0", features = ["bundled"] }
 # from source via the `cc` crate (already in this graph; MSVC Build Tools
 # provide the compiler) instead of requiring a preinstalled `sqlite3.lib`.
 [target.'cfg(windows)'.dependencies]
-matrix-sdk-sqlite = { version = "0.18.0", default-features = false, features = ["bundled"] }
+matrix-sdk-sqlite = { version = "0.21.0", default-features = false, features = ["bundled"] }
 
 [dev-dependencies]
 # Hybrid backup sealing tests call the KEM traits (Encapsulate/Decapsulate)
@@ -177,11 +177,11 @@ matrix-sdk-sqlite = { version = "0.18.0", default-features = false, features = [
 ml-kem = { version = "0.3.8", features = ["getrandom"] }
 # Same SQLite build Android ships (bundled, secure_delete off by default), so
 # the outbox secure_delete test can fail on a host whose system SQLite differs.
-rusqlite = { version = "=0.37.0", features = ["bundled"] }
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
 # Offline proof for the messages-path defect. `ruma` is already a direct
 # dependency above and carries the client-api request builders, so this adds
 # no new crate to the graph.
-ruma-client-api = "0.24"
+ruma-client-api = "0.26"
 # (REQ-E2EE-022's log-filter harness is now `bc_console racefix log-filter-check`,
 # which uses the regular `tracing` dependency above; no dev-only copy needed.)
 
@@ -198,9 +198,9 @@ ruma-client-api = "0.24"
 # normally and this override stops applying on its own.
 [patch.crates-io]
 deadpool-sync = { path = "../vendor/deadpool-sync-0.2.0" }
-matrix-sdk = { path = "../vendor/matrix-sdk-0.18.0" }
-matrix-sdk-crypto = { path = "../vendor/matrix-sdk-crypto-0.18.0" }
-matrix-sdk-sqlite = { path = "../vendor/matrix-sdk-sqlite-0.18.0" }
+matrix-sdk = { path = "../vendor/matrix-sdk-0.21.0" }
+matrix-sdk-crypto = { path = "../vendor/matrix-sdk-crypto-0.21.0" }
+matrix-sdk-sqlite = { path = "../vendor/matrix-sdk-sqlite-0.21.0" }
 
 # Release size: fat LTO + one codegen unit + opt-level "s" shrink the shipped
 # libbarechat_core.so. panic stays "unwind" on purpose: barechat_core_shutdown

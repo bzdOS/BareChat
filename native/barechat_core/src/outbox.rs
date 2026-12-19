@@ -373,7 +373,7 @@ pub(crate) async fn aborted_txns(client: &Client, room_id: &RoomId) -> Result<st
     use matrix_sdk_base::store::DependentQueuedRequestKind;
     let deps = client.state_store().load_dependent_queued_requests(room_id).await.map_err(|e| e.to_string())?;
     Ok(deps.into_iter()
-        .filter(|d| matches!(d.kind, DependentQueuedRequestKind::RedactEvent))
+        .filter(|d| matches!(d.kind, DependentQueuedRequestKind::RedactEventWithReason { .. }))
         .map(|d| d.parent_transaction_id.to_string())
         .collect())
 }

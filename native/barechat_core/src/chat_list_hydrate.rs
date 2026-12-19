@@ -216,7 +216,8 @@ async fn backfill_room(client: &Client, room_id: &str) -> Result<Backfill, ()> {
     use matrix_sdk::RoomMemberships;
     let rid = ruma::RoomId::parse(room_id).map_err(|_| ())?;
     let room = client.get_room(&rid).ok_or(())?;
-    let (cache, _handles) = room.event_cache().await.map_err(|_| ())?;
+    let ec = client.event_cache().ok_or(())?;
+    let (cache, _handles) = ec.room(room.room_id()).await.map_err(|_| ())?;
     let paged = cache.pagination().run_backwards_once(BACKFILL_EVENTS).await;
     let members_ok = room.sync_members().await.is_ok();
     if paged.is_err() && !members_ok {

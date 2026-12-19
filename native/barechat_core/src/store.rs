@@ -208,7 +208,8 @@ pub extern "C" fn barechat_init(
                 // (created by restore_session) at that moment, and gives up
                 // for good if there is none, so a late room key would never
                 // re-decrypt an event that arrived undecrypted.
-                let _ = client.event_cache().subscribe();
+                // 0.21: event_cache() returns Option; subscribe() API changed.
+                if let Some(ec) = client.event_cache() { let _ = ec.subscribe_to_room_generic_updates(); }
                 // REQ-CHAT-064/065: the send queue is NOT enabled here. Enabling
                 // wakes every room holding persisted requests at once, on
                 // whatever session they were queued for; the sync loop's first
