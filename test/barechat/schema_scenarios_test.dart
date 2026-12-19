@@ -30,7 +30,6 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
-import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -145,23 +144,26 @@ class Fixture {
   final Future<void> Function(WidgetTester)? restart;
 }
 
-class _ChatBackend implements MatrixBackend, SyncWakeSource {
+class _ChatBackend implements MatrixBackend {
   _ChatBackend({this.signedIn = false});
 
   void Function()? _onWake;
 
   /// The wake the Rust core would post when it has an answer ready: the app
-  /// polls on it instead of on a timer.
-  @override
+  /// polls on it instead of on a timer. Only [_WakingChatBackend] exposes it
+  /// through [SyncWakeSource]; the plain double must stay a backend without
+  /// that optional interface.
   void setSyncWakeListener(void Function()? onWake) => _onWake = onWake;
 
-  @override
   bool get syncWakeSupported => true;
 
   void _wake() {
     final w = _onWake;
     if (w != null) w();
   }
+
+  /// Sync polls served so far, for the wake-optional test.
+  int polls = 0;
 
   /// A saved session: the backend reports a signed-in user and serves its room
   /// in every sync answer, as the app finds it after a restart.
@@ -514,6 +516,7 @@ class _ChatBackend implements MatrixBackend, SyncWakeSource {
   Future<void> setTyping(String roomId, bool typing) async {}
   @override
   Future<BCSyncResult?> syncPoll() async {
+    polls++;
     final bodies = List<String>.of(_incoming.where((b) => b != '__sync__'));
     final hadSync = _incoming.contains('__sync__');
     _incoming.clear();
@@ -630,7 +633,6 @@ class _ChatBackend implements MatrixBackend, SyncWakeSource {
       _failedPending == null ? const [] : [_failedPending!];
 
   /// Pre-computed preview so headless tests do not hit the network.
-  @override
   Future<Map<String, dynamic>?> fetchUrlPreview(String url) async => {
         'url': url,
         'title': 'Example page',
@@ -654,6 +656,14 @@ class _ChatBackend implements MatrixBackend, SyncWakeSource {
   }
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The same backend with the wake capability of the Rust core: the app polls
+/// on the wake instead of on the safety-net timer. Kept apart from
+/// [_ChatBackend] so the plain double stays a backend WITHOUT the optional
+/// interface, as every existing double is.
+class _WakingChatBackend extends _ChatBackend implements SyncWakeSource {
+  _WakingChatBackend({super.signedIn});
 }
 
 // The member list with one other member: the ignore-user scenario opens that
@@ -761,7 +771,7 @@ Fixture _memberListFixture() {
 }
 
 Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false}) {
-  final backend = _ChatBackend();
+  final backend = _WakingChatBackend();
   final armed = PickerArm();
   FilePicker? savedPicker;
   ImagePickerPlatform? savedImagePicker;
@@ -882,7 +892,7 @@ Fixture _registerFixture() {
 // The app's own route table with a saved session: `/` redirects by the
 // backend's login state, so a signed-in backend lands on the chat list.
 Fixture _restartFixture() {
-  final backend = _ChatBackend(signedIn: true);
+  final backend = _WakingChatBackend(signedIn: true);
   return Fixture((tester) async {
     _bigView(tester, const Size(800, 1600));
     BareChatBackend.injectTestBackend(backend);
@@ -1450,6 +1460,33 @@ void main() {
       }
     });
   }
+
+  group('sync wake', () {
+    // The wake is an optional capability: a backend that does not implement
+    // SyncWakeSource must sync on the safety net alone and must never be
+    // asked for a wake listener (the class of the NoSuchMethodError this
+    // file's plain double used to throw).
+    testWidgets('a backend without the wake interface still syncs and stops',
+        (tester) async {
+      _bigView(tester, const Size(800, 1600));
+      final backend = _ChatBackend();
+      BareChatBackend.injectTestBackend(backend);
+      await BareChatBackend().startSync();
+      await tester.pump();
+      final afterStart = backend.polls;
+      expect(afterStart, greaterThan(0), reason: 'the first poll is immediate');
+      // No wake source: the 2 s safety net keeps the loop going.
+      await tester.pump(const Duration(milliseconds: 2100));
+      expect(backend.polls, greaterThan(afterStart),
+          reason: 'the safety net polls a backend without the wake interface');
+      BareChatBackend().stopSync();
+      await tester.pump();
+      final afterStop = backend.polls;
+      await tester.pump(const Duration(seconds: 5));
+      expect(backend.polls, afterStop,
+          reason: 'stop ends the loop and its timer');
+    });
+  });
 
   group('driver', () {
     Future<void> pumpDemo(WidgetTester tester) => tester.pumpWidget(
