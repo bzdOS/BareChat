@@ -861,7 +861,9 @@ pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, ev
     finish.result
 }
 
-#[allow(clippy::disallowed_methods)]
+// The allow is on the enqueue call below, not on this function: an enqueue that
+// drops the caller's transaction id (an unnamed `send_raw`) must fail
+// check_core_lints, because every wait here matches updates by that id.
 async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>, send_token: Option<&str>, trace: &mut SendTrace) -> SendFinish {
     if crate::media_send::inflight_cancelled(send_token) { return SendFinish::new(SendExit::CancelledBeforeGuard, Ok(None)); }
     // REQ-E2EE-016: make sure every recipient's device list is known
@@ -906,6 +908,7 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
         };
     let supplied_txn_id = txn_id.clone();
     trace.stage("enqueue");
+    #[allow(clippy::disallowed_methods)]
     let _send_handle = match queue.send_raw_with_txn(raw, event_type.to_string(), txn_id).await {
         Ok(h) => h,
         Err(e) => return SendFinish::new(SendExit::EnqueueFailed, Err(e.to_string())),

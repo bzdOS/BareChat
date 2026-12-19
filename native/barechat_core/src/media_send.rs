@@ -439,7 +439,10 @@ pub(crate) async fn run_media_send_held(state: &AccountState, room: Room, args: 
 /// retry of a held send). `queued` is set once the queue holds the request.
 // The media send's one enqueue (video note raw content; every other media kind goes
 // through the SDK's send_attachment, which takes the same one txn id): see clippy.toml.
-#[allow(clippy::disallowed_methods)]
+// The allow is on that enqueue call alone, not on this function: a fallback to the
+// unnamed `send_raw` (what a vendor bump without `send_raw_with_txn` compiles to)
+// must fail check_core_lints, not pass it and leave the wait watching an id no
+// request was stored under.
 async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration, retry_txn: Option<ruma_common::OwnedTransactionId>, queued: &mut bool) -> Result<MediaSendOutcome, String> {
     let MediaSendArgs { fname, mime, data: data_vec, config, note, send_token } = args;
     let room_id = room.room_id().to_string();
@@ -517,7 +520,9 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
             // Cancelled during the uploads: nothing was queued, so nothing is sent.
             if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
             note_content = Some(content);
-            queue.send_raw_with_txn(raw, "m.room.message".to_string(), retry_txn.clone()).await.map_err(|e| e.to_string())?
+            #[allow(clippy::disallowed_methods)]
+            let handle = queue.send_raw_with_txn(raw, "m.room.message".to_string(), retry_txn.clone()).await.map_err(|e| e.to_string())?;
+            handle
         } else {
             if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
             let config = match &retry_txn { Some(t) => config.txn_id(t.clone()), None => config };

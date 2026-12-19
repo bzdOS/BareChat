@@ -402,6 +402,32 @@ mod media_guard {
         assert_eq!(back.mime, "image/png");
         assert!(crate::outbox::held_media_load(&db, Some(&[8u8; 32]), f.room.room_id().as_str(), &txn).is_none(), "wrong key opens nothing");
     }
+
+    /// The video note's raw enqueue must store the request under the transaction
+    /// id its caller is going to wait for: the wait matches queue updates by that
+    /// id, so an enqueue under any other id (the unnamed `send_raw` a vendor bump
+    /// without `send_raw_with_txn` compiles to) answers Queued while the server
+    /// already took the event. One PUT, under the caller's id, and Sent.
+    #[tokio::test]
+    async fn video_note_enqueue_puts_the_callers_transaction_id_on_the_wire() {
+        let st = AccountState::shared();
+        let f = fixture("note_txn", true, false).await;
+        let db = f.dir.to_string_lossy().to_string();
+        crate::outbox::outbox_open(&db).expect("outbox");
+        let hold = crate::media_send::MediaHold::existing(&db, None, "$known_note_txn:localhost");
+        let out = crate::media_send::run_media_send_held(&st, f.room.clone(), note_args("video/mp4"),
+            Duration::from_secs(5), Duration::ZERO, Some(&hold)).await.expect("outcome");
+        match out {
+            MediaSendOutcome::Sent(..) => {}
+            MediaSendOutcome::Queued(t, _, _) => panic!("queued as {t}: the wait watched an id no request was stored under"),
+            MediaSendOutcome::Failed(t, e) => panic!("failed as {t}: {e}"),
+            MediaSendOutcome::Cancelled => panic!("cancelled"),
+        }
+        let puts = f.ctl.puts.lock().unwrap().clone();
+        assert_eq!(puts.len(), 1, "exactly one PUT: {puts:?}");
+        assert!(puts[0].contains("$known_note_txn:localhost"),
+            "the caller's id is the one on the wire: {} vs $known_note_txn:localhost", puts[0]);
+    }
 }
 
 #[cfg(test)]
