@@ -136,6 +136,7 @@ slh-dsa = "0.2.0"
 # HKDF-SHA256 domain separation for the hybrid signing seed (already in
 # Cargo.lock transitively; pinned here to reach its public API directly).
 hkdf = "0.12"
+runtime = { path = "vendor/matrix-hs/crates/runtime", default-features = false }
 
 # Android-only: matrix-sdk-sqlite's rusqlite transitively links against a
 # system libsqlite3 by default, which the Android NDK's sysroot doesn't ship
