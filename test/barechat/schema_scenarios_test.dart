@@ -145,8 +145,23 @@ class Fixture {
   final Future<void> Function(WidgetTester)? restart;
 }
 
-class _ChatBackend implements MatrixBackend {
+class _ChatBackend implements MatrixBackend, SyncWakeSource {
   _ChatBackend({this.signedIn = false});
+
+  void Function()? _onWake;
+
+  /// The wake the Rust core would post when it has an answer ready: the app
+  /// polls on it instead of on a timer.
+  @override
+  void setSyncWakeListener(void Function()? onWake) => _onWake = onWake;
+
+  @override
+  bool get syncWakeSupported => true;
+
+  void _wake() {
+    final w = _onWake;
+    if (w != null) w();
+  }
 
   /// A saved session: the backend reports a signed-in user and serves its room
   /// in every sync answer, as the app finds it after a restart.
@@ -204,9 +219,11 @@ class _ChatBackend implements MatrixBackend {
       } else {
         throw StateError('unknown control: $cmd');
       }
+      _wake();
       return;
     }
     _incoming.add(body);
+    _wake();
   }
 
   static final _mediaSpec = RegExp(r'^m\.(image|file|video|audio|sticker)\|');

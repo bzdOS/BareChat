@@ -168,6 +168,7 @@ class SyncUseCase {
   _ResumeObserver? _resumeObserver;
   bool _pollInFlight = false;
   bool _pollQueued = false;
+  Timer? _safetyTimer;
 
   /// REQ-ROOM-032 (#2892): room ids this instance has already asked the
   /// backend to auto-join, so a slow in-flight `joinRoom` call isn't
@@ -505,8 +506,10 @@ class SyncUseCase {
     // awaited — a slow store read must never delay starting the sync loop.
     unawaited(_seedRoomsFromLocalStore());
     // Kick off the Rust-side background sync; results arrive via a Rust wake
-    // callback (NativeCallable.listener) registered on the backend.
-    _backend.setSyncWakeListener(_onSyncWake);
+    // callback (NativeCallable.listener) when the backend can push one.
+    if (_backend is SyncWakeSource) {
+      (_backend as SyncWakeSource).setSyncWakeListener(_onSyncWake);
+    }
     unawaited(_backend.syncStart().then((_) {}, onError: (_) {}));
     _kickPoll();
     _observeLifecycle();
@@ -532,12 +535,14 @@ class SyncUseCase {
       } while (_pollQueued && _started);
     } finally {
       _pollInFlight = false;
-      // Safety net (no Timer object): if a wake signal was missed or core lacks
-      // wake support, keep draining at low rate so sync never stalls.
+      // Safety net: if a wake signal was missed or the core lacks wake
+      // support, keep draining at a low rate so sync never stalls. One timer
+      // at a time, cancelled by [stop], so none outlives the widget tree.
       if (_started && !_pollQueued) {
-        unawaited(Future<void>.delayed(const Duration(seconds: 2), () {
+        _safetyTimer?.cancel();
+        _safetyTimer = Timer(const Duration(seconds: 2), () {
           if (_started) _kickPoll();
-        }));
+        });
       }
     }
   }
@@ -547,10 +552,10 @@ class SyncUseCase {
   /// Android freezes the process while the app is in the background, so the
   /// sockets the native long-poll was holding die silently and every retry
   /// after the freeze fails until the native loop's own backoff (up to a
-  /// minute) and the Dart backoff above have both run out. The network is
-  /// fine the moment the app is back, so on `resumed` drop the stale loop,
-  /// start a fresh native one and poll now instead of waiting. Only a real
-  /// `paused` counts (see [_ResumeObserver]); a focus change does not.
+  /// minute) has run out. The network is fine the moment the app is back, so
+  /// on `resumed` drop the stale loop, start a fresh native one and poll now
+  /// instead of waiting. Only a real `paused` counts (see [_ResumeObserver]);
+  /// a focus change does not.
   void _observeLifecycle() {
     if (_resumeObserver != null) return;
     try {
@@ -926,13 +931,6 @@ class SyncUseCase {
     _logRestartSort('hydrated', store.rooms);
   }
 
-  Duration _backoff(int consecutive) {
-    if (consecutive <= 0) return const Duration(seconds: 1);
-    if (consecutive == 1) return const Duration(seconds: 3);
-    if (consecutive == 2) return const Duration(seconds: 8);
-    return const Duration(seconds: 20);
-  }
-
   /// purpose: One sync tick: poll the core, merge the batch into [store],
   /// emit, then run notification and redaction work after the emit
   /// (REQ-CHAT-079); reschedule the next tick.
@@ -1087,9 +1085,10 @@ class SyncUseCase {
       }
       if (_checkSessionEnded()) return;
       if (gen != _loopGen) return;
-      // Event-driven: wake comes from Rust when next payload/error is ready.
-      // Do not loop here on an empty poll (null result) to avoid spin.
-      if (result != null && _started) _kickPoll();
+      // Event-driven: the Rust wake (SyncWakeSource) re-kicks this loop when
+      // the next payload/error is ready. Do not re-kick on every result here:
+      // a backend that answers non-null on each poll (an empty batch counts)
+      // would spin the drain loop on microtasks and never yield.
     } catch (e) {
       _consecutiveErrors++;
       _errorController.add(e.toString());
@@ -1110,10 +1109,9 @@ class SyncUseCase {
         unawaited(_backend.syncStart().then((_) {}, onError: (_) {}));
       }
       if (gen != _loopGen) return;
-      final delay = _backoff(_consecutiveErrors);
-      unawaited(Future<void>.delayed(delay, () {
-        if (_started && gen == _loopGen) _kickPoll();
-      }));
+      // No Dart backoff timer here: a wake-capable backend's retry schedule
+      // is the core's (it backs off itself and wakes Dart), and one without a
+      // wake is drained by the 2 s safety net in [_drainPoll].
     }
   }
 
@@ -1188,7 +1186,13 @@ class SyncUseCase {
     _started = false;
     _loopGen++;
     _pollQueued = false;
-    try { _backend.setSyncWakeListener(null); } catch (_) {}
+    _safetyTimer?.cancel();
+    _safetyTimer = null;
+    if (_backend is SyncWakeSource) {
+      try {
+        (_backend as SyncWakeSource).setSyncWakeListener(null);
+      } catch (_) {}
+    }
   }
 
   /// purpose: Suppress local notifications while the app is in the foreground.

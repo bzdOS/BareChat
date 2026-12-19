@@ -590,7 +590,7 @@ typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
 /// purpose: The real backend over the Rust SDK's C ABI: owns the native
 /// handle, drives sync jobs, and reports the session end to the router.
-class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender {
+class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource {
   DynamicLibrary? _lib;
   // Set only by withLookup: native symbols come from it before the library.
   Function? Function(String symbol)? _fakeLookup;

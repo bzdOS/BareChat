@@ -99,9 +99,10 @@ void main() {
     backend.first.complete(null);
     await tester.pump();
     final before = backend.polls;
-    // 5 intervals of 1 s: one loop polls 5 times, two loops would poll ~10.
-    await tester.pump(const Duration(milliseconds: 5100));
-    expect(backend.polls - before, inInclusiveRange(4, 5));
+    // The fallback poll of a backend without a wake source is one per 2 s:
+    // one loop polls twice in 4.1 s, two loops would poll four times.
+    await tester.pump(const Duration(milliseconds: 4100));
+    expect(backend.polls - before, 2);
 
     useCase.stop();
     await tester.pump();

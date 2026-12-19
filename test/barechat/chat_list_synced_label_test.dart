@@ -83,6 +83,10 @@ Future<L10n> _mount(WidgetTester tester, _Backend backend,
     supportedLocales: L10n.supportedLocales,
     routerConfig: router,
   ));
+  // The list subscribes to the sync stream on its first build; the loop's
+  // first poll is immediate now, so let the list exist before starting it.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
   // The sign-in path has started the sync loop by the time the list shows.
   await BareChatBackend().startSync();
   await tester.pump(const Duration(milliseconds: 100));

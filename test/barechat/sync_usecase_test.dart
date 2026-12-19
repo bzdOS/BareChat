@@ -412,21 +412,23 @@ void main() {
       final useCase = SyncUseCase(backend);
       useCase.initNotifications();
       final seen = <String>[];
-      useCase.onSync.listen((r) => seen.add(r.nextBatch));
+      // Read at the moment of each emission: the server sync can follow the
+      // seed at once, so the flag after the fact says nothing about the seed.
+      final syncedAt = <String, bool>{};
+      useCase.onSync.listen((r) {
+        seen.add(r.nextBatch);
+        syncedAt.putIfAbsent(r.nextBatch, () => useCase.hasSynced);
+      });
       final serverSync = useCase.onSync.firstWhere((r) => r.nextBatch == 's1');
       useCase.start();
-      // Seed emission happens first; the poll loop is asserted after it below.
-      await Future.delayed(const Duration(milliseconds: 5));
-      if (seen.isNotEmpty && seen.first.isEmpty) {
-        expect(
-          useCase.hasSynced,
-          isFalse,
-          reason: 'seed emission is not a server sync',
-        );
-      }
       await serverSync.timeout(const Duration(seconds: 5));
       expect(seen, contains(''), reason: 'seed must have emitted locally');
       expect(seen, contains('s1'), reason: 'server sync must have emitted');
+      expect(
+        syncedAt[''],
+        isFalse,
+        reason: 'seed emission is not a server sync',
+      );
       expect(useCase.hasSynced, isTrue);
       useCase.stop();
     },

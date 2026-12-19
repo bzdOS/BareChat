@@ -72,7 +72,8 @@ class _Backend implements MatrixBackend {
 }
 
 Future<void> _tick(WidgetTester tester) async {
-  await tester.pump(const Duration(milliseconds: 1300));
+  // The fallback poll of a backend without a wake source is one per 2 s.
+  await tester.pump(const Duration(milliseconds: 2100));
   await tester.runAsync(() => Future<void>.delayed(Duration.zero));
 }
 

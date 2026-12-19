@@ -434,6 +434,19 @@ abstract interface class SessionEndedSource {
   bool get sessionEnded;
 }
 
+/// Implemented by a backend that can push a wake event to Dart when the core
+/// has sync work ready, instead of Dart polling on a timer. Separate from
+/// [MatrixBackend] so existing implementers need no change; [SyncUseCase]
+/// checks for it with an `is` test.
+abstract interface class SyncWakeSource {
+  /// purpose: Register a callback invoked (on the Dart mutator isolate) when
+  ///   Rust has a sync result/error ready; null unregisters.
+  void setSyncWakeListener(void Function()? onWake);
+
+  /// Whether this backend's core can signal wake events at all.
+  bool get syncWakeSupported;
+}
+
 abstract class MatrixBackend {
   /// [storeKey]: base64 of 32 random bytes encrypting this store at rest (see
   /// StoreKeyService), or null for an unencrypted store. Check [storeState]
@@ -467,10 +480,6 @@ abstract class MatrixBackend {
   Future<BCSyncResult> sync({String? since});
   Future<void> syncStart({String? since});
   Future<BCSyncResult?> syncPoll();
-  /// Register a callback invoked (on the Dart mutator isolate) when Rust has a
-  /// sync result/error ready. No-op on backends that do not support it.
-  void setSyncWakeListener(void Function()? onWake) {}
-  bool get syncWakeSupported => false;
 
   /// Send a text message. Returns the real server event id once the send is
   /// CONFIRMED. REQ-CHAT-064/065: a message that could only be durably
