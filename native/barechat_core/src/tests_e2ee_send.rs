@@ -793,3 +793,27 @@ mod room_key_share_line_tests {
         assert!(!rest.contains('@') && !rest.contains('!') && !rest.contains(':'), "{line}");
     }
 }
+
+#[cfg(test)]
+mod reaction_encryption_guard {
+    /// REQ-E2EE-003: a reaction in an encrypted room must travel as
+    /// m.room.encrypted. The send path is matrix-sdk's
+    /// `prepare_message_like_event`; upstream 0.21 skipped encryption for
+    /// `m.reaction` ("Reactions are currently famously not encrypted"), so
+    /// the app put an open m.reaction on the wire in an encrypted room
+    /// (trunk run-618dbcd513ea: LINUX g2_wire + WINDOWS e2ee_reaction).
+    /// BareChat patches that skip out (vendor VENDOR-PATCH.md item 3); this
+    /// guard fails the day a vendor bump brings it back.
+    #[test]
+    fn reaction_is_not_exempt_from_encryption_in_the_vendored_sdk() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../vendor/matrix-sdk-0.21.0/src/room/futures.rs");
+        let src = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+        assert!(
+            !src.contains("MessageLikeEventType::Reaction"),
+            "the vendored matrix-sdk special-cases m.reaction again: a reaction \
+             in an encrypted room would leave as cleartext (VENDOR-PATCH.md item 3)"
+        );
+    }
+}
