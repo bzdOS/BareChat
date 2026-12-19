@@ -158,6 +158,7 @@ class _ChatBackend implements MatrixBackend {
   int _incomingSeq = 0;
   String? _readUpToEventId;
   bool _forceFailSend = false;
+  Map<String, dynamic>? _failedPending;
   Completer<void>? _hangUpload;
   int _syncBump = 0;
 
@@ -179,16 +180,12 @@ class _ChatBackend implements MatrixBackend {
       } else if (cmd.startsWith('delete-remote:')) {
         final id = cmd.substring('delete-remote:'.length);
         remoteDeleted.add(id);
-        final idx = sent.indexWhere((m) => '\$sent${sent.indexOf(m) + 1}' == id);
-        if (idx >= 0) _reflected.add(_ownEvent(idx));
-        _incoming.add('__sync__');
+        _incoming.add('__redact__:$id');
       } else if (cmd == 'delete-remote-last-sent') {
         if (sent.isNotEmpty) {
-          final idx = sent.length - 1;
           remoteDeleted.add('\$sent${sent.length}');
-          _reflected.add(_ownEvent(idx));
+          _incoming.add('__redact__:\$sent${sent.length}');
         }
-        _incoming.add('__sync__');
       } else if (cmd == 'pending-upload') {
         _pendingUploadEventId = '\$pending-upload';
         _reflected.add(BCEvent(
@@ -459,7 +456,14 @@ class _ChatBackend implements MatrixBackend {
     if (_forceFailSend) {
       _forceFailSend = false;
       calls.add('send:$body');
-      throw Exception('simulated send failure');
+      _failedPending = {
+        'transaction_id': 'failtxn1',
+        'body': body,
+        'wedged': true,
+        'can_retry': true,
+        'created_at_ms': DateTime.now().millisecondsSinceEpoch,
+      };
+      throw const MessageFailedException('failtxn1', 'simulated send failure');
     }
     sent.add(body);
     calls.add('send:$body');
@@ -517,7 +521,17 @@ class _ChatBackend implements MatrixBackend {
           newEvents: [
             ...reflected,
             for (final b in bodies)
-              if (_mediaSpec.hasMatch(b))
+              if (b.startsWith('__redact__:'))
+                BCEvent(
+                  '\$redact${++_incomingSeq}',
+                  senderId: '@yuki:localhost',
+                  senderName: 'Yuki',
+                  eventType: 'm.room.redaction',
+                  originServerTs: DateTime.now().millisecondsSinceEpoch,
+                  status: BCEventStatus.sent,
+                  content: {'redacts': b.substring('__redact__:'.length)},
+                )
+              else if (_mediaSpec.hasMatch(b))
                 _mediaEvent(b, ++_incomingSeq)
               else
                 BCEvent(
@@ -527,7 +541,7 @@ class _ChatBackend implements MatrixBackend {
                   body: b,
                   messageType: 'm.text',
                   eventType: 'm.room.message',
-                  originServerTs: _t0 + 200000 + _incomingSeq,
+                  originServerTs: DateTime.now().millisecondsSinceEpoch,
                   status: BCEventStatus.sent,
                 ),
           ],
@@ -593,6 +607,10 @@ class _ChatBackend implements MatrixBackend {
   @override
   Future<Map<String, dynamic>> getReadUpTo(String roomId) async =>
       {'read_up_to_event_id': _readUpToEventId};
+
+  @override
+  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async =>
+      _failedPending == null ? const [] : [_failedPending!];
 
   /// Pre-computed preview so headless tests do not hit the network.
   @override
@@ -1234,7 +1252,7 @@ Future<void> runStep(
         for (var i = 0; i < maxRounds && !shown; i++) {
           await tester.pump(const Duration(milliseconds: 120));
           await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-          shown = find.text(body).evaluate().isNotEmpty;
+          shown = find.text(body, findRichText: true).evaluate().isNotEmpty;
         }
         if (!shown) {
           throw TestFailure(

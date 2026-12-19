@@ -25,6 +25,37 @@ expect-new-text-after-sync	expect-text	chat.message-bubble	-	-	-	the original	-	
 expect-edited-mark-after-sync	expect-text	chat.message-bubble	-	chatViewEditedTag	-	-	-	yes
 expect-old-text-gone-after-sync	expect-absent	chat.message-bubble	-	-	-	teh original	-	yes
 expect-one-bubble-per-message	expect-count	chat.message-bubble	-	-	-	4	-	yes
+open-emoji-menu	tap	chat.chat-composer-emoji-stickers	-	-	-	-	-	yes
+expect-emoji-entry	expect-present	chat.chat-composer-emoji-entry	-	-	-	-	key	yes
+close-emoji-menu	tap	chat.chat-header-room-name	-	-	-	-	key	yes
+open-edit-history	tap	chat.x-edit-history-open	-	-	-	-	key	yes
+expect-edit-history-dialog	expect-present	chat.x-edit-history-dialog	-	-	-	-	key	yes
+expect-no-version-row-own-edit	expect-absent	chat.x-edit-version	-	-	-	-	-	yes
+close-edit-history	tap-text	-	-	-	-	Close	-	yes
+expect-timestamp-text	expect-count	chat.bc-timestamp-text	-	-	-	4	key	yes
+backend-marks-delivered	backend-emit	-	-	-	-	peer delivered ping	-	yes
+refresh-delivered	wait-sync	-	-	-	-	-	-	yes
+expect-tick-delivered	expect-present	chat.x-tick-delivered	-	-	-	-	key	yes
+backend-emits-video-note	backend-emit	-	-	-	-	m.video|note.mp4|video/mp4|2072|w=64|h=64|duration=2000|videoNote=1	-	yes
+expect-video-note-bubble	expect-present	chat.video-note-bubble	-	-	-	-	key	yes
+backend-emits-url	backend-emit	-	-	-	-	https://example.org/page	-	yes
+wait-url	wait-sync	-	-	-	-	-	-	yes
+expect-url-preview-stack	expect-absent	chat.url-preview-stack	-	-	-	-	-	yes
+show-pending-upload	backend-emit	-	-	-	-	control:pending-upload	-	yes
+expect-cancel-upload	expect-present	chat.cancel-upload	-	-	-	-	key	yes
+clear-pending-upload	backend-emit	-	-	-	-	control:clear-pending-upload	-	yes
+wait-clear-pending-upload	wait-sync	-	-	-	-	-	-	yes
+arm-fail-send	backend-emit	-	-	-	-	control:fail-next-send	-	yes
+enter-fail-message	enter-text	chat.chat-composer-field	-	-	-	will fail	-	yes
+tap-send-fail	tap	chat.chat-send-button	-	-	-	-	-	yes
+wait-fail	wait-sync	-	-	-	-	-	-	yes
+expect-message-retry	expect-present	chat.message-retry	-	-	-	-	-	yes
+backend-marks-read	backend-emit	-	-	-	-	control:read-last-sent	-	yes
+refresh-read	wait-sync	-	-	-	-	-	-	yes
+expect-tick-read	expect-present	chat.x-tick-read	-	-	-	-	key	yes
+backend-delete-remote	backend-emit	-	-	-	-	control:delete-remote-last-sent	-	yes
+refresh-deleted	wait-sync	-	-	-	-	-	-	yes
+expect-tick-deleted	expect-present	chat.x-tick-deleted	-	-	-	-	key	yes
 open-attach-sheet	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
 expect-attach-camera	expect-present	chat.attach-sheet-camera	-	-	-	-	key	yes
 expect-attach-photos	expect-present	chat.attach-sheet-photos	-	-	-	-	key	yes
@@ -43,36 +74,5 @@ tap-browse-meta	tap-text	-	-	-	-	Browse files…	-	yes
 expect-remove-metadata-toggle	expect-present	chat.remove-metadata-toggle	-	-	-	-	key	yes
 send-pending-file	tap	chat.chat-send-button	-	-	-	-	-	yes
 wait-pending-file	wait-sync	-	-	-	-	-	-	yes
-open-emoji-menu	tap	chat.chat-composer-emoji-stickers	-	-	-	-	-	yes
-expect-emoji-entry	expect-present	chat.chat-composer-emoji-entry	-	-	-	-	key	yes
-close-emoji-menu	tap	chat.chat-header-room-name	-	-	-	-	key	yes
-open-edit-history	tap	chat.x-edit-history-open	-	-	-	-	key	yes
-expect-edit-history-dialog	expect-present	chat.x-edit-history-dialog	-	-	-	-	key	yes
-expect-no-version-row-own-edit	expect-absent	chat.x-edit-version	-	-	-	-	-	yes
-close-edit-history	tap-text	-	-	-	-	Close	-	yes
-expect-timestamp-text	expect-present	chat.bc-timestamp-text	-	-	-	-	key	yes
-backend-marks-delivered	backend-emit	-	-	-	-	peer delivered ping	-	yes
-refresh-delivered	wait-sync	-	-	-	-	-	-	yes
-expect-tick-delivered	expect-present	chat.x-tick-delivered	-	-	-	-	key	yes
-backend-emits-video-note	backend-emit	-	-	-	-	m.video|note.mp4|video/mp4|2072|w=64|h=64|duration=2000|videoNote=1	-	yes
-expect-video-note-bubble	expect-present	chat.video-note-bubble	-	-	-	-	key	yes
-backend-emits-url	backend-emit	-	-	-	-	see https://example.org/page	-	yes
-wait-url	wait-sync	-	-	-	-	-	-	yes
-expect-url-preview-stack	expect-absent	chat.url-preview-stack	-	-	-	-	-	yes
-show-pending-upload	backend-emit	-	-	-	-	control:pending-upload	-	yes
-expect-cancel-upload	expect-present	chat.cancel-upload	-	-	-	-	key	yes
-clear-pending-upload	backend-emit	-	-	-	-	control:clear-pending-upload	-	yes
-wait-clear-pending-upload	wait-sync	-	-	-	-	-	-	yes
-arm-fail-send	backend-emit	-	-	-	-	control:fail-next-send	-	yes
-enter-fail-message	enter-text	chat.chat-composer-field	-	-	-	will fail	-	yes
-tap-send-fail	tap	chat.chat-send-button	-	-	-	-	-	yes
-wait-fail	wait-sync	-	-	-	-	-	-	yes
-expect-message-retry	expect-present	chat.message-retry	-	-	-	-	-	yes
-backend-marks-read	backend-emit	-	-	-	-	control:read-last-sent	-	yes
-refresh-read	wait-sync	-	-	-	-	-	-	yes
-expect-tick-read	expect-present	chat.x-tick-read	-	-	-	-	key	yes
-backend-delete-remote	backend-emit	-	-	-	-	control:delete-remote-last-sent	-	yes
-refresh-deleted	wait-sync	-	-	-	-	-	-	yes
-expect-tick-deleted	expect-present	chat.x-tick-deleted	-	-	-	-	key	yes
 open-room-options	tap	chat.room-options	-	-	-	-	key	yes
 expect-menu-room-settings	expect-present	chat.menu-room-settings	-	-	-	-	key	yes
