@@ -228,6 +228,15 @@ class BCChatListItem extends StatelessWidget {
       child: Semantics(
         identifier: ChatlistIds.roomRow,
         button: true,
+        // The row is ONE named node: its name is the room (plus the
+        // disambiguator), and every child text (preview, timestamp, badges,
+        // tooltips) stays its own node. Without this the engine merges those
+        // child labels into the row's accessible name ("<room>\n<time>\n
+        // <n> unread"), and the Windows UIA row matcher, which needs the
+        // exact name, cannot find the row: the unread close-check then
+        // clicks Back on an already-closed chat and the relaunch check
+        // waits for a room that is on screen.
+        explicitChildNodes: true,
         selected: selected,
         label: disambiguator == null
             ? displayName

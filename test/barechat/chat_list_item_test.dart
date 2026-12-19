@@ -19,7 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds, ChatlistKeys;
 
 void main() {
   setUpAll(() async {
@@ -49,6 +49,207 @@ void main() {
       ),
     );
   }
+
+  SemanticsNode _semanticsRoot(WidgetTester tester) =>
+      tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+
+  SemanticsNode? _nodeById(SemanticsNode root, String id) {
+    SemanticsNode? found;
+    void walk(SemanticsNode n) {
+      if (found != null) return;
+      if (n.getSemanticsData().identifier == id) {
+        found = n;
+        return;
+      }
+      n.visitChildren((c) {
+        walk(c);
+        return true;
+      });
+    }
+    walk(root);
+    return found;
+  }
+
+  // covers: REQ-PLAT-025
+  testWidgets('REQ-PLAT-025: room row semantics label is the room name and '
+      'tap action is named (not folded into label)', (tester) async {
+    final room = BCRoom('!r:server.org', name: 'My Room');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final handle = tester.ensureSemantics();
+    try {
+      final root = _semanticsRoot(tester);
+      final row = _nodeById(root, ChatlistIds.roomRow);
+      expect(row, isNotNull, reason: 'room row semantics node must exist');
+      final data = row!.getSemanticsData();
+      expect(data.label, 'My Room');
+      expect(data.label, isNot(contains('Open chat')));
+      // The row must still expose a tap action (named via onTapHint in code).
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      // No tooltip folded into the accessible node (Windows folds it into name).
+      expect(data.tooltip, '');
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  // covers: UI-SNAPSHOTS row-semantics class — no unlabeled tap target and no
+  // nested duplicate of the preview text. Both were flagged on the android
+  // chat_list/chat_view/timeline snapshots (three screens, one widget).
+  testWidgets('row has no unlabeled tap target and one preview text node', (
+    tester,
+  ) async {
+    final room = BCRoom('!r:server.org', name: 'Room');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(
+            room: room,
+            onTap: () {},
+            onLongPress: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final handle = tester.ensureSemantics();
+    try {
+      final root = _semanticsRoot(tester);
+      final row = _nodeById(root, ChatlistIds.roomRow);
+      expect(row, isNotNull, reason: 'room row semantics node must exist');
+
+      var unnamedActionable = 0;
+      var previewLabels = 0;
+      void walk(SemanticsNode n) {
+        final d = n.getSemanticsData();
+        final actionable = d.hasAction(SemanticsAction.tap) ||
+            d.hasAction(SemanticsAction.longPress);
+        if (actionable && d.label.isEmpty) unnamedActionable++;
+        if (d.label == L10nEn().noMessagesYet) previewLabels++;
+        n.visitChildren((c) {
+          walk(c);
+          return true;
+        });
+      }
+      walk(row!);
+
+      expect(unnamedActionable, 0,
+          reason: 'an actionable node in the row carries no label');
+      expect(previewLabels, 1,
+          reason: 'the preview label must be on one node, not nested twice');
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  // Windows UIA/MSAA matches a chat-list row by the row button's EXACT
+  // accessible name and reads the preview as a separate child node
+  // (tool/windows/uia_reader.py room_row; the MSAA tree is encoded in
+  // tool/windows/test_uia_lookups.py _row_world_msaa). The preview Semantics
+  // must stay an explicit child boundary (container + explicitChildNodes,
+  // with no duplicate label): without it the engine folds the hint/preview
+  // into the row button name and the row is not found, which turned the
+  // unread_before_restart close-check into a missed Back control. Nodes are
+  // located by their schema identifier, never by the room/preview text.
+  testWidgets('row preview is an explicit semantics boundary so the row '
+      'button name stays exact', (tester) async {
+    final room = BCRoom('!r:server.org', name: 'My Room');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(
+            room: room,
+            onTap: () {},
+            onLongPress: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final handle = tester.ensureSemantics();
+    try {
+      final root = _semanticsRoot(tester);
+      final row = _nodeById(root, ChatlistIds.roomRow);
+      final preview = _nodeById(root, ChatlistIds.roomPreview);
+      expect(row, isNotNull, reason: 'room row semantics node must exist');
+      expect(preview, isNotNull,
+          reason: 'room preview semantics node must exist');
+      expect(row!.getSemanticsData().label, 'My Room',
+          reason: 'the row button name is the room name only; the preview '
+              'and hints are separate nodes (Windows MSAA exact-name match)');
+
+      var previewChildren = 0;
+      preview!.visitChildren((child) {
+        previewChildren++;
+        return true;
+      });
+      expect(previewChildren, greaterThan(0),
+          reason: 'the preview is an explicit child semantics boundary, so '
+              'its text is not merged into the row button accessible name');
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  // The same exact-name contract with everything the row can show at once:
+  // a last event (timestamp), an unread badge, and the muted icon. Each of
+  // those texts used to merge into the row button name ("<room>\n<time>\n
+  // <n> unread"), so room_row() found no row after the first message and the
+  // Windows unread close-check/relaunch check failed on an already-closed
+  // chat. The row Semantics must keep every child an explicit node.
+  testWidgets('row button name stays the room name with time, unread badge '
+      'and muted icon', (tester) async {
+    final room = BCRoom(
+      '!r:server.org',
+      name: 'My Room',
+      latestEvent: BCEvent('e1',
+          senderId: '@b:server.org', body: 'hi', originServerTs: 1766155000000),
+      latestEventTime: 1766155000000,
+      notificationCount: 3,
+      hasNewMessages: true,
+    )..isMuted = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(
+            room: room,
+            onTap: () {},
+            onLongPress: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final handle = tester.ensureSemantics();
+    try {
+      final row = _nodeById(_semanticsRoot(tester), ChatlistIds.roomRow);
+      expect(row, isNotNull, reason: 'room row semantics node must exist');
+      expect(row!.getSemanticsData().label, 'My Room',
+          reason: 'the row button name is the room name only; time, badge '
+              'and tooltips are separate nodes (Windows MSAA exact-name '
+              'match in tool/windows/uia_reader.py room_row)');
+    } finally {
+      handle.dispose();
+    }
+  });
 
   // covers: REQ-ROOM-021
   testWidgets('REQ-ROOM-021: scrolling a tooltip-wrapped list moves it, and '
