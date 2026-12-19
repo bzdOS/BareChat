@@ -141,7 +141,7 @@ SPARE_KEEP_RUNS=3 SPARE_PIN_FILE="$T/pins" $NR $s8 >/dev/null 2>&1
 chk "node_run keeps only the newest SPARE_KEEP_RUNS runs on the node" "$(ls -1 "$node/runs" | grep '^scn-' | tr '\n' ' ')" \
   "scn-20200101-000001 scn-20200101-000006 scn-20200101-000007 scn-fake "
 
-# ---- offline: each run gets a server of its own (START_FRESH_STAND of node_run.sh)
+# ---- offline: each run gets a server of its own (fresh stand section of node_run.sh)
 # the fake server: a symlink to python3 (so stop.sh's exe check holds) that sitecustomize turns into a server with the
 # registration-token gate of matrix-hs (401 + session, then the token read from the file at request time, truncated)
 mkdir -p "$T/fakesite"; ln -s "$(readlink -f "$(command -v python3)")" "$T/fakehs"

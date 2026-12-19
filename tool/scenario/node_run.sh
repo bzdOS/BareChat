@@ -9,7 +9,7 @@
 #   the step ends everything it started (the desktop session's bus, gvfs, wsdd) is killed with it; the old
 #   `systemd-run --scope` left them running for days. The step runs inside a11y_bus.sh, which gives each D-Bus
 #   session of it (each app instance) an accessibility bus of its own (the stock one cannot start its registry inside a
-#   user unit). Each run gets a test matrix server of its own (START_FRESH_STAND): empty data, accounts registered
+#   user unit). Each run gets a test matrix server of its own (a fresh stand): empty data, accounts registered
 #   for the run, removed after it. With WL_FRESH_HS=0 the old shared server is used: it must outlive a step, so it
 #   never lives in a step's unit: before and after a run this script starts it as its own service (run-barechat-hs)
 #   when it does not answer. Refuses (rc 2) while another run holds the node's
