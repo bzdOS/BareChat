@@ -517,7 +517,7 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
             // Cancelled during the uploads: nothing was queued, so nothing is sent.
             if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
             note_content = Some(content);
-            { let _ = &retry_txn; queue.send_raw(raw, "m.room.message".to_string()).await.map_err(|e| e.to_string())? }
+            queue.send_raw_with_txn(raw, "m.room.message".to_string(), retry_txn.clone()).await.map_err(|e| e.to_string())?
         } else {
             if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
             let config = match &retry_txn { Some(t) => config.txn_id(t.clone()), None => config };

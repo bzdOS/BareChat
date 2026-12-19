@@ -220,6 +220,12 @@ pub(crate) struct EncryptionData {
     /// rotation task).
     #[cfg(feature = "unstable-msc3814")]
     pub dehydrated_devices_state: dehydrated_devices::DehydratedDevicesState,
+
+    /// Serialises [`Client::send_outgoing_requests`]: a caller that flushes
+    /// the crypto queue in a background task must not race the flush that
+    /// `sync_once` or another caller runs, or the same request would be sent
+    /// twice (the machine hands out a request until it is marked as sent).
+    pub outgoing_requests_lock: Mutex<()>,
 }
 
 impl EncryptionData {
@@ -232,6 +238,7 @@ impl EncryptionData {
             recovery_state: Default::default(),
             #[cfg(feature = "unstable-msc3814")]
             dehydrated_devices_state: Default::default(),
+            outgoing_requests_lock: Mutex::new(()),
         }
     }
 
@@ -992,6 +999,8 @@ impl Client {
     #[instrument(skip_all)]
     pub async fn send_outgoing_requests(&self) -> Result<()> {
         const MAX_CONCURRENT_REQUESTS: usize = 20;
+
+        let _flush_guard = self.inner.e2ee.outgoing_requests_lock.lock().await;
 
         // This is needed because sometimes we need to automatically claim some
         // one-time keys to unwedge an existing Olm session.

@@ -811,6 +811,12 @@ impl RoomSendQueue {
 
         let room_id = room.room_id();
 
+        // Bounded retry state for the 404 send race (see
+        // `classify_send_failure`): the request currently being retried and
+        // how many attempts it already spent.
+        let mut retry_txn: Option<OwnedTransactionId> = None;
+        let mut retry_attempts: u32 = 0;
+
         loop {
             // A request to shut down should be preferred above everything else.
             if is_dropping.load(Ordering::SeqCst) {
@@ -857,6 +863,12 @@ impl RoomSendQueue {
 
             let txn_id = queued_request.transaction_id.clone();
             trace!(txn_id = %txn_id, "received a request to send!");
+
+            // A different request starts with a fresh retry budget.
+            if retry_txn.as_ref() != Some(&txn_id) {
+                retry_txn = Some(txn_id.clone());
+                retry_attempts = 0;
+            }
 
             let Some(room) = room.get() else {
                 if is_dropping.load(Ordering::SeqCst) {
@@ -1157,40 +1169,45 @@ impl RoomSendQueue {
                 }
 
                 Err(err) => {
-                    let is_recoverable = match err {
-                        crate::Error::Http(ref http_err) => {
-                            // All transient errors are recoverable.
-                            matches!(
-                                http_err.retry_kind(),
-                                RetryKind::Transient { .. } | RetryKind::NetworkFailure
-                            )
-                        }
+                    // One classification decides what happens to the failed
+                    // request: the 404 race is retried here with a bounded
+                    // backoff, an offline or unhealthy server keeps the old
+                    // "wait until the queue is re-enabled" behaviour, and
+                    // anything else is parked for good.
+                    let failure = classify_send_failure(&err);
 
-                        // `ConcurrentRequestFailed` typically happens because
-                        // of an HTTP failure; since we don't get the underlying
-                        // error, be lax and consider it recoverable, and let
-                        // observers decide to retry it or not. At some point
-                        // we'll get the actual underlying error.
-                        crate::Error::ConcurrentRequestFailed => true,
-
-                        // As of 2024-06-27, all other error types are
-                        // considered unrecoverable.
-                        _ => false,
+                    let retry = if failure == SendFailure::RetryThenPark {
+                        retry_attempts += 1;
+                        (retry_attempts <= MAX_TRANSIENT_SEND_RETRIES).then_some(retry_attempts)
+                    } else {
+                        retry_attempts = 0;
+                        None
                     };
 
-                    if is_recoverable {
-                        // Disable the queue for this room; there's nothing else
-                        // blocking it, and whatever caused the failure is
-                        // likely to affect the next requests too.
-                        locally_enabled.store(false, Ordering::SeqCst);
+                    if let Some(attempt) = retry {
+                        let delay = transient_send_backoff(attempt);
+                        warn!(txn_id = %txn_id, error = ?err, "Transient error when sending request: {err}, retrying in {delay:?} (attempt {attempt}/{MAX_TRANSIENT_SEND_RETRIES})");
 
+                        // Keep the request in the queue and the queue enabled:
+                        // this task retries it itself once the backoff passed.
+                        queue.mark_as_not_being_sent(&txn_id).await;
+                        matrix_sdk_common::sleep::sleep(delay).await;
+                        continue;
+                    }
+
+                    let is_recoverable = failure == SendFailure::WaitForReconnect;
+
+                    // Disable the queue for this room after any kind of error happened.
+                    locally_enabled.store(false, Ordering::SeqCst);
+
+                    if is_recoverable {
                         warn!(txn_id = %txn_id, error = ?err, "Recoverable error when sending request: {err}, disabling send queue");
 
-                        // In this case, we intentionally keep the request in
-                        // the queue, but mark it as not being sent anymore.
+                        // In this case, we intentionally keep the request in the queue, but mark it
+                        // as not being sent anymore.
                         queue.mark_as_not_being_sent(&txn_id).await;
 
-                        // Let observers know about a failure _after_ we've
+                        // Let observers know about a failure *after* we've
                         // marked the item as not being sent anymore. Otherwise,
                         // there's a possible race where a caller might try to
                         // remove an item, while it's still marked as being
@@ -1198,20 +1215,15 @@ impl RoomSendQueue {
                     } else {
                         warn!(txn_id = %txn_id, error = ?err, "Unrecoverable error when sending request: {err}");
 
-                        // Mark the request as wedged, so it's not picked at any
-                        // future point; it will also block subsequent requests
-                        // in the same room from being sent, until it's unwedged
-                        // or removed, so as to preserve ordering.
+                        // The retry budget of this request is spent; a manual
+                        // unwedge starts it over.
+                        retry_attempts = 0;
+
+                        // Mark the request as wedged, so it's not picked at any future point.
                         if let Err(storage_error) =
                             queue.mark_as_wedged(&txn_id, QueueWedgeError::from(&err)).await
                         {
-                            // Nothing recorded the wedge, so the request would
-                            // be picked up and sent again right away, over and
-                            // over; disabling the queue is the only brake left.
-                            error!(
-                                "unable to mark request as wedged, disabling the queue: {storage_error}"
-                            );
-                            locally_enabled.store(false, Ordering::SeqCst);
+                            warn!("unable to mark request as wedged: {storage_error}");
                         }
                     }
 
@@ -1489,6 +1501,69 @@ fn send_update(
     let _ = global_update_sender.send(SendQueueUpdate { room_id: room_id.to_owned(), update });
 }
 
+// START_CLASSIFY_SEND_FAILURE
+/// purpose: The one classification of a failed send, shared by the sending
+///   task (retry, wait or park) and the wedge-error mapping (what a parked
+///   event says). A 404 on a send endpoint is a server-side race, not a
+///   permanent client error: a file event was answered 404/M_NOT_FOUND and
+///   went through 1.5 s later while the room stayed alive, so it is retried
+///   boundedly here instead of being wedged forever.
+/// input: the error a send returned.
+/// output: what the sending task does with the request.
+/// sideEffects: none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SendFailure {
+    /// A 404 is a race no reconnect will cure: retry in this task with a
+    /// bounded backoff, then park the event with a visible status.
+    RetryThenPark,
+    /// The server is unreachable or unhealthy: keep the request queued and
+    /// let the sync loop re-enable the queue on reconnection.
+    WaitForReconnect,
+    /// Nothing to retry: park the event with a visible permanent status.
+    Park,
+}
+
+fn classify_send_failure(err: &crate::Error) -> SendFailure {
+    match err {
+        crate::Error::Http(http_err) => match http_err.retry_kind() {
+            // 5xx, 429 and plain network failures: an offline or unhealthy
+            // server must never wedge a message.
+            RetryKind::Transient { .. } | RetryKind::NetworkFailure => {
+                SendFailure::WaitForReconnect
+            }
+            // Anything else permanent stays permanent, except a 404: the
+            // event or the room state is momentarily not visible server-side.
+            RetryKind::Permanent => {
+                if http_err
+                    .as_client_api_error()
+                    .is_some_and(|error| error.status_code.as_u16() == 404)
+                {
+                    SendFailure::RetryThenPark
+                } else {
+                    SendFailure::Park
+                }
+            }
+        },
+        // `ConcurrentRequestFailed` usually hides an HTTP failure; be lax and
+        // let the queue be re-enabled, as before.
+        crate::Error::ConcurrentRequestFailed => SendFailure::WaitForReconnect,
+        _ => SendFailure::Park,
+    }
+}
+// END_CLASSIFY_SEND_FAILURE
+
+/// How many times a 404 send failure is retried in the sending task before
+/// the request is parked with a visible permanent status.
+const MAX_TRANSIENT_SEND_RETRIES: u32 = 5;
+
+/// Backoff before retrying a 404 send failure: 250 ms doubling per attempt,
+/// capped at 30 s.
+fn transient_send_backoff(attempt: u32) -> Duration {
+    const BASE: Duration = Duration::from_millis(250);
+    const MAX: Duration = Duration::from_secs(30);
+    BASE.saturating_mul(1u32 << attempt.saturating_sub(1).min(7)).min(MAX)
+}
+
 impl From<&crate::Error> for QueueWedgeError {
     fn from(value: &crate::Error) -> Self {
         match value {
@@ -1516,6 +1591,16 @@ impl From<&crate::Error> for QueueWedgeError {
 
             crate::Error::Http(error) if error.is_rejected_token() => {
                 QueueWedgeError::ExpiredAccessToken
+            }
+
+            // A 404 that outlived the bounded retries is parked with a status
+            // that says so, instead of looking like any other API error.
+            _ if classify_send_failure(value) == SendFailure::RetryThenPark => {
+                QueueWedgeError::GenericApiError {
+                    msg: format!(
+                        "transient error persisted after {MAX_TRANSIENT_SEND_RETRIES} retries: {value}"
+                    ),
+                }
             }
 
             _ => QueueWedgeError::GenericApiError { msg: value.to_string() },

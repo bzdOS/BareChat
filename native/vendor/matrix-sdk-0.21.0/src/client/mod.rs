@@ -3832,6 +3832,38 @@ impl Client {
         &self,
         sync_settings: crate::config::SyncSettings,
     ) -> Result<SyncResponse> {
+        self.sync_once_impl(sync_settings, true).await
+    }
+
+    // START_SYNC_WITHOUT_OUTGOING_REQUESTS
+    // purpose: sync one round without awaiting outgoing E2EE requests before
+    //   and after it, so a slow crypto route cannot hold the room list.
+    // input: sync settings and flush_outgoing_requests (false for the
+    //   without-outgoing variant; the caller flushes in its own task).
+    // output: the sync response, as sync_once.
+    // sideEffects: sends /sync and processes the response; when
+    //   flush_outgoing_requests is true also flushes outgoing E2EE requests.
+    /// Like [`Client::sync_once`], but does not send the outgoing E2EE
+    /// requests before and after the `/sync` round trip.
+    ///
+    /// `sync_once` awaits those requests (keys upload, keys query, key
+    /// backup), each with its own request timeout, so on a slow route the
+    /// processed sync response is held back by crypto round trips. A caller
+    /// using this method must flush them itself with
+    /// [`Client::send_outgoing_requests`], e.g. from a separate task.
+    #[instrument(skip(self))]
+    pub async fn sync_once_without_outgoing_requests(
+        &self,
+        sync_settings: crate::config::SyncSettings,
+    ) -> Result<SyncResponse> {
+        self.sync_once_impl(sync_settings, false).await
+    }
+
+    async fn sync_once_impl(
+        &self,
+        sync_settings: crate::config::SyncSettings,
+        flush_outgoing_requests: bool,
+    ) -> Result<SyncResponse> {
         // The sync might not return for quite a while due to the timeout. We'll
         // see if there's anything crypto related to send out before we sync,
         // i.e. if we closed our client after a sync but before the crypto
@@ -3839,8 +3871,10 @@ impl Client {
         //
         // This will mostly be a no-op.
         #[cfg(feature = "e2e-encryption")]
-        if let Err(e) = self.send_outgoing_requests().await {
-            error!(error = ?e, "Error while sending outgoing E2EE requests");
+        if flush_outgoing_requests {
+            if let Err(e) = self.send_outgoing_requests().await {
+                error!(error = ?e, "Error while sending outgoing E2EE requests");
+            }
         }
 
         let token = match sync_settings.token {
@@ -3868,14 +3902,17 @@ impl Client {
         let response = self.process_sync(response).await?;
 
         #[cfg(feature = "e2e-encryption")]
-        if let Err(e) = self.send_outgoing_requests().await {
-            error!(error = ?e, "Error while sending outgoing E2EE requests");
+        if flush_outgoing_requests {
+            if let Err(e) = self.send_outgoing_requests().await {
+                error!(error = ?e, "Error while sending outgoing E2EE requests");
+            }
         }
 
         self.inner.sync_beat.notify(usize::MAX);
 
         Ok(SyncResponse::new(next_batch, response))
     }
+    // END_SYNC_WITHOUT_OUTGOING_REQUESTS
 
     /// Repeatedly synchronize the client state with the server.
     ///

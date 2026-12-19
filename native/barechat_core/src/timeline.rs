@@ -906,11 +906,7 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
         };
     let supplied_txn_id = txn_id.clone();
     trace.stage("enqueue");
-    let mut send = queue.send_raw(raw, event_type.to_string());
-    // 0.21: SendRawEvent has no with_transaction_id; set txn via room.send_raw path not available here.
-    // Use the queue's send_raw (txn auto-assigned) and rely on supplied txn_id only when matching.
-    let _ = txn_id;
-    let _send_handle = match send.await {
+    let _send_handle = match queue.send_raw_with_txn(raw, event_type.to_string(), txn_id).await {
         Ok(h) => h,
         Err(e) => return SendFinish::new(SendExit::EnqueueFailed, Err(e.to_string())),
     };

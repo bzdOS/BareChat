@@ -88,15 +88,34 @@ impl CoreHybridHook {
 }
 
 impl HybridSigHook for CoreHybridHook {
-    fn on_device_keys_signed(&self, _device_keys: &mut DeviceKeys) -> Result<(), String> {
-        // TODO(0.21): UnsignedDeviceInfo extra_fields() removed; hybrid device marker attachment needs rework.
+    fn on_device_keys_signed(&self, device_keys: &mut DeviceKeys) -> Result<(), String> {
+        let core = Self::device_payload(device_keys)?;
+        let extra = device_keys.unsigned.extra_fields_mut();
+
+        extra.insert(
+            FIELD_DEVICE_MARKER.to_string(),
+            Value::String(MARKER_VALUE.to_string()),
+        );
+
+        hybrid_sig::attach_device_keys_hybrid(extra, &core, &self.sk)?;
         Ok(())
     }
 
     fn verify_incoming_device(&self, device_keys: &DeviceKeys) -> Result<(), String> {
-        // TODO(0.21): UnsignedDeviceInfo extra_fields() removed; cannot read hybrid marker.
-        let _ = device_keys;
-        Ok(())
+        let extra = device_keys.unsigned.extra_fields();
+
+        // No explicit BareChat marker: this is a foreign/Element (or legacy)
+        // device. Pass through untouched; unknown unsigned fields are kept by
+        // deserialization and are never enforced.
+        if !extra.contains_key(FIELD_DEVICE_MARKER) {
+            return Ok(());
+        }
+
+        // Marked BareChat device: hybrid vk+sig are mandatory. Missing fields
+        // (e.g. a stripped signature) or an invalid signature are hard errors,
+        // never a silent downgrade to Element.
+        let core = Self::device_payload(device_keys)?;
+        hybrid_sig::verify_device_keys_hybrid(extra, &core)
     }
 
     fn on_master_key_signed(
@@ -114,10 +133,11 @@ impl HybridSigHook for CoreHybridHook {
             hybrid_sig::b64(&signature),
         );
 
-        // 0.21: Signature no longer From<String>; store as Other not possible via add_signature.
-        // TODO(0.21): rework hybrid master signature encoding.
-        let _ = encoded;
-
+        cross_signing_key.signatures.add_signature(
+            cross_signing_key.user_id.clone(),
+            DeviceKeyId::from_parts(DeviceKeyAlgorithm::from(MASTER_SIG_ALGORITHM), device_id),
+            matrix_sdk_crypto::types::Signature::Other(encoded),
+        );
 
         Ok(())
     }
@@ -387,13 +407,11 @@ mod tests {
             broken.signatures.clear();
             for (key_id, signature) in entries {
                 if key_id.algorithm() == DeviceKeyAlgorithm::from(MASTER_SIG_ALGORITHM) {
-                    // 0.21: add_other_signature removed; add_signature is the public API.
-                    // Insert a syntactically valid but wrong Ed25519 signature to force verify failure.
-                    let bad = matrix_sdk_crypto::types::Signature::from_base64(
-                        DeviceKeyAlgorithm::Ed25519,
-                        "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ".to_string(),
-                    ).unwrap();
-                    broken.signatures.add_signature(broken.user_id.clone(), key_id, bad);
+                    broken.signatures.add_signature(
+                        broken.user_id.clone(),
+                        key_id,
+                        matrix_sdk_crypto::types::Signature::Other("v1:notbase64:notbase64".to_string()),
+                    );
                 } else if let Some(ed) = signature.as_ref().ok().and_then(|s| s.ed25519()) {
                     broken.signatures.add_signature(
                         broken.user_id.clone(),

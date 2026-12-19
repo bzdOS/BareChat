@@ -2532,9 +2532,6 @@ impl Room {
     async fn preshare_room_key(&self) -> Result<()> {
         self.ensure_room_joined()?;
 
-        // Take and release the lock on the store, if needs be.
-        let _guard = self.client.encryption().spin_lock_store(Some(60000)).await?;
-
         self.client
             .locks()
             .group_session_deduplicated_handler
@@ -2545,8 +2542,13 @@ impl Room {
                         .state_store()
                         .get_user_ids(self.room_id(), RoomMemberships::ACTIVE)
                         .await?;
-                    self.client.claim_one_time_keys(members.iter().map(Deref::deref)).await?;
+                    // BareChat patch (REQ-E2EE-030): claim with bounded retries
+                    // BEFORE taking the store lock, so the waits hold no lock.
+                    self.claim_room_key_recipients_with_retry(&members).await?;
                 };
+
+                // Take and release the lock on the store, if needs be.
+                let _guard = self.client.encryption().spin_lock_store(Some(60000)).await?;
 
                 let response = self.share_room_key().await;
 
@@ -2564,6 +2566,52 @@ impl Room {
             })
             .await
     }
+
+    // START_CLAIM_ROOM_KEY_RECIPIENTS_WITH_RETRY
+    /// purpose: Claim one-time keys for the room's members; when the claim
+    ///   response leaves known devices without a one-time key (the peer's
+    ///   pool was drained, typically by an earlier claim whose answer was
+    ///   lost), claim again after 2 s, then after 4 s, instead of sending an
+    ///   event whose room key those devices never get (REQ-E2EE-030).
+    /// input: the room's active member ids.
+    /// output: Ok when done (devices may still lack a session after the
+    ///   last attempt: the caller then shares, and they get m.no_olm withheld
+    ///   as before); Err when a claim request itself fails.
+    /// sideEffects: up to three `/keys/claim` requests; lifts the SDK's claim
+    ///   back-off for exactly the devices the previous response missed (not
+    ///   after the last attempt); sleeps
+    ///   2 s and 4 s while holding no lock.
+    #[cfg(feature = "e2e-encryption")]
+    async fn claim_room_key_recipients_with_retry(
+        &self,
+        members: &[matrix_sdk_base::ruma::OwnedUserId],
+    ) -> Result<()> {
+        const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(4)];
+        let mut attempt = 0;
+        loop {
+            self.client.claim_one_time_keys(members.iter().map(Deref::deref)).await?;
+            let missing = {
+                let machine = self.client.olm_machine().await;
+                match machine.as_ref() {
+                    // Lift the claim back-off only when we claim again at once;
+                    // after the last attempt it stays, as it always did.
+                    Some(m) => m.take_last_claim_missing_devices(attempt < RETRY_DELAYS.len()),
+                    None => Default::default(),
+                }
+            };
+            if missing.is_empty() || attempt >= RETRY_DELAYS.len() {
+                return Ok(());
+            }
+            tracing::warn!(
+                attempt = attempt + 1,
+                devices_without_one_time_key = missing.values().map(|d| d.len()).sum::<usize>(),
+                "claim left devices without a one-time key, retrying before sharing the room key"
+            );
+            matrix_sdk_common::sleep::sleep(RETRY_DELAYS[attempt]).await;
+            attempt += 1;
+        }
+    }
+    // END_CLAIM_ROOM_KEY_RECIPIENTS_WITH_RETRY
 
     /// Share a group session for a room.
     ///

@@ -175,8 +175,18 @@ pub const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 // END_APP_CLIENT_BUILDER_FN
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn app_client_builder() -> matrix_sdk::ClientBuilder {
-    Client::builder()
+    let http = reqwest::Client::builder()
         .user_agent(USER_AGENT)
+        .min_tls_version(reqwest::tls::Version::TLS_1_2)
+        .http2_keep_alive_interval(Duration::from_secs(10))
+        .http2_keep_alive_timeout(Duration::from_secs(5))
+        .http2_keep_alive_while_idle(true)
+        .read_timeout(HTTP_READ_TIMEOUT)
+        .connect_timeout(HTTP_CONNECT_TIMEOUT)
+        .build()
+        .expect("build app HTTP client");
+    Client::builder()
+        .http_client(http)
         .with_encryption_settings(encryption_settings())
         .handle_refresh_tokens()
 }

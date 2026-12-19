@@ -1130,8 +1130,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             startup_progress_update(&account, |p| p.sync_round_started());
             let counts_before = member_count_snapshot(&client);
             let resp =
-                // 0.21: sync_once_without_outgoing_requests removed; use sync_once
-                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once(settings)).await;
+                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once_without_outgoing_requests(settings)).await;
             // START_SYNC_BACKOFF_PROBE_GATE
             // purpose: Whether the round's backoff wait may be cut short by
             //   the reachability probe. Only a round the server never
