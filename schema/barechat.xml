@@ -418,6 +418,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
     <step id="backend-confirms" action="wait-sync" platforms="headless"/>
     <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
+    <step id="expect-header-room-name" action="expect-present" semantics-id="chat.chat-header-room-name" by="key" platforms="headless"/>
+    <step id="expect-header-subtitle" action="expect-present" semantics-id="chat.chat-header-subtitle" by="key" platforms="headless"/>
+    <step id="expect-timeline-box" action="expect-present" semantics-id="chat.timeline-box" by="key" platforms="headless"/>
+    <step id="expect-tick-sent" action="expect-present" semantics-id="chat.x-tick-sent" by="key" platforms="headless"/>
     <step id="expect-not-edited-yet" action="expect-absent" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless"/>
     <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
     <step id="choose-edit" action="tap" semantics-id="chat.chat-menu-edit" by="key" platforms="headless"/>
@@ -434,6 +438,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-edited-mark-after-sync" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless"/>
     <step id="expect-old-text-gone-after-sync" action="expect-absent" semantics-id="chat.message-bubble" value="teh original" platforms="headless"/>
     <step id="expect-one-bubble-per-message" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+    <step id="open-attach-sheet" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
+    <step id="expect-attach-camera" action="expect-present" semantics-id="chat.attach-sheet-camera" by="key" platforms="headless"/>
+    <step id="expect-attach-photos" action="expect-present" semantics-id="chat.attach-sheet-photos" by="key" platforms="headless"/>
+    <step id="expect-attach-files" action="expect-present" semantics-id="chat.attach-sheet-files" by="key" platforms="headless"/>
+    <step id="expect-attach-location" action="expect-present" semantics-id="chat.attach-sheet-location" by="key" platforms="headless"/>
+    <step id="expect-attach-live-location" action="expect-present" semantics-id="chat.attach-sheet-live-location" by="key" platforms="headless"/>
+    <step id="expect-attach-gif" action="expect-present" semantics-id="chat.attach-sheet-gif" by="key" platforms="headless"/>
+    <step id="open-files-from-sheet" action="tap" semantics-id="chat.attach-sheet-files" by="key" platforms="headless"/>
+    <step id="expect-recent-files-browse" action="expect-present" semantics-id="chat.recent-files-browse" by="key" platforms="headless"/>
   </scenario>
 
   <!-- Headless agent scenarios. The chat list's agent row (with an API key saved) opens the agent

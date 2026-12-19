@@ -5,6 +5,10 @@ enter-message	enter-text	chat.chat-composer-field	-	-	-	teh original	-	yes
 tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
 backend-confirms	wait-sync	-	-	-	-	-	-	yes
 expect-sent-message	expect-text	chat.message-bubble	-	-	-	teh original	-	yes
+expect-header-room-name	expect-present	chat.chat-header-room-name	-	-	-	-	key	yes
+expect-header-subtitle	expect-present	chat.chat-header-subtitle	-	-	-	-	key	yes
+expect-timeline-box	expect-present	chat.timeline-box	-	-	-	-	key	yes
+expect-tick-sent	expect-present	chat.x-tick-sent	-	-	-	-	key	yes
 expect-not-edited-yet	expect-absent	chat.message-bubble	-	chatViewEditedTag	-	-	-	yes
 long-press-own-bubble	long-press	chat.message-bubble	-	-	-	teh original	-	yes
 choose-edit	tap	chat.chat-menu-edit	-	-	-	-	key	yes
@@ -21,3 +25,12 @@ expect-new-text-after-sync	expect-text	chat.message-bubble	-	-	-	the original	-	
 expect-edited-mark-after-sync	expect-text	chat.message-bubble	-	chatViewEditedTag	-	-	-	yes
 expect-old-text-gone-after-sync	expect-absent	chat.message-bubble	-	-	-	teh original	-	yes
 expect-one-bubble-per-message	expect-count	chat.message-bubble	-	-	-	4	-	yes
+open-attach-sheet	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
+expect-attach-camera	expect-present	chat.attach-sheet-camera	-	-	-	-	key	yes
+expect-attach-photos	expect-present	chat.attach-sheet-photos	-	-	-	-	key	yes
+expect-attach-files	expect-present	chat.attach-sheet-files	-	-	-	-	key	yes
+expect-attach-location	expect-present	chat.attach-sheet-location	-	-	-	-	key	yes
+expect-attach-live-location	expect-present	chat.attach-sheet-live-location	-	-	-	-	key	yes
+expect-attach-gif	expect-present	chat.attach-sheet-gif	-	-	-	-	key	yes
+open-files-from-sheet	tap	chat.attach-sheet-files	-	-	-	-	key	yes
+expect-recent-files-browse	expect-present	chat.recent-files-browse	-	-	-	-	key	yes
