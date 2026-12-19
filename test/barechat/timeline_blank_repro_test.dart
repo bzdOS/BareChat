@@ -13,9 +13,6 @@
 // 1..95 characters, which on the device laid out as bubbles of 88/92/111/92/
 // 142/92 px — none of them 120, which is the assumed-height arithmetic this
 // report was about.
-import 'dart:io';
-
-import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -24,7 +21,6 @@ import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,27 +109,12 @@ class _OnePageBackend implements MatrixBackend {
 
 void main() {
   final backend = _OnePageBackend();
-  late Directory fallbackDir;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    // loadMessages() now awaits FailedSendStore (secure storage) on the
-    // initial load (ead93bef). Unmocked, that platform-channel call goes to
-    // the real engine, never completes under the test's fake clock, and the
-    // awaiting test sits until the 10-minute timeout.
-    FlutterSecureStorage.setMockInitialValues(<String, String>{});
-    // The same load also reads FailedSendStore's app-directory fallback file
-    // (b88100fb). Without an override that asks the unmocked path_provider
-    // channel for a directory and never completes either.
-    fallbackDir = Directory.systemTemp.createTempSync('blank_repro_');
-    FailedSendStore.fallbackDirOverride = fallbackDir;
     BareChatBackend.injectTestBackend(backend);
   });
-  tearDown(() {
-    FailedSendStore.fallbackDirOverride = null;
-    fallbackDir.deleteSync(recursive: true);
-    BareChatBackend.resetBackend();
-  });
+  tearDown(BareChatBackend.resetBackend);
 
   /// Only the fake's unimplemented methods may throw; anything else is a real
   /// defect on the way down to the screen and must fail the test.
