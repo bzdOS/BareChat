@@ -30,8 +30,8 @@ typedef _GetMessagesN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf
 typedef _GetMessagesD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int);
 typedef _BackupStateN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _BackupStateD = Pointer<Utf8> Function(Pointer<Void>);
-typedef _EnableBackupN = Int32 Function(Pointer<Void>);
-typedef _EnableBackupD = int Function(Pointer<Void>);
+typedef _EnableBackupN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnableBackupD = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetRecoveryKeyN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRecoveryKeyD = Pointer<Utf8> Function(Pointer<Void>);
 
@@ -126,7 +126,9 @@ void main() async {
   freeStr(bs);
   
   // Enable backup — rc only (i32) since the ABI dropped its string return
-  final ebResult = enableBackup(h1);
+  final ebAlg = 'v1'.toNativeUtf8(allocator: malloc);
+  final ebResult = enableBackup(h1, ebAlg);
+  malloc.free(ebAlg);
   print('Enable backup rc: $ebResult');
   
   // Get recovery key

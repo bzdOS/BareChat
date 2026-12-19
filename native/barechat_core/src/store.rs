@@ -252,6 +252,7 @@ pub extern "C" fn barechat_init(
         verification,
         destroyed: AtomicBool::new(false),
         account: account.clone(),
+        backup_algorithm: Default::default(),
     }));
     // REQ-AUTH-013: if a session was just restored above (and it carries a
     // refresh token), start persisting whatever it rotates to from here on

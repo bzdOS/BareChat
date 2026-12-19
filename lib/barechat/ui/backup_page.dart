@@ -280,12 +280,20 @@ class _BCBackupPageState extends State<BCBackupPage>
     );
   }
 
+  // START_BACKUP_ENABLE_ALGORITHM
+  /// purpose: Enable key backup with the algorithm the user chose: `v1` (the
+  ///   current algorithm) or `v2` (hybrid), per [_hybridV2]. The choice
+  ///   reaches the core through [BareChatBackend.enableBackup] so
+  ///   `backup_state` reports the matching `"version"`.
+  /// input: none (reads [_hybridV2]).
+  /// output: shows a snackbar on failure via [tryOrSnack]; reloads status.
+  // END_BACKUP_ENABLE_ALGORITHM
   Future<void> _enable() async {
     final l10n = L10n.of(context);
     setState(() => _busy = true);
     try {
       await tryOrSnack(() async {
-        await _backend.enableBackup();
+        await _backend.enableBackup(_hybridV2 ? 'v2' : 'v1');
         await _load();
       }, label: l10n.backupEnableLabel);
     } finally {

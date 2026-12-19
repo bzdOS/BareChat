@@ -14,7 +14,7 @@ void main() async {
   final sendFn = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>), Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>)>('barechat_send_message');
   final freeFn = lib.lookupFunction<Void Function(Pointer<Utf8>), void Function(Pointer<Utf8>)>('barechat_free_string');
   final backupStateFn = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>), Pointer<Utf8> Function(Pointer<Void>)>('barechat_backup_state');
-  final enableBackupFn = lib.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>('barechat_enable_backup');
+  final enableBackupFn = lib.lookupFunction<Int32 Function(Pointer<Void>, Pointer<Utf8>), int Function(Pointer<Void>, Pointer<Utf8>)>('barechat_enable_backup');
   final getRecoveryKeyFn = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>), Pointer<Utf8> Function(Pointer<Void>)>('barechat_get_recovery_key');
   final recoverBackupFn = lib.lookupFunction<Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>), int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>)>('barechat_recover_backup');
 
@@ -48,7 +48,8 @@ void main() async {
   print('Sent 3 messages');
   
   final bs = backupStateFn(h1); print('State: ${ps(bs)}'); fp(bs);
-  final eb = enableBackupFn(h1); print('EnableBackup rc=$eb');
+  final ebAlg = 'v1'.toNativeUtf8(allocator: malloc);
+  final eb = enableBackupFn(h1, ebAlg); print('EnableBackup rc=$eb'); malloc.free(ebAlg);
   final rk = getRecoveryKeyFn(h1); final rks_raw = ps(rk); final rks = (jsonDecode(rks_raw) as Map)['recovery_key'] ?? rks_raw; print('RecoveryKey: ${rks.substring(0, rks.length.clamp(0,100))}'); fp(rk);
   await doSync(h1);
   final bs2 = backupStateFn(h1); print('State2: ${ps(bs2)}'); fp(bs2);

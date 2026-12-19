@@ -34,7 +34,7 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient)
 pub extern "C" fn barechat_discard_room_key(handle: *mut BareChatClient, room_id: *const c_char) -> i32
 pub extern "C" fn barechat_discover_homeserver(handle: *mut BareChatClient, input: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_download_media(handle: *mut BareChatClient, request_json: *const c_char) -> *mut c_char
-pub extern "C" fn barechat_enable_backup(handle: *const BareChatClient) -> i32
+pub extern "C" fn barechat_enable_backup(handle: *const BareChatClient, algorithm: *const c_char) -> i32
 pub extern "C" fn barechat_enable_encryption(handle: *mut BareChatClient, room_id: *const c_char) -> i32
 pub extern "C" fn barechat_ensure_history_backup(handle: *mut BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_ensure_story_room(handle: *mut BareChatClient, op: *const c_char) -> i32
@@ -220,7 +220,7 @@ barechat_destroy(handle:pointer) -> void
 barechat_discard_room_key(handle:pointer,room_id:string) -> i32
 barechat_discover_homeserver(handle:pointer,input:string,op:string) -> i32
 barechat_download_media(handle:pointer,request_json:string) -> string
-barechat_enable_backup(handle:pointer) -> i32
+barechat_enable_backup(handle:pointer,algorithm:string) -> i32
 barechat_enable_encryption(handle:pointer,room_id:string) -> i32
 barechat_ensure_history_backup(handle:pointer) -> string
 barechat_ensure_story_room(handle:pointer,op:string) -> i32

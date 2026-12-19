@@ -1234,7 +1234,7 @@ class BareChatBackend extends ChangeNotifier {
     return jsonDecode(json) as Map<String, dynamic>;
   }
 
-  Future<void> enableBackup() => _backend!.enableBackup();
+  Future<void> enableBackup(String algorithm) => _backend!.enableBackup(algorithm);
 
   /// REQ-MISC-013: restore encrypted room history from a recovery key.
   Future<void> recoverBackup(String recoveryKey) =>

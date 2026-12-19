@@ -60,6 +60,9 @@ typedef _FreeN = Void Function(Pointer<Utf8>);
 typedef _FreeD = void Function(Pointer<Utf8>);
 typedef _IsLoggedInN = Int32 Function(Pointer<Void>);
 typedef _IsLoggedInD = int Function(Pointer<Void>);
+/// barechat_enable_backup takes the algorithm string as its second argument.
+typedef _EnableBackupN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnableBackupD = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _UserIdN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _UserIdD = Pointer<Utf8> Function(Pointer<Void>);
 // REQ-E2EE-001/REQ-MISC-013/REQ-AUTH-026: reused across several handle-only
@@ -303,7 +306,7 @@ void main() async {
   final verificationCancel = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_verification_cancel');
   final bootstrapCrossSigning = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_bootstrap_cross_signing');
   final bootstrapCrossSigningWithPassword = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_bootstrap_cross_signing_with_password');
-  final enableBackup = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_enable_backup');
+  final enableBackup = lib.lookupFunction<_EnableBackupN, _EnableBackupD>('barechat_enable_backup');
   final getRecoveryKey = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_get_recovery_key');
   final _recoverBackupRaw = lib.lookupFunction<_RecoverBackupRawN, _RecoverBackupRawD>('barechat_recover_backup');
   // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
@@ -1813,7 +1816,9 @@ void main() async {
     check('backup restore: login', auth.contains('ok'), auth);
     malloc.free(hs); malloc.free(u); malloc.free(p);
 
-    final enableRc = enableBackup(c);
+    final ebAlg = 'v1'.toNativeUtf8(allocator: malloc);
+    final enableRc = enableBackup(c, ebAlg);
+    malloc.free(ebAlg);
     // covers: REQ-PLAT-029
     check('backup restore: enable backup', enableRc == 0, 'rc=$enableRc');
 

@@ -22,8 +22,8 @@ typedef _FreeN = Void Function(Pointer<Utf8>);
 typedef _FreeD = void Function(Pointer<Utf8>);
 typedef _BackupStateN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _BackupStateD = Pointer<Utf8> Function(Pointer<Void>);
-typedef _EnableBackupN = Int32 Function(Pointer<Void>);
-typedef _EnableBackupD = int Function(Pointer<Void>);
+typedef _EnableBackupN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnableBackupD = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetRecoveryKeyN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRecoveryKeyD = Pointer<Utf8> Function(Pointer<Void>);
 
@@ -106,7 +106,9 @@ void main() async {
   freeStr(bs);
 
   // Enable backup
-  final ebRc = enableBackupFn(h1);
+  final ebAlg = 'v1'.toNativeUtf8(allocator: malloc);
+  final ebRc = enableBackupFn(h1, ebAlg);
+  freeStr(ebAlg);
   print('Enable backup rc=$ebRc');
 
   // Get recovery key

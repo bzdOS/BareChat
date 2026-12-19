@@ -12,6 +12,7 @@ pub extern "C" fn barechat_backup_state(
 ) -> *mut c_char {
     let bc = handle_ref!(handle, err_json("null client handle"));
     let client = match &bc.client { Some(c) => c, None => return err_json("not logged in") };
+    let version = bc.backup_algorithm.lock().unwrap_or_else(|p| p.into_inner()).clone();
     let result = bc.rt.block_on(async {
         let backups = client.encryption().backups();
         let state = backups.state();
@@ -20,7 +21,7 @@ pub extern "C" fn barechat_backup_state(
         // backup trivially exists. A failed query is reported as null, never
         // as an error of the whole call.
         let exists = if enabled { Some(true) } else { backups.fetch_exists_on_server().await.ok() };
-        backup_state_json(enabled, &format!("{:?}", state), exists)
+        backup_state_json(enabled, &format!("{:?}", state), exists, version.as_deref())
     });
     to_c_string(&result.to_string())
 }
@@ -28,20 +29,34 @@ pub extern "C" fn barechat_backup_state(
 /// JSON of `barechat_backup_state`. `exists_on_server` is null when the server
 /// could not be asked; an account whose backup exists on the server but is not
 /// active on this device reports enabled=false, exists_on_server=true.
-pub fn backup_state_json(enabled: bool, state: &str, exists_on_server: Option<bool>) -> serde_json::Value {
+/// `version` is the key-backup algorithm version the last enable call chose:
+/// `Some("v1")` for the current algorithm, `Some("v2")` for hybrid, `None`
+/// when backup has never been enabled on this handle.
+pub fn backup_state_json(
+    enabled: bool,
+    state: &str,
+    exists_on_server: Option<bool>,
+    version: Option<&str>,
+) -> serde_json::Value {
     serde_json::json!({
         "enabled": enabled,
         "state": state,
         "exists_on_server": exists_on_server,
+        "version": version,
     })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_enable_backup(
     handle: *const BareChatClient,
+    algorithm: *const c_char,
 ) -> i32 {
     let bc = handle_ref!(handle, -1);
+    let algorithm = ffi_core::cstr_arg!(bc, algorithm).to_owned();
     let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
+    // Record the chosen algorithm so `barechat_backup_state` reports the
+    // version ("v1" current / "v2" hybrid) the user actually enabled.
+    *bc.backup_algorithm.lock().unwrap_or_else(|p| p.into_inner()) = Some(algorithm.clone());
     let res = bc.rt.block_on(async {
         client.encryption().recovery().enable_backup().await
     });
@@ -311,14 +326,24 @@ mod ensure_history_backup_tests {
 
     #[test]
     fn backup_state_json_carries_server_existence_and_keeps_old_fields() {
-        let j = backup_state_json(false, "Unknown", Some(true));
+        let j = backup_state_json(false, "Unknown", Some(true), None);
         assert_eq!(j["enabled"], false);
         assert_eq!(j["state"], "Unknown");
         assert_eq!(j["exists_on_server"], true);
-        assert_eq!(backup_state_json(false, "Unknown", Some(false))["exists_on_server"], false);
+        assert!(j["version"].is_null());
+        assert_eq!(backup_state_json(false, "Unknown", Some(false), None)["exists_on_server"], false);
         // A failed server query is null, and the key is still present.
-        let n = backup_state_json(false, "Unknown", None);
+        let n = backup_state_json(false, "Unknown", None, None);
         assert!(n.get("exists_on_server").is_some() && n["exists_on_server"].is_null());
+        // The version the last enable chose is reported, None when never enabled.
+        assert_eq!(
+            backup_state_json(true, "Enabled", Some(true), Some("v1"))["version"].as_str(),
+            Some("v1")
+        );
+        assert_eq!(
+            backup_state_json(true, "Enabled", Some(true), Some("v2"))["version"].as_str(),
+            Some("v2")
+        );
     }
 }
 

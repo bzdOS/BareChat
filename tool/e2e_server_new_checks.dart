@@ -44,6 +44,9 @@ typedef _HandleStrI32N = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _HandleStrI32D = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _IsLoggedInN = Int32 Function(Pointer<Void>);
 typedef _IsLoggedInD = int Function(Pointer<Void>);
+/// barechat_enable_backup takes the algorithm string as its second argument.
+typedef _EnableBackupN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnableBackupD = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _UserIdN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _UserIdD = Pointer<Utf8> Function(Pointer<Void>);
 
@@ -101,7 +104,7 @@ Future<void> main(List<String> args) async {
   final getReceipts = lib.lookupFunction<_SendN, _SendD>('barechat_get_receipts');
   final search = lib.lookupFunction<_SearchN, _SearchD>('barechat_search_messages');
   final joinRoom = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_join_room');
-  final enableBackup = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_enable_backup');
+  final enableBackup = lib.lookupFunction<_EnableBackupN, _EnableBackupD>('barechat_enable_backup');
   final getRecoveryKey = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_get_recovery_key');
   final _uploadForRoomRaw = lib.lookupFunction<_UploadForRoomRawN, _UploadForRoomRawD>('barechat_upload_media_for_room');
   // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
@@ -401,7 +404,9 @@ Future<void> main(List<String> args) async {
     final c = init(nullptr, nullptr);
     await _login(c);
 
-    final enableRc = enableBackup(c);
+    final ebAlg = 'v1'.toNativeUtf8(allocator: malloc);
+    final enableRc = enableBackup(c, ebAlg);
+    malloc.free(ebAlg);
     // rc=0 means newly enabled; rc=-1 with "already exists" means backup
     // was previously set up — both prove the FFI path works.
     final enableOk = enableRc == 0 || enableRc == -1;

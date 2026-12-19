@@ -94,4 +94,28 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('enable passes v1 to the core when hybrid is off', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.tap(find.byKey(BackupKeys.backupEnable));
+    await tester.pumpAndSettle();
+    verify(() => mock.enableBackup('v1')).called(1);
+    verifyNever(() => mock.enableBackup('v2'));
+  });
+
+  testWidgets('enable passes v2 to the core when hybrid is on', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.tap(find.byKey(BackupKeys.backupHybridToggle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(BackupKeys.backupEnable));
+    await tester.pumpAndSettle();
+    verify(() => mock.enableBackup('v2')).called(1);
+    verifyNever(() => mock.enableBackup('v1'));
+  });
 }

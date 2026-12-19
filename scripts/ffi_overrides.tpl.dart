@@ -762,11 +762,11 @@
   }
 
   @override
-  Future<void> enableBackup() async {
+  Future<void> enableBackup(String algorithm) async {
     _check();
     final address = _handle.address;
     final r = await _guardedOffIsolate(
-        () => _i32ArgsIsolate('barechat_enable_backup', address, const []));
+        () => _i32ArgsIsolate('barechat_enable_backup', address, [algorithm]));
     if (r[0] != '0') throw Exception('Backup enable failed');
   }
 

@@ -86,6 +86,10 @@ pub struct BareChatClient {
     /// account that used to live in process-wide statics. Shared (Arc) with
     /// the background tasks this handle spawns.
     pub(crate) account: Arc<AccountState>,
+    /// The key-backup algorithm version the last `barechat_enable_backup`
+    /// call was asked for: `v1` (current algorithm) or `v2` (hybrid). Read by
+    /// `barechat_backup_state` to report `"version"` in the status JSON.
+    pub backup_algorithm: Mutex<Option<String>>,
 }
 
 impl BareChatClient {
@@ -115,6 +119,7 @@ impl BareChatClient {
             verification: Default::default(),
             destroyed: AtomicBool::new(false),
             account: AccountState::shared(),
+            backup_algorithm: Default::default(),
         }
     }
 }
