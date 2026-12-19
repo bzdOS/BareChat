@@ -1067,7 +1067,7 @@ class ConsoleDriver(Driver):
                         return False
                     self._hub_cli("decide", "approved" if value == "✅" else "rejected",
                                   "--why", "hub scenario reaction on the task card",
-                                  "-p", project)
+                                  "-p", project, "--by", "fixture-role")
                     return True
                 self.why = "status: unknown edit value %r" % (value,)
                 return False

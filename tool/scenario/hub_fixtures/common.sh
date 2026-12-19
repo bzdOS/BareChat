@@ -110,13 +110,13 @@ hub_fixture_corrupt() {  # 0 when the caller asked for the edited-line negative
 
 # START_FIXTURE_COMMON_TEARDOWN
 # contract:
-#   input: the rc of the fixture run.
+#   input: the rc of the fixture run, captured before the trap is disarmed.
 #   output: none; removes HUB_FIXTURE_DIR only when it carries this fixture's
 #     marker and <K>_KEEP is not 1, then exits with the given rc.
 # sideEffects: removes ONLY the directory this fixture created.
 hub_fixture_teardown() {
-  trap - EXIT INT TERM
   local rc="${1:-$?}"
+  trap - EXIT INT TERM
   if ! hub_fixture_keep && [ -f "${HUB_FIXTURE_MARKER:-}" ]; then
     cd "${TMPDIR:-/tmp}" 2>/dev/null || cd /tmp
     rm -rf -- "$HUB_FIXTURE_DIR"
@@ -129,7 +129,8 @@ hub_fixture_teardown() {
 
 # START_FIXTURE_COMMON_SEED
 # contract:
-#   input: the hub env contract of hub_fixture_setup.
+#   input: the hub env contract of hub_fixture_setup. The card write carries an
+#     explicit function-style --by so a model-named HUBD_AGENT cannot refuse it.
 #   output: the fixture hub seeded through the hub CLI: a project card
 #     (projects/), a role queue (queues/), two tasks in that project for that
 #     role, and a thread note on the baseline task.
@@ -145,7 +146,8 @@ hub_fixture_seed() {
   done
   mkdir -p "$HUB_FIXTURE_DIR/queues"
   hub init "$HUB_FIXTURE_DIR" >/dev/null 2>&1
-  hub card "$HUB_FIXTURE_PROJECT" -m "hub fixture project" >/dev/null 2>&1
+  hub card "$HUB_FIXTURE_PROJECT" -m "hub fixture project" \
+    --by "hubfixture-${HUB_FIXTURE_CONFIG}" >/dev/null 2>&1
   hub queue send "$HUB_FIXTURE_AGENT" "hub fixture role queue" \
     --from "$HUB_FIXTURE_PROJECT" --new-reader >/dev/null 2>&1
   hub task add "$HUB_FIXTURE_TASK_TEXT" -p "$HUB_FIXTURE_PROJECT" --assignee "$HUB_FIXTURE_AGENT" \
