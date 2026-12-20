@@ -56,7 +56,7 @@ export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD="bash $T/agent
 J="$S/journal.tsv"
 # the Android row of the run's verdict3 (the journal status now covers all platforms)
 verdict() { sed -n 1p "$S/master/verdict3" | cut -d' ' -f2; }
-winlog() { tr '\n' ' ' < "$T/winlog" 2>/dev/null; }
+winlog() { [ -f "$T/winlog" ] && tr '\n' ' ' < "$T/winlog"; }
 wline() { cut -d' ' -f1,2,3,4 "$S/master/windows.line"; }
 reset() { rm -f "$T/winlog" "$T/hub" "$T/ping_fail" "$T/agent_fail" "$T/prune_fail" "$T/build_fail" "$T/android_rc" "$T/scn_mode" "$T/scn_bundle" "$T/guard_fail" "$T/guard_args"; }
 
@@ -283,7 +283,7 @@ rreset; echo 3 > "$T/lsleep"; echo 3 > "$T/wsleep"; newc lib/c.dart >/dev/null
 t0=$SECONDS; bash "$SCRIPT"; el=$((SECONDS - t0))
 chk "parallel: both ran" "$(nb "$T/llog" run):$(nb "$T/winlog" scenario)" 1:1
 chk "parallel: wall time under the sum of the two" "$([ "$el" -lt 6 ] && echo yes || echo "no ${el}s")" yes
-chk "parallel: combined verdict has its rows in the usual order (headless last)" "$(v3 | cut -d' ' -f1 | tr '\n' ' ')" "ANDROID LINUX WINDOWS HEADLESS "
+chk "parallel: combined verdict has its rows in the usual order (hubfixture last)" "$(v3 | cut -d' ' -f1 | tr '\n' ' ')" "ANDROID LINUX WINDOWS HEADLESS HUBFIXTURE "
 # one fails: the other still reports and the combined line carries both
 rreset; echo 1 > "$T/lrc"; newc lib/d.dart >/dev/null; bash "$SCRIPT"
 chk "parallel: linux red, windows green: rows" "$(v3 | sed -n 2p | cut -d' ' -f1,2):$(v3 | sed -n 3p | cut -d' ' -f1,2)" "LINUX FAIL:WINDOWS OK"
