@@ -2116,10 +2116,11 @@ windows_step() { # sha branch dir task
 #   and write one row to <branch dir>/headless.line. Logs go to <branch dir>/headless/.
 # intent: Informational fourth row; it never changes the run verdict. Runs after the platform stages,
 #   so it never overlaps the stand scenarios. `off` when it could not run (PB_HEADLESS=0, gate script
-#   missing, exit 2); FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 3900 s).
-#   The budget follows the measured parts plus a margin: the core lib suite ran 1414 s for 449
-#   of 807 tests on 19.12 (about 2500 s extrapolated for the suite), the app and console parts
-#   add a few minutes; the old 1800 s predates the suite joining the gate and cut a green run short.
+#   missing, exit 2); FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 5400 s).
+#   The budget follows the measured parts plus a quarter: on 20.12 the core lib suite (810
+#   tests, one thread) ran 3048 s for 752 of them under host load (about 3300 s for all), and
+#   the app, console and build parts took 876 s before the first test: 4180 s measured, +1/4 =
+#   5225 s, rounded up; 3900 s cut a loaded run that was still progressing.
 #   --core console only when BC_CONSOLE_BIN is an executable. PB_HEADLESS_CMD replaces the gate (tests).
 # END_HEADLESS_STEP
 headless_step() { # dir

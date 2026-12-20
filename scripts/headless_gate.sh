@@ -14,9 +14,9 @@
 #      HG_CORE_TESTS_BIN_CMD (bc_console build for the core tests that spawn it, default
 #      "cargo build --offline --bin bc_console", run in native/barechat_core with the same
 #      target dir and profile as the tests: `cargo test --lib` builds no bin),
-#      HG_CORE_TESTS_TIMEOUT (seconds the core unit tests may run, default 3300; the lib suite
-#      extrapolated to about 2500 s for 807 tests on 19.12, so a hung test is named instead of
-#      eating the whole gate's budget),
+#      HG_CORE_TESTS_TIMEOUT (seconds the core unit tests may run, default 4200; the lib suite
+#      extrapolated to about 3300 s for 810 tests on 20.12 under host load, so a hung test is
+#      named instead of eating the whole gate's budget),
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
 #      dir, default native/barechat_core/target; <dir>/release goes to flutter's LD_LIBRARY_PATH),
@@ -41,7 +41,7 @@ HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matri
 HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console}"
 HG_CORE_TESTS_CMD="${HG_CORE_TESTS_CMD:-cargo test --offline -p barechat_core --lib}"
 HG_CORE_TESTS_BIN_CMD="${HG_CORE_TESTS_BIN_CMD:-cargo build --offline --bin bc_console}"
-HG_CORE_TESTS_TIMEOUT="${HG_CORE_TESTS_TIMEOUT:-3300}"
+HG_CORE_TESTS_TIMEOUT="${HG_CORE_TESTS_TIMEOUT:-4200}"
 HG_CORE_TESTS="${HG_CORE_TESTS:-run}"
 # Remember whether the caller supplied a console binary. The fallback path below is only
 # for auto-detect; --core console must never silently fall back to a stale installed binary.
