@@ -4,6 +4,10 @@ What this is: the hub scenarios generated from `schema/barechat.xml`
 (`tool/scenario/generated/*.hub.g.tsv`) set against the four device
 configurations (K1-K4) and the hub use cases (C1-C5) of the hub design.
 Measured 2026-12-20 on branch `task/hub-kcoverage`, trunk `7eec2e5fef7a`.
+K2's read set re-measured 2026-12-20 on branch `task/k2-role-reply-read`, trunk
+`d31ce8415`, against the server form: `role_reply_read` green
+(`fleet-hub.agent-step` in `tree-k2.txt`), the three client-write scenarios
+still N/A.
 
 ## The scenario set
 
