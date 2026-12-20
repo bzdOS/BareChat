@@ -3,7 +3,7 @@
 What this is: the hub scenarios generated from `schema/barechat.xml`
 (`tool/scenario/generated/*.hub.g.tsv`) set against the four device
 configurations (K1-K4) and the hub use cases (C1-C5) of the hub design.
-Measured 2026-12-20 on branch `task/hub-widget-coverage`.
+Measured 2026-12-20 on branch `task/hub-kcoverage`, trunk `7eec2e5fef7a`.
 
 ## The scenario set
 
