@@ -64,12 +64,43 @@ final Uint8List videoNoteBytes = Uint8List.fromList([
   for (var i = 0; i < 8; i++) ...List<int>.generate(256, (j) => j),
 ]);
 
+/// n bytes of the repeating 0..250 range: the same file the console driver's
+/// FIXTURES builds (tool/scenario/headless_runner.py), never a random source.
+Uint8List _pattern(int n) {
+  final b = Uint8List(n);
+  for (var i = 0; i < n; i++) {
+    b[i] = i % 251;
+  }
+  return b;
+}
+
+/// A plain archive: a zip signature, a text, 4 x all byte values and an end record.
+final Uint8List archiveBytes = Uint8List.fromList([
+  ...ascii.encode('PK\u0003\u0004media fixture archive\n'),
+  for (var i = 0; i < 4; i++) ...List<int>.generate(256, (j) => j),
+  ...ascii.encode('PK\u0005\u0006'),
+]);
+
+/// A text file with a Cyrillic name and content.
+final Uint8List nonlatinBytes = Uint8List.fromList([
+  ...utf8.encode('файл отчёт\n'),
+  for (var i = 0; i < 2; i++) ...List<int>.generate(256, (j) => j),
+]);
+
+final Uint8List voiceBytes = _pattern(2048);
+final Uint8List largeBytes = _pattern(4 * 1024 * 1024);
+
 /// What the fake pickers can hand over, by file name.
 final Map<String, Uint8List> pickableFiles = {
   'отчёт 2026.pdf': reportBytes,
   'photo1.jpg': photo1Bytes,
   'photo2.jpg': photo2Bytes,
   'note.mp4': videoNoteBytes,
+  'archive.zip': archiveBytes,
+  'файл отчёт.txt': nonlatinBytes,
+  'clip.mp4': videoNoteBytes,
+  'voice.ogg': voiceBytes,
+  'large.bin': largeBytes,
 };
 
 String sha256Hex(List<int> bytes) => crypto.sha256.convert(bytes).toString();

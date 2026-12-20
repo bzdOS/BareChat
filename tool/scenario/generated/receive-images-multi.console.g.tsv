@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+backend-emits-first	backend-emit	-	-	-	-	m.image|photo1.jpg|image/jpeg|695|w=16|h=12	-	yes
+expect-first-image	expect-media	chat.message-bubble	-	-	-	image	-	yes
+backend-emits-second	backend-emit	-	-	-	-	m.image|photo2.jpg|image/jpeg|695|w=16|h=12	-	yes
+expect-second-image	expect-media	chat.message-bubble	-	-	-	image	-	yes

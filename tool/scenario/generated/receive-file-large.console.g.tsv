@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+expect-no-large-yet	expect-absent	chat.message-bubble	-	-	-	large.bin	-	yes
+backend-emits-media	backend-emit	-	-	-	-	m.file|large.bin|application/octet-stream|4194304	-	yes
+expect-file-row	expect-media	chat.message-bubble	-	-	-	file	-	yes
+expect-file-name	expect-text	chat.message-bubble	-	-	-	large.bin	-	yes

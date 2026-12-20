@@ -1,0 +1,11 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+arm-voice	arm-picker	-	-	-	-	files:voice.ogg	-	yes
+tap-attach	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
+tap-files-tile	tap-text	-	-	files	-	-	-	yes
+tap-browse-files	tap-text	-	-	-	-	Browse files…	-	yes
+expect-staged-name	expect-text	-	-	-	-	voice.ogg	-	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+expect-backend-got-voice	expect-backend-call	-	-	-	-	sendMedia:voice.ogg|2048|b2a8170614e23194ae2951423d601987f518ce2f11205d7b0b708080103b9f76	-	yes
+expect-one-upload	expect-backend-call	-	-	-	-	count:sendMedia:=1	-	yes

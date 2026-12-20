@@ -638,7 +638,143 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-backend-got-m-sticker" action="expect-backend-call" value="sendSticker:mxc://localhost/upload-1|uploaded=true" platforms="headless" />
     <step id="expect-one-sticker-event" action="expect-backend-call" value="count:sendSticker:=1" platforms="headless" />
   </scenario>
-  
+
+  <!-- Wave 1 of the media place: the same steps run on the widget model
+       (headless) and on the console driver against the real core (console). -->
+  <scenario id="receive-archive">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="expect-no-file-yet" action="expect-absent" semantics-id="chat.message-bubble" value="archive.zip" platforms="headless console" />
+    <step id="backend-emits-media" action="backend-emit" value="m.file|archive.zip|application/zip|1054" platforms="headless console" />
+    <step id="expect-file-row" action="expect-media" semantics-id="chat.message-bubble" value="file" platforms="headless console" />
+    <step id="expect-file-name" action="expect-text" semantics-id="chat.message-bubble" value="archive.zip" platforms="headless console" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless console" />
+  </scenario>
+  <scenario id="receive-nonlatin">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="expect-no-file-yet" action="expect-absent" semantics-id="chat.message-bubble" value="файл отчёт.txt" platforms="headless console" />
+    <step id="backend-emits-media" action="backend-emit" value="m.file|файл отчёт.txt|text/plain|532" platforms="headless console" />
+    <step id="expect-file-row" action="expect-media" semantics-id="chat.message-bubble" value="file" platforms="headless console" />
+    <step id="expect-file-name" action="expect-text" semantics-id="chat.message-bubble" value="файл отчёт.txt" platforms="headless console" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless console" />
+  </scenario>
+  <scenario id="receive-image-exif">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="expect-no-picture-yet" action="expect-absent" semantics-id="chat.message-bubble" value="photo1.jpg" platforms="headless console" />
+    <step id="backend-emits-media" action="backend-emit" value="m.image|photo1.jpg|image/jpeg|695|w=16|h=12" platforms="headless console" />
+    <step id="expect-image-shown" action="expect-media" semantics-id="chat.message-bubble" value="image" platforms="headless console" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless console" />
+  </scenario>
+  <scenario id="receive-images-multi">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="backend-emits-first" action="backend-emit" value="m.image|photo1.jpg|image/jpeg|695|w=16|h=12" platforms="headless console" />
+    <step id="expect-first-image" action="expect-media" semantics-id="chat.message-bubble" value="image" platforms="headless console" />
+    <step id="backend-emits-second" action="backend-emit" value="m.image|photo2.jpg|image/jpeg|695|w=16|h=12" platforms="headless console" />
+    <step id="expect-second-image" action="expect-media" semantics-id="chat.message-bubble" value="image" platforms="headless console" />
+  </scenario>
+  <scenario id="receive-video-note">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="expect-no-note-yet" action="expect-absent" semantics-id="chat.message-bubble" value="note.mp4" platforms="headless console" />
+    <step id="backend-emits-media" action="backend-emit" value="m.video|note.mp4|video/mp4|2072|w=320|h=320|duration=2000|videoNote=1" platforms="headless console" />
+    <step id="expect-video-shown" action="expect-media" semantics-id="chat.message-bubble" value="video" platforms="headless console" />
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless console" />
+  </scenario>
+  <scenario id="receive-file-large">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="expect-no-large-yet" action="expect-absent" semantics-id="chat.message-bubble" value="large.bin" platforms="headless console" />
+    <step id="backend-emits-media" action="backend-emit" value="m.file|large.bin|application/octet-stream|4194304" platforms="headless console" />
+    <step id="expect-file-row" action="expect-media" semantics-id="chat.message-bubble" value="file" platforms="headless console" />
+    <step id="expect-file-name" action="expect-text" semantics-id="chat.message-bubble" value="large.bin" platforms="headless console" />
+  </scenario>
+  <scenario id="send-archive">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="arm-document" action="arm-picker" value="files:archive.zip" platforms="headless console" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless console" />
+    <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless console" />
+    <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless console" />
+    <step id="expect-staged-name" action="expect-text" value="archive.zip" platforms="headless console" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-backend-got-file" action="expect-backend-call" value="sendMedia:archive.zip|1054|606310e31405e2e47681e7f38cd3f4036bcaae0cff6beac573a9113303d2ff2d" platforms="headless console" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
+    <step id="expect-sent-file-bubble" action="expect-text" semantics-id="chat.message-bubble" value="archive.zip" platforms="headless console" />
+  </scenario>
+  <scenario id="send-nonlatin">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="arm-document" action="arm-picker" value="files:файл отчёт.txt" platforms="headless console" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless console" />
+    <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless console" />
+    <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless console" />
+    <step id="expect-staged-name" action="expect-text" value="файл отчёт.txt" platforms="headless console" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-backend-got-file" action="expect-backend-call" value="sendMedia:файл отчёт.txt|532|790ef562cf240f6d8db362ff470081d29272be76ded41c9a760334715ea59da2" platforms="headless console" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
+    <step id="expect-sent-file-bubble" action="expect-text" semantics-id="chat.message-bubble" value="файл отчёт.txt" platforms="headless console" />
+  </scenario>
+  <scenario id="send-image-exif">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="arm-photo" action="arm-picker" value="media:photo1.jpg" platforms="headless console" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless console" />
+    <step id="tap-photos-tile" action="tap-text" l10n-key="photos" platforms="headless console" />
+    <step id="expect-staged-name" action="expect-text" value="photo1.jpg" platforms="headless console" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-backend-got-photo" action="expect-backend-call" value="sendMedia:photo1.jpg|695|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="headless console" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
+  </scenario>
+  <scenario id="send-images-multi">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="arm-two-photos" action="arm-picker" value="media:photo1.jpg,photo2.jpg" platforms="headless console" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless console" />
+    <step id="tap-photos-tile" action="tap-text" l10n-key="photos" platforms="headless console" />
+    <step id="expect-first-staged" action="expect-text" value="photo1.jpg" platforms="headless console" />
+    <step id="expect-second-staged" action="expect-text" value="photo2.jpg" platforms="headless console" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-two-uploads" action="expect-backend-call" value="count:sendMedia:=2" platforms="headless console" />
+    <step id="expect-backend-got-first" action="expect-backend-call" value="sendMedia:photo1.jpg|695|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="headless console" />
+    <step id="expect-backend-got-second" action="expect-backend-call" value="sendMedia:photo2.jpg|695|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade" platforms="headless console" />
+  </scenario>
+  <scenario id="send-video">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="arm-video" action="arm-picker" value="media:clip.mp4" platforms="headless console" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless console" />
+    <step id="tap-photos-tile" action="tap-text" l10n-key="photos" platforms="headless console" />
+    <step id="expect-staged-name" action="expect-text" value="clip.mp4" platforms="headless console" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-backend-got-video" action="expect-backend-call" value="sendMedia:clip.mp4|2072|9cea438ad29d0ecc082410067833da2ad13e3e7d9d1a76423a49e977dc64b902" platforms="headless console" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
+  </scenario>
+  <scenario id="send-sticker">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="arm-sticker" action="arm-picker" value="files:smile.png" platforms="headless console" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless console" />
+    <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless console" />
+    <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless console" />
+    <step id="expect-staged-name" action="expect-text" value="smile.png" platforms="headless console" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-backend-got-sticker" action="expect-backend-call" value="sendMedia:smile.png|79|868ab73e6169c96e4da1469c3e5aebfd373d174d6453baa3f1fdb5a8682cfb03" platforms="headless console" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
+  </scenario>
+  <scenario id="send-voice">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="arm-voice" action="arm-picker" value="files:voice.ogg" platforms="headless console" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless console" />
+    <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless console" />
+    <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless console" />
+    <step id="expect-staged-name" action="expect-text" value="voice.ogg" platforms="headless console" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-backend-got-voice" action="expect-backend-call" value="sendMedia:voice.ogg|2048|b2a8170614e23194ae2951423d601987f518ce2f11205d7b0b708080103b9f76" platforms="headless console" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
+  </scenario>
+  <scenario id="send-file-large">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="arm-large" action="arm-picker" value="files:large.bin" platforms="headless console" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless console" />
+    <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless console" />
+    <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless console" />
+    <step id="expect-staged-name" action="expect-text" value="large.bin" platforms="headless console" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-backend-got-large" action="expect-backend-call" value="sendMedia:large.bin|4194304|a117210941a0b00dcb2d8577e680d84b6fa0eaf760d2afc654c953b9859d54fa" platforms="headless console" />
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
+  </scenario>
+
 
   <persona id="anna" display-name="Анна Соколова" />
   <persona id="ilya" display-name="Илья Воронов" />

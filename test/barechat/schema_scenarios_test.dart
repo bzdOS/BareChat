@@ -1078,6 +1078,21 @@ final Map<String, Fixture> fixtures = {
   'receive-video': _chatListToRoomFixture(canEmit: true),
   'receive-voice': _chatListToRoomFixture(canEmit: true),
   'receive-sticker': _chatListToRoomFixture(canEmit: true),
+  // wave 1 of the media place: the same tables also run on the console driver
+  'receive-archive': _chatListToRoomFixture(canEmit: true),
+  'receive-nonlatin': _chatListToRoomFixture(canEmit: true),
+  'receive-image-exif': _chatListToRoomFixture(canEmit: true),
+  'receive-images-multi': _chatListToRoomFixture(canEmit: true),
+  'receive-video-note': _chatListToRoomFixture(canEmit: true),
+  'receive-file-large': _chatListToRoomFixture(canEmit: true),
+  'send-archive': _chatListToRoomFixture(pickers: true),
+  'send-nonlatin': _chatListToRoomFixture(pickers: true),
+  'send-image-exif': _chatListToRoomFixture(pickers: true),
+  'send-images-multi': _chatListToRoomFixture(pickers: true),
+  'send-video': _chatListToRoomFixture(pickers: true),
+  'send-sticker': _chatListToRoomFixture(pickers: true),
+  'send-voice': _chatListToRoomFixture(pickers: true),
+  'send-file-large': _chatListToRoomFixture(pickers: true),
   // a saved session: the real route table opens the chat list, not the login
   'restart': _restartFixture(),
   // a sent message is edited through its menu; the backend records the edit and reflects it

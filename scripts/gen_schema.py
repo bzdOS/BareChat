@@ -350,7 +350,14 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
                          "send-sticker-own-photo", "send-sticker-from-jpeg-photo",
                          "edit-own", "agent-model-switch", "agent-conversation-kept",
                           "agent-without-login", "register", "send-video-note",
-                          "report-message", "ignore-user"}
+                          "report-message", "ignore-user",
+                         # wave 1 of the media place: the same tables run on the
+                         # console driver against the real core
+                         "receive-archive", "receive-nonlatin", "receive-image-exif",
+                         "receive-images-multi", "receive-video-note", "receive-file-large",
+                         "send-archive", "send-nonlatin", "send-image-exif",
+                         "send-images-multi", "send-video", "send-sticker", "send-voice",
+                         "send-file-large"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {

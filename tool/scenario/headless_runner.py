@@ -22,6 +22,7 @@ Usage: headless_runner.py [--driver model|console] [--config k1|k2|k3|k4]
        [--allow-unwired] file.g.tsv...
 """
 import atexit
+import base64
 import csv
 import hashlib
 import json
@@ -234,8 +235,8 @@ def model_for(rows):
 # never creates an account, and _call refuses any verb outside this set.
 CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "timeline", "sync",
                            "react", "redact", "create-room", "invite", "join", "send-file",
-                           "ignore", "unignore", "leave", "forget", "room-info", "edit",
-                           "thread", "hub-view"))
+                           "fetch-media", "ignore", "unignore", "leave", "forget", "room-info",
+                           "edit", "thread", "hub-view"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
@@ -248,6 +249,81 @@ SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
 REPORT_BYTES = ("%PDF-1.4\n% Отчёт за 2026 год\n".encode()
                 + b"".join(bytes(range(256)) for _ in range(4))
                 + b"%%EOF\n")
+
+# The other media fixtures of the console media steps, byte for byte the files
+# the widget-side fixtures hand the fake pickers (test/barechat/support/
+# media_scenario_fixtures.dart): one name is one file in both worlds, so one
+# table runs on both drivers. The fixtures without a literal (archive, nonlatin,
+# voice, large) are built by the same fixed byte pattern on both sides.
+_PHOTO1_B64 = (
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/4QA8RXhpZgAATU0AKgAAAAgAAgEPAAIAAAANAAAAJgES"
+    "AAMAAAABAAYAAAAAAABCYXJlQ2hhdENhbUEAAP/bAEMABgQFBgUEBgYFBgcHBggKEAoKCQkK"
+    "FA4PDBAXFBgYFxQWFhodJR8aGyMcFhYgLCAjJicpKikZHy0wLSgwJSgpKP/bAEMBBwcHCggK"
+    "EwoKEygaFhooKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo"
+    "KCgoKP/AABEIAAwAEAMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJ"
+    "Cgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR"
+    "8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2"
+    "d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX"
+    "2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJ"
+    "Cgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS"
+    "8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1"
+    "dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV"
+    "1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AOAooor54/YT/9k=")
+_PHOTO2_B64 = (
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/4QA8RXhpZgAATU0AKgAAAAgAAgEPAAIAAAANAAAAJgES"
+    "AAMAAAABAAMAAAAAAABCYXJlQ2hhdENhbUIAAP/bAEMABgQFBgUEBgYFBgcHBggKEAoKCQkK"
+    "FA4PDBAXFBgYFxQWFhodJR8aGyMcFhYgLCAjJicpKikZHy0wLSgwJSgpKP/bAEMBBwcHCggK"
+    "EwoKEygaFhooKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo"
+    "KCgoKP/AABEIAAwAEAMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJ"
+    "Cgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR"
+    "8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2"
+    "d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX"
+    "2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJ"
+    "Cgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS"
+    "8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1"
+    "dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV"
+    "1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APFqKKK/YTzz/9k=")
+_STICKER_B64 = (
+    "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGNkWMDwnwEPYMIn"
+    "OXwUAACwEwGv7UnKNAAAAABJRU5ErkJggg==")
+
+
+def _pattern(n, unit=251):
+    """n bytes of the repeating 0..unit-1 range: the same file in Dart, where it is
+    Uint8List.fromList(List.generate(n, (i) => i % unit))."""
+    return (bytes(range(unit)) * (n // unit + 1))[:n]
+
+
+def _media_fixtures():
+    photo1 = base64.b64decode(_PHOTO1_B64)
+    photo2 = base64.b64decode(_PHOTO2_B64)
+    sticker = base64.b64decode(_STICKER_B64)
+    video_note = (b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"
+                  + bytes(range(256)) * 8)
+    archive = b"PK\x03\x04media fixture archive\n" + bytes(range(256)) * 4 + b"PK\x05\x06"
+    nonlatin = "файл отчёт\n".encode() + bytes(range(256)) * 2
+    return {
+        # name: (bytes, mime, send-file kind)
+        "отчёт 2026.pdf": (REPORT_BYTES, "application/pdf", "file"),
+        "photo1.jpg": (photo1, "image/jpeg", "image"),
+        "photo2.jpg": (photo2, "image/jpeg", "image"),
+        "smile.png": (sticker, "image/png", "sticker"),
+        "clip.mp4": (video_note, "video/mp4", "video"),
+        "note.mp4": (video_note, "video/mp4", "video-note"),
+        "voice.ogg": (_pattern(2048), "audio/ogg", "voice"),
+        "archive.zip": (archive, "application/zip", "file"),
+        "файл отчёт.txt": (nonlatin, "text/plain", "file"),
+        "large.bin": (_pattern(4 * 1024 * 1024), "application/octet-stream", "file"),
+    }
+
+
+FIXTURES = _media_fixtures()
+
+# The msgtype a send-file kind becomes in the room, for a backend-emit row: the
+# table says which event it expects, the fixture decides what is really sent,
+# and the two must agree or the step fails.
+KIND_MSGTYPE = {"file": "m.file", "image": "m.image", "video": "m.video",
+                "video-note": "m.video", "voice": "m.audio", "sticker": "m.sticker"}
 
 # login errors the wrong-password family maps to (see _login_error_key below):
 # the core classifies "invalid password"/"Invalid username or password" as
@@ -273,10 +349,21 @@ class ConsoleDriver(Driver):
       tap member-list.ignore-user   `ignore` B's full matrix id on the account
       tap member-list.unignore-user `unignore` B's full matrix id on the account
       enter-text chat composer      remembered; tap chat send button -> `send`
-      arm-picker files:<name>       the fixture bytes (media_scenario_fixtures.dart
-                                    reportBytes) written to a temp file; tap-text steps of
-                                    the picker sheet are UI-only, no-ops while armed
-      tap chat send button (armed)  `send-file` of the armed file through the app's media path
+      arm-picker files:<name>[,<name>]
+                                    the shared media fixture bytes (FIXTURES, the same
+                                    files as media_scenario_fixtures.dart) written to
+                                    temp files; tap-text steps of the picker sheet are
+                                    UI-only, no-ops while armed
+      tap chat send button (armed)  `send-file` of every armed file with its kind and
+                                    mime through the app's media path
+      backend-emit <msgtype>|<name>|<mime>|<size>[|k=v]
+                                    B sends that fixture into the room with its kind,
+                                    then A syncs (the receive steps read it back)
+      expect-media <kind>[|<sha256>]
+                                    the event B sent is fetched back with fetch-media:
+                                    its sha256, size, msgtype and voice/video-note
+                                    flags must equal what was sent (and the sha, when
+                                    the step names one)
       expect-text (no id) <name>    the staged/sent file's name
       expect-backend-call sendMedia:<name>|<size>|<sha256>
                                     the sent file must be in the `timeline` with name and size
@@ -352,7 +439,8 @@ class ConsoleDriver(Driver):
         self.target = None  # event id picked by long-press
         self._sends = self._reacts = 0
         self._files = []  # (name, size, sha256) of every send-file this run did
-        self.armed = None  # (name, path) of the picked file waiting for send
+        self.armed = []  # [(name, path)] picked and waiting for send
+        self.emitted = []  # (name, msgtype, sha256, size) of every media B sent this run
         self._login_pw = None  # the scenario's enter-text password, when it typed one
         self._login_error = None  # the raw error of the last failed login
         self._accounts = {}  # suffix -> (user, password)
@@ -369,6 +457,24 @@ class ConsoleDriver(Driver):
         if self._tmpdir and os.path.isdir(self._tmpdir):
             shutil.rmtree(self._tmpdir, ignore_errors=True)
         self._tmpdir = None
+
+    def _fixture_path(self, name):
+        """Write the fixture bytes of `name` into the run's temp dir once; return the path."""
+        if not self._tmpdir:
+            self._tmpdir = tempfile.mkdtemp(prefix="bc-driver-files-")
+        path = os.path.join(self._tmpdir, name)
+        if not os.path.exists(path):
+            with open(path, "wb") as fh:
+                fh.write(FIXTURES[name][0])
+        return path
+
+    def _media_dir(self):
+        """The out dir fetch-media writes into (one per run, under the temp dir)."""
+        if not self._tmpdir:
+            self._tmpdir = tempfile.mkdtemp(prefix="bc-driver-files-")
+        path = os.path.join(self._tmpdir, "fetched")
+        os.makedirs(path, exist_ok=True)
+        return path
 
     def _scrub(self, text, pws=()):
         text = text or ""
@@ -635,19 +741,17 @@ class ConsoleDriver(Driver):
                 return True  # the stand and account come from the env, not from schema values
         elif action == "arm-picker":
             # the fake pickers of the widget side, done for real: write the
-            # fixture bytes (same as media_scenario_fixtures.dart reportBytes)
-            # into a temp file; tap send hands it to bc_console send-file
+            # fixture bytes (the same files as media_scenario_fixtures.dart)
+            # into temp files; tap send hands each to bc_console send-file
             spec = row.get("value") or ""
-            kind, _, names = spec.partition(":")
-            if kind != "files" or not names:
-                raise RuntimeError("arm-picker: no document picker in %r" % spec)
-            name = names.split(",")[0]
-            if not self._tmpdir:
-                self._tmpdir = tempfile.mkdtemp(prefix="bc-driver-files-")
-            path = os.path.join(self._tmpdir, name)
-            with open(path, "wb") as fh:
-                fh.write(REPORT_BYTES)
-            self.armed = (name, path)
+            picker, _, names = spec.partition(":")
+            if picker not in ("files", "media", "camera") or not names:
+                raise RuntimeError("arm-picker: unknown picker in %r" % spec)
+            self.armed = []
+            for name in names.split(","):
+                if name not in FIXTURES:
+                    raise RuntimeError("arm-picker: no fixture bytes for %r" % name)
+                self.armed.append((name, self._fixture_path(name)))
             return True
         elif action == "tap-text":
             if self.armed:
@@ -695,14 +799,16 @@ class ConsoleDriver(Driver):
                         self.refs["$sent%d" % self._sends] = v["event_id"]
                     self.composer = ""
                 elif self.armed:
-                    # the armed pick goes out through the app's media path
-                    name, path = self.armed
-                    v = self._call("send-file", self.room_id, path)
-                    self._sends += 1
-                    self._files.append((name, v.get("size"), v.get("sha256")))
-                    if v.get("event_id"):
-                        self.refs["$sent%d" % self._sends] = v["event_id"]
-                    self.armed = None
+                    # every armed pick goes out through the app's media path
+                    for name, path in self.armed:
+                        _, mime, kind = FIXTURES[name]
+                        v = self._call("send-file", self.room_id, path, "--kind", kind,
+                                       "--mime", mime)
+                        self._sends += 1
+                        self._files.append((name, v.get("size"), v.get("sha256")))
+                        if v.get("event_id"):
+                            self.refs["$sent%d" % self._sends] = v["event_id"]
+                    self.armed = []
                 return True
             if sid == QUICK_REACTION:
                 key = row.get("value")
@@ -751,6 +857,81 @@ class ConsoleDriver(Driver):
                 return True
         elif action == "wait-sync":
             self._call("sync")
+            return True
+        elif action == "backend-emit":
+            # B really sends the media into the common room and A syncs; the receive
+            # steps read it back through A's timeline and fetch-media. Nothing is
+            # scripted: the event and its attachment are the core's own.
+            spec = row.get("value") or ""
+            parts = spec.split("|")
+            if len(parts) < 4:
+                raise RuntimeError("backend-emit: media spec needs 4 fields: %r" % spec)
+            mtype, name, mime, size_s = parts[:4]
+            extra = {}
+            for kv in parts[4:]:
+                k, _, v = kv.partition("=")
+                extra[k] = v
+            if name not in FIXTURES:
+                raise RuntimeError("backend-emit: no fixture bytes for %r" % name)
+            data, fx_mime, kind = FIXTURES[name]
+            if size_s and int(size_s) != len(data):
+                raise RuntimeError("backend-emit: fixture %r is %d bytes, the step says %s"
+                                   % (name, len(data), size_s))
+            if KIND_MSGTYPE.get(kind) != mtype:
+                raise RuntimeError("backend-emit: fixture %r is sent as %s, the step says %s"
+                                   % (name, KIND_MSGTYPE.get(kind), mtype))
+            if self.room_id is None:
+                raise RuntimeError("backend-emit: no room is open")
+            if not self.b_suffix:
+                raise RuntimeError("backend-emit: no WL_USER_B: the peer leg has no sender")
+            path = self._fixture_path(name)
+            args = [self.room_id, path, "--kind", kind, "--mime", mime or fx_mime]
+            if extra.get("w") and extra.get("h"):
+                args += ["--dims", "%sx%s" % (extra["w"], extra["h"])]
+            if extra.get("duration"):
+                args += ["--duration-ms", extra["duration"]]
+            self._call("send-file", *args, user=self.b_suffix)
+            self.emitted.append((name, mtype, hashlib.sha256(data).hexdigest(), len(data), kind))
+            self._call("sync")
+            return True
+        elif action == "expect-media":
+            # The event B sent is read back by A: by name from the emit record, then
+            # fetch-media decrypts the attachment and its sha256/size/msgtype/flags
+            # must equal what was sent (and the step's sha, when it names one).
+            if self.room_id is None:
+                raise RuntimeError("expect-media: no room is open")
+            parts = (row.get("value") or "").split("|")
+            want_sha = parts[1] if len(parts) > 1 else None
+            if not self.emitted:
+                raise RuntimeError("expect-media: no backend-emit before it on the console driver")
+            name, mtype, sha, size, kind = self.emitted[-1]
+            ev = None
+            for e in self._events():  # newest first, the core's order
+                if not e.get("redacted") and e.get("name") == name and e.get("event_id"):
+                    ev = e
+                    break
+            if ev is None:
+                self.why = "event of %r is not in the room timeline" % name
+                return False
+            got = self._call("fetch-media", self.room_id, ev["event_id"], self._media_dir())
+            if want_sha and got.get("sha256") != want_sha:
+                self.why = "media sha256 %s, the step expects %s" % (got.get("sha256"), want_sha)
+                return False
+            if got.get("sha256") != sha:
+                self.why = "received sha256 %s, B sent %s" % (got.get("sha256"), sha)
+                return False
+            if got.get("size") != size:
+                self.why = "received %s bytes, B sent %d" % (got.get("size"), size)
+                return False
+            if mtype and got.get("msgtype") != mtype:
+                self.why = "received msgtype %s, B sent %s" % (got.get("msgtype"), mtype)
+                return False
+            if kind == "video-note" and got.get("video_note") is not True:
+                self.why = "the received event is not a video note"
+                return False
+            if kind == "voice" and got.get("voice") is not True:
+                self.why = "the received event is not a voice message"
+                return False
             return True
         elif action == "room-cleanup":
             if self.room_id is None:
@@ -964,7 +1145,7 @@ class ConsoleDriver(Driver):
             return False
         elif action == "expect-text" and sid is None and (self.armed or self._files):
             val = row.get("value")
-            names = ([self.armed[0]] if self.armed else []) + [f[0] for f in self._files]
+            names = [n for n, _ in self.armed] + [f[0] for f in self._files]
             if val in names:
                 return True
             self.why = "staged file name %r does not match what was picked/sent (%s)" % (
