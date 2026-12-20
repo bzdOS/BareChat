@@ -21,6 +21,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'support/semantics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -94,7 +95,7 @@ void main() {
       final l10n = L10n.of(tester.element(find.byType(BCChatList)));
       final acceptLabel = l10n.accept.toLowerCase();
 
-      final owner = tester.binding.pipelineOwner.semanticsOwner!;
+      final owner = semanticsOwnerOf(tester);
       final root = owner.rootSemanticsNode!;
       final dump = <String>[];
       final acceptNodes = <SemanticsNode>[];
