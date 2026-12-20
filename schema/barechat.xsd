@@ -81,6 +81,8 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="net-restore"/>
       <xs:enumeration value="join-encryption-state"/>
       <xs:enumeration value="invite-join-membership"/>
+      <xs:enumeration value="offline-send"/>
+      <xs:enumeration value="saved-file-sha"/>
     </xs:restriction>
   </xs:simpleType>
 

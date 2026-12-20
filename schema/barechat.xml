@@ -988,6 +988,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-backend-got-large" action="expect-backend-call" value="sendMedia:large.bin|4194304|a117210941a0b00dcb2d8577e680d84b6fa0eaf760d2afc654c953b9859d54fa" platforms="headless console" />
     <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
   </scenario>
+  <scenario id="saved-file-sha">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
+    <step id="saved-file-sha-check" action="saved-file-sha" value="photo1.jpg" platforms="headless console" />
+  </scenario>
 
   <!-- Wave 2 of the media place (offline/network): the trunk steps net_cut,
        b_send_offline, net_restore, recv_after_restore and send_after_restore

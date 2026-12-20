@@ -291,7 +291,8 @@ def model_for(rows):
 CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "timeline", "sync",
                            "react", "redact", "create-room", "invite", "join", "send-file",
                            "fetch-media", "ignore", "unignore", "leave", "forget", "room-info",
-                           "edit", "thread", "hub-view", "hub-tree"))
+                           "edit", "thread", "hub-view", "hub-tree", "offline-send",
+                           "saved-file-sha"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
@@ -627,7 +628,7 @@ class ConsoleDriver(Driver):
             detail = ": " + self._scrub(str(err), (acc_pw,)) if err else ""
             # keep the raw console output for send-file so the cause (queued / refused) is
             # readable in the step log instead of only the parsed error field
-            if verb == "send-file":
+            if verb in ("send-file", "offline-send"):
                 raw = self._scrub((r.stdout or "").strip(), (acc_pw,))[:500]
                 raw_err = self._scrub((r.stderr or "").strip(), (acc_pw,))[:500]
                 if raw:
@@ -642,7 +643,7 @@ class ConsoleDriver(Driver):
         if v.get("ok") is False:
             reason = self._scrub(str(v.get("error", "ok=false")), (acc_pw,))
             # instrument send-file failures the same way as the rc != 0 path
-            if verb == "send-file":
+            if verb in ("send-file", "offline-send"):
                 raw = self._scrub((r.stdout or "").strip(), (acc_pw,))[:500]
                 raw_err = self._scrub((r.stderr or "").strip(), (acc_pw,))[:500]
                 if raw:
@@ -989,6 +990,36 @@ class ConsoleDriver(Driver):
             if self._cut:
                 return True  # A cannot sync while cut; held answers stay held
             self._call("sync")
+            return True
+        elif action == "offline-send":
+            name = row.get("value") or ""
+            if not name:
+                raise RuntimeError("offline-send: no fixture name specified")
+            if self.room_id is None:
+                raise RuntimeError("offline-send: no room is open")
+            if name not in FIXTURES:
+                # allow raw path for non-fixture use
+                path = name
+                kind = row.get("kind") or "file"
+            else:
+                _, _, kind = FIXTURES[name]
+                path = self._fixture_path(name)
+            v = self._call("offline-send", self.room_id, path, "--kind", kind)
+            if not v.get("ok"):
+                self.why = "offline-send: " + str(v.get("error") or v)
+                return False
+            self.refs["$offline%d" % (len([k for k in self.refs if k.startswith("$offline")]) + 1)] = v.get("event_id") or ""
+            return True
+        elif action == "saved-file-sha":
+            name = row.get("value") or ""
+            if not name:
+                raise RuntimeError("saved-file-sha: no path specified")
+            path = self._fixture_path(name) if name in FIXTURES else name
+            v = self._call("saved-file-sha", path)
+            if not v.get("ok") or not v.get("sha256"):
+                self.why = "saved-file-sha: " + str(v.get("error") or v)
+                return False
+            self.refs["$sha256"] = v["sha256"]
             return True
         elif action == "backend-emit":
             # B really sends the media into the common room and A syncs; the receive

@@ -1,0 +1,4 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+offline-send-file	offline-send	-	-	-	-	photo1.jpg	-	yes

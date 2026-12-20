@@ -283,8 +283,8 @@ pub fn queued_line(local_id: &str, elapsed: Duration, idle: Duration, st: &Queue
 /// `send-file`: reads `path`, sends it as `opts.kind` (default from the
 /// extension) and returns the one result line. `Ok((json, confirmed))`;
 /// `confirmed == false` means the send is still queued (`{"ok":false,"queued":true,..}`).
-pub async fn console_send_file(
-    client: &Client, room_id: &str, path: &str, opts: &SendFileOpts,
+async fn console_send_file_inner(
+    client: &Client, room_id: &str, path: &str, opts: &SendFileOpts, wait: Duration,
 ) -> Result<(Value, bool), String> {
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
@@ -332,7 +332,6 @@ pub async fn console_send_file(
             let info = app_info_json(kind, dims, opts.duration_ms);
             let args = prepare_media_send(name.clone(), mime, opts.caption.clone(), String::new(),
                 info, thumb_mime, data.clone(), thumb)?;
-            let wait = send_wait_budget(opts.wait_secs);
             let started = std::time::Instant::now();
             let queue_room = room.clone();
             match run_media_send(acct, room, args, wait, Duration::ZERO).await? {
@@ -348,6 +347,33 @@ pub async fn console_send_file(
             }
         }
     }
+}
+
+/// `send-file`: reads `path`, sends it as `opts.kind` (default from the
+/// extension) and returns the one result line. `Ok((json, confirmed))`;
+/// `confirmed == false` means the send is still queued (`{"ok":false,"queued":true,..}`).
+pub async fn console_send_file(
+    client: &Client, room_id: &str, path: &str, opts: &SendFileOpts,
+) -> Result<(Value, bool), String> {
+    console_send_file_inner(client, room_id, path, opts, send_wait_budget(opts.wait_secs)).await
+}
+
+/// `offline-send`: hand the file to the send queue and return at once. Unlike
+/// `send-file` it does not wait for server confirmation: a queued send is
+/// reported as ok with the local queue id (event_id) and `queued: true`.
+pub async fn console_offline_send(
+    client: &Client, room_id: &str, path: &str, opts: &SendFileOpts,
+) -> Result<Value, String> {
+    let name = std::path::Path::new(path).file_name()
+        .and_then(|n| n.to_str()).ok_or("file name is not valid UTF-8")?.to_owned();
+    let data = std::fs::read(path).map_err(|e| format!("cannot read file: {e}"))?;
+    let kind = opts.kind.unwrap_or_else(|| kind_from_name(&name));
+    let (line, confirmed) = console_send_file_inner(client, room_id, path, opts, Duration::ZERO).await?;
+    if confirmed {
+        return Ok(line);
+    }
+    let event_id = line.get("local_id").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+    Ok(offline_send_result_json(&event_id, kind, &name, &data, true))
 }
 
 // ───────────────────────── reading media events ─────────────────────────
@@ -404,16 +430,12 @@ fn is_redacted_raw(ev: &Value) -> bool {
             && ev.get("content").and_then(|c| c.as_object()).map_or(true, |o| o.is_empty()))
 }
 
-/// The `offline-send` result line: saves a file and prints event_id + kind + name + size + sha256,
-/// exit 0 even without confirmed-delivery (unlike send-file which may exit 1 with queued:true).
-pub fn offline_send_result_json(event_id: &str, kind: ConsoleMediaKind, name: &str, bytes: &[u8]) -> Value {
+/// The `offline-send` result line: file was handed to the send queue without
+/// waiting for server confirmation. `event_id` is the confirmed id when the
+/// server answered within the (zero) wait, otherwise the local queue id.
+pub fn offline_send_result_json(event_id: &str, kind: ConsoleMediaKind, name: &str, bytes: &[u8], queued: bool) -> Value {
     json!({"ok": true, "event_id": event_id, "kind": kind.as_str(), "name": name,
-           "size": bytes.len(), "sha256": sha256_hex(bytes)})
-}
-
-/// The `cancel-upload` result line: cancels a queued send, prints queued:false.
-pub fn cancel_upload_result_json(queued: bool) -> Value {
-    json!({"ok": true, "queued": queued})
+           "size": bytes.len(), "sha256": sha256_hex(bytes), "queued": queued})
 }
 
 /// The `saved-file-sha` result line: reads a file and prints its sha256 hash.
