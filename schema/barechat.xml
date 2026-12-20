@@ -956,6 +956,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-agent-contact" action="expect-present" semantics-id="fleet-hub.agent-contact" platforms="hub" />
     <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub" />
   </scenario>
+  <scenario id="task_card_read">
+    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub" />
+    <step id="expect-status" action="expect-text" semantics-id="fleet-hub.task-status" value="normal" platforms="hub" />
+  </scenario>
   <scenario id="task_card_status">
     <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub" />
     <step id="edit-status" action="tap" semantics-id="fleet-hub.task-status" value="high" platforms="hub" />
@@ -970,6 +974,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub decision task" platforms="hub" />
     <step id="react-accept" action="tap" semantics-id="fleet-hub.task-status" value="✅" platforms="hub" />
     <step id="expect-decision" action="expect-text" semantics-id="fleet-hub.hub-board" value="approved" platforms="hub" />
+  </scenario>
+  <scenario id="reaction_decision_read">
+    <step id="open-card" action="tap" semantics-id="fleet-hub.task-card" value="hub decision task" platforms="hub" />
+    <step id="expect-decision" action="expect-text" semantics-id="fleet-hub.hub-board" value="approved" platforms="hub" />
+  </scenario>
+  <scenario id="role_reply_read">
+    <step id="pick-role" action="tap" semantics-id="fleet-hub.agent-contact" value="fixture-role" platforms="hub" />
+    <step id="expect-seeded-queue" action="expect-text" semantics-id="fleet-hub.agent-step" value="hub fixture role queue" platforms="hub" />
   </scenario>
   <scenario id="role_reply">
     <step id="pick-role" action="tap" semantics-id="fleet-hub.agent-contact" value="fixture-role" platforms="hub" />

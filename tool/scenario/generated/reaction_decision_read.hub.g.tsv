@@ -1,0 +1,4 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-card	tap	fleet-hub.task-card	-	-	-	hub decision task	-	yes
+expect-decision	expect-text	fleet-hub.hub-board	-	-	-	approved	-	yes

@@ -49,6 +49,7 @@ fixture_step_value() {
 hub_fixture_values() {
   HUB_FIXTURE_PROJECT="${FIXTURE_PROJECT:-$(fixture_step_value agent_task_visible pick-project)}"
   HUB_FIXTURE_AGENT="${FIXTURE_AGENT:-$(fixture_step_value role_reply pick-role)}"
+  HUB_FIXTURE_QUEUE_TEXT="${FIXTURE_QUEUE_TEXT:-$(fixture_step_value role_reply_read expect-seeded-queue)}"
   HUB_FIXTURE_TASK_TEXT="${SEED_TASK_TEXT:-$(fixture_step_value task_card_status open-card)}"
   HUB_FIXTURE_DECISION_TEXT="$(fixture_step_value reaction_decision open-card)"
   HUB_FIXTURE_NOTE_PREFIX="$(fixture_step_value thread_details expect-thread-line)"
@@ -165,11 +166,11 @@ hub_fixture_teardown() {
 #     explicit function-style --by so a model-named HUBD_AGENT cannot refuse it.
 #   output: the fixture hub seeded through the hub CLI: a project card
 #     (projects/), a role queue (queues/), two tasks in that project for that
-#     role, and a thread note on the baseline task.
+#     role, one board decision and a thread note on the baseline task.
 # sideEffects: writes only inside HUB_FIXTURE_DIR.
 hub_fixture_seed() {
   local name
-  for name in HUB_FIXTURE_PROJECT HUB_FIXTURE_AGENT HUB_FIXTURE_TASK_TEXT \
+  for name in HUB_FIXTURE_PROJECT HUB_FIXTURE_AGENT HUB_FIXTURE_QUEUE_TEXT HUB_FIXTURE_TASK_TEXT \
               HUB_FIXTURE_DECISION_TEXT HUB_FIXTURE_NOTE_PREFIX; do
     if [ -z "${!name:-}" ]; then
       echo "${HUB_FIXTURE_CONFIG} fixture: $name is empty - the generated scenario tables are the seed contract" >&2
@@ -180,12 +181,14 @@ hub_fixture_seed() {
   hub init "$HUB_FIXTURE_DIR" >/dev/null 2>&1
   hub card "$HUB_FIXTURE_PROJECT" -m "hub fixture project" \
     --by "hubfixture-${HUB_FIXTURE_CONFIG}" >/dev/null 2>&1
-  hub queue send "$HUB_FIXTURE_AGENT" "hub fixture role queue" \
+  hub queue send "$HUB_FIXTURE_AGENT" "$HUB_FIXTURE_QUEUE_TEXT" \
     --from "$HUB_FIXTURE_PROJECT" --new-reader >/dev/null 2>&1
   hub task add "$HUB_FIXTURE_TASK_TEXT" -p "$HUB_FIXTURE_PROJECT" --assignee "$HUB_FIXTURE_AGENT" \
     --by "$HUB_FIXTURE_AGENT" >/dev/null 2>&1
   hub task add "$HUB_FIXTURE_DECISION_TEXT" -p "$HUB_FIXTURE_PROJECT" \
     --assignee "$HUB_FIXTURE_AGENT" --by "$HUB_FIXTURE_AGENT" >/dev/null 2>&1
+  hub decide approved --why "hub fixture decision" -p "$HUB_FIXTURE_PROJECT" \
+    --by "$HUB_FIXTURE_AGENT" >/dev/null 2>&1
   local baseline_id
   baseline_id="$(python3 - "$HUB_FIXTURE_DIR/tasks.json" "$HUB_FIXTURE_TASK_TEXT" <<'PY'
 import json, sys

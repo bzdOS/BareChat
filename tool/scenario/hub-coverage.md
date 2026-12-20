@@ -8,7 +8,7 @@ Measured 2026-12-20 on branch `task/hub-widget-coverage`.
 ## The scenario set
 
 `bash tool/scenario/hub_fixtures/common.sh --list` prints exactly
-`tool/scenario/generated/*.hub.g.tsv` (9 tables). Every K fixture runs this same
+`tool/scenario/generated/*.hub.g.tsv` (12 tables). Every K fixture runs this same
 set: K1, K3 and K4 through `hub_fixture_main`, K2 through `hub_fixture_run`
 after its own server body. The set is never a hand list, so a scenario added to
 the schema enters every configuration on its own
@@ -18,10 +18,10 @@ the schema enters every configuration on its own
 
 | config | topology | sync face | scenarios run | N/A |
 | --- | --- | --- | --- | --- |
-| K1 | local hub and the same hub through the server | synced | all 9 | - |
-| K2 | hub only as rooms on the server, no local catalog | synced | 6 | `task_card_status`, `reaction_decision`, `role_reply` |
-| K3 | local hub, no server | offline | all 9 | - |
-| K4 | local hub, server joins mid-run | offline -> synced | all 9 | - |
+| K1 | local hub and the same hub through the server | synced | all 12 | - |
+| K2 | hub only as rooms on the server, no local catalog | synced | 9 | `task_card_status`, `reaction_decision`, `role_reply` |
+| K3 | local hub, no server | offline | all 12 | - |
+| K4 | local hub, server joins mid-run | offline -> synced | all 12 | - |
 
 The sync face is the design matrix's (`verify_kconfig.SYNC_BY_CONFIG`), checked
 against each fixture's own declaration for all four (`test_the_k_matrix_is_the_fixtures_own_declaration`).
@@ -36,10 +36,13 @@ inapplicable scenario is never counted as green.
 | scenario | use case | what it checks |
 | --- | --- | --- |
 | `hub_catalog_view` | C1 read | fleet space, project room, agent contact, no duplicate room |
+| `task_card_read` | C1 read | card opens, its status shown; runs on every K |
 | `task_card_status` | C1 write | card opens, status edited, new status shown |
 | `thread_details` | C1 read | card, thread, thread line |
-| `reaction_decision` | C1/C2 decision | reaction on the card, board shows `approved` |
-| `role_reply` | C2 read/queue | role picked, owner message enters the role queue; no room-to-hub write (bridge READONLY) |
+| `reaction_decision` | C1/C2 decision write | reaction on the card, board shows `approved` |
+| `reaction_decision_read` | C1/C2 decision read | the card opens, the board line the seed wrote is shown; runs on every K |
+| `role_reply_read` | C2 read | role picked from the agent contact, the seeded queue line shown; runs on every K |
+| `role_reply` | C2 write/queue | owner message enters the role queue; no room-to-hub write (bridge READONLY) |
 | `agent_task_visible` | C4 + C1 | the agent's hub tools create a task, sync, card visible |
 | `hub_silent_setup` | C5 | space and room present, no create screen |
 | `sync_status` | C1 + K face | sync field present and honest (`offline`/`synced`) |
@@ -55,12 +58,17 @@ inapplicable scenario is never counted as green.
 
 ## Next slice (proposed)
 
-C2 read on K2: split `role_reply` so its read steps (agent contact, the seeded
-queue line) form a scenario that runs on every K, while the owner message stays
-in the write scenario that K2 lists as N/A. Then the K2 column has a C2 row
-instead of only an N/A line.
+C3, the own agent: the hub half is covered (the agent is a contact in the hub
+view), the missing half is the key on the device - a headless scenario that
+opens agent-settings from app-settings, saves a key for the active provider and
+expects the masked key, then removes it and expects the field empty. The
+agent-settings screen is in the schema and no generated scenario addresses it
+yet; it is not a hub-screen scenario, so it is its own slice, not another row
+of the hub set.
 
 Already in this branch: every hub widget is addressed by a generated scenario,
 the console binary is found where the build puts it, the K verdict explains the
-documented N/A rows, and the K matrix declaration is read from all four
-fixtures.
+documented N/A rows, the K matrix declaration is read from all four fixtures,
+the C2 read scenario runs on all four K (the write half stays N/A on K2),
+the C1 card read runs on all four K (the status edit stays N/A on K2), and the
+decision read runs on all four K (the reaction stays N/A on K2).
