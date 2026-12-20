@@ -95,6 +95,7 @@ final Map<String, Uint8List> pickableFiles = {
   'отчёт 2026.pdf': reportBytes,
   'photo1.jpg': photo1Bytes,
   'photo2.jpg': photo2Bytes,
+  'smile.png': stickerBytes,
   'note.mp4': videoNoteBytes,
   'archive.zip': archiveBytes,
   'файл отчёт.txt': nonlatinBytes,

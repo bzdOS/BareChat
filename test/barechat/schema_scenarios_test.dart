@@ -1177,10 +1177,11 @@ String _sha256OfFile(String path) => sha256Hex(File(path).readAsBytesSync());
 
 /// expect-media: the bubbles named by the step's semantics id show the media
 /// kind in the value `<kind>[|<sha256 of the file shown>]`: image, sticker and
-/// video (its poster) draw a picture read from the file the core handed back,
-/// whose bytes must hash to the given sha256; file shows the file row; audio
-/// shows the voice player. The text of a row (name, size) is checked by
-/// expect-text steps.
+/// video (its poster) draw a picture read from the file the core handed back;
+/// when the value carries a sha256, the bytes must hash to it (the schema
+/// declares the sha optional: an old table without one checks the picture
+/// only); file shows the file row; audio shows the voice player. The text of a
+/// row (name, size) is checked by expect-text steps.
 void _expectMedia(WidgetTester tester, Step s, Map<String, String> english) {
   final parts = _text(s, english).split('|');
   final kind = parts[0];
@@ -1195,12 +1196,19 @@ void _expectMedia(WidgetTester tester, Step s, Map<String, String> english) {
   );
   void pictureIs() {
     final imgs = inBubble(find.byType(Image));
-    expect(imgs, findsOneWidget, reason: '$kind: one picture in the bubble');
-    final provider = tester.widget<Image>(imgs).image;
-    if (provider is! FileImage) {
-      throw TestFailure('$kind: the picture is not read from a file: $provider');
+    expect(imgs, findsWidgets, reason: '$kind: a picture in the bubble');
+    final providers = tester.widgetList<Image>(imgs).map((i) => i.image).toList();
+    for (final provider in providers) {
+      if (provider is! FileImage) {
+        throw TestFailure('$kind: the picture is not read from a file: $provider');
+      }
+      if (sha != null) {
+        expect(_sha256OfFile(provider.file.path), sha, reason: '$kind: bytes of the picture shown');
+      }
     }
-    expect(_sha256OfFile(provider.file.path), sha, reason: '$kind: bytes of the picture shown');
+    if (sha != null) {
+      expect(providers, hasLength(1), reason: '$kind: one picture for a sha256');
+    }
   }
 
   switch (kind) {
