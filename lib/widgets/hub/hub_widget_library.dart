@@ -15,10 +15,10 @@ import 'package:rfw/rfw.dart';
 import 'hub_widgets.dart';
 
 /// Semver version of the hub widget vocabulary. Single source of truth.
-const String hubWidgetSetVersion = '1.0.0';
+const String hubWidgetSetVersion = '1.0.1';
 
 /// Derived numeric version (major*10000 + minor*100 + patch). Must match semver.
-const int hubWidgetSetVersionNum = 10000;
+const int hubWidgetSetVersionNum = 10001;
 
 /// rfw library name for hub widgets.
 const String hubWidgetLibraryName = 'ui.widgets';
@@ -201,6 +201,36 @@ LocalWidgetLibrary createHubWidgetLibrary() {
       return HubList(
         gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
         children: source.childList(['children']),
+      );
+    },
+    'KanbanColumn': (BuildContext context, DataSource source) {
+      final title = source.v<String>(['title']) ?? '';
+      final count = source.v<int>(['count']) ?? 0;
+      final tasks = _stringList(source, ['tasks']);
+      return HubColumn(
+        children: [
+          // Header with title and count
+          HubRowWrap(children: [
+            Text(title),
+            Text('($count)'),
+          ]),
+          // Task items
+          ...tasks.map((taskId) => HubTaskCard(id: taskId, title: '', priority: 'normal', onOpen: () {})),
+        ],
+      );
+    },
+    'GraphView': (BuildContext context, DataSource source) {
+      final nodes = _stringList(source, ['nodes']);
+      final edges = _stringList(source, ['edges']);
+      return HubColumn(
+        children: [
+          // Simple graph rendering - nodes and edges
+          for (final edge in edges)
+            HubRowWrap(children: [
+              Text(edge.split(',').first),
+              Text(edge.split(',').skip(1).take(2).join(', ')),
+            ]),
+        ],
       );
     },
   });

@@ -79,7 +79,7 @@ const Set<String> kKnownWidgetTypes = <String>{
 };
 
 /// Версия набора виджетов у клиента (semver): с ней сверяется указатель.
-const String kClientWidgetSetVersion = '1.0.0';
+const String kClientWidgetSetVersion = '1.0.1';
 
 /// Доставка байтов mxc-вложения: рендерер в сеть не ходит, транспорт
 /// инжектится вызывающим (после ADR шва).

@@ -13,3 +13,5 @@
 `HubRow`
 `HubGrid`
 `HubList`
+`KanbanColumn`
+`GraphView`

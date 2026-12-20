@@ -1,8 +1,8 @@
 # Hub widget contract (0.7 L2 / widget-vocab-09)
 
 - Library: `ui.widgets` (rfw `LocalWidgetLibrary` name)
-- `widget_set_version` (semver, authoritative): `1.0.0`
-- `widget_set_version_num` (derived, = major*10000 + minor*100 + patch): `10000`
+- `widget_set_version` (semver, authoritative): `1.0.1`
+- `widget_set_version_num` (derived, = major*10000 + minor*100 + patch): `10001`
   - single source is the semver field; client compares semver only (ADR §3.1).
 - Source of truth: this file + `lib/widgets/hub/hub_widget_library.dart`.
 - Design tokens: `schema/design_tokens.xml` / `lib/barechat/generated/design_tokens.g.dart` (host theme; never hardcode palette).
@@ -29,6 +29,8 @@
 | `HubRow` | container | `children:List<Widget>`, `gap:num?` | — | row container |
 | `HubGrid` | container | `children:List<Widget>`, `columns:int`, `gap:num?` | — | grid container |
 | `HubList` | container | `children:List<Widget>`, `gap:num?` | — | list container |
+| `KanbanColumn` | container | `title:String`, `count:int`, `tasks:List`, `onOpenTask` `{id}` | `onOpenTask` `{id}` | kanban column; no drag |
+| `GraphView` | wrapper+data | `nodes[] {id,label,state}`, `edges[] {from,to,kind}`, `criticalPath[]`, `trajectory{}`, `onSelectNode`, `onFocusCriticalPath` | `onSelectNode`, `onFocusCriticalPath` | local canvas; drawing on host, no rfw gestures/custom painter |
 
 ## Not in this step (next order)
-KanbanColumn, Thread/AttemptList, GraphView (local canvas), Gates/Market placeholders.
+Thread/AttemptList, Gates/Market placeholders.

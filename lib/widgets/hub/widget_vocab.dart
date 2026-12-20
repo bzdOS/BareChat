@@ -24,5 +24,7 @@ const List<String> kHubWidgetNames = <String>[
   'HubRow',
   'HubGrid',
   'HubList',
+  'KanbanColumn',
+  'GraphView',
 ];
 // END_WIDGET_VOCAB
