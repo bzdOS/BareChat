@@ -675,7 +675,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
     <step id="expect-no-note-yet" action="expect-absent" semantics-id="chat.message-bubble" value="note.mp4" platforms="headless console" />
     <step id="backend-emits-media" action="backend-emit" value="m.video|note.mp4|video/mp4|2072|w=320|h=320|duration=2000|videoNote=1" platforms="headless console" />
-    <step id="expect-video-shown" action="expect-present" semantics-id="chat.video-note-bubble" by="key" platforms="headless console" />
+    <step id="expect-video-shown" action="expect-present" semantics-id="chat.video-note-bubble" by="key" platforms="headless" />
+    <step id="expect-video-note-media" action="expect-media" semantics-id="chat.message-bubble" value="video-note" platforms="console" />
     <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless console" />
   </scenario>
   <scenario id="receive-file-large">

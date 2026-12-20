@@ -3,5 +3,5 @@ step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
 expect-no-note-yet	expect-absent	chat.message-bubble	-	-	-	note.mp4	-	yes
 backend-emits-media	backend-emit	-	-	-	-	m.video|note.mp4|video/mp4|2072|w=320|h=320|duration=2000|videoNote=1	-	yes
-expect-video-shown	expect-present	chat.video-note-bubble	-	-	-	-	key	yes
+expect-video-note-media	expect-media	chat.message-bubble	-	-	-	video-note	-	yes
 expect-one-new-bubble	expect-count	chat.message-bubble	-	-	-	4	-	yes
