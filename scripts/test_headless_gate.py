@@ -71,6 +71,21 @@ def fake_console_build(path, create=True, code=0):
     return log
 
 
+def fake_tests_bin_build(path, create=True, code=0):
+    """Stub the debug `cargo build --bin bc_console` of the core-tests leg: record
+    its call and put a fake console at $CARGO_TARGET_DIR/debug/bc_console."""
+    log = str(path) + ".argv"
+    with open(path, "w") as f:
+        f.write('#!/bin/sh\necho "$@" >> "%s"\n' % log)
+        if create:
+            f.write('mkdir -p "$CARGO_TARGET_DIR/debug" && '
+                    'printf \'#!/bin/sh\\n\' > "$CARGO_TARGET_DIR/debug/bc_console" && '
+                    'chmod +x "$CARGO_TARGET_DIR/debug/bc_console"\n')
+        f.write("exit %d\n" % code)
+    os.chmod(path, 0o755)
+    return log
+
+
 GREEN_TESTS = (
     "running 3 tests\n"
     "test alpha ... ok\n"
@@ -99,18 +114,36 @@ def fake_tests(path, code=0, out=GREEN_TESTS):
     return log
 
 
+def fake_tests(path, code=0, out=GREEN_TESTS, need_bin=False):
+    """Stub the core unit-test command: record its argv and print a libtest summary.
+    With need_bin it fails like the tests that spawn bc_console when the bin is absent."""
+    log = str(path) + ".argv"
+    with open(path, "w") as f:
+        f.write('#!/bin/sh\necho "$@" >> "%s"\n' % log)
+        if need_bin:
+            f.write('[ -x "$CARGO_TARGET_DIR/debug/bc_console" ] || '
+                    '{ echo "bc_console is missing"; exit 1; }\n')
+        for line in out.splitlines():
+            f.write("echo '%s'\n" % line)
+        f.write("exit %d\n" % code)
+    os.chmod(path, 0o755)
+    return log
+
+
 def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, console_build=None,
         core_tests=(0, GREEN_TESTS)):
     fl, py, bd, cb, ct = (tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild",
                          tmp_path / "fconbuild", tmp_path / "ftests")
+    tb = tmp_path / "ftestsbin"
     logs = {"flutter": fake(fl, *flutter), "python": fake(py, *python),
             "build": fake_build(bd, **(build or {})),
             "console_build": fake_console_build(cb, **(console_build or {})),
             "tests": fake_tests(ct, *core_tests),
+            "tests_bin_build": fake_tests_bin_build(tb),
             "target": str(tmp_path / "target")}
     e = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
          "HG_CORE_BUILD_CMD": str(bd), "HG_CONSOLE_BUILD_CMD": str(cb),
-         "HG_CORE_TESTS_CMD": str(ct),
+         "HG_CORE_TESTS_CMD": str(ct), "HG_CORE_TESTS_BIN_CMD": str(tb),
          "HG_CORE_TARGET_DIR": logs["target"],
          "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
     e.update(env or {})
@@ -252,6 +285,17 @@ def test_core_tests_green_counted_in_line(tmp_path):
     assert p.returncode == 0, p.stdout + p.stderr
     assert "core_tests=3" in last(p)
     assert "--test-threads=1" in argv(logs["tests"])
+
+
+def test_core_tests_provide_console_bin(tmp_path):
+    # `cargo test --lib` builds no bin and sets no CARGO_BIN_EXE_bc_console: the
+    # core-tests leg must build bc_console itself (debug, beside the test binary)
+    # even when --core console does not run at all.
+    p, logs = run(tmp_path, ["--app", "skip", "--core", "skip"], core_tests=(0, GREEN_TESTS, True))
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "core_tests=3" in last(p)
+    assert argv(logs["tests_bin_build"]) is not None
+    assert os.path.exists(logs["target"] + "/debug/bc_console")
 
 
 def test_core_tests_red_paints_line_with_first_failed(tmp_path):

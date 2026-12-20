@@ -11,6 +11,9 @@
 #      default run), HG_CORE_TESTS_CMD (core unit-test command, default "cargo test --offline
 #      -p barechat_core --lib", run in native/barechat_core with the same target dir; the script
 #      appends "-- --test-threads=1" and the named skips of CORE_TEST_SKIP),
+#      HG_CORE_TESTS_BIN_CMD (bc_console build for the core tests that spawn it, default
+#      "cargo build --offline --bin bc_console", run in native/barechat_core with the same
+#      target dir and profile as the tests: `cargo test --lib` builds no bin),
 #      HG_CORE_TESTS_TIMEOUT (seconds the core unit tests may run, default 3300; the lib suite
 #      extrapolated to about 2500 s for 807 tests on 19.12, so a hung test is named instead of
 #      eating the whole gate's budget),
@@ -37,6 +40,7 @@ HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-$ROOT/native/barechat_core/target}"
 HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matrix-hs}}"
 HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console}"
 HG_CORE_TESTS_CMD="${HG_CORE_TESTS_CMD:-cargo test --offline -p barechat_core --lib}"
+HG_CORE_TESTS_BIN_CMD="${HG_CORE_TESTS_BIN_CMD:-cargo build --offline --bin bc_console}"
 HG_CORE_TESTS_TIMEOUT="${HG_CORE_TESTS_TIMEOUT:-3300}"
 HG_CORE_TESTS="${HG_CORE_TESTS:-run}"
 # Remember whether the caller supplied a console binary. The fallback path below is only
@@ -123,9 +127,11 @@ CORE_TEST_SKIP=()
 # purpose: run the core library unit tests (cargo test --lib, one thread) and count them.
 # intent: red core tests must paint the autobuild line instead of living unnoticed for
 #   days; known-red tests are skipped by name with a reason, never by a mask.
-# input: CORE_TESTS (run|skip), HG_CORE_TESTS_CMD, HG_CORE_TESTS_TIMEOUT, HG_CORE_TARGET_DIR, CORE_TEST_SKIP.
+# input: CORE_TESTS (run|skip), HG_CORE_TESTS_CMD, HG_CORE_TESTS_BIN_CMD, HG_CORE_TESTS_TIMEOUT,
+#        HG_CORE_TARGET_DIR, CORE_TEST_SKIP.
 # output: sets CORE_TESTS_STATUS (ok|fail|skip), CORE_TESTS_COUNT, CORE_TESTS_REASON.
-# sideEffects: compiles the test binary in HG_CORE_TARGET_DIR, writes $OUT/core-tests.log.
+# sideEffects: compiles the test binary and its bc_console companion in HG_CORE_TARGET_DIR,
+#   writes $OUT/core-tests.log and $OUT/core-tests-bin-build.log.
 run_core_tests() {
   CORE_TESTS_STATUS=skip
   CORE_TESTS_COUNT=0
@@ -133,6 +139,21 @@ run_core_tests() {
   [ "$CORE_TESTS" = run ] || return 0
   local log="$OUT/core-tests.log" rc first t skip=()
   for t in "${CORE_TEST_SKIP[@]}"; do skip+=(--skip "$t"); done
+  # `cargo test --lib` builds no bin and sets no CARGO_BIN_EXE_bc_console, and the
+  # gate's parts run in no fixed order (--core console may come after this one):
+  # build bc_console here, same target dir and profile as the tests, so the tests
+  # that spawn it (console_repro.rs) find it beside the test binary.
+  # shellcheck disable=SC2086
+  (cd "$ROOT/native/barechat_core" && . "$ROOT/scripts/core_remap_flags.sh" && core_remap_apply "$ROOT" \
+    && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
+    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" $HG_CORE_TESTS_BIN_CMD) \
+    >"$OUT/core-tests-bin-build.log" 2>&1
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    CORE_TESTS_STATUS=fail
+    CORE_TESTS_REASON="core tests companion bin build failed: $(tail -n 1 "$OUT/core-tests-bin-build.log" | cut -c1-160)"
+    return 0
+  fi
   # shellcheck disable=SC2086
   (cd "$ROOT/native/barechat_core" && . "$ROOT/scripts/core_remap_flags.sh" && core_remap_apply "$ROOT" \
     && CARGO_TARGET_DIR="$HG_CORE_TARGET_DIR" \
