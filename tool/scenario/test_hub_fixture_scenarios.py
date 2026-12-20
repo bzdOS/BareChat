@@ -173,3 +173,54 @@ def test_hub_scenarios_stay_on_the_hub_screen():
     # screen's semantics would be a second view of the hub outside the schema.
     stray = hub_scenario_semantics() - hub_screen_semantics()
     assert not stray, "hub scenarios name semantics outside the hub screen: %s" % sorted(stray)
+
+
+# --- the scenario x K grid: generated from the set and the verdict's N/A lines ---
+
+import hub_matrix as HM  # noqa: E402
+
+
+def test_the_grid_has_a_cell_for_every_generated_scenario_and_config():
+    g = HM.grid()
+    assert set(g) == {os.path.basename(p)[: -len(".hub.g.tsv")] for p in hub_tables(GENERATED)}
+    for name, cells in g.items():
+        assert set(cells) == set(V.CONFIGS), name
+        for k, value in cells.items():
+            assert value == "run" or value.startswith("N/A: "), (name, k, value)
+            if value.startswith("N/A: "):
+                assert value[len("N/A: "):].strip(), (name, k)
+
+
+def test_the_grid_na_cells_are_exactly_the_verdict_na_lines():
+    got = {(name, k) for name, cells in HM.grid().items()
+           for k, value in cells.items() if value.startswith("N/A: ")}
+    want = {(name, k) for k in V.CONFIGS for name, _ in V.N_A_BY_CONFIG.get(k, [])}
+    assert got == want
+    assert HM.missing() == [] and HM.unrun() == []
+
+
+def test_the_coverage_doc_matrix_is_the_generated_one():
+    path = os.path.join(ROOT, "tool", "scenario", "hub-coverage.md")
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    m = re.search(r"<!-- hub-matrix:start -->\n(.*?)<!-- hub-matrix:end -->", text, re.S)
+    assert m, "the coverage doc has no hub-matrix block"
+    assert m.group(1).strip("\n") == HM.render_markdown().strip("\n")
+
+
+def test_a_new_table_enters_the_grid(tmp_path):
+    steps = tmp_path / "generated"
+    steps.mkdir()
+    (steps / "zz_slice_probe.hub.g.tsv").write_text("step\taction\n", encoding="utf-8")
+    g = HM.grid(str(steps))
+    assert list(g) == ["zz_slice_probe"]
+    assert g["zz_slice_probe"]["k2"] == "run"
+
+
+def test_a_na_line_without_a_table_is_missing(tmp_path, monkeypatch):
+    steps = tmp_path / "generated"
+    steps.mkdir()
+    (steps / "real.hub.g.tsv").write_text("step\taction\n", encoding="utf-8")
+    monkeypatch.setitem(V.N_A_BY_CONFIG, "k2", [("ghost", "write scenario is N/A on K2")])
+    assert HM.missing(str(steps)) == [("k2", "ghost")]
+    assert HM.render_markdown(str(steps)).count("ghost") == 0

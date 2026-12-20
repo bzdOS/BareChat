@@ -31,6 +31,37 @@ catalog a client write would go to whatever hub the CLI falls back to. The
 runner prints one N/A line with the reason instead of running them, so an
 inapplicable scenario is never counted as green.
 
+### The scenario x K grid
+
+Every generated hub scenario against every configuration, one cell each: `run`
+or the documented `N/A` with its reason, never silence. It is generated from
+the set and `verify_kconfig.N_A_BY_CONFIG` by `python3 tool/scenario/hub_matrix.py`,
+and the block below is checked against that output, so the table cannot drift
+from the code it describes:
+
+<!-- hub-matrix:start -->
+| scenario | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| `agent_task_visible` | run | run | run | run |
+| `connect_midrun` | run | run | run | run |
+| `hub_catalog_view` | run | run | run | run |
+| `hub_silent_setup` | run | run | run | run |
+| `reaction_decision` | run | N/A: write scenario is N/A on K2 | run | run |
+| `reaction_decision_read` | run | run | run | run |
+| `role_reply` | run | N/A: write scenario is N/A on K2 | run | run |
+| `role_reply_read` | run | run | run | run |
+| `sync_status` | run | run | run | run |
+| `task_card_read` | run | run | run | run |
+| `task_card_status` | run | N/A: write scenario is N/A on K2 | run | run |
+| `thread_details` | run | run | run | run |
+<!-- hub-matrix:end -->
+
+12 scenarios x 4 configurations = 48 cells: 45 run, 3 N/A on K2 (the three
+client-write scenarios). Every use case that has a hub view is run on every
+configuration; the only cells a configuration does not run are the ones whose
+write goes through a local hub it does not have, and each of those has its read
+twin running on all four.
+
 ## Scenarios against the use cases
 
 | scenario | use case | what it checks |
