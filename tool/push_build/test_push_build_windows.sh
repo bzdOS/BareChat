@@ -48,16 +48,17 @@ printf 'echo build >> "%s/winlog"\nif [ -f "%s/build_fail" ]; then echo "FAIL gu
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in; content is never read by the stubs
 export STAND_ACCOUNTS_FILE="$T/stand.acc"
 printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn_hs"\nprintf "%%s" "$STAND_ACCOUNTS_FILE" > "%s/scn_acc"\nprintf "%%s" "$STAND_WIN_EXE_DIR" > "%s/scn_exe"\nprintf "%%s" "$STAND_LINUX_BUNDLE" > "%s/scn_bundle"\nm="$(cat "%s/scn_mode" 2>/dev/null || echo ok)"\ncase "$m" in ok) echo "OK sign-in"; echo "SCENARIO: OK steps=7/7"; exit 0;; fail) echo "SCENARIO: FAIL step=restart app did not return"; exit 1;; rcfail) echo "SCENARIO: OK steps=7/7"; exit 3;; none) echo "crashed"; exit 1;; esac\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" > "$T/winscn.sh"
+printf 'echo guard >> "%s/winlog"\nprintf "%%s\\n" "$@" > "%s/guard_args"\nif [ -f "%s/guard_fail" ]; then echo "EXIT-GUARD FAIL round=1: barechat still running after 30s"; exit 1; fi\necho "EXIT-GUARD round=1 exit_s=1.0"\necho "EXIT-GUARD OK relaunch_rounds=2 max_exit_s=1.0"\n' "$T" "$T" "$T" > "$T/winguard.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_REQUIRED_PLATFORMS=android   # these checks look at the Windows step alone; the run status is in test_push_build_gate3.sh
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
-export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD="bash $T/agent.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD="bash $T/wipe.sh" PB_WIN_BUNDLE_CHECK_CMD="bash $T/bundle.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
+export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD="bash $T/agent.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD="bash $T/wipe.sh" PB_WIN_BUNDLE_CHECK_CMD="bash $T/bundle.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh" PB_WIN_EXIT_GUARD_CMD="bash $T/winguard.sh"
 J="$S/journal.tsv"
 # the Android row of the run's verdict3 (the journal status now covers all platforms)
 verdict() { sed -n 1p "$S/master/verdict3" | cut -d' ' -f2; }
 winlog() { tr '\n' ' ' < "$T/winlog" 2>/dev/null; }
 wline() { cut -d' ' -f1,2,3,4 "$S/master/windows.line"; }
-reset() { rm -f "$T/winlog" "$T/hub" "$T/ping_fail" "$T/agent_fail" "$T/prune_fail" "$T/build_fail" "$T/android_rc" "$T/scn_mode" "$T/scn_bundle"; }
+reset() { rm -f "$T/winlog" "$T/hub" "$T/ping_fail" "$T/agent_fail" "$T/prune_fail" "$T/build_fail" "$T/android_rc" "$T/scn_mode" "$T/scn_bundle" "$T/guard_fail" "$T/guard_args"; }
 
 newm >/dev/null; bash "$SCRIPT"   # baseline
 
@@ -71,7 +72,7 @@ export PB_WINDOWS=1
 reset; M2="$(newm)"
 bash "$SCRIPT"
 chk "on: Android verdict" "$(verdict "$M2")" OK
-chk "on: ping, agent restart, prune, wipe, build, then scenario" "$(winlog)" "ping agent retention wipe build scenario "
+chk "on: ping, agent restart, prune, wipe, build, then scenario" "$(winlog)" "ping agent retention wipe build scenario guard "
 chk "on: windows line" "$(wline)" "WINDOWS OK step=- prune=ok"
 chk "on: line carries the scenario result" "$(grep -c 'scenario=OK steps=7/7' "$S/master/windows.line")" 1
 chk "on: scenario log carries the step budget" "$(grep -cE '^scenario [0-9]+s of 3600s budget$' "$S/master/windows/scenario.log")" 1
@@ -82,6 +83,7 @@ chk "on: hub note" "$(grep -c 'push_build windows .*: OK' "$T/hub")" 1
 chk "on: scenario got the configured stand accounts file, not a per-build one" "$(cat "$T/scn_acc")" "$T/stand.acc"
 chk "on: scenario runs the app from the E: build dir by default" "$(cat "$T/scn_exe")" 'E:\bc-gb\build\windows\x64\runner\Release'
 chk "on: linux off: scenario reads the slot-tree bundle path" "$(cat "$T/scn_bundle")" "$T/wt/build/linux/x64/release/bundle"
+chk "on: exit guard got the E: exe, the timeout and the rounds" "$(tr '\n' ' ' < "$T/guard_args")" '--exe E:\bc-gb\build\windows\x64\runner\Release\barechat.exe --exit-timeout 30 --rounds 2 '
 
 # no stand accounts file: early red line with the reason, the scenario is never run
 reset; rm -f "$T/scn_acc"; newm >/dev/null; STAND_ACCOUNTS_FILE= bash "$SCRIPT"
@@ -114,7 +116,7 @@ PB_HOMESERVER=http://hs.example:8449 PB_WIN_HOMESERVER=http://localhost:1 bash "
 chk "loopback PB_WIN_HOMESERVER refused even with good PB_HOMESERVER" "$(cut -d' ' -f2,3 "$S/master/windows.line")" "FAIL step=homeserver"
 reset; newm >/dev/null
 PB_HOMESERVER=http://127.0.0.1:18449 PB_WIN_HOMESERVER=http://hs.example:8008 bash "$SCRIPT"
-chk "loopback PB_HOMESERVER ok when PB_WIN_HOMESERVER is set" "$(winlog)" "ping agent retention wipe build scenario "
+chk "loopback PB_HOMESERVER ok when PB_WIN_HOMESERVER is set" "$(winlog)" "ping agent retention wipe build scenario guard "
 
 # a silent guest: red line with the reason, nothing else touched
 reset; : > "$T/ping_fail"; M3="$(newm)"
@@ -154,17 +156,25 @@ chk "OK line but nonzero rc: FAIL" "$(wline)" "WINDOWS FAIL step=scenario-rc pru
 reset; : > "$T/build_fail"; newm >/dev/null; bash "$SCRIPT"
 chk "build fail: scenario not run" "$(winlog)" "ping agent retention wipe build "
 
+# the desktop exit guard: a red guard is a named step with its own verdict line
+reset; : > "$T/guard_fail"; MEG="$(newm)"
+bash "$SCRIPT"
+chk "exit guard fail: Android verdict intact" "$(verdict "$MEG")" OK
+chk "exit guard fail: FAIL step=exit-guard" "$(wline)" "WINDOWS FAIL step=exit-guard prune=ok"
+chk "exit guard fail: reason from the guard line" "$(grep -c 'EXIT-GUARD FAIL round=1' "$S/master/windows.line")" 1
+chk "exit guard fail: log kept" "$(grep -c 'EXIT-GUARD FAIL' "$S/master/windows/exit-guard.log")" 1
+
 # a failed prune does not stop the build and is named
 reset; : > "$T/prune_fail"; M5="$(newm)"
 bash "$SCRIPT"
-chk "prune fail: build still ran" "$(winlog)" "ping agent retention wipe build scenario "
+chk "prune fail: build still ran" "$(winlog)" "ping agent retention wipe build scenario guard "
 chk "prune fail: the line is FAIL step=prune" "$(wline)" "WINDOWS FAIL step=prune prune=FAIL"
 
 # Android red does not stop Windows
 reset; echo 1 > "$T/android_rc"; M6="$(newm)"
 bash "$SCRIPT"
 chk "android red: verdict FAIL" "$(verdict "$M6")" FAIL
-chk "android red: Windows ran" "$(winlog)" "ping agent retention wipe build scenario "
+chk "android red: Windows ran" "$(winlog)" "ping agent retention wipe build scenario guard "
 
 # ---- build reuse (tool/ only) and Linux + Windows side by side --------------------------------
 # a commit that adds one file at the given path on top of master's tree
@@ -201,7 +211,7 @@ v3() { cat "$S/master/verdict3"; }
 printf 'echo pubseed >> "%s/winlog"\necho "OK guest_pub_seed: seeded 1: rfw-2.0.0"\n' "$T" > "$T/pubseed.sh"
 reset; MPS="$(newm)"
 PB_WIN_PUBSEED_CMD="bash $T/pubseed.sh" bash "$SCRIPT"
-chk "pubseed seam: after the wipe, before the build" "$(winlog)" "ping agent retention wipe pubseed build scenario "
+chk "pubseed seam: after the wipe, before the build" "$(winlog)" "ping agent retention wipe pubseed build scenario guard "
 chk "pubseed seam: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
 chk "pubseed: helper path resolved in the dispatcher before the state-dir copy" "$(grep -v '^ *#' "$SCRIPT" | grep -cF 'export PB_PUBSEED_HELPER="${PB_PUBSEED_HELPER:-${SELF%/*}/guest_pub_seed.py}"')" 1
 
@@ -342,7 +352,7 @@ print("OK guest_agent_restart: pid 1 -> 2 in 9s")
 chmod 644 "$T/harness/tool/push_build/guest_agent_restart.py"
 MD="$(newm)"
 env -u PB_WIN_AGENT_RESTART_CMD PB_WIN_WIPE_CMD="true" bash "$T/harness/tool/push_build/push_build.sh"
-chk "copy without a helper next to it still restarts the agent from the checkout" "$(winlog)" "ping agent-default retention build scenario "
+chk "copy without a helper next to it still restarts the agent from the checkout" "$(winlog)" "ping agent-default retention build scenario guard "
 chk "copy without a helper next to it: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
 chk "copy without a helper next to it: verdict intact" "$(verdict "$MD")" OK
 rm -rf "$T/harness"

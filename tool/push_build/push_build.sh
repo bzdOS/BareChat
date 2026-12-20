@@ -1943,11 +1943,15 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   pubseed.log, non-fatal; only on a real guest build or with PB_WIN_PUBSEED_CMD), then
 #   tool/windows/guest_release.py builds, packages and verifies the zip. After an OK build the guest
 #   scenario (tool/windows/stand_scenario.py, seam PB_WIN_SCENARIO_CMD) runs; its SCENARIO line goes into
-#   the line (scenario=OK steps=N/M; FAIL names its step; no SCENARIO line = step=scenario-noline). A failure never changes the Android
+#   the line (scenario=OK steps=N/M; FAIL names its step; no SCENARIO line = step=scenario-noline). After
+#   a green scenario the desktop exit guard (tool/scenario/desktop_exit_guard.py, seam
+#   PB_WIN_EXIT_GUARD_CMD replaces the program; the step appends --exe/--exit-timeout/--rounds)
+#   relaunches the app twice and requires each close to end the process within --exit-timeout;
+#   a non-zero guard is step=exit-guard with its verdict line as the reason. A failure never changes the Android
 #   verdict, the journal or the Linux line; the function always returns 0.
 # context: BC_GUEST_DOMAIN must be in the environment (see guest_agent.py), else step=guest.
 #   PB_WIN_HOMESERVER: homeserver URL as the guest reaches it (STAND_HOMESERVER of the Windows scenario).
-#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_PUBSEED_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD (each runs in the build tree),
+#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_PUBSEED_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD, PB_WIN_EXIT_GUARD_CMD (each runs in the build tree),
 #   PB_WIN_TIMEOUT (build seconds, default 6000). Logs in <branch dir>/windows/, line in windows.line.
 #   STAND-SLOW: on a failed sign-in (step=login/login_a) PB_WIN_HOMESERVER is probed from this
 #   host (/_matrix/client/versions x3, no proxy); the measurement rides in the line and any slow
@@ -2061,6 +2065,19 @@ windows_step() { # sha branch dir task
       "SCENARIO: FAIL"*) step="$(printf '%s' "$sline" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; step="$(clean_step "$step")"; step="${step:-scenario}"; scn=FAIL; reason="$(printf '%s' "$sline" | tr -d '\t' | cutc 160)" ;;
       *) step=scenario-noline; scn=FAIL; reason="no SCENARIO line (rc=$rc)" ;;
     esac
+  fi
+  # The desktop exit guard on the release the scenario just drove: after a relaunch that
+  # restores the session, closing the window must end the process within --exit-timeout.
+  # A non-zero guard is a red step; its verdict line is the reason, never silenced.
+  if [ -z "$step" ]; then
+    local win_exe="${PB_WIN_EXE_DIR:-E:\bc-gb\build\windows\x64\runner\Release}\\barechat.exe"
+    ( cd "$WT" && timeout "${PB_WIN_EXIT_GUARD_TIMEOUT:-600}" \
+        ${PB_WIN_EXIT_GUARD_CMD:-python3 tool/scenario/desktop_exit_guard.py} \
+        --exe "$win_exe" --exit-timeout 30 --rounds 2 ) > "$wd/exit-guard.log" 2>&1; rc=$?
+    if [ "$rc" -ne 0 ]; then
+      step=exit-guard; reason="$(grep -E '^EXIT-GUARD' "$wd/exit-guard.log" | tail -1 | tr -d '\n\t' | cutc 160)"
+      reason="${reason:-exit guard failed rc=$rc, see exit-guard.log}"
+    fi
   fi
   if [ -z "$step" ] && [ "$prune" = FAIL ]; then
     step=prune; reason="$(grep -E '^FAIL' "$wd/retention.log" | tail -1 | tr -d '\n\t' | cutc 160)"; reason="${reason:-prune failed, see retention.log}"
