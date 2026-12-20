@@ -365,8 +365,6 @@ class ConsoleDriver(Driver):
                                     server's joined members must then agree (invite_join_core)
       tap chatlist.room-row         `rooms`, then `open-room` on the seeded room
       send-as-b <text>              `send` into the common room as B (a real peer message)
-            shutil.rmtree(self._tmpdir, ignore_errors=True)
-        self._tmpdir = None
       tap member-list.ignore-user   `ignore` B's full matrix id on the account
       tap member-list.unignore-user `unignore` B's full matrix id on the account
       enter-text chat composer      remembered; tap chat send button -> `send`
