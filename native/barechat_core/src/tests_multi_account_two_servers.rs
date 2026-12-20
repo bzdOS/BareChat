@@ -199,12 +199,18 @@ mod multi_account_two_servers_tests {
         tokio::task::spawn_blocking(move || {
             let (r, o) = (CString::new(room).unwrap(), CString::new(op.as_str()).unwrap());
             assert_eq!(barechat_get_cached_messages(addr as *mut BareChatClient, r.as_ptr(), 50, o.as_ptr()), 0);
-            for _ in 0..200 {
+            // Poll until the job completes (result != "{}"). Budget: 60s (240*250ms),
+            // >=4x the old 5s budget that flaked under full-suite contention (~189s run).
+            let mut last = String::from("{}");
+            for _ in 0..240 {
                 let v = take(barechat_job_poll(addr as *mut BareChatClient, o.as_ptr()));
                 if v != "{}" { return v; }
-                std::thread::sleep(Duration::from_millis(25));
+                last = v;
+                std::thread::sleep(Duration::from_millis(250));
             }
-            panic!("cached messages job never finished");
+            panic!(
+                "cached messages job never finished; op={op} room={room} polls=240 budget_ms=60000 last_state={last}"
+            );
         }).await.unwrap()
     }
 
