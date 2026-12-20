@@ -82,6 +82,9 @@ hub_fixture_setup() {
   export HUBD_TEAM_DIR="$HUB_FIXTURE_DIR"   # queue root follows it (HUBD_QUEUE_DIR is the legacy name)
   export HUBD_QUEUE_DIR="$HUB_FIXTURE_DIR/queues"
   export BC_HUB_CONFIG="$HUB_FIXTURE_CONFIG"
+  # The tree artefact's folder is its own: a fixture whose catalog lives on a
+  # server has no local hub folder to write the tree into.
+  export BC_TREE_OUT_DIR="${BC_TREE_OUT_DIR:-$HUB_FIXTURE_DIR}"
   unset BARECHAT_HS
   if [ "${HUB_FIXTURE_SYNC:-}" = "synced" ]; then
     # The topology has a bridge/server: the sync face of the hub is "synced" (the
@@ -121,7 +124,7 @@ hub_fixture_teardown() {
     cd "${TMPDIR:-/tmp}" 2>/dev/null || cd /tmp
     rm -rf -- "$HUB_FIXTURE_DIR"
   fi
-  unset BC_HUB_DIR HUBD_DIR PROJECT_HUB_DIR HUBD_TEAM_DIR HUBD_QUEUE_DIR \
+  unset BC_HUB_DIR BC_TREE_OUT_DIR HUBD_DIR PROJECT_HUB_DIR HUBD_TEAM_DIR HUBD_QUEUE_DIR \
         BC_HUB_CONFIG HUB_STATE_CMD BARECHAT_HS BC_CONSOLE_BIN 2>/dev/null || true
   exit "$rc"
 }

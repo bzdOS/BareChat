@@ -154,6 +154,36 @@ pub(crate) async fn console_fetch_raw(room: &Room, limit: u64) -> Result<Vec<ser
     Ok(v)
 }
 
+// START_CONSOLE_FETCH_ALL
+// contract:
+//   input: room - one joined room; cap - the most events to read.
+//   output: the room's visible timeline events, oldest first, read backwards page by
+//     page until the room's start or the cap. Together with console_view_json this is
+//     how a caller sees the whole history of a hub room, not only the last sync.
+// sideEffects: GET /messages only (read-only).
+pub async fn console_fetch_all_raw(room: &Room, cap: usize) -> Result<Vec<serde_json::Value>, String> {
+    let mut all: Vec<serde_json::Value> = Vec::new();
+    let mut from: Option<String> = None;
+    while all.len() < cap {
+        let mut options = matrix_sdk::room::MessagesOptions::backward();
+        options.limit = ruma::UInt::new(200).unwrap_or(ruma::UInt::MAX);
+        options.from = from.clone();
+        let resp = room.messages(options).await.map_err(|e| e.to_string())?;
+        if resp.chunk.is_empty() {
+            break;
+        }
+        all.extend(resp.chunk.iter().map(raw_event_value));
+        match resp.end {
+            Some(end) => from = Some(end),
+            None => break,
+        }
+    }
+    all.truncate(cap);
+    all.reverse();
+    Ok(all)
+}
+// END_CONSOLE_FETCH_ALL
+
 pub(crate) async fn console_member_names(room: &Room, events: &[serde_json::Value]) -> std::collections::HashMap<String, String> {
     let mut names = std::collections::HashMap::new();
     for e in events {

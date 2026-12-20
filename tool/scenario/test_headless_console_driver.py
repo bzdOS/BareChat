@@ -545,10 +545,15 @@ def test_main_writes_tree_from_the_rows_the_client_read(tmp_path, monkeypatch):
     env = hub_env(tmp_path, rows)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
+    out_dir = tmp_path / "artefacts"
+    out_dir.mkdir()
+    monkeypatch.setenv("BC_TREE_OUT_DIR", str(out_dir))
     tsv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated",
                        "hub_catalog_view.hub.g.tsv")
     assert hr.main(["--driver", "console", "--config", "k3", tsv]) == 0
-    tree = (tmp_path / "hub" / "tree-k3.txt").read_text()
+    tree = (out_dir / "tree-k3.txt").read_text()
+    # BC_HUB_DIR is not the artefacts folder: nothing is written into the catalog.
+    assert not (tmp_path / "hub" / "tree-k3.txt").exists()
     assert tree == ("fleet-hub.agent-contact|dev\n"
                     "fleet-hub.project-room|alpha\n"
                     "fleet-hub.space|Флот\n")

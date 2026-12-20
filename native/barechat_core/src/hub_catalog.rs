@@ -85,22 +85,75 @@ impl HubCatalog {
     }
 }
 
+// START_HUB_CATALOG_SOURCE
+// contract:
+//   input: rel - a path relative to the catalog root ("", "projects", "journal.a.jsonl").
+//   output: list - the file names directly inside that folder; read - one file's text.
+//     A missing folder or file is empty, never an error (the catalog's own rule).
+// sideEffects: none; DirSource reads the folder, MapSource a map already in memory.
+pub trait CatalogSource {
+    fn list(&self, rel: &str) -> Vec<String>;
+    fn read(&self, rel: &str) -> Option<String>;
+}
+
+/// The catalog on disk: the offline hub directory (BC_HUB_DIR).
+pub struct DirSource<'a>(pub &'a Path);
+
+impl CatalogSource for DirSource<'_> {
+    fn list(&self, rel: &str) -> Vec<String> {
+        let dir = if rel.is_empty() { self.0.to_path_buf() } else { self.0.join(rel) };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return Vec::new();
+        };
+        let mut names: Vec<String> = entries
+            .flatten()
+            .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn read(&self, rel: &str) -> Option<String> {
+        std::fs::read_to_string(self.0.join(rel)).ok()
+    }
+}
+
+/// The catalog as files in memory: the hub files a server replicated into rooms.
+pub struct MapSource<'a>(pub &'a std::collections::BTreeMap<String, String>);
+
+impl CatalogSource for MapSource<'_> {
+    fn list(&self, rel: &str) -> Vec<String> {
+        let prefix = if rel.is_empty() { String::new() } else { format!("{}/", rel.trim_end_matches('/')) };
+        let mut names: Vec<String> = self
+            .0
+            .keys()
+            .filter_map(|key| key.strip_prefix(&prefix))
+            .filter(|rest| !rest.is_empty() && !rest.contains('/'))
+            .map(str::to_string)
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    fn read(&self, rel: &str) -> Option<String> {
+        self.0.get(rel).cloned()
+    }
+}
+// END_HUB_CATALOG_SOURCE
+
 // START_HUB_CATALOG_REGISTRY
 // contract:
-//   input: dir - one registry folder; key_of - how a file name becomes a registry key (None skips it).
-//   output: the sorted, de-duplicated keys of the regular files directly inside dir; a missing
+//   input: src - the catalog source; rel - one registry folder; key_of - how a file name
+//     becomes a registry key (None skips it).
+//   output: the sorted, de-duplicated keys of the files directly inside rel; a missing
 //     folder is an empty registry (the hub has none of that kind yet), never an error.
-// sideEffects: reads the directory only.
-fn registry_keys(dir: &Path, key_of: impl Fn(&str) -> Option<String>) -> Vec<String> {
+// sideEffects: reads the source only.
+fn registry_keys(src: &dyn CatalogSource, rel: &str, key_of: impl Fn(&str) -> Option<String>) -> Vec<String> {
     let mut keys = BTreeSet::new();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    for entry in entries.flatten() {
-        if !entry.file_type().map(|t| t.is_file()).unwrap_or(false) {
-            continue;
-        }
-        if let Some(key) = key_of(&entry.file_name().to_string_lossy()) {
+    for name in src.list(rel) {
+        if let Some(key) = key_of(&name) {
             keys.insert(key);
         }
     }
@@ -116,62 +169,78 @@ fn registry_keys(dir: &Path, key_of: impl Fn(&str) -> Option<String>) -> Vec<Str
 //     (queues/*.queue.md) and the sync field (.sync-status). Every part is independent
 //     and a missing or unreadable file is an empty part, not an error.
 // sideEffects: reads those files only.
-fn json_lines(path: &Path) -> Vec<serde_json::Value> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
+fn json_lines(text: String) -> Vec<serde_json::Value> {
     text.lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
         .collect()
 }
 
-fn journal_files(dir: &Path) -> Vec<std::path::PathBuf> {
-    let mut files: Vec<_> = std::fs::read_dir(dir)
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
-                .map(|e| e.file_name().to_string_lossy().to_string())
-                .filter(|name| {
-                    name.starts_with("journal") && name.ends_with(".jsonl") && name != "journal.life.jsonl"
-                })
-                .map(|name| dir.join(name))
-                .collect()
-        })
-        .unwrap_or_default();
+fn journal_files(src: &dyn CatalogSource) -> Vec<String> {
+    let mut files: Vec<String> = src
+        .list("")
+        .into_iter()
+        .filter(|name| name.starts_with("journal") && name.ends_with(".jsonl") && name != "journal.life.jsonl")
+        .collect();
     files.sort();
     files
 }
 
-fn stored_tasks(dir: &Path) -> Vec<TaskRow> {
-    let value = std::fs::read_to_string(dir.join("tasks.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .unwrap_or(serde_json::Value::Null);
-    let mut tasks = Vec::new();
-    {
-        let list = value.get("tasks").and_then(|t| t.as_array()).cloned().unwrap_or_default();
-        for t in list {
-            let id = t.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            if id.is_empty() {
-                continue;
-            }
-            tasks.push(TaskRow {
-                id,
-                text: t.get("text").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                importance: t.get("importance").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            });
-        }
+/// One task as tasks.json or a task event stores it.
+fn task_row(t: &serde_json::Value) -> Option<TaskRow> {
+    let id = t.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if id.is_empty() {
+        return None;
     }
-    tasks.sort();
-    tasks.dedup();
-    tasks
+    Some(TaskRow {
+        id,
+        text: t.get("text").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        importance: t.get("importance").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+    })
 }
 
-fn stored_journal(dir: &Path) -> Vec<JournalRow> {
+// START_HUB_CATALOG_TASKS
+// contract:
+//   input: src - the catalog source.
+//   output: the task cards and statuses, one row per task id: tasks.json first,
+//     then the task event mirrors (tasks.<node>.events.jsonl, each event's `t` is
+//     the task at that moment) for ids tasks.json does not hold. A server
+//     replicates the event mirror, a local hub also has tasks.json; both give the
+//     same rows.
+// sideEffects: reads the source only.
+fn stored_tasks(src: &dyn CatalogSource) -> Vec<TaskRow> {
+    let mut from_store = BTreeSet::new();
+    let mut by_id = std::collections::BTreeMap::new();
+    let value = src
+        .read("tasks.json")
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .unwrap_or(serde_json::Value::Null);
+    for t in value.get("tasks").and_then(|t| t.as_array()).cloned().unwrap_or_default() {
+        if let Some(row) = task_row(&t) {
+            from_store.insert(row.id.clone());
+            by_id.insert(row.id.clone(), row);
+        }
+    }
+    for name in src.list("") {
+        let Some(rest) = name.strip_prefix("tasks.") else { continue };
+        if !rest.ends_with(".events.jsonl") {
+            continue;
+        }
+        for line in src.read(&name).unwrap_or_default().lines() {
+            let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+            let Some(row) = event.get("t").and_then(task_row) else { continue };
+            if !from_store.contains(&row.id) {
+                by_id.insert(row.id.clone(), row);
+            }
+        }
+    }
+    by_id.into_values().collect()
+}
+// END_HUB_CATALOG_TASKS
+
+fn stored_journal(src: &dyn CatalogSource) -> Vec<JournalRow> {
     let mut rows = Vec::new();
-    for file in journal_files(dir) {
-        for value in json_lines(&file) {
+    for file in journal_files(src) {
+        for value in json_lines(src.read(&file).unwrap_or_default()) {
             let text = value.get("text").and_then(|v| v.as_str()).unwrap_or("");
             if text.is_empty() {
                 continue;
@@ -195,10 +264,7 @@ fn queue_role(file: &str) -> Option<String> {
 
 /// The message texts of one queue file: a block starts at a `## ` header line; every non-empty
 /// line after it (until the next header) is part of that block's text.
-fn queue_blocks(path: &Path) -> Vec<String> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
+fn queue_blocks(text: &str) -> Vec<String> {
     let mut blocks = Vec::new();
     let mut current: Option<Vec<&str>> = None;
     for line in text.lines() {
@@ -219,15 +285,11 @@ fn queue_blocks(path: &Path) -> Vec<String> {
     blocks.into_iter().filter(|b| !b.is_empty()).collect()
 }
 
-fn queue_texts(dir: &Path) -> Vec<String> {
+fn queue_texts(src: &dyn CatalogSource) -> Vec<String> {
     let mut texts = Vec::new();
-    let Ok(entries) = std::fs::read_dir(dir.join("queues")) else {
-        return texts;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
+    for name in src.list("queues") {
         if queue_role(&name).is_some() {
-            texts.extend(queue_blocks(&entry.path()));
+            texts.extend(queue_blocks(&src.read(&format!("queues/{name}")).unwrap_or_default()));
         }
     }
     texts.sort();
@@ -235,9 +297,9 @@ fn queue_texts(dir: &Path) -> Vec<String> {
     texts
 }
 
-fn sync_field(dir: &Path) -> String {
-    match std::fs::read_to_string(dir.join(".sync-status")) {
-        Ok(text) if !text.trim().is_empty() => text.trim().to_string(),
+fn sync_field(src: &dyn CatalogSource) -> String {
+    match src.read(".sync-status") {
+        Some(text) if !text.trim().is_empty() => text.trim().to_string(),
         _ => "offline".to_string(),
     }
 }
@@ -269,13 +331,26 @@ fn role_name(file: &str) -> Option<String> {
     queue_role(file)
 }
 
-/// Read the client view of the hub catalog at `dir`.
+/// Read the client view of the hub catalog at `dir` (the offline hub folder).
 pub fn read_hub_catalog(dir: &Path) -> Result<HubCatalog, String> {
     if !dir.is_dir() {
         return Err(format!("hub catalog: not a directory: {}", dir.display()));
     }
-    let tasks = stored_tasks(dir);
-    let journal = stored_journal(dir);
+    Ok(read_hub_catalog_source(&DirSource(dir)))
+}
+
+/// Read the client view from the catalog files a server replicated into rooms
+/// (path -> text). Same reader as the offline folder: one schema, two sources.
+pub fn read_hub_catalog_files(
+    files: &std::collections::BTreeMap<String, String>,
+) -> HubCatalog {
+    read_hub_catalog_source(&MapSource(files))
+}
+
+/// Read the client view from any catalog source.
+pub fn read_hub_catalog_source(src: &dyn CatalogSource) -> HubCatalog {
+    let tasks = stored_tasks(src);
+    let journal = stored_journal(src);
     let threads = tasks
         .iter()
         .flat_map(|t| {
@@ -287,11 +362,11 @@ pub fn read_hub_catalog(dir: &Path) -> Result<HubCatalog, String> {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    Ok(HubCatalog {
+    HubCatalog {
         space: FLEET_SPACE_NAME.to_string(),
-        sync: sync_field(dir),
-        project_rooms: registry_keys(&dir.join("projects"), project_slug),
-        agent_contacts: registry_keys(&dir.join("queues"), role_name),
+        sync: sync_field(src),
+        project_rooms: registry_keys(src, "projects", project_slug),
+        agent_contacts: registry_keys(src, "queues", role_name),
         task_cards: tasks.iter().map(|t| format!("{} {}", t.id, t.text)).collect(),
         task_statuses: tasks.iter().map(|t| format!("{} {}", t.id, t.importance)).collect(),
         threads,
@@ -302,8 +377,8 @@ pub fn read_hub_catalog(dir: &Path) -> Result<HubCatalog, String> {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect(),
-        agent_steps: queue_texts(dir),
-    })
+        agent_steps: queue_texts(src),
+    }
 }
 // END_HUB_CATALOG_CORE
 

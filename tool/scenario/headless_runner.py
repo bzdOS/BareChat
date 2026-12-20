@@ -1265,10 +1265,12 @@ def write_tree(config, rows, out_dir=None):
     """Write tree-<K>.txt (semantics id|value) from the rows the client read.
 
     This is the tree producer of the K verdict: it holds only what the client
-    observed during the scene, never a store export. Returns the path, or None
-    when there is no configuration or no artefacts directory.
+    observed during the scene, never a store export. The artefacts directory is
+    its own (BC_TREE_OUT_DIR, or --out-dir), never BC_HUB_DIR: on K2 the catalog
+    lives on a server and there is no local hub folder to write into. Returns
+    the path, or None when there is no configuration or no artefacts directory.
     """
-    out_dir = out_dir or os.environ.get("BC_HUB_DIR")
+    out_dir = out_dir or os.environ.get("BC_TREE_OUT_DIR")
     if not config or not out_dir:
         return None
     path = os.path.join(out_dir, "tree-%s.txt" % config)
@@ -1286,6 +1288,9 @@ def main(argv):
     config = os.environ.get("BC_HUB_CONFIG")
     if "--config" in argv:
         config = argv[argv.index("--config") + 1]
+    out_dir = None
+    if "--out-dir" in argv:
+        out_dir = argv[argv.index("--out-dir") + 1]
     files = [a for a in argv if a.endswith(".tsv")]
     bad = skipped = 0
     hub_rows = []
@@ -1319,8 +1324,8 @@ def main(argv):
         last_hub_driver.record_all()
         hub_rows.extend(last_hub_driver.hub_rows)
     if saw_hub:
-        path = write_tree(config, hub_rows)
-        print("tree: %s (%d row(s))" % (path or "not written (no config or BC_HUB_DIR)",
+        path = write_tree(config, hub_rows, out_dir)
+        print("tree: %s (%d row(s))" % (path or "not written (no config or BC_TREE_OUT_DIR)",
                                         len(set(hub_rows))))
     print("summary: %d problem(s), %d skipped" % (bad, skipped))
     return 1 if bad else 0
