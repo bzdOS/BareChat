@@ -76,7 +76,12 @@ hub_fixture_setup() {
   mkdir -p "$HUB_FIXTURE_DIR"
   : > "$HUB_FIXTURE_MARKER"
 
-  export BC_HUB_DIR="$HUB_FIXTURE_DIR"
+  # The client's local catalog is the K2 difference: with HUB_FIXTURE_LOCAL_CATALOG=0
+  # the hub folder is still the seed source (the bridge publishes it), but the
+  # client gets no BC_HUB_DIR and reads the catalog from the server instead.
+  if [ "${HUB_FIXTURE_LOCAL_CATALOG:-1}" = 1 ]; then
+    export BC_HUB_DIR="$HUB_FIXTURE_DIR"
+  fi
   export HUBD_DIR="$HUB_FIXTURE_DIR"
   export PROJECT_HUB_DIR="$HUB_FIXTURE_DIR"
   export HUBD_TEAM_DIR="$HUB_FIXTURE_DIR"   # queue root follows it (HUBD_QUEUE_DIR is the legacy name)
@@ -100,6 +105,30 @@ hub_fixture_keep() {  # 0 when the caller asked to keep this config's dir
   local name="${HUB_FIXTURE_CONFIG^^}_KEEP"
   [ "${!name:-0}" = "1" ]
 }
+
+# START_FIXTURE_CONSOLE_BIN
+# contract:
+#   input: BC_CONSOLE_BIN (optional), the build's target dir (CARGO_TARGET_DIR)
+#     and this tree's cargo target dirs.
+#   output: the path of an executable bc_console on stdout, or nothing (exit 1).
+#     The build's own target dir comes first: when the fleet sets
+#     CARGO_TARGET_DIR, cargo puts the binary there, not under the tree.
+# sideEffects: reads the filesystem only.
+hub_fixture_console_bin() {
+  if [ -n "${BC_CONSOLE_BIN:-}" ] && [ -x "$BC_CONSOLE_BIN" ]; then
+    printf '%s\n' "$BC_CONSOLE_BIN"; return 0
+  fi
+  local candidate
+  for candidate in "${CARGO_TARGET_DIR:+$CARGO_TARGET_DIR/release/bc_console}" \
+                   "${CARGO_TARGET_DIR:+$CARGO_TARGET_DIR/debug/bc_console}" \
+                   "$HUB_FIXTURE_ROOT/native/barechat_core/target/debug/bc_console" \
+                   "$HUB_FIXTURE_ROOT/native/barechat_core/target/release/bc_console"; do
+    [ -n "$candidate" ] || continue
+    if [ -x "$candidate" ]; then printf '%s\n' "$candidate"; return 0; fi
+  done
+  return 1
+}
+# END_FIXTURE_CONSOLE_BIN
 
 hub_fixture_mutate() {  # 0 when the caller asked for the post-view mutation
   local name="${HUB_FIXTURE_CONFIG^^}_MUTATE_AFTER_VIEW"
@@ -249,11 +278,7 @@ hub_fixture_run() {
 
   local console_bin="${BC_CONSOLE_BIN:-}"
   if [ -z "$console_bin" ]; then
-    local candidate
-    for candidate in "$HUB_FIXTURE_ROOT/native/barechat_core/target/debug/bc_console" \
-                     "$HUB_FIXTURE_ROOT/native/barechat_core/target/release/bc_console"; do
-      if [ -x "$candidate" ]; then console_bin="$candidate"; break; fi
-    done
+    console_bin="$(hub_fixture_console_bin)" || console_bin=""
   fi
   if [ -z "$console_bin" ] || [ ! -x "$console_bin" ]; then
     echo "${config} fixture: no bc_console binary (build it or set BC_CONSOLE_BIN)" >&2
@@ -262,7 +287,8 @@ hub_fixture_run() {
   export BC_CONSOLE_BIN="$console_bin"
 
   # The client runs the scenarios: tree-<K>.txt is written from the rows bc_console
-  # read (hub-view over BC_HUB_DIR), never from the store. The hub-side writes of
+  # read (the catalog verb over BC_HUB_DIR, or over the server when the catalog is
+  # replicated), never from the store. The hub-side writes of
   # the write scenarios (2/4/5) go through the hub CLI of THIS fixture directory.
   python3 "$HUB_FIXTURE_SCENARIO_DIR/headless_runner.py" --driver console --config "$config" \
     "${scenario_tsvs[@]}"

@@ -9,7 +9,8 @@
 #   configuration, and every configuration against every other (one tree).
 #   N/A configurations are reported explicitly with a reason, never as green:
 #   a counter without artefacts is not a verdict.
-# input: verify_kconfig.py <k1|k2|k3|k4>  (artefacts from BC_HUB_DIR, default cwd)
+# input: verify_kconfig.py <k1|k2|k3|k4>  (artefacts from BC_HUB_DIR or, when the
+#        catalog lives on a server, BC_TREE_OUT_DIR; default cwd)
 #        or verify_kconfig.py [artifacts_dir]
 #        or verify_kconfig.py <tree.txt> <hub.tsv>
 # output: verdict lines; exit 0 on full agreement, nonzero on divergence/missing.
@@ -26,7 +27,8 @@ from ids_g import SEMANTICS_IDS  # noqa: E402
 
 HUB_IDS = SEMANTICS_IDS["fleet-hub"]
 
-ARTIFACT_DIR = os.environ.get("BC_HUB_DIR", os.getcwd())
+ARTIFACT_DIR = (os.environ.get("BC_HUB_DIR") or os.environ.get("BC_TREE_OUT_DIR")
+                or os.getcwd())
 TREE_DEFAULT = os.path.join(ARTIFACT_DIR, "tree-k3.txt")
 HUB_DEFAULT = os.path.join(ARTIFACT_DIR, "hub-k3.tsv")
 
@@ -114,6 +116,8 @@ def compare(artifacts_dir):
             why = pair_diff(trees[k], hubs[k])
             if why:
                 print(f"FAIL: {k}: tree-{k}.txt != hub-{k}.tsv ({why})")
+                rc = 1
+            elif matrix_check(k, tp):
                 rc = 1
         elif k in trees or k in hubs:
             have = f"tree-{k}.txt" if k in trees else f"hub-{k}.tsv"

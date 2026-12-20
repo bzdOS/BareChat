@@ -236,7 +236,7 @@ def model_for(rows):
 CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "timeline", "sync",
                            "react", "redact", "create-room", "invite", "join", "send-file",
                            "fetch-media", "ignore", "unignore", "leave", "forget", "room-info",
-                           "edit", "thread", "hub-view"))
+                           "edit", "thread", "hub-view", "hub-tree"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
@@ -1171,18 +1171,25 @@ class ConsoleDriver(Driver):
     #   output: the step's verdict; every value the client read is kept in hub_rows, which
     #     tree-<K>.txt is written from. tap opens the space, expect-present/expect-text read
     #     one element, expect-absent checks it is gone (dup:slug = no duplicate room).
-    # sideEffects: calls bc_console hub-view (read-only) and records what it read.
+    # sideEffects: calls the hub catalog verb (read-only) and records what it read.
     def _hub_rows(self):
-        """Every row of the client's catalog view, as one hub-view call prints it."""
-        v = self._call("hub-view")
+        """Every row of the client's catalog view, as one catalog call prints it.
+
+        The verb is the topology's, not a K name: BC_HUB_VIEW_VERB is "hub-view"
+        (offline, BC_HUB_DIR) by default and "hub-tree" when the catalog lives on
+        a server the client is logged in to (BARECHAT_HS + the stand account).
+        """
+        verb = os.environ.get("BC_HUB_VIEW_VERB") or "hub-view"
+        v = self._call(verb)
         rows = v.get("rows")
         if not isinstance(rows, list):
-            raise RuntimeError("hub-view: rows missing")
+            raise RuntimeError("%s: rows missing" % verb)
         return [(str(r[0]), str(r[1])) for r in rows
                 if isinstance(r, (list, tuple)) and len(r) == 2]
 
     def record_all(self):
         """Record the whole final catalog view, so the tree artefact is the view's full state."""
+        self.hub_rows = []
         for sid, value in self._hub_rows():
             if (sid, value) not in self.hub_rows:
                 self.hub_rows.append((sid, value))
@@ -1477,7 +1484,18 @@ def main(argv):
     hub_rows = []
     saw_hub = False
     last_hub_driver = None
+    # The K matrix's N/A scenarios are the verdict's own list (verify_kconfig.py),
+    # never a second copy here: a scenario that does not apply to this
+    # configuration is one explicit line with its reason, and is not run.
+    from verify_kconfig import N_A_BY_CONFIG
+    na = dict(N_A_BY_CONFIG.get(config, [])) if config else {}
     for f in files:
+        base = os.path.basename(f)
+        scenario = base[: -len(".hub.g.tsv")] if base.endswith(".hub.g.tsv") else ""
+        if scenario in na:
+            print("N/A %s %s: %s" % (config, scenario, na[scenario]))
+            skipped += 1
+            continue
         rows = load(f)
         drv = make_driver(name, rows)
         if name == "console" and any(r["action"] == "tap" and r["semantics-id"] == _IDS["chatlist"]["room-row"]
@@ -1497,13 +1515,15 @@ def main(argv):
             skipped += res == SKIP
             if res == FAIL or (res == UNWIRED and not allow):
                 bad += 1
-        hub_rows.extend(getattr(drv, "hub_rows", []))
         if hasattr(drv, "record_all"):
             last_hub_driver = drv
     if saw_hub and last_hub_driver is not None:
-        # the full final view, so the tree artefact is the catalog's state after every scenario
+        # The tree artefact is the catalog's FINAL state, not the history of what the
+        # scenarios read on the way: the store export it is compared with is the
+        # final state too, and a value the client saw before a write would otherwise
+        # be in the tree only (the write scenario's own edit proved it red).
         last_hub_driver.record_all()
-        hub_rows.extend(last_hub_driver.hub_rows)
+        hub_rows = last_hub_driver.hub_rows
     if saw_hub:
         path = write_tree(config, hub_rows, out_dir)
         print("tree: %s (%d row(s))" % (path or "not written (no config or BC_TREE_OUT_DIR)",
