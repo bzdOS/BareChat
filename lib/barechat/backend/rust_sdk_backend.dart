@@ -450,6 +450,9 @@ typedef _EnableBackupDart = int Function(Pointer<Void>);
 typedef _GetSsoUrlC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _GetSsoUrlDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
+typedef _UiaFallbackUrlC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _UiaFallbackUrlDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+
 typedef _LoginWithTokenC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _LoginWithTokenDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
@@ -995,6 +998,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_GetSsoUrlC, _GetSsoUrlDart>('barechat_get_sso_url');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_UiaFallbackUrlC, _UiaFallbackUrlDart>('barechat_uia_fallback_url');
     _loginWithToken = PerfTrace.w3('login_with_token', _native<_LoginWithTokenDart>('barechat_login_with_token', () => _lib!.lookupFunction<_LoginWithTokenC, _LoginWithTokenDart>('barechat_login_with_token')));
     _loginWithAccessToken = PerfTrace.w5('login_with_access_token', _native<_LoginWithAccessTokenDart>('barechat_login_with_access_token', () => _lib!.lookupFunction<_LoginWithAccessTokenC, _LoginWithAccessTokenDart>('barechat_login_with_access_token')));
     _discoverHomeserver = PerfTrace.w3('discover_homeserver', _native<_DiscoverHomeserverDart>('barechat_discover_homeserver', () => _lib!.lookupFunction<_DiscoverHomeserverC, _DiscoverHomeserverDart>('barechat_discover_homeserver')));
@@ -2070,6 +2076,16 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final s = await _guardedOffIsolate(() => _stringArgsIsolate(
         'barechat_get_sso_url', address, [homeserver, redirectUrl]));
+    if (s.contains('error')) throw Exception(s);
+    return s;
+  }
+  /// Builds the UIA stage fallback web URL inside the core (pure string
+  /// construction, no network) — REQ-ARCH-001 core-bypass migration.
+  @override Future<String> uiaFallbackUrl(String homeserver, String stage, String session) async {
+    _check();
+    final address = _handle.address;
+    final s = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_uia_fallback_url', address, [homeserver, stage, session]));
     if (s.contains('error')) throw Exception(s);
     return s;
   }

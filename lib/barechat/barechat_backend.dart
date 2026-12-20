@@ -1259,6 +1259,10 @@ class BareChatBackend extends ChangeNotifier {
   Future<String> getSsoUrl(String homeserver, String redirectUrl) =>
       _backend!.getSsoUrl(homeserver, redirectUrl);
 
+  /// REQ-ARCH-001 core-bypass migration: UIA fallback web URL built in core.
+  Future<String> uiaFallbackUrl(String homeserver, String stage, String session) =>
+      _backend!.uiaFallbackUrl(homeserver, stage, session);
+
   // ───── REQ-E2EE-001 / REQ-CHAT-050: interactive SAS device verification ─────
   Future<List<Map<String, dynamic>>> verificationIncoming() =>
       _backend!.verificationIncoming();

@@ -10,6 +10,4 @@
 lib/barechat/barechat_backend.dart	1	REQ-ARCH-001
 lib/barechat/domain/tenor_gif_service.dart	1	REQ-ARCH-001
 lib/barechat/features/onnx_runtime_fetch.dart	1	REQ-ARCH-001
-lib/barechat/ui/login.dart	1	REQ-ARCH-001
-lib/barechat/ui/user_settings.dart	1	REQ-ARCH-001
 lib/barechat/ui/widgets/url_preview.dart	1	REQ-ARCH-001

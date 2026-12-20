@@ -34,6 +34,33 @@ pub extern "C" fn barechat_get_sso_url(
     }
 }
 
+/// Build the Matrix UIA stage fallback web URL (REQ-AUTH-001/020, core-bypass
+/// migration). Normalizes `homeserver` the same way the Dart UI did: strip one
+/// trailing slash before joining, so the result matches the legacy Dart-built
+/// URL byte-for-byte (auth-flow critical).
+pub(crate) fn uia_fallback_url(homeserver: &str, stage: &str, session: &str) -> String {
+    let root = homeserver.strip_suffix('/').unwrap_or(homeserver);
+    format!("{root}/_matrix/client/v3/auth/{stage}/fallback/web?session={session}")
+}
+
+/// Returns the Matrix UIA stage fallback web URL for `homeserver`/`stage`/
+/// `session` as a C string. Pure string construction (no network), so it is
+/// safe to call from the UI isolate; the homeserver value is the caller's
+/// resolved base URL (same input the Dart UI used before this moved to core).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_uia_fallback_url(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    stage: *const c_char,
+    session: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
+    let stage = ffi_core::cstr_arg!(bc, stage).to_owned();
+    let session = ffi_core::cstr_arg!(bc, session).to_owned();
+    to_c_string(&uia_fallback_url(&hs, &stage, &session))
+}
+
 /// Complete an SSO/CAS login after the browser redirected back to the app
 /// with a `loginToken` — REQ-AUTH-001/REQ-AUTH-009/REQ-AUTH-017/
 /// REQ-AUTH-020. `login_token` is the `loginToken` query parameter Dart
@@ -848,6 +875,42 @@ mod discovery_timeout_tests {
 //   (REQ-AUTH-011/018): candidate rules ported from the Dart
 //   `homeserverCandidates`, the https-then-http walk on a mock homeserver,
 //   the last candidate's error kind, the per-try bound, and the full-URL case.
+#[cfg(test)]
+mod uia_fallback_url_tests {
+    // REQ-AUTH-001/020, REQ-ARCH-001 core-bypass migration: the URL builder
+    // must match the legacy Dart-built URL byte-for-byte (trailing-slash
+    // normalization identical to Dart's `root` computation), because a
+    // changed URL breaks UIA registration/login and SSO delete (auth-flow).
+    use super::uia_fallback_url;
+
+    #[test]
+    fn builds_login_stage_url_without_trailing_slash() {
+        assert_eq!(
+            uia_fallback_url("https://matrix.example.org", "m.login.password", "sess1"),
+            "https://matrix.example.org/_matrix/client/v3/auth/m.login.password/fallback/web?session=sess1",
+        );
+    }
+
+    #[test]
+    fn builds_sso_stage_url_stripping_trailing_slash() {
+        assert_eq!(
+            uia_fallback_url("https://matrix.example.org/", "m.login.sso", "sess2"),
+            "https://matrix.example.org/_matrix/client/v3/auth/m.login.sso/fallback/web?session=sess2",
+        );
+    }
+
+    #[test]
+    fn preserves_root_without_double_slash() {
+        // A root that already has no trailing slash must not gain one, and a
+        // root that does must not produce a double slash before `_matrix`.
+        let a = uia_fallback_url("http://127.0.0.1:8448", "m.login.dummy", "s");
+        let b = uia_fallback_url("http://127.0.0.1:8448/", "m.login.dummy", "s");
+        assert_eq!(a, b);
+        assert!(a.contains("8448/_matrix/client/v3/auth/"));
+        assert!(!a.contains("8448//_matrix"));
+    }
+}
+
 // END_HOMESERVER_INPUT_TESTS
 #[cfg(test)]
 mod homeserver_input_tests {

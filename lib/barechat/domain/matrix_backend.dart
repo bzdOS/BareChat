@@ -1051,6 +1051,10 @@ abstract class MatrixBackend {
   /// homeserver actually entered on the login screen.
   Future<String> getSsoUrl(String homeserver, String redirectUrl);
 
+  /// Builds the Matrix UIA stage fallback web URL (REQ-AUTH-001/020) inside
+  /// the core so the Dart UI does not construct homeserver API URLs itself.
+  Future<String> uiaFallbackUrl(String homeserver, String stage, String session);
+
   /// REQ-AUTH-001/009/017/020: complete an SSO/CAS login after the browser
   /// redirected back to the app carrying a `loginToken` query parameter
   /// (extracted by lib/barechat/features/deep_links.dart).

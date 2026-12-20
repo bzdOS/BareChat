@@ -1372,9 +1372,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     String session,
   ) async {
     final base = _resolvedHomeserver ?? hs;
-    final root = base.endsWith('/') ? base.substring(0, base.length - 1) : base;
     final fallbackUrl = Uri.parse(
-      '$root/_matrix/client/v3/auth/$stage/fallback/web?session=$session',
+      await BareChatBackend().uiaFallbackUrl(base, stage, session),
     );
     if (!mounted) return;
     final l10n = L10n.of(context);

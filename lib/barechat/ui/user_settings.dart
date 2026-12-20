@@ -897,11 +897,12 @@ class BCUserSettingsState extends State<BCUserSettings> {
       }
       return false;
     }
-    final root = homeserver.endsWith('/')
-        ? homeserver.substring(0, homeserver.length - 1)
-        : homeserver;
     final fallbackUrl = Uri.parse(
-      '$root/_matrix/client/v3/auth/m.login.sso/fallback/web?session=$session',
+      await BareChatBackend().uiaFallbackUrl(
+        homeserver,
+        'm.login.sso',
+        session,
+      ),
     );
 
     if (!mounted) return false;
