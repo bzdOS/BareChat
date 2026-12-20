@@ -753,8 +753,20 @@ class BCChatListItem extends StatelessWidget {
                             children: [
                               if (onAccept != null)
                                 Semantics(
+                                  // The row is ONE explicit node and its
+                                  // action opens the invite info: a wrapper
+                                  // without a container of its own merges
+                                  // into the row (or the badge beside it),
+                                  // and the merged node comes before this
+                                  // button with the accept name on it. The
+                                  // accept name then belongs to a node whose
+                                  // tap is not accept. Own node, and the
+                                  // button's node is dropped, so the row's
+                                  // tree has exactly one accept button.
+                                  container: true,
                                   button: true,
                                   label: l10n.accept,
+                                  excludeSemantics: true,
                                   onTap: onAccept,
                                   child: SizedBox(
                                     height: 28,
