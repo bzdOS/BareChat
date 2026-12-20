@@ -1966,20 +1966,6 @@ windows_step() { # sha branch dir task
   local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok wipe=ok last="" v=OK rc=0 reused=""
   local bsrc bw=0
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
-  # side B joins as this sha's Linux bundle: this run's own copy when the Linux
-  # lane has published it ($dir/linux-bundle), else the slot-tree path as before.
-  # The bounded wait sits before the windows-guest lane is taken, so a Linux
-  # build still running delays only this stage, never the guest. No bundle after
-  # the cap: the scenario runs as it always did and b_join names what it finds.
-  bsrc="$dir/linux-bundle"
-  if [ ! -d "$bsrc" ] && [ -z "${PB_LINUX_BUNDLE:-}" ] && [ "${PB_LINUX:-0}" = 1 ]; then
-    while [ ! -d "$bsrc" ] && [ ! -f "$dir/linux.line" ] \
-          && [ "$bw" -lt "${PB_WIN_BUNDLE_WAIT:-2400}" ]; do
-      sleep "${PB_WIN_BUNDLE_POLL:-15}"; bw=$((bw + ${PB_WIN_BUNDLE_POLL:-15}))
-    done
-    [ -d "$bsrc" ] || say "windows: no side-B bundle after ${bw}s; scenario keeps the slot-tree path"
-  fi
-  [ -d "$bsrc" ] || bsrc="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}"
   mkdir -p "$wd"
   # the peer console of this sha, as the Android and Linux lanes get it (cached by native/ tree key; the
   # scenario below hands it to stand_scenario.py as BC_CONSOLE_BIN). Built before the lane so a rebuild never holds the guest.
@@ -2050,6 +2036,21 @@ windows_step() { # sha branch dir task
   fi
   scn=none
   if [ -z "$step" ]; then
+    # side B joins as this sha's Linux bundle: this run's own copy when the Linux
+    # lane has published it ($dir/linux-bundle), else the slot-tree path as before.
+    # The bounded wait sits here, after the guest build and before the scenario: only
+    # the scenario needs side B, so a Linux build still running no longer holds the
+    # Windows build back (the two overlap instead of following one another). No bundle
+    # after the cap: the scenario runs as it always did and b_join names what it finds.
+    bsrc="$dir/linux-bundle"
+    if [ ! -d "$bsrc" ] && [ -z "${PB_LINUX_BUNDLE:-}" ] && [ "${PB_LINUX:-0}" = 1 ]; then
+      while [ ! -d "$bsrc" ] && [ ! -f "$dir/linux.line" ] \
+            && [ "$bw" -lt "${PB_WIN_BUNDLE_WAIT:-2400}" ]; do
+        sleep "${PB_WIN_BUNDLE_POLL:-15}"; bw=$((bw + ${PB_WIN_BUNDLE_POLL:-15}))
+      done
+      [ -d "$bsrc" ] || say "windows: no side-B bundle after ${bw}s; scenario keeps the slot-tree path"
+    fi
+    [ -d "$bsrc" ] || bsrc="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}"
     # the scenario on the release just built, as Android's phase_scenario does: one SCENARIO line decides
     local wt0=$SECONDS
     ( cd "$WT" && STAND_HOMESERVER="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" STAND_ACCOUNTS_FILE="$STAND_ACCOUNTS_FILE" STAND_OUT="$wd/scn" \

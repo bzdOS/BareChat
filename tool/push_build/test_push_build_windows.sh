@@ -332,6 +332,16 @@ SB4="$(newc lib/sideb4.dart)"; CPMODE=all PATH="$T/stubbin:$PATH" bash "$SCRIPT"
 chk "side-B both copies fail: no half-made linux-bundle is left" "$([ -e "$S/run-${SB4:0:12}/linux-bundle" ] && echo yes || echo no)" no
 chk "side-B both copies fail: scenario falls back to the slot-tree path" "$(cat "$T/scn_bundle")" "$T/wt/build/linux/x64/release/bundle"
 chk "side-B both copies fail: windows scenario still ran" "$(nb "$T/winlog" scenario)" 1
+
+# The Windows guest build does not wait for the Linux bundle: the bundle is only the
+# scenario's side B. The Linux stub ends only after the Windows build has run, so a
+# wait placed before the build would stall it until the cap and lose the copy.
+printf 'echo lbuild >> "%s/llog"\nfor i in $(seq 1 600); do [ -f "%s/win_built" ] && break; sleep 0.1; done\nmkdir -p "%s/wt/build/linux/x64/release/bundle"\n' "$T" "$T" "$T" > "$T/lbuild2.sh"
+printf 'echo build >> "%s/winlog"\ntouch "%s/win_built"\n' "$T" "$T" > "$T/winbuild2.sh"
+rreset; export PB_WIN_BUNDLE_POLL=1 PB_WIN_BUNDLE_WAIT=30
+SB5="$(newc lib/sideb5.dart)"; PB_WIN_BUILD_CMD="bash $T/winbuild2.sh" bash "$SCRIPT"
+chk "side-B: the windows build runs while linux is still building" "$(nb "$T/winlog" build):$(cat "$T/scn_bundle")" "1:$S/run-${SB5:0:12}/linux-bundle"
+rm -f "$T/win_built"
 unset PB_WIN_BUNDLE_POLL PB_WIN_BUNDLE_WAIT
 
 # the agent restart helper comes from the harness checkout, not from the tree under test
