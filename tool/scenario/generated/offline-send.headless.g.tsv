@@ -1,0 +1,20 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+net-cut	net-cut	-	-	-	-	-	-	yes
+enter-message	enter-text	chat.chat-composer-field	-	-	-	offline queued text wave2	-	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+expect-queued-text	expect-text	chat.message-bubble	-	-	-	offline queued text wave2	-	yes
+arm-document	arm-picker	-	-	-	-	files:archive.zip	-	yes
+tap-attach	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
+tap-files-tile	tap-text	-	-	files	-	-	-	yes
+tap-browse-files	tap-text	-	-	-	-	Browse files…	-	yes
+expect-staged-name	expect-text	-	-	-	-	archive.zip	-	yes
+tap-send-file	tap	chat.chat-send-button	-	-	-	-	-	yes
+expect-queued-file	expect-text	chat.message-bubble	-	-	-	archive.zip	-	yes
+expect-backend-got-text	expect-backend-call	-	-	-	-	send:offline queued text wave2	-	yes
+expect-one-media-call	expect-backend-call	-	-	-	-	count:sendMedia:=1	-	yes
+net-restore	net-restore	-	-	-	-	-	-	yes
+backend-confirms	wait-sync	-	-	-	-	-	-	yes
+expect-text-after-restore	expect-text	chat.message-bubble	-	-	-	offline queued text wave2	-	yes
+expect-file-after-restore	expect-text	chat.message-bubble	-	-	-	archive.zip	-	yes

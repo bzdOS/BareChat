@@ -183,6 +183,49 @@ class _ChatBackend implements MatrixBackend {
   int _incomingSeq = 0;
   String? _readUpToEventId;
   bool _forceFailSend = false;
+
+  /// Wave 2 (offline/network): while cut, sync answers are held (nothing is
+  /// consumed) and own sends end as durably queued, exactly the contract the
+  /// real backend gives the app offline (MessageQueuedException with a local
+  /// id, listed by getPendingSends). net-restore flushes the queue: every
+  /// queued send is confirmed as its own sent event, none is lost or doubled.
+  bool _offline = false;
+  final List<Map<String, Object?>> _queuedSends = [];
+  int _queuedSeq = 0;
+  final List<BCEvent> _sentMediaEvents = [];
+
+  void _confirmQueued(Map<String, Object?> q) {
+    if (q['kind'] == 'media') {
+      final n = ++_mediaSent;
+      final ev = BCEvent(
+        '\$media$n',
+        senderId: '@me:localhost',
+        body: q['name'] as String,
+        messageType: 'm.file',
+        eventType: 'm.room.message',
+        originServerTs: _t0 + 600000 + n,
+        status: BCEventStatus.sent,
+        content: {
+          'msgtype': 'm.file',
+          'body': q['name'],
+          'url': 'mxc://localhost/sent-$n',
+          'info': {'mimetype': q['mime'], 'size': q['size']},
+        },
+      );
+      _sentMediaEvents.add(ev);
+      _confirmations.add(ev);
+    } else {
+      sent.add(q['body'] as String);
+      _confirmations.add(_ownEvent(sent.length - 1));
+    }
+  }
+
+  void _flushQueued() {
+    for (final q in List.of(_queuedSends)) {
+      _confirmQueued(q);
+    }
+    _queuedSends.clear();
+  }
   Map<String, dynamic>? _failedPending;
   Completer<void>? _hangUpload;
   int _syncBump = 0;
@@ -197,6 +240,12 @@ class _ChatBackend implements MatrixBackend {
         _incoming.add('__sync__');
       } else if (cmd == 'fail-next-send') {
         _forceFailSend = true;
+      } else if (cmd == 'net-cut') {
+        _offline = true;
+      } else if (cmd == 'net-restore') {
+        _offline = false;
+        _flushQueued();
+        _incoming.add('__sync__');
       } else if (cmd == 'hang-upload') {
         _hangUpload ??= Completer<void>();
       } else if (cmd == 'unhang-upload') {
@@ -313,7 +362,9 @@ class _ChatBackend implements MatrixBackend {
 
   /// True once every answer the backend had queued (incoming messages, send
   /// confirmations, reflected reactions) was handed to the app's sync poll.
-  bool get synced => _incoming.isEmpty && _confirmations.isEmpty && _reflected.isEmpty;
+  bool get synced => _offline
+      ? (_confirmations.isEmpty && _reflected.isEmpty)
+      : (_incoming.isEmpty && _confirmations.isEmpty && _reflected.isEmpty);
 
   @override
   bool get isLoggedIn => signedIn;
@@ -445,6 +496,12 @@ class _ChatBackend implements MatrixBackend {
     calls.add('sendMedia:$filename|${data.length}|${sha256Hex(data)}');
     calls.add('sendMedia-mime:$filename|$mimeType');
     calls.add('sendMedia-flags:$filename|voice=$isVoice|videoNote=$videoNote');
+    if (_offline) {
+      final txn = 'offtxn${++_queuedSeq}';
+      _queuedSends.add({'txn': txn, 'kind': 'media', 'name': filename,
+                        'mime': mimeType, 'size': data.length});
+      throw MessageQueuedException(txn);
+    }
     final hang = _hangUpload;
     if (hang != null) await hang.future;
     final n = ++_mediaSent;
@@ -500,6 +557,12 @@ class _ChatBackend implements MatrixBackend {
       };
       throw const MessageFailedException('failtxn1', 'simulated send failure');
     }
+    if (_offline) {
+      final txn = 'offtxn${++_queuedSeq}';
+      calls.add('send:$body');
+      _queuedSends.add({'txn': txn, 'kind': 'text', 'body': body});
+      throw MessageQueuedException(txn);
+    }
     sent.add(body);
     calls.add('send:$body');
     _confirmations.add(_ownEvent(sent.length - 1));
@@ -514,10 +577,15 @@ class _ChatBackend implements MatrixBackend {
     if (eventType != 'm.sticker') throw StateError('unexpected event type $eventType');
     if (content.containsKey('msgtype')) throw StateError('m.sticker content carries a msgtype');
     final body = content['body'] as String;
-    sent.add(body);
     calls.add('send:$body');
     final url = content['url'];
     calls.add('sendSticker:$url|uploaded=${_uploaded.contains(url)}');
+    if (_offline) {
+      final txn = 'offtxn${++_queuedSeq}';
+      _queuedSends.add({'txn': txn, 'kind': 'text', 'body': body});
+      throw MessageQueuedException(txn);
+    }
+    sent.add(body);
     _confirmations.add(_ownEvent(sent.length - 1));
     return '\$sent${sent.length}';
   }
@@ -533,6 +601,11 @@ class _ChatBackend implements MatrixBackend {
   @override
   Future<BCSyncResult?> syncPoll() async {
     polls++;
+    if (_offline) {
+      // while cut a sync answer delivers nothing and consumes nothing: held
+      // incoming answers and confirmations wait for net-restore
+      return BCSyncResult('b${++_incomingSeq}', rooms: const []);
+    }
     final bodies = List<String>.of(_incoming.where((b) => b != '__sync__'));
     final hadSync = _incoming.contains('__sync__');
     _incoming.clear();
@@ -607,6 +680,7 @@ class _ChatBackend implements MatrixBackend {
     int limit = 30,
   }) async => BCMessagesResult([
     ..._edits.reversed,
+    ..._sentMediaEvents.reversed,
     for (var i = 0; i < sent.length; i++) _ownEvent(i),
     for (var i = 0; i < 3; i++)
       BCEvent(
@@ -645,8 +719,47 @@ class _ChatBackend implements MatrixBackend {
       {'read_up_to_event_id': _readUpToEventId};
 
   @override
-  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async =>
-      _failedPending == null ? const [] : [_failedPending!];
+  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async => [
+        for (final q in _queuedSends)
+          {
+            'transaction_id': q['txn'],
+            'body': q['kind'] == 'media' ? q['name'] : q['body'],
+            'msgtype': q['kind'] == 'media' ? 'm.file' : 'm.text',
+            'wedged': false,
+            'can_retry': false,
+            'created_at_ms': _t0,
+          },
+        if (_failedPending != null) _failedPending!,
+      ];
+
+  @override
+  Future<bool> cancelSend(String roomId, String localId) async {
+    calls.add('cancelSend:$localId');
+    final at = _queuedSends.indexWhere((q) => q['txn'] == localId);
+    if (at < 0) return false;
+    _queuedSends.removeAt(at);
+    return true;
+  }
+
+  @override
+  Future<String> abortPendingSend(String roomId, String txnId) async {
+    calls.add('abortPendingSend:$txnId');
+    final at = _queuedSends.indexWhere((q) => q['txn'] == txnId);
+    if (at < 0) return 'not_found';
+    _queuedSends.removeAt(at);
+    return 'aborted';
+  }
+
+  @override
+  Future<String> retryPendingSend(String roomId, String txnId) async {
+    calls.add('retryPendingSend:$txnId');
+    final at = _queuedSends.indexWhere((q) => q['txn'] == txnId);
+    if (at < 0) return 'not_found';
+    _confirmQueued(_queuedSends.removeAt(at));
+    _incoming.add('__sync__');
+    _wake();
+    return 'retried';
+  }
 
   /// Pre-computed preview so headless tests do not hit the network.
   Future<Map<String, dynamic>?> fetchUrlPreview(String url) async => {
@@ -1129,6 +1242,15 @@ final Map<String, Fixture> fixtures = {
   'send-sticker': _chatListToRoomFixture(pickers: true),
   'send-voice': _chatListToRoomFixture(pickers: true),
   'send-file-large': _chatListToRoomFixture(pickers: true),
+  // wave 2 (offline/network): the same tables also run on the console driver,
+  // except offline-send/cancel-upload, which are headless-only for now
+  'net-cut': _chatListToRoomFixture(canEmit: true),
+  'b-send-offline': _chatListToRoomFixture(canEmit: true),
+  'net-restore': _chatListToRoomFixture(canEmit: true),
+  'receive-after-restore': _chatListToRoomFixture(canEmit: true),
+  'send-after-restore': _chatListToRoomFixture(),
+  'offline-send': _chatListToRoomFixture(canEmit: true, pickers: true),
+  'cancel-upload': _chatListToRoomFixture(canEmit: true, pickers: true),
   // a saved session: the real route table opens the chat list, not the login
   'restart': _restartFixture(),
   // a sent message is edited through its menu; the backend records the edit and reflects it
@@ -1347,6 +1469,23 @@ Future<void> runStep(
             'rounds of pump(120ms) plus a real event-loop turn',
           );
         }
+        await afterTap(tester);
+      case 'net-cut':
+      case 'net-restore':
+        final drive = emit;
+        if (drive == null) {
+          throw TestFailure('this scenario\'s backend cannot cut/restore the network');
+        }
+        drive('control:${s.action}');
+        await afterTap(tester);
+      case 'send-as-b':
+        // the peer sends into the room; while cut the stub backend holds the
+        // answer, so nothing is waited for on screen here
+        final sendB = emit;
+        if (sendB == null) {
+          throw TestFailure('this scenario\'s backend cannot emit a message');
+        }
+        sendB(_text(s, english));
         await afterTap(tester);
       case 'tap-text':
         // a widget without a semantics id (a sheet tile, a text button): tapped by its text

@@ -25,6 +25,10 @@ stdin = sys.stdin.read()
 with open(log, "a") as f:
     f.write(json.dumps({"argv": sys.argv[1:], "stdin": stdin}) + "\\n")
 verb = sys.argv[1]
+if os.environ.get("BARECHAT_HS", "").startswith("http://127.0.0.1:"):
+    # net-cut: A's calls point at a dead loopback port; nothing answers there
+    print(json.dumps({"ok": False, "error": "Connection refused"}))
+    sys.exit(1)
 if mode == "exit1":
     print(json.dumps({"ok": False, "error": "boom " + stdin.strip()}))
     sys.exit(1)
@@ -557,6 +561,24 @@ def test_main_writes_tree_from_the_rows_the_client_read(tmp_path, monkeypatch):
     assert tree == ("fleet-hub.agent-contact|dev\n"
                     "fleet-hub.project-room|alpha\n"
                     "fleet-hub.space|Флот\n")
+
+
+def test_net_cut_family_cuts_only_a_and_restores(stand):
+    # wave 2: A's calls go to a dead loopback port while cut (the fake refuses
+    # there), B keeps the real server; after net-restore A sees B's text.
+    env, tmp = stand
+    for name in ("net-cut.headless.g.tsv", "b-send-offline.headless.g.tsv",
+                 "net-restore.headless.g.tsv", "receive-after-restore.headless.g.tsv",
+                 "send-after-restore.headless.g.tsv"):
+        drv = hr.ConsoleDriver(env=env)
+        drv.seed(name)
+        res = hr.run_scenario(drv, hr.load(os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "generated", name)))
+        assert all(r[1] == hr.PASS for r in res), (name, res)
+    # the B send really ran as B while A was cut
+    sends = [c for c in calls(tmp) if c["argv"][0] == "send"]
+    b_bodies = [c["argv"][4] for c in sends if "fixb" in c["argv"][1]]
+    assert "peer while A cut net" in b_bodies and "B queued while A cut wave2" in b_bodies
 
 
 def test_make_driver_hub_only_needs_the_console(tmp_path, monkeypatch):

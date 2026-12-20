@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -111,6 +112,8 @@ class ModelDriver(Driver):
         self.log = []
         self.calls = []  # backend calls the modelled app made (exit-app: dispose)
         self.exited = False  # the app ended; a second exit request is a no-op
+        self.offline = False  # net-cut in force: peer texts are held, own sends queue as bubbles
+        self.held = []  # peer texts that arrived while cut, delivered at net-restore
 
     def do(self, action, sid, row=None):
         row = row or {}
@@ -143,6 +146,40 @@ class ModelDriver(Driver):
                 return False
             self.el[sid]["text"] = row.get("value") or ""
             return True
+        if action == "net-cut":
+            self.offline = True
+            return True
+        if action == "net-restore":
+            self.offline = False
+            bubble = self.el.get(MESSAGE_BUBBLE)
+            if bubble is not None:
+                for text in self.held:
+                    bubble.setdefault("texts", []).append(text)
+                    bubble["text"] = text
+            self.held = []
+            return True
+        if action in ("send-as-b", "backend-emit"):
+            # a plain peer text; while cut it is held until net-restore, the
+            # model's copy of a sync answer A cannot receive offline
+            text = row.get("value") or ""
+            if "|" in text:
+                return False
+            if self.offline:
+                self.held.append(text)
+                return True
+            bubble = self.el.get(MESSAGE_BUBBLE)
+            if bubble is None:
+                return False
+            bubble.setdefault("texts", []).append(text)
+            bubble["text"] = text
+            return True
+        if action == "expect-absent":
+            el = self.el.get(sid) or {}
+            key = row.get("l10n-key")
+            want = row.get("value") if key is None else self.l10n(key)
+            if want is None:
+                return sid not in self.el
+            return want not in el.get("texts", ()) and el.get("text") != want
         if action == "expect-present":
             return sid in self.el
         if action == "expect-text":
@@ -391,7 +428,18 @@ class ConsoleDriver(Driver):
                                     exactly n send-file calls ran this run
       read chat.message-bubble/list `timeline` of the open room (ignored senders hidden by core)
       read chatlist.room-preview    `rooms`, the preview body of each room (ignored hidden by core)
-      wait-sync                     `sync` (one sync round of the console client)
+      wait-sync                     `sync` (one sync round of the console client);
+                                    while cut it is a no-op (A cannot sync)
+      net-cut                       A's calls point at a dead loopback port (the
+                                    runner cuts A's link to the homeserver, never
+                                    a network adapter) and a probe A `sync` must
+                                    fail; B's calls keep the real server. The
+                                    A timeline at the cut is snapshotted
+      net-restore                   the real homeserver is A's again and an A
+                                    `sync` must succeed
+      expect-absent (while cut)     the text was not in A's timeline at the cut
+                                    and, when B sent it during the cut, B's own
+                                    timeline holds it on the server
       expect-backend-call send:<t>  `timeline` of the open room must hold body <t>
       expect-backend-call redact:<ref>
                                     the `timeline` event <ref> resolves to must be redacted
@@ -463,6 +511,10 @@ class ConsoleDriver(Driver):
         self._login_pw = None  # the scenario's enter-text password, when it typed one
         self._login_error = None  # the raw error of the last failed login
         self._accounts = {}  # suffix -> (user, password)
+        self._cut = False  # net-cut in force: A's calls go to a dead loopback port
+        self._dead_hs = None  # the dead homeserver URL while cut
+        self._cut_snapshot = None  # A's timeline texts at the moment of the cut
+        self._b_texts = []  # texts B sent this run (send-as-b), for the cut checks
         self._tmpdir = None
         atexit.register(self._cleanup)
         self._env = {k: v for k, v in e.items() if k.lower() not in (
@@ -536,6 +588,11 @@ class ConsoleDriver(Driver):
         """One bc_console call as one user; returns the parsed JSON dict or raises RuntimeError(reason)."""
         if verb not in CONSOLE_VERBS:
             raise RuntimeError("verb %r is not allowed (no register, no unmapped verb)" % verb)
+        # net-cut: only A's calls lose the homeserver (a dead loopback port
+        # nothing listens on); B's calls, made with user=b_suffix, keep it.
+        env = self._env
+        if getattr(self, "_cut", False) and (user is None or user == self.suffix):
+            env = dict(self._env, BARECHAT_HS=self._dead_hs, STAND_HOMESERVER=self._dead_hs)
         if verb == "hub-view":
             # Offline hub catalog: no account, no password, no server.
             acc_pw = ""
@@ -554,7 +611,7 @@ class ConsoleDriver(Driver):
             self._pw = acc_pw
             argv = [self.bin, verb, user, "-"] + list(args)  # "-" = password on stdin
             self.log.append(argv)
-            r = self.run(argv, input=acc_pw + "\n", env=self._env, capture_output=True,
+            r = self.run(argv, input=acc_pw + "\n", env=env, capture_output=True,
                          text=True, timeout=CONSOLE_TIMEOUT)
         v = None
         for line in reversed((r.stdout or "").strip().splitlines()):
@@ -737,12 +794,45 @@ class ConsoleDriver(Driver):
                 subprocess.run(cmd, shell=True, check=False)
             return True
         if action == "relaunch-app":
+            return True  # every verb is a fresh process; TODO restart on the same store dir
+        if action == "net-cut":
+            # Cut A's link to the homeserver inside the runner: from here A's
+            # calls go to a dead loopback port (connection refused) while B
+            # keeps the real server. The cut is only in force once a probe A
+            # sync actually fails; a sync that answers means nothing was cut.
+            if self._cut:
+                return True
+            if self.room_id is None:
+                raise RuntimeError("net-cut: no room is open")
+            self._cut_snapshot = set(self._timeline())
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            try:
+                sock.bind(("127.0.0.1", 0))
+                dead_port = sock.getsockname()[1]
+            finally:
+                sock.close()
+            self._dead_hs = "http://127.0.0.1:%d" % dead_port
+            self._cut = True
+            try:
+                self._call("sync")
+            except RuntimeError:
+                return True
+            self._cut = False
+            self._dead_hs = None
+            raise RuntimeError("net-cut: A sync succeeded while the connection is cut")
+        if action == "net-restore":
+            # The real homeserver is A's again; the restore holds only once an
+            # A sync really answers through it.
+            self._cut = False
+            self._dead_hs = None
+            self._call("sync")
             return True
         if action == "send-as-b":
             # The peer really sends into the common room: the marker reaches A's feed and
             # preview through the server, never through a scripted backend emit.
             if self.room_id is None:
                 raise RuntimeError("send-as-b: no room is open")
+            self._b_texts.append(row.get("value") or "")
             v = self._call("send", self.room_id, row.get("value") or "", user=self.b_suffix)
             if v.get("event_id"):
                 self.refs["$b%d" % (len(self.refs) + 1)] = v["event_id"]
@@ -875,6 +965,8 @@ class ConsoleDriver(Driver):
                 self.target = m["event_id"]
                 return True
         elif action == "wait-sync":
+            if self._cut:
+                return True  # A cannot sync while cut; held answers stay held
             self._call("sync")
             return True
         elif action == "backend-emit":
@@ -1121,6 +1213,22 @@ class ConsoleDriver(Driver):
                 raise RuntimeError("expect-absent: no room is open")
             val = row.get("value")
             if sid == MESSAGE_BUBBLE and val:
+                if self._cut:
+                    # A is offline and cannot be read: the check is over what
+                    # A held at the cut, plus, for a text B sent during the
+                    # cut, B's own timeline on the real server must hold it
+                    # (sent there, not seen by A).
+                    if val in (self._cut_snapshot or set()):
+                        self.why = "message %r was already in A's timeline at the cut" % val
+                        return False
+                    if val in self._b_texts:
+                        bv = self._call("timeline", self.room_id, "50", user=self.b_suffix)
+                        bodies = [e.get("body") for e in bv.get("events") or []
+                                  if isinstance(e, dict)]
+                        if val not in bodies:
+                            self.why = "B's text %r is not in B's timeline on the server" % val
+                            return False
+                    return True
                 if val not in self._timeline():
                     return True
                 self.why = "message %r is still in the room" % val

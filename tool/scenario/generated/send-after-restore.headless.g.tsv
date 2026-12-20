@@ -1,0 +1,10 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+net-cut	net-cut	-	-	-	-	-	-	yes
+net-restore	net-restore	-	-	-	-	-	-	yes
+backend-confirms	wait-sync	-	-	-	-	-	-	yes
+enter-message	enter-text	chat.chat-composer-field	-	-	-	A sends after restore wave2	-	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+expect-sent-message	expect-text	chat.message-bubble	-	-	-	A sends after restore wave2	-	yes
+expect-backend-got-send	expect-backend-call	-	-	-	-	send:A sends after restore wave2	-	yes

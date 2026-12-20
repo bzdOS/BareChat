@@ -358,7 +358,14 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
                          "receive-images-multi", "receive-video-note", "receive-file-large",
                          "send-archive", "send-nonlatin", "send-image-exif",
                          "send-images-multi", "send-video", "send-sticker", "send-voice",
-                         "send-file-large"}
+                         "send-file-large",
+                         # wave 2 (offline/network): the trunk net_cut family runs
+                         # on both drivers; offline-send/cancel-upload are
+                         # headless-only until bc_console can queue a send
+                         # made while the server is unreachable
+                         "net-cut", "b-send-offline", "net-restore",
+                         "receive-after-restore", "send-after-restore",
+                         "offline-send", "cancel-upload"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {
@@ -460,6 +467,18 @@ def generate_headless(xml):
                 # exit-app: the platform asks the app to exit; the generic widget test sends the
                 # request through the binding and the app's exit hook tears its backend down
                 pass
+            elif act in ("net-cut", "net-restore") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+                # net-cut/net-restore: the driver cuts and restores A's
+                # connection to the homeserver (widget stub holds sync answers
+                # and queues own sends; console driver points A at a dead
+                # loopback port while B keeps the real server)
+                pass
+            elif act == "send-as-b" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+                # send-as-b: the peer really sends the value text into the room
+                # (console: bc_console send as B; headless: the stub backend
+                # delivers it with its next sync answer, held while cut)
+                if st.get("value") is None:
+                    raise SystemExit("step %s: send-as-b needs a value" % st.get("id"))
             elif act in ("tap-text", "arm-picker", "expect-media") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
                 # tap-text: tap the widget showing the text of l10n-key or value (a sheet tile or a text
                 # button without a semantics id); arm-picker: value "files:<name>[,<name>]" or

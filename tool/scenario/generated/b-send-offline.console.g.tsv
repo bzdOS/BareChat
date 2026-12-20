@@ -1,0 +1,6 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+net-cut	net-cut	-	-	-	-	-	-	yes
+b-send-offline	send-as-b	-	-	-	-	B sent while A offline wave2	-	yes
+expect-not-seen-while-cut	expect-absent	chat.message-bubble	-	-	-	B sent while A offline wave2	-	yes
