@@ -404,6 +404,23 @@ fn is_redacted_raw(ev: &Value) -> bool {
             && ev.get("content").and_then(|c| c.as_object()).map_or(true, |o| o.is_empty()))
 }
 
+/// The `offline-send` result line: saves a file and prints event_id + kind + name + size + sha256,
+/// exit 0 even without confirmed-delivery (unlike send-file which may exit 1 with queued:true).
+pub fn offline_send_result_json(event_id: &str, kind: ConsoleMediaKind, name: &str, bytes: &[u8]) -> Value {
+    json!({"ok": true, "event_id": event_id, "kind": kind.as_str(), "name": name,
+           "size": bytes.len(), "sha256": sha256_hex(bytes)})
+}
+
+/// The `cancel-upload` result line: cancels a queued send, prints queued:false.
+pub fn cancel_upload_result_json(queued: bool) -> Value {
+    json!({"ok": true, "queued": queued})
+}
+
+/// The `saved-file-sha` result line: reads a file and prints its sha256 hash.
+pub fn saved_file_sha_result_json(path: &std::path::Path, sha256: &str) -> Value {
+    json!({"ok": true, "path": path.to_string_lossy(), "sha256": sha256})
+}
+
 /// The success line of `fetch-media`; `path` is the file actually written.
 pub fn fetch_ok_json(event_id: &str, msgtype: &str, name: &str, bytes: &[u8], dest: &std::path::Path,
                      fields: &serde_json::Map<String, Value>) -> Value {
