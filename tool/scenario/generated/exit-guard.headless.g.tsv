@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-room	tap	chatlist.room-row	-	-	-	-	-	yes
+request-exit	exit-app	-	-	-	-	-	-	yes
+expect-exit-teardown	expect-backend-call	-	-	-	-	count:dispose=1	-	yes
+request-exit-again	exit-app	-	-	-	-	-	-	yes
+expect-one-teardown	expect-backend-call	-	-	-	-	count:dispose=1	-	yes

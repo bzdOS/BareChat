@@ -525,6 +525,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-room-name" action="expect-text" semantics-id="chatlist.room-row" value="Room" platforms="headless" />
   </scenario>
 
+  <!-- Exit guard, the widget-level twin of the desktop exit guard (no guest):
+       the platform's exit request must reach the app's exit hook, be answered
+       with exit, and tear the backend down once; a second request must not
+       tear it down again (a double dispose is a use-after-free). -->
+  <scenario id="exit-guard">
+    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="request-exit" action="exit-app" platforms="headless" />
+    <step id="expect-exit-teardown" action="expect-backend-call" value="count:dispose=1" platforms="headless" />
+    <step id="request-exit-again" action="exit-app" platforms="headless" />
+    <step id="expect-one-teardown" action="expect-backend-call" value="count:dispose=1" platforms="headless" />
+  </scenario>
+
   
   <scenario id="send-file">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />

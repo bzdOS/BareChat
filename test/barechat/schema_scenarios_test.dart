@@ -18,6 +18,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show AppExitResponse;
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
@@ -28,6 +29,7 @@ import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/desktop_exit.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -107,7 +109,8 @@ Map<String, String> loadEnglish() {
 /// tap is waited for. Registered by scenario id; an unknown id fails the test.
 class Fixture {
   Fixture(this.pump, this.afterTap,
-      {this.finish, this.emit, this.calls, this.sync, this.arm, this.restart});
+      {this.finish, this.emit, this.calls, this.sync, this.arm, this.restart,
+      this.exitApp});
   final Future<void> Function(WidgetTester) pump;
   final Future<void> Function(WidgetTester) afterTap;
 
@@ -142,6 +145,11 @@ class Fixture {
   /// widget tree and every in-memory object are dropped and rebuilt, the
   /// stored data stays; null when the scenario has no restart.
   final Future<void> Function(WidgetTester)? restart;
+
+  /// Asks the app to exit as the platform does (the exit-app step): the exit
+  /// request goes through the binding to the app's exit hook; null when the
+  /// scenario has no exit.
+  final Future<void> Function(WidgetTester)? exitApp;
 }
 
 class _ChatBackend implements MatrixBackend {
@@ -233,8 +241,16 @@ class _ChatBackend implements MatrixBackend {
   /// Directory of the files [decryptMedia] hands out; created on first use.
   Directory? _decrypted;
 
-  /// Removes what [decryptMedia] wrote.
+  bool _disposed = false;
+
+  /// Removes what [decryptMedia] wrote and records the teardown once: the exit
+  /// guard reads it, and a second dispose (the exit request and the fixture's
+  /// own cleanup) must stay a no-op, as the app's own teardown does.
+  @override
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    calls.add('dispose');
     final d = _decrypted;
     if (d != null && d.existsSync()) d.deleteSync(recursive: true);
   }
@@ -770,7 +786,7 @@ Fixture _memberListFixture() {
   }, _settle, calls: () => backend.calls);
 }
 
-Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false}) {
+Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false}) {
   final backend = _WakingChatBackend();
   final armed = PickerArm();
   FilePicker? savedPicker;
@@ -800,6 +816,12 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
     _bigView(tester, const Size(800, 1600));
     BareChatBackend.injectTestBackend(backend);
     await BareChatBackend().startSync();
+    if (exitGuard) {
+      // the app's own exit hook, on the test binding: the exit-app step asks
+      // through the binding and the hook tears the backend down for real
+      DesktopExitController().resetForTest();
+      DesktopExitController().init();
+    }
     await _pumpRouter(
       tester,
       GoRouter(
@@ -826,6 +848,7 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
       await tester.pump(const Duration(milliseconds: 120));
     }
   }, finish: () {
+    if (exitGuard) DesktopExitController().resetForTest();
     BareChatBackend().stopSync();
     backend.dispose();
     if (pickers) {
@@ -852,6 +875,18 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
             }
           : null,
       calls: () => backend.calls,
+      exitApp: exitGuard
+          ? (tester) async {
+              final response = await tester.binding.handleRequestAppExit();
+              expect(
+                response,
+                AppExitResponse.exit,
+                reason: 'the app must let the platform exit; a cancel keeps '
+                    'the process alive after its window is gone',
+              );
+              await tester.pump();
+            }
+          : null,
       sync: (tester) => _driveUntil(tester, () => backend.synced));
 }
 
@@ -1054,6 +1089,7 @@ final Map<String, Fixture> fixtures = {
   'logout-devices': _logoutFixture(),
   // the chat list opens a room on the stub backend, which serves three messages
   'open-room': _chatListToRoomFixture(),
+  'exit-guard': _chatListToRoomFixture(exitGuard: true),
   // the same screens; a text typed into the composer and sent shows up as a bubble
   'send-message': _chatListToRoomFixture(),
   // the open room gets a message from the other side with the next sync answer
@@ -1244,6 +1280,7 @@ Future<void> runStep(
   Future<void> Function(WidgetTester)? sync,
   void Function(String spec)? arm,
   Future<void> Function(WidgetTester)? restart,
+  Future<void> Function(WidgetTester)? exitApp,
 }) async {
   try {
     if (!s.wired) throw TestFailure('no widget carries the semantics id (wired=no)');
@@ -1323,6 +1360,10 @@ Future<void> runStep(
         final again = restart;
         if (again == null) throw TestFailure('this scenario has no restart');
         await again(tester);
+      case 'exit-app':
+        final request = exitApp;
+        if (request == null) throw TestFailure('this scenario has no exit');
+        await request(tester);
       case 'arm-picker':
         final set = arm;
         if (set == null) throw TestFailure('this scenario has no fake picker');
@@ -1460,7 +1501,7 @@ void main() {
     expect(files, isNotEmpty);
   });
 
-  for (final f in files) {
+  void declareScenario(File f) {
     final scenario = f.uri.pathSegments.last.split('.').first;
     testWidgets('schema scenario $scenario', (tester) async {
       final fixture = fixtures[scenario];
@@ -1474,7 +1515,8 @@ void main() {
         for (final s in loadSteps(f.readAsStringSync())) {
           await runStep(tester, s, english, fixture.afterTap,
               emit: fixture.emit, calls: fixture.calls, sync: fixture.sync,
-              arm: fixture.arm, restart: fixture.restart);
+              arm: fixture.arm, restart: fixture.restart,
+              exitApp: fixture.exitApp);
         }
       } finally {
         FlutterError.onError = onError;
@@ -1482,6 +1524,18 @@ void main() {
         handle.dispose();
       }
     });
+  }
+
+  // The exit guard is declared last (the end of main): its teardown disposes
+  // the app backend singleton for real, and a disposed ChangeNotifier cannot
+  // be used by a later test in this process.
+  File? exitGuardFile;
+  for (final f in files) {
+    if (f.path.endsWith('/exit-guard.headless.g.tsv')) {
+      exitGuardFile = f;
+    } else {
+      declareScenario(f);
+    }
   }
 
   group('sync wake', () {
@@ -1609,4 +1663,6 @@ void main() {
       handle.dispose();
     });
   });
+
+  if (exitGuardFile != null) declareScenario(exitGuardFile!);
 }

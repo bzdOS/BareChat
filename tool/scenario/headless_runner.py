@@ -108,12 +108,29 @@ class ModelDriver(Driver):
         self.on_tap = dict(on_tap or {})
         self.dialog = None  # text of the open confirm dialog, if any
         self.log = []
+        self.calls = []  # backend calls the modelled app made (exit-app: dispose)
+        self.exited = False  # the app ended; a second exit request is a no-op
 
     def do(self, action, sid, row=None):
         row = row or {}
         self.log.append((action, sid))
         if action == "relaunch-app":
             return True
+        if action == "exit-app":
+            # the app ends: its backend is torn down once, then nothing is left
+            # on screen (a second request tears nothing down again)
+            if not self.exited:
+                self.exited = True
+                self.calls.append("dispose")
+            self.el.clear()
+            return True
+        if action == "expect-backend-call":
+            want = row.get("value") or ""
+            if want.startswith("count:"):
+                i = want.rfind("=")
+                prefix, n = want[6:i], int(want[i + 1:])
+                return sum(1 for c in self.calls if c.startswith(prefix)) == n
+            return want in self.calls
         if action in ("click-left", "tap"):
             if sid not in self.el:
                 return False

@@ -345,6 +345,7 @@ void main() {
 # Scenarios run only by the generic widget test (test/barechat/schema_scenarios_test.dart), which
 # reads their step tables: no generated Dart test for them, but their steps are still checked here.
 DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reaction", "restart",
+                         "exit-guard",
                          "delete-own", "send-file", "send-image", "receive-file", "receive-image",
                          "receive-video", "receive-voice", "receive-sticker",
                          "send-sticker-own-photo", "send-sticker-from-jpeg-photo",
@@ -454,6 +455,10 @@ def generate_headless(xml):
             elif act == "restart-app" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
                 # restart-app: the app's widget tree and in-memory state are dropped and the app starts
                 # again on what was stored (the fixture's restart)
+                pass
+            elif act == "exit-app" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+                # exit-app: the platform asks the app to exit; the generic widget test sends the
+                # request through the binding and the app's exit hook tears its backend down
                 pass
             elif act in ("tap-text", "arm-picker", "expect-media") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
                 # tap-text: tap the widget showing the text of l10n-key or value (a sheet tile or a text
