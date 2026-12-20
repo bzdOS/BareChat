@@ -37,15 +37,29 @@ PASS = "p2fix-guard-pass"
 ROOM = "!hubd-hub:hubd"
 
 
+# START_CONSOLE_BIN
+# contract:
+#   input: BC_CONSOLE_BIN (optional), the build's target dir (CARGO_TARGET_DIR)
+#     and this tree's cargo target dirs.
+#   output: the path of an executable bc_console on stdout-side (returned), or
+#     None. The build's own target dir comes first, as in
+#     tool/scenario/hub_fixtures/common.sh: when the fleet sets
+#     CARGO_TARGET_DIR, cargo puts the binary there, not under the tree, and
+#     the tree's ignored target may hold a stale one.
+# sideEffects: reads the filesystem only.
 def _console_bin():
     given = os.environ.get("BC_CONSOLE_BIN")
     if given and os.access(given, os.X_OK):
         return given
-    for build in ("release", "debug"):
-        path = os.path.join(ROOT, "native", "barechat_core", "target", build, "bc_console")
-        if os.access(path, os.X_OK):
-            return path
+    target = os.environ.get("CARGO_TARGET_DIR")
+    roots = ([target] if target else []) + [os.path.join(ROOT, "native", "barechat_core", "target")]
+    for root in roots:
+        for build in ("release", "debug"):
+            path = os.path.join(root, build, "bc_console")
+            if os.access(path, os.X_OK):
+                return path
     return None
+# END_CONSOLE_BIN
 
 
 def _hub_bin():
