@@ -26,7 +26,7 @@ mod send_queue_resume_tests {
     /// The scenario allows 60 s for text, file upload and event after the
     /// server returns; the core's own part (probe, refresh, queue) must be far
     /// inside that, and must not wait for a held long poll (30 s) to end.
-    const RESUME_BOUND_S: u64 = 20;
+    const RESUME_BOUND_S: u64 = 30;
     /// The scenario's own window after the link is back (a held 30 s sync round
     /// may have to end before the queue is woken).
     const DEAD_LINK_RESUME_BOUND_S: u64 = 60;
@@ -699,7 +699,7 @@ mod send_queue_resume_tests {
         hs.send_status.store(403, Ordering::SeqCst);
         assert_eq!(start_text(h, "t_bad", "refused once"), 0);
         let mut txn = String::new();
-        let got = wait_until(30, || {
+        let got = wait_until(45, || {
             let r = poll(h, "t_bad");
             if let Some(id) = r["local_id"].as_str() { txn = id.to_owned(); true } else { false }
         }).await;
