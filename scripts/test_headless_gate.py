@@ -235,6 +235,18 @@ def test_core_lib_built_and_on_ld_library_path(tmp_path):
     assert open(logs["flutter"] + ".ld").read().strip() == logs["target"] + "/release:/prev"
 
 
+def test_cargo_target_dir_used_when_hg_core_target_dir_empty(tmp_path):
+    # When HG_CORE_TARGET_DIR is empty, gate must honor CARGO_TARGET_DIR (the
+    # node-shared target) instead of falling back to the in-tree target.
+    external = tmp_path / "external_target"
+    p, logs = run(tmp_path, ["--core", "skip"],
+                  env={"HG_CORE_TARGET_DIR": "", "CARGO_TARGET_DIR": str(external), "HG_CORE_TESTS": "skip"})
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert os.path.exists(str(external) + "/release/libbarechat_core.so")
+    ld = open(logs["flutter"] + ".ld").read().strip()
+    assert ld.startswith(str(external) + "/release")
+
+
 def test_core_lib_build_failure_named_flutter_not_run(tmp_path):
     p, logs = run(tmp_path, ["--core", "skip"],
                   build=dict(create=False, code=101, out="error: could not compile x"))

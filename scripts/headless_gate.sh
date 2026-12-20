@@ -19,8 +19,8 @@
 #      named instead of eating the whole gate's budget),
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
-#      dir, default native/barechat_core/target; <dir>/release goes to flutter's LD_LIBRARY_PATH),
-#      HG_CONSOLE_BUILD_CMD (console binary build, default "cargo build --offline --release
+#      dir, default CARGO_TARGET_DIR or native/barechat_core/target; <dir>/release goes to
+#      flutter's LD_LIBRARY_PATH), HG_CONSOLE_BUILD_CMD (console binary build, default "cargo build --offline --release
 #      --bin bc_console", run in native/barechat_core with the same target dir),
 #      HG_HS_BIN (matrix-hs binary for self-contained --core console, default
 #      /var/lib/barechat-autobuild/bin/matrix-hs), BC_CONSOLE_BIN (console binary: when supplied
@@ -38,7 +38,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HG_FLUTTER="${HG_FLUTTER:-flutter}"
 HG_PYTHON="${HG_PYTHON:-python3}"
 HG_CORE_BUILD_CMD="${HG_CORE_BUILD_CMD:-cargo build --offline --release --lib}"
-HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-$ROOT/native/barechat_core/target}"
+HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-${CARGO_TARGET_DIR:-$ROOT/native/barechat_core/target}}"
 HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matrix-hs}}"
 HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console}"
 HG_CORE_TESTS_CMD="${HG_CORE_TESTS_CMD:-cargo test --offline -p barechat_core --lib}"
