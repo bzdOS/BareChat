@@ -5,4 +5,5 @@ offline-status	tap	fleet-hub.task-status	-	-	-	high	-	yes
 offline-thread	tap	fleet-hub.task-thread	-	-	-	-	-	yes
 connect	connect	-	-	-	-	-	-	yes
 expect-space	expect-present	fleet-hub.space	-	-	-	-	-	yes
+expect-thread-kept	expect-text	fleet-hub.task-thread	-	-	-	seed-note	-	yes
 expect-no-duplicate-room	expect-absent	fleet-hub.project-room	-	-	-	dup:slug	-	yes

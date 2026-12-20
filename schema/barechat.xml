@@ -860,6 +860,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="offline-thread" action="tap" semantics-id="fleet-hub.task-thread" platforms="hub" />
     <step id="connect" action="connect" platforms="hub" />
     <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub" />
+    <step id="expect-thread-kept" action="expect-text" semantics-id="fleet-hub.task-thread" value="seed-note" platforms="hub" />
     <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub" />
   </scenario>
 

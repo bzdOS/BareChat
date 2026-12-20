@@ -27,7 +27,7 @@
 # END_FIXTURE_COMMON
 
 HUB_FIXTURE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-HUB_FIXTURE_SCENARIO_DIR="$HUB_FIXTURE_ROOT/tool/scenario"
+HUB_FIXTURE_SCENARIO_DIR="${HUB_FIXTURE_SCENARIO_DIR:-$HUB_FIXTURE_ROOT/tool/scenario}"
 HUB_FIXTURE_CONFIG="${HUB_FIXTURE_CONFIG:-}"
 
 # START_FIXTURE_COMMON_VALUES
@@ -203,36 +203,43 @@ PY
 }
 # END_FIXTURE_COMMON_CORRUPT
 
+# START_FIXTURE_COMMON_SCENARIOS
+# contract:
+#   input: none; the generated hub tables under tool/scenario/generated.
+#   output: every *.hub.g.tsv path, sorted as the shell glob returns them, one
+#     per line. The set is the schema's, never a hand list: a scenario added to
+#     schema/barechat.xml and generated enters every K fixture on its own, and a
+#     table deleted from the schema leaves it - the same set in every K is the
+#     design's invariant (design-k1k4-1981.md §0), so a copy of the list here
+#     would be a second source that drifts.
+# sideEffects: reads the generated directory only.
+hub_fixture_scenarios() {
+  local tsv
+  for tsv in "$HUB_FIXTURE_SCENARIO_DIR"/generated/*.hub.g.tsv; do
+    [ -f "$tsv" ] && printf '%s\n' "$tsv"
+  done
+}
+# END_FIXTURE_COMMON_SCENARIOS
+
 # START_FIXTURE_COMMON_RUN
 # contract:
-#   input: a seeded fixture and the generated scenario tables under
-#     tool/scenario/generated (hub_catalog_view, task_card_status,
-#     thread_details, reaction_decision, role_reply, agent_task_visible,
-#     hub_silent_setup, sync_status) plus a bc_console binary.
+#   input: a seeded fixture and the generated hub scenario tables of
+#     hub_fixture_scenarios plus a bc_console binary.
 #   output: tree-<K>.txt written by the runner from the client's rows,
 #     hub-<K>.tsv written by HUB_STATE_CMD (default hub_state_export.py) from
 #     the store, and the verify_kconfig verdict; exit 0 only when they agree.
 # sideEffects: writes the two artefacts inside HUB_FIXTURE_DIR.
 hub_fixture_run() {
   local config="$HUB_FIXTURE_CONFIG"
-  local scenario_tsvs=(
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/hub_catalog_view.hub.g.tsv"
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/task_card_status.hub.g.tsv"
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/thread_details.hub.g.tsv"
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/reaction_decision.hub.g.tsv"
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/role_reply.hub.g.tsv"
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/agent_task_visible.hub.g.tsv"
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/hub_silent_setup.hub.g.tsv"
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/connect_midrun.hub.g.tsv"
-    "$HUB_FIXTURE_SCENARIO_DIR/generated/sync_status.hub.g.tsv"
-  )
+  local scenario_tsvs=()
   local tsv
-  for tsv in "${scenario_tsvs[@]}"; do
-    if [ ! -f "$tsv" ]; then
-      echo "${config} fixture: missing generated scenario $tsv (run scripts/gen_schema.py)" >&2
-      exit 2
-    fi
-  done
+  while IFS= read -r tsv; do
+    scenario_tsvs+=("$tsv")
+  done < <(hub_fixture_scenarios)
+  if [ "${#scenario_tsvs[@]}" -eq 0 ]; then
+    echo "${config} fixture: no generated hub scenario in $HUB_FIXTURE_SCENARIO_DIR/generated (run scripts/gen_schema.py)" >&2
+    exit 2
+  fi
 
   local tree="$HUB_FIXTURE_DIR/tree-${config}.txt"
   local hub_tsv="$HUB_FIXTURE_DIR/hub-${config}.tsv"
@@ -303,3 +310,10 @@ hub_fixture_main() {
   hub_fixture_seed
   hub_fixture_run
 }
+
+# Executed directly (not sourced): --list prints the scenario set the fixtures
+# run, so a check can compare it with the schema-generated tables.
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--list" ]; then
+  hub_fixture_scenarios
+  exit 0
+fi
