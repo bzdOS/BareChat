@@ -6,9 +6,10 @@
 #   (K4 matrix: local hubd yes -> connect mid-run, server appears mid-run, client
 #   offline -> connect). The shared fixture body (common.sh) seeds the same
 #   registries and runs the same scenario set as K3; topology differs: the hub
-#   starts with no sync marker (offline) and a connect hook (k4_connect) attaches
-#   the server form mid-scenario. The connect transition is exercised by the
-#   connect_midrun scenario; until then the sync face stays "offline".
+#   starts with no sync marker (offline) and a connect hook (connect_server.sh,
+#   named in HUB_CONNECT_CMD) attaches the server form mid-scenario. The connect
+#   transition is exercised by the connect_midrun scenario; until then the sync
+#   face stays "offline".
 # input: see common.sh; K4_KEEP=1 keeps the dir, K4_MUTATE_AFTER_VIEW=1 proves
 #   the verdict red when the catalog changes after the client observed it.
 # output: artefacts tree-k4.txt and hub-k4.tsv in the fixture dir; the verdict.
@@ -21,16 +22,8 @@ HUB_FIXTURE_CONFIG="k4"
 HUB_FIXTURE_SYNC=""
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-# Connect hook: invoked mid-scenario to attach the server form (offline -> synced).
-k4_connect() {
-  if [ -n "${BARECHAT_HS:-}" ]; then
-    export BC_HUB_CONFIG="k4"
-    printf 'synced\n' > "${BC_HUB_DIR}/.sync-status" 2>/dev/null || true
-    echo "k4 connect: BARECHAT_HS=$BARECHAT_HS"
-  else
-    echo "k4 connect: BARECHAT_HS unset; no-op"
-  fi
-}
-export -f k4_connect
+# Connect hook: the runner runs HUB_CONNECT_CMD at the scenario's connect step;
+# the script flips the sync face (offline -> synced). The runner knows no K by name.
+export HUB_CONNECT_CMD="bash $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/connect_server.sh"
 
 hub_fixture_main k4

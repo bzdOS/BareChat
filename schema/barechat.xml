@@ -856,7 +856,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </scenario>
   <scenario id="connect_midrun">
     <step id="offline-card" action="tap" semantics-id="fleet-hub.task-card" value="hub baseline task" platforms="hub" />
-    <step id="offline-status" action="tap" semantics-id="fleet-hub.task-status" value="high" platforms="hub" />
+    <step id="offline-status" action="expect-present" semantics-id="fleet-hub.task-status" platforms="hub" />
     <step id="offline-thread" action="tap" semantics-id="fleet-hub.task-thread" platforms="hub" />
     <step id="connect" action="connect" platforms="hub" />
     <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub" />

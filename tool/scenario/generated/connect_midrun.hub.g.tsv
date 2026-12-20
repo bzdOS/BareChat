@@ -1,7 +1,7 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 offline-card	tap	fleet-hub.task-card	-	-	-	hub baseline task	-	yes
-offline-status	tap	fleet-hub.task-status	-	-	-	high	-	yes
+offline-status	expect-present	fleet-hub.task-status	-	-	-	-	-	yes
 offline-thread	tap	fleet-hub.task-thread	-	-	-	-	-	yes
 connect	connect	-	-	-	-	-	-	yes
 expect-space	expect-present	fleet-hub.space	-	-	-	-	-	yes
