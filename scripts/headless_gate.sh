@@ -25,10 +25,12 @@
 #      HG_HS_BIN (matrix-hs binary for self-contained --core console, default
 #      /var/lib/barechat-autobuild/bin/matrix-hs), BC_CONSOLE_BIN (console binary: when supplied
 #      in the env it is used as-is but checked for this tree's ignore/unignore verbs; when absent
-#      --core console builds bc_console from the tree into HG_CORE_TARGET_DIR and uses that).
+#      --core console builds bc_console from the tree into HG_CORE_TARGET_DIR and uses that),
+#      HG_CONSOLE_JOBS (console scenarios run at once in --core console, default 6).
 # --core console is self-contained: it raises its own matrix-hs on a free 127.0.0.1
-# port with an empty data dir, registers two fresh users, runs the console scenario,
-# tears the server down and removes the data dir. No shared stands, no permanent accounts.
+# port with an empty data dir, registers a fresh user pair per console scenario, runs
+# the console scenarios (HG_CONSOLE_JOBS of them at once), tears the server down and
+# removes the data dir. No shared stands, no permanent accounts.
 # Two parallel gates do not interfere (distinct ports + data dirs + user names).
 set -u
 
@@ -347,14 +349,31 @@ run_console_selfcontained() {
   fi
 
   # The console scenarios are real scenarios, not smoke assertions: they run
-  # against this same self-contained server with the same two users. The
-  # ignore/unignore visibility guard has B send into the common room while A
-  # ignores and unignores B, and the core's feed/preview filters decide what A
-  # sees; join-state checks the core's room-row encryption flag against the
-  # server's own state. Every generated *.console.g.tsv runs, so a new console
-  # scenario is covered by the gate without a second list to keep in step.
+  # against this same self-contained server. The ignore/unignore visibility
+  # guard has B send into the common room while A ignores and unignores B, and
+  # the core's feed/preview filters decide what A sees; join-state checks the
+  # core's room-row encryption flag against the server's own state. Every
+  # generated *.console.g.tsv runs, so a new console scenario is covered by the
+  # gate without a second list to keep in step.
+  #
+  # Every scenario gets its own user pair and so its own room: with one shared
+  # pair, a scenario's room list held every other scenario's room and a preview
+  # check could read the wrong one. Independent pairs let the scenarios run in
+  # parallel (HG_CONSOLE_JOBS at a time) instead of waiting for each other.
   local acc_file="$data_dir/accounts" acc_cmd="$data_dir/accounts.sh"
   printf '%s=%s\n%s=%s\n' "$user_a" "$pass" "$user_b" "$pass" >"$acc_file"
+  local -a tsvs=() users_a=() users_b=() logs=() rcs=() pids=()
+  local tsv i n start end
+  for tsv in "$ROOT"/tool/scenario/generated/*.console.g.tsv; do
+    tsvs+=("$tsv")
+  done
+  n=${#tsvs[@]}
+  for ((i = 0; i < n; i++)); do
+    users_a[i]="hg_${$}_${i}_${RANDOM}a"
+    users_b[i]="hg_${$}_${i}_${RANDOM}b"
+    printf '%s=%s\n%s=%s\n' "${users_a[i]}" "$pass" "${users_b[i]}" "$pass" >>"$acc_file"
+    logs[i]="$OUT/console-$(basename "${tsvs[i]}" .g.tsv).log"
+  done
   chmod 600 "$acc_file"
   # The gate's users carry a pid suffix, not stand_accounts.sh's [a-z0-9]+ suffix and
   # bc_lin_ prefix: give the driver a one-shot lookup over this gate's own file.
@@ -366,19 +385,45 @@ u="$2"; line="$(grep "^${u}=" "$STAND_ACCOUNTS_FILE" | tail -1)"
 if [ "${3:-}" = "--password" ]; then printf '%s\n' "${line#*=}"; else printf '%s\n' "$u"; fi
 EOS
   chmod +x "$acc_cmd"
-  local tsv tsv_log rc
-  for tsv in "$ROOT"/tool/scenario/generated/*.console.g.tsv; do
-    tsv_log="$OUT/console-$(basename "$tsv" .g.tsv).log"
-    (cd "$ROOT" && WL_USER_A="$user_a" WL_USER_B="$user_b" WL_ACCOUNTS="$acc_file" \
-      WL_ACCOUNTS_CMD="$acc_cmd" BARECHAT_HS="$hs_url" BC_CONSOLE_BIN="$console_bin" \
-      "${PREFIX[@]}" "$HG_PYTHON" tool/scenario/headless_runner.py --driver console \
-      "$tsv") >"$tsv_log" 2>&1
-    rc=$?
-    if [ $rc -ne 0 ]; then
-      CORE_REASON="console scenario $(basename "$tsv") failed: $(grep '^summary:' "$tsv_log" | tail -n 1)"
-      [ -n "$CORE_REASON" ] || CORE_REASON="console scenario $(basename "$tsv") failed: runner exit $rc — $(tail -n 1 "$tsv_log" | cut -c1-160)"
-      return 0
+  for ((i = 0; i < n; i++)); do
+    "$console_bin" register "${users_a[i]}" "$pass" >"$OUT/reg_${i}_a.log" 2>&1 \
+      || { CORE_REASON="register A failed: $(tail -n 1 "$OUT/reg_${i}_a.log")"; return 0; }
+    "$console_bin" register "${users_b[i]}" "$pass" >"$OUT/reg_${i}_b.log" 2>&1 \
+      || { CORE_REASON="register B failed: $(tail -n 1 "$OUT/reg_${i}_b.log")"; return 0; }
+  done
+
+  local jobs="${HG_CONSOLE_JOBS:-6}"
+  case "$jobs" in '' | *[!0-9]* | 0) jobs=6 ;; esac
+  [ "$jobs" -le "$n" ] || jobs=$n
+  # waves of HG_CONSOLE_JOBS scenarios, each wave waited for as a whole: the
+  # scenarios of a wave run at once and the next wave starts when all are done.
+  for ((start = 0; start < n; start += jobs)); do
+    end=$((start + jobs))
+    [ "$end" -le "$n" ] || end=$n
+    for ((i = start; i < end; i++)); do
+      (cd "$ROOT" && WL_USER_A="${users_a[i]}" WL_USER_B="${users_b[i]}" WL_ACCOUNTS="$acc_file" \
+        WL_ACCOUNTS_CMD="$acc_cmd" BARECHAT_HS="$hs_url" BC_CONSOLE_BIN="$console_bin" \
+        "${PREFIX[@]}" "$HG_PYTHON" tool/scenario/headless_runner.py --driver console \
+        "${tsvs[i]}") >"${logs[i]}" 2>&1 &
+      pids[i]=$!
+    done
+    for ((i = start; i < end; i++)); do
+      wait "${pids[i]}"
+      rcs[i]=$?
+    done
+  done
+
+  # the first red in scenario order is the one reported, as the serial loop did
+  local summary
+  for ((i = 0; i < n; i++)); do
+    [ "${rcs[i]}" -eq 0 ] && continue
+    summary="$(grep '^summary:' "${logs[i]}" | tail -n 1)"
+    if [ -n "$summary" ]; then
+      CORE_REASON="console scenario $(basename "${tsvs[i]}") failed: $summary"
+    else
+      CORE_REASON="console scenario $(basename "${tsvs[i]}") failed: runner exit ${rcs[i]} — $(tail -n 1 "${logs[i]}" | cut -c1-160)"
     fi
+    return 0
   done
 
   CORE_STATUS=ok

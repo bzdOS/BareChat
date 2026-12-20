@@ -9,6 +9,7 @@ import subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "scripts", "headless_gate.sh")
 N_TSV = len(glob.glob(os.path.join(ROOT, "tool", "scenario", "generated", "*.headless.g.tsv")))
+N_CONSOLE = len(glob.glob(os.path.join(ROOT, "tool", "scenario", "generated", "*.console.g.tsv")))
 
 
 def fake(path, code=0, out=""):
@@ -268,6 +269,42 @@ def test_console_builds_from_tree_and_runs_that_binary(tmp_path):
     # one runner call per console scenario: every call must get the tree's binary
     bcc = [l for l in open(logs["python"] + ".bcc").read().splitlines() if l]
     assert bcc and set(bcc) == {built}
+
+
+def test_console_scenarios_get_their_own_user_pairs(tmp_path):
+    # one pair per scenario (plus the smoke pair), all distinct: a shared pair
+    # would put every scenario's room into one room list and break the checks.
+    binp = tmp_path / "bcc"
+    clog = fake_console(binp)
+    p, _ = run(tmp_path, ["--core", "console", "--app", "skip"], env={"BC_CONSOLE_BIN": str(binp)})
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "core=console:ok" in last(p)
+    regs = [l.split()[1] for l in open(clog).read().splitlines() if l.startswith("register ")]
+    assert len(regs) == 2 * (N_CONSOLE + 1)
+    assert len(regs) == len(set(regs))
+
+
+def test_console_red_scenario_names_file_and_summary(tmp_path):
+    binp = tmp_path / "bcc"
+    fake_console(binp)
+    p, _ = run(tmp_path, ["--core", "console", "--app", "skip"],
+               python=(1, "summary: 1 problem(s), 0 skipped"), env={"BC_CONSOLE_BIN": str(binp)})
+    assert p.returncode == 1
+    assert "core=console:fail" in last(p)
+    names = [os.path.basename(f) for f in glob.glob(
+        os.path.join(ROOT, "tool", "scenario", "generated", "*.console.g.tsv"))]
+    assert any(n in last(p) for n in names)
+    assert "summary: 1 problem(s), 0 skipped" in last(p)
+
+
+def test_console_jobs_one_runs_every_scenario(tmp_path):
+    binp = tmp_path / "bcc"
+    fake_console(binp)
+    p, logs = run(tmp_path, ["--core", "console", "--app", "skip"],
+                  env={"BC_CONSOLE_BIN": str(binp), "HG_CONSOLE_JOBS": "1"})
+    assert p.returncode == 0, p.stdout + p.stderr
+    runs = [l for l in argv(logs["python"]).splitlines() if "--driver console" in l]
+    assert len(runs) == N_CONSOLE
 
 
 def test_console_stale_binary_refused_loudly(tmp_path):
