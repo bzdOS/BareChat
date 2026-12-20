@@ -138,3 +138,43 @@ def test_matrix_is_not_applied_without_a_hub_row(tmp_path, capsys):
     path = write(tmp_path, "tree-k3.txt", "chatlist.room-row|a room\n")
     assert V.matrix_check("k3", path) == 0
     assert capsys.readouterr().out == ""
+
+
+# --- the cross-config comparison and the documented N/A write rows ----------------
+
+def test_na_semantics_names_the_widgets_of_the_write_scenarios():
+    ids = V.na_semantics("k2")
+    # the three N/A scenarios' generated steps touch exactly these hub widgets
+    for key in ("fleet-hub.task-status", "fleet-hub.hub-board", "fleet-hub.agent-step"):
+        assert key in ids, key
+    assert V.na_semantics("k1") == {} and V.na_semantics("k3") == {}
+
+
+def test_cross_config_na_rows_are_explicit_not_red(tmp_path, capsys):
+    sync = V.HUB_IDS["sync"]
+    # K2 has no local hub: its N/A write scenarios leave the baseline value.
+    write(tmp_path, "tree-k1.txt",
+          f"{sync}|synced\nfleet-hub.task-status|card-1 high\nfleet-hub.space|Флот\n")
+    write(tmp_path, "hub-k1.tsv",
+          f"{sync}\tsynced\nfleet-hub.task-status\tcard-1 high\nfleet-hub.space\tФлот\n")
+    write(tmp_path, "tree-k2.txt",
+          f"{sync}|synced\nfleet-hub.task-status|card-1 normal\nfleet-hub.space|Флот\n")
+    write(tmp_path, "hub-k2.tsv",
+          f"{sync}\tsynced\nfleet-hub.task-status\tcard-1 normal\nfleet-hub.space\tФлот\n")
+    assert V.compare(str(tmp_path)) == 0
+    out = capsys.readouterr().out
+    assert "N/A tree k1-k2 fleet-hub.task-status" in out
+    assert "task_card_status" in out and "reaction_decision" in out
+    assert "verify_kconfig: OK" in out
+
+
+def test_cross_config_non_na_divergence_stays_red(tmp_path, capsys):
+    sync = V.HUB_IDS["sync"]
+    write(tmp_path, "tree-k1.txt", f"{sync}|synced\nfleet-hub.space|Флот\n")
+    write(tmp_path, "hub-k1.tsv", f"{sync}\tsynced\nfleet-hub.space\tФлот\n")
+    write(tmp_path, "tree-k2.txt", f"{sync}|synced\nfleet-hub.space|другое\n")
+    write(tmp_path, "hub-k2.tsv", f"{sync}\tsynced\nfleet-hub.space\tдругое\n")
+    assert V.compare(str(tmp_path)) != 0
+    out = capsys.readouterr().out
+    assert "FAIL: tree-k1.txt != tree-k2.txt" in out
+    assert "fleet-hub.space" in out

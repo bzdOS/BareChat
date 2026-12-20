@@ -101,7 +101,7 @@ def declared_sync(config):
     the post-connect face when the fixture names a connect hook."""
     with open(os.path.join(FIXTURES, "%s.sh" % config), encoding="utf-8") as fh:
         text = fh.read()
-    m = re.search(r"^HUB_FIXTURE_SYNC=(.*)$", text, re.M)
+    m = re.search(r"^HUB_FIXTURE_SYNC=([^#\n]*)", text, re.M)
     face = m.group(1).strip().strip('"') if m else ""
     faces = [face or "offline"]
     if "HUB_CONNECT_CMD" in text:
@@ -110,7 +110,7 @@ def declared_sync(config):
 
 
 def test_the_k_matrix_is_the_fixtures_own_declaration():
-    for config in ("k1", "k3", "k4"):
+    for config in V.CONFIGS:
         assert V.SYNC_BY_CONFIG[config] == declared_sync(config), config
 
 

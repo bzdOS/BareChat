@@ -44,6 +44,40 @@ N_A_BY_CONFIG = {
            ("reaction_decision", "write scenario is N/A on K2"),
            ("role_reply", "write scenario is N/A on K2")],
 }
+GENERATED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated")
+
+
+def na_semantics(config):
+    """semantics id -> the N/A scenarios of this configuration that touch it.
+
+    The K cross-comparison cannot attribute a final-state row to a scenario, but
+    the generated step table of every N/A scenario names the widgets it would
+    have exercised: a row that differs only under those ids is the documented
+    N/A, not a divergence. Anything else stays red. Read from the generated
+    tables, never a hand list.
+    """
+    out = {}
+    for scenario, _reason in N_A_BY_CONFIG.get(config, []):
+        path = os.path.join(GENERATED_DIR, scenario + ".hub.g.tsv")
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            rows = [line.rstrip("\n").split("\t") for line in fh
+                    if line.strip() and not line.startswith("#")]
+            col = rows[0].index("semantics-id")
+            for fields in rows[1:]:
+                sid = fields[col] if len(fields) > col else "-"
+                if sid and sid != "-":
+                    out.setdefault(sid, []).append(scenario)
+    return out
+
+
+def rows_by_key(lines, sep):
+    out = {}
+    for line in lines:
+        key, _, value = line.partition(sep)
+        out.setdefault(key, []).append(value)
+    return out
 
 
 def read_text(path):
@@ -129,13 +163,30 @@ def compare(artifacts_dir):
         for b in CONFIGS:
             if a >= b:
                 continue
-            if a in trees and b in trees and without_sync(trees[a]) != without_sync(trees[b]):
-                print(f"FAIL: tree-{a}.txt != tree-{b}.txt (outside the sync face)")
-                rc = 1
-            if (a in hubs and b in hubs
-                    and without_sync(hubs[a], "\t") != without_sync(hubs[b], "\t")):
-                print(f"FAIL: hub-{a}.tsv != hub-{b}.tsv (outside the sync face)")
-                rc = 1
+            na = {}
+            for c in (a, b):
+                for key, scenarios in na_semantics(c).items():
+                    na.setdefault(key, []).extend(f"{c}/{s}" for s in scenarios)
+            for kind, ext, sep, texts in (("tree", "txt", "|", trees),
+                                         ("hub", "tsv", "\t", hubs)):
+                if a not in texts or b not in texts:
+                    continue
+                left = rows_by_key(without_sync(texts[a], sep), sep)
+                right = rows_by_key(without_sync(texts[b], sep), sep)
+                bad = []
+                for key in sorted(set(left) | set(right)):
+                    if left.get(key) == right.get(key):
+                        continue
+                    if key in na:
+                        owners = ", ".join(dict.fromkeys(na[key]))
+                        print(f"N/A {kind} {a}-{b} {key}: {left.get(key)!r} vs "
+                              f"{right.get(key)!r} (explained by N/A scenario(s) {owners})")
+                    else:
+                        bad.append((key, left.get(key), right.get(key)))
+                if bad:
+                    print(f"FAIL: {kind}-{a}.{ext} != {kind}-{b}.{ext} "
+                          f"(outside the sync face): {bad[:3]}")
+                    rc = 1
     if not trees and not hubs:
         print(f"red: no artefacts in {artifacts_dir} (reason: nothing to verify)")
         return 1
