@@ -1,0 +1,8 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+arm-front-camera	arm-picker	-	-	-	-	camera:note.mp4	-	yes
+tap-attach	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+expect-one-upload	expect-backend-call	-	-	-	-	count:sendMedia:=1	-	yes
+expect-backend-got-note-console	expect-backend-call	-	-	-	-	sendMedia:note.mp4|2072|9cea438ad29d0ecc082410067833da2ad13e3e7d9d1a76423a49e977dc64b902	-	yes

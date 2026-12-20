@@ -1,0 +1,5 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+backend-emits-media-console	backend-emit	-	-	-	-	m.file|отчёт 2026.pdf|application/pdf|1069	-	yes
+expect-file-row	expect-media	chat.message-bubble	-	-	-	file	-	yes

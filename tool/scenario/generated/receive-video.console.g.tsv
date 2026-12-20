@@ -1,0 +1,5 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+backend-emits-media-console	backend-emit	-	-	-	-	m.video|clip.mp4|video/mp4|2072|w=1280|h=720|duration=7000|poster=1	-	yes
+expect-video-poster-console	expect-media	chat.message-bubble	-	-	-	video|9cea438ad29d0ecc082410067833da2ad13e3e7d9d1a76423a49e977dc64b902	-	yes

@@ -1,0 +1,12 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+arm-two-photos	arm-picker	-	-	-	-	media:photo1.jpg,photo2.jpg	-	yes
+tap-attach	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
+tap-photos-tile	tap-text	-	-	photos	-	-	-	yes
+expect-first-staged	expect-text	-	-	-	-	photo1.jpg	-	yes
+expect-second-staged	expect-text	-	-	-	-	photo2.jpg	-	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+expect-two-uploads	expect-backend-call	-	-	-	-	count:sendMedia:=2	-	yes
+expect-backend-got-first	expect-backend-call	-	-	-	-	sendMedia:photo1.jpg|695|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059	-	yes
+expect-backend-got-second	expect-backend-call	-	-	-	-	sendMedia:photo2.jpg|695|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade	-	yes
