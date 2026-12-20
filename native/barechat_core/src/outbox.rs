@@ -473,6 +473,41 @@ pub(crate) async fn retry_pending_send(
     Ok("not_found")
 }
 
+/// Автоматический re-drive recoverable network-сбросов после plain queue resume
+/// (mechanism A). Самоотключённая по сетевой ошибке recoverable очередь будится
+/// глобальным `set_enabled(true)`, но прерванная media-upload/dependent отправка
+/// может остаться не передёрнутой; повторяем её тем же unwedge/retry, что ручной
+/// [retry_pending_send], БЕЗ повторного `enable_send_queue` (вызываемся из
+/// `enable_send_queue` уже после set_enabled, иначе пошёл бы повторный enable).
+/// Только recoverable: у network-сброса `send_error` (QueueWedgeError) None;
+/// unrecoverable wedges (403/token/...) не трогаем — их повторяет только ручной
+/// retry_pending_send, чтобы сохранить контракт ручного retry wedged-отправки.
+/// Лог — только счётчики.
+pub(crate) async fn re_drive_recoverable_echoes(client: &Client, room_ids: &[ruma::OwnedRoomId]) {
+    for room_id in room_ids {
+        let Some(room) = client.get_room(room_id) else { continue; };
+        let Ok((echoes, _updates)) = room.send_queue().subscribe().await else { continue; };
+        let mut re_driven = 0usize;
+        for echo in echoes {
+            let LocalEchoContent::Event { send_handle, send_error, .. } = echo.content else {
+                continue;
+            };
+            // QueueWedgeError Some = unrecoverable wedge (403/token/...): автоматически не трогаем.
+            if send_error.is_some() {
+                continue;
+            }
+            // not-wedged recoverable echo: unwedge шлёт notify + RetryEvent и передёргивает
+            // dependent/upload; mark_as_unwedged для него no-op.
+            if send_handle.unwedge().await.is_ok() {
+                re_driven += 1;
+            }
+        }
+        if re_driven > 0 {
+            tracing::info!("queue_auto_recover: re_driven={re_driven}");
+        }
+    }
+}
+
 /// A failed outbox row of `room_id` (see [FAILED_BEFORE_QUEUE]) by its transaction id:
 /// (content JSON, event type), or None when there is none.
 pub(crate) fn failed_outbox_row(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str) -> Option<(String, String)> {

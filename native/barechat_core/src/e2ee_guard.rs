@@ -1081,7 +1081,7 @@ impl QueueResumeNote {
 ///
 /// `only_stopped`: skip rooms whose queue is running (not stopped by an
 /// error); used by the callers that merely make sure the queue is enabled.
-async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client, only_rooms: &[ruma::OwnedRoomId], only_stopped: bool, budget: Duration) -> Vec<ruma::OwnedRoomId> {
+async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client, only_rooms: &[ruma::OwnedRoomId], only_stopped: bool, budget: Duration) -> (Vec<ruma::OwnedRoomId>, Vec<ruma::OwnedRoomId>) {
     // Rooms that hold requests the queue would encrypt (candidates), and those
     // among them whose recipients were verified (ready). A candidate that is not
     // ready when the pass ends, however it ends (budget included), is HELD.
@@ -1151,7 +1151,9 @@ async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client
         tracing::info!("queue_resume: refresh budget ended");
     }
     let ready = ready.into_inner().unwrap_or_default();
-    candidates.into_inner().unwrap_or_default().into_iter().filter(|r| !ready.contains(r)).collect()
+    let processed = candidates.into_inner().unwrap_or_default();
+    let held = processed.iter().filter(|r| !ready.contains(r)).cloned().collect();
+    (held, processed)
 }
 
 /// Longest the device refresh of one queue resume may delay the re-enabling
@@ -1186,13 +1188,15 @@ pub async fn enable_send_queue(state: &AccountState, client: &Client, after_outa
     // The held rooms are asked again every QUEUE_RESUME_RETRY_PAUSE while the
     // one budget of the resume lasts; the budget is not extended.
     let deadline = std::time::Instant::now() + QUEUE_RESUME_REFRESH_BUDGET;
-    let mut held = refresh_rooms_before_queue_resume(state, client, &[], !after_outage, QUEUE_RESUME_REFRESH_BUDGET).await;
+    let (mut held, mut processed) = refresh_rooms_before_queue_resume(state, client, &[], !after_outage, QUEUE_RESUME_REFRESH_BUDGET).await;
     while !held.is_empty() {
         let left = deadline.saturating_duration_since(std::time::Instant::now());
         if left <= QUEUE_RESUME_RETRY_PAUSE { break; }
         tokio::time::sleep(QUEUE_RESUME_RETRY_PAUSE).await;
         let left = deadline.saturating_duration_since(std::time::Instant::now());
-        held = refresh_rooms_before_queue_resume(state, client, &held, !after_outage, left).await;
+        let (h, p) = refresh_rooms_before_queue_resume(state, client, &held, !after_outage, left).await;
+        held = h;
+        processed.extend(p);
     }
     // Budget over: the queue wakes as before, however many rooms are still not
     // verified (a member that never has a device must not stop the account's
@@ -1201,6 +1205,13 @@ pub async fn enable_send_queue(state: &AccountState, client: &Client, after_outa
         tracing::info!("queue_resume: held rooms={} woke after budget", held.len());
     }
     client.send_queue().set_enabled(true).await;
+    // Recoverable re-drive after a plain resume (mechanism A): на plain-resume (after_outage=false) refresh дошёл только до
+    // самоотключённых recoverable-комнат (only_stopped=true); после global wake передёргиваем их
+    // pending/dependent отправки тем же re-drive, что ручной retry. Outage-resume и running-очередь
+    // сюда не попадают; unrecoverable/403/token wedges helper пропускает по send_error=Some.
+    if !after_outage && !processed.is_empty() {
+        crate::outbox::re_drive_recoverable_echoes(client, &processed).await;
+    }
 }
 
 /// Set while a background queue resume (device refresh, then the enable) runs,
