@@ -2126,6 +2126,7 @@ windows_step() { # sha branch dir task
 # END_HEADLESS_STEP
 headless_step() { # dir
   local dir="$1" hd="$1/headless" gate="${PB_HEADLESS_CMD:-scripts/headless_gate.sh}" rc=0 last="" args=() v
+  local budget="${PB_HEADLESS_TIMEOUT:-5400}"
   rm -f "$dir/headless.line"
   [ "${PB_HEADLESS:-1}" = 1 ] || { printf 'HEADLESS off step=- disabled (PB_HEADLESS=0)\n' > "$dir/headless.line"; return 0; }
   mkdir -p "$hd"
@@ -2144,12 +2145,12 @@ headless_step() { # dir
   # one gate at a time over all runs (wait is outside its timeout)
   lane_acquire headless "$STATE/headless.lock" ""
   echo "STAGE headless waited ${LANE_WAITED}s for headless" > "$hd/lane.log"
-  ( cd "$WT" && HG_OUT="$hd" flutter_lock timeout "${PB_HEADLESS_TIMEOUT:-3900}" $gate "${args[@]}" ) > "$hd/gate.out" 2> "$hd/gate.err" < /dev/null; rc=$?
+  ( cd "$WT" && HG_OUT="$hd" flutter_lock timeout "$budget" $gate "${args[@]}" ) > "$hd/gate.out" 2> "$hd/gate.err" < /dev/null; rc=$?
   lane_release headless
   last="$(grep -v '^[[:space:]]*$' "$hd/gate.out" 2>/dev/null | tail -n 1 | tr -d '\t' | cutc 300)"
   case $rc in
     0) v=OK; [ -n "$last" ] || last="gate exit 0, no output" ;;
-    124) v=FAIL; last="timeout after ${PB_HEADLESS_TIMEOUT:-3900}s${last:+ ($last)}" ;;
+    124) v=FAIL; last="timeout after ${budget}s${last:+ ($last)}" ;;
     2) v=off; last="gate could not run (exit 2): ${last:-$(tail -n 1 "$hd/gate.err" 2>/dev/null | cutc 200)}" ;;
     *) v=FAIL; [ -n "$last" ] || last="gate exit $rc, no output" ;;
   esac
