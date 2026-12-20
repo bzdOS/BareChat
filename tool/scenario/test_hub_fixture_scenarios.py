@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -134,3 +135,41 @@ def test_k2_na_lines_are_exactly_the_client_write_scenarios():
     assert all(reason for _, reason in na)
     assert {name for name, _ in na} <= {os.path.basename(p)[: -len(".hub.g.tsv")]
                                        for p in hub_tables(GENERATED)}
+
+
+# --- the generated set covers the hub screen, and stays on it --------------------
+
+SCHEMA = os.path.join(ROOT, "schema", "barechat.xml")
+
+
+def hub_screen_semantics():
+    """The semantics-ids the fleet-hub screen declares in the schema."""
+    screen = next(s for s in ET.parse(SCHEMA).getroot().iter("screen")
+                  if s.get("id") == "fleet-hub")
+    return {w.get("semantics-id") for w in screen.iter("widget") if w.get("semantics-id")}
+
+
+def hub_scenario_semantics():
+    """The semantics-ids the generated hub step tables address."""
+    used = set()
+    for path in hub_tables(GENERATED):
+        for row in hr.load(path):
+            sid = row.get("semantics-id") or ""
+            if sid and sid != "-":
+                used.add(sid)
+    return used
+
+
+def test_every_hub_widget_has_a_scenario():
+    # The hub is its scenarios, not a page: a widget on the screen that no
+    # scenario addresses is a surface nobody checks. Both sides are read from
+    # the schema and the generated tables, never from a hand list here.
+    missing = hub_screen_semantics() - hub_scenario_semantics()
+    assert not missing, "no generated hub scenario uses: %s" % sorted(missing)
+
+
+def test_hub_scenarios_stay_on_the_hub_screen():
+    # The view is the hubd plugin's: a hub scenario step naming another
+    # screen's semantics would be a second view of the hub outside the schema.
+    stray = hub_scenario_semantics() - hub_screen_semantics()
+    assert not stray, "hub scenarios name semantics outside the hub screen: %s" % sorted(stray)
