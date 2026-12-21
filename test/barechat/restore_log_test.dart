@@ -26,7 +26,8 @@ class _NoKeyStoreKeys extends StoreKeyService {
 class _OkStoreKeys extends StoreKeyService {
   _OkStoreKeys() : super(storage: const FlutterSecureStorage());
   @override
-  Future<String> keyFor(String dbPath) async => 'AAAA';
+  Future<String> keyFor(String dbPath, {String Function(int n)? randomB64}) async =>
+      'AAAA';
   @override
   Future<String?> existingKeyFor(String dbPath) async => 'AAAA';
 }
@@ -34,7 +35,8 @@ class _OkStoreKeys extends StoreKeyService {
 class _ThrowingStoreKeys extends StoreKeyService {
   _ThrowingStoreKeys() : super(storage: const FlutterSecureStorage());
   @override
-  Future<String> keyFor(String dbPath) async => throw StateError('boom');
+  Future<String> keyFor(String dbPath, {String Function(int n)? randomB64}) async =>
+      throw StateError('boom');
 }
 
 class _Backend extends MockMatrixBackend {
@@ -108,7 +110,15 @@ void main() {
 
   test('store key unavailable', () async {
     BareChatBackend().storeKeys = _ThrowingStoreKeys();
-    await expectLater(initWith(_Backend()), throwsA(isA<StoreKeyUnavailableException>()));
+    final noLinuxSessionBus =
+        Platform.isLinux && (Platform.environment['DBUS_SESSION_BUS_ADDRESS']?.isEmpty ?? true);
+    if (noLinuxSessionBus) {
+      // On Linux without a session bus the backend falls back to an
+      // unencrypted store (prod behavior) but still logs the unavailable key.
+      await initWith(_Backend());
+    } else {
+      await expectLater(initWith(_Backend()), throwsA(isA<StoreKeyUnavailableException>()));
+    }
     expect(lines, contains('restore: store key unavailable path=$db error=StateError'));
   });
 

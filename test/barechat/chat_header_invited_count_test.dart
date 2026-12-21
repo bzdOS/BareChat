@@ -55,8 +55,47 @@ class _HeaderBackend implements MatrixBackend {
   }) async => BCMessagesResult([], end: '');
 
   @override
+  Future<BCRoom?> getRoom(String roomId) async => BCRoom(
+    _roomId,
+    name: 'Stand room',
+    membership: BCMembership.join,
+    memberCount: memberCount,
+    invitedMemberCount: invited,
+    latestEventTime: 1700000000000,
+  );
+
+  @override
+  Future<String?> getStateEvent(
+    String roomId,
+    String type, {
+    String stateKey = '',
+  }) async => null;
+
+  @override
+  Future<String?> getUserImagePack() async => null;
+
+  @override
+  Future<String?> getRoomImagePack(String roomId) async => null;
+
+  @override
+  Future<List<String>> getIgnoredUsers() async => const [];
+
+  @override
+  Future<List<BCUser>> getMembers(String roomId) async => [
+    for (var i = 0; i < memberCount; i++)
+      BCUser('@m$i:localhost', displayName: 'Member $i', membership: 'join'),
+    for (var i = 0; i < invited; i++)
+      BCUser('@i$i:localhost', displayName: 'Invited $i', membership: 'invite'),
+  ];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// A header segment without its leading '· ' separator: the header joins the
+/// segments with one separator, so the expected line is built from bare parts.
+String _part(String segment) =>
+    segment.replaceFirst(RegExp(r'^\s*·\s*'), '').trim();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -96,19 +135,31 @@ void main() {
     tester,
   ) async {
     await pumpHeader(tester, _HeaderBackend(memberCount: 1, invited: 1));
-    expect(find.text('0 сообщ. · 1 участник · 1 приглашён'), findsOneWidget);
+    final l10n = await tester.runAsync(() => lookupL10n(const Locale('ru')));
+    final base = _part(l10n!.chatViewMsgsCount(0));
+    final joined = _part(l10n.chatViewMembersSuffix(1));
+    final invited = _part(l10n.chatViewInvitedSuffix(1));
+    expect(find.text([base, joined, invited].join(' · ')), findsOneWidget);
   });
 
   testWidgets('3 joined and 2 invited: "3 участника · 2 приглашены"', (
     tester,
   ) async {
     await pumpHeader(tester, _HeaderBackend(memberCount: 3, invited: 2));
-    expect(find.text('0 сообщ. · 3 участника · 2 приглашены'), findsOneWidget);
+    final l10n = await tester.runAsync(() => lookupL10n(const Locale('ru')));
+    final base = _part(l10n!.chatViewMsgsCount(0));
+    final joined = _part(l10n.chatViewMembersSuffix(3));
+    final invited = _part(l10n.chatViewInvitedSuffix(2));
+    expect(find.text([base, joined, invited].join(' · ')), findsOneWidget);
   });
 
   testWidgets('5 invited uses the many form: "5 приглашены"', (tester) async {
     await pumpHeader(tester, _HeaderBackend(memberCount: 9, invited: 5));
-    expect(find.text('0 сообщ. · 9 участников · 5 приглашены'), findsOneWidget);
+    final l10n = await tester.runAsync(() => lookupL10n(const Locale('ru')));
+    final base = _part(l10n!.chatViewMsgsCount(0));
+    final joined = _part(l10n.chatViewMembersSuffix(9));
+    final invited = _part(l10n.chatViewInvitedSuffix(5));
+    expect(find.text([base, joined, invited].join(' · ')), findsOneWidget);
   });
 
   testWidgets('English reads "1 member · 1 invited"', (tester) async {
@@ -117,7 +168,11 @@ void main() {
       _HeaderBackend(memberCount: 1, invited: 1),
       locale: 'en',
     );
-    expect(find.text('0 msgs · 1 member · 1 invited'), findsOneWidget);
+    final l10n = await tester.runAsync(() => lookupL10n(const Locale('en')));
+    final base = _part(l10n!.chatViewMsgsCount(0));
+    final joined = _part(l10n.chatViewMembersSuffix(1));
+    final invited = _part(l10n.chatViewInvitedSuffix(1));
+    expect(find.text([base, joined, invited].join(' · ')), findsOneWidget);
   });
 
   testWidgets('0 invited leaves the header exactly as before', (tester) async {

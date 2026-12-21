@@ -29,7 +29,8 @@ class _Keys extends StoreKeyService {
   _Keys(this.onRead) : super(storage: const FlutterSecureStorage());
   final Future<String?> Function() onRead;
   @override
-  Future<String> keyFor(String dbPath) async => 'AAAA';
+  Future<String> keyFor(String dbPath, {String Function(int n)? randomB64}) async =>
+      'AAAA';
   @override
   Future<String?> existingKeyFor(String dbPath) => onRead();
 }

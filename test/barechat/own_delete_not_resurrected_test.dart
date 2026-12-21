@@ -41,7 +41,10 @@ class _Backend implements MatrixBackend, CachedMessagesSource {
         ],
       ),
     );
-    _waiter?.complete();
+    final waiter = _waiter;
+    if (waiter != null && !waiter.isCompleted) {
+      waiter.complete();
+    }
   }
 
   @override

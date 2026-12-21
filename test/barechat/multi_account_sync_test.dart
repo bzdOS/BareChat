@@ -332,29 +332,46 @@ void main() {
       );
 
       // ── REQ-AUTH-004/REQ-PUSH-008 (killed-process multi-account push):
-      // credentialsForPush must resolve A's REAL push credentials by reusing
-      // its own already-live BackgroundAccountSession's backend — never
-      // opening a second, competing client handle onto the same on-disk
-      // store (BackgroundAccountSession's own safety invariant) — and
-      // wakeBackgroundAccountForPush must recognize A already has a session
-      // running rather than spinning up a duplicate one. A hermetic test
-      // can't prove either of these: both require a REAL logged-in session
-      // (RustSdkBackend.isLoggedIn) to have something real to reuse. ──
-      final creds = await AccountManager().credentialsForPush(fullA);
+      // setPusherForAccount must reuse A's own already-live
+      // BackgroundAccountSession's backend when sending a pusher request for
+      // a background account — never opening a second, competing client
+      // handle onto the same on-disk store (BackgroundAccountSession's own
+      // safety invariant) — and wakeBackgroundAccountForPush must recognize
+      // A already has a session running rather than spinning up a duplicate
+      // one. A hermetic test can't prove the real-store safety: it needs a
+      // real logged-in session (RustSdkBackend.isLoggedIn) to have something
+      // real to reuse. ──
+      final sessionsBeforePush =
+          AccountManager().backgroundSessionUserIdsForTest.length;
+      final pushResult = await AccountManager().setPusherForAccount(
+        fullA,
+        <String, dynamic>{'kind': null, 'app_id': 'im.fluffychat.test'},
+      );
+      // A live, logged-in background session must be reused (no new session)
+      // and the request must be dispatched via its backend (non-null result
+      // from the real homeserver, or at worst a server-side rejection — but
+      // never a null caused by opening/using a wrong handle).
       expect(
-        creds,
+        AccountManager().backgroundSessionUserIdsForTest.length,
+        sessionsBeforePush,
+        reason:
+            "must reuse A's own live BackgroundAccountSession backend, not open a second "
+            'competing handle onto the same on-disk store',
+      );
+      expect(
+        pushResult,
         isNotNull,
         reason:
-            'a live, logged-in background account must resolve real push credentials',
+            'a live, logged-in background account must dispatch the pusher request via its own backend',
       );
-      expect(creds!.homeserver, _hs);
-      final expectedToken = await session.backend.getAccessToken();
+      final unknownResult = await AccountManager().setPusherForAccount(
+        '@no-such-user:localhost',
+        <String, dynamic>{'kind': null},
+      );
       expect(
-        creds.token,
-        expectedToken,
-        reason:
-            "must reuse A's own live BackgroundAccountSession token, not open a second "
-            'competing handle onto the same on-disk store',
+        unknownResult,
+        isNull,
+        reason: 'an unknown userId must not resolve to any account backend',
       );
 
       final sessionsBeforeWake =

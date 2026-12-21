@@ -30,9 +30,9 @@ void main() {
   group('hub widget contract', () {
     test('version constants match ADR §3.1', () {
       expect(hubWidgetLibraryName, 'ui.widgets');
-      expect(hubWidgetSetVersion, '1.0.0');
-      expect(hubWidgetSetVersionNum, 10000);
-      expect(hubWidgetSetVersionNum, 1 * 10000 + 0 * 100 + 0);
+      expect(hubWidgetSetVersion, '1.0.1');
+      expect(hubWidgetSetVersionNum, 10001);
+      expect(hubWidgetSetVersionNum, 1 * 10000 + 0 * 100 + 1);
     });
 
     test('library registers expected names', () {

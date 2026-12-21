@@ -60,12 +60,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ChatlistKeys.popupRoomOptions));
     await tester.pumpAndSettle();
-    final entry = find.descendant(
-      of: find.byType(PopupMenuItem<String>),
-      matching: find.text(
-          locale.languageCode == 'ru' ? 'Выйти' : 'Logout'),
-    );
-    await tester.tap(entry);
+    await tester.tap(find.byKey(ChatlistKeys.menuLogout));
     await tester.pumpAndSettle();
   }
 

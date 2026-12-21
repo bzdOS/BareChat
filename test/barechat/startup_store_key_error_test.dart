@@ -26,7 +26,8 @@ import '../mocks/mock_matrix_backend.dart';
 class _HangingStoreKeys extends StoreKeyService {
   _HangingStoreKeys() : super(storage: const FlutterSecureStorage());
   @override
-  Future<String> keyFor(String dbPath) => Completer<String>().future;
+  Future<String> keyFor(String dbPath, {String Function(int n)? randomB64}) =>
+      Completer<String>().future;
 }
 // END_STARTUP_STORE_KEY_ERROR_FIXTURE
 
