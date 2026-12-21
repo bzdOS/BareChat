@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-room-row	expect-present	chatlist.room-row	-	-	-	-	-	yes
+expect-search-field	expect-present	chatlist.search-field	-	-	-	-	-	yes
+open-more-menu	tap	chatlist.popup-room-options	-	-	-	-	key	yes
+expect-menu-logout	expect-present	chatlist.menu-logout	-	-	-	-	key	yes
+expect-menu-logout-devices	expect-present	chatlist.menu-logout-devices	-	-	-	-	key	yes

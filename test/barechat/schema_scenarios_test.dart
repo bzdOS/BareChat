@@ -34,6 +34,8 @@ import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
+import 'package:barechat/barechat/ui/room_settings.dart';
+import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/login.dart';
 import 'package:barechat/barechat/ui/member_list.dart';
@@ -1100,6 +1102,71 @@ class _AgentCoreBackend extends RustSdkBackend {
   }) => _core.send(request, abort: abort);
 }
 
+Fixture _roomSettingsPresenceFixture() {
+  final backend = _WakingChatBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 2200));
+    BareChatBackend.injectTestBackend(backend);
+    await BareChatBackend().startSync();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const Scaffold(body: BCRoomSettings(roomId: '!r:localhost')),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, finish: () {
+    BareChatBackend().stopSync();
+    backend.dispose();
+  });
+}
+
+Fixture _chatListPresenceFixture() {
+  final backend = _WakingChatBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 2200));
+    BareChatBackend.injectTestBackend(backend);
+    await BareChatBackend().startSync();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCChatList(
+          rooms: [
+            BCRoom('!r:localhost', name: 'Room', membership: BCMembership.join),
+          ],
+          isLoggedIn: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, finish: () {
+    BareChatBackend().stopSync();
+    backend.dispose();
+  });
+}
+
+Fixture _agentSettingsPresenceFixture() {
+  final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
+  final savedStore = AgentStore.instance;
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 2200));
+    AgentStore.instance = AgentStore(secure: secure);
+    BareChatBackend.injectTestBackend(_AgentCoreBackend(const []));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: AgentSettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, finish: () {
+    AgentStore.instance = savedStore;
+  });
+}
+
 /// The agent's rows in the chat list (an API key is saved): the real list
 /// entry opens the real agent chat. The agent store is the app's singleton,
 /// rebuilt on a restart over the same preferences and key storage. With
@@ -1267,6 +1334,12 @@ final Map<String, Fixture> fixtures = {
   'agent-without-login': _agentFixture(
     router: () => GoRouter(routes: AppRoutes.routes),
   ),
+  // presence: room settings screen (logged-in stub), semantics ids only
+  'room-settings-presence': _roomSettingsPresenceFixture(),
+  // presence: agent settings screen with saved key, semantics ids only
+  'agent-settings-presence': _agentSettingsPresenceFixture(),
+  // presence: chat list screen, semantics ids only
+  'chatlist-presence': _chatListPresenceFixture(),
 };
 
 Finder _find(Step s, String sid) {

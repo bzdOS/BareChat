@@ -533,6 +533,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-app-shell-chat-pane-empty-absent" action="expect-absent" semantics-id="app-shell.chat-pane-empty" platforms="headless" />
     <step id="continue-without-account" action="tap" semantics-id="login.continue-without-account" platforms="headless" />
     <step id="expect-add-account-row" action="expect-present" semantics-id="local-home.local-add-account" platforms="headless" />
+    <step id="expect-local-search" action="expect-present" semantics-id="local-home.local-search" platforms="headless" />
+    <step id="open-local-directory" action="tap" semantics-id="app-shell.tab-directory" platforms="headless" />
+    <step id="expect-local-directory-note" action="expect-present" semantics-id="local-home.local-directory-note" platforms="headless" />
+    <step id="expect-local-directory-add-account" action="expect-present" semantics-id="local-home.local-directory-add-account" platforms="headless" />
+    <step id="open-local-settings" action="tap" semantics-id="app-shell.tab-settings" platforms="headless" />
+    <step id="expect-local-settings-add-account" action="expect-present" semantics-id="local-home.local-settings-add-account" platforms="headless" />
+    <step id="expect-local-settings-agent" action="expect-present" semantics-id="local-home.local-settings-agent" platforms="headless" />
+    <step id="expect-local-settings-app" action="expect-present" semantics-id="local-home.local-settings-app" platforms="headless" />
+    <step id="expect-local-settings-about" action="expect-present" semantics-id="local-home.local-settings-about" platforms="headless" />
+    <step id="open-local-chats" action="tap" semantics-id="app-shell.tab-chats" platforms="headless" />
     <step id="expect-entry-setup" action="expect-absent" semantics-id="agent-list-entry.agent-list-entry-setup" platforms="headless" />
     <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
     <step id="expect-signed-out-note" action="expect-present" semantics-id="agent-chat.agent-signed-out-note" platforms="headless" />
@@ -583,6 +593,42 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-no-login-screen" action="expect-absent" semantics-id="login.sign-in" platforms="headless" />
     <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="expect-room-name" action="expect-text" semantics-id="chatlist.room-row" value="Room" platforms="headless" />
+  </scenario>
+
+  <scenario id="room-settings-presence">
+    <step id="expect-change-avatar" action="expect-present" semantics-id="room-settings.change-avatar" platforms="headless" />
+    <step id="expect-name-field" action="expect-present" semantics-id="room-settings.name-field" platforms="headless" />
+    <step id="expect-topic-field" action="expect-present" semantics-id="room-settings.topic-field" platforms="headless" />
+    <step id="expect-copy-room-name" action="expect-present" semantics-id="room-settings.copy-room-name" platforms="headless" />
+    <step id="expect-copy-room-id" action="expect-present" semantics-id="room-settings.copy-room-id" platforms="headless" />
+    <step id="expect-copy-topic" action="expect-present" semantics-id="room-settings.copy-topic" platforms="headless" />
+    <step id="expect-save-name-topic" action="expect-present" semantics-id="room-settings.save-name-topic" platforms="headless" />
+    <step id="expect-is-direct" action="expect-present" semantics-id="room-settings.is-direct" platforms="headless" />
+    <step id="expect-mentions-only" action="expect-present" semantics-id="room-settings.mentions-only" platforms="headless" />
+    <step id="expect-auto-save-media" action="expect-present" semantics-id="room-settings.auto-save-media" platforms="headless" />
+    <step id="expect-muted" action="expect-present" semantics-id="room-settings.muted" platforms="headless" />
+    <step id="expect-acl-add" action="expect-present" semantics-id="room-settings.acl-add" platforms="headless" />
+    <step id="expect-clear-local-cache" action="expect-present" semantics-id="room-settings.clear-local-cache" platforms="headless" />
+    <step id="expect-clear-all-messages" action="expect-present" semantics-id="room-settings.clear-all-messages" platforms="headless" />
+    <step id="expect-leave-room" action="expect-present" semantics-id="room-settings.leave-room" platforms="headless" />
+    <step id="expect-forget-room" action="expect-present" semantics-id="room-settings.forget-room" platforms="headless" />
+  </scenario>
+
+  <scenario id="agent-settings-presence">
+    <step id="expect-provider-select" action="expect-present" semantics-id="agent-settings.agent-provider-select" platforms="headless" />
+    <step id="expect-model-field" action="expect-present" semantics-id="agent-settings.agent-model-field" platforms="headless" />
+    <step id="expect-model-load" action="expect-present" semantics-id="agent-settings.agent-model-load" platforms="headless" />
+    <step id="expect-effort-select" action="expect-present" semantics-id="agent-settings.agent-effort-select" platforms="headless" />
+    <step id="expect-max-tokens-field" action="expect-present" semantics-id="agent-settings.agent-max-tokens-field" platforms="headless" />
+    <step id="expect-access-empty" action="expect-present" semantics-id="agent-settings.agent-access-empty" platforms="headless" />
+  </scenario>
+
+  <scenario id="chatlist-presence">
+    <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-search-field" action="expect-present" semantics-id="chatlist.search-field" platforms="headless" />
+    <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless" />
+    <step id="expect-menu-logout" action="expect-present" semantics-id="chatlist.menu-logout" by="key" platforms="headless" />
+    <step id="expect-menu-logout-devices" action="expect-present" semantics-id="chatlist.menu-logout-devices" by="key" platforms="headless" />
   </scenario>
 
   <!-- Exit guard, the widget-level twin of the desktop exit guard (no guest):

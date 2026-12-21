@@ -24,6 +24,16 @@ expect-app-shell-chat-pane-absent	expect-absent	app-shell.chat-pane	-	-	-	-	-	ye
 expect-app-shell-chat-pane-empty-absent	expect-absent	app-shell.chat-pane-empty	-	-	-	-	-	yes
 continue-without-account	tap	login.continue-without-account	-	-	-	-	-	yes
 expect-add-account-row	expect-present	local-home.local-add-account	-	-	-	-	-	yes
+expect-local-search	expect-present	local-home.local-search	-	-	-	-	-	yes
+open-local-directory	tap	app-shell.tab-directory	-	-	-	-	-	yes
+expect-local-directory-note	expect-present	local-home.local-directory-note	-	-	-	-	-	yes
+expect-local-directory-add-account	expect-present	local-home.local-directory-add-account	-	-	-	-	-	yes
+open-local-settings	tap	app-shell.tab-settings	-	-	-	-	-	yes
+expect-local-settings-add-account	expect-present	local-home.local-settings-add-account	-	-	-	-	-	yes
+expect-local-settings-agent	expect-present	local-home.local-settings-agent	-	-	-	-	-	yes
+expect-local-settings-app	expect-present	local-home.local-settings-app	-	-	-	-	-	yes
+expect-local-settings-about	expect-present	local-home.local-settings-about	-	-	-	-	-	yes
+open-local-chats	tap	app-shell.tab-chats	-	-	-	-	-	yes
 expect-entry-setup	expect-absent	agent-list-entry.agent-list-entry-setup	-	-	-	-	-	yes
 open-agent-chat	tap	agent-list-entry.agent-list-entry	-	-	-	-	-	yes
 expect-signed-out-note	expect-present	agent-chat.agent-signed-out-note	-	-	-	-	-	yes

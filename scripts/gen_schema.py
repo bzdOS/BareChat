@@ -352,6 +352,8 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
                          "edit-own", "agent-model-switch", "agent-conversation-kept",
                           "agent-without-login", "register", "send-video-note",
                           "report-message", "ignore-user",
+                          "room-settings-presence", "agent-settings-presence",
+                          "chatlist-presence",
                          # wave 1 of the media place: the same tables run on the
                          # console driver against the real core
                          "receive-archive", "receive-nonlatin", "receive-image-exif",
