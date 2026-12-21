@@ -395,8 +395,10 @@ PY
 #   "sweep-low") only when the free space is below that floor, i.e. when the
 #   sweep could not make room, never because a locked file survived it
 #   (measured 21.12: 4.1 GB free, build and scenario OK, verdict red on the
-#   locked leftover alone). E: absent = nothing to sweep (exit 0, "sweep-skip");
-#   a measurement that cannot be read is a FAIL (space is never assumed).
+#   locked leftover alone). E: absent = nothing to sweep (exit 0, "sweep-skip"),
+#   and so is a drive that vanished with leftovers still listed (exit 0): the
+#   build then names the missing drive, the sweep does not mask it. Space is
+#   never assumed: a summary that cannot be read at all is a FAIL.
 #   Seam: PB_WIN_DISK_SWEEP_CMD (runs in the build tree) for tests; the
 #   caller maps exit 2 to sweep=skipped and any other non-zero to sweep=FAIL.
 win_disk_sweep_guest() {
