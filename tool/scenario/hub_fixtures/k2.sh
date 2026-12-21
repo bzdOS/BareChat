@@ -158,20 +158,23 @@ k2_join_hub "$BC_CONSOLE_BIN"
 hub_fixture_seed
 k2_wait_seed "$BC_CONSOLE_BIN"
 
-# KNOWN K2 RED (head ruling 2026-12-21): do not loosen, skip or delete the
-# task_card_status expectation to force green. Measured on a fresh trunk
-# bc_console + matrix-hs with baseline-only seed: the runner hub CLI writes
-# the status update into the bridge server hub folder (edit-status pass,
-# hub task update rc=0) and queue/decision appends replicate to hub-tree, but
-# an importance update to an EXISTING task (task-edit high) is not applied to
-# the client hub-tree on K2 - the edited task keeps its pre-edit (normal)
-# importance; the runner summary / verify_kconfig therefore exit 1. This is the hubd replicator/fold
-# task-edit/snapshot boundary (hubd is a separate component, escalated to the
-# orchestrator / hubd owner), NOT the bridge READONLY/C2 room-to-hub path:
-# MATRIX_HS_HUBD_READONLY and the room-to-hub SEND_CMD are unchanged and the
-# owner word for C2 room-to-hub write stays separate. Reproduce with
-# K2_KEEP=1 bash tool/scenario/hub_fixtures/k2.sh and a fresh trunk
-# BC_CONSOLE_BIN; the kept fixture dir holds tree-k2.txt / hub-k2.tsv and the
-# session fleet-tmp run log carries the exact runner/verify lines (the full
-# measured log paths are recorded in the hub run report).
+# The runner's hub-side writes land in the bridge hub folder; the client reads
+# the replicated room. Let the replicator's poll round settle after each write,
+# so the next step reads what was just written. K1/K3/K4 read the folder
+# directly and need no wait; only this server topology does.
+k2_hub_cli_settle() {
+  local real_hub wrapper
+  real_hub="$(command -v hub)" || { echo "k2 fixture: no hub CLI on PATH" >&2; exit 2; }
+  wrapper="$HUB_FIXTURE_DIR/.hub-cli-settle"
+  cat > "$wrapper" <<'EOS'
+#!/usr/bin/env bash
+set -euo pipefail
+"$K2_REAL_HUB" "$@"
+sleep "${K2_WRITE_SETTLE_S:-2}"
+EOS
+  chmod +x "$wrapper"
+  export K2_REAL_HUB="$real_hub" HUB_CLI="$wrapper"
+}
+
+k2_hub_cli_settle
 hub_fixture_run

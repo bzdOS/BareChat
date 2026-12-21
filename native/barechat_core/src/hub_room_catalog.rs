@@ -38,26 +38,61 @@ pub fn fold_hub_files(events: &[Value]) -> BTreeMap<String, String> {
     let mut files: BTreeMap<String, String> = BTreeMap::new();
     for event in events {
         let Some(content) = event.get("content") else { continue };
-        let Some(meta) = content.get(HUB_CONTENT_KEY) else { continue };
 
-        // Path: try new format from net.hubd.raw.path, old format fallback to meta.path
-        let path = content
+        // A Matrix edit (m.replace) carries the replacement body and, when the
+        // publisher re-stamps the vendor bag/raw carrier, under m.new_content;
+        // the m.relates_to relation stays on the top-level content. The task
+        // root PDU keeps the bag on content while an edited client/publisher
+        // puts it inside new_content, so read both (new_content first).
+        let new_content = content.get("m.new_content").filter(|v| v.is_object());
+        let relates_replace = content
+            .get("m.relates_to")
+            .and_then(|r| r.get("rel_type"))
+            .and_then(Value::as_str)
+            == Some("m.replace");
+        let is_replace = relates_replace || new_content.is_some();
+        let body_src = new_content.unwrap_or(content);
+
+        let meta = body_src
+            .get(HUB_CONTENT_KEY)
+            .or_else(|| content.get(HUB_CONTENT_KEY));
+        let Some(meta) = meta else { continue };
+        let raw = body_src
             .get(HUB_RAW_KEY)
-            .and_then(|raw| raw.get("path").and_then(Value::as_str))
+            .or_else(|| content.get(HUB_RAW_KEY));
+
+        // Path: net.hubd.raw.path (new typed carrier), else the legacy meta.path.
+        let path = raw
+            .and_then(|r| r.get("path").and_then(Value::as_str))
             .filter(|p| !p.is_empty())
             .or_else(|| meta.get("path").and_then(Value::as_str))
             .filter(|p| !p.is_empty());
 
+        let kind = meta.get("kind").and_then(Value::as_str).unwrap_or("");
+
+        // A task-root edit is an m.replace of the root card (bag kind task-root,
+        // version N+1, root names the edited event). It has no append file path
+        // of its own: apply its set/patch to the tasks event mirror instead of
+        // pushing a bare patch line the catalog reader cannot turn into a task.
+        if is_replace && kind == "task-root" {
+            let task_id = meta.get("task").and_then(Value::as_str).unwrap_or("");
+            let edit_line = raw
+                .and_then(|r| r.get("line").and_then(Value::as_str))
+                .or_else(|| body_src.get("body").and_then(Value::as_str))
+                .unwrap_or("");
+            apply_task_root_edit(&mut files, path, task_id, edit_line);
+            continue;
+        }
+
         let Some(path) = path else { continue };
 
-        // Text: raw.line + '\n' in new format, otherwise fallback to content.body
-        let text = content
-            .get(HUB_RAW_KEY)
-            .and_then(|raw| raw.get("line").and_then(Value::as_str))
+        // Text: raw.line + '\n' in the typed carrier, otherwise the rendered body.
+        let text = raw
+            .and_then(|r| r.get("line").and_then(Value::as_str))
             .map(|line| format!("{}\n", line))
-            .unwrap_or_else(|| content.get("body").and_then(Value::as_str).unwrap_or("").to_string());
+            .unwrap_or_else(|| body_src.get("body").and_then(Value::as_str).unwrap_or("").to_string());
 
-        match meta.get("kind").and_then(Value::as_str).unwrap_or("") {
+        match kind {
             "append" => files.entry(path.to_string()).or_default().push_str(&text),
             "full" => {
                 files.insert(path.to_string(), text);
@@ -68,6 +103,13 @@ pub fn fold_hub_files(events: &[Value]) -> BTreeMap<String, String> {
             "task" => {
                 files.entry(path.to_string()).or_default();
             }
+            "task-edit" if is_task_patch(&text) => {
+                // A task-edit line carrying a set/patch instead of a full
+                // snapshot (`t`) is an edit of an existing card: apply it to
+                // the last snapshot, since the catalog reader only reads `t`.
+                let task_id = meta.get("task").and_then(Value::as_str).unwrap_or("");
+                apply_task_root_edit(&mut files, Some(path), task_id, text.trim());
+            }
             "task-edit" | "journal" => {
                 files.entry(path.to_string()).or_default().push_str(&text);
             }
@@ -77,6 +119,90 @@ pub fn fold_hub_files(events: &[Value]) -> BTreeMap<String, String> {
     files
 }
 // END_HUB_ROOM_FILES
+
+// START_HUB_TASK_ROOT_EDIT
+// contract:
+//   input: files folded so far (path -> jsonl text), the edit event's raw path
+//     when the publisher sent one, the task id from the task-root bag, and the
+//     edit carrier line (a hubd set/patch event) or the rendered card body.
+//   output: applies a set/patch edit to the last stored task snapshot (`t`) of
+//     that id in the tasks.<node>.events.jsonl mirror and appends an updated
+//     full-snapshot event the catalog reader parses; a body-only replace or an
+//     unknown mirror is a no-op, never a guessed path.
+// sideEffects: mutates only the in-memory folded files.
+fn apply_task_root_edit(
+    files: &mut BTreeMap<String, String>,
+    path: Option<&str>,
+    task_id: &str,
+    edit_line: &str,
+) {
+    let Ok(edit) = serde_json::from_str::<Value>(edit_line) else { return };
+    let Some(patch) = edit.get("patch").and_then(|p| p.as_object()) else { return };
+    let line_id = edit
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(task_id);
+    if line_id.is_empty() {
+        return;
+    }
+
+    // The explicit raw path when it names the event mirror, else the one
+    // tasks.*.events.jsonl file already folded from this room's appends.
+    let mirror = path
+        .filter(|p| p.ends_with(".events.jsonl"))
+        .map(str::to_string)
+        .or_else(|| {
+            files
+                .keys()
+                .find(|k| k.starts_with("tasks.") && k.ends_with(".events.jsonl"))
+                .cloned()
+        });
+    let Some(mirror) = mirror else { return };
+    let Some(text) = files.get(&mirror).cloned() else { return };
+
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut updated: Option<Value> = None;
+    for line in lines.iter().rev() {
+        let Ok(event) = serde_json::from_str::<Value>(line) else { continue };
+        let Some(t) = event.get("t") else { continue };
+        if t.get("id").and_then(Value::as_str) != Some(line_id) {
+            continue;
+        }
+        let mut snapshot = t.clone();
+        if let Some(obj) = snapshot.as_object_mut() {
+            for (key, value) in patch {
+                obj.insert(key.clone(), value.clone());
+            }
+        }
+        let mut new_event = serde_json::Map::new();
+        new_event.insert("ev".to_string(), Value::String("set".to_string()));
+        new_event.insert("id".to_string(), Value::String(line_id.to_string()));
+        new_event.insert("t".to_string(), snapshot);
+        updated = Some(Value::Object(new_event));
+        break;
+    }
+
+    if let Some(new_event) = updated {
+        if let Ok(serialized) = serde_json::to_string(&new_event) {
+            lines.push(serialized);
+            let mut joined = lines.join("\n");
+            joined.push('\n');
+            files.insert(mirror, joined);
+        }
+    }
+}
+
+// contract:
+//   input: one folded line of a task-edit carrier.
+//   output: true when the line is a hubd set/patch event (a patch object and no
+//     full snapshot `t`) - an edit the catalog reader cannot apply on its own.
+// sideEffects: none.
+fn is_task_patch(text: &str) -> bool {
+    let Ok(event) = serde_json::from_str::<Value>(text.trim()) else { return false };
+    event.get("t").is_none() && event.get("patch").map(Value::is_object).unwrap_or(false)
+}
+// END_HUB_TASK_ROOT_EDIT
 
 // START_HUB_ROOM_QUEUES
 // contract:
@@ -167,5 +293,68 @@ mod tests {
     fn a_room_without_a_role_is_not_a_queue_room() {
         let events = vec![json!({"type": "m.room.message", "content": {"body": "x"}})];
         assert!(fold_queue_files(&events).is_empty());
+    }
+
+    #[test]
+    fn replace_task_root_edit_applies_new_content() {
+        let events = vec![
+            json!({"type": "m.room.message", "content": {
+                "body": "add",
+                HUB_RAW_KEY: {"path": "tasks.n.events.jsonl",
+                    "line": "{\"ev\":\"add\",\"id\":\"n-1\",\"t\":{\"id\":\"n-1\",\"text\":\"hub baseline task\",\"importance\":\"normal\"}}"},
+                HUB_CONTENT_KEY: {"kind": "task-edit", "path": "tasks.n.events.jsonl"}
+            }}),
+            json!({"type": "m.room.message", "content": {
+                "body": "* edited card",
+                "m.relates_to": {"rel_type": "m.replace", "event_id": "$root"},
+                "m.new_content": {
+                    "body": "open · fixture-role · high · stamp",
+                    HUB_CONTENT_KEY: {"kind": "task-root", "project": "hubfixture", "task": "n-1", "version": 2, "root": "$root"},
+                    HUB_RAW_KEY: {"path": "tasks.n.events.jsonl",
+                        "line": "{\"ev\":\"set\",\"id\":\"n-1\",\"keyed\":\"origin\",\"patch\":{\"importance\":\"high\"}}"}
+                },
+                HUB_CONTENT_KEY: {"kind": "task-root", "project": "hubfixture", "task": "n-1", "version": 2, "root": "$root"}
+            }}),
+        ];
+        let files = fold_hub_files(&events);
+        let mirror = files
+            .get("tasks.n.events.jsonl")
+            .expect("the task event mirror is folded");
+        let high_line = mirror.lines().any(|l| {
+            l.contains("\"t\"") && l.contains("n-1") && l.contains("\"importance\":\"high\"")
+        });
+        assert!(
+            high_line,
+            "m.replace task-root edit must fold the new high snapshot: {mirror}"
+        );
+    }
+
+    #[test]
+    fn task_edit_patch_line_updates_snapshot() {
+        let events = vec![
+            json!({"type": "m.room.message", "content": {
+                "body": "add",
+                HUB_RAW_KEY: {"path": "tasks.n.events.jsonl",
+                    "line": "{\"ev\":\"add\",\"id\":\"n-1\",\"t\":{\"id\":\"n-1\",\"text\":\"hub baseline task\",\"importance\":\"normal\"}}"},
+                HUB_CONTENT_KEY: {"kind": "task-edit", "path": "tasks.n.events.jsonl", "task": "n-1"}
+            }}),
+            json!({"type": "m.room.message", "content": {
+                "body": "{\"ev\":\"set\",\"id\":\"n-1\",\"keyed\":\"origin\",\"patch\":{\"importance\":\"high\"}}",
+                HUB_RAW_KEY: {"path": "tasks.n.events.jsonl",
+                    "line": "{\"ev\":\"set\",\"id\":\"n-1\",\"keyed\":\"origin\",\"patch\":{\"importance\":\"high\"}}"},
+                HUB_CONTENT_KEY: {"kind": "task-edit", "path": "tasks.n.events.jsonl", "task": "n-1", "version": 2, "root": "$root"}
+            }}),
+        ];
+        let files = fold_hub_files(&events);
+        let mirror = files
+            .get("tasks.n.events.jsonl")
+            .expect("the task event mirror is folded");
+        let high_line = mirror.lines().any(|l| {
+            l.contains("\"t\"") && l.contains("n-1") && l.contains("\"importance\":\"high\"")
+        });
+        assert!(
+            high_line,
+            "a task-edit set/patch line must fold the new high snapshot: {mirror}"
+        );
     }
 }
