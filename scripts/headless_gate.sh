@@ -93,6 +93,7 @@ parse_args() {
     fi
   fi
   case "$CORE" in model | console | skip) ;; *) usage_error "bad --core value" ;; esac
+  [ "$CORE" = model ] && echo "headless_gate: --core model is the offline ModelDriver stub, not the trunk gate; the trunk gate is --core console --app run" >&2
   case "$APP" in run | skip) ;; *) usage_error "bad --app value" ;; esac
   case "$CORE_TESTS" in run | skip) ;; *) usage_error "bad --core-tests value" ;; esac
   # --core console is self-contained and does not need the app part (avoids cargo/flutter under freeze).
