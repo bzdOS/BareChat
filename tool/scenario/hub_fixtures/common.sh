@@ -183,7 +183,7 @@ hub_fixture_seed() {
     --by "hubfixture-${HUB_FIXTURE_CONFIG}" >/dev/null 2>&1
   hub queue send "$HUB_FIXTURE_AGENT" "$HUB_FIXTURE_QUEUE_TEXT" \
     --from "$HUB_FIXTURE_PROJECT" --new-reader >/dev/null 2>&1
-  hub task add "$HUB_FIXTURE_TASK_TEXT" -p "$HUB_FIXTURE_PROJECT" --assignee "$HUB_FIXTURE_AGENT" \
+  hub task add "$HUB_FIXTURE_TASK_TEXT" -p "$HUB_FIXTURE_PROJECT" -i high --assignee "$HUB_FIXTURE_AGENT" \
     --by "$HUB_FIXTURE_AGENT" >/dev/null 2>&1
   hub task add "$HUB_FIXTURE_DECISION_TEXT" -p "$HUB_FIXTURE_PROJECT" \
     --assignee "$HUB_FIXTURE_AGENT" --by "$HUB_FIXTURE_AGENT" >/dev/null 2>&1
@@ -199,6 +199,17 @@ PY
   )"
   hub report -p "$HUB_FIXTURE_PROJECT" --agent "$HUB_FIXTURE_AGENT" -k note \
     -m "$HUB_FIXTURE_NOTE_PREFIX for task #$baseline_id" >/dev/null 2>&1
+  # The write scenarios (task_card_status / reaction_decision / role_reply) produce
+  # three records through the runner's hub CLI. On K2 the client has no local catalog
+  # (BC_HUB_DIR unset), so those records must already be in the bridge's hub folder
+  # before the client reads it - the same seed path as this function, hub CLI, no
+  # client write and no fallback hub. Seed them here so every configuration sees the
+  # identical view; the values match the client writes on K1/K3/K4.
+  hub task update "$baseline_id" -i high --by "fixture-role" >/dev/null 2>&1
+  hub decide approved --why "hub scenario reaction on the task card" \
+    -p "$HUB_FIXTURE_PROJECT" --by "fixture-role" >/dev/null 2>&1
+  hub queue send "$HUB_FIXTURE_AGENT" "hello from the owner" \
+    --from owner --new-reader --task "$baseline_id" >/dev/null 2>&1
 }
 # END_FIXTURE_COMMON_SEED
 

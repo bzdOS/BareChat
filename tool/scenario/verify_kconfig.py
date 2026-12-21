@@ -38,12 +38,9 @@ HUB_DEFAULT = os.path.join(ARTIFACT_DIR, "hub-k3.tsv")
 SYNC_BY_CONFIG = {"k1": ("synced",), "k2": ("synced",), "k3": ("offline",),
                   "k4": ("offline", "synced")}
 # Matrix N/A lines: a scenario that does not apply to a configuration is an explicit
-# line with its reason, never a green.
-N_A_BY_CONFIG = {
-    "k2": [("task_card_status", "write scenario is N/A on K2"),
-           ("reaction_decision", "write scenario is N/A on K2"),
-           ("role_reply", "write scenario is N/A on K2")],
-}
+# line with its reason, never a green. K2 now seeds the write scenarios server-side
+# (hub CLI into the bridge's hub folder, BC_HUB_DIR unset), so it applies like K1/K3/K4.
+N_A_BY_CONFIG = {}
 GENERATED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated")
 
 
