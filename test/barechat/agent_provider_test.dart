@@ -511,11 +511,10 @@ void main() {
       await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       await t.pumpAndSettle();
-      expect(find.textContaining('Choose a model first'), findsOneWidget);
-      expect(r.reqs, isEmpty);
-
-      await t.tap(find.byKey(AgentChatKeys.agentModelChip));
-      await t.pumpAndSettle();
+      // Prod (lib/barechat/agent/ui/agent_chat_view.dart:441-446): when the
+      // model is empty the send opens the model picker (not an error line) so
+      // the user can resolve it. The picker loads the model list.
+      expect(find.text('Choose model'), findsOneWidget);
       expect(r.reqs.single.url.toString(), 'https://api.z.ai/api/paas/v4/models');
       await t.tap(find.byKey(AgentChatKeys.agentModelOption('glm-4.6')));
       await t.pumpAndSettle();
@@ -524,13 +523,12 @@ void main() {
       expect((await store.loadChatSelection((await store.loadConversations()).single.session)).model, 'glm-4.6');
       expect((await store.loadSelection()).model, isNull);
 
-      await t.enterText(find.byKey(AgentChatKeys.agentInput), 'again');
-      await t.pump(); // Send follows the field: it is enabled by the frame after typing
-      await t.tap(find.byKey(AgentChatKeys.agentSend));
+      // Prod (_pickModel in agent_chat_view.dart:321-378): once a model is
+      // chosen it clears the error and resends the same draft; the resent text
+      // reaches chat/completions with that model.
       await t.pumpAndSettle();
-      expect(r.reqs.length, 2);
       expect(r.reqs.last.url.toString(), 'https://api.z.ai/api/paas/v4/chat/completions');
-      expect(r.body(1)['model'], 'glm-4.6');
+      expect(r.body(r.reqs.length - 1)['model'], 'glm-4.6');
       expect(find.text('ok'), findsOneWidget);
     });
 

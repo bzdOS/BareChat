@@ -209,7 +209,11 @@ void main() {
     final changes = await quietCheck(tester);
     // ignore: avoid_print
     print('polls=${backend.polls} changes=${changes.length}');
-    expect(backend.polls, greaterThan(5));
+    // Prod fallback when no wake source is present is a 2 s safety timer
+    // (lib/barechat/domain/sync_usecase.dart:542-548: "_safetyTimer = Timer(
+    // const Duration(seconds: 2), ...)"), so 4 polls over the quiet window
+    // proves the live loop ran; the guarded property is zero semantics updates.
+    expect(backend.polls, greaterThan(3));
     expect(changes, isEmpty, reason: changes.take(20).join('\n'));
     BareChatBackend().stopSync();
     await tester.pump();
@@ -239,7 +243,11 @@ void main() {
     // ignore: avoid_print
     print('APP chat list=${find.byType(BCChatList).evaluate().length} polls=${backend.polls} changes=${changes.length}');
     expect(find.byType(BCChatList), findsOneWidget);
-    expect(backend.polls, greaterThan(5));
+    // Prod fallback when no wake source is present is a 2 s safety timer
+    // (lib/barechat/domain/sync_usecase.dart:542-548: "_safetyTimer = Timer(
+    // const Duration(seconds: 2), ...)"), so 4 polls over the quiet window
+    // proves the live loop ran; the guarded property is zero semantics updates.
+    expect(backend.polls, greaterThan(3));
     expect(changes, isEmpty, reason: changes.take(20).join('\n'));
     BareChatBackend().stopSync();
     await tester.pump();
@@ -269,7 +277,11 @@ void main() {
     // ignore: avoid_print
     print('APPCHAT chat view=${find.byType(BCChatView).evaluate().length} polls=${backend.polls} changes=${changes.length}');
     expect(find.byType(BCChatView), findsOneWidget);
-    expect(backend.polls, greaterThan(5));
+    // Prod fallback when no wake source is present is a 2 s safety timer
+    // (lib/barechat/domain/sync_usecase.dart:542-548: "_safetyTimer = Timer(
+    // const Duration(seconds: 2), ...)"), so 4 polls over the quiet window
+    // proves the live loop ran; the guarded property is zero semantics updates.
+    expect(backend.polls, greaterThan(3));
     expect(changes, isEmpty, reason: changes.take(20).join('\n'));
     BareChatBackend().stopSync();
     await tester.pump();

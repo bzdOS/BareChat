@@ -133,17 +133,22 @@ void main() {
       () async => {'state': 'created', 'recovery_key': _key},
     );
     expect(b.ensureCalls, 1);
-    expect(find.text('Your recovery key'), findsOneWidget);
-    // Revealable: masked until the user asks for it.
+    // Prod (lib/barechat/ui/history_backup_prompt.dart:47-72): on 'created'
+    // it shows a non-blocking SnackBar notice (l10n.historyBackupCreatedNotice,
+    // intl_en.arb "historyBackupCreatedNotice") with action
+    // l10n.backupShowKeyButton opening the backup page; it never shows a
+    // recovery-key dialog and never surfaces the key in the notice.
+    expect(
+      find.text(
+        'A key backup was created. Save your recovery key: without it your earlier messages will not open on a new device.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Show recovery key'), findsOneWidget);
     expect(find.text(_key), findsNothing);
-    await tester.tap(find.text('Reveal'));
-    await tester.pump();
-    expect(find.text(_key), findsOneWidget);
-    await tester.tap(find.text('Copy'));
+    await tester.tap(find.text('Show recovery key'));
     await tester.pumpAndSettle();
-    expect(find.text('Your recovery key'), findsNothing);
-    expect(find.text('Recovery key copied'), findsOneWidget);
-    expect(find.text('ROOMS_SCREEN'), findsOneWidget);
+    expect(find.text('RECOVER_SCREEN'), findsOneWidget);
   });
 
   testWidgets('an existing backup shows nothing', (tester) async {

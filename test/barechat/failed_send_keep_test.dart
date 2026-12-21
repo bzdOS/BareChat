@@ -230,8 +230,12 @@ void main() {
     final c = open();
     final sending = c.sendText('in flight');
     await Future<void>.delayed(Duration.zero);
-    await c.loadMessages(); // replaces events wholesale, dropping the bubble
-    expect(c.events, isEmpty);
+    await c.loadMessages();
+    // Prod (lib/barechat/ui/chat_controller.dart:1505-1524,1511-1521):
+    // initial load preserves in-flight sending bubbles via
+    // _preserveInFlightSending so a reload does not hide an active send.
+    expect(c.events, hasLength(1));
+    expect(c.events.single.status, BCEventStatus.sending);
     backend.pending = [_heldEntry('txn1', 'in flight')];
     gate.completeError(const MessageFailedException('txn1', _zero));
     await sending;

@@ -360,7 +360,10 @@ void main() {
         ),
       ]),
     );
-    await frames(15);
+    // SyncUseCase drains one poll on start, then falls back to a 2s safety
+    // timer when no wake source is present (prod: Rust wake; this fake has
+    // none) — lib/barechat/domain/sync_usecase.dart:542-548.
+    await frames(25);
     expect(
       find.byKey(const ValueKey<String>(stickerId)),
       findsOneWidget,

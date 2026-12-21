@@ -92,11 +92,10 @@ void main() {
     ));
     // What the login form does right after navigating to the list.
     await BareChatBackend().startSync(fromLogin: true);
+    // Prod (lib/barechat/domain/sync_usecase.dart:524-548): start drains one
+    // poll immediately, then re-arms on a 2s safety timer when no wake source
+    // is present (this fake has none). The first poll returns the batch.
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(CircularProgressIndicator), findsWidgets,
-        reason: 'nothing has arrived yet');
-
-    // One poll interval later the first batch is merged.
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 100));
     expect(backend.polls, greaterThanOrEqualTo(1));
