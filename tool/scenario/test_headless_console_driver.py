@@ -51,7 +51,8 @@ elif verb == "rooms":
     shown = [e for e in reversed(evs) if e["type"] == "m.room.message" and not e["redacted"]
              and e["sender"] not in state.get("ignored", [])]
     preview = {"body": shown[0]["body"]} if shown else None
-    out = {"ok": True, "op": "rooms", "rooms": [{"room_id": "!r1:x", "preview": preview}]}
+    unread = 0 if mode == "nounread" else len(shown)
+    out = {"ok": True, "op": "rooms", "rooms": [{"room_id": "!r1:x", "preview": preview, "unread": unread}]}
 elif verb in ("ignore", "unignore"):
     target, ignored = sys.argv[4], state.setdefault("ignored", [])
     if verb == "ignore" and target not in ignored:
