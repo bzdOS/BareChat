@@ -385,3 +385,26 @@ def test_core_tests_bad_switch_is_usage_error(tmp_path):
     p, logs = run(tmp_path, ["--core-tests", "maybe"])
     assert p.returncode == 2
     assert argv(logs["tests"]) is None
+
+
+def app_test_argv(logs):
+    return [l for l in argv(logs["flutter"]).splitlines() if l.startswith("test")]
+
+
+def test_app_runs_whole_suite_by_default(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip"])
+    assert p.returncode == 0
+    assert app_test_argv(logs) == ["test test"]
+
+
+def test_app_tests_env_narrows_to_existing_files(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip"],
+                  env={"HG_APP_TESTS": "test/barechat/schema_scenarios_test.dart test/none/gone_test.dart"})
+    assert p.returncode == 0
+    assert app_test_argv(logs) == ["test test/barechat/schema_scenarios_test.dart"]
+
+
+def test_app_tests_env_with_no_existing_file_runs_schema_test(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip"], env={"HG_APP_TESTS": "test/none/gone_test.dart"})
+    assert p.returncode == 0
+    assert app_test_argv(logs) == ["test test/barechat/schema_scenarios_test.dart"]

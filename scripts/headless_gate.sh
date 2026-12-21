@@ -26,7 +26,9 @@
 #      /var/lib/barechat-autobuild/bin/matrix-hs), BC_CONSOLE_BIN (console binary: when supplied
 #      in the env it is used as-is but checked for this tree's ignore/unignore verbs; when absent
 #      --core console builds bc_console from the tree into HG_CORE_TARGET_DIR and uses that),
-#      HG_CONSOLE_JOBS (console scenarios run at once in --core console, default 6).
+#      HG_CONSOLE_JOBS (console scenarios run at once in --core console, default 6),
+#      HG_APP_TESTS (app test files for --app run, space-separated paths under the tree;
+#      unset = the whole test/ suite).
 # --core console is self-contained: it raises its own matrix-hs on a free 127.0.0.1
 # port with an empty data dir, registers a fresh user pair per console scenario, runs
 # the console scenarios (HG_CONSOLE_JOBS of them at once), tears the server down and
@@ -219,11 +221,27 @@ console_has_verbs() {
   return 0
 }
 
-# purpose: run the app part (flutter schema widget test) and log it.
+# purpose: run the app part (the app's flutter tests) and log it.
+# intent: The trunk gate runs the whole suite under test/ (the schema widget test is one of its
+#   files). Until 2026-12-21 this part ran only test/barechat/schema_scenarios_test.dart, so the
+#   other ~700 app test files ran in no gate and a branch could break any of them unseen.
+#   HG_APP_TESTS (space-separated paths under the tree) narrows the run to those files: a branch
+#   check passes the tests of the files the branch touches. Listed paths missing in this tree are
+#   dropped; nothing left means the schema widget test alone. Failing tests stay named in the
+#   "Failing tests:" summary of app.log.
 run_app() {
   APP_STATUS=skip
   APP_REASON=""
   [ "$APP" = run ] || return 0
+  local targets=() t
+  if [ -n "${HG_APP_TESTS+x}" ]; then
+    for t in $HG_APP_TESTS; do
+      [ -f "$ROOT/$t" ] && targets+=("$t")
+    done
+    [ ${#targets[@]} -gt 0 ] || targets=(test/barechat/schema_scenarios_test.dart)
+  else
+    targets=(test)
+  fi
   build_core_lib
   if [ -n "$CORE_LIB_ERR" ]; then
     APP_STATUS=fail
@@ -232,7 +250,7 @@ run_app() {
   fi
   (cd "$ROOT" && LD_LIBRARY_PATH="$HG_CORE_TARGET_DIR/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
     "${PREFIX[@]}" env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
-    "$HG_FLUTTER" test test/barechat/schema_scenarios_test.dart) \
+    "$HG_FLUTTER" test "${targets[@]}") \
     >"$OUT/app.log" 2>&1
   local rc=$?
   if [ $rc -eq 0 ]; then
