@@ -21,6 +21,8 @@ use serde_json::Value;
 
 /// Content key of a hub file event (the bridge's vendor bag, same as a task card's).
 pub const HUB_CONTENT_KEY: &str = "net.hubd.hub";
+/// Content key of the raw carrier holding path/line for typed task/journal events.
+pub const HUB_RAW_KEY: &str = "net.hubd.raw";
 
 /// Content key of a queue block event.
 pub const QUEUE_CONTENT_KEY: &str = "net.hubd.queue";
@@ -37,17 +39,37 @@ pub fn fold_hub_files(events: &[Value]) -> BTreeMap<String, String> {
     for event in events {
         let Some(content) = event.get("content") else { continue };
         let Some(meta) = content.get(HUB_CONTENT_KEY) else { continue };
-        let Some(path) = meta.get("path").and_then(Value::as_str).filter(|p| !p.is_empty()) else {
-            continue;
-        };
-        let body = content.get("body").and_then(Value::as_str).unwrap_or("");
+
+        // Path: try new format from net.hubd.raw.path, old format fallback to meta.path
+        let path = content
+            .get(HUB_RAW_KEY)
+            .and_then(|raw| raw.get("path").and_then(Value::as_str))
+            .filter(|p| !p.is_empty())
+            .or_else(|| meta.get("path").and_then(Value::as_str))
+            .filter(|p| !p.is_empty());
+
+        let Some(path) = path else { continue };
+
+        // Text: raw.line + '\n' in new format, otherwise fallback to content.body
+        let text = content
+            .get(HUB_RAW_KEY)
+            .and_then(|raw| raw.get("line").and_then(Value::as_str))
+            .map(|line| format!("{}\n", line))
+            .unwrap_or_else(|| content.get("body").and_then(Value::as_str).unwrap_or("").to_string());
+
         match meta.get("kind").and_then(Value::as_str).unwrap_or("") {
-            "append" => files.entry(path.to_string()).or_default().push_str(body),
+            "append" => files.entry(path.to_string()).or_default().push_str(&text),
             "full" => {
-                files.insert(path.to_string(), body.to_string());
+                files.insert(path.to_string(), text);
             }
             "section" => {
                 files.entry(path.to_string()).or_default();
+            }
+            "task" => {
+                files.entry(path.to_string()).or_default();
+            }
+            "task-edit" | "journal" => {
+                files.entry(path.to_string()).or_default().push_str(&text);
             }
             _ => continue,
         }
