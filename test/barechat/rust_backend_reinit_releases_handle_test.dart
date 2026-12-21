@@ -88,4 +88,14 @@ void main() {
     b.dispose();
     expect(core.destroyed, [7, 100]);
   });
+
+  test('withLookup omitting wake symbols binds no real wake function', () {
+    // Class guard for the finalize segfault: wake registration is optional.
+    // A fake lookup that provides no wake symbol leaves the binding null
+    // instead of resolving the real wake function, which dispose() would
+    // call with the fake handle.
+    final b = RustSdkBackend.withLookup((_) => null);
+    expect(b.syncWakeSupported, isFalse,
+        reason: 'an un-provided optional wake symbol must not bind the real library');
+  });
 }

@@ -703,8 +703,13 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   /// purpose: A backend whose native calls come from [lookup] (Dart closures
-  ///   keyed by symbol name) instead of the loaded library; a symbol it returns
-  ///   null for resolves in the real library, which must therefore load. The handle is a non-null fake.
+  ///   keyed by symbol name) instead of the loaded library. A symbol [lookup]
+  ///   returns null for is absent from the fake: an optional (nullable) binding
+  ///   becomes null and is never resolved from the real library, so a fake
+  ///   handle cannot meet a real wake function at finalization. Required
+  ///   bindings the fake omits still fall back to the loaded library for the
+  ///   behaviour tests that bind them but never invoke them. The handle is a
+  ///   non-null fake.
   @visibleForTesting
   RustSdkBackend.withLookup(Function? Function(String symbol) lookup, {int handleAddress = 1}) : _available = true {
     _fakeLookup = lookup;
@@ -713,9 +718,17 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _bindNatives();
   }
 
-  F _native<F extends Function>(String symbol, F Function() real) {
+  F _native<F extends Function?>(String symbol, F Function() real) {
     final f = _fakeLookup?.call(symbol);
-    return f != null ? f as F : real();
+    if (f != null) return f as F;
+    // Under a fake backend an optional (nullable) symbol the fake does not
+    // provide is absent: leave it null instead of resolving the real library,
+    // where a real wake function would later be called with a fake handle and
+    // segfault at tester finalization. Required non-nullable bindings keep the
+    // real-library fallback the behaviour fakes rely on for symbols they bind
+    // but never invoke.
+    if (_fakeLookup != null && null is F) return null as F;
+    return real();
   }
 
   void _bindNatives() {
@@ -723,10 +736,10 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _syncStart = PerfTrace.w2('sync_start', _native<_SyncStartDart>('barechat_sync_start', () => _lib!.lookupFunction<_SyncStartC, _SyncStartDart>('barechat_sync_start')));
     // _syncPoll resolved off-isolate in _syncPollIsolate.
     try {
-      _syncRegisterWake = _native<_SyncRegisterWakeDart>('barechat_sync_register_wake', () => _lib!.lookupFunction<_SyncRegisterWakeC, _SyncRegisterWakeDart>('barechat_sync_register_wake'));
+      _syncRegisterWake = _native<_SyncRegisterWakeDart?>('barechat_sync_register_wake', () => _lib!.lookupFunction<_SyncRegisterWakeC, _SyncRegisterWakeDart>('barechat_sync_register_wake'));
     } catch (_) { _syncRegisterWake = null; }
     try {
-      _jobRegisterWake = _native<_JobRegisterWakeDart>('barechat_job_register_wake', () => _lib!.lookupFunction<_JobRegisterWakeC, _JobRegisterWakeDart>('barechat_job_register_wake'));
+      _jobRegisterWake = _native<_JobRegisterWakeDart?>('barechat_job_register_wake', () => _lib!.lookupFunction<_JobRegisterWakeC, _JobRegisterWakeDart>('barechat_job_register_wake'));
     } catch (_) { _jobRegisterWake = null; }
     _lastError = PerfTrace.w1('last_error', _native<_LastErrorDart>('barechat_last_error', () => _lib!.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error')));
     _init = PerfTrace.w2('init', _native<_InitDart>('barechat_init', () => _lib!.lookupFunction<_InitC, _InitDart>('barechat_init')));
