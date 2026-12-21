@@ -17,6 +17,9 @@
 #      HG_CORE_TESTS_TIMEOUT (seconds the core unit tests may run, default 4200; the lib suite
 #      extrapolated to about 3300 s for 810 tests on 20.12 under host load, so a hung test is
 #      named instead of eating the whole gate's budget),
+#      HG_LOCK_WAIT (seconds the port lock may be held before the gate fails, default the
+#      HG_CORE_TESTS_TIMEOUT value; the lock only serializes port selection and the matrix-hs
+#      spawn, but the timeout must exceed a legitimate full gate pass),
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
 #      dir, default CARGO_TARGET_DIR or native/barechat_core/target; <dir>/release goes to
@@ -46,6 +49,7 @@ HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --
 HG_CORE_TESTS_CMD="${HG_CORE_TESTS_CMD:-cargo test --offline -p barechat_core --lib}"
 HG_CORE_TESTS_BIN_CMD="${HG_CORE_TESTS_BIN_CMD:-cargo build --offline --bin bc_console}"
 HG_CORE_TESTS_TIMEOUT="${HG_CORE_TESTS_TIMEOUT:-4200}"
+LOCK_WAIT="${HG_LOCK_WAIT:-${HG_CORE_TESTS_TIMEOUT:-4200}}"
 HG_CORE_TESTS="${HG_CORE_TESTS:-run}"
 # Remember whether the caller supplied a console binary. The fallback path below is only
 # for auto-detect; --core console must never silently fall back to a stale installed binary.
@@ -314,15 +318,16 @@ run_console_selfcontained() {
     [ -n "${data_dir:-}" ] && rm -rf "$data_dir"
   }
   trap cleanup EXIT
+  trap 'cleanup; exit 143' TERM
 
   # serialize port selection + bind so parallel gates never pick the same port
   local lockf="${TMPDIR:-/tmp}/headless-gate-port.lock"
   (
-    flock 9
+    flock -w "$LOCK_WAIT" 9 || { echo "headless_gate: port lock busy (held ${LOCK_WAIT}s)" >&2; exit 1; }
     port="$(find_free_port)" || { echo "no free loopback port" >&2; exit 1; }
     echo "$port" > "$data_dir/port"
     MATRIX_HS_LISTEN="127.0.0.1:$port" MATRIX_HS_DATA_DIR="$data_dir" MATRIX_HS_SERVER_NAME="localhost" \
-      setsid nohup "$hs_bin" >"$data_dir/hs.log" 2>&1 </dev/null &
+      setsid nohup "$hs_bin" >"$data_dir/hs.log" 2>&1 </dev/null 9>&- &
     echo $! > "$pidf"
     local i=0
     while [ "$i" -lt 300 ]; do
@@ -332,6 +337,7 @@ run_console_selfcontained() {
       sleep 0.1; i=$((i+1))
     done
     if [ "$i" -ge 300 ]; then echo "no answer" >&2; exit 1; fi
+    exec 9>&-
   ) 9>"$lockf"
   rc=$?
   if [ $rc -ne 0 ]; then
