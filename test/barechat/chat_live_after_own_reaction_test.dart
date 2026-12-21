@@ -49,6 +49,10 @@ class _FakeBackend implements MatrixBackend {
   Future<void> markRead(String roomId, String eventId) async {}
 
   @override
+  Future<Map<String, dynamic>> getReadUpTo(String roomId) async =>
+      const {'read_up_to_event_id': null};
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -114,9 +118,11 @@ void main() {
     ];
     await BareChatBackend().startSync();
     addTearDown(() => BareChatBackend().stopSync());
-    await tester.pump(const Duration(milliseconds: 1300));
+    // SyncUseCase drains one poll on start, then falls back to a 2s safety
+    // timer when no wake source is present (prod: Rust wake; this fake has none).
+    await tester.pump(const Duration(milliseconds: 2100));
     for (var i = 1; i < ticks.length; i++) {
-      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.pump(const Duration(milliseconds: 2100));
     }
     if (!sendReturnsFirst) {
       b.send.complete();

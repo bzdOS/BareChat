@@ -33,6 +33,7 @@ BCRoom _room(String id, BCEvent? ev) => BCRoom(
 );
 
 List<String> _order(RoomStore s) => s.rooms.map((r) => r.id).toList();
+int _act(RoomStore s, String id) => s.byId(id)!.activityTime;
 
 void main() {
   group('chat-list order ignores non-bumping events', () {

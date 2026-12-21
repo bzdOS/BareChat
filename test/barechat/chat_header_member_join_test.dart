@@ -45,6 +45,20 @@ class _JoinBackend implements MatrixBackend {
   Future<void> markRead(String roomId, String eventId) async {}
 
   @override
+  Future<Map<String, dynamic>> getReadUpTo(String roomId) async =>
+      const {'read_up_to_event_id': null};
+  @override
+  Future<BCRoom?> getRoom(String roomId) async => null;
+  @override
+  Future<String?> getStateEvent(String roomId, String eventType) async => null;
+  @override
+  Future<String?> getRoomImagePack(String roomId) async => null;
+  @override
+  Future<List<String>> getIgnoredUsers() async => const [];
+  @override
+  Future<Map<String, dynamic>?> getPresence(String userId) async => null;
+
+  @override
   Future<BCSyncResult?> syncPoll() async {
     final i = polls < ticks.length ? polls : ticks.length - 1;
     polls++;

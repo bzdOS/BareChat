@@ -96,7 +96,9 @@ void main() {
 
   Future<void> tick(WidgetTester t, BCSyncResult r) async {
     backend.next = r;
-    await t.pump(const Duration(milliseconds: 1100));
+    // SyncUseCase drains one poll on start, then falls back to a 2s safety
+    // timer when no wake source is present (prod: Rust wake; this fake has none).
+    await t.pump(const Duration(milliseconds: 2100));
     // The ask's continuation runs on the real event loop, not fake time.
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
