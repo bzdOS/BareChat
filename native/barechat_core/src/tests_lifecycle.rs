@@ -634,14 +634,40 @@ mod media_at_rest_tests {
         drop(d);
         // Client state reopened from disk only: fresh paths, nothing in memory.
         let (reopened, _) = media_store_for(Some(base.to_str().unwrap()), Some(KEY)).unwrap();
-        let redaction = r#"{"type":"m.room.redaction","event_id":"$red","redacts":"$ev1","content":{}}"#;
-        assert_eq!(erase_media_for_raw_event(&reopened, &KEY, redaction), 1);
-        assert!(archive_get(&reopened.cache, &KEY, "mxc://s/e1").is_none(), "cache blob survived");
-        assert!(archive_get(&reopened.archive, &KEY, "mxc://s/e1").is_none(), "archive blob survived");
-        assert!(!tree_contains(&base, PLAIN), "working copy survived");
+        // Own redaction erases the redacted event's media, leaves the rest.
+        let own = r#"{"type":"m.room.redaction","sender":"@me:localhost","event_id":"$red","redacts":"$ev1","content":{}}"#;
+        assert_eq!(erase_media_for_raw_event(&reopened, &KEY, own, "@me:localhost"), 1);
+        assert!(archive_get(&reopened.cache, &KEY, "mxc://s/e1").is_none(), "own redaction: cache blob survived");
+        assert!(archive_get(&reopened.archive, &KEY, "mxc://s/e1").is_none(), "own redaction: archive blob survived");
+        assert!(!tree_contains(&base, PLAIN), "own redaction: working copy survived");
         assert!(media_cached_path(&reopened, &KEY, "mxc://s/e2").is_some(), "other event erased");
-        // The room index no longer lists the erased url.
-        assert_eq!(index_load(&reopened, &KEY, &media_room_index_key("!r:s")), vec!["mxc://s/e2".to_string()]);
+        assert_eq!(index_load(&reopened, &KEY, &media_room_index_key("!r:s")), vec!["mxc://s/e2".to_string()], "own redaction: index kept other url");
+        // Foreign redaction erases nothing: media and index stay whole even
+        // when it redacts an event this account originally sent.
+        let foreign = r#"{"type":"m.room.redaction","sender":"@evil:localhost","event_id":"$red2","redacts":"$ev2","content":{}}"#;
+        assert_eq!(erase_media_for_raw_event(&reopened, &KEY, foreign, "@me:localhost"), 0, "foreign redaction must not erase");
+        assert!(media_cached_path(&reopened, &KEY, "mxc://s/e2").is_some(), "foreign redaction: media kept");
+        assert!(archive_get(&reopened.cache, &KEY, "mxc://s/e2").is_some(), "foreign redaction: archive blob kept");
+        assert!(tree_contains(&base, b"KEEP-BYTES"), "foreign redaction: working copy kept");
+        assert_eq!(index_load(&reopened, &KEY, &media_room_index_key("!r:s")), vec!["mxc://s/e2".to_string()], "foreign redaction: index whole");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn foreign_redaction_keeps_local_media() {
+        let (d, base) = dirs("g");
+        store_decrypted_media_for(&d, &KEY, "mxc://s/e1", Some("!r:s"), Some("$ev1"), PLAIN).unwrap();
+        drop(d);
+        let (reopened, _) = media_store_for(Some(base.to_str().unwrap()), Some(KEY)).unwrap();
+        // Another user's redaction of this account's event must not erase its
+        // media, archive blob, plain working copy or room index.
+        let foreign = r#"{"type":"m.room.redaction","sender":"@evil:localhost","event_id":"$red","redacts":"$ev1","content":{}}"#;
+        assert_eq!(erase_media_for_raw_event(&reopened, &KEY, foreign, "@me:localhost"), 0, "foreign redaction must not erase");
+        assert!(media_cached_path(&reopened, &KEY, "mxc://s/e1").is_some(), "foreign redaction: media kept");
+        assert!(archive_get(&reopened.cache, &KEY, "mxc://s/e1").is_some(), "foreign redaction: cache blob kept");
+        assert!(archive_get(&reopened.archive, &KEY, "mxc://s/e1").is_some(), "foreign redaction: archive blob kept");
+        assert!(tree_contains(&base, PLAIN), "foreign redaction: working copy kept");
+        assert_eq!(index_load(&reopened, &KEY, &media_room_index_key("!r:s")), vec!["mxc://s/e1".to_string()], "foreign redaction: index whole");
         let _ = std::fs::remove_dir_all(base);
     }
 

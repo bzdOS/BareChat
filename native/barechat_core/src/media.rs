@@ -773,14 +773,20 @@ pub(crate) fn erase_event_media(dirs: &MediaDirs, key: &[u8; 32], event: &str) -
 }
 
 /// Reads one raw sync timeline event; when it is a redaction (or an event
-/// already carrying `redacted_because`) erases the target's indexed media.
-/// Works from disk state only, so it also applies redactions that arrive in
-/// the first sync after the app was closed.
-pub(crate) fn erase_media_for_raw_event(dirs: &MediaDirs, key: &[u8; 32], raw: &str) -> usize {
+/// already carrying `redacted_because`) erases the target's indexed media — but
+/// only when the redaction's sender is this account's own user id. A foreign
+/// redaction (even one authored by the original event's sender) erases nothing:
+/// the media cache, archive, plain working copy and the room/event indexes stay
+/// intact. Works from disk state only, so it also applies redactions that arrive
+/// in the first sync after the app was closed.
+/// `own_user` is this account's Matrix user id (from `client.user_id()`).
+pub(crate) fn erase_media_for_raw_event(dirs: &MediaDirs, key: &[u8; 32], raw: &str, own_user: &str) -> usize {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(raw) else { return 0 };
     let target = if v["type"] == "m.room.redaction" {
+        if v["sender"].as_str() != Some(own_user) { return 0; }
         v["redacts"].as_str().or_else(|| v["content"]["redacts"].as_str()).map(str::to_owned)
     } else if v["unsigned"].get("redacted_because").is_some() {
+        if v["unsigned"]["redacted_because"]["sender"].as_str() != Some(own_user) { return 0; }
         v["event_id"].as_str().map(str::to_owned)
     } else { None };
     match target { Some(t) if !t.is_empty() => erase_event_media(dirs, key, &t), _ => 0 }
@@ -814,11 +820,13 @@ pub(crate) fn register_media_redaction_handler(client: &Client, db_path: Option<
         }
     });
     let db = db_path.map(str::to_owned);
+    let own_user = client.user_id().map(|u| u.to_string()).unwrap_or_default();
     client.add_event_handler(move |raw: matrix_sdk::ruma::serde::Raw<matrix_sdk::ruma::events::AnySyncTimelineEvent>| {
         let db = db.clone();
+        let own_user = own_user.clone();
         async move {
             if let Some((dirs, key)) = media_store_for(db.as_deref(), store_key) {
-                erase_media_for_raw_event(&dirs, &key, raw.json().get());
+                erase_media_for_raw_event(&dirs, &key, raw.json().get(), &own_user);
             }
         }
     });
