@@ -1008,7 +1008,7 @@ class ConsoleDriver(Driver):
             if not v.get("ok"):
                 self.why = "offline-send: " + str(v.get("error") or v)
                 return False
-            self.refs["$offline%d" % (len([k for k in self.refs if k.startswith("$offline")]) + 1)] = v.get("event_id") or ""
+            self.refs["$offline%d" % (len([k for k in self.refs if k.startswith("$offline")]) + 1)] = (v.get("detail") or {}).get("event_id") or ""
             return True
         elif action == "saved-file-sha":
             name = row.get("value") or ""
@@ -1016,10 +1016,11 @@ class ConsoleDriver(Driver):
                 raise RuntimeError("saved-file-sha: no path specified")
             path = self._fixture_path(name) if name in FIXTURES else name
             v = self._call("saved-file-sha", path)
-            if not v.get("ok") or not v.get("sha256"):
+            detail = v.get("detail") or {}
+            if not v.get("ok") or not detail.get("sha256"):
                 self.why = "saved-file-sha: " + str(v.get("error") or v)
                 return False
-            self.refs["$sha256"] = v["sha256"]
+            self.refs["$sha256"] = detail["sha256"]
             return True
         elif action == "backend-emit":
             # B really sends the media into the common room and A syncs; the receive
