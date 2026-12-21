@@ -570,9 +570,9 @@ class _BCBackupPageState extends State<BCBackupPage>
                         ],
                       ),
                     ),
-                    Tooltip(
-                      message: l10n.backupHowItWorksTitle,
-                      child: IconButton(
+                    withHoverTooltip(
+                      l10n.backupHowItWorksTitle,
+                      IconButton(
                         tooltip: l10n.backupHowItWorksTitle,
                         icon: Icon(
                           Icons.help_outline,
@@ -607,7 +607,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                 color: theme.colorScheme.primary,
                               ),
                               const SizedBox(width: 8),
-                              Tooltip(
+                              withTooltipBoundary(Tooltip(
                                 message: _statusUnknown
                                     ? l10n.backupStatusUnknownLabel
                                     : (_status?['enabled'] == true
@@ -628,7 +628,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                             ? BCPalette.of(context).acc
                                             : theme.colorScheme.error),
                                 ),
-                              ),
+                              )),
                               if (_status?['enabled'] == true) ...[
                                 const SizedBox(width: 8),
                                 Icon(
@@ -1039,7 +1039,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Tooltip(
+                  child: withTooltipBoundary(Tooltip(
                     message: l10n.backupStatusUpdatesTooltip,
                     child: Text(
                       l10n.backupStatusRefreshesAutoNote,
@@ -1049,11 +1049,11 @@ class _BCBackupPageState extends State<BCBackupPage>
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
+                  )),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Tooltip(
+                  child: withTooltipBoundary(Tooltip(
                     message: l10n.backupContinuesInAppTooltip,
                     child: Text(
                       l10n.backupRunsBackgroundNote,
@@ -1063,11 +1063,11 @@ class _BCBackupPageState extends State<BCBackupPage>
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
+                  )),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Tooltip(
+                  child: withTooltipBoundary(Tooltip(
                     message: l10n.backupResumesReconnectTooltip,
                     child: Text(
                       l10n.backupResumesReconnectTooltip,
@@ -1077,7 +1077,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
+                  )),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -1352,19 +1352,17 @@ class _BCBackupPageState extends State<BCBackupPage>
                       ),
                     )
                   else
-                    withSemanticsId(
+                    withSemanticsIdAndTooltip(
                       BackupIds.backupEnable,
-                      Tooltip(
-                        message: l10n.backupTurnOnTooltip,
-                        child: FilledButton.icon(
-                          key: BackupKeys.backupEnable,
-                          onPressed: _enable,
-                          icon: const Icon(Icons.lock),
-                          label: Text(
-                            _hybridV2
-                                ? l10n.backupHybridToggleLabel
-                                : l10n.backupEnableButton,
-                          ),
+                      l10n.backupTurnOnTooltip,
+                      FilledButton.icon(
+                        key: BackupKeys.backupEnable,
+                        onPressed: _enable,
+                        icon: const Icon(Icons.lock),
+                        label: Text(
+                          _hybridV2
+                              ? l10n.backupHybridToggleLabel
+                              : l10n.backupEnableButton,
                         ),
                       ),
                     ),
@@ -1428,14 +1426,14 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Tooltip(
+                  withTooltipBoundary(Tooltip(
                     message: l10n.backupSetupCrossSigningDeviceTooltip,
                     child: OutlinedButton.icon(
                       onPressed: _busy ? null : _bootstrapCrossSigning,
                       icon: const Icon(Icons.verified_user),
                       label: Text(l10n.devicesSetupCrossSigningTitle),
                     ),
-                  ),
+                  )),
                   const SizedBox(height: 4),
                   Text(
                     l10n.backupCrossSigningVerifyOthersNote,
@@ -1711,7 +1709,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                   ),
                 ),
                 const SizedBox(height: 8),
-                Tooltip(
+                withTooltipBoundary(Tooltip(
                   message: l10n.backupProtectsHistoryTooltip,
                   child: Text(
                     l10n.backupOptionalRecommendedNote,
@@ -1721,7 +1719,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
+                )),
                 const SizedBox(height: 8),
                 Text(
                   l10n.backupRestoreAnyDeviceNote2,
