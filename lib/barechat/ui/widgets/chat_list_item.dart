@@ -89,6 +89,27 @@ class BCChatListItem extends StatelessWidget {
     this.selected = false,
   });
 
+  /// Число событий этого тике (`newEvents`) с тем же телом и отправителем,
+  /// что и `latestEvent` (previewable message only). Повторы подряд показывают
+  // в превью один раз со счётчиком (пункт 3 задачи).
+  int _trailingRepeatCount(BCRoom room) {
+    final ev = room.latestEvent;
+    if (ev == null || ev.body == null || ev.body!.isEmpty) return 0;
+    if (ev.eventType != 'm.room.message') return 0;
+    if (ev.messageType == 'm.notice') return 0;
+    var count = 0;
+    for (final e in room.newEvents) {
+      if (e.eventType == ev.eventType &&
+          e.messageType == ev.messageType &&
+          e.senderId == ev.senderId &&
+          e.body == ev.body &&
+          !e.isUnpreviewable) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   @override
   Widget build(BuildContext context) {
     final _backend = BareChatBackend();
@@ -168,6 +189,10 @@ class BCChatListItem extends StatelessWidget {
         // false, so say that an encrypted message is there.
         ? l10n.encryptedMessage
         : l10n.noMessagesYet;
+    // П.3: повторы одного тела от одного отправителя в этом тике — показываем
+    // превью один раз со счётчиком повторов.
+    final repeatCount = _trailingRepeatCount(room);
+    final previewBody = repeatCount > 1 ? '$basePreview (×$repeatCount)' : basePreview;
     final senderId = lastEvent?.senderId;
     final shortSender =
         !room.isDirectChat &&
@@ -179,9 +204,9 @@ class BCChatListItem extends StatelessWidget {
               senderId: lastEvent!.senderName!,
           })
         : null;
-    final previewText = shortSender != null && basePreview.isNotEmpty
-        ? '$shortSender: $basePreview'
-        : basePreview;
+    final previewText = shortSender != null && previewBody.isNotEmpty
+        ? '$shortSender: $previewBody'
+        : previewBody;
 
     // REQ-PLAT-020: gates haptic feedback on the app's own "Haptic feedback"
     // setting. This uses Material's InkWell (for the ripple), which doesn't

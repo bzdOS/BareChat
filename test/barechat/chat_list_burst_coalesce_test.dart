@@ -150,4 +150,74 @@ void main() {
     expect(find.text('Room ${n % 15} v$n'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('пункт 3: превью с счётчиком повторов тела одного отправителя', (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'BareChat',
+      packageName: 'chat.barechat.barechat',
+      version: 'test-version',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
+    await AppState().setRoomListFilter(BCChatFilter.all.name);
+    final backend = _Backend([]);
+    BareChatBackend.injectTestBackend(backend);
+    addTearDown(BareChatBackend.resetBackend);
+    final sub = BareChatBackend().onSync.listen((_) => _notify());
+    addTearDown(sub.cancel);
+    tester.view.physicalSize = const Size(400, 8000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const BCChatList()),
+        GoRoute(path: '/bc/login', builder: (_, _) => const SizedBox()),
+        GoRoute(path: '/bc/whatsnew', builder: (_, _) => const SizedBox()),
+      ],
+    );
+    await tester.pumpWidget(MaterialApp.router(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      routerConfig: router,
+    ));
+    await BareChatBackend().startSync(fromLogin: true);
+    await tester.pump(const Duration(seconds: 2));
+    BareChatBackend().syncStoreForTest.merge([
+      BCRoom(
+        '!r:dup:l',
+        name: 'Dup',
+        isDirectChat: true,
+        latestEvent: BCEvent(
+          'e1',
+          senderId: '@b:l',
+          body: 'Hi',
+          eventType: 'm.room.message',
+          messageType: 'm.text',
+          originServerTs: 1000,
+        ),
+        newEvents: List.generate(
+          5,
+          (i) => BCEvent(
+            'e$i',
+            senderId: '@b:l',
+            body: 'Hi',
+            eventType: 'm.room.message',
+            messageType: 'm.text',
+            originServerTs: 1000 + i,
+          ),
+        ),
+      ),
+    ]);
+    _notify();
+    await tester.pump(const Duration(seconds: 2));
+    // Превью — тело одного тела один раз со счётчиком повторов.
+    expect(find.text('Hi (×5)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    BareChatBackend().stopSync();
+  });
 }
