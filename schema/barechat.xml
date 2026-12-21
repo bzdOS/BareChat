@@ -543,6 +543,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-confirm-send-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-send" platforms="headless" />
     <step id="expect-hub-task-absent" action="expect-absent" semantics-id="agent-chat.agent-hub-task" platforms="headless" />
     <step id="expect-hub-overview-absent" action="expect-absent" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
+    <step id="expect-user-message" action="expect-text" semantics-id="agent-chat.agent-user-message" value="plan my week" platforms="headless" />
   </scenario>
 
   
