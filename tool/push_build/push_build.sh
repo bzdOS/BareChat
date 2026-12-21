@@ -380,6 +380,50 @@ PY
 }
 # END_WIN_BUNDLE_PRESENT
 
+# START_WIN_DISK_SWEEP_GUEST
+# purpose: remove one-off throwaway tree copies on the guest E: drive that fill it.
+# intent: only the stale-copy classes bc-guard-*, bc-p2-*, bc<digits> (e.g. bc245)
+#   under E:\ are removed; ewdk, bc-guest, bc-gb and anything else are never
+#   touched. Runs from the tree root (tool/windows on sys.path); the PowerShell
+#   text sits in a quoted heredoc so the shell expands nothing in it. Best-effort:
+#   a locked/in-use copy is reported but does not abort the sweep of the rest.
+#   Seam: PB_WIN_DISK_SWEEP_CMD (runs in the build tree) for tests.
+win_disk_sweep_guest() {
+  python3 - <<'PY'
+import sys
+sys.path.insert(0, 'tool/windows')
+import guest_agent as G
+ps = r'''$ErrorActionPreference = 'Continue'
+$root = 'E:\'
+$names = @()
+if (Test-Path -LiteralPath $root) {
+  $names = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^bc-guard-.*' -or $_.Name -match '^bc-p2-.*' -or $_.Name -match '^bc[0-9]+$' } |
+    Select-Object -ExpandProperty Name)
+}
+$removed = @(); $failed = @()
+foreach ($n in $names) {
+  $p = Join-Path $root $n
+  try {
+    Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop
+    $removed += $n
+  } catch {
+    $failed += ($n + ': ' + (([string]$_.Exception.Message) -replace '\s+', ' '))
+  }
+}
+$drv = Get-PSDrive E -ErrorAction SilentlyContinue
+$free = if ($drv) { [int64]$drv.Free } else { -1 }
+Write-Output ('sweep removed=' + ($removed -join ',') + ' failed=' + ($failed.Count) + ' free=' + $free)
+foreach ($f in $failed) { Write-Output ('sweep-fail: ' + $f) }
+if ($failed.Count -gt 0) { exit 2 }
+'''
+rc, out = G.guest_ps(ps, 300)
+print(out)
+sys.exit(1 if rc else 0)
+PY
+}
+# END_WIN_DISK_SWEEP_GUEST
+
 win_reclaim_stale() { # [logfile]
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
   local log="${1:-}" w rc=0 out
@@ -2004,6 +2048,15 @@ windows_step() { # sha branch dir task
     fi
     # A reused app build still needs the guest's input* leftovers from earlier runs removed.
     win_reclaim_stale "$wd/lane.log"
+    # Remove one-off throwaway tree copies on E: (bc-guard-*/bc-p2-*/bcNNN) before build/retention.
+    # They fill the disk (class: no ceiling, no creator cleanup) and break file generation. ewdk/bc-guest/bc-gb untouched.
+    local sweep=ok
+    if [ -n "${PB_WIN_DISK_SWEEP_CMD:-}" ] || [ -n "${BC_GUEST_DOMAIN:-}" ]; then
+      ( cd "$WT" && ${PB_WIN_DISK_SWEEP_CMD:-win_disk_sweep_guest} ) > "$wd/disk-sweep.log" 2>&1; rc=$?
+      case $rc in 0) ;; *) sweep=FAIL ;; esac
+    else
+      echo "disk sweep skipped (no guest domain)" > "$wd/disk-sweep.log"
+    fi
   ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
     case $rc in 0) ;; 2) prune=SKIPPED ;; *) prune=FAIL ;; esac
     if [ -z "${REUSE_windows:-}" ]; then
@@ -2086,6 +2139,9 @@ windows_step() { # sha branch dir task
   if [ -z "$step" ] && [ "$wipe" = FAIL ]; then
     step=wipe; reason="$(tail -1 "$wd/wipe.log" | tr -d '\n\t' | cutc 160)"; reason="${reason:-wipe failed, see wipe.log}"
   fi
+  if [ -z "$step" ] && [ "${sweep:-ok}" = FAIL ]; then
+    step=disk-sweep; reason="$(tail -1 "$wd/disk-sweep.log" | tr -d '\n\t' | cutc 160)"; reason="${reason:-disk sweep failed, see disk-sweep.log}"
+  fi
   [ -z "$step" ] || v=FAIL
   # START_STAND_PROBE_WINDOWS
   local probe="" ; local -a pc=()
@@ -2107,7 +2163,7 @@ windows_step() { # sha branch dir task
   printf 'WINDOWS %s step=%s prune=%s wipe=%s scenario=%s %s%s\n' "$v" "${step:--}" "$prune" "$wipe" "$scn" "${reason:-$last}" "$reused" > "$dir/windows.line"
   win_reclaim_stale "$wd/lane.log"
   lane_release windows-guest
-  say "WINDOWS $v ${sha:0:12} step=${step:--} prune=$prune wipe=$wipe"
+  say "WINDOWS $v ${sha:0:12} step=${step:--} prune=$prune wipe=$wipe sweep=${sweep:-ok}"
   printf 'NOTE: #%s push_build windows %s: %s (step: %s, prune: %s, scenario: %s) %s. Log: %s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$shown" | hub_say
   return 0
 }
