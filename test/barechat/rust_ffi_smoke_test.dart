@@ -5,6 +5,7 @@
 import 'dart:ffi';
 import 'dart:io';
 import 'package:ffi/ffi.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 // barechat_init(db_path, store_key) — store_key is the base64 at-rest
 // key for the store; nullptr/empty means "unencrypted", which is what
@@ -68,6 +69,16 @@ typedef _ImportSessionD =
     );
 
 void main() {
+  // The headless gate runs every test/ file under `flutter test`; a raw
+  // main() with no test() cases exits 79 ("No tests were found") even when
+  // every FFI assert passes. Register the synchronous C ABI smoke body as one
+  // real test so the gate executes and judges it. The body still opens the
+  // real core library and drives the real login/poll — no fake, no fallback.
+  test('rust core C ABI smoke: login error, rooms, media cache, session',
+      _ffiSmokeMain);
+}
+
+void _ffiSmokeMain() {
   // Skip gracefully if the Rust library isn't built (e.g. non-build machines).
   const soPath = 'native/barechat_core/target/debug/libbarechat_core.so';
   if (!File(soPath).existsSync()) {
@@ -185,12 +196,23 @@ void main() {
   final p = 'test'.toNativeUtf8(allocator: malloc);
   final loginResult = login(h, hs, u, p);
   assert(loginResult == 0, 'async login should return 0 immediately');
+  // barechat_auth_poll is a state machine, not a one-shot result: it returns
+  // {} before the request starts, then the repeated in-flight heartbeat
+  // {"phase":"request"} while the login runs, and only at the end the
+  // terminal {"error":...} on failure or {"ok":true} once a Client is
+  // attached (see account.rs barechat_auth_poll and the prod
+  // pollUntilSettled phase/error/ok contract). Poll through the heartbeats:
+  // breaking on the first non-empty string used to stop at
+  // {"phase":"request"} before the login error arrived.
   var authJson = '{}';
-  for (var i = 0; i < 200; i++) {
+  for (var i = 0; i < 400; i++) {
     final ap = authPoll(h);
     authJson = ap.toDartString();
     freeStr(ap);
-    if (authJson != '{}') break;
+    final terminal = authJson.contains('"error"') ||
+        authJson.contains('"ok":true') ||
+        (authJson != '{}' && !authJson.contains('"phase"'));
+    if (terminal) break;
     sleep(const Duration(milliseconds: 50));
   }
   assert(authJson.contains('error'), 'expected login error, got: $authJson');
