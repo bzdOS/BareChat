@@ -8,6 +8,7 @@ expect-answer	expect-text	agent-chat.agent-reply	-	-	-	answer from claude-sonnet
 restart	restart-app	-	-	-	-	-	-	yes
 expect-one-conversation-row	expect-count	agent-list-entry.agent-list-chat	-	-	-	1	-	yes
 expect-row-title	expect-text	agent-list-entry.agent-list-chat	-	-	-	AI agent: plan my week	-	yes
+expect-new-chat-row	expect-absent	agent-list-entry.agent-list-new-chat	-	-	-	-	-	yes
 expect-row-preview	expect-text	agent-list-entry.agent-list-chat	-	-	-	answer from claude-sonnet-5-5	-	yes
 open-kept-conversation	tap	agent-list-entry.agent-list-chat	-	-	-	-	-	yes
 expect-kept-question	expect-text	-	-	-	-	plan my week	-	yes
@@ -20,6 +21,11 @@ expect-empty-chat-absent	expect-absent	agent-chat.agent-empty-chat	-	-	-	-	-	yes
 expect-error-absent	expect-absent	agent-chat.agent-error	-	-	-	-	-	yes
 expect-typing-absent	expect-absent	agent-chat.agent-typing	-	-	-	-	-	yes
 expect-tool-row-absent	expect-absent	agent-chat.agent-tool-row	-	-	-	-	-	yes
+expect-agent-list-delete-absent	expect-absent	agent-list-entry.agent-list-delete	-	-	-	-	-	yes
+expect-agent-list-delete-confirm-absent	expect-absent	agent-list-entry.agent-list-delete-confirm	-	-	-	-	-	yes
+expect-agent-list-rename-absent	expect-absent	agent-list-entry.agent-list-rename	-	-	-	-	-	yes
+expect-agent-list-rename-confirm-absent	expect-absent	agent-list-entry.agent-list-rename-confirm	-	-	-	-	-	yes
+expect-agent-list-rename-field-absent	expect-absent	agent-list-entry.agent-list-rename-field	-	-	-	-	-	yes
 expect-confirm-card-absent	expect-absent	agent-chat.agent-confirm-card	-	-	-	-	-	yes
 expect-confirm-text-absent	expect-absent	agent-chat.agent-confirm-text	-	-	-	-	-	yes
 expect-confirm-decline-absent	expect-absent	agent-chat.agent-confirm-decline	-	-	-	-	-	yes

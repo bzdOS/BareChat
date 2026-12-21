@@ -63,6 +63,14 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     // step expect-wrong-password
     expect(find.descendant(of: LoginFinders.error, matching: find.text(L10nEn().loginErrorWrongPassword)), findsOneWidget);
+    // step expect-forgot-password
+    expect(LoginFinders.forgotPassword, findsOneWidget);
+    // step expect-logo
+    expect(LoginFinders.logo, findsOneWidget);
+    // step expect-sign-in-focus-ring
+    expect(LoginFinders.signInFocusRing, findsOneWidget);
+    // step expect-connection-note
+    expect(LoginFinders.connectionNote, findsOneWidget);
     handle.dispose();
   });
 }

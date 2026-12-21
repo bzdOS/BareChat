@@ -5,3 +5,7 @@ enter-username	enter-text	login.username	-	-	-	alice	-	yes
 enter-password	enter-text	login.password	-	-	-	wrong	-	yes
 tap-sign-in	tap	login.sign-in	-	-	-	-	-	yes
 expect-wrong-password	expect-text	login.error	-	loginErrorWrongPassword	-	-	-	yes
+expect-forgot-password	expect-present	login.forgot-password	-	-	-	-	-	yes
+expect-logo	expect-present	login.logo	-	-	-	-	-	yes
+expect-sign-in-focus-ring	expect-present	login.sign-in-focus-ring	-	-	-	-	-	yes
+expect-connection-note	expect-present	login.connection-note	-	-	-	-	-	yes

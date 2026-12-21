@@ -209,6 +209,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="enter-password" action="enter-text" semantics-id="login.password" value="wrong" platforms="headless" />
     <step id="tap-sign-in" action="tap" semantics-id="login.sign-in" platforms="headless" />
     <step id="expect-wrong-password" action="expect-text" semantics-id="login.error" l10n-key="loginErrorWrongPassword" platforms="headless" />
+    <step id="expect-forgot-password" action="expect-present" semantics-id="login.forgot-password" platforms="headless" />
+    <step id="expect-logo" action="expect-present" semantics-id="login.logo" platforms="headless" />
+    <step id="expect-sign-in-focus-ring" action="expect-present" semantics-id="login.sign-in-focus-ring" platforms="headless" />
+    <step id="expect-connection-note" action="expect-present" semantics-id="login.connection-note" platforms="headless" />
   </scenario>
 
   
@@ -506,8 +510,30 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   
   <scenario id="agent-without-login">
     <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless" />
+    <step id="expect-connection-warning-absent" action="expect-absent" semantics-id="login.connection-warning" platforms="headless" />
+    <step id="expect-wide-form-absent" action="expect-absent" semantics-id="login.wide-form" platforms="headless" />
+    <step id="expect-add-account-close-absent" action="expect-absent" semantics-id="login.add-account-close" platforms="headless" />
+    <step id="expect-add-account-note-absent" action="expect-absent" semantics-id="login.add-account-note" platforms="headless" />
+    <step id="expect-dialog-cancel-absent" action="expect-absent" semantics-id="dialog.cancel" platforms="headless" />
+    <step id="expect-dialog-close-absent" action="expect-absent" semantics-id="dialog.close" platforms="headless" />
+    <step id="expect-new-group-encrypt-switch-absent" action="expect-absent" semantics-id="dialog.new-group-encrypt-switch" platforms="headless" />
+    <step id="expect-recovery-close-absent" action="expect-absent" semantics-id="dialog.recovery-close" platforms="headless" />
+    <step id="expect-app-shell-root-absent" action="expect-absent" semantics-id="app-shell.root" platforms="headless" />
+    <step id="expect-app-shell-rail-absent" action="expect-absent" semantics-id="app-shell.rail" platforms="headless" />
+    <step id="expect-app-shell-rail-new-chat-absent" action="expect-absent" semantics-id="app-shell.rail-new-chat" platforms="headless" />
+    <step id="expect-app-shell-rail-avatar-absent" action="expect-absent" semantics-id="app-shell.rail-avatar" platforms="headless" />
+    <step id="expect-app-shell-rail-chats-absent" action="expect-absent" semantics-id="app-shell.rail-chats" platforms="headless" />
+    <step id="expect-app-shell-rail-directory-absent" action="expect-absent" semantics-id="app-shell.rail-directory" platforms="headless" />
+    <step id="expect-app-shell-rail-settings-absent" action="expect-absent" semantics-id="app-shell.rail-settings" platforms="headless" />
+    <step id="expect-app-shell-tab-bar-absent" action="expect-absent" semantics-id="app-shell.tab-bar" platforms="headless" />
+    <step id="expect-app-shell-tab-chats-absent" action="expect-absent" semantics-id="app-shell.tab-chats" platforms="headless" />
+    <step id="expect-app-shell-tab-directory-absent" action="expect-absent" semantics-id="app-shell.tab-directory" platforms="headless" />
+    <step id="expect-app-shell-tab-settings-absent" action="expect-absent" semantics-id="app-shell.tab-settings" platforms="headless" />
+    <step id="expect-app-shell-chat-pane-absent" action="expect-absent" semantics-id="app-shell.chat-pane" platforms="headless" />
+    <step id="expect-app-shell-chat-pane-empty-absent" action="expect-absent" semantics-id="app-shell.chat-pane-empty" platforms="headless" />
     <step id="continue-without-account" action="tap" semantics-id="login.continue-without-account" platforms="headless" />
     <step id="expect-add-account-row" action="expect-present" semantics-id="local-home.local-add-account" platforms="headless" />
+    <step id="expect-entry-setup" action="expect-absent" semantics-id="agent-list-entry.agent-list-entry-setup" platforms="headless" />
     <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
     <step id="expect-signed-out-note" action="expect-present" semantics-id="agent-chat.agent-signed-out-note" platforms="headless" />
     <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="what is the time" platforms="headless" />
@@ -525,6 +551,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="restart" action="restart-app" platforms="headless" />
     <step id="expect-one-conversation-row" action="expect-count" semantics-id="agent-list-entry.agent-list-chat" value="1" platforms="headless" />
     <step id="expect-row-title" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="AI agent: plan my week" platforms="headless" />
+    <step id="expect-new-chat-row" action="expect-absent" semantics-id="agent-list-entry.agent-list-new-chat" platforms="headless" />
     <step id="expect-row-preview" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="answer from claude-sonnet-5-5" platforms="headless" />
     <step id="open-kept-conversation" action="tap" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
     <step id="expect-kept-question" action="expect-text" value="plan my week" platforms="headless" />
@@ -537,6 +564,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-error-absent" action="expect-absent" semantics-id="agent-chat.agent-error" platforms="headless" />
     <step id="expect-typing-absent" action="expect-absent" semantics-id="agent-chat.agent-typing" platforms="headless" />
     <step id="expect-tool-row-absent" action="expect-absent" semantics-id="agent-chat.agent-tool-row" platforms="headless" />
+    <step id="expect-agent-list-delete-absent" action="expect-absent" semantics-id="agent-list-entry.agent-list-delete" platforms="headless" />
+    <step id="expect-agent-list-delete-confirm-absent" action="expect-absent" semantics-id="agent-list-entry.agent-list-delete-confirm" platforms="headless" />
+    <step id="expect-agent-list-rename-absent" action="expect-absent" semantics-id="agent-list-entry.agent-list-rename" platforms="headless" />
+    <step id="expect-agent-list-rename-confirm-absent" action="expect-absent" semantics-id="agent-list-entry.agent-list-rename-confirm" platforms="headless" />
+    <step id="expect-agent-list-rename-field-absent" action="expect-absent" semantics-id="agent-list-entry.agent-list-rename-field" platforms="headless" />
     <step id="expect-confirm-card-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-card" platforms="headless" />
     <step id="expect-confirm-text-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-text" platforms="headless" />
     <step id="expect-confirm-decline-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-decline" platforms="headless" />
