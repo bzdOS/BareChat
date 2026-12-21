@@ -1,5 +1,6 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 relaunch	relaunch-app	-	-	-	-	-	-	yes
+expect-room-name	expect-present	chatlist.room-name	-	-	-	-	-	yes
 preview-not-placeholder	check	chatlist.room-preview	text-not-equals	noMessagesYet	-	-	-	yes
 click-message	click-left	chat.message-bubble	-	-	-	-	-	yes

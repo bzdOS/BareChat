@@ -201,6 +201,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   
   <scenario id="chat-open-toolbar">
     <step id="relaunch" action="relaunch-app" platforms="linux windows" />
+    <step id="expect-room-name" action="expect-present" semantics-id="chatlist.room-name" platforms="linux windows" />
     <step id="preview-not-placeholder" action="check" semantics-id="chatlist.room-preview" assert="text-not-equals" l10n-key="noMessagesYet" platforms="linux windows" />
     <step id="click-message" action="click-left" semantics-id="chat.message-bubble" platforms="linux windows" />
   </scenario>
