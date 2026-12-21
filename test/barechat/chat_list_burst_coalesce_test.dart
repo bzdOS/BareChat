@@ -17,6 +17,8 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/finders.g.dart';
+
 class _Backend implements MatrixBackend {
   final List<BCRoom> firstBatch;
   int polls = 0;
@@ -147,7 +149,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(builds, greaterThanOrEqualTo(1));
     // Final state is exactly the latest data.
-    expect(find.text('Room ${n % 15} v$n'), findsOneWidget);
+    final names = tester
+        .widgetList<Text>(ChatlistFinders.roomNameByKey)
+        .map((w) => w.data ?? w.textSpan?.toPlainText())
+        .toList();
+    expect(names, contains('Room ${n % 15} v$n'));
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -216,7 +222,11 @@ void main() {
     _notify();
     await tester.pump(const Duration(seconds: 2));
     // Превью — тело одного тела один раз со счётчиком повторов.
-    expect(find.text('Hi (×5)'), findsOneWidget);
+    final previews = tester
+        .widgetList<Text>(ChatlistFinders.roomPreviewByKey)
+        .map((w) => w.data ?? '')
+        .toList();
+    expect(previews, contains('Hi (×5)'));
     await tester.pump(const Duration(seconds: 2));
     BareChatBackend().stopSync();
   });

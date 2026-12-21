@@ -40,6 +40,7 @@ SEMANTICS_IDS = {
         'menu-hide-empty': 'chatlist.menu-hide-empty',
         'menu-manual-order': 'chatlist.menu-manual-order',
         'room-preview': 'chatlist.room-preview',
+        'room-name': 'chatlist.room-name',
         'room-row': 'chatlist.room-row',
         'menu-logout': 'chatlist.menu-logout',
         'menu-logout-devices': 'chatlist.menu-logout-devices',

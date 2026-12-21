@@ -389,6 +389,7 @@ class BCChatListItem extends StatelessWidget {
                                               highlight!,
                                             ),
                                           ),
+                                          key: ChatlistKeys.roomName,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontWeight: hasUnread
@@ -399,6 +400,7 @@ class BCChatListItem extends StatelessWidget {
                                         )
                                       : Text(
                                           displayName,
+                                          key: ChatlistKeys.roomName,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontWeight: hasUnread
@@ -874,6 +876,7 @@ class BCChatListItem extends StatelessWidget {
                                   identifier: ChatlistIds.roomPreview,
                                   child: Text(
                                   previewText,
+                                  key: ChatlistKeys.roomPreview,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

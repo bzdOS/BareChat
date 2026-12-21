@@ -47,6 +47,7 @@ pub mod chatlist {
     pub const MENU_HIDE_EMPTY: &str = "chatlist.menu-hide-empty";
     pub const MENU_MANUAL_ORDER: &str = "chatlist.menu-manual-order";
     pub const ROOM_PREVIEW: &str = "chatlist.room-preview";
+    pub const ROOM_NAME: &str = "chatlist.room-name";
     pub const ROOM_ROW: &str = "chatlist.room-row";
     pub const MENU_LOGOUT: &str = "chatlist.menu-logout";
     pub const MENU_LOGOUT_DEVICES: &str = "chatlist.menu-logout-devices";

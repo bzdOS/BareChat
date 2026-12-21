@@ -122,6 +122,10 @@ abstract final class ChatlistFinders {
       find.byKey(ChatlistKeys.menuManualOrder);
   static Finder get roomPreview =>
       find.bySemanticsIdentifier(ChatlistIds.roomPreview);
+  static Finder get roomPreviewByKey => find.byKey(ChatlistKeys.roomPreview);
+  static Finder get roomName =>
+      find.bySemanticsIdentifier(ChatlistIds.roomName);
+  static Finder get roomNameByKey => find.byKey(ChatlistKeys.roomName);
   static Finder get roomRow => find.bySemanticsIdentifier(ChatlistIds.roomRow);
   static Finder get menuLogout =>
       find.bySemanticsIdentifier(ChatlistIds.menuLogout);
@@ -990,6 +994,8 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatlistIds.menuNewSpace: ChatlistKeys.menuNewSpace,
   ChatlistIds.menuHideEmpty: ChatlistKeys.menuHideEmpty,
   ChatlistIds.menuManualOrder: ChatlistKeys.menuManualOrder,
+  ChatlistIds.roomPreview: ChatlistKeys.roomPreview,
+  ChatlistIds.roomName: ChatlistKeys.roomName,
   ChatlistIds.menuLogout: ChatlistKeys.menuLogout,
   ChatlistIds.menuLogoutDevices: ChatlistKeys.menuLogoutDevices,
   ChatlistIds.searchField: ChatlistKeys.searchField,
