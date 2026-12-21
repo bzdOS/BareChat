@@ -668,10 +668,10 @@ void main() {
     );
 
     test(
-      'jitsiDomain defaults to meet.element.io and persists a change',
+      'jitsiDomain defaults to empty and persists a change',
       () async {
         final state = AppState();
-        expect(state.stringOf(SettingKeys.jitsiDomain), 'meet.element.io');
+        expect(state.stringOf(SettingKeys.jitsiDomain), isEmpty);
 
         await state.setString(SettingKeys.jitsiDomain, 'meet.example.org');
         expect(state.stringOf(SettingKeys.jitsiDomain), 'meet.example.org');

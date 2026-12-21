@@ -436,7 +436,7 @@ const List<BcSettingRow> kSettings = [
   BcSettingRow(
     key: 'jitsiDomain',
     type: 'string',
-    stringDefault: 'meet.element.io',
+    stringDefault: '',
     label: 'Jitsi server domain',
     icon: 'video_call',
     page: 'settings',

@@ -253,7 +253,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        setting in this file was bool/double, but a homeserver domain or a
        turn: URL is inherently free text. -->
   <section id="calls" title="Calls">
-    <setting key="jitsiDomain" type="string" default="meet.element.io"
+    <setting key="jitsiDomain" type="string" default=""
       label="Jitsi server domain" icon="video_call" issue="FC #232, #233, #521" />
     <setting key="turnServerUrl" type="string" default=""
       label="TURN server URL (e.g. turn:example.org:3478)" icon="dns" issue="FC #1685" />

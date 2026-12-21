@@ -3775,7 +3775,8 @@ class BCChatViewController extends BCChatViewState
 
   /// REQ-CALL-003: group rooms (more than 2 members) hand off to an
   /// external Jitsi Meet room at the user-configured domain (Settings →
-  /// Calls → Jitsi server domain, default `meet.element.io`) instead of
+  /// Calls → Jitsi server domain, empty by default: with no domain set the
+  /// handoff is off and the user is told to configure one) instead of
   /// BareChat's own peer-to-peer call screen. This is a real, working
   /// integration — it opens a genuine Jitsi Meet room every member can
   /// join — but it is deliberately an external-browser handoff, NOT an
@@ -3783,7 +3784,16 @@ class BCChatViewController extends BCChatViewState
   /// dependency this session didn't add); see the calls_voip audit for the
   /// honest scope of what "group calls load the Jitsi widget" means here.
   Future<void> _confirmAndStartGroupCall() async {
-    final domain = AppState().stringOf(SettingKeys.jitsiDomain);
+    final domain = AppState().stringOf(SettingKeys.jitsiDomain).trim();
+    // No server configured: group calls are off until the user names their
+    // own Jitsi domain. Never fall back to a third-party server.
+    if (domain.isEmpty) {
+      showError(
+        L10n.of(context).settingNotSet,
+        label: L10n.of(context).settingLabelJitsiDomain,
+      );
+      return;
+    }
     // Deterministic per-room slug (not random) so every member's tap opens
     // the SAME Jitsi room for this Matrix room, without needing any
     // additional signaling to agree on a meeting name.
