@@ -488,6 +488,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-answer-of-picked-model" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-haiku-5-5" platforms="headless" />
     <step id="expect-core-asked-default-model-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless" />
     <step id="expect-core-asked-picked-model-once" action="expect-backend-call" value="count:agent-model:claude-haiku-5-5=1" platforms="headless" />
+    <step id="reopen-model-menu" action="tap" semantics-id="agent-chat.agent-model-chip" platforms="headless" />
+    <step id="expect-model-picker-again" action="expect-present" semantics-id="agent-chat.agent-model-picker" platforms="headless" />
+    <step id="expect-provider-select" action="expect-present" semantics-id="agent-chat.agent-provider-select" platforms="headless" />
+    <step id="expect-effort-select" action="expect-present" semantics-id="agent-chat.agent-effort-select" platforms="headless" />
+    <step id="expect-model-manual" action="expect-present" semantics-id="agent-chat.agent-model-manual" platforms="headless" />
+    <step id="expect-model-use" action="expect-present" semantics-id="agent-chat.agent-model-use" platforms="headless" />
+    <step id="open-effort-menu" action="tap" semantics-id="agent-chat.agent-effort-select" platforms="headless" />
+    <step id="expect-effort-auto" action="expect-text" semantics-id="agent-chat.agent-effort-option-auto" value="Default" platforms="headless" />
+    <step id="expect-effort-low" action="expect-text" semantics-id="agent-chat.agent-effort-option-low" value="Low" platforms="headless" />
+    <step id="expect-effort-medium" action="expect-text" semantics-id="agent-chat.agent-effort-option-medium" value="Medium" platforms="headless" />
+    <step id="expect-effort-high" action="expect-text" semantics-id="agent-chat.agent-effort-option-high" value="High" platforms="headless" />
+    <step id="expect-effort-xhigh" action="expect-text" semantics-id="agent-chat.agent-effort-option-xhigh" value="Very high" platforms="headless" />
+    <step id="expect-effort-max" action="expect-text" semantics-id="agent-chat.agent-effort-option-max" value="Maximum" platforms="headless" />
   </scenario>
 
   
@@ -516,6 +529,20 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="open-kept-conversation" action="tap" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
     <step id="expect-kept-question" action="expect-text" value="plan my week" platforms="headless" />
     <step id="expect-kept-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless" />
+    <step id="expect-clear-present" action="expect-present" semantics-id="agent-chat.agent-clear" platforms="headless" />
+    <step id="expect-new-chat-present" action="expect-present" semantics-id="agent-chat.agent-new-chat" platforms="headless" />
+    <step id="expect-mcp-present" action="expect-present" semantics-id="agent-chat.agent-mcp" platforms="headless" />
+    <step id="expect-back-absent" action="expect-absent" semantics-id="agent-chat.agent-back" platforms="headless" />
+    <step id="expect-empty-chat-absent" action="expect-absent" semantics-id="agent-chat.agent-empty-chat" platforms="headless" />
+    <step id="expect-error-absent" action="expect-absent" semantics-id="agent-chat.agent-error" platforms="headless" />
+    <step id="expect-typing-absent" action="expect-absent" semantics-id="agent-chat.agent-typing" platforms="headless" />
+    <step id="expect-tool-row-absent" action="expect-absent" semantics-id="agent-chat.agent-tool-row" platforms="headless" />
+    <step id="expect-confirm-card-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-card" platforms="headless" />
+    <step id="expect-confirm-text-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-text" platforms="headless" />
+    <step id="expect-confirm-decline-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-decline" platforms="headless" />
+    <step id="expect-confirm-send-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-send" platforms="headless" />
+    <step id="expect-hub-task-absent" action="expect-absent" semantics-id="agent-chat.agent-hub-task" platforms="headless" />
+    <step id="expect-hub-overview-absent" action="expect-absent" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
   </scenario>
 
   

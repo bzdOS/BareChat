@@ -14,3 +14,16 @@ send-second-question	tap	agent-chat.agent-send	-	-	-	-	-	yes
 expect-answer-of-picked-model	expect-text	agent-chat.agent-reply	-	-	-	answer from claude-haiku-5-5	-	yes
 expect-core-asked-default-model-once	expect-backend-call	-	-	-	-	count:agent-model:claude-sonnet-5-5=1	-	yes
 expect-core-asked-picked-model-once	expect-backend-call	-	-	-	-	count:agent-model:claude-haiku-5-5=1	-	yes
+reopen-model-menu	tap	agent-chat.agent-model-chip	-	-	-	-	-	yes
+expect-model-picker-again	expect-present	agent-chat.agent-model-picker	-	-	-	-	-	yes
+expect-provider-select	expect-present	agent-chat.agent-provider-select	-	-	-	-	-	yes
+expect-effort-select	expect-present	agent-chat.agent-effort-select	-	-	-	-	-	yes
+expect-model-manual	expect-present	agent-chat.agent-model-manual	-	-	-	-	-	yes
+expect-model-use	expect-present	agent-chat.agent-model-use	-	-	-	-	-	yes
+open-effort-menu	tap	agent-chat.agent-effort-select	-	-	-	-	-	yes
+expect-effort-auto	expect-text	agent-chat.agent-effort-option-auto	-	-	-	Default	-	yes
+expect-effort-low	expect-text	agent-chat.agent-effort-option-low	-	-	-	Low	-	yes
+expect-effort-medium	expect-text	agent-chat.agent-effort-option-medium	-	-	-	Medium	-	yes
+expect-effort-high	expect-text	agent-chat.agent-effort-option-high	-	-	-	High	-	yes
+expect-effort-xhigh	expect-text	agent-chat.agent-effort-option-xhigh	-	-	-	Very high	-	yes
+expect-effort-max	expect-text	agent-chat.agent-effort-option-max	-	-	-	Maximum	-	yes

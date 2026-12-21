@@ -12,3 +12,17 @@ expect-row-preview	expect-text	agent-list-entry.agent-list-chat	-	-	-	answer fro
 open-kept-conversation	tap	agent-list-entry.agent-list-chat	-	-	-	-	-	yes
 expect-kept-question	expect-text	-	-	-	-	plan my week	-	yes
 expect-kept-answer	expect-text	agent-chat.agent-reply	-	-	-	answer from claude-sonnet-5-5	-	yes
+expect-clear-present	expect-present	agent-chat.agent-clear	-	-	-	-	-	yes
+expect-new-chat-present	expect-present	agent-chat.agent-new-chat	-	-	-	-	-	yes
+expect-mcp-present	expect-present	agent-chat.agent-mcp	-	-	-	-	-	yes
+expect-back-absent	expect-absent	agent-chat.agent-back	-	-	-	-	-	yes
+expect-empty-chat-absent	expect-absent	agent-chat.agent-empty-chat	-	-	-	-	-	yes
+expect-error-absent	expect-absent	agent-chat.agent-error	-	-	-	-	-	yes
+expect-typing-absent	expect-absent	agent-chat.agent-typing	-	-	-	-	-	yes
+expect-tool-row-absent	expect-absent	agent-chat.agent-tool-row	-	-	-	-	-	yes
+expect-confirm-card-absent	expect-absent	agent-chat.agent-confirm-card	-	-	-	-	-	yes
+expect-confirm-text-absent	expect-absent	agent-chat.agent-confirm-text	-	-	-	-	-	yes
+expect-confirm-decline-absent	expect-absent	agent-chat.agent-confirm-decline	-	-	-	-	-	yes
+expect-confirm-send-absent	expect-absent	agent-chat.agent-confirm-send	-	-	-	-	-	yes
+expect-hub-task-absent	expect-absent	agent-chat.agent-hub-task	-	-	-	-	-	yes
+expect-hub-overview-absent	expect-absent	agent-chat.agent-hub-overview	-	-	-	-	-	yes
