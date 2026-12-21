@@ -12,7 +12,9 @@
 #   normal windows step; (b) a failed sweep is named (sweep=FAIL, step=disk-sweep)
 #   but the build still runs (same as prune); (c) the sweep script keeps the
 #   class filter (bc-guard-*/bc-p2-*/bcNNN only) and never names ewdk/bc-guest/bc-gb
-#   as removal targets. No guest touched.
+#   as removal targets; (d) a leftover the OS keeps (locked file, sweep exit 2)
+#   with room on E: is a skip, not a red step: verdict OK and "sweep-skipped"
+#   in the log. No guest touched.
 # context: Usage: tool/push_build/test_push_build_win_disk_retention.sh [script]
 # END_PUSH_BUILD_WIN_DISK_RETENTION_TEST
 set -u
@@ -46,11 +48,15 @@ printf 'echo build >> "%s/winlog"\necho "OK guest_release: sha=abc zip=z sha256=
 printf 'x\n' > "$T/stand.acc"
 printf 'echo scenario >> "%s/winlog"\necho "SCENARIO: OK steps=1/1"\n' "$T" > "$T/winscn.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
-# sweep seam: record call and order relative to winlog; fail when asked
+# sweep seam: record call and order relative to winlog; fail or skip when asked
 cat > "$T/sweep.sh" <<SW
 #!/bin/sh
 echo sweep >> "$T/winlog"
-if [ -f "$T/sweep_fail" ]; then echo "sweep removed= failed=1 free=123"; echo "sweep-fail: E:\\bc-guard-red: access denied"; exit 1; fi
+mode="\$(cat "$T/sweep_mode" 2>/dev/null || echo ok)"
+case "\$mode" in
+  fail) echo "sweep removed= failed=1 free=123"; echo "sweep-fail: bc-guard-red: access denied"; exit 1 ;;
+  locked) echo "sweep removed= failed=1 free=4113448960"; echo "sweep-fail: bc-guard-red: used by another process"; echo "sweep-skipped: 1 leftover(s), free=4113448960 >= 1073741824"; exit 2 ;;
+esac
 echo "sweep removed=bc-guard-red,bc245 failed=0 free=9999999999"
 SW
 chmod +x "$T/sweep.sh"
@@ -68,7 +74,7 @@ printf '#!/bin/sh\ncase "$1" in *keepone.py) shift;; *) exec /usr/bin/python3 "$
 export PATH="$T/bin:$PATH"
 export PB_DEVICE=dev PB_DEVICE_LOCK="$T/dev.lock" PB_HOMESERVER=http://hs.example PB_CONSOLE_BIN=x PB_SLOT_NAME=s ANDROID_HOME=x FLUTTER_ROOT=x
 
-reset() { rm -f "$T/winlog" "$T/hub" "$T/android_rc" "$T/sweep_fail"; }
+reset() { rm -f "$T/winlog" "$T/hub" "$T/android_rc" "$T/sweep_mode"; }
 
 newm >/dev/null; bash "$SCRIPT" >/dev/null 2>&1   # baseline
 
@@ -79,11 +85,19 @@ chk "(a) sweep ran before retention and build" "$(tr '\n' ' ' < "$T/winlog")" "p
 chk "(a) verdict still OK" "$(cut -d' ' -f2 "$S/master/windows.line")" "OK"
 
 # (b) failed sweep is named but build still runs (class: like prune)
-reset; touch "$T/sweep_fail"; newm >/dev/null
+reset; echo fail > "$T/sweep_mode"; newm >/dev/null
 bash "$SCRIPT" >/dev/null 2>&1
 chk "(b) build still ran after failed sweep" "$(tr '\n' ' ' < "$T/winlog")" "ping sweep retention build scenario guard "
 chk "(b) line names step=disk-sweep" "$(grep -o 'step=[^ ]*' "$S/master/windows.line")" "step=disk-sweep"
 chk "(b) verdict FAIL" "$(cut -d' ' -f2 "$S/master/windows.line")" "FAIL"
+
+# (d) locked leftover with room on E: is a skip, not a red step (class: prune=SKIPPED)
+reset; echo locked > "$T/sweep_mode"; newm >/dev/null
+bash "$SCRIPT" >/dev/null 2>&1
+chk "(d) build still ran after skipped sweep" "$(tr '\n' ' ' < "$T/winlog")" "ping sweep retention build scenario guard "
+chk "(d) no step named" "$(grep -o 'step=[^ ]*' "$S/master/windows.line")" "step=-"
+chk "(d) verdict OK" "$(cut -d' ' -f2 "$S/master/windows.line")" "OK"
+chk_contains "(d) log names the skip" "$(cat "$S"/run-*/windows/disk-sweep.log 2>/dev/null)" "sweep-skipped"
 
 # (c) the sweep function keeps the class filter and never targets ewdk/bc-guest/bc-gb
 body="$(sed -n '/# START_WIN_DISK_SWEEP_GUEST/,/# END_WIN_DISK_SWEEP_GUEST/p' "$SCRIPT")"
