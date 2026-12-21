@@ -10,11 +10,14 @@
 #   The shared body (common.sh) seeds the same registries and runs the same
 #   scenario set as K1/K3/K4; here the seed lives in the bridge's hub folder
 #   while the client has no local catalog, so the store export reads that
-#   folder and the tree comes from the server. The write scenarios
-#   (task_card_status / reaction_decision / role_reply) are NOT N/A on K2: they
-#   run through the runner's hub CLI (_hub_cli) against the fixture hub folder,
-#   which BC_HUB_DIR unset makes the server side of the bridge - the same seed
-#   path as common.sh hub_fixture_seed, no client write, no fallback hub.
+#   folder and the tree comes from the server. common.sh seeds baseline
+#   state only; the three write scenarios (task_card_status /
+#   reaction_decision / role_reply) are driven by the runner console driver,
+#   whose hub CLI (_hub_cli) writes through HUBD_DIR and the team/queue dirs
+#   into the bridge server hub folder (MATRIX_HS_HUBD_HUB_DIR /
+#   MATRIX_HS_HUBD_QUEUES_DIR) - the server side of this local bridge, not a
+#   Matrix room-to-hub write. The bc_console client only logs in and reads the
+#   replicated catalog over `hub-tree`; BC_HUB_DIR stays unset, no fallback hub.
 # input: see common.sh; K2_KEEP=1 keeps the dirs, K2_MUTATE_AFTER_VIEW=1 proves
 #   the verdict red when the bridge folder changes after the view. HG_HS_BIN is
 #   the matrix-hs binary (default like scripts/headless_gate.sh).
