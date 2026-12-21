@@ -914,6 +914,9 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
         Err(e) => return SendFinish::new(SendExit::EnqueueFailed, Err(e.to_string())),
     };
     trace.queued = true;
+    // The transaction id is known now (supplied or observed below) — needed so
+    // a late confirm of an in-flight-aborted send can still be redacted even if
+    // this waiter is gone (lost answer / reconnect).
     // A cancel that arrived while the request was being queued only set a
     // flag: apply it now that the queue transaction exists.
     if let (Some(t), Some(tx)) = (send_token, supplied_txn_id.as_ref()) {
@@ -971,7 +974,7 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
     // network still gets a real event id back synchronously.
     trace.stage("wait");
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
-    match wait_text_outcome(&mut updates, &txn_id, deadline, &state.network).await {
+    match wait_text_outcome(&mut updates, &txn_id, deadline, &state.network, Some(room), None).await {
         TextWaitEnd::Sent(event_id) => {
             // REQ-E2EE-025: the event itself is confirmed sent, but that
             // is exactly the fact this requirement says is not enough —
@@ -1032,6 +1035,8 @@ pub(crate) async fn wait_text_outcome(
     txn_id: &ruma_common::OwnedTransactionId,
     deadline: tokio::time::Instant,
     network: &NetworkSignal,
+    room: Option<&Room>,
+    db_path: Option<&str>,
 ) -> TextWaitEnd {
     use tokio::sync::broadcast::error::RecvError;
     loop {
@@ -1048,6 +1053,9 @@ pub(crate) async fn wait_text_outcome(
         if remaining.is_zero() { return TextWaitEnd::Queued; }
         match tokio::time::timeout(remaining, updates.recv()).await {
             Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id })) if &transaction_id == txn_id => {
+                if let Some(room) = room {
+                    let _ = crate::outbox::maybe_redact_aborted_confirm(db_path, room, transaction_id.as_str(), &event_id).await;
+                }
                 return TextWaitEnd::Sent(event_id.to_string());
             }
             Ok(Ok(RoomSendQueueUpdate::CancelledLocalEvent { transaction_id })) if &transaction_id == txn_id => {

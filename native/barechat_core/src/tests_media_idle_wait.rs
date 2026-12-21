@@ -119,7 +119,7 @@ async fn text_wait_survives_lag_from_upload_flood_and_is_sent() {
     for i in 0..100 { tx.send(upload(&other, i)).unwrap(); }
     tx.send(sent(&t)).unwrap();
     let deadline = Instant::now() + Duration::from_secs(2);
-    match wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default()).await {
+    match wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default(), None, None).await {
         TextWaitEnd::Sent(id) => assert_eq!(id, "$ev:localhost"),
         _ => panic!("lagged receiver was answered as not sent"),
     }
@@ -134,7 +134,7 @@ async fn text_wait_lagged_then_silent_is_queued_at_the_bound() {
     for i in 0..100 { tx.send(upload(&other, i)).unwrap(); }
     let started = Instant::now();
     let deadline = started + Duration::from_secs(1);
-    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default()).await, TextWaitEnd::Queued));
+    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default(), None, None).await, TextWaitEnd::Queued));
     let took = started.elapsed();
     assert!(took >= Duration::from_millis(950) && took < Duration::from_millis(1500), "took {took:?}");
     drop(tx);
@@ -148,7 +148,7 @@ async fn text_wait_closed_channel_is_told_apart_from_the_deadline() {
     let (tx, mut rx) = broadcast::channel(32);
     drop(tx);
     let deadline = Instant::now() + Duration::from_secs(5);
-    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default()).await, TextWaitEnd::ChannelClosed));
+    assert!(matches!(wait_text_outcome(&mut rx, &t, deadline, &NetworkSignal::default(), None, None).await, TextWaitEnd::ChannelClosed));
 }
 
 
@@ -191,7 +191,7 @@ async fn text_wait_offline_answers_queued_at_once() {
     let net = NetworkSignal::default();
     net.set(true);
     let started = Instant::now();
-    let end = wait_text_outcome(&mut rx, &t, started + Duration::from_secs(5), &net).await;
+    let end = wait_text_outcome(&mut rx, &t, started + Duration::from_secs(5), &net, None, None).await;
     assert!(matches!(end, TextWaitEnd::Offline), "known offline must end as Offline, not the deadline");
     assert!(started.elapsed() < Duration::from_secs(1), "offline waited {:?}", started.elapsed());
 }

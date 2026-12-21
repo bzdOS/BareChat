@@ -6,6 +6,15 @@ use super::*;
 
 pub(crate) const OUTBOX_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);";
 
+/// A "must redact once the server confirms" marker for a send that was
+/// aborted while its PUT was in flight and the answer was lost. If the
+/// server stored the event later (the send eventually succeeds), the
+/// confirm must be followed by a redaction: never "stored and not
+/// redacted". The row is keyed by txn_id (same as outbox) and removed once
+/// the redaction is sent or the send is known to never have been stored.
+pub(crate) const ABORT_TOMBSTONE_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS abort_redact_tombstone (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, created_at INTEGER NOT NULL);";
+
+
 /// The one place that opens `<db_path>/outbox.sqlite3`. Turns on
 /// `secure_delete` so freed pages of deleted rows are overwritten with zeros
 /// (the bundled SQLite used on Android leaves it off), and makes sure the
@@ -15,6 +24,7 @@ pub(crate) fn outbox_open(db_path: &str) -> Result<rusqlite::Connection, String>
     let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
     conn.execute_batch("PRAGMA secure_delete=ON;").map_err(|e| e.to_string())?;
     conn.execute_batch(OUTBOX_SCHEMA).map_err(|e| e.to_string())?;
+    conn.execute_batch(ABORT_TOMBSTONE_SCHEMA).map_err(|e| e.to_string())?;
     // A table made by an older build has no event_type column: add it (rows
     // already there keep NULL, which reads as an ordinary message).
     let has_type: bool = conn
@@ -281,6 +291,46 @@ pub fn outbox_delete(db_path: &str, txn_id: &str) -> Result<(), String> {
     held_media_remove_files(db_path, txn_id);
     Ok(())
 }
+
+pub(crate) fn abort_tombstone_put(db_path: &str, room: &str, txn_id: &str) -> Result<(), String> {
+    let conn = outbox_open(db_path)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    conn.execute(
+        "INSERT OR REPLACE INTO abort_redact_tombstone (room, txn_id, created_at) VALUES (?1, ?2, ?3)",
+        rusqlite::params![room, txn_id, now],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub(crate) fn abort_tombstone_delete(db_path: &str, txn_id: &str) -> Result<(), String> {
+    let conn = outbox_open(db_path)?;
+    conn.execute("DELETE FROM abort_redact_tombstone WHERE txn_id = ?1", rusqlite::params![txn_id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub(crate) fn abort_tombstone_has(db_path: &str, txn_id: &str) -> bool {
+    let Ok(conn) = outbox_open(db_path) else { return false };
+    conn.query_row(
+        "SELECT 1 FROM abort_redact_tombstone WHERE txn_id = ?1",
+        rusqlite::params![txn_id],
+        |_| Ok(true),
+    )
+    .unwrap_or(false)
+}
+
+pub(crate) fn abort_tombstone_list(db_path: &str) -> Vec<(String, String)> {
+    let Ok(conn) = outbox_open(db_path) else { return Vec::new() };
+    let Ok(mut st) = conn.prepare("SELECT room, txn_id FROM abort_redact_tombstone ORDER BY created_at") else { return Vec::new() };
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map(|rows| rows.filter_map(|r| r.ok()).collect())
+        .unwrap_or_default()
+}
+
 
 pub fn outbox_count(db_path: &str) -> Result<i64, String> {
     let conn = outbox_open(db_path)?;
@@ -561,6 +611,9 @@ pub(crate) async fn retry_failed_outbox_send(
 /// confirmation path owns it. An in-flight send ([AbortOutcome::InFlight])
 /// loses its row too: the queue holds the request and redacts it, and a row
 /// left behind would be replayed as a second copy once the echo is gone.
+/// For an in-flight abort we also record a tombstone so a later confirm of
+/// that same txn (lost answer / retry) is followed by a redaction: never
+/// "stored and not redacted".
 pub(crate) async fn abort_pending_send_and_forget(
     client: &Client,
     db_path: Option<&str>,
@@ -571,9 +624,101 @@ pub(crate) async fn abort_pending_send_and_forget(
     if out != AbortOutcome::AlreadySent {
         if let Some(db) = db_path {
             outbox_delete(db, txn_id)?;
+            if out == AbortOutcome::InFlight {
+                let _ = abort_tombstone_put(db, room_id.as_str(), txn_id);
+                spawn_abort_redact_watcher(client.clone(), db_path.map(|s| s.to_string()), room_id.to_owned(), txn_id.to_string());
+            } else {
+                let _ = abort_tombstone_delete(db, txn_id);
+            }
         }
     }
     Ok(out)
+}
+
+/// If `txn_id` was aborted in flight (tombstone present), redact the
+/// confirmed `event_id` so the message is never left stored-and-unredacted.
+/// The tombstone is removed once the redaction is sent (or attempted for a
+/// tombstone we own). Returns true when a tombstone was consumed.
+pub(crate) async fn maybe_redact_aborted_confirm(
+    db_path: Option<&str>,
+    room: &Room,
+    txn_id: &str,
+    event_id: &ruma_common::OwnedEventId,
+) -> bool {
+    let Some(db) = db_path else { return false; };
+    if !abort_tombstone_has(db, txn_id) { return false; }
+    match room.redact(event_id, None, None).await {
+        Ok(_) => { let _ = abort_tombstone_delete(db, txn_id); true }
+        Err(_) => {
+            // Keep tombstone so a later reconcile/retry can attempt again.
+            false
+        }
+    }
+}
+
+/// Watches the room send queue for a late confirm of an in-flight-aborted txn
+/// and redacts it (tombstone must-redact-on-confirm). Needed when the answer
+/// was lost: the send may succeed later after retries/reconnect, and no caller
+/// is waiting on the outcome.
+pub(crate) fn spawn_abort_redact_watcher(
+    client: Client,
+    db_path: Option<String>,
+    room_id: ruma_common::OwnedRoomId,
+    txn_id: String,
+) {
+    tokio::spawn(async move {
+        let Some(room) = client.get_room(room_id.as_ref()) else { return; };
+        let (_initial, mut updates) = match room.send_queue().subscribe().await {
+            Ok(v) => v,
+            Err(_) => return,
+        };
+        loop {
+            match updates.recv().await {
+                Ok(matrix_sdk::send_queue::RoomSendQueueUpdate::SentEvent { transaction_id, event_id })
+                    if transaction_id.as_str() == txn_id.as_str() =>
+                {
+                    let _ = maybe_redact_aborted_confirm(db_path.as_deref(), &room, &txn_id, &event_id).await;
+                    break;
+                }
+                Ok(matrix_sdk::send_queue::RoomSendQueueUpdate::CancelledLocalEvent { transaction_id })
+                    if transaction_id.as_str() == txn_id.as_str() =>
+                {
+                    if let Some(db) = db_path.as_deref() { let _ = abort_tombstone_delete(db, &txn_id); }
+                    break;
+                }
+                Ok(matrix_sdk::send_queue::RoomSendQueueUpdate::SendError { transaction_id, is_recoverable, .. })
+                    if transaction_id.as_str() == txn_id.as_str() && !is_recoverable =>
+                {
+                    // Not stored on server (unrecoverable before confirm) — tombstone no longer needed.
+                    if let Some(db) = db_path.as_deref() { let _ = abort_tombstone_delete(db, &txn_id); }
+                    break;
+                }
+                Ok(_) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+}
+
+/// Best-effort reconcile of in-flight-abort tombstones: if a tombstoned txn is
+/// no longer in the send queue and has no dependent redact pending, it means
+/// the send never landed (lost/cancelled) and the tombstone can be dropped.
+/// (A landed+redacted case is cleared by [maybe_redact_aborted_confirm].)
+pub(crate) async fn reconcile_abort_tombstones(db_path: Option<&str>, client: &Client) {
+    let Some(db) = db_path else { return; };
+    for (room_s, txn_id) in abort_tombstone_list(db) {
+        let Ok(rid) = RoomId::parse(&room_s) else { let _ = abort_tombstone_delete(db, &txn_id); continue; };
+        let Some(room) = client.get_room(&rid) else { continue; };
+        let in_queue = room.send_queue().subscribe().await
+            .map(|(echoes, _)| echoes.iter().any(|e| e.transaction_id.as_str() == txn_id))
+            .unwrap_or(true);
+        if in_queue { continue; }
+        let has_dep_redact = aborted_txns(client, &rid).await.map(|s| s.contains(&txn_id)).unwrap_or(true);
+        if !has_dep_redact {
+            let _ = abort_tombstone_delete(db, &txn_id);
+        }
+    }
 }
 
 /// Cancels an own message still in the send queue, by transaction id (the
