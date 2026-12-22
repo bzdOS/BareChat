@@ -15,11 +15,13 @@ import json
 import statistics
 import sys
 
-# The longest UI stall allowed, ms. Set from the run recorded next to each value
-# (perf_switch.py, 210 rooms x 20 members).
+# The longest UI stall allowed, ms. Measured with perf_switch.py on a release build, Linux, software rendering,
+# the machine busy with other builds (load 90-165): 210 rooms x 20 members, 6 switches, max 271 (switch) and
+# 182 (room open); 12 rooms, max 334 and 426. The limit sits above that noise, so it catches a freeze a person
+# notices as a hang, not a regression of tens of ms; it was not yet measured on a quiet machine or a Mac.
 LIMITS_MS = {
-    "account_switch": 0,
-    "room_open": 0,
+    "account_switch": 500,
+    "room_open": 500,
 }
 
 
