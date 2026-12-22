@@ -8,6 +8,8 @@
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
+import 'package:barechat/barechat/agent/hub/hub_core.dart';
+import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -17,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../mocks/fake_hub_core.dart';
 import 'support/semantics_update_spy.dart';
 import 'agent_fake_core.dart';
 
@@ -77,7 +80,6 @@ Future<void> _open(WidgetTester t, {required bool hub}) async {
       store: store,
       conversationId: (await store.loadConversations()).firstOrNull?.id,
       extraTools: () async => tools,
-      hubViewEnabled: true,
     ),
   ));
   await t.pumpAndSettle();
@@ -87,6 +89,9 @@ void main() {
   final spy = SpyTestBinding.ensureInitialized();
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    final core = HubCore.instance;
+    HubCore.instance = FakeHub().core();
+    addTearDown(() => HubCore.instance = core);
     spy.model.violations.clear();
   });
 
@@ -119,7 +124,7 @@ void main() {
     expect(icon, findsOneWidget);
     await t.tap(icon);
     await t.pumpAndSettle();
-    expect(find.byType(TabBar), findsOneWidget);
+    expect(find.byType(HubOverviewPage), findsOneWidget);
     h.dispose();
   });
 

@@ -97,10 +97,16 @@ class _Hubd implements McpTransport {
   }
 }
 
+/// A server policy: what runs without asking and what asks first.
+const _policy = McpToolPolicy(
+  readOnly: {'hub_task_list', 'odd_reader'},
+  confirmed: {'hub_task_add'},
+);
+
 Future<List<AgentTool>> _expose(_Hubd t) async {
   final c = McpClient(t);
   await c.initialize();
-  return mcpAgentTools(c, hubdToolPolicy);
+  return mcpAgentTools(c, _policy);
 }
 
 http.Response _toolUse(String name, Map<String, dynamic> input) => http.Response(

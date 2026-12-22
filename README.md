@@ -144,13 +144,11 @@ running on Linux and Windows.
 the agent chat) lets you start a local MCP server from a command you type, list
 its tools and call one by hand; every call asks for confirmation with the exact
 arguments. The server is an ordinary process running with your user's rights.
-The same MCP client connects the agent to a local task-and-journal hub program
-on desktop: if one is installed on the machine (found through an environment
-variable, a folder in your home directory, or the app's own folder), the agent
-can read its tasks, journal and queue state without asking, and adding a task or
-sending to a queue asks first. BareChat does not ship, require or contact any
-hub server; a "whole hub" overview screen exists behind a build-time flag
-(`BARECHAT_HUB_VIEW`) and is off in a default build.
+
+**Task hub.** The app carries a task hub inside its core, on every platform, with
+no account and no other program: the hub button in the agent chat opens the
+projects and their tasks. The agent reads it without asking; adding or changing a
+task and writing a report ask first.
 
 **Turning it off.** The agent does nothing until you save a key. Remove the key
 in *AI agents / API key* and no request can be made. *Delete* on a conversation

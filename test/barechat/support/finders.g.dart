@@ -887,14 +887,23 @@ abstract final class AdaptiveShellFinders {
 }
 
 abstract final class HubOverviewFinders {
-  static Finder get viewPending =>
-      find.bySemanticsIdentifier(HubOverviewIds.viewPending);
-  static Finder get localTasks =>
-      find.bySemanticsIdentifier(HubOverviewIds.localTasks);
-  static Finder get localJournal =>
-      find.bySemanticsIdentifier(HubOverviewIds.localJournal);
-  static Finder get localPresence =>
-      find.bySemanticsIdentifier(HubOverviewIds.localPresence);
+  static Finder get project =>
+      find.bySemanticsIdentifier(HubOverviewIds.project);
+  static Finder get newTask =>
+      find.bySemanticsIdentifier(HubOverviewIds.newTask);
+  static Finder get addTask =>
+      find.bySemanticsIdentifier(HubOverviewIds.addTask);
+  static Finder get columnOpen =>
+      find.bySemanticsIdentifier(HubOverviewIds.columnOpen);
+  static Finder get columnClosed =>
+      find.bySemanticsIdentifier(HubOverviewIds.columnClosed);
+  static Finder get taskStatus =>
+      find.bySemanticsIdentifier(HubOverviewIds.taskStatus);
+  static Finder get invite => find.bySemanticsIdentifier(HubOverviewIds.invite);
+  static Finder get connect =>
+      find.bySemanticsIdentifier(HubOverviewIds.connect);
+  static Finder get syncState =>
+      find.bySemanticsIdentifier(HubOverviewIds.syncState);
 }
 
 abstract final class FleetHubFinders {

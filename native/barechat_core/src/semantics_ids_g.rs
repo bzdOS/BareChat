@@ -333,10 +333,15 @@ pub mod adaptive_shell {
 }
 
 pub mod hub_overview {
-    pub const VIEW_PENDING: &str = "hub-overview.view-pending";
-    pub const LOCAL_TASKS: &str = "hub-overview.local-tasks";
-    pub const LOCAL_JOURNAL: &str = "hub-overview.local-journal";
-    pub const LOCAL_PRESENCE: &str = "hub-overview.local-presence";
+    pub const PROJECT: &str = "hub-overview.project";
+    pub const NEW_TASK: &str = "hub-overview.new-task";
+    pub const ADD_TASK: &str = "hub-overview.add-task";
+    pub const COLUMN_OPEN: &str = "hub-overview.column-open";
+    pub const COLUMN_CLOSED: &str = "hub-overview.column-closed";
+    pub const TASK_STATUS: &str = "hub-overview.task-status";
+    pub const INVITE: &str = "hub-overview.invite";
+    pub const CONNECT: &str = "hub-overview.connect";
+    pub const SYNC_STATE: &str = "hub-overview.sync-state";
 }
 
 pub mod fleet_hub {

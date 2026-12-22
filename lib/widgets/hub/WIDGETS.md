@@ -35,30 +35,19 @@
 ## Not in this step (next order)
 Thread/AttemptList, Gates/Market placeholders.
 
-## View delivery from the plugin room
+## The view package
 
-The hub view is data; the app only draws it with the library above.
+The hub view is data; the app only draws it with the library above. The hub
+plugin inside the core answers it for one project room
+(`barechat_hub_view`): `{"widgets": [{"type": "<name>", "data": {...}}], "data": {...}}`.
 
-- Plugin room: the hub room the bridge seeds, `!hubd-hub:hubd`. The client reads it
-  only when the account has joined it; only the bridge has the power level to write
-  its state.
-- State event: type `net.hubd.view`, state key `""`. Content is the version pointer
-  (`lib/render/version_pointer.dart`):
-  `{"widgetSetVersion": "1.0.1", "sha256": "<hex>", "mxc_uris": ["mxc://..."], "fallbackText": "..."}`.
-- Package: the media file at `mxc_uris[0]`, UTF-8 JSON, at most 1 MiB, its sha256
-  equal to the pointer's: `{"widgets": [{"type": "<name>", "data": {...}}], "data": {...}}`.
-  `data` of a widget is its arguments from the table; a container takes its nested
+- `data` of a widget is its arguments from the table; a container takes its nested
   widgets as `data.children`, a list of the same `{type, data}` objects.
-- `HubFallback` entries draw nothing. A top-level `Text` takes a string as `data`;
-  `Column` and `Row` are drawn as `HubColumn` and `HubRow`.
-- A new pointer in the room redraws the open page, no new build.
+- A top-level `Text` takes a string as `data`; `Column` and `Row` are drawn as
+  `HubColumn` and `HubRow`.
 - List shapes, one package entry per role: `TaskCard` with
   `columns: {open: [...], closed: [...]}` draws one card per item (a task id, or an
   object with the card arguments above); `JournalRow` with `entries: [...]` draws
   one row per entry (`kind`, `text`, `time` or unix seconds `ts`). A presence
   record may carry `agent` for `name` and `status` for `note`.
-- No view: no room, event or `mxc_uris`, a failed download, a bad sha256, an
-  unsupported version, a name the library has no builder for, `null` anywhere in
-  the package, or nothing left to draw. The page then shows the app's local tabs
-  (tasks, journal, presence) under a line saying the plugin view has not arrived,
-  and switches to the view when a later pointer can be drawn.
+- `HubFallback` entries, unknown types and `null` values are left out.

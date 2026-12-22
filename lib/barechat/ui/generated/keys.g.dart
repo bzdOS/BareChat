@@ -655,10 +655,15 @@ abstract final class AdaptiveShellKeys {
 }
 
 abstract final class HubOverviewIds {
-  static const viewPending = 'hub-overview.view-pending';
-  static const localTasks = 'hub-overview.local-tasks';
-  static const localJournal = 'hub-overview.local-journal';
-  static const localPresence = 'hub-overview.local-presence';
+  static const project = 'hub-overview.project';
+  static const newTask = 'hub-overview.new-task';
+  static const addTask = 'hub-overview.add-task';
+  static const columnOpen = 'hub-overview.column-open';
+  static const columnClosed = 'hub-overview.column-closed';
+  static const taskStatus = 'hub-overview.task-status';
+  static const invite = 'hub-overview.invite';
+  static const connect = 'hub-overview.connect';
+  static const syncState = 'hub-overview.sync-state';
 }
 
 abstract final class FleetHubIds {

@@ -13,52 +13,28 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:barechat/barechat/barechat_backend.dart';
-import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
-import 'package:barechat/render/preconditions.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-
-import '../../mocks/mock_matrix_backend.dart';
-import '../../mocks/settle_io.dart';
 
 Future<void> _open(WidgetTester t, List<int> package) async {
-  final mock = MockMatrixBackend()..fakeLogin('owner', 'https://hs.test');
-  when(
-    () => mock.getStateEvent(kHubPluginRoomId, kHubViewEventType),
-  ).thenAnswer(
-    (_) async => jsonEncode({
-      'widgetSetVersion': '1.0.0',
-      'sha256': packageSha256(package),
-      'mxc_uris': ['mxc://hubd/view'],
-      'fallbackText': 'HubFallback',
-    }),
-  );
-  when(() => mock.downloadMedia(any())).thenAnswer((call) async {
-    final request = call.positionalArguments.single as Map<String, dynamic>;
-    File(request['dest'] as String).writeAsBytesSync(package);
-    return <String, dynamic>{'path': request['dest']};
-  });
-  BareChatBackend.injectTestBackend(mock);
-  addTearDown(BareChatBackend.resetBackend);
-  BareChatBackend().syncStoreForTest.addMissing([
-    BCRoom(kHubPluginRoomId, membership: BCMembership.join),
-  ]);
   t.view.physicalSize = const Size(800, 4000);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(
-    const MaterialApp(
+    MaterialApp(
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
-      home: Scaffold(body: HubPluginView(local: SizedBox())),
+      home: Scaffold(
+        body: HubViewBoard(
+          package: jsonDecode(utf8.decode(package)) as Map<String, dynamic>,
+        ),
+      ),
     ),
   );
-  await t.settleIo();
+  await t.pumpAndSettle();
 }
 
 /// Every piece of text inside [widget] is non-blank.

@@ -41,11 +41,6 @@ List<String> emptyOnError(String source) {
 
 /// path (under lib/barechat/agent) -> how many such handlers it may have, and why.
 const _allowed = <String, (int, String)>{
-  'hub/hub_agent_tools.dart': (
-    1,
-    'the hub tools are optional: when hubd cannot be reached the agent has no hub tools '
-    '(logged), which is what the user sees too, as no hub row',
-  ),
   'ui/agent_chat_view.dart': (
     1,
     'the extra (MCP/hub) tools are optional: when they cannot be loaded the chat goes on '

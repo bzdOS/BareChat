@@ -65,11 +65,10 @@ in the first block below and in the README and PRIVACY.md.
   turns an agent reply into a task for a local hub.
 - **MCP client (desktop).** A page in the settings starts a local stdio MCP
   server from a command you type, lists its tools and runs one by hand, with a
-  confirmation showing the arguments before every call. The agent chat uses the
-  same client for a locally installed task hub (read-only tools without asking,
-  adding a task or sending to a queue after a confirmation). The whole-hub
-  overview page exists behind the build-time flag `BARECHAT_HUB_VIEW` and is off
-  by default.
+  confirmation showing the arguments before every call. The task hub lives
+  inside the app core, needs no account and no installed program: the hub page
+  shows projects and tasks on every platform, and the agent's hub tools use the
+  same core (reading without asking, writing after a confirmation).
 - **Agent log.** `agent-log.jsonl` in the app documents directory (rotated at
   2 MiB) records tool names, counts, sizes, durations and status codes, never
   keys or message text. Nothing in it is sent anywhere.

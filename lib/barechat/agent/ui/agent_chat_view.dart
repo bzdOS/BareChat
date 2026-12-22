@@ -6,7 +6,6 @@ import 'dart:async';
 
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
-import 'package:barechat/barechat/agent/hub/hub_feature.dart';
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
@@ -52,10 +51,6 @@ class AgentChatView extends StatefulWidget {
   /// failure or timeout means no extra tools. Ignored when [tools] is given.
   final Future<List<AgentTool>> Function()? extraTools;
 
-  /// Whether the hub overview button is built. Off in 0.6 release builds,
-  /// see [kHubViewEnabled]; a parameter so tests can exercise both values.
-  final bool hubViewEnabled;
-
   /// The conversation to open. Null is a new one: it exists in the chat list
   /// from its first message on, not before.
   final String? conversationId;
@@ -75,7 +70,6 @@ class AgentChatView extends StatefulWidget {
     this.store,
     this.tools,
     this.extraTools,
-    this.hubViewEnabled = kHubViewEnabled,
     this.conversationId,
     this.onClose,
     this.onNewChat,
@@ -115,7 +109,7 @@ class _AgentChatViewState extends State<AgentChatView> {
   /// Whether a Matrix account was signed in when [_registry] was built: the
   /// tools differ, so a registry built in the other state is not reused.
   bool? _registrySignedIn;
-  // hubd tools once loaded; empty means no hubd (hub UI is hidden).
+  // Hub tools once loaded.
   List<AgentTool> _hubTools = const [];
 
   AgentTool? get _hubTool => findHubTool(_hubTools, HubToolNames.taskAdd);
@@ -137,10 +131,7 @@ class _AgentChatViewState extends State<AgentChatView> {
   }
 
   Future<List<AgentTool>> _startExtra() async {
-    final load =
-        widget.extraTools ??
-        (PlatformInfos.isDesktop ? HubAgentTools.instance.load : null);
-    if (load == null) return const [];
+    final load = widget.extraTools ?? HubAgentTools.instance.load;
     try {
       return await load();
     } catch (e) {
@@ -254,7 +245,7 @@ class _AgentChatViewState extends State<AgentChatView> {
     super.initState();
     _client.sessionId = _session;
     _loadConversation();
-    // Start the hub tools now so the first send does not wait for hubd.
+    // Start the extra tools now so the first send does not wait for them.
     if (widget.tools == null) {
       _extraLoad = _startExtra();
       _extraLoad!.then((t) {
@@ -526,7 +517,6 @@ class _AgentChatViewState extends State<AgentChatView> {
           store: widget.store,
           tools: widget.tools,
           extraTools: widget.extraTools,
-          hubViewEnabled: widget.hubViewEnabled,
         ),
       ),
     );
@@ -600,13 +590,12 @@ class _AgentChatViewState extends State<AgentChatView> {
           ],
         ),
         actions: [
-          if (widget.hubViewEnabled && _hubTool != null)
-            withSemanticsIdAndTooltip(AgentChatIds.agentHubOverview, l10n.agentHubOverviewTitle, IconButton(
+          withSemanticsIdAndTooltip(AgentChatIds.agentHubOverview, l10n.agentHubOverviewTitle, IconButton(
               key: AgentChatKeys.agentHubOverview,
               tooltip: l10n.agentHubOverviewTitle,
               icon: const Icon(Icons.hub_outlined),
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => HubOverviewPage(tools: _hubTools)),
+                MaterialPageRoute(builder: (_) => const HubOverviewPage()),
               ),
             )),
           if (PlatformInfos.isDesktop)

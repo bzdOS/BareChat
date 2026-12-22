@@ -9,6 +9,8 @@
 /// usedBy: [lib/render/hub_view.dart, lib/render/renderer.dart (version), tests]
 /// END_HUB_WIDGET_LIBRARY
 
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/widgets.dart';
 import 'package:rfw/rfw.dart';
 
@@ -98,8 +100,13 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
   if (!source.isMap(['columns'])) {
     return _taskCard(source, const <Object>[], source.v<String>(['id']) ?? '');
   }
-  final cards = <Widget>[];
-  for (final column in const <String>['open', 'closed']) {
+  final l10n = Localizations.of<L10n>(context, L10n);
+  final columns = <Widget>[];
+  for (final (column, id, label) in <(String, String, String?)>[
+    ('open', HubOverviewIds.columnOpen, l10n?.hubOpenTasks),
+    ('closed', HubOverviewIds.columnClosed, l10n?.hubClosedTasks),
+  ]) {
+    final cards = <Widget>[];
     final key = <Object>['columns', column];
     for (var i = 0; i < source.length(key); i++) {
       final at = <Object>[...key, i];
@@ -107,8 +114,20 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
       final id = source.v<String>(at) ?? source.v<String>([...at, 'id']);
       if (id != null) cards.add(_taskCard(source, at, id));
     }
+    if (cards.isEmpty) continue;
+    columns.add(
+      Semantics(
+        identifier: id,
+        container: true,
+        explicitChildNodes: true,
+        child: HubColumn(
+          gap: 8,
+          children: <Widget>[Text(label ?? column), ...cards],
+        ),
+      ),
+    );
   }
-  return HubColumn(gap: 8, children: cards);
+  return HubColumn(gap: 12, children: columns);
 }
 
 /// Unix seconds as local `dd.MM HH:mm`.

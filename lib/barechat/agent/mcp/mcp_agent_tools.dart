@@ -18,28 +18,6 @@ class McpToolPolicy {
   const McpToolPolicy({this.readOnly = const {}, this.confirmed = const {}});
 }
 
-/// hubd's own MCP server: reading tasks, journal and queue state, plus adding
-/// a task and sending to a role queue (after confirmation).
-const hubdToolPolicy = McpToolPolicy(
-  readOnly: {
-    'hub_status',
-    'hub_get',
-    'hub_context',
-    'hub_search',
-    'hub_task_get',
-    'hub_task_list',
-    'hub_whatsnew',
-    'hub_inbox',
-    'hub_brief',
-    'hub_kanban',
-    'hub_agenda',
-    'hub_trajectory',
-    'hub_recall',
-    'hub_presence',
-  },
-  confirmed: {'hub_task_add', 'hub_queue_send'},
-);
-
 /// One MCP server tool offered to the model. For outward tools the agent loop
 /// (AgentClient._execute) asks the user via [confirmation] before [run] is
 /// called, so [run] passes an always-true confirm to the MCP client.

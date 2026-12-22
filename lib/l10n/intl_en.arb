@@ -4697,12 +4697,6 @@
     "agentHubTaskFailed": "Hub task failed: {error}",
     "@agentHubTaskFailed": {"placeholders": {"error": {"type": "String"}}},
     "agentHubOverviewTitle": "Whole hub",
-    "agentHubTabTasks": "Tasks",
-    "agentHubTabJournal": "Journal",
-    "agentHubTabPresence": "Presence",
-    "agentHubEmpty": "Nothing here.",
-    "agentHubUnavailable": "This hub tool is not available.",
-    "agentHubViewPending": "The plugin view of the hub has not arrived yet.",
     "agentHubLoadError": "Could not load: {error}",
     "@agentHubLoadError": {"placeholders": {"error": {"type": "String"}}},
     "agentErrorBadKey": "The API key was rejected. Check or replace it in settings.",
@@ -5053,5 +5047,31 @@
   "localHomeAddAccountHint": "Chats with people, groups and rooms on Matrix",
   "@localHomeAddAccountHint": {"description": "Second line of the Add account row in the chat list of the app without an account: what an account gives"},
   "localDirectoryNote": "Public rooms are found through a Matrix account. Add one to browse them.",
-  "@localDirectoryNote": {"description": "Text of the Discover tab of the app without an account, above the Add account button"}
+  "@localDirectoryNote": {"description": "Text of the Discover tab of the app without an account, above the Add account button"},
+  "hubOpenTasks": "Open",
+  "hubClosedTasks": "Closed",
+  "hubNewTask": "New task",
+  "hubAddTask": "Add task",
+  "hubStatusOpen": "Open",
+  "hubStatusInProgress": "In progress",
+  "hubStatusBlocked": "Blocked",
+  "hubStatusDone": "Done",
+  "hubStatusClosed": "Closed",
+  "hubInvite": "Fleet hub invitation",
+  "hubConnect": "Connect",
+  "hubOffline": "Offline",
+  "hubSynced": "Synced",
+  "hubSyncing": "Syncing",
+  "hubLoadingPercent": "Loading {percent}%",
+  "@hubLoadingPercent": {
+    "type": "String",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "hubUnsent": "changes not sent",
+  "hubJoinFailed": "Could not connect the fleet hub: {error}",
+  "@hubJoinFailed": {"type": "String", "placeholders": {"error": {"type": "String"}}}
 }

@@ -598,8 +598,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-confirm-text-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-text" platforms="headless" />
     <step id="expect-confirm-decline-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-decline" platforms="headless" />
     <step id="expect-confirm-send-absent" action="expect-absent" semantics-id="agent-chat.agent-confirm-send" platforms="headless" />
-    <step id="expect-hub-task-absent" action="expect-absent" semantics-id="agent-chat.agent-hub-task" platforms="headless" />
-    <step id="expect-hub-overview-absent" action="expect-absent" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
+    <step id="expect-hub-task-present" action="expect-present" semantics-id="agent-chat.agent-hub-task" platforms="headless" />
+    <step id="expect-hub-overview-present" action="expect-present" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
     <step id="expect-user-message" action="expect-text" semantics-id="agent-chat.agent-user-message" value="plan my week" platforms="headless" />
   </scenario>
 
@@ -1396,13 +1396,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="sidebar-collapse-button" kind="button" semantics-id="adaptive-shell.sidebar-collapse-button" key="sidebar-collapse-button" />
   </screen>
 
-  <!-- The app's own whole-hub page, shown until the plugin view (screen
-       fleet-hub) arrives. -->
+  <!-- The hub page: the hub inside the core, no account needed. -->
   <screen id="hub-overview">
-    <widget id="view-pending" kind="text" semantics-id="hub-overview.view-pending" />
-    <widget id="local-tasks" kind="button" semantics-id="hub-overview.local-tasks" />
-    <widget id="local-journal" kind="button" semantics-id="hub-overview.local-journal" />
-    <widget id="local-presence" kind="button" semantics-id="hub-overview.local-presence" />
+    <widget id="project" kind="list" semantics-id="hub-overview.project" />
+    <widget id="new-task" kind="text-field" semantics-id="hub-overview.new-task" />
+    <widget id="add-task" kind="button" semantics-id="hub-overview.add-task" />
+    <widget id="column-open" kind="list" semantics-id="hub-overview.column-open" />
+    <widget id="column-closed" kind="list" semantics-id="hub-overview.column-closed" />
+    <widget id="task-status" kind="button" semantics-id="hub-overview.task-status" />
+    <widget id="invite" kind="text-field" semantics-id="hub-overview.invite" />
+    <widget id="connect" kind="button" semantics-id="hub-overview.connect" />
+    <widget id="sync-state" kind="text" semantics-id="hub-overview.sync-state" />
   </screen>
 
   
@@ -1422,18 +1426,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </screen>
 
   
-  <!-- Whole-hub page of a signed-in account: with no view pointer in the
-       plugin room it shows the pending line over the local tabs; the pointer
-       arrives with a sync and the plugin view takes their place. -->
-  <scenario id="hub-view-arrives">
-    <step id="expect-pending" action="expect-present" semantics-id="hub-overview.view-pending" platforms="headless" />
-    <step id="expect-local-tasks" action="expect-present" semantics-id="hub-overview.local-tasks" platforms="headless" />
-    <step id="expect-local-journal" action="expect-present" semantics-id="hub-overview.local-journal" platforms="headless" />
-    <step id="expect-local-presence" action="expect-present" semantics-id="hub-overview.local-presence" platforms="headless" />
-    <step id="pointer-arrives" action="backend-emit" value="control:hub-view" platforms="headless" />
-    <step id="expect-board" action="expect-present" semantics-id="fleet-hub.hub-board" platforms="headless" />
-    <step id="expect-pending-gone" action="expect-absent" semantics-id="hub-overview.view-pending" platforms="headless" />
-    <step id="expect-local-gone" action="expect-absent" semantics-id="hub-overview.local-tasks" platforms="headless" />
+  <!-- The hub without an account: a task is added, is among the open ones, is
+       closed and is among the closed ones. -->
+  <scenario id="hub-local-tasks">
+    <step id="open-hub" action="tap" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
+    <step id="expect-project" action="expect-present" semantics-id="hub-overview.project" platforms="headless" />
+    <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
+    <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
+    <step id="expect-open" action="expect-text" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
+    <step id="expect-none-closed" action="expect-absent" semantics-id="hub-overview.column-closed" platforms="headless" />
+    <step id="open-card" action="tap" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
+    <step id="close-task" action="tap" semantics-id="hub-overview.task-status" value="Closed" platforms="headless" />
+    <step id="expect-closed" action="expect-text" semantics-id="hub-overview.column-closed" value="write the report" platforms="headless" />
+    <step id="expect-none-open" action="expect-absent" semantics-id="hub-overview.column-open" platforms="headless" />
   </scenario>
 
   <scenario id="hub_catalog_view">
