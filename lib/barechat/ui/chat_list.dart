@@ -3284,9 +3284,9 @@ class BCChatListController extends BCChatListState
                           // encrypted end-to-end" under every room list, with no
                           // `if` gating it on any room's `isEncrypted` at all —
                           // so it rendered identically whether the list held
-                          // zero, some, or every room encrypted (and
-                          // `encryptNewRoomsByDefault` defaults to false, so the
-                          // zero-encrypted case is the common one). Removed
+                          // zero, some, or every room encrypted (and a list
+                          // can legitimately hold unencrypted rooms, whatever
+                          // `encryptNewRoomsByDefault` is set to). Removed
                           // rather than gated: gating it on "every currently
                           // shown room is encrypted" would just relocate the
                           // same class of bug (a value that must be kept fresh

@@ -332,7 +332,7 @@ const List<BcSettingRow> kSettings = [
   BcSettingRow(
     key: 'encryptNewRoomsByDefault',
     type: 'bool',
-    defaultValue: 0,
+    defaultValue: 1,
     label: 'Encrypt new direct messages and rooms by default',
     icon: 'lock',
     page: 'settings',

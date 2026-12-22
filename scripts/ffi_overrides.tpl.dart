@@ -2454,13 +2454,14 @@
     final invites = inviteUserIds != null && inviteUserIds.isNotEmpty ? _toUtf8(jsonEncode(inviteUserIds)) : nullptr;
     // REQ-E2EE-005: "encrypt new DMs/rooms by default" setting — read
     // straight from SharedPreferences (see gen_ffi.py's import_paths for why
-    // not AppState) using the exact same key/default settings.xml declares
-    // for `encryptNewRoomsByDefault`, so a user's toggle takes effect on the
-    // very next room they create without this file needing to know about
-    // AppState's in-memory settings cache at all. An explicit [encrypt]
+    // not AppState) through the generated bcReadBool, so an unset pref falls
+    // back to the default settings.xml declares for `encryptNewRoomsByDefault`
+    // instead of a literal of this file's own, and a user's toggle takes effect
+    // on the very next room they create without this file needing to know
+    // about AppState's in-memory settings cache at all. An explicit [encrypt]
     // (the New Group dialog's toggle) wins over the stored default.
     final prefs = await SharedPreferences.getInstance();
-    final encryptByDefault = encrypt ?? prefs.getBool('encryptNewRoomsByDefault') ?? false;
+    final encryptByDefault = encrypt ?? bcReadBool(prefs, SettingKeys.encryptNewRoomsByDefault);
     final jobOp = _jobSlotId('create_room'); final jo = _toUtf8(jobOp);
     try {
       final start = _createRoom(_handle, n ?? nullptr, t ?? nullptr, isDm ? 1 : 0, invites ?? nullptr, encryptByDefault ? 1 : 0, jo);

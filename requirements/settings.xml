@@ -164,7 +164,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
          passes it as barechat_create_room's new `encrypt` param) instead of
          requiring a manual per-room opt-in via Room Settings > Encryption
          every time. -->
-    <setting key="encryptNewRoomsByDefault" type="bool" default="false"
+    <setting key="encryptNewRoomsByDefault" type="bool" default="true"
       label="Encrypt new direct messages and rooms by default" icon="lock" issue="FC #1796, #2717, #2718, #2857, #2872" />
     <setting key="locationSharingEnabled" type="bool" default="true"
       label="Location sharing" icon="location_on" issue="FC #64" />

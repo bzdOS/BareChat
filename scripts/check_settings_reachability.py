@@ -105,12 +105,12 @@ ALLOWED = {
         "rather than to read any real config.",
     'encryptNewRoomsByDefault':
         "false positive of this checker's own literal-call regex, not a "
-        "real gap: lib/barechat/backend/rust_sdk_backend.dart:1800 reads it "
-        "directly via `prefs.getBool('encryptNewRoomsByDefault')` "
+        "real gap: lib/barechat/backend/rust_sdk_backend.dart reads it "
+        "directly via `bcReadBool(prefs, SettingKeys.encryptNewRoomsByDefault)` "
         "(SharedPreferences, not AppState.boolOf) because it runs before "
         "AppState exists yet, at client-builder construction time. Kept as "
         "a named exception rather than teaching the checker to parse "
-        "prefs.get* too, since that is the only call site in the whole tree "
+        "prefs.get*/bcRead* too, since that is the only call site in the whole tree "
         "that bypasses AppState for a settings.xml key.",
 }
 

@@ -41,6 +41,9 @@ class GenConfig:
         # app_state.dart imports barechat_backend.dart, which imports this
         # generated file, so importing AppState here would be circular).
         'package:shared_preferences/shared_preferences.dart',
+        # REQ-E2EE-005: that override falls back through bcReadBool to the
+        # generated default of the setting, not to a literal of its own.
+        'package:barechat/barechat/generated/settings.g.dart',
     ])
     # Model types used by the generated backend interface
     model_room: str = 'BCRoom'
