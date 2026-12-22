@@ -379,6 +379,20 @@ class RetentionTest(TreeCase):
             'android-latest', 'android-' + short, 'android-%s-capture' % short,
             'android-release-latest', 'android-%s-release' % short]))
 
+    def test_a_kept_name_survives_a_keep_list_larger_than_a_pipe(self):
+        """The retention must not depend on who of two piped processes ends
+        first: with a keep list longer than the pipe buffer the writer is
+        still writing when the match on the first name is already found."""
+        os.makedirs(os.path.join(self.store, 'android-latest'))
+        lib = os.path.join(SCRIPTS, 'lib', 'android_build_common.sh')
+        r = subprocess.run(
+            ['bash', '-c', 'set -euo pipefail; LOG_TAG=t; . "$1"; '
+             'BARECHAT_CANDIDATE_SHA="$(head -c 100000 /dev/zero | tr "\\0" a)"; '
+             'prune_store "$2" >/dev/null 2>&1', '_', lib, self.store],
+            cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(self.android_entries(), ['android-latest'])
+
     def test_a_store_does_not_grow_over_repeated_builds(self):
         sizes = []
         for i in range(3):

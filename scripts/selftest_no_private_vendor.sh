@@ -57,7 +57,7 @@ git add -N "$INSIDE/lib.rs" "$OUTSIDE" 2>/dev/null
 
 echo "--- 1: private literal inside native/vendor/ (expect silent)"
 out=$(python3 scripts/check_no_private.py 2>&1)
-if echo "$out" | grep -q 'selftest-fixture-zz'; then
+if grep -q 'selftest-fixture-zz' <<<"$out"; then
     echo "FAIL vendor silent: the inside fixture was reported"
     RC=1
 else
@@ -65,23 +65,23 @@ else
 fi
 
 echo "--- 2: same literal outside vendor/ (expect caught)"
-echo "$out" | grep -q "$LIT_Q" \
+grep -q "$LIT_Q" <<<"$out" \
     && echo "PASS literal outside vendor is caught" \
     || { echo "FAIL literal NOT reported outside vendor -- guard is blind"; RC=1; }
-echo "$out" | grep -q 'selftest_probe/probe.rs' \
+grep -q 'selftest_probe/probe.rs' <<<"$out" \
     || { echo "FAIL probe.rs path not reported -- guard is blind"; RC=1; }
 
 echo "--- 3: host address outside vendor/ (expect caught)"
 # Matched by fragments, for the same reason the planted value is assembled: a
 # literal address in this file would be a finding about this file.
-if echo "$out" | grep -q "$IP_A"; then
+if grep -q "$IP_A" <<<"$out"; then
     echo "PASS host address outside vendor is caught"
 else
     echo "FAIL address NOT reported -- guard is blind"; RC=1
 fi
 
 echo "--- 4: the real 8 findings are gone"
-python3 scripts/check_no_private.py 2>&1 | grep -q 'native/vendor/matrix-sdk' \
+grep -q 'native/vendor/matrix-sdk' <<<"$(python3 scripts/check_no_private.py 2>&1)" \
     && { echo "FAIL vendor STILL reported -- exclusion not working"; RC=1; } \
     || echo "PASS no vendor findings remain"
 

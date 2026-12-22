@@ -27,7 +27,7 @@ if [ ! -d "$APP/PlugIns" ]; then
   echo "missing $APP/PlugIns (Share and Notification Service extensions)" >&2
   exit 1
 fi
-if ! find "$APP/PlugIns" -mindepth 1 -maxdepth 1 -name '*.appex' | grep -q .; then
+if [ -z "$(find "$APP/PlugIns" -mindepth 1 -maxdepth 1 -name '*.appex')" ]; then
   echo "no .appex extensions inside $APP/PlugIns" >&2
   exit 1
 fi

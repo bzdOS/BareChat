@@ -301,6 +301,9 @@ require_bundle_store() {
   fi
 }
 
+# The membership test reads a here-string, not a pipe: under pipefail
+# `printf ... | grep -q` fails when grep exits on the first match and printf
+# gets SIGPIPE, and a kept entry (android-latest) was deleted as stale.
 # Deletes every android-* entry in the store that is not kept. Entries whose
 # name does not start with android- are never looked at.
 prune_store() {
@@ -309,7 +312,7 @@ prune_store() {
   shopt -s nullglob
   for entry in "$store"/android-*; do
     name="$(basename "$entry")"
-    if printf '%s\n' "$keep" | grep -qxF -- "$name"; then
+    if grep -qxF -- "$name" <<<"$keep"; then
       continue
     fi
     log "store: deleting $entry"
@@ -330,7 +333,7 @@ prune_remote() {
   names="$(rsync --list-only "$remote/" 2>/dev/null | awk '{print $NF}' | grep -E '^android-[A-Za-z0-9._-]+$' || true)"
   empty="$(mktemp -d)"
   for name in $names; do
-    if printf '%s\n' "$keep" | grep -qxF -- "$name"; then
+    if grep -qxF -- "$name" <<<"$keep"; then
       continue
     fi
     log "remote: deleting $remote/$name"

@@ -365,10 +365,10 @@ run_console_selfcontained() {
   "$console_bin" sync "$user_b" "$pass" >"$OUT/sync_b.log" 2>&1 || { CORE_REASON="sync B failed"; return 0; }
 
   # verify both see the room
-  if ! "$console_bin" rooms "$user_a" "$pass" 2>"$OUT/rooms_a.log" | grep -q "$room_id"; then
+  if ! { rooms="$("$console_bin" rooms "$user_a" "$pass" 2>"$OUT/rooms_a.log")" && grep -q "$room_id" <<<"$rooms"; }; then
     CORE_REASON="A does not see room $room_id"; return 0
   fi
-  if ! "$console_bin" rooms "$user_b" "$pass" 2>"$OUT/rooms_b.log" | grep -q "$room_id"; then
+  if ! { rooms="$("$console_bin" rooms "$user_b" "$pass" 2>"$OUT/rooms_b.log")" && grep -q "$room_id" <<<"$rooms"; }; then
     CORE_REASON="B does not see room $room_id"; return 0
   fi
 

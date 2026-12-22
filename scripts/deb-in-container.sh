@@ -39,7 +39,7 @@ fi
 check "dpkg -s barechat" dpkg -s barechat
 check "binary /usr/bin/barechat" test -x /usr/bin/barechat
 check "binary /usr/lib/barechat/barechat" test -x /usr/lib/barechat/barechat
-if ldd /usr/lib/barechat/barechat 2>&1 | grep -q 'not found'; then
+if grep -q 'not found' <<<"$(ldd /usr/lib/barechat/barechat 2>&1)"; then
   echo "FAIL ldd: missing libraries"; ldd /usr/lib/barechat/barechat 2>&1 | grep 'not found'; fail=1
 else
   echo "PASS ldd: no missing libraries"
