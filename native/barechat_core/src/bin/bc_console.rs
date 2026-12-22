@@ -441,13 +441,25 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
                         for e in cached.iter() {
                             if let Some(v) = barechat_core::timeline_event_to_json(e) {
                                 let etype = v.get("event_type").and_then(|x| x.as_str()).unwrap_or("m.room.message");
-                                events.push(serde_json::json!({
+                                let mut cev = serde_json::json!({
                                     "type": etype,
                                     "sender": v.get("sender_id").and_then(|x| x.as_str()).unwrap_or(""),
                                     "body": v.get("body").and_then(|x| x.as_str()).unwrap_or(""),
                                     "event_id": v.get("id").and_then(|x| x.as_str()).unwrap_or(""),
                                     "redacted": v.get("redacted").and_then(|x| x.as_bool()).unwrap_or(false),
-                                }));
+                                });
+                                // The cached event keeps its content, so the media facts
+                                // (name/size) a live page carries are read from it too: a
+                                // fallback read must not look like a file-less event.
+                                let raw_like = serde_json::json!({
+                                    "type": etype,
+                                    "content": v.get("content").cloned().unwrap_or(serde_json::Value::Null),
+                                });
+                                barechat_core::console_media::add_media_fields(&mut cev, &raw_like);
+                                if let Some(reason) = v.get("utd_reason") {
+                                    cev["utd_reason"] = reason.clone();
+                                }
+                                events.push(cev);
                             }
                         }
                         if !events.is_empty() { from_cache = true; }

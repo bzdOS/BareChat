@@ -504,6 +504,7 @@ class ConsoleDriver(Driver):
         self.composer = ""
         self.refs = {}  # stub ref ($sent1, $react1) -> real event id
         self.target = None  # event id picked by long-press
+        self._last_timeline = None  # the last timeline envelope (fromCache, end, ...)
         self._sends = self._reacts = 0
         self._files = []  # (name, size, sha256) of every send-file this run did
         self.armed = []  # [(name, path)] picked and waiting for send
@@ -710,7 +711,27 @@ class ConsoleDriver(Driver):
         evs = v.get("events")
         if not isinstance(evs, list):
             raise RuntimeError("timeline: events missing")
+        self._last_timeline = v
         return [e for e in evs if isinstance(e, dict)]
+
+    def _seen_events(self, evs):
+        """What the timeline actually handed back, one entry per event: type,
+        name/size when it is media, utd_reason when it could not be decrypted.
+        A why that says an event is missing must carry this, so a cached or
+        undecryptable read is told apart from a really absent event."""
+        parts = []
+        for e in evs:
+            bits = [str(e.get("type") or e.get("event_type") or "?")]
+            if e.get("name") is not None:
+                bits.append("name=%r" % e.get("name"))
+            if e.get("size") is not None:
+                bits.append("size=%s" % e.get("size"))
+            if e.get("utd_reason"):
+                bits.append("utd_reason=%s" % e.get("utd_reason"))
+            if e.get("redacted"):
+                bits.append("redacted")
+            parts.append(" ".join(bits))
+        return "; ".join(parts) or "none"
 
     def _timeline(self):
         return [e.get("body", "") for e in self._events()
@@ -1167,11 +1188,14 @@ class ConsoleDriver(Driver):
                 if sha and got[0][2] != sha:
                     self.why = "sent %s has sha256 %s, the step expects %s" % (name, got[0][2], sha)
                     return False
-                for e in self._events():
+                evs = self._events()
+                for e in evs:
                     if (e.get("name") == name and not e.get("redacted")
                             and (not size_s or str(e.get("size")) == size_s)):
                         return True
-                self.why = "file %r (size %s) not in the room timeline" % (name, size_s)
+                self.why = ("file %r (size %s) not in the room timeline: fromCache=%s events=[%s]"
+                            % (name, size_s, bool((self._last_timeline or {}).get("fromCache")),
+                               self._seen_events(evs)))
                 return False
             if kind == "count" and arg.startswith("sendMedia:="):
                 # exactly one upload of this run, as the count step demands

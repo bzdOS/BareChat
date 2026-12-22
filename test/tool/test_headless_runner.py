@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import glob
+import json
 import os
 import sys
 import tempfile
@@ -117,6 +118,52 @@ class HeadlessRunner(unittest.TestCase):
     def test_rect_inside(self):
         self.assertTrue(hr._inside((1, 1, 2, 2), (0, 0, 10, 10)))
         self.assertFalse(hr._inside((9, 1, 5, 2), (0, 0, 10, 10)))
+
+
+class ConsoleSendMediaWhy(unittest.TestCase):
+    """The sendMedia miss must name what the timeline actually returned:
+    a cached answer and an undecryptable event are not an absent file."""
+
+    def _driver(self, timeline):
+        class R:
+            returncode = 0
+            stderr = ""
+
+            def __init__(self, out):
+                self.stdout = out
+
+        def run(argv, **kw):
+            self.assertEqual(argv[1], "timeline", argv)
+            return R(json.dumps(timeline) + "\n")
+
+        d = hr.ConsoleDriver(env={"BC_CONSOLE_BIN": "x", "WL_USER_A": "alice"}, run=run)
+        d._accounts = {"alice": ("alice", "pw")}
+        d._user = "alice"
+        d.room_id = "!r:hs"
+        d._files = [("voice.ogg", 2048, "sha")]
+        return d
+
+    def test_why_names_from_cache_utd_reason_and_seen_events(self):
+        d = self._driver({"ok": True, "op": "timeline", "fromCache": True, "events": [
+            {"type": "m.text", "event_id": "$a", "body": "hi"},
+            {"type": "m.room.encrypted", "event_id": "$b", "utd_reason": "missing_session"},
+        ]})
+        ok = d.do("expect-backend-call", "backend.call",
+                  {"value": "sendMedia:voice.ogg|2048|sha"})
+        self.assertFalse(ok)
+        self.assertIn("fromCache=True", d.why)
+        self.assertIn("m.text", d.why)
+        self.assertIn("missing_session", d.why)
+
+    def test_why_names_media_name_and_size_when_present(self):
+        d = self._driver({"ok": True, "op": "timeline", "events": [
+            {"type": "m.audio", "event_id": "$a", "name": "other.ogg", "size": 99},
+        ]})
+        self.assertFalse(d.do("expect-backend-call", "backend.call",
+                              {"value": "sendMedia:voice.ogg|2048|sha"}))
+        self.assertIn("fromCache=False", d.why)
+        self.assertIn("name='other.ogg'", d.why)
+        self.assertIn("size=99", d.why)
 
 
 if __name__ == "__main__":
