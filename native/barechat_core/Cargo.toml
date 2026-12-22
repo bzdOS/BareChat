@@ -149,12 +149,20 @@ runtime = { path = "vendor/matrix-hs/crates/runtime", default-features = false }
 [target.'cfg(target_os = "android")'.dependencies]
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 
+# Apple (macOS and iOS): the system libsqlite3 is not enough. rusqlite 0.43
+# calls sqlite3_set_clientdata unconditionally, and Apple's SQLite has that
+# symbol only from OS 26.0, so on any older release the app fails to launch.
+# "bundled" compiles SQLite from source and links it into the core, so the
+# symbols no longer depend on the OS version.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+
 # Windows-only SQLite linkage fix. matrix-sdk's default "sqlite" feature
 # (above) resolves matrix-sdk-sqlite -> rusqlite -> libsqlite3-sys to plain
 # dynamic linking against a system-/vcpkg-provided sqlite3 (confirmed via
 # `cargo tree --offline -e features -p libsqlite3-sys`: no `cc`/`bundled`
-# anywhere in the graph) — fine on Linux/macOS, which both ship a system
-# sqlite3, but Windows has none, so linking used to fail with
+# anywhere in the graph) — fine on Linux, which ships a system sqlite3
+# (Apple needs its own build, see the section above), but Windows has none, so linking used to fail with
 # `LNK1181: cannot open input file "sqlite3.lib"`. matrix-sdk exposes a
 # top-level `bundled-sqlite` feature for exactly this
 # (`bundled-sqlite = ["sqlite", "matrix-sdk-sqlite?/bundled"]`), but flipping
@@ -176,7 +184,7 @@ matrix-sdk-sqlite = { version = "0.21.0", default-features = false, features = [
 # directly; the library itself reaches ML-KEM only through the vendored crypto
 # crate, so this is test-only. Same version the vendored crate adds.
 ml-kem = { version = "0.3.8", features = ["getrandom"] }
-# Same SQLite build Android ships (bundled, secure_delete off by default), so
+# Same SQLite build Android and Apple ship (bundled, secure_delete off by default), so
 # the outbox secure_delete test can fail on a host whose system SQLite differs.
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 # Offline proof for the messages-path defect. `ruma` is already a direct
