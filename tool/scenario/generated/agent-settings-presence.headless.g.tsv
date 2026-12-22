@@ -1,6 +1,9 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 expect-provider-select	expect-present	agent-settings.agent-provider-select	-	-	-	-	-	yes
+expect-provider-active	expect-present	agent-settings.agent-provider-active	-	-	-	-	-	yes
+expect-provider-rows	expect-count	agent-settings.agent-provider-row	-	-	-	8	-	yes
+expect-key-masked-rows	expect-count	agent-settings.agent-key-masked	-	-	-	8	-	yes
 expect-model-field	expect-present	agent-settings.agent-model-field	-	-	-	-	-	yes
 expect-model-load	expect-present	agent-settings.agent-model-load	-	-	-	-	-	yes
 expect-effort-select	expect-present	agent-settings.agent-effort-select	-	-	-	-	-	yes

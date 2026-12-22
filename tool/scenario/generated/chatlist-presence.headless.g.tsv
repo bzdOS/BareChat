@@ -2,6 +2,13 @@
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 expect-room-row	expect-present	chatlist.room-row	-	-	-	-	-	yes
 expect-search-field	expect-present	chatlist.search-field	-	-	-	-	-	yes
+expect-more-filters	expect-present	chatlist.more-filters	-	-	-	-	-	yes
 open-more-menu	tap	chatlist.popup-room-options	-	-	-	-	key	yes
+expect-menu-join-room	expect-present	chatlist.menu-join-room	-	-	-	-	-	yes
+expect-menu-new-dm	expect-present	chatlist.menu-new-dm	-	-	-	-	-	yes
+expect-menu-new-group	expect-present	chatlist.menu-new-group	-	-	-	-	-	yes
+expect-menu-new-space	expect-present	chatlist.menu-new-space	-	-	-	-	-	yes
+expect-menu-hide-empty	expect-present	chatlist.menu-hide-empty	-	-	-	-	-	yes
+expect-menu-manual-order	expect-present	chatlist.menu-manual-order	-	-	-	-	-	yes
 expect-menu-logout	expect-present	chatlist.menu-logout	-	-	-	-	key	yes
 expect-menu-logout-devices	expect-present	chatlist.menu-logout-devices	-	-	-	-	key	yes

@@ -1,5 +1,6 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-back	expect-present	room-settings.back	-	-	-	-	-	yes
 expect-change-avatar	expect-present	room-settings.change-avatar	-	-	-	-	-	yes
 expect-name-field	expect-present	room-settings.name-field	-	-	-	-	-	yes
 expect-topic-field	expect-present	room-settings.topic-field	-	-	-	-	-	yes
@@ -16,3 +17,10 @@ expect-clear-local-cache	expect-present	room-settings.clear-local-cache	-	-	-	-	
 expect-clear-all-messages	expect-present	room-settings.clear-all-messages	-	-	-	-	-	yes
 expect-leave-room	expect-present	room-settings.leave-room	-	-	-	-	-	yes
 expect-forget-room	expect-present	room-settings.forget-room	-	-	-	-	-	yes
+expect-invite-member	expect-present	room-settings.invite-member	-	-	-	-	-	yes
+expect-reset-encryption-keys	expect-present	room-settings.reset-encryption-keys	-	-	-	-	-	yes
+open-clear-all-confirm	tap	room-settings.clear-all-messages	-	-	-	-	-	yes
+expect-confirm-field	expect-present	room-settings.confirm-field	-	-	-	-	-	yes
+expect-confirm-cancel	expect-present	room-settings.confirm-cancel	-	-	-	-	-	yes
+expect-confirm-clear	expect-present	room-settings.confirm-clear	-	-	-	-	-	yes
+close-clear-all-confirm	tap	room-settings.confirm-cancel	-	-	-	-	-	yes
