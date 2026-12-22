@@ -839,6 +839,36 @@ class SyncUseCase {
     } catch (_) {}
   }
 
+  // START_PREVIEW_EMIT
+  /// How long filled previews are gathered before one sync event reports them.
+  static const Duration previewEmitWindow = Duration(milliseconds: 250);
+  Timer? _previewEmitTimer;
+  bool _previewEmitPending = false;
+
+  /// purpose: Report filled previews once per [previewEmitWindow] instead of
+  /// once per room: every event rebuilds each screen listening to the sync.
+  /// input: none.
+  /// output: none.
+  /// sideEffects: arms the flush timer.
+  void _previewsChanged() {
+    _previewEmitPending = true;
+    _previewEmitTimer ??= Timer(previewEmitWindow, _flushPreviewEmit);
+  }
+
+  /// purpose: Emit the pending preview report now; the end of a hydration pass
+  /// calls it, so the last previews do not wait for the window.
+  /// input: none.
+  /// output: none.
+  /// sideEffects: cancels the timer, emits on the sync stream.
+  void _flushPreviewEmit() {
+    _previewEmitTimer?.cancel();
+    _previewEmitTimer = null;
+    if (!_previewEmitPending || _syncController.isClosed) return;
+    _previewEmitPending = false;
+    _syncController.add(BCSyncResult('', rooms: store.rooms));
+  }
+  // END_PREVIEW_EMIT
+
   /// purpose: Give every joined room that lacks a preview one from its
   /// newest visible event: local cache first, network page only as fallback
   /// (REQ-CHAT-079); bounded by [kRoomWorkConcurrency], retries as in
@@ -866,7 +896,7 @@ class SyncUseCase {
         final ev = seen.event;
         if (ev != null && store.hydratePreview(room.id, ev)) {
           await _feedCoreLatestEvent(room.id, ev);
-          _syncController.add(BCSyncResult('', rooms: store.rooms));
+          _previewsChanged();
         }
         continue;
       }
@@ -914,16 +944,20 @@ class SyncUseCase {
           );
           if (store.hydratePreview(room.id, visible.first)) {
             await _feedCoreLatestEvent(room.id, visible.first);
-            _syncController.add(BCSyncResult('', rooms: store.rooms));
+            _previewsChanged();
           }
         } catch (_) {}
       }
     }
 
-    if (pending.isEmpty) return;
+    if (pending.isEmpty) {
+      _flushPreviewEmit();
+      return;
+    }
     await Future.wait([
       for (var i = 0; i < kRoomWorkConcurrency; i++) worker(),
     ]);
+    _flushPreviewEmit();
     _logRestartSort('hydrated', store.rooms);
   }
 
@@ -1179,6 +1213,8 @@ class SyncUseCase {
     _stopObservingLifecycle();
     _previewRetryTimer?.cancel();
     _previewRetryTimer = null;
+    _previewEmitTimer?.cancel();
+    _previewEmitTimer = null;
     _started = false;
     _loopGen++;
     _pollQueued = false;

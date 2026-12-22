@@ -110,6 +110,7 @@ class BareChatBackend extends ChangeNotifier {
       onNotificationResponse: null,
     );
     _instance._forwardSessionEnded();
+    _instance._forwardSync();
     _instance._auth = AuthUseCase(mock);
     _instance._hasSynced = true;
     _instance._room = RoomUseCase(mock);
@@ -171,7 +172,10 @@ class BareChatBackend extends ChangeNotifier {
   /// Path to the SQLite store backing the current session (for account switch).
   String? get dbPath => _dbPath;
 
-  Stream<BCSyncResult> get onSync => _sync.onSync;
+  /// Sync results of the current account. Stable across [init] (which
+  /// replaces [_sync]): a screen that outlives an account switch keeps
+  /// hearing the new account.
+  Stream<BCSyncResult> get onSync => _syncResults.stream;
 
   /// Whether a sync result has already arrived in this session.
   bool get hasSynced => _sync.hasSynced;
@@ -181,7 +185,32 @@ class BareChatBackend extends ChangeNotifier {
 
   /// REQ-MEDIA-067: the per-room incoming-media auto-save.
   MediaAutoSave get mediaAutoSave => _sync.mediaAutoSave;
-  Stream<String> get onSyncError => _sync.onSyncError;
+  Stream<String> get onSyncError => _syncErrors.stream;
+
+  // START_FORWARD_SYNC
+  // Synchronous controllers: forwarding adds no turn between a use case's
+  // event and its listeners.
+  final _syncResults = StreamController<BCSyncResult>.broadcast(sync: true);
+  final _syncErrors = StreamController<String>.broadcast(sync: true);
+  final _callSignals = StreamController<BCCallSignal>.broadcast(sync: true);
+  final List<StreamSubscription<Object?>> _syncForwards = [];
+
+  /// purpose: Move the stable streams ([onSync], [onSyncError],
+  /// [onCallSignal]) to the current [_sync].
+  /// input: none (reads [_sync]).
+  /// output: none.
+  /// sideEffects: cancels the previous use case's subscriptions.
+  void _forwardSync() {
+    for (final sub in _syncForwards) {
+      sub.cancel();
+    }
+    _syncForwards
+      ..clear()
+      ..add(_sync.onSync.listen(_syncResults.add))
+      ..add(_sync.onSyncError.listen(_syncErrors.add))
+      ..add(_sync.onCallSignal.listen(_callSignals.add));
+  }
+  // END_FORWARD_SYNC
 
   /// REQ-AUTH-013 (hard logout, no requirement of its own): the server ended the session for good. Stable across
   /// [init] (which replaces [_sync]): each new SyncUseCase is forwarded here.
@@ -200,7 +229,7 @@ class BareChatBackend extends ChangeNotifier {
   /// (m.call.invite/answer/candidates/hangup/reject) surfaced from the sync
   /// loop, for [CallUseCase] to drive incoming-call detection and active
   /// in-call SDP/ICE exchange.
-  Stream<BCCallSignal> get onCallSignal => _sync.onCallSignal;
+  Stream<BCCallSignal> get onCallSignal => _callSignals.stream;
 
   List<BCRoom> get rooms => _sync.rooms;
 
@@ -436,6 +465,7 @@ class BareChatBackend extends ChangeNotifier {
     _hasSynced = true;
     diagTrace('B4 SyncUseCase built');
     _forwardSessionEnded();
+    _forwardSync();
     _auth = AuthUseCase(_backend!);
     if (restoring) {
       if (_auth!.isLoggedIn) {

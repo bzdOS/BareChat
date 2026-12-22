@@ -45,6 +45,7 @@
 ///    `/bc/spaces/:spaceid` — settings/directory/media-library screens
 ///    still don't carry it.
 // END_SPACES_SIDEBAR
+import 'package:barechat/barechat/ui/widgets/burst_coalescer.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
 
@@ -164,6 +165,10 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
       ..addAll(unknown);
   }
 
+  // A burst of backend notifications rebuilds the tree once: each build asks
+  // the core for the whole chat list state.
+  late final _data = BurstCoalescer(() => setState(() {}));
+
   @override
   void initState() {
     super.initState();
@@ -173,11 +178,12 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
   @override
   void dispose() {
     _backend.removeListener(_onBackendChange);
+    _data.cancel();
     super.dispose();
   }
 
   void _onBackendChange() {
-    if (mounted) setState(() {});
+    if (mounted) _data.signal();
   }
 
   List<BCRoom> get _rooms => widget.rooms ?? _backend.rooms;

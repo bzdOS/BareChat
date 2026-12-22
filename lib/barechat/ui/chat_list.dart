@@ -26,6 +26,7 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/agent/reminders_runtime.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/burst_coalescer.dart';
 import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -213,9 +214,6 @@ abstract class BCChatListState extends State<BCChatList>
   // rebuild the whole list and re-arm the new-activity SnackBar.
   static const Duration dataWindow = Duration(milliseconds: 250);
   static const Duration dataMaxWait = Duration(seconds: 1);
-  Timer? _dataDebounce;
-  Timer? _dataMaxWait;
-  bool _dataDirty = false;
   // Signature of what the rows show at the last applied update; an update
   // that leaves it unchanged does not call setState.
   int? _lastRoomsSig;
@@ -278,9 +276,14 @@ abstract class BCChatListState extends State<BCChatList>
       '$cfg|${_backend.userId}|${_roomsSignature()}|'
       '${Object.hashAll([for (final r in rooms) Object.hash(r.isSpace, r.isLowPriority, r.joinedAtTime, r.topic)])}';
 
+  /// Whether the core was asked since the last backend notification: a build
+  /// between a notification and its coalesced apply already took the answer.
+  bool _coreReadSinceNotify = false;
+
   /// Asks the core for the list under the current choices and takes the answer.
   void _recomputeCore() {
     _coreStale = false;
+    _coreReadSinceNotify = true;
     final list = rooms;
     final cfg = jsonEncode(_coreConfig());
     _coreKey = _coreInputKey(cfg);
@@ -1253,8 +1256,7 @@ class BCChatListController extends BCChatListState
     _syncOkSub?.cancel();
     _syncErrSub?.cancel();
     _app.removeListener(_onAppState);
-    _dataDebounce?.cancel();
-    _dataMaxWait?.cancel();
+    _data.cancel();
     _searchDebounce?.cancel();
     _roomHighlightTimer?.cancel();
     scrollController.dispose();
@@ -1264,34 +1266,17 @@ class BCChatListController extends BCChatListState
     super.dispose();
   }
 
-  /// Leading edge plus trailing debounce with a max wait: the first
-  /// notification after a quiet period applies at once; later ones only mark
-  /// the list dirty and restart a [dataWindow] timer, so a burst applies once
-  /// when it pauses, and a steady storm still applies every [dataMaxWait].
-  /// The last state is never dropped.
+  late final _data = BurstCoalescer(
+    _applyData,
+    window: BCChatListState.dataWindow,
+    maxWait: BCChatListState.dataMaxWait,
+  );
+
+  /// Backend notifications, coalesced (see [BurstCoalescer]).
   void _onData() {
     if (!mounted) return;
-    if (_dataDebounce == null && _dataMaxWait == null) {
-      _applyData();
-      _dataDebounce = Timer(BCChatListState.dataWindow, _dataFlush);
-      return;
-    }
-    _dataDirty = true;
-    _dataDebounce?.cancel();
-    _dataDebounce = Timer(BCChatListState.dataWindow, _dataFlush);
-    _dataMaxWait ??= Timer(BCChatListState.dataMaxWait, _dataFlush);
-  }
-
-  void _dataFlush() {
-    _dataDebounce?.cancel();
-    _dataMaxWait?.cancel();
-    _dataDebounce = null;
-    _dataMaxWait = null;
-    if (!mounted || !_dataDirty) return;
-    _dataDirty = false;
-    _applyData();
-    // Opens a quiet window so the next notification does not apply at once.
-    _dataDebounce = Timer(BCChatListState.dataWindow, _dataFlush);
+    _coreReadSinceNotify = false;
+    _data.signal();
   }
 
   /// Cheap hash of everything a chat row shows (order, names, previews,
@@ -1340,7 +1325,7 @@ class BCChatListController extends BCChatListState
   ]);
 
   void _applyData() {
-    _coreStale = true;
+    if (!_coreReadSinceNotify) _coreStale = true;
     // Rooms may have just arrived (first sync, a join): the restore in
     // initState ran against whatever was loaded then, so the vacuous-filter
     // check has to re-run here too — see _dropSpacesFilterWhenNoSpaces.
@@ -1860,14 +1845,25 @@ class BCChatListController extends BCChatListState
                         // refreshes afterward (success or failure) so the
                         // chat list reflects whatever the backend actually
                         // ended up in, rather than staying frozen on the
-                        // pre-switch view.
+                        // pre-switch view. A successful
+                        // switch has already started the new account's
+                        // sync; a second [_refresh] would read every room
+                        // again.
+                        // The sync status shown is the old account's.
+                        setState(() {
+                          _syncError = null;
+                          _syncFailed = false;
+                          _lastSync = null;
+                        });
                         am
                             .switchTo(i, backend: _backend)
                             .catchError((e) {
                               showError(e, label: mounted ? L10n.of(context).chatListSwitchAccountFailed : 'Could not switch account');
                             })
                             .whenComplete(() {
-                              if (mounted) _refresh();
+                              if (mounted && !_backend.isSyncRunning) {
+                                _refresh();
+                              }
                             });
                       },
                     )),
@@ -2121,6 +2117,7 @@ class BCChatListController extends BCChatListState
       context.push('/bc/spaces/${room.id}');
       return;
     }
+    PerfTrace.event('room_open');
     // Three-column shell: the chat opens in the pane beside the list.
     final pane = widget.shell ?? _hostShell;
     if (pane != null && pane.paneActive) {

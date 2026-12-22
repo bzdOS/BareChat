@@ -32,6 +32,7 @@ import 'package:barechat/barechat/app/background_account_session.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/perf_trace.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -356,20 +357,32 @@ class AccountManager extends ChangeNotifier {
     if (index < 0 || index >= _accounts.length) return;
     final target = _accounts[index];
     final oldUserId = BareChatBackend().userId;
-    await _stopBackgroundSession(target.userId);
-    _activeIndex = index;
-    await _persist();
     final b = backend ?? BareChatBackend();
-    await b.init(dbPath: target.dbPath);
-    // REQ-CALL-002: re-subscribe the call engine — b.init() just replaced
-    // the backend's SyncUseCase (and thus its call-signal stream), which a
-    // subscription from before this switch would otherwise go stale
-    // against. See AppState.init()'s matching call for the normal-startup
-    // case.
-    unawaited(AppState().calls.init());
-    if (b.isLoggedIn) await b.startSync();
-    if (oldUserId != null && oldUserId != target.userId) {
-      unawaited(_startBackgroundSessionForUserId(oldUserId));
+    // The switch as the user feels it, on a live app's performance trace.
+    PerfTrace.event('account_switch_begin');
+    final watch = Stopwatch()..start();
+    Object? failure;
+    try {
+      await _stopBackgroundSession(target.userId);
+      _activeIndex = index;
+      await _persist();
+      await b.init(dbPath: target.dbPath);
+      // REQ-CALL-002: initialize the call engine for the new account. See
+      // AppState.init()'s matching call for the normal-startup case.
+      unawaited(AppState().calls.init());
+      if (b.isLoggedIn) await b.startSync();
+      if (oldUserId != null && oldUserId != target.userId) {
+        unawaited(_startBackgroundSessionForUserId(oldUserId));
+      }
+    } catch (e) {
+      failure = e.runtimeType;
+      rethrow;
+    } finally {
+      PerfTrace.event(
+        'account_switch_end',
+        ms: watch.elapsedMilliseconds,
+        error: failure,
+      );
     }
     notifyListeners();
   }
