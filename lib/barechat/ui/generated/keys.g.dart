@@ -79,6 +79,7 @@ abstract final class ChatlistIds {
   static const roomRow = 'chatlist.room-row';
   static const menuLogout = 'chatlist.menu-logout';
   static const menuLogoutDevices = 'chatlist.menu-logout-devices';
+  static const syncStatus = 'chatlist.sync-status';
   static const searchField = 'chatlist.search-field';
   static const searchSummary = 'chatlist.search-summary';
 }

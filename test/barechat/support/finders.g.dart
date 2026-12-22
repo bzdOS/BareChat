@@ -130,6 +130,8 @@ abstract final class ChatlistFinders {
       find.bySemanticsIdentifier(ChatlistIds.menuLogoutDevices);
   static Finder get menuLogoutDevicesByKey =>
       find.byKey(ChatlistKeys.menuLogoutDevices);
+  static Finder get syncStatus =>
+      find.bySemanticsIdentifier(ChatlistIds.syncStatus);
   static Finder get searchField =>
       find.bySemanticsIdentifier(ChatlistIds.searchField);
   static Finder get searchFieldByKey => find.byKey(ChatlistKeys.searchField);

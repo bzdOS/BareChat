@@ -1,0 +1,8 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-switcher	tap	account-switch.account-switch-open	-	-	-	-	-	yes
+expect-both-accounts	expect-count	account-switch.account-switch-rows	-	-	-	2	-	yes
+pick-other-account	tap	account-switch.account-switch-rows	-	-	-	nth:0	-	yes
+backend-syncs	wait-sync	-	-	-	-	-	-	yes
+expect-sync-status	expect-present	chatlist.sync-status	-	-	-	-	-	yes
+expect-room	expect-present	chatlist.room-row	-	-	-	-	-	yes

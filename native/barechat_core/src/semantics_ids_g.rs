@@ -50,6 +50,7 @@ pub mod chatlist {
     pub const ROOM_ROW: &str = "chatlist.room-row";
     pub const MENU_LOGOUT: &str = "chatlist.menu-logout";
     pub const MENU_LOGOUT_DEVICES: &str = "chatlist.menu-logout-devices";
+    pub const SYNC_STATUS: &str = "chatlist.sync-status";
     pub const SEARCH_FIELD: &str = "chatlist.search-field";
     pub const SEARCH_SUMMARY: &str = "chatlist.search-summary";
 }

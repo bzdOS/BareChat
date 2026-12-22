@@ -49,6 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="room-row" kind="button" semantics-id="chatlist.room-row" />
     <widget id="menu-logout" kind="button" semantics-id="chatlist.menu-logout" key="chatlist_menu_logout" />
     <widget id="menu-logout-devices" kind="button" semantics-id="chatlist.menu-logout-devices" key="chatlist_menu_logout_devices" />
+    <widget id="sync-status" kind="text" semantics-id="chatlist.sync-status" />
     <widget id="search-field" kind="text-field" semantics-id="chatlist.search-field" key="chat_list_search_field" />
     <widget id="search-summary" kind="text" semantics-id="chatlist.search-summary" key="chat_list_search_summary" />
   </screen>
@@ -259,6 +260,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </scenario>
 
   
+  <scenario id="switch-account">
+    <step id="open-switcher" action="tap" semantics-id="account-switch.account-switch-open" platforms="headless" />
+    <step id="expect-both-accounts" action="expect-count" semantics-id="account-switch.account-switch-rows" value="2" platforms="headless" />
+    <step id="pick-other-account" action="tap" semantics-id="account-switch.account-switch-rows" value="nth:0" platforms="headless" />
+    <step id="backend-syncs" action="wait-sync" platforms="headless" />
+    <step id="expect-sync-status" action="expect-present" semantics-id="chatlist.sync-status" platforms="headless" />
+    <step id="expect-room" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
+  </scenario>
+
+
   <scenario id="logout-devices">
     <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless" />
     <step id="choose-logout-devices" action="tap" semantics-id="chatlist.menu-logout-devices" by="key" platforms="headless" />

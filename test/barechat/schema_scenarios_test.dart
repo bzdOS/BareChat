@@ -75,6 +75,7 @@ import '../mocks/mock_matrix_backend.dart';
 import '../mocks/plugin_room.dart';
 import '../mocks/settle_io.dart';
 import 'agent_fake_core.dart';
+import 'support/account_switch_fixtures.dart';
 import 'support/finders.g.dart';
 import 'support/media_scenario_fixtures.dart';
 import 'support/sticker_scenario_fixtures.dart';
@@ -966,6 +967,54 @@ Fixture _logoutFixture() {
   }, _settle);
 }
 
+// Two accounts over a scripted live core: the switch goes through the app's own
+// account sheet; wait-sync hands the new account one sync answer.
+Future<void> pumpFrames(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Fixture _switchAccountFixture() {
+  final core = SwitchCore(
+    () => [BCRoom('!b:localhost', name: 'Room', membership: BCMembership.join)],
+  );
+  return Fixture(
+    (tester) async {
+      _bigView(tester, const Size(800, 1600));
+      await setUpSwitch(core);
+      await tester.runAsync(() => addSwitchAccounts(core));
+      // no pumpAndSettle: a live core keeps the list's sync timers running
+      await tester.pumpWidget(
+        MaterialApp.router(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(path: '/', builder: (context, state) => const BCChatList()),
+              GoRoute(
+                path: '/bc/whatsnew',
+                builder: (context, state) => const SizedBox(),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+    },
+    pumpFrames,
+    sync: (tester) async {
+      core.nextPoll = BCSyncResult('b1', rooms: const []);
+      core.wake!();
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+    finish: () {
+      BareChatBackend().stopSync();
+      tearDownSwitch();
+    },
+  );
+}
+
 // The member list with one other member; its long-press menu carries the
 // Ignore/Unignore tiles the ignore-user scenario taps by their generated keys.
 Fixture _memberListFixture() {
@@ -1848,6 +1897,7 @@ final Map<String, Fixture> fixtures = {
   'register': _registerFixture(),
   'logout': _logoutFixture(),
   'logout-devices': _logoutFixture(),
+  'switch-account': _switchAccountFixture(),
   // the chat list opens a room on the stub backend, which serves three messages
   'open-room': _chatListToRoomFixture(),
   'exit-guard': _chatListToRoomFixture(exitGuard: true),

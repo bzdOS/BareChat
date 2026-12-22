@@ -3306,7 +3306,12 @@ class BCChatListController extends BCChatListState
                           // row the user reads now is the row that says when
                           // the last sync actually happened.
                           if (_lastSync != null || _syncFailed)
-                            SliverToBoxAdapter(child: _syncFooter(theme)),
+                            SliverToBoxAdapter(
+                              child: Semantics(
+                                identifier: ChatlistIds.syncStatus,
+                                child: _syncFooter(theme),
+                              ),
+                            ),
                         ],
                       ),
                     ),
