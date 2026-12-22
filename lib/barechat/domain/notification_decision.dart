@@ -60,6 +60,7 @@ Future<bool> shouldNotifyRoomEvent(
   required String? eventId,
   required bool highlight,
   required bool isDirect,
+  bool isNotice = false,
   void Function(String line)? log,
 }) async {
   String reason;
@@ -77,7 +78,9 @@ Future<bool> shouldNotifyRoomEvent(
       reason = 'core push-rule evaluation failed: $e';
     }
   }
-  final verdict = isDirect || highlight;
+  // A service message (m.notice) never notifies, core or no core: the
+  // account's default rules suppress it.
+  final verdict = !isNotice && (isDirect || highlight);
   (log ?? debugPrint)(
     'notify decision for $roomId fell back to ${verdict ? 'notify' : 'silent'} '
     '(direct=$isDirect, highlight=$highlight): $reason',

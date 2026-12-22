@@ -9,6 +9,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/room_store.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -227,7 +228,76 @@ void main() {
         .map((w) => w.data ?? '')
         .toList();
     expect(previews, contains('Hi (×5)'));
+    // One more of the same on the next tick: the count goes on.
+    BareChatBackend().syncStoreForTest.consumeDeltas();
+    final again = BCEvent(
+      'e9',
+      senderId: '@b:l',
+      body: 'Hi',
+      eventType: 'm.room.message',
+      messageType: 'm.text',
+      originServerTs: 2000,
+    );
+    BareChatBackend().syncStoreForTest.merge([
+      BCRoom(
+        '!r:dup:l',
+        name: 'Dup',
+        isDirectChat: true,
+        latestEvent: again,
+        newEvents: [again],
+      ),
+    ]);
+    _notify();
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      tester
+          .widgetList<Text>(ChatlistFinders.roomPreviewByKey)
+          .map((w) => w.data ?? ''),
+      contains('Hi (×6)'),
+    );
     await tester.pump(const Duration(seconds: 2));
     BareChatBackend().stopSync();
+  });
+
+  test('a repeat counts across sync ticks and survives an unrelated one', () {
+    BCEvent ev(String id, {String body = 'Hi', String type = 'm.notice'}) =>
+        BCEvent(
+          id,
+          senderId: '@b:l',
+          body: body,
+          eventType: 'm.room.message',
+          messageType: type,
+          originServerTs: 1000,
+        );
+    BCRoom tick(List<BCEvent> events, {bool limited = false}) => BCRoom(
+      '!r:l',
+      latestEvent: events.isEmpty ? null : events.last,
+      newEvents: events,
+      limited: limited,
+    );
+    final store = RoomStore();
+    int run() => store.merge(const []).single.latestRepeat;
+    store.merge([
+      tick([ev(r'$1')]),
+    ]);
+    expect(run(), 1);
+    store.merge([
+      tick([ev(r'$2')]),
+    ]);
+    store.consumeDeltas();
+    store.merge([tick(const [])]);
+    // The same event delivered again is not one more repeat.
+    store.merge([
+      tick([ev(r'$2')]),
+    ]);
+    expect(run(), 2);
+    store.merge([
+      tick([ev(r'$3', body: 'other'), ev(r'$4'), ev(r'$5')]),
+    ]);
+    expect(run(), 2);
+    store.merge([
+      tick([ev(r'$9')], limited: true),
+    ]);
+    expect(run(), 1);
   });
 }

@@ -12,6 +12,8 @@
 /// comment, REQ-MISC-017).
 /// Single source of truth that SyncUseCase, BareChatBackend and UI share.
 // END_ROOM_STORE
+import 'dart:math';
+
 import 'package:barechat/barechat/domain/models.dart';
 
 class RoomStore {
@@ -280,8 +282,37 @@ class RoomStore {
       ev?.body,
       ev?.redacted,
       ev?.utdReason,
+      room.latestRepeat,
     ]);
   }
+
+  // START_REPEAT_RUN
+  // purpose: the length of the run of one sender's identical messages that ends
+  //   with the merged preview, carried over from the ticks before.
+  // input: the room as stored (null for a new one), its batch entry, the
+  //   preview after the merge.
+  // output: the run length; 1 (or 0 without a preview) when nothing repeats.
+  //   A capped timeline starts over: what was withheld may have broken the run.
+  static int _repeatRun(BCRoom? existing, BCRoom batch, BCEvent? latest) {
+    if (latest == null) return 0;
+    var last = batch.limited ? null : existing?.latestEvent;
+    var run = last == null ? 0 : max(existing!.latestRepeat, 1);
+    final seen = <String>{?last?.id};
+    for (final e in batch.newEvents) {
+      if (e.eventType != 'm.room.message' || e.isUnpreviewable) continue;
+      if (e.isEdited || !seen.add(e.id)) continue;
+      run = last != null && _sameMessage(last, e) ? run + 1 : 1;
+      last = e;
+    }
+    return last != null && _sameMessage(last, latest) ? run : 1;
+  }
+  // END_REPEAT_RUN
+
+  static bool _sameMessage(BCEvent a, BCEvent b) =>
+      (a.body?.isNotEmpty ?? false) &&
+      a.body == b.body &&
+      a.senderId == b.senderId &&
+      a.messageType == b.messageType;
 
   List<BCRoom> _mergeBatch(List<BCRoom> batch) {
     _removedByLastMerge = false;
@@ -293,6 +324,7 @@ class RoomStore {
         _rooms[room.id] = room.copyWith(
           activityTime: _activityFor(room, null),
           newEvents: room.newEvents,
+          latestRepeat: _repeatRun(null, room, room.latestEvent),
           limited: room.limited,
           prevBatch: room.prevBatch,
         );
@@ -344,6 +376,11 @@ class RoomStore {
           // restart) says nothing: keep the preview hydrated from the local
           // timeline instead of erasing it and sinking the room.
           latestEvent: _mergedLatest(existing, room),
+          latestRepeat: _repeatRun(
+            existing,
+            room,
+            _mergedLatest(existing, room),
+          ),
           activityTime: _activityFor(
             _keepsExistingTime(room) ? existing : room,
             existing,

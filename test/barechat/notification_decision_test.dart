@@ -145,6 +145,21 @@ void main() {
       },
     );
 
+    test('when the core fails a service message stays silent', () async {
+      expect(
+        await shouldNotifyRoomEvent(
+          _Backend(),
+          '!r:s',
+          eventId: r'$x',
+          highlight: true,
+          isDirect: true,
+          isNotice: true,
+          log: (_) {},
+        ),
+        isFalse,
+      );
+    });
+
     test(
       'a backend that cannot evaluate, or an event without an id, takes the same fallback',
       () async {

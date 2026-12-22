@@ -348,6 +348,11 @@ class BCRoom {
   /// reads this today).
   final List<BCEvent> newEvents;
 
+  /// How many messages in a row, ending with [latestEvent], one sender posted
+  /// with the same body: the row shows such a run once, with this count.
+  /// Kept by [RoomStore.merge] across sync ticks; 0 or 1 means no repeat.
+  final int latestRepeat;
+
   /// True when the homeserver capped the timeline in this sync and handed over
   /// only its tail — Matrix signals this with `limited: true` on the room's
   /// timeline. Until this flag exists, a truncated sync is indistinguishable
@@ -424,6 +429,7 @@ class BCRoom {
     this.invitedMemberCount = 0,
     this.typingUserIds = const [],
     this.newEvents = const [],
+    this.latestRepeat = 0,
     this.limited = false,
     this.prevBatch,
   });
@@ -546,6 +552,7 @@ class BCRoom {
     BCRoomPermissions? ownPermissions,
     List<String>? restrictedAllowRoomIds,
     List<BCEvent>? newEvents,
+    int? latestRepeat,
     bool? limited,
     String? prevBatch,
   }) {
@@ -584,6 +591,7 @@ class BCRoom {
       invitedMemberCount: invitedMemberCount ?? this.invitedMemberCount,
       typingUserIds: typingUserIds ?? this.typingUserIds,
       newEvents: newEvents ?? const [],
+      latestRepeat: latestRepeat ?? this.latestRepeat,
       limited: limited ?? false,
       prevBatch: prevBatch,
     )..isMuted = isMuted;

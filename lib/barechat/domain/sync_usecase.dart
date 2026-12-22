@@ -450,6 +450,7 @@ class SyncUseCase {
             eventId: ev.id,
             highlight: ev.highlight,
             isDirect: room.isDirectChat,
+            isNotice: ev.messageType == 'm.notice',
           );
           if (!notify || gen != _loopGen) continue;
           await _showRoomNotification(room, ev);
