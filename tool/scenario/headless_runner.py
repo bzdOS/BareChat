@@ -341,6 +341,8 @@ CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OFFLINE_FEED_BUDGET = 60  # seconds an offline-send may take to show up in the room feed
 OFFLINE_SEND_WAIT = 30  # seconds the console offline-send waits for its own confirmation
+FEED_BUDGET = 30  # seconds a feed check waits for its condition (one read can be stale)
+FEED_POLL = 1  # seconds between two feed reads of one check
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
 UNREAD_PROBE = "unread probe"  # text side B sends in the unread-before-restart twin
@@ -764,28 +766,65 @@ class ConsoleDriver(Driver):
             return ("loginErrorSessionExpired",)
         return None
 
-    def _events(self):
-        v = self._call("timeline", self.room_id, "50")
+    def _events(self, user=None):
+        self._last_timeline = None  # facts of an earlier read never describe this one
+        v = self._call("timeline", self.room_id, "50", user=user)
         evs = v.get("events")
         if not isinstance(evs, list):
             raise RuntimeError("timeline: events missing")
         self._last_timeline = v
         return [e for e in evs if isinstance(e, dict)]
 
+    def _live(self):
+        """The last feed read came from the server. A cached page holds only what
+        that process synced, so it can never prove that something is absent."""
+        return not (self._last_timeline or {}).get("fromCache")
+
+    def _await_feed(self, found, budget=None, user=None):
+        """Reads the room feed until found(events) is truthy or the budget ends;
+        returns (found's result, the last events). A read or a lookup that
+        raises means "not yet"; still raising at the end of the budget, it is
+        raised with what that last read handed back."""
+        deadline = time.monotonic() + (FEED_BUDGET if budget is None else budget)
+        while True:
+            evs, got, error = [], None, None
+            try:
+                evs = self._events(user=user)
+                got = found(evs)
+            except RuntimeError as ex:
+                error = ex
+            if got:
+                return got, evs
+            if time.monotonic() >= deadline:
+                if error is not None:
+                    raise RuntimeError("%s; %s" % (error, self._feed_facts(evs)))
+                return got, evs
+            time.sleep(FEED_POLL)
+
+    def _feed_facts(self, evs):
+        """The tail of every "not in the feed" why: where the page came from,
+        why it is not live, and what it actually held."""
+        v = self._last_timeline or {}
+        return "fromCache=%s liveError=%r events=[%s]" % (
+            bool(v.get("fromCache")), v.get("liveError"), self._seen_events(evs))
+
     def _seen_events(self, evs):
         """What the timeline actually handed back, one entry per event: type,
-        name/size when it is media, utd_reason when it could not be decrypted.
-        A why that says an event is missing must carry this, so a cached or
-        undecryptable read is told apart from a really absent event."""
+        name/size when it is media, the body otherwise, utd_reason when it could
+        not be decrypted. A why that says an event is missing must carry this,
+        so a cached or undecryptable read is told apart from an absent event."""
         parts = []
         for e in evs:
             bits = [str(e.get("type") or e.get("event_type") or "?")]
             if e.get("name") is not None:
                 bits.append("name=%r" % e.get("name"))
+            elif e.get("body"):
+                bits.append("body=%r" % str(e.get("body"))[:40])
             if e.get("size") is not None:
                 bits.append("size=%s" % e.get("size"))
-            if e.get("utd_reason"):
-                bits.append("utd_reason=%s" % e.get("utd_reason"))
+            utd = (e.get("encrypted") or {}).get("utd_reason")
+            if utd:
+                bits.append("utd_reason=%s" % utd)
             if e.get("redacted"):
                 bits.append("redacted")
             parts.append(" ".join(bits))
@@ -1020,27 +1059,37 @@ class ConsoleDriver(Driver):
             if sid == REACTION_CHIP:
                 if self.room_id is None:
                     raise RuntimeError("un-react: no room is open")
-                evs = self._events()
-                target = self._resolve("$e0", evs)
                 key = row.get("value") or self._last_key
                 if not key:
                     raise RuntimeError("un-react: the step has no key and nothing was reacted")
-                own = [e for e in evs if e.get("type") == "m.reaction" and not e.get("redacted")
-                       and (e.get("relates_to") or {}).get("event_id") == target
-                       and (e.get("relates_to") or {}).get("key") == key and self._own(e)]
-                if not own or not own[0].get("event_id"):
-                    raise RuntimeError("un-react: no own reaction %r on event %s" % (key, target))
+                last = {}
+
+                def own_reactions(evs):
+                    target = last["target"] = self._resolve("$e0", evs)
+                    return [e for e in evs if e.get("type") == "m.reaction" and not e.get("redacted")
+                            and e.get("event_id")
+                            and (e.get("relates_to") or {}).get("event_id") == target
+                            and (e.get("relates_to") or {}).get("key") == key and self._own(e)]
+
+                own, evs = self._await_feed(own_reactions)
+                if not own:
+                    raise RuntimeError("un-react: no own reaction %r on event %s; %s"
+                                       % (key, last.get("target"), self._feed_facts(evs)))
                 self._call("redact", self.room_id, self._newest(own)["event_id"])
                 return True
         elif action == "long-press":
             if sid == MESSAGE_BUBBLE:
                 if self.room_id is None:
                     raise RuntimeError("long-press: no room is open")
-                msgs = self._message_events(self._events())
-                want = [e for e in msgs if e.get("body") == row.get("value")]
-                m = self._newest(want or msgs)
+                value = row.get("value")
+
+                def wanted(evs):
+                    return [e for e in self._message_events(evs) if not value or e.get("body") == value]
+
+                want, evs = self._await_feed(wanted)
+                m = self._newest(want or self._message_events(evs))
                 if m is None or not m.get("event_id"):
-                    raise RuntimeError("long-press: no message event in the room")
+                    raise RuntimeError("long-press: no message event in the room; " + self._feed_facts(evs))
                 self.target = m["event_id"]
                 return True
         elif action == "wait-sync":
@@ -1076,17 +1125,13 @@ class ConsoleDriver(Driver):
             sent = (d.get("name") or name, d.get("size"), d.get("sha256"))
             self._files.append(sent)
             self.refs["$offline%d" % (len([k for k in self.refs if k.startswith("$offline")]) + 1)] = d.get("event_id") or ""
-            deadline = time.monotonic() + OFFLINE_FEED_BUDGET
-            seen = []
-            while True:
-                seen = self._events()
-                for e in seen:
-                    if (not e.get("redacted") and e.get("name") == sent[0]
-                            and str(e.get("size")) == str(sent[1])):
-                        return True
-                if time.monotonic() >= deadline:
-                    break
-                time.sleep(2)
+            in_feed, seen = self._await_feed(
+                lambda evs: any(not e.get("redacted") and e.get("name") == sent[0]
+                                and str(e.get("size")) == str(sent[1]) for e in evs),
+                budget=OFFLINE_FEED_BUDGET)
+            if in_feed:
+                return True
+            a_facts = self._feed_facts(seen)
             b_rows = []
             try:
                 bv = self._call("timeline", self.room_id, "50", user=self.b_suffix)
@@ -1095,9 +1140,9 @@ class ConsoleDriver(Driver):
             except RuntimeError as ex:
                 b_rows = [("timeline failed", str(ex), None)]
             self.why = ("offline-send: %r (size %s, event_id %r, queued=%r) never reached the room "
-                        "feed in %ds; A rows %r; B rows %r") % (
+                        "feed in %ds; A %s; B rows %r") % (
                 sent[0], sent[1], d.get("event_id"), d.get("queued"), OFFLINE_FEED_BUDGET,
-                [(e.get("type"), e.get("name"), e.get("size")) for e in seen], b_rows)
+                a_facts, b_rows)
             return False
         elif action == "saved-file-sha":
             # The file fetch-media saved is hashed again on disk; the hash must
@@ -1161,13 +1206,11 @@ class ConsoleDriver(Driver):
             if not self.emitted:
                 raise RuntimeError("expect-media: no backend-emit before it on the console driver")
             name, mtype, sha, size, kind = self.emitted[-1]
-            ev = None
-            for e in self._events():  # newest first, the core's order
-                if not e.get("redacted") and e.get("name") == name and e.get("event_id"):
-                    ev = e
-                    break
+            ev, evs = self._await_feed(lambda evs: next(  # newest first, the core's order
+                (e for e in evs if not e.get("redacted") and e.get("name") == name
+                 and e.get("event_id")), None))
             if ev is None:
-                self.why = "event of %r is not in the room timeline" % name
+                self.why = "event of %r is not in the room timeline: %s" % (name, self._feed_facts(evs))
                 return False
             got = self._call("fetch-media", self.room_id, ev["event_id"], self._media_dir())
             if want_sha and got.get("sha256") != want_sha:
@@ -1292,9 +1335,11 @@ class ConsoleDriver(Driver):
             if kind == "send" and arg:
                 if self.room_id is None:
                     raise RuntimeError("send: no room is open")
-                if arg in self._timeline():
+                found, evs = self._await_feed(lambda evs: any(
+                    e.get("body") == arg and not e.get("redacted") for e in evs))
+                if found:
                     return True
-                self.why = "message %r not in the room" % arg
+                self.why = "message %r not in the room: %s" % (arg, self._feed_facts(evs))
                 return False
             if kind == "sendMedia" and arg:
                 # the file sendMedia:<name>|<size>|<sha256>: the file this run
@@ -1313,14 +1358,13 @@ class ConsoleDriver(Driver):
                 if sha and got[0][2] != sha:
                     self.why = "sent %s has sha256 %s, the step expects %s" % (name, got[0][2], sha)
                     return False
-                evs = self._events()
-                for e in evs:
-                    if (e.get("name") == name and not e.get("redacted")
-                            and (not size_s or str(e.get("size")) == size_s)):
-                        return True
-                self.why = ("file %r (size %s) not in the room timeline: fromCache=%s events=[%s]"
-                            % (name, size_s, bool((self._last_timeline or {}).get("fromCache")),
-                               self._seen_events(evs)))
+                found, evs = self._await_feed(lambda evs: any(
+                    e.get("name") == name and not e.get("redacted")
+                    and (not size_s or str(e.get("size")) == size_s) for e in evs))
+                if found:
+                    return True
+                self.why = ("file %r (size %s) not in the room timeline: %s"
+                            % (name, size_s, self._feed_facts(evs)))
                 return False
             if kind == "count" and arg.startswith("sendMedia:="):
                 # exactly one upload of this run, as the count step demands
@@ -1333,22 +1377,28 @@ class ConsoleDriver(Driver):
                 if self.room_id is None:
                     raise RuntimeError("%s: no room is open" % kind)
                 ref, _, key = arg.partition(" ")
-                evs = self._events()
-                ev = self._event(evs, self._resolve(ref, evs))
-                if kind == "redact":
-                    if ev.get("redacted") is True:
-                        return True
-                    self.why = "event %s is not redacted" % ev.get("event_id")
-                    return False
-                if not key:
+                if kind == "react" and not key:
                     raise RuntimeError("react: the step has no key")
-                if "reactions" not in ev:
-                    raise RuntimeError("timeline carries no reactions field")
-                n = sum(r.get("count", 0) for r in ev["reactions"] if r.get("key") == key)
-                if n >= 1:
+                last = {}
+
+                def settled(evs):
+                    ev = last["ev"] = self._event(evs, self._resolve(ref, evs))
+                    if kind == "redact":
+                        return ev.get("redacted") is True
+                    if "reactions" not in ev:
+                        raise RuntimeError("timeline carries no reactions field")
+                    return sum(r.get("count", 0) for r in ev["reactions"] if r.get("key") == key) >= 1
+
+                done, evs = self._await_feed(settled)
+                if done:
                     return True
-                self.why = "event %s has no reaction %r (reactions: %s)" % (
-                    ev.get("event_id"), key, json.dumps(ev["reactions"], ensure_ascii=False))
+                ev = last["ev"]
+                if kind == "redact":
+                    self.why = "event %s is not redacted: %s" % (ev.get("event_id"), self._feed_facts(evs))
+                    return False
+                self.why = "event %s has no reaction %r (reactions: %s): %s" % (
+                    ev.get("event_id"), key, json.dumps(ev["reactions"], ensure_ascii=False),
+                    self._feed_facts(evs))
                 return False
             self.skip = "driver-only, skipped for console: backend call %r has no console observation" % (
                 row.get("value"),)
@@ -1371,16 +1421,19 @@ class ConsoleDriver(Driver):
                         self.why = "message %r was already in A's timeline at the cut" % val
                         return False
                     if val in self._b_texts:
-                        bv = self._call("timeline", self.room_id, "50", user=self.b_suffix)
-                        bodies = [e.get("body") for e in bv.get("events") or []
-                                  if isinstance(e, dict)]
-                        if val not in bodies:
-                            self.why = "B's text %r is not in B's timeline on the server" % val
+                        found, evs = self._await_feed(
+                            lambda evs: any(e.get("body") == val for e in evs), user=self.b_suffix)
+                        if not found:
+                            self.why = "B's text %r is not in B's timeline on the server: %s" % (
+                                val, self._feed_facts(evs))
                             return False
                     return True
-                if val not in self._timeline():
+                gone, evs = self._await_feed(lambda evs: self._live() and not any(
+                    e.get("body") == val and not e.get("redacted") for e in evs))
+                if gone:
                     return True
-                self.why = "message %r is still in the room" % val
+                self.why = "message %r is still in the room (or no live read): %s" % (
+                    val, self._feed_facts(evs))
                 return False
             if sid == ROOM_PREVIEW and val:
                 el = self.read(ROOM_PREVIEW)
@@ -1390,39 +1443,69 @@ class ConsoleDriver(Driver):
                 self.why = "text %r is still in the chat-list preview" % val
                 return False
             if sid == REACTION_CHIP:
-                evs = self._events()
-                ev = self._selected(evs)
-                if "reactions" not in ev:
-                    raise RuntimeError("timeline carries no reactions field")
-                left = self._reaction_matches(ev, val)
-                if not left:
+                last = {}
+
+                def cleared(evs):
+                    ev = last["ev"] = self._selected(evs)
+                    if "reactions" not in ev:
+                        raise RuntimeError("timeline carries no reactions field")
+                    last["left"] = self._reaction_matches(ev, val)
+                    return self._live() and not last["left"]
+
+                gone, evs = self._await_feed(cleared)
+                if gone:
                     return True
-                self.why = "event %s still shows reaction %s" % (
-                    ev.get("event_id"), json.dumps(left, ensure_ascii=False))
+                self.why = "event %s still shows reaction %s (or no live read): %s" % (
+                    last["ev"].get("event_id"), json.dumps(last["left"], ensure_ascii=False),
+                    self._feed_facts(evs))
                 return False
             raise RuntimeError("expect-absent has no console check for %s (value %r)" % (sid, val))
         elif action in ("expect-present", "expect-text") and sid == REACTION_CHIP:
             if self.room_id is None:
                 raise RuntimeError("%s: no room is open" % action)
-            evs = self._events()
-            ev = self._selected(evs)
-            if "reactions" not in ev:
-                raise RuntimeError("timeline carries no reactions field")
             val = row.get("value")
-            if self._reaction_matches(ev, val):
+            last = {}
+
+            def shown(evs):
+                ev = last["ev"] = self._selected(evs)
+                if "reactions" not in ev:
+                    raise RuntimeError("timeline carries no reactions field")
+                return self._reaction_matches(ev, val)
+
+            found, evs = self._await_feed(shown)
+            if found:
                 return True
-            self.why = "event %s shows no reaction %r (reactions: %s)" % (
-                ev.get("event_id"), val, json.dumps(ev["reactions"], ensure_ascii=False))
+            ev = last["ev"]
+            self.why = "event %s shows no reaction %r (reactions: %s): %s" % (
+                ev.get("event_id"), val, json.dumps(ev["reactions"], ensure_ascii=False),
+                self._feed_facts(evs))
             return False
         elif (action == "expect-text" and sid == MESSAGE_BUBBLE
               and row.get("l10n-key") == REMOVED_LABEL_KEY):
             if self.room_id is None:
                 raise RuntimeError("expect-text: no room is open")
-            evs = self._events()
-            ev = self._selected(evs)
-            if ev.get("redacted") is True:
+            last = {}
+
+            def removed(evs):
+                ev = last["ev"] = self._selected(evs)
+                return ev.get("redacted") is True
+
+            done, evs = self._await_feed(removed)
+            if done:
                 return True
-            self.why = "event %s is not redacted, no removed label" % ev.get("event_id")
+            self.why = "event %s is not redacted, no removed label: %s" % (
+                last["ev"].get("event_id"), self._feed_facts(evs))
+            return False
+        elif (action == "expect-text" and sid in (MESSAGE_BUBBLE, MESSAGE_LIST)
+              and row.get("l10n-key") is None and row.get("value")):
+            if self.room_id is None:
+                raise RuntimeError("expect-text: no room is open")
+            want = row.get("value")
+            found, evs = self._await_feed(lambda evs: any(
+                e.get("body") == want and not e.get("redacted") for e in evs))
+            if found:
+                return True
+            self.why = "text %r not shown: %s" % (want, self._feed_facts(evs))
             return False
         elif action == "expect-present":
             return self.read(sid) is not None

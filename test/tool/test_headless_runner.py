@@ -129,7 +129,16 @@ class ConsoleSendMediaWhy(unittest.TestCase):
     """The sendMedia miss must name what the timeline actually returned:
     a cached answer and an undecryptable event are not an absent file."""
 
-    def _driver(self, timeline):
+    def setUp(self):
+        saved = (getattr(hr, "FEED_BUDGET", None), getattr(hr, "FEED_POLL", None))
+        self.addCleanup(lambda: (setattr(hr, "FEED_BUDGET", saved[0]),
+                                 setattr(hr, "FEED_POLL", saved[1])))
+        hr.FEED_BUDGET, hr.FEED_POLL = 0, 0  # one read: the why of a miss
+
+    def _driver(self, *timelines):
+        """A driver whose n-th timeline read answers timelines[n]; the last repeats."""
+        answers = list(timelines)
+
         class R:
             returncode = 0
             stderr = ""
@@ -139,7 +148,7 @@ class ConsoleSendMediaWhy(unittest.TestCase):
 
         def run(argv, **kw):
             self.assertEqual(argv[1], "timeline", argv)
-            return R(json.dumps(timeline) + "\n")
+            return R(json.dumps(answers.pop(0) if len(answers) > 1 else answers[0]) + "\n")
 
         d = hr.ConsoleDriver(env={"BC_CONSOLE_BIN": "x", "WL_USER_A": "alice"}, run=run)
         d._accounts = {"alice": ("alice", "pw")}
@@ -151,7 +160,7 @@ class ConsoleSendMediaWhy(unittest.TestCase):
     def test_why_names_from_cache_utd_reason_and_seen_events(self):
         d = self._driver({"ok": True, "op": "timeline", "fromCache": True, "events": [
             {"type": "m.text", "event_id": "$a", "body": "hi"},
-            {"type": "m.room.encrypted", "event_id": "$b", "utd_reason": "missing_session"},
+            {"type": "m.room.encrypted", "event_id": "$b", "encrypted": {"utd_reason": "missing_session"}},
         ]})
         ok = d.do("expect-backend-call", "backend.call",
                   {"value": "sendMedia:voice.ogg|2048|sha"})
@@ -169,6 +178,34 @@ class ConsoleSendMediaWhy(unittest.TestCase):
         self.assertIn("fromCache=False", d.why)
         self.assertIn("name='other.ogg'", d.why)
         self.assertIn("size=99", d.why)
+
+    VOICE = {"type": "m.room.message", "event_id": "$v", "name": "voice.ogg", "size": 2048,
+             "body": "voice.ogg"}
+    EMPTY = {"ok": True, "events": []}
+
+    def _step(self, d, value, action="expect-backend-call", sid="backend.call"):
+        return d.do(action, sid, {"value": value})
+
+    def test_feed_checks_wait_for_the_event(self):
+        hr.FEED_BUDGET = 30
+        for value in ("sendMedia:voice.ogg|2048|sha", "send:voice.ogg"):
+            d = self._driver(self.EMPTY, self.EMPTY, {"ok": True, "events": [self.VOICE]})
+            self.assertTrue(self._step(d, value), "%s: %s" % (value, d.why))
+
+    def test_why_names_the_live_read_error(self):
+        d = self._driver({"ok": True, "fromCache": True, "liveError": "M_UNKNOWN injected",
+                          "events": []})
+        for value in ("sendMedia:voice.ogg|2048|sha", "send:voice.ogg"):
+            self.assertFalse(self._step(d, value))
+            self.assertIn("M_UNKNOWN injected", d.why, value)
+
+    def test_cached_page_does_not_prove_absence(self):
+        d = self._driver({"ok": True, "fromCache": True, "liveError": "boom", "events": []})
+        sid = hr.MESSAGE_BUBBLE
+        self.assertFalse(self._step(d, "gone", "expect-absent", sid))
+        self.assertIn("boom", d.why)
+        d = self._driver(self.EMPTY)
+        self.assertTrue(self._step(d, "gone", "expect-absent", sid), d.why)
 
 
 if __name__ == "__main__":

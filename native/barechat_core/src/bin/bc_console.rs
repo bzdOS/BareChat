@@ -409,7 +409,9 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
     let mut options = MessagesOptions::backward();
     options.limit = UInt::new(limit).unwrap_or(UInt::new(10).unwrap());
     // Try live first; on failure fall back to the local event cache (REQ-MISC-026).
-    let mut from_cache = false;
+    // The cache holds only what this process happened to sync, so why the live
+    // read failed travels with the page: a short page is not "no such events".
+    let mut live_error: Option<String> = None;
     let mut events = Vec::new();
     let mut end_token = String::new();
     match room.messages(options).await {
@@ -433,7 +435,7 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
             attach_reactions(&mut events);
             end_token = resp.end.clone().unwrap_or_default();
         }
-        Err(_) => {
+        Err(e) => {
             // Offline fallback: read from event cache.
             if let Some(ec) = client.event_cache() {
                 if let Ok((cache, _handles)) = ec.room(room.room_id()).await {
@@ -456,19 +458,19 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
                                     "content": v.get("content").cloned().unwrap_or(serde_json::Value::Null),
                                 });
                                 barechat_core::console_media::add_media_fields(&mut cev, &raw_like);
-                                if let Some(reason) = v.get("utd_reason") {
-                                    cev["utd_reason"] = reason.clone();
+                                if let Some(reason) = v.get("utd_reason").and_then(|x| x.as_str()) {
+                                    set_utd_reason(&mut cev, reason);
                                 }
                                 events.push(cev);
                             }
                         }
-                        if !events.is_empty() { from_cache = true; }
                     }
                 }
             }
-            if !from_cache {
-                return Err("offline: no cached messages".to_string());
+            if events.is_empty() {
+                return Err(format!("offline: no cached messages (live read failed: {e})"));
             }
+            live_error = Some(e.to_string());
         }
     }
     // The feed hides ignored senders by the same single core source the app's timeline
@@ -479,9 +481,15 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
             .map_or(true, |s| !ignored.iter().any(|u| u == s))
     });
     let mut obj = serde_json::json!({"ok": true, "op": "timeline", "room_id": room_id, "count": events.len(), "events": events, "end": end_token, "device_id": client.device_id().map(|d| d.to_string()).unwrap_or_default()});
-    if from_cache { obj["fromCache"] = serde_json::json!(true); }
+    if let Some(reason) = live_error { mark_from_cache(&mut obj, &reason); }
     out(&obj);
     Ok(())
+}
+
+/// Marks a timeline page served from the event cache, with why the live read failed.
+fn mark_from_cache(page: &mut serde_json::Value, live_error: &str) {
+    page["fromCache"] = serde_json::json!(true);
+    page["liveError"] = serde_json::json!(live_error);
 }
 
 /// Why an event could not be decrypted, as short diagnostic text (never key material).
@@ -1401,6 +1409,14 @@ mod tests {
         assert_eq!(utd_reason_text(&R::SenderIdentityNotTrusted(VerificationLevel::UnsignedDevice)), format!("sender_not_trusted {}", VerificationLevel::UnsignedDevice));
         assert_eq!(utd_reason_text(&R::Unknown), "unknown");
     }
+    #[test]
+    fn cached_page_says_why_it_is_not_live() {
+        let mut page = serde_json::json!({"ok": true, "events": []});
+        mark_from_cache(&mut page, "M_UNKNOWN injected");
+        assert_eq!(page["fromCache"], true);
+        assert_eq!(page["liveError"], "M_UNKNOWN injected");
+    }
+
     #[test]
     fn set_utd_reason_creates_or_extends_encrypted() {
         let mut ev = serde_json::json!({"type": "m.room.encrypted"});

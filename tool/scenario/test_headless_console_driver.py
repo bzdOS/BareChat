@@ -17,6 +17,14 @@ import headless_runner as hr  # noqa: E402
 
 PW = "pw-SENTINEL-4711"
 
+
+@pytest.fixture(autouse=True)
+def _one_feed_read(monkeypatch):
+    # the fake answers the same page every time: a miss needs no waiting
+    monkeypatch.setattr(hr, "FEED_BUDGET", 0)
+    monkeypatch.setattr(hr, "OFFLINE_FEED_BUDGET", 0)
+    monkeypatch.setattr(hr, "FEED_POLL", 0)
+
 FAKE_CONSOLE = '''#!%(py)s
 import json, os, sys
 log = os.environ["FAKE_LOG"]
