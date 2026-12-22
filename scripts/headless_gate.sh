@@ -258,7 +258,7 @@ run_app() {
   fi
   (cd "$ROOT" && LD_LIBRARY_PATH="$HG_CORE_TARGET_DIR/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
     "${PREFIX[@]}" env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
-    "$HG_FLUTTER" test "${targets[@]}") \
+    "$HG_FLUTTER" test "${targets[@]}" --file-reporter json:"$OUT/app.json") \
     >"$OUT/app.log" 2>&1
   local rc=$?
   # The coverage evidence of a skipped platform step must survive a red suite (push_build
