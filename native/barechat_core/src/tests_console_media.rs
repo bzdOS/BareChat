@@ -268,6 +268,11 @@ mod console_media_tests {
         let (line, ok) = console_send_file(&client, ROOM, path.to_str().unwrap(), &opts).await.expect("send-file");
         let (p, ev) = sent_event(&rec);
         let up = uploaded(&rec);
+        // the queue itself remembers the confirm, whatever became of its update
+        let txn = p.split('?').next().and_then(|p| p.rsplit('/').next()).expect("txn in the send path");
+        let room = client.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+        let known = room.send_queue().sent_event_id(txn.into()).map(|id| id.to_string());
+        assert_eq!(known.as_deref(), line["event_id"].as_str(), "the queue lost the confirm of {p}");
         server.abort();
         let _ = std::fs::remove_dir_all(&dir);
         (line, ok, ev, p, up)

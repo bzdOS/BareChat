@@ -753,8 +753,6 @@ pub(crate) enum SendExit {
     EnqueueFailed,
     /// Cancelled while the request was being queued, and aborted from the queue.
     CancelledWhileEnqueued,
-    /// The queue's local-echo update never arrived (no transaction id supplied).
-    ObserveFailed,
     /// The server confirmed the event.
     Sent,
     /// Confirmed, but the room key reached nobody.
@@ -783,7 +781,6 @@ impl SendExit {
             SendExit::ContentInvalid => "content_invalid",
             SendExit::EnqueueFailed => "enqueue_failed",
             SendExit::CancelledWhileEnqueued => "cancelled_while_enqueued",
-            SendExit::ObserveFailed => "observe_failed",
             SendExit::Sent => "sent",
             SendExit::SentKeyReachedNobody => "sent_key_reached_nobody",
             SendExit::WaitCancelled => "wait_cancelled",
@@ -906,48 +903,36 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
             Ok(r) => r,
             Err(e) => return SendFinish::new(SendExit::ContentInvalid, Err(e.to_string())),
         };
-    let supplied_txn_id = txn_id.clone();
+    // START_TEXT_SEND_OWN_TXN
+    // purpose: the transaction id of this send is chosen before the queue
+    //   takes it, never learned from the room's update channel. The sending
+    //   task may confirm a request before the enqueue's own NewLocalEvent is
+    //   announced; a waiter that reads the channel for its id then consumes
+    //   the SentEvent on the way and answers Queued for a delivered message.
+    // input: the caller's transaction id, or none.
+    // output: the id the queue is given and the wait matches.
+    // sideEffects: none.
+    let txn_id = txn_id.unwrap_or_else(|| ruma_common::TransactionId::new().to_owned());
+    // END_TEXT_SEND_OWN_TXN
     trace.stage("enqueue");
     #[allow(clippy::disallowed_methods)]
-    let _send_handle = match queue.send_raw_with_txn(raw, event_type.to_string(), txn_id).await {
+    let _send_handle = match queue.send_raw_with_txn(raw, event_type.to_string(), Some(txn_id.clone())).await {
         Ok(h) => h,
         Err(e) => return SendFinish::new(SendExit::EnqueueFailed, Err(e.to_string())),
     };
     trace.queued = true;
-    // The transaction id is known now (supplied or observed below) — needed so
-    // a late confirm of an in-flight-aborted send can still be redacted even if
-    // this waiter is gone (lost answer / reconnect).
     // A cancel that arrived while the request was being queued only set a
     // flag: apply it now that the queue transaction exists.
-    if let (Some(t), Some(tx)) = (send_token, supplied_txn_id.as_ref()) {
-        if crate::media_send::inflight_set_txn(t, tx.as_str()) {
+    if let Some(t) = send_token {
+        if crate::media_send::inflight_set_txn(t, txn_id.as_str()) {
             let client = room.client();
             if let Ok(crate::outbox::AbortOutcome::Aborted) =
-                crate::outbox::abort_pending_send(&client, room.room_id(), tx.as_str()).await
+                crate::outbox::abort_pending_send(&client, room.room_id(), txn_id.as_str()).await
             {
                 return SendFinish::new(SendExit::CancelledWhileEnqueued, Ok(None));
             }
         }
     }
-    // `SendHandle` doesn't expose its own transaction id publicly; the
-    // queue announces it via `NewLocalEvent` the moment `send_raw` pushes
-    // it — `updates` was subscribed BEFORE calling `send_raw` above, so
-    // this can't be missed.
-    // When the caller supplied the transaction id it is already known, and
-    // must be used as is: the room's update channel is shared by every send
-    // in flight, so the first `NewLocalEvent` seen here may belong to a
-    // concurrent send, and waiting on that one would report another
-    // message's confirmation.
-    let txn_id = match supplied_txn_id {
-        Some(t) => t,
-        None => loop {
-            match updates.recv().await {
-                Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
-                Ok(_) => continue,
-                Err(_) => return SendFinish::new(SendExit::ObserveFailed, Err("failed to observe the queued send".to_string())),
-            }
-        },
-    };
 
     // START_TEXT_SEND_OFFLINE_EARLY_EXIT
     // purpose: While the network is known to be down (the sync loop measured
@@ -974,7 +959,8 @@ async fn send_event_steps(state: &AccountState, room: &Room, event_type: &str, v
     // network still gets a real event id back synchronously.
     trace.stage("wait");
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
-    match wait_text_outcome(&mut updates, &txn_id, deadline, &state.network, Some(room), None).await {
+    let confirmed = || queue.sent_event_id(&txn_id).map(|e| e.to_string());
+    match wait_text_outcome(&mut updates, &txn_id, deadline, &state.network, Some(room), None, &confirmed).await {
         TextWaitEnd::Sent(event_id) => {
             // REQ-E2EE-025: the event itself is confirmed sent, but that
             // is exactly the fact this requirement says is not enough —
@@ -1037,9 +1023,10 @@ pub(crate) async fn wait_text_outcome(
     network: &NetworkSignal,
     room: Option<&Room>,
     db_path: Option<&str>,
+    confirmed: crate::media_send::Confirmed<'_>,
 ) -> TextWaitEnd {
     use tokio::sync::broadcast::error::RecvError;
-    loop {
+    let unheard = loop {
         // START_TEXT_WAIT_OFFLINE_EXIT
         // purpose: The early answer shared with the media wait: while the
         //   network is known to be down, no answer can come before the
@@ -1048,30 +1035,43 @@ pub(crate) async fn wait_text_outcome(
         // output: none; the wait returns TextWaitEnd::Offline when down.
         // sideEffects: none.
         // END_TEXT_WAIT_OFFLINE_EXIT
-        if network.down() { return TextWaitEnd::Offline; }
+        if network.down() { break TextWaitEnd::Offline; }
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        if remaining.is_zero() { return TextWaitEnd::Queued; }
+        if remaining.is_zero() { break TextWaitEnd::Queued; }
         match tokio::time::timeout(remaining, updates.recv()).await {
             Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id })) if &transaction_id == txn_id => {
-                if let Some(room) = room {
-                    let _ = crate::outbox::maybe_redact_aborted_confirm(db_path, room, transaction_id.as_str(), &event_id).await;
-                }
-                return TextWaitEnd::Sent(event_id.to_string());
+                return text_sent(room, db_path, txn_id, event_id.to_string()).await;
             }
             Ok(Ok(RoomSendQueueUpdate::CancelledLocalEvent { transaction_id })) if &transaction_id == txn_id => {
                 return TextWaitEnd::Cancelled;
             }
             Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable })) if &transaction_id == txn_id => {
-                if is_recoverable { return TextWaitEnd::Recoverable; }
+                if is_recoverable { break TextWaitEnd::Recoverable; }
                 return TextWaitEnd::Failed(error.to_string());
             }
             // An update for some other in-flight request in this room.
             Ok(Ok(_)) => continue,
-            Ok(Err(RecvError::Lagged(_))) => continue,
-            Ok(Err(RecvError::Closed)) => return TextWaitEnd::ChannelClosed,
-            Err(_) => return TextWaitEnd::Queued,
+            Ok(Err(RecvError::Lagged(_))) => {
+                if let Some(event_id) = confirmed() { return text_sent(room, db_path, txn_id, event_id).await; }
+            }
+            Ok(Err(RecvError::Closed)) => break TextWaitEnd::ChannelClosed,
+            Err(_) => break TextWaitEnd::Queued,
         }
+    };
+    // Not confirmed by any update: sent after all if the queue says so.
+    match confirmed() {
+        Some(event_id) => text_sent(room, db_path, txn_id, event_id).await,
+        None => unheard,
     }
+}
+
+// purpose: the one "sent" answer of the text wait.
+// intent: an event confirmed after an in-flight abort is redacted here too.
+async fn text_sent(room: Option<&Room>, db_path: Option<&str>, txn_id: &ruma_common::TransactionId, event_id: String) -> TextWaitEnd {
+    if let (Some(room), Ok(id)) = (room, ruma_common::EventId::parse(&event_id)) {
+        let _ = crate::outbox::maybe_redact_aborted_confirm(db_path, room, txn_id.as_str(), &id).await;
+    }
+    TextWaitEnd::Sent(event_id)
 }
 
 /// Send with a synchronous outbox record. `key` is the store's at-rest key:

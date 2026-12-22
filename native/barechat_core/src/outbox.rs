@@ -694,7 +694,13 @@ pub(crate) fn spawn_abort_redact_watcher(
                     break;
                 }
                 Ok(_) => {}
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                // The confirm may be among the lost updates: ask the queue.
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                    if let Some(event_id) = room.send_queue().sent_event_id(txn_id.as_str().into()) {
+                        let _ = maybe_redact_aborted_confirm(db_path.as_deref(), &room, &txn_id, &event_id).await;
+                        break;
+                    }
+                }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }

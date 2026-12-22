@@ -17,11 +17,6 @@
 #      HG_CORE_TESTS_TIMEOUT (seconds the core unit tests may run, default 4200; the lib suite
 #      extrapolated to about 3300 s for 810 tests on 20.12 under host load, so a hung test is
 #      named instead of eating the whole gate's budget),
-#      HG_LOCK_WAIT (seconds the port lock may be held before the gate fails, default the
-#      HG_CORE_TESTS_TIMEOUT value; the lock only serializes port selection and the matrix-hs
-#      spawn, but the timeout must exceed a legitimate full gate pass), HG_GATE_PORT_LOCK (the
-#      port lock file; default one machine-wide path, or the acceptance harness's shared lock
-#      when $TMPDIR/headless-gate-port.lock links it),
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
 #      dir, default CARGO_TARGET_DIR or native/barechat_core/target; <dir>/release goes to
@@ -34,8 +29,8 @@
 #      HG_CONSOLE_JOBS (console scenarios run at once in --core console, default 6),
 #      HG_APP_TESTS (app test files for --app run, space-separated paths under the tree;
 #      unset = the whole test/ suite).
-# --core console is self-contained: it raises its own matrix-hs on a free 127.0.0.1
-# port with an empty data dir, registers a fresh user pair per console scenario, runs
+# --core console is self-contained: it raises its own matrix-hs on a 127.0.0.1
+# port the system picks, with an empty data dir, registers a fresh user pair per console scenario, runs
 # the console scenarios (HG_CONSOLE_JOBS of them at once), tears the server down and
 # removes the data dir. No shared stands, no permanent accounts.
 # Two parallel gates do not interfere (distinct ports + data dirs + user names).
@@ -51,7 +46,6 @@ HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --
 HG_CORE_TESTS_CMD="${HG_CORE_TESTS_CMD:-cargo test --offline -p barechat_core --lib}"
 HG_CORE_TESTS_BIN_CMD="${HG_CORE_TESTS_BIN_CMD:-cargo build --offline --bin bc_console}"
 HG_CORE_TESTS_TIMEOUT="${HG_CORE_TESTS_TIMEOUT:-4200}"
-LOCK_WAIT="${HG_LOCK_WAIT:-${HG_CORE_TESTS_TIMEOUT:-4200}}"
 HG_CORE_TESTS="${HG_CORE_TESTS:-run}"
 # Remember whether the caller supplied a console binary. The fallback path below is only
 # for auto-detect; --core console must never silently fall back to a stale installed binary.
@@ -278,35 +272,21 @@ run_app() {
   fi
 }
 
-# purpose: find a free loopback TCP port.
-# intent: each gate picks its own port so parallel runs never collide.
-find_free_port() {
-  local p
-  for p in $(seq 19000 19999); do
-    if ! ss -ltn "sport = :$p" 2>/dev/null | grep -q LISTEN; then
-      echo "$p"; return 0
-    fi
-  done
-  return 1
+# purpose: name the first failed step of a scenario log and what it expected.
+# intent: a reason that only counts problems sends the reader to a log that may
+#   be gone; the first failed row is the cause, later rows follow from it.
+# input: the runner log: rows "<scenario>\t<step>\t<verdict>\t<detail>".
+# output: "step <step>: <detail>" on one line, bounded; empty without such a row.
+first_problem() {
+  awk -F'\t' '$3 == "fail" { printf "step %s: %.600s", $2, $4; exit }' "$1"
 }
 
-# START_GATE_PORT_LOCK
-# purpose: pick the port lock shared by every gate on the machine.
-# intent: each run has its own TMPDIR, so a $TMPDIR lock let two gates bind one
-# port at once (22.12: both took 19000, the loser got Connection refused). The
-# acceptance harness links $TMPDIR/headless-gate-port.lock to its shared lock:
-# follow that link when it is there, else use one fixed path for the machine.
-gate_port_lock() {
-  local f="${TMPDIR:-/tmp}/headless-gate-port.lock"
-  if [ -n "${HG_GATE_PORT_LOCK:-}" ]; then
-    printf '%s\n' "$HG_GATE_PORT_LOCK"
-  elif [ -L "$f" ]; then
-    readlink -f "$f"
-  else
-    printf '%s\n' "/tmp/headless-gate-port.lock"
-  fi
+# purpose: print the port process $1 listens on at 127.0.0.1, if it does yet.
+# intent: the server is given port 0 and the system picks a free one, so no two
+#   runs can meet on a port and the answer on it is this run's own server.
+listen_port_of() {
+  ss -ltnpH 2>/dev/null | awk -v p="pid=$1," 'index($0, p) && $4 ~ /^127\.0\.0\.1:/ { sub(/.*:/, "", $4); print $4; exit }'
 }
-# END_GATE_PORT_LOCK
 
 # purpose: run the self-contained console gate.
 # intent: raises matrix-hs on 127.0.0.1, registers two fresh users, runs a
@@ -350,34 +330,22 @@ run_console_selfcontained() {
   trap cleanup EXIT
   trap 'cleanup; exit 143' TERM
 
-  # serialize port selection + bind so parallel gates never pick the same port
-  local lockf
-  lockf="$(gate_port_lock)"
-  (
-    flock -w "$LOCK_WAIT" 9 || { echo "headless_gate: port lock busy (held ${LOCK_WAIT}s)" >&2; exit 1; }
-    port="$(find_free_port)" || { echo "no free loopback port" >&2; exit 1; }
-    echo "$port" > "$data_dir/port"
-    MATRIX_HS_LISTEN="127.0.0.1:$port" MATRIX_HS_DATA_DIR="$data_dir" MATRIX_HS_SERVER_NAME="localhost" \
-      setsid nohup "$hs_bin" >"$data_dir/hs.log" 2>&1 </dev/null 9>&- &
-    echo $! > "$pidf"
-    local i=0
-    while [ "$i" -lt 300 ]; do
-      if [ -e "/proc/$(cat "$pidf")" ] && curl --noproxy "*" -fsS -o /dev/null "http://127.0.0.1:$port/_matrix/client/versions" 2>/dev/null; then
-        break
-      fi
-      sleep 0.1; i=$((i+1))
-    done
-    if [ "$i" -ge 300 ]; then echo "no answer" >&2; exit 1; fi
-    exec 9>&-
-  ) 9>"$lockf"
-  rc=$?
-  if [ $rc -ne 0 ]; then
+  MATRIX_HS_LISTEN="127.0.0.1:0" MATRIX_HS_DATA_DIR="$data_dir" MATRIX_HS_SERVER_NAME="localhost" \
+    setsid nohup "$hs_bin" >"$data_dir/hs.log" 2>&1 </dev/null &
+  pid=$!
+  echo "$pid" > "$pidf"
+  local tries=0
+  port=""
+  while [ "$tries" -lt 300 ] && [ -e "/proc/$pid" ]; do
+    port="$(listen_port_of "$pid")"
+    [ -n "$port" ] && curl --noproxy "*" -fsS -o /dev/null "http://127.0.0.1:$port/_matrix/client/versions" 2>/dev/null && break
+    port=""
+    sleep 0.1; tries=$((tries+1))
+  done
+  if [ -z "$port" ]; then
     CORE_REASON="matrix-hs failed to start: $(tail -n 2 "$data_dir/hs.log" | tr '\n' ' ')"
     return 0
   fi
-  port="$(cat "$data_dir/port")"
-  pid="$(cat "$pidf")"
-
   export BARECHAT_HS="http://127.0.0.1:$port"
   local hs_url="$BARECHAT_HS"
 
@@ -475,7 +443,7 @@ EOS
     [ "${rcs[i]}" -eq 0 ] && continue
     summary="$(grep '^summary:' "${logs[i]}" | tail -n 1)"
     if [ -n "$summary" ]; then
-      CORE_REASON="console scenario $(basename "${tsvs[i]}") failed: $summary"
+      CORE_REASON="console scenario $(basename "${tsvs[i]}") failed: $summary; $(first_problem "${logs[i]}")"
     else
       CORE_REASON="console scenario $(basename "${tsvs[i]}") failed: runner exit ${rcs[i]} — $(tail -n 1 "${logs[i]}" | cut -c1-160)"
     fi

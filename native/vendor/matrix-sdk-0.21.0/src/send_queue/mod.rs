@@ -135,7 +135,7 @@
 //! remembered and fixed up into the media event, just before sending it.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, VecDeque},
     future::IntoFuture,
     str::FromStr as _,
     sync::{
@@ -1422,6 +1422,14 @@ impl RoomSendQueue {
         }
     }
 
+    /// The event id the server gave the request with this transaction id, if
+    /// it was confirmed recently (the last [`CONFIRMED_REMEMBERED`] sends of
+    /// the room, in memory).
+    pub fn sent_event_id(&self, transaction_id: &TransactionId) -> Option<OwnedEventId> {
+        let confirmed = self.inner.queue.confirmed.lock();
+        confirmed.iter().find(|(txn, _)| txn == transaction_id).map(|(_, id)| id.clone())
+    }
+
     /// Returns whether the room is enabled, at the room level.
     pub fn is_enabled(&self) -> bool {
         self.inner.locally_enabled.load(Ordering::SeqCst)
@@ -1555,6 +1563,9 @@ fn classify_send_failure(err: &crate::Error) -> SendFailure {
 /// How many times a 404 send failure is retried in the sending task before
 /// the request is parked with a visible permanent status.
 const MAX_TRANSIENT_SEND_RETRIES: u32 = 5;
+
+/// How many confirmed sends a room queue remembers the event ids of.
+const CONFIRMED_REMEMBERED: usize = 256;
 
 /// Backoff before retrying a 404 send failure: 250 ms doubling per attempt,
 /// capped at 30 s.
@@ -1732,6 +1743,11 @@ struct QueueStorage {
     /// others do. Since we access the thumbnails by their index within the
     /// gallery, the vector needs to hold optional usize's.
     thumbnail_file_sizes: Arc<SyncMutex<HashMap<OwnedTransactionId, Vec<Option<usize>>>>>,
+
+    /// Event ids of the latest requests the server confirmed, so a waiter can
+    /// read the outcome as a state and does not depend on catching the
+    /// `SentEvent` update.
+    confirmed: Arc<SyncMutex<VecDeque<(OwnedTransactionId, OwnedEventId)>>>,
 }
 
 impl QueueStorage {
@@ -1747,6 +1763,7 @@ impl QueueStorage {
             room_id: room,
             store: StoreLock { client, being_sent: Default::default() },
             thumbnail_file_sizes: Default::default(),
+            confirmed: Default::default(),
         }
     }
 
@@ -1927,6 +1944,14 @@ impl QueueStorage {
 
         let client = guard.client()?;
         let store = client.state_store();
+
+        // Before the request leaves the store: whoever finds it gone finds
+        // its event id here.
+        if let SentRequestKey::Event { event_id, .. } = &parent_key {
+            let mut confirmed = self.confirmed.lock();
+            confirmed.push_front((transaction_id.to_owned(), event_id.clone()));
+            confirmed.truncate(CONFIRMED_REMEMBERED);
+        }
 
         // Update all dependent requests.
         store

@@ -15,6 +15,8 @@ BareChat carries a patched copy of `matrix-sdk` 0.21.0 (bumped from 0.18.0).
 5. **Room-key claim retry** (REQ-E2EE-030): `preshare_room_key` retries `/keys/claim` up to three times using `OlmMachine::take_last_claim_missing_devices` (2 s then 4 s, store lock taken after the claims). BareChat crypto side (last_claim_missing/take_last_claim_missing_devices) is ported.
 6. **Bounded 404 send retry** (`send_queue/mod.rs`): classify a failed send once — 404 is retried in the sending task with 250 ms doubling backoff up to 5 attempts before parking; transient/network failures keep the request queued for re-enable; other errors park. `QueueWedgeError::from` reports the exhausted 404 retry budget.
 
+- **Send outcome as a state** (`send_queue/mod.rs`, `RoomSendQueue::sent_event_id`): the queue remembers the event ids of the last 256 confirmed sends of a room, recorded before the request leaves the store, so a waiter that missed `SentEvent` still learns the send is done. Guarded by `barechat_core` `tests_media_idle_wait`.
+
 ## libolm-compat
 0.21 dropped vodozemac `libolm-compat`. Not re-enabled. See crypto VENDOR-PATCH.md.
 

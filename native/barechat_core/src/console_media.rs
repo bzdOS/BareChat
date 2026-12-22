@@ -316,7 +316,10 @@ async fn console_send_file_inner(
                 Some(crate::SendOutcome::Queued(local_id)) => {
                     let mut st = queue_state_for(&queue_room, &local_id).await;
                     st.setup = Some(pre_setup);
-                    Ok((queued_line(&local_id, started.elapsed(), Duration::ZERO, &st), false))
+                    // The text wait has a fixed deadline: the whole wait passed
+                    // without this send being confirmed.
+                    let elapsed = started.elapsed();
+                    Ok((queued_line(&local_id, elapsed, elapsed, &st), false))
                 }
                 Some(crate::SendOutcome::Failed(_, e)) => Err(e),
                 None => Err("send cancelled".to_string()),
