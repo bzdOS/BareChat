@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/local_data_reset.dart';
+import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/startup.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,7 +113,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'accounts': ['@a:x.org\u0001http://x.org\u0001/old/home/barechat.db'],
         'active_account': 0,
-        'theme_mode': 'dark',
+        PrefKeys.themeMode: 'dark',
       });
       final prefs = await SharedPreferences.getInstance();
       await resetLocalData(docsDir: dir.path, prefs: prefs);
@@ -122,7 +123,7 @@ void main() {
       expect(File('${dir.path}/unrelated.txt').existsSync(), isTrue);
       expect(prefs.getStringList('accounts'), isNull);
       expect(prefs.getInt('active_account'), isNull);
-      expect(prefs.getString('theme_mode'), 'dark');
+      expect(prefs.getString(PrefKeys.themeMode), 'dark');
     });
 
     test('a missing data directory is not an error', () async {

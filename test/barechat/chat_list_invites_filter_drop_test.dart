@@ -11,6 +11,7 @@
 // selected chip and the visible room tiles are read from the widget tree, the
 // saved choice from AppState / SharedPreferences.
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -196,7 +197,7 @@ void main() {
     expect(find.text('Mine'), findsOneWidget);
     expect(AppState().roomListFilter, 'all');
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('room_list_filter'), 'all');
+    expect(prefs.getString(PrefKeys.roomListFilter), 'all');
   });
 
   testWidgets('5: filter All, invite count 1->0 -> nothing changes, nothing '

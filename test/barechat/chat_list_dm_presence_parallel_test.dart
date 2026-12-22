@@ -10,6 +10,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/bounded_parallel.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -77,7 +78,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'whats_new_seen_version': 'test-version',
     });
-    await AppState().setBool('showOnlineStatusInChatList', true);
+    await AppState().setBool(SettingKeys.showOnlineStatusInChatList, true);
     final mock = _SlowBackend();
     mock.fakeLogin('alice', 'https://example.org');
     BareChatBackend.injectTestBackend(mock);

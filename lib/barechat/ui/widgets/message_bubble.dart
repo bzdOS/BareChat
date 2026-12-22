@@ -1681,12 +1681,13 @@ class BCMessageBubble extends StatelessWidget {
                                             text: displayBody,
                                             maxLines:
                                                 AppState().doubleOf(
-                                                      'previewLines',
+                                                      SettingKeys
+                                                          .previewLines,
                                                     ) ==
                                                     0
                                                 ? 8
                                                 : AppState()
-                                                      .doubleOf('previewLines')
+                                                      .doubleOf(SettingKeys.previewLines)
                                                       .round(),
                                             textDirection:
                                                 isRtlText(displayBody)

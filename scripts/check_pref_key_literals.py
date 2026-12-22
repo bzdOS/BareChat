@@ -32,6 +32,13 @@ ALLOW = {
     'lib/barechat/generated/settings.g.dart',
     'lib/barechat/app/settings_keys.dart',
 }
+# A JSON field of the core's protocol that happens to be spelled like a stored
+# preference: it is not a key of the preference store, and PrefKeys would tie the
+# wire format to the store. One row per (file, value).
+WIRE_FIELDS = {
+    ('lib/barechat/domain/chat_list_core_input.dart', 'manual_order'),
+    ('lib/barechat/domain/chat_list_state.dart', 'unread_rooms'),
+}
 CALLS = (r'boolOf|doubleOf|stringOf|setBool|setDouble|setString|getBool|'
          r'getDouble|getString|bcReadBool|bcReadDouble|bcReadString')
 
@@ -73,6 +80,8 @@ def check(root):
                                     f'(use SettingKeys.{m.group(1)})')
             if quoted_pref:
                 for m in quoted_pref.finditer(text):
+                    if (rel, m.group(1)) in WIRE_FIELDS:
+                        continue
                     line = text.count('\n', 0, m.start()) + 1
                     problems.append(f"{rel}:{line}: literal pref key '{m.group(1)}' (use PrefKeys)")
     return problems
