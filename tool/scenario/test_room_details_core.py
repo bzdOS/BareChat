@@ -191,3 +191,19 @@ def test_windows_encrypt_goes_through_the_core(monkeypatch):
     with pytest.raises(S.StepFail, match="FAKE-REASON"):
         sc.encrypt()
     assert len(calls) == 1
+
+
+def test_windows_encrypt_already_encrypted_room_proves_on_without_clicks(monkeypatch):
+    """A room encrypted by default offers no enable button: encrypt() proves the ON state
+    through encrypt_settle and presses no enable controls."""
+    sc = S.Scenario.__new__(S.Scenario)
+    clicks = []
+    backs = []
+    monkeypatch.setattr(sc, "open_room_details", lambda: "")
+    monkeypatch.setattr(sc, "room_settings_reveal_enable", lambda: None)
+    monkeypatch.setattr(sc, "encrypt_settle",
+                        lambda: ({"on": True, "dialog": False, "off_button": False}, "enabled"))
+    monkeypatch.setattr(sc, "click_uia", lambda step, *a: clicks.append(step))
+    monkeypatch.setattr(sc, "click_back", lambda step: backs.append(step))
+    sc.encrypt()
+    assert clicks == [] and backs == ["back from room settings"]

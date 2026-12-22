@@ -2412,17 +2412,6 @@ class Scenario:
                 return st, uia_reader.text_of(nodes)
 
     def encrypt(self):
-        """Enable the room's end-to-end encryption, proven by UIA.
-
-        The clicks are not proof: run 20261202T021748Z judged this step OK
-        on a frame that still read «Эта комната не зашифрована» with the
-        enable button untouched. So the room settings are read back from
-        A's tree (uia_reader.encryption_state): the step passes only when
-        it proves the ON state (the enabled line, neither the disabled line
-        nor the Enable button). When it provably still shows the OFF state,
-        the Enable button is pressed again (bounded, every attempt in the
-        log). A tree that shows neither state fails at once: a re-click
-        there could hit an unknown screen."""
         import uia_reader
         # The chat header opens the room settings (as on Android); the popup
         # menu item has no name under MSAA.
@@ -2432,10 +2421,6 @@ class Scenario:
         self.room_settings_reveal_enable()
         seen = ""
         for attempt in range(1, ENCRYPT_ENABLE_TRIES + 1):
-            self.click_uia("enable encryption button",
-                           uia_reader.enable_encryption_button)
-            time.sleep(1.5)
-            self.click_uia("enable confirm button", uia_reader.confirm_button)
             st, seen = self.encrypt_settle()
             if st["on"]:
                 break
