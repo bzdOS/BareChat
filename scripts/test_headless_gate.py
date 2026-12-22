@@ -147,6 +147,7 @@ def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, c
          "HG_CORE_BUILD_CMD": str(bd), "HG_CONSOLE_BUILD_CMD": str(cb),
          "HG_CORE_TESTS_CMD": str(ct), "HG_CORE_TESTS_BIN_CMD": str(tb),
          "HG_CORE_TARGET_DIR": logs["target"],
+         "HG_TOOL_TESTS_CMD": "true",
          "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
     e.update(env or {})
     p = subprocess.run(["bash", SCRIPT] + args, capture_output=True, text=True, env=e)
@@ -482,3 +483,18 @@ def test_verdict_names_the_tree_it_judged(tmp_path):
         return
     sha = g.stdout.strip()
     assert (" sha=%s " % sha) in line or (" sha=%s+dirty " % sha) in line, line
+
+
+def test_red_tool_test_fails_the_gate(tmp_path):
+    cmd = tmp_path / "ftool"
+    fake(cmd, 1, "FAIL: test_send_message_passes_on_model (x)")
+    p, _ = run(tmp_path, ["--core", "model"], env={"HG_TOOL_TESTS_CMD": str(cmd)})
+    assert p.returncode == 1
+    assert "HEADLESS GATE: FAIL part=tool-tests app=ok" in last(p)
+    assert "test_send_message_passes_on_model" in last(p)
+
+
+def test_gate_runs_the_runner_tests_by_default(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip", "--app", "run"], env={"HG_TOOL_TESTS_CMD": ""})
+    assert p.returncode == 0
+    assert "test/tool/test_headless_runner.py" in argv(logs["python"])

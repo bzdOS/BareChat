@@ -487,6 +487,30 @@ EOS
   return 0
 }
 
+# START_RUN_TOOL_TESTS
+# purpose: run the python tests of the scenario runner (test/tool) as part of the trunk gate.
+# intent: no build or acceptance step ran them, so the runner's model stayed red for weeks
+#   while the schema grew; flutter test does not see python files.
+# input: APP (the tests run with the app part), HG_TOOL_TESTS_CMD (default
+#        "<HG_PYTHON> test/tool/test_headless_runner.py", run in the tree root).
+# output: sets TOOL_STATUS (ok|fail|skip) and TOOL_REASON; log $OUT/tool-tests.log.
+# END_RUN_TOOL_TESTS
+run_tool_tests() {
+  TOOL_STATUS=skip
+  TOOL_REASON=""
+  [ "$APP" = run ] || return 0
+  [ -f "$ROOT/test/tool/test_headless_runner.py" ] || return 0
+  # shellcheck disable=SC2086
+  if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 "${PREFIX[@]}" \
+      ${HG_TOOL_TESTS_CMD:-$HG_PYTHON test/tool/test_headless_runner.py}) >"$OUT/tool-tests.log" 2>&1; then
+    TOOL_STATUS=ok
+  else
+    TOOL_STATUS=fail
+    TOOL_REASON="$(sed -n 's/^\(FAIL\|ERROR\): \([^ ]*\).*/\2/p' "$OUT/tool-tests.log" | tr '\n' ' ')"
+    TOOL_REASON="tool test failed: ${TOOL_REASON:-$(tail -n 1 "$OUT/tool-tests.log" | cut -c1-160)}"
+  fi
+}
+
 # purpose: run the core part.
 run_core() {
   CORE_STATUS=skip
@@ -497,7 +521,7 @@ run_core() {
     return 0
   fi
   (cd "$ROOT" && "${PREFIX[@]}" "$HG_PYTHON" tool/scenario/headless_runner.py \
-    --driver "$CORE" tool/scenario/generated/*.headless.g.tsv) >"$OUT/core.log" 2>&1
+    --driver "$CORE" --modelled tool/scenario/generated/*.headless.g.tsv) >"$OUT/core.log" 2>&1
   local rc=$?
   if [ $rc -eq 0 ]; then
     CORE_STATUS=ok
@@ -528,12 +552,14 @@ verdict() {
   core_tag="$CORE:$CORE_STATUS"
   tree="$(tree_tag)"
   if [ "$CORE_TESTS_STATUS" = skip ]; then tests_tag=skip; else tests_tag="$CORE_TESTS_COUNT"; fi
-  if [ "$APP_STATUS" != fail ] && [ "$CORE_STATUS" != fail ] && [ "$CORE_TESTS_STATUS" != fail ]; then
+  if [ "$APP_STATUS" != fail ] && [ "$TOOL_STATUS" != fail ] && [ "$CORE_STATUS" != fail ] \
+    && [ "$CORE_TESTS_STATUS" != fail ]; then
     echo "HEADLESS GATE: OK app=$APP_STATUS core=$core_tag scenarios=$n core_tests=$tests_tag $tree log=$OUT"
     exit 0
   fi
   local part reason
   if [ "$APP_STATUS" = fail ]; then part=app; reason="$APP_REASON"
+  elif [ "$TOOL_STATUS" = fail ]; then part=tool-tests; reason="$TOOL_REASON"
   elif [ "$CORE_STATUS" = fail ]; then part=core; reason="$CORE_REASON"
   else part=core-tests; reason="$CORE_TESTS_REASON"; fi
   echo "HEADLESS GATE: FAIL part=$part app=$APP_STATUS core=$core_tag core_tests=$tests_tag $tree reason=$reason log=$OUT"
@@ -547,6 +573,7 @@ main() {
   mkdir -p "$OUT" || usage_error "cannot create log dir"
   set_prefix
   run_app
+  run_tool_tests
   run_core
   run_core_tests
   verdict

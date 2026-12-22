@@ -19,7 +19,8 @@ ConsoleDriver asks `bc_console hub-view` for the hub catalog at BC_HUB_DIR and
 records every row the scenario read; after the run those rows are written to
 tree-<K>.txt (config from --config or BC_HUB_CONFIG) for verify_kconfig.py.
 Usage: headless_runner.py [--driver model|console] [--config k1|k2|k3|k4]
-       [--allow-unwired] file.g.tsv...
+       [--allow-unwired] [--modelled] file.g.tsv...
+--modelled keeps only the tables of the scenarios the ModelDriver runs (MODEL_SCENARIOS).
 """
 import atexit
 import base64
@@ -94,11 +95,37 @@ class Driver:
         return key
 
 
+# START_MODEL_SCENARIOS
+# purpose: the scenarios the offline ModelDriver runs, by table name without the platform.
+# intent: the tables of the other scenarios need the real widgets or the real core and are
+#   run by test/barechat/schema_scenarios_test.dart and the console driver. A step added to
+#   a scenario listed here must be modelled in the same change: test/tool/test_headless_runner.py
+#   runs every listed table and the trunk gate runs that test.
+# END_MODEL_SCENARIOS
+MODEL_SCENARIOS = frozenset((
+    "b-send-offline", "chat-open-toolbar", "exit-guard", "login", "logout",
+    "net-cut", "net-restore", "open-room", "receive-after-restore", "receive-message",
+    "restart", "send-after-restore", "send-message",
+))
+
+# The peer whose name the model shows with a received message.
+PEER_NAME = "yuki"
+# The older messages an opened room shows below the newest one (the widget fixture's stub backend).
+STUB_OLDER = ("body number 1", "body number 2")
+
+
+def is_modelled(path):
+    """True when the table belongs to a scenario the ModelDriver runs."""
+    return os.path.basename(path).split(".")[0] in MODEL_SCENARIOS
+
+
 class ModelDriver(Driver):
     """Offline model: state is a dict semantics-id -> element.
 
     Actions it can execute: relaunch-app, click-left, tap, enter-text (a tap on
-    the send button sends the entered text), expect-text, expect-present. Any other action fails (never passes
+    the send button sends the entered text), expect-text, expect-present, expect-absent,
+    expect-count, expect-backend-call, wait-sync, net-cut, net-restore, send-as-b,
+    backend-emit, exit-app. Any other action fails (never passes
     silently). tap on an element runs the transition registered for its id
     in `on_tap` (if any); the element must exist, otherwise the tap fails.
     """
@@ -106,7 +133,8 @@ class ModelDriver(Driver):
     def __init__(self, elements, placeholder="No messages yet", on_tap=None,
                  stub_message="body number 0"):
         self.el = dict(elements)
-        self.stub_message = stub_message  # text of the message an opened room shows
+        self.stub_message = stub_message  # newest message an opened room shows
+        self.senders = []  # names shown with received messages
         self.placeholder = placeholder
         self.on_tap = dict(on_tap or {})
         self.dialog = None  # text of the open confirm dialog, if any
@@ -119,8 +147,13 @@ class ModelDriver(Driver):
     def do(self, action, sid, row=None):
         row = row or {}
         self.log.append((action, sid))
-        if action == "relaunch-app":
+        if action in ("relaunch-app", "wait-sync"):
+            # the model's server answers at once: no sync is ever outstanding
             return True
+        if action == "expect-count":
+            el = self.el.get(sid)
+            n = 0 if el is None else len(el.get("texts", (None,)))
+            return str(n) == row.get("value")
         if action == "exit-app":
             # the app ends: its backend is torn down once, then nothing is left
             # on screen (a second request tears nothing down again)
@@ -152,11 +185,9 @@ class ModelDriver(Driver):
             return True
         if action == "net-restore":
             self.offline = False
-            bubble = self.el.get(MESSAGE_BUBBLE)
-            if bubble is not None:
+            if MESSAGE_BUBBLE in self.el:
                 for text in self.held:
-                    bubble.setdefault("texts", []).append(text)
-                    bubble["text"] = text
+                    self._receive(text)
             self.held = []
             return True
         if action in ("send-as-b", "backend-emit"):
@@ -168,11 +199,9 @@ class ModelDriver(Driver):
             if self.offline:
                 self.held.append(text)
                 return True
-            bubble = self.el.get(MESSAGE_BUBBLE)
-            if bubble is None:
+            if MESSAGE_BUBBLE not in self.el:
                 return False
-            bubble.setdefault("texts", []).append(text)
-            bubble["text"] = text
+            self._receive(text)
             return True
         if action == "expect-absent":
             el = self.el.get(sid) or {}
@@ -180,6 +209,8 @@ class ModelDriver(Driver):
             want = row.get("value") if key is None else self.l10n(key)
             if want is None:
                 return sid not in self.el
+            if sid is None:  # nowhere on the screen
+                return want != self.dialog and want not in self.senders
             return want not in el.get("texts", ()) and el.get("text") != want
         if action == "expect-present":
             return sid in self.el
@@ -193,8 +224,16 @@ class ModelDriver(Driver):
             # a list element (the message bubbles) holds several texts: any one may match
             if sid is not None and want in el.get("texts", ()):
                 return True
+            if sid is None and want in self.senders:
+                return True
             return shown is not None and shown == want
         return False
+
+    def _receive(self, text):
+        bubble = self.el[MESSAGE_BUBBLE]
+        bubble.setdefault("texts", []).append(text)
+        bubble["text"] = text
+        self.senders.append(PEER_NAME)
 
     def read(self, sid):
         return self.el.get(sid)
@@ -229,7 +268,7 @@ def _tap_room_row(drv):
     for sid in [k for k in drv.el if k.startswith("chatlist.")]:
         del drv.el[sid]
     drv.el[MESSAGE_LIST] = {"rect": (0, 0, 400, 600)}
-    drv.el[MESSAGE_BUBBLE] = {"text": drv.stub_message, "texts": [drv.stub_message],
+    drv.el[MESSAGE_BUBBLE] = {"text": drv.stub_message, "texts": [drv.stub_message, *STUB_OLDER],
                               "rect": (0, 0, 100, 20)}
     drv.el[COMPOSER_FIELD] = {"text": ""}
     drv.el[SEND_BUTTON] = {}
@@ -244,12 +283,15 @@ def _tap_send(drv):
         return
     bubble["texts"].append(field["text"])
     bubble["text"] = field["text"]
+    drv.calls.append("send:" + field["text"])
     field["text"] = ""
 
 
 def _login_elements():
     lg = _IDS["login"]
-    return {lg[k]: {"text": ""} for k in ("homeserver", "username", "password", "sign-in")}
+    return {lg[k]: {"text": ""} for k in ("homeserver", "username", "password", "sign-in",
+                                          "forgot-password", "logo", "sign-in-focus-ring",
+                                          "connection-note")}
 
 
 def default_model(screen="chats"):
@@ -259,7 +301,7 @@ def default_model(screen="chats"):
     elif screen == "chatlist":
         el.update({
             ROOM_PREVIEW: {"text": "hello"},
-            _IDS["chatlist"]["room-row"]: {},
+            _IDS["chatlist"]["room-row"]: {"text": "Room"},
             _IDS["chatlist"]["popup-room-options"]: {},
         })
     else:
@@ -280,8 +322,10 @@ def default_model(screen="chats"):
 
 
 def model_for(rows):
-    """Model whose starting screen is the one the scenario's first step uses."""
-    first = next((r["semantics-id"] for r in rows if r.get("semantics-id")), "") or ""
+    """Model whose starting screen is the one the scenario's first step uses (a step that
+    expects an element to be absent names another screen)."""
+    first = next((r["semantics-id"] for r in rows
+                  if r.get("semantics-id") and r.get("action") != "expect-absent"), "") or ""
     if first.startswith("login."):
         return default_model("login")
     return default_model("chatlist" if first == _IDS["chatlist"]["room-row"] else "chats")
@@ -1732,6 +1776,10 @@ def main(argv):
     if "--out-dir" in argv:
         out_dir = argv[argv.index("--out-dir") + 1]
     files = [a for a in argv if a.endswith(".tsv")]
+    if "--modelled" in argv:
+        rest = [f for f in files if not is_modelled(f)]
+        files = [f for f in files if is_modelled(f)]
+        print("not modelled: %d table(s), run by the widget and console drivers" % len(rest))
     bad = skipped = 0
     hub_rows = []
     saw_hub = False

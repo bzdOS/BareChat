@@ -22,8 +22,12 @@ class HeadlessRunner(unittest.TestCase):
     def test_generated_files_exist(self):
         self.assertTrue(FILES)
 
+    def test_every_modelled_scenario_has_a_table(self):
+        names = {os.path.basename(f).split(".")[0] for f in FILES}
+        self.assertEqual(sorted(hr.MODEL_SCENARIOS - names), [])
+
     def test_wired_steps_pass_on_model(self):
-        for f in FILES:
+        for f in filter(hr.is_modelled, FILES):
             rows = [r for r in hr.load(f) if r["wired"] == "yes"]
             for step, res, why in hr.run_scenario(hr.model_for(rows), rows):
                 self.assertEqual(res, hr.PASS, "%s %s %s" % (f, step, why))
@@ -56,7 +60,8 @@ class HeadlessRunner(unittest.TestCase):
         rows = hr.load(os.path.join(GEN, "login.headless.g.tsv"))
         rows = [r for r in rows if r["step"] != "tap-sign-in"]
         res = hr.run_scenario(hr.model_for(rows), rows)
-        self.assertEqual(res[-1][1], hr.FAIL)  # no sign-in tap: no error shown
+        res = {step: result for step, result, _ in res}
+        self.assertEqual(res["expect-wrong-password"], hr.FAIL)  # no sign-in tap: no error shown
 
     def test_open_room_needs_tap(self):
         rows = hr.load(os.path.join(GEN, "open-room.headless.g.tsv"))
@@ -74,7 +79,7 @@ class HeadlessRunner(unittest.TestCase):
     def test_send_message_passes_on_model(self):
         rows = hr.load(os.path.join(GEN, "send-message.headless.g.tsv"))
         res = hr.run_scenario(hr.model_for(rows), rows)
-        self.assertEqual([r[1] for r in res], [hr.PASS] * 4, res)
+        self.assertEqual([r[1] for r in res], [hr.PASS] * len(rows), res)
 
     def test_send_message_needs_send_tap(self):
         rows = hr.load(os.path.join(GEN, "send-message.headless.g.tsv"))
