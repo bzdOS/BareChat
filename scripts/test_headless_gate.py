@@ -173,6 +173,9 @@ def test_app_fails_core_still_runs(tmp_path):
     assert last(p).startswith("HEADLESS GATE: FAIL part=app app=fail core=model:ok")
     assert "Some tests failed." in last(p)
     assert argv(logs["python"]) is not None
+    # a red app run gets the schema scenarios run once more: push_build's skip judgement
+    # needs their lines even when the suite is killed or truncated
+    assert app_test_argv(logs) == ["test test", "test test/barechat/schema_scenarios_test.dart"]
 
 
 def test_core_fails(tmp_path):

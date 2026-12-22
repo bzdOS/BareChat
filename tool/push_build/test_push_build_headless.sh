@@ -59,6 +59,8 @@ case "\$(cat "$T/gate_mode" 2>/dev/null || echo ok)" in
       echo "HEADLESS GATE: OK app=ok core=console:ok"; exit 0;;
   partial) echo "HEADLESS GATE: OK app=ok core=skip:skip"; exit 0;;
   fail) echo "HEADLESS GATE: app FAIL Some tests failed"; exit 1;;
+  failcov) printf '00:01 +1: schema scenario register\n00:02 +2: schema scenario send-video-note\n' > "\$HG_OUT/app.log"
+      echo "HEADLESS GATE: app FAIL Some tests failed"; exit 1;;
   usage) echo "headless_gate: bad usage" >&2; exit 2;;
   slow) sleep 5; exit 0;;
 esac
@@ -163,6 +165,13 @@ chk "j: steps covered by passing headless scenarios keep the run green" "$(tickr
 reset; newm >/dev/null; echo nonote > "$T/gate_mode"; bash "$SCRIPT"
 chk "k: an uncovered step fails the run" "$(tickres)" "FAIL"
 chk "k: the note names only the uncovered step" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -o 'android:skip-[^ ,.]*' | tail -1)" "android:skip-media_send_video_note"
+
+# (m) the app part failed, but the covering scenarios ran and passed in its log: the android row
+# keeps the note of the skipped steps and the run fails through the HEADLESS row, not android:skip-*
+reset; newm >/dev/null; echo failcov > "$T/gate_mode"; bash "$SCRIPT"
+chk "m: android row still names the skipped steps" "$(sed -n 1p "$V" | grep -o 'skipped=[^ ]*')" "skipped=media_send_video_note+register_accounts"
+chk "m: a covered skip is not a run failure of its own" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -c 'android:skip-')" 0
+chk "m: the run still fails through headless" "$(tickres)" "FAIL"
 
 # (l) a covered step with no step in the cover list for it (empty list): the run fails as in (i)
 : > "$T/cover.tsv"; reset; newm >/dev/null; bash "$SCRIPT"

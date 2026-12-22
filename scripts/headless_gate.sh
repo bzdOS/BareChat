@@ -232,7 +232,9 @@ console_has_verbs() {
 #   HG_APP_TESTS (space-separated paths under the tree) narrows the run to those files: a branch
 #   check passes the tests of the files the branch touches. Listed paths missing in this tree are
 #   dropped; nothing left means the schema widget test alone. Failing tests stay named in the
-#   "Failing tests:" summary of app.log.
+#   "Failing tests:" summary of app.log. A failed run gets the schema scenarios run once more and
+#   appended: push_build's skip_uncovered needs their lines to judge a skipped platform step, and a
+#   killed or truncated suite can lose them (22.12: register absent from a red run's log).
 run_app() {
   APP_STATUS=skip
   APP_REASON=""
@@ -257,6 +259,14 @@ run_app() {
     "$HG_FLUTTER" test "${targets[@]}") \
     >"$OUT/app.log" 2>&1
   local rc=$?
+  # The coverage evidence of a skipped platform step must survive a red suite (push_build
+  # skip_uncovered): run the schema scenarios alone and append when the suite did not end green.
+  if [ $rc -ne 0 ] && [ -f "$ROOT/test/barechat/schema_scenarios_test.dart" ]; then
+    (cd "$ROOT" && LD_LIBRARY_PATH="$HG_CORE_TARGET_DIR/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+      "${PREFIX[@]}" env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+      "$HG_FLUTTER" test test/barechat/schema_scenarios_test.dart) \
+      >>"$OUT/app.log" 2>&1
+  fi
   if [ $rc -eq 0 ]; then
     APP_STATUS=ok
   else

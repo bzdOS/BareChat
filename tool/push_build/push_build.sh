@@ -246,17 +246,20 @@ scn_skips() { # scenario log
 #   always skip (the Android stand never registers; the emulator camera app crashes before a video
 #   note is recorded) cannot be fixed there. The feature counts as checked only when a shared schema
 #   scenario covers it: the cover list (skip_covered.tsv of the judged tree, rows
-#   "<platform> TAB <step> TAB <schema scenario>") names one, the headless gate's app part passed
-#   (HEADLESS OK ... app=ok), and its log shows that scenario ran and did not fail. Anything else
-#   stays a hole and fails the run.
-# input: $1 platform, $2 skipped steps, $3 the HEADLESS row, $4 the headless gate log dir.
+#   "<platform> TAB <step> TAB <schema scenario>") names one and the app log shows that scenario ran
+#   and did not fail. The rest of the app part does not decide this row: a failing headless run
+#   already fails the run through its own HEADLESS row (required by default), and the ANDROID row
+#   says only whether the skipped android feature was checked (22.12: a red headless suite made
+#   every trunk run read android:skip-register_accounts although the register scenario passed).
+#   Anything else stays a hole and fails the run.
+# input: $1 platform, $2 skipped steps, $3 the headless gate log dir.
 # END_SKIP_UNCOVERED
-skip_uncovered() { # platform skips headless_row headless_dir
-  local p="$1" s="$2" h="$3" hd="$4" out="" st scn cov="${PB_SKIP_COVERED:-$WT/tool/push_build/skip_covered.tsv}"
+skip_uncovered() { # platform skips headless_dir
+  local p="$1" s="$2" hd="$3" out="" st scn cov="${PB_SKIP_COVERED:-$WT/tool/push_build/skip_covered.tsv}"
   [ -n "$s" ] || return 0
   for st in ${s//+/ }; do
     scn="$(awk -F'\t' -v p="$p" -v s="$st" '$1==p && $2==s {print $3; exit}' "$cov" 2>/dev/null)"
-    if [ -n "$scn" ] && case "$h" in "HEADLESS OK "*app=ok*) true ;; *) false ;; esac \
+    if [ -n "$scn" ] \
       && grep -qE ": schema scenario $scn\$" "$hd/app.log" 2>/dev/null \
       && ! grep -qF "schema scenario $scn [E]" "$hd/app.log" 2>/dev/null; then
       continue
@@ -2387,9 +2390,9 @@ verdict3() { # sha dir task android_verdict rc failed_step
   # Skipped steps fail the run unless a shared headless scenario checked the same feature in this
   # run (skip_uncovered): green means every feature was checked and passed.
   local uca ucl ucw
-  uca="$(skip_uncovered android "$ska" "$h" "$dir/headless")"
-  ucl="$(skip_uncovered linux "$skl" "$h" "$dir/headless")"
-  ucw="$(skip_uncovered windows "$skw" "$h" "$dir/headless")"
+  uca="$(skip_uncovered android "$ska" "$dir/headless")"
+  ucl="$(skip_uncovered linux "$skl" "$dir/headless")"
+  ucw="$(skip_uncovered windows "$skw" "$dir/headless")"
   [ -z "$uca" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}android:skip-$uca"; }
   [ -z "$ucl" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}linux:skip-$ucl"; }
   [ -z "$ucw" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}windows:skip-$ucw"; }
