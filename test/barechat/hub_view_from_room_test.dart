@@ -33,6 +33,9 @@ class _Room {
   final media = <String, List<int>>{};
   int downloads = 0;
 
+  /// Thrown instead of the next media answer, once.
+  Error? failNext;
+
   /// Puts [package] into the media repo and points the room at it.
   void publish(
     Object package, {
@@ -96,6 +99,11 @@ _Room _setUp({bool joined = true}) {
   when(() => mock.downloadMedia(any())).thenAnswer((call) async {
     final request = call.positionalArguments.single as Map<String, dynamic>;
     room.downloads++;
+    final failure = room.failNext;
+    if (failure != null) {
+      room.failNext = null;
+      throw failure;
+    }
     File(
       request['dest'] as String,
     ).writeAsBytesSync(room.media[request['mxc']]!);
@@ -172,6 +180,19 @@ void main() {
     room.publish(_v1);
     await _sync(t);
     expect(_drawn<HubTaskCard>(t).title, 'first view');
+  });
+
+  testWidgets('a type error while reading does not freeze the page', (t) async {
+    final room = _setUp()
+      ..publish(_v1)
+      ..failNext = TypeError();
+    await _open(t);
+    expect(_lines(t), ['view not available']);
+
+    room.publish(_v2);
+    await _sync(t);
+    expect(_drawn<HubLawsCard>(t).laws, ['second view']);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('no package shows the app text', (t) async {

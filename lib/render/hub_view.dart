@@ -123,11 +123,14 @@ class _HubPluginViewState extends State<HubPluginView> {
       return;
     }
     _reading = true;
-    do {
-      _stale = false;
-      await _read();
-    } while (_stale && mounted);
-    _reading = false;
+    try {
+      do {
+        _stale = false;
+        await _read();
+      } while (_stale && mounted);
+    } finally {
+      _reading = false;
+    }
   }
   // END_HUB_VIEW_REFRESH
 
@@ -189,10 +192,11 @@ class _HubPluginViewState extends State<HubPluginView> {
         _text = null;
         _absent = false;
       });
-    } on PackageLimitExceeded {
-      _show(fallback: pointer?.fallbackText);
-    } on Exception catch (e) {
-      debugPrint('[HubPluginView] view not loaded: $e');
+    } catch (e, stack) {
+      // Errors too: a package or a core answer of an unexpected shape throws
+      // TypeError, and the page must stay a line of text that the next sync
+      // can replace.
+      debugPrint('[HubPluginView] view not loaded: $e\n$stack');
       _show(fallback: pointer?.fallbackText);
     }
   }

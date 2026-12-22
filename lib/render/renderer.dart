@@ -214,7 +214,8 @@ class Renderer {
     try {
       final bytes = await loadPackageFromMxc(mxcUri, fetch: fetch);
       return render(packageBytes: bytes, dataDoc: dataDoc);
-    } on Exception {
+    } catch (_) {
+      // Error (TypeError и прочие) — такая же неудача, как и Exception.
       return RenderResult.fallback(pointer.fallbackText);
     }
   }
