@@ -1183,7 +1183,8 @@ fn form_login_sync(hs: &str, user: &str, pass: &str) -> Result<(), String> {
     let mut auth = serde_json::json!({});
     for _ in 0..300 {
         auth = peek(unsafe { barechat_core::barechat_auth_poll(handle) });
-        if answered(&auth) {
+        // {"phase":"request"} is progress, not the outcome.
+        if auth.get("ok").is_some() || auth.get("error").is_some() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(100));

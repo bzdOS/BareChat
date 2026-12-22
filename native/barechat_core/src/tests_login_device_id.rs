@@ -61,6 +61,9 @@ fn handle_conn(mut sock: TcpStream, seen: Seen) {
         let body_json: serde_json::Value = serde_json::from_slice(&body_bytes).unwrap_or(serde_json::Value::Null);
         let reply = if method == "POST" && (path.contains("/login") || path.contains("/register")) {
             seen.lock().unwrap().push((path.clone(), body_json.clone()));
+            // A slow answer, as on a loaded machine: the poll sees the request
+            // in flight ({"phase":"request"}) before it sees the outcome.
+            std::thread::sleep(Duration::from_millis(500));
             let device = body_json.get("device_id").and_then(|d| d.as_str()).unwrap_or("DEVICE1");
             serde_json::json!({"user_id": "@u:localhost", "access_token": "tok", "device_id": device}).to_string()
         } else if path.contains("/login") {
@@ -91,6 +94,8 @@ fn start_server() -> (String, Seen) {
 }
 
 /// Poll the FFI until the auth task finishes; returns the JSON it reported.
+/// `{}` and `{"phase":...}` are progress reports, not the outcome: the task is
+/// finished only when the poll says `ok` or `error`.
 fn wait_auth(handle: *mut crate::BareChatClient) -> serde_json::Value {
     let deadline = Instant::now() + Duration::from_secs(40);
     loop {
@@ -98,7 +103,7 @@ fn wait_auth(handle: *mut crate::BareChatClient) -> serde_json::Value {
         let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().to_string();
         barechat_free_string(p);
         let v: serde_json::Value = serde_json::from_str(&s).expect("poll json");
-        if v.as_object().map(|o| !o.is_empty()).unwrap_or(false) { return v; }
+        if v.get("ok").is_some() || v.get("error").is_some() { return v; }
         assert!(Instant::now() < deadline, "auth did not finish");
         std::thread::sleep(Duration::from_millis(50));
     }
