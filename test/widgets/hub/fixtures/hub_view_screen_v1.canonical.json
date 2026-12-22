@@ -1,0 +1,21 @@
+[
+  {
+    "type": "TaskCard",
+    "id": "",
+    "title": "",
+    "priority": "normal"
+  },
+  {
+    "type": "PresenceStrip",
+    "people": []
+  },
+  {
+    "type": "LawsCard",
+    "laws": []
+  },
+  {
+    "type": "JournalRow",
+    "kind": "",
+    "text": ""
+  }
+]
