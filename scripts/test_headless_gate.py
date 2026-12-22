@@ -392,7 +392,12 @@ def test_core_tests_bad_switch_is_usage_error(tmp_path):
 
 
 def app_test_argv(logs):
-    return [l for l in argv(logs["flutter"]).splitlines() if l.startswith("test")]
+    """The `flutter test` calls without the JSON report argument. Only the first call,
+    the suite itself, writes the per-test report app.json beside app.log."""
+    report = " --file-reporter json:" + os.path.join(os.path.dirname(logs["target"]), "out", "app.json")
+    calls = [l for l in argv(logs["flutter"]).splitlines() if l.startswith("test")]
+    assert [c.endswith(report) for c in calls] == [True] + [False] * (len(calls) - 1)
+    return [c.removesuffix(report) for c in calls]
 
 
 def test_app_runs_whole_suite_by_default(tmp_path):
