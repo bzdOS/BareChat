@@ -120,6 +120,7 @@ abstract final class AppSettingsIds {
   static const sourceCode = 'app-settings.source-code';
   static const bugReport = 'app-settings.bug-report';
   static const website = 'app-settings.website';
+  static const stringRow = 'app-settings.string-row';
   static const editStringField = 'app-settings.edit-string-field';
   static const editCancel = 'app-settings.edit-cancel';
   static const editSave = 'app-settings.edit-save';

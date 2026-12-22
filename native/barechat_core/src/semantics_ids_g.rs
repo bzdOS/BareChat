@@ -64,6 +64,7 @@ pub mod app_settings {
     pub const SOURCE_CODE: &str = "app-settings.source-code";
     pub const BUG_REPORT: &str = "app-settings.bug-report";
     pub const WEBSITE: &str = "app-settings.website";
+    pub const STRING_ROW: &str = "app-settings.string-row";
     pub const EDIT_STRING_FIELD: &str = "app-settings.edit-string-field";
     pub const EDIT_CANCEL: &str = "app-settings.edit-cancel";
     pub const EDIT_SAVE: &str = "app-settings.edit-save";

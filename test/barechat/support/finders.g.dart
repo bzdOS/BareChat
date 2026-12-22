@@ -160,6 +160,8 @@ abstract final class AppSettingsFinders {
       find.bySemanticsIdentifier(AppSettingsIds.bugReport);
   static Finder get website =>
       find.bySemanticsIdentifier(AppSettingsIds.website);
+  static Finder get stringRow =>
+      find.bySemanticsIdentifier(AppSettingsIds.stringRow);
   static Finder get editStringField =>
       find.bySemanticsIdentifier(AppSettingsIds.editStringField);
   static Finder get editCancel =>

@@ -63,6 +63,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="source-code" kind="link" semantics-id="app-settings.source-code" l10n-key="sourceCode" />
     <widget id="bug-report" kind="button" semantics-id="app-settings.bug-report" l10n-key="bugReportPageTitle" />
     <widget id="website" kind="link" semantics-id="app-settings.website" l10n-key="website" />
+    <widget id="string-row" kind="button" semantics-id="app-settings.string-row" />
     <widget id="edit-string-field" kind="text-field" semantics-id="app-settings.edit-string-field" />
     <widget id="edit-cancel" kind="button" semantics-id="app-settings.edit-cancel" l10n-key="cancel" />
     <widget id="edit-save" kind="button" semantics-id="app-settings.edit-save" l10n-key="save" />
@@ -674,6 +675,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-source-code" action="expect-present" semantics-id="app-settings.source-code" platforms="headless" />
     <step id="expect-bug-report" action="expect-present" semantics-id="app-settings.bug-report" platforms="headless" />
     <step id="expect-website" action="expect-present" semantics-id="app-settings.website" platforms="headless" />
+    <step id="open-string-row" action="tap" semantics-id="app-settings.string-row" value="nth:0" platforms="headless" />
+    <step id="expect-edit-string-field" action="expect-present" semantics-id="app-settings.edit-string-field" platforms="headless" />
+    <step id="expect-edit-cancel" action="expect-present" semantics-id="app-settings.edit-cancel" platforms="headless" />
+    <step id="expect-edit-save" action="expect-present" semantics-id="app-settings.edit-save" platforms="headless" />
   </scenario>
   <scenario id="media-settings-presence">
     <step id="expect-media-archive-tile" action="expect-present" semantics-id="media-settings.media-archive-tile" platforms="headless" />

@@ -56,6 +56,7 @@ SEMANTICS_IDS = {
         'source-code': 'app-settings.source-code',
         'bug-report': 'app-settings.bug-report',
         'website': 'app-settings.website',
+        'string-row': 'app-settings.string-row',
         'edit-string-field': 'app-settings.edit-string-field',
         'edit-cancel': 'app-settings.edit-cancel',
         'edit-save': 'app-settings.edit-save',

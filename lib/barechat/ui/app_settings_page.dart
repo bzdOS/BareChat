@@ -109,7 +109,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                   onChanged: (v) => _app.setBool(row.key, v),
                   secondary: Icon(bcIcon(row.icon)),
                 ),
-                'string' => ListTile(
+                'string' => withSemanticsId(AppSettingsIds.stringRow, ListTile(
                   title: Text(settingLabel(l10n, row)),
                   subtitle: Text(
                     _app.stringOf(row.key).isEmpty
@@ -120,7 +120,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                   trailing: const Icon(Icons.edit),
                   onTap: () =>
                       _editStringSetting(row.key, settingLabel(l10n, row)),
-                ),
+                )),
                 _ => ListTile(
                   title: Text(settingLabel(l10n, row)),
                   leading: Icon(bcIcon(row.icon)),

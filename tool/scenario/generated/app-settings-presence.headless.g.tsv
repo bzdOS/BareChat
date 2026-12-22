@@ -9,3 +9,7 @@ expect-about	expect-present	app-settings.about	-	-	-	-	-	yes
 expect-source-code	expect-present	app-settings.source-code	-	-	-	-	-	yes
 expect-bug-report	expect-present	app-settings.bug-report	-	-	-	-	-	yes
 expect-website	expect-present	app-settings.website	-	-	-	-	-	yes
+open-string-row	tap	app-settings.string-row	-	-	-	nth:0	-	yes
+expect-edit-string-field	expect-present	app-settings.edit-string-field	-	-	-	-	-	yes
+expect-edit-cancel	expect-present	app-settings.edit-cancel	-	-	-	-	-	yes
+expect-edit-save	expect-present	app-settings.edit-save	-	-	-	-	-	yes
