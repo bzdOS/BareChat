@@ -337,6 +337,33 @@
     freeString(ptr);
     return s;
   }
+
+  /// purpose: Read one core `String f(handle)` getter off the UI isolate,
+  ///   so `barechat_sync_poll`, `barechat_startup_progress` and
+  ///   `barechat_sync_state` never park the UI thread on the sync lock.
+  ///   All three take only a handle and return a UTF-8 JSON C string.
+  static String _readStringIsolate(String symbol, int handleAddress) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final ptr = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+        Pointer<Utf8> Function(Pointer<Void>)>(symbol)(
+            Pointer<Void>.fromAddress(handleAddress));
+    if (ptr == nullptr) return '';
+    final s = ptr.toDartString();
+    freeString(ptr);
+    return s;
+  }
+
+  static Future<String> _syncPollIsolate(int address) =>
+      Isolate.run(() => _readStringIsolate('barechat_sync_poll', address));
+
+  static Future<String> _startupProgressIsolate(int address) =>
+      Isolate.run(() => _readStringIsolate('barechat_startup_progress', address));
+
+  static Future<String> _syncStateIsolate(int address) =>
+      Isolate.run(() => _readStringIsolate('barechat_sync_state', address));
   /// purpose: [chatListState], answered at once: the core's chat list for this
   ///   account, read straight from its model (a memory read under a short lock,
   ///   no network). The chat list screen draws from it and needs the answer
@@ -680,8 +707,8 @@
       final int rc;
       switch (shape) {
         case '':
-          rc = lib.lookupFunction<_EnableBackupC, _EnableBackupDart>(symbol)(
-              handle);
+          rc = lib.lookupFunction<Int32 Function(Pointer<Void>),
+              int Function(Pointer<Void>)>(symbol)(handle);
         case 's':
           rc = lib.lookupFunction<_DeleteDeviceC, _DeleteDeviceDart>(symbol)(
               handle, ptrs[0]);
@@ -796,6 +823,16 @@
     if (s.contains('error')) throw Exception(s);
     return s;
   }
+  /// Builds the UIA stage fallback web URL inside the core (pure string
+  /// construction, no network) — REQ-ARCH-001 core-bypass migration.
+  @override Future<String> uiaFallbackUrl(String homeserver, String stage, String session) async {
+    _check();
+    final address = _handle.address;
+    final s = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_uia_fallback_url', address, [homeserver, stage, session]));
+    if (s.contains('error')) throw Exception(s);
+    return s;
+  }
   @override Future<void> loginWithToken(String homeserver, String loginToken) async {
     _check(); final h = _toUtf8(homeserver); final t = _toUtf8(loginToken);
     try {
@@ -902,7 +939,7 @@
     final address = _handle.address;
     final res = await _guardedOffIsolate(
         () => _reportContentIsolate(address, roomId, eventId, reason ?? ''));
-    if (res != 0) throw Exception('Report failed');
+    if (res != 0) throw const ReportFailed();
   }
 
   /// The report goes to the server inside `block_on`; off the UI isolate like
@@ -1020,8 +1057,7 @@
     final o = _toUtf8(op);
     try {
       final start = _sendStateEventStart(_handle, r, t, k, c, o);
-      if (start != 0) throw _coreError(_lastFfiError('SendStateEvent'), call: 'send');
-    } finally { malloc.free(r); malloc.free(t); malloc.free(k); malloc.free(c); malloc.free(o); }
+      if (start != 0) throw _coreError(_lastFfiError('SendStateEvent'), call: 'send');    } finally { malloc.free(r); malloc.free(t); malloc.free(k); malloc.free(c); malloc.free(o); }
     final data = await _pollSendJob(op, 'SendStateEvent');
     return data['event_id']?.toString();
   }
@@ -1291,28 +1327,38 @@
   }
   /// purpose: Startup progress from the core (stage, rooms probed so far);
   ///   the none value when the library predates it or the call fails.
+  ///   Runs off the UI isolate so a slow core read never parks the UI thread.
   @override
-  BCStartupProgress readStartupProgress() {
+  Future<BCStartupProgress> readStartupProgress() async {
     if (!_available || _handle == nullptr) return BCStartupProgress.none;
     try {
-      final ptr = _startupProgress(_handle);
-      if (ptr == nullptr) return BCStartupProgress.none;
+      final address = _handle.address;
+      final json = await PerfTrace.background(
+        'startup_progress',
+        () => _guardedOffIsolate(() => _startupProgressIsolate(address)),
+      );
+      if (json.isEmpty) return BCStartupProgress.none;
       return BCStartupProgress.fromJson(
-          jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>);
+          jsonDecode(json) as Map<String, dynamic>);
     } catch (_) {
       return BCStartupProgress.none;
     }
   }
   /// purpose: The core's sync state (phase, last success, failures, session
   ///   end); the none value when the library predates it or the call fails.
+  ///   Runs off the UI isolate so a slow core read never parks the UI thread.
   @override
-  BCSyncState readSyncState() {
+  Future<BCSyncState> readSyncState() async {
     if (!_available || _handle == nullptr) return BCSyncState.none;
     try {
-      final ptr = _syncState(_handle);
-      if (ptr == nullptr) return BCSyncState.none;
+      final address = _handle.address;
+      final json = await PerfTrace.background(
+        'sync_state',
+        () => _guardedOffIsolate(() => _syncStateIsolate(address)),
+      );
+      if (json.isEmpty) return BCSyncState.none;
       return BCSyncState.fromJson(
-          jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>);
+          jsonDecode(json) as Map<String, dynamic>);
     } catch (_) {
       return BCSyncState.none;
     }
@@ -1394,8 +1440,30 @@
     final data = jsonDecode(await _pollJobText(op, 'GetIgnoredUsers')) as List;
     return data.map((u) => u.toString()).toList();
   }
-  @override Future<void> syncStart({String? since}) async { _check(); final s = since != null ? _toUtf8(since) : nullptr; try { final r = _syncStart(_handle, s); if (r != 0) throw _coreError(_lastFfiError('Sync start')); } finally { if (s != nullptr) malloc.free(s); } }
-  @override Future<BCSyncResult?> syncPoll() async { _check(); final ptr = _syncPoll(_handle); final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; if (data.isEmpty) return null; final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? []; return BCSyncResult(data['next_batch'] as String, rooms: rooms); }
+  @override Future<void> syncStart({String? since}) async {
+    _check();
+    _ensureSyncWakeRegistered();
+    final s = since != null ? _toUtf8(since) : nullptr;
+    try {
+      final r = _syncStart(_handle, s);
+      if (r != 0) throw _coreError(_lastFfiError('Sync start'));
+    } finally {
+      if (s != nullptr) malloc.free(s);
+    }
+  }
+  @override Future<BCSyncResult?> syncPoll() async {
+    _check();
+    final address = _handle.address;
+    final json = await PerfTrace.background(
+      'sync_poll',
+      () => _guardedOffIsolate(() => _syncPollIsolate(address)),
+    );
+    if (json.isEmpty) return null;
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
+    if (data.isEmpty) return null;
+    final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? [];
+    return BCSyncResult(data['next_batch'] as String, rooms: rooms);
+  }
   // REQ-MEDIA-039/041: synchronous variant — see matrix_backend.dart's doc
   // comment on getAccessTokenSync for why. Reuses the exact same
   // synchronous FFI call as getAccessToken() above (never a network round
@@ -2551,7 +2619,7 @@
     final jobOp = _jobSlotId('upload'); final jo = _toUtf8(jobOp);
     try {
       final start = _uploadMedia(_handle, ptr, data.length, mime, fname ?? nullptr, jo);
-      if (start != 0) throw _coreError(_lastFfiError('UploadMedia'));
+      if (start != 0) throw _coreError(_lastFfiError('UploadMedia'), call: 'media');
     } finally { malloc.free(ptr); malloc.free(mime); if (fname != nullptr) malloc.free(fname); malloc.free(jo); }
     final result = await _awaitJob(jobOp, action: 'UploadMedia');
     return result['content_uri']?.toString();
@@ -2570,7 +2638,7 @@
     final jobOp = _jobSlotId('upload'); final jo = _toUtf8(jobOp);
     try {
       final start = _uploadMediaForRoom(_handle, r, ptr, data.length, mime, fname ?? nullptr, jo);
-      if (start != 0) throw _coreError(_lastFfiError('UploadMediaForRoom'));
+      if (start != 0) throw _coreError(_lastFfiError('UploadMediaForRoom'), call: 'media');
     } finally {
       malloc.free(r); malloc.free(ptr); malloc.free(mime);
       if (fname != nullptr) malloc.free(fname);
@@ -2637,7 +2705,7 @@
         _handle, r, ptr, data.length, mime, fname, cap, reply, infoJson,
         thumbPtr, hasThumb ? thumbnailBytes.length : 0, thumbMime, o,
       );
-      if (start != 0) throw _coreError(_lastFfiError('SendMedia'));
+      if (start != 0) throw _coreError(_lastFfiError('SendMedia'), call: 'media');
     } finally {
       malloc.free(r); malloc.free(mime); malloc.free(fname); malloc.free(cap);
       malloc.free(reply); malloc.free(infoJson); malloc.free(ptr);

@@ -60,11 +60,11 @@ class CheckGen(unittest.TestCase):
     def test_clean_tree_passes(self):
         r = _run(self.d)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('OK: generated backend matches', r.stdout)
+        self.assertIn('OK: generated backend and error-kind enum match', r.stdout)
 
     def test_broken_type_mapping_fails(self):
         _edit(os.path.join(self.d, 'scripts/gen_ffi.py'),
-              ", 'f64': 'Double'}", '}')
+              ", 'f64': 'Double', ", ", ")
         r = _run(self.d)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('codegen failed', r.stdout)

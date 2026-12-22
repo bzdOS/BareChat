@@ -41,6 +41,17 @@ functions:
       - {name: handle, type: pointer}
       - {name: since, type: string}
     ret: i32
+  - name: barechat_sync_register_wake
+    params:
+      - {name: handle, type: pointer}
+      - {name: port, type: i64}
+    ret: i32
+  - name: barechat_job_register_wake
+    params:
+      - {name: handle, type: pointer}
+      - {name: op, type: string}
+      - {name: port, type: i64}
+    ret: i32
   - name: barechat_sync_poll
     params:
       - {name: handle, type: pointer}
@@ -63,6 +74,10 @@ functions:
   - name: barechat_wipe_store
     params: [{name: db_path, type: string}]
     ret: i32
+  - name: barechat_random_bytes_base64
+    params:
+      - {name: n, type: u32}
+    ret: string
   - name: barechat_destroy
     params: [{name: handle, type: pointer}]
     ret: void
@@ -220,6 +235,7 @@ functions:
   # "" = m.room.message. Used by sendTypedEvent (TypedEventSender); a separate
   # entry, not a new argument of the message ones, so their callers and test
   # doubles stay as they are.
+    call: send
   - name: barechat_send_event_start
     params:
       - {name: handle, type: pointer}
@@ -234,6 +250,7 @@ functions:
   # like any other message-like event when the room is encrypted. See the
   # Rust doc comment on barechat_send_call_event for why this can't reuse
   # barechat_send_message (which only knows RoomMessageEventContent).
+    call: send
   - name: barechat_send_call_event
     params:
       - {name: handle, type: pointer}
@@ -1174,6 +1191,13 @@ functions:
       - {name: handle, type: pointer}
       - {name: homeserver, type: string}
       - {name: redirect_url, type: string}
+    ret: string
+  - name: barechat_uia_fallback_url
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: stage, type: string}
+      - {name: session, type: string}
     ret: string
   - name: barechat_login_with_token
     params:

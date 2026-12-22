@@ -445,8 +445,8 @@ typedef _SetUserPowerLevelDart = int Function(Pointer<Void>, Pointer<Utf8>, Poin
 typedef _BackupStateC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _BackupStateDart = Pointer<Utf8> Function(Pointer<Void>);
 
-typedef _EnableBackupC = Int32 Function(Pointer<Void>);
-typedef _EnableBackupDart = int Function(Pointer<Void>);
+typedef _EnableBackupC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnableBackupDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
 typedef _GetSsoUrlC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _GetSsoUrlDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
@@ -593,7 +593,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
 
   late final _JobPollDart _jobPoll;
   late final _SyncStartDart _syncStart;
-  // _syncPoll moved off-isolate: see _syncPollIsolate.
   late final _SyncRegisterWakeDart? _syncRegisterWake;
   late final _JobRegisterWakeDart? _jobRegisterWake;
 
@@ -601,12 +600,13 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   void Function()? _onSyncWake;
   final Map<String, NativeCallable<Void Function(Int32)>> _jobWakeCallables = {};
   final Map<String, Completer<void>> _jobWakeCompleters = {};
+  // _syncPoll moved off-isolate: see _syncPollIsolate.
   late final _LastErrorDart _lastError;
   late final _InitDart _init;
   late final _StoreStateDart _storeState;
   late final _WipeStoreDart _wipeStore;
-  late final _DestroyDart _destroy;
   late final _RandomBytesBase64Dart _randomBytesBase64;
+  late final _DestroyDart _destroy;
   late final _LoginDart _login;
   late final _RegisterDart _register;
   late final _AuthPollDart _authPoll;
@@ -735,19 +735,19 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   void _bindNatives() {
     _jobPoll = PerfTrace.w2('job_poll', _native<_JobPollDart>('barechat_job_poll', () => _lib!.lookupFunction<_JobPollC, _JobPollDart>('barechat_job_poll')));
     _syncStart = PerfTrace.w2('sync_start', _native<_SyncStartDart>('barechat_sync_start', () => _lib!.lookupFunction<_SyncStartC, _SyncStartDart>('barechat_sync_start')));
-    // _syncPoll resolved off-isolate in _syncPollIsolate.
     try {
       _syncRegisterWake = _native<_SyncRegisterWakeDart?>('barechat_sync_register_wake', () => _lib!.lookupFunction<_SyncRegisterWakeC, _SyncRegisterWakeDart>('barechat_sync_register_wake'));
     } catch (_) { _syncRegisterWake = null; }
     try {
       _jobRegisterWake = _native<_JobRegisterWakeDart?>('barechat_job_register_wake', () => _lib!.lookupFunction<_JobRegisterWakeC, _JobRegisterWakeDart>('barechat_job_register_wake'));
     } catch (_) { _jobRegisterWake = null; }
+    // _syncPoll resolved off-isolate in _syncPollIsolate.
     _lastError = PerfTrace.w1('last_error', _native<_LastErrorDart>('barechat_last_error', () => _lib!.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error')));
     _init = PerfTrace.w2('init', _native<_InitDart>('barechat_init', () => _lib!.lookupFunction<_InitC, _InitDart>('barechat_init')));
     _storeState = PerfTrace.w1('store_state', _native<_StoreStateDart>('barechat_store_state', () => _lib!.lookupFunction<_StoreStateC, _StoreStateDart>('barechat_store_state')));
     _wipeStore = PerfTrace.w1('wipe_store', _native<_WipeStoreDart>('barechat_wipe_store', () => _lib!.lookupFunction<_WipeStoreC, _WipeStoreDart>('barechat_wipe_store')));
-    _destroy = PerfTrace.w1('destroy', _native<_DestroyDart>('barechat_destroy', () => _lib!.lookupFunction<_DestroyC, _DestroyDart>('barechat_destroy')));
     _randomBytesBase64 = PerfTrace.w1('random_bytes_base64', _native<_RandomBytesBase64Dart>('barechat_random_bytes_base64', () => _lib!.lookupFunction<_RandomBytesBase64C, _RandomBytesBase64Dart>('barechat_random_bytes_base64')));
+    _destroy = PerfTrace.w1('destroy', _native<_DestroyDart>('barechat_destroy', () => _lib!.lookupFunction<_DestroyC, _DestroyDart>('barechat_destroy')));
     _login = PerfTrace.w4('login', _native<_LoginDart>('barechat_login', () => _lib!.lookupFunction<_LoginC, _LoginDart>('barechat_login')));
     _register = PerfTrace.w4('register', _native<_RegisterDart>('barechat_register', () => _lib!.lookupFunction<_RegisterC, _RegisterDart>('barechat_register')));
     _authPoll = PerfTrace.w1('auth_poll', _native<_AuthPollDart>('barechat_auth_poll', () => _lib!.lookupFunction<_AuthPollC, _AuthPollDart>('barechat_auth_poll')));
@@ -1372,6 +1372,11 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     }
   }
 
+  /// A failure that came as text (a blocking call's last-error text, or one read
+  /// on a background isolate) as a [CoreError] carrying the kind the core gives
+  /// it (barechat_error_kind). Dart never reads the Matrix errcode itself; a
+  /// core without the symbol, or a text the core does not classify, gives an
+  /// unclassified error.
   /// START_CORE_ERROR_OBSERVE
   /// purpose: Decode a core failure text into a [CoreError] carrying the core's
   /// `kind`, and observe a session-expired failure on the named call for
@@ -1977,8 +1982,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       final int rc;
       switch (shape) {
         case '':
-          rc = lib.lookupFunction<_EnableBackupC, _EnableBackupDart>(symbol)(
-              handle);
+          rc = lib.lookupFunction<Int32 Function(Pointer<Void>),
+              int Function(Pointer<Void>)>(symbol)(handle);
         case 's':
           rc = lib.lookupFunction<_DeleteDeviceC, _DeleteDeviceDart>(symbol)(
               handle, ptrs[0]);
