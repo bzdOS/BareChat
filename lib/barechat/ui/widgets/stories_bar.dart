@@ -257,6 +257,7 @@ class _StoryAvatarSlot extends StatelessWidget {
       // unchanged rather than removed as dead weight) and the plain
       // caption Text below it don't duplicate into this node's label.
       child: Semantics(
+        identifier: StoriesBarIds.storyAvatar,
         button: true,
         label: label,
         child: Material(
@@ -334,6 +335,7 @@ class _AddStorySlot extends StatelessWidget {
       // excluded from semantics so its own inner Semantics(label: ...) and
       // the plain caption Text don't duplicate into this node's label.
       child: Semantics(
+        identifier: StoriesBarIds.addStorySlot,
         button: true,
         label: (maybeL10n(context)?.storiesAddYourStory ?? 'Add your story'),
         child: Material(
@@ -348,7 +350,7 @@ class _AddStorySlot extends StatelessWidget {
                   children: [
                     Semantics(
                       label: (maybeL10n(context)?.storiesAddYourStory ?? 'Add your story'),
-                      child: withSemanticsId(StoriesBarIds.addStorySlot, Container(
+                      child: Container(
                         key: StoriesBarKeys.addStorySlot,
                         width: radius * 2,
                         height: radius * 2,
@@ -358,7 +360,7 @@ class _AddStorySlot extends StatelessWidget {
                           border: Border.all(color: colorScheme.outlineVariant),
                         ),
                         child: Icon(Icons.add, color: colorScheme.primary),
-                      )),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     SizedBox(

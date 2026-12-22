@@ -1,0 +1,8 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-own	tap	stories-bar.story-avatar	-	-	-	nth:1	-	yes
+tap-delete	tap	story-viewer.story-delete-button	-	-	-	-	key	yes
+confirm	tap	dialog.confirm	-	-	-	-	-	yes
+expect-redacted	expect-backend-call	-	-	-	-	delete-story:!me:localhost:$m1	-	yes
+expect-viewer-closed	expect-absent	story-viewer.story-header	-	-	-	-	-	yes
+expect-own-ring-gone	expect-count	stories-bar.story-avatar	-	-	-	1	-	yes

@@ -1,0 +1,12 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-composer	tap	stories-bar.add-story-slot	-	-	-	-	-	yes
+take-photo	tap	story-composer.story-pick-camera	-	-	-	-	key	yes
+expect-preview	expect-present	story-composer.story-preview-gesture	-	-	-	-	-	yes
+change-media	tap	story-composer.story-change-media	-	-	-	-	key	yes
+choose-photo	tap	story-composer.story-pick-photo	-	-	-	-	key	yes
+type-caption	enter-text	story-composer.story-caption-field	-	-	-	hello	-	yes
+place-caption	tap	story-composer.story-preview-gesture	-	-	-	-	-	yes
+post	tap	story-composer.story-post-button	-	-	-	-	key	yes
+expect-posted	expect-backend-call	-	-	-	-	post:!me:localhost:m.image:gallery.jpg:hello:0.50:0.50	-	yes
+expect-composer-closed	expect-absent	story-composer.story-post-button	-	-	-	-	-	yes

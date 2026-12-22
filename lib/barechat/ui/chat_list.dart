@@ -1828,17 +1828,15 @@ class BCChatListController extends BCChatListState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // One id/key for the whole rows container: the rows are dynamic
-            // (userId), so a scenario picks a row by index inside this node,
-            // never by its text.
-            Semantics(
-              identifier: AccountSwitchIds.accountSwitchRows,
-              child: Column(
+            // The rows are dynamic (userId): each row carries the same id and a
+            // scenario picks one by index, never by its text. The id sits on
+            // the row itself, the thing that is tapped.
+            Column(
                 key: AccountSwitchKeys.accountSwitchRows,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 0; i < am.accounts.length; i++)
-                    ListTile(
+                    withSemanticsId(AccountSwitchIds.accountSwitchRows, ListTile(
                       leading: Icon(
                         am.activeIndex == i
                             ? Icons.check_circle
@@ -1872,10 +1870,9 @@ class BCChatListController extends BCChatListState
                               if (mounted) _refresh();
                             });
                       },
-                    ),
+                    )),
                 ],
               ),
-            ),
             withSemanticsId(
               AccountSwitchIds.accountSwitchAddAccount,
               ListTile(
@@ -2848,12 +2845,14 @@ class BCChatListController extends BCChatListState
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
               child: withHoverTooltip(l10n.userSettingsAddOrSwitchAccounts, Semantics(
+                identifier: AccountSwitchIds.accountSwitchOpen,
                 button: true,
                 label: l10n.userSettingsAddOrSwitchAccounts,
                 tooltip: l10n.userSettingsAddOrSwitchAccounts,
                 excludeSemantics: true,
                 onTap: () => unawaited(_switchAccount()),
                 child: IconButton(
+                  key: AccountSwitchKeys.accountSwitchOpen,
                   icon: const Icon(Icons.swap_horiz),
                   tooltip: l10n.userSettingsAddOrSwitchAccounts,
                   onPressed: _switchAccount,

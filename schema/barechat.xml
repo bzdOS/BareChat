@@ -1226,6 +1226,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <stand-role id="android" prefix="bc_and_" />
   <stand-role id="windows" prefix="bc_win_" />
 
+  <!-- The stories screens have no entry point in the app at present: the chat
+       list does not build StoriesBar, which alone opens the composer and the
+       viewer. Their scenarios run on the widgets themselves; nothing passes
+       StoryViewerScreen.onReply, so story-reply-affordance is never built. -->
   <screen id="story-viewer">
     <widget id="story-media" kind="image" semantics-id="story-viewer.story-media" key="story-media-" param="eventId" />
     <widget id="story-header" kind="list" semantics-id="story-viewer.story-header" key="story-header" />
@@ -1316,6 +1320,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   
   <screen id="account-switch">
+    <widget id="account-switch-open" kind="button" semantics-id="account-switch.account-switch-open" key="account_switch_open" />
     <widget id="account-switch-rows" kind="list" semantics-id="account-switch.account-switch-rows" key="account_switch_rows" />
     <widget id="account-switch-add-account" kind="button" semantics-id="account-switch.account-switch-add-account" key="account_switch_add_account" l10n-key="addAccount" />
     <widget id="account-switch-logout" kind="button" semantics-id="account-switch.account-switch-logout" key="account_switch_logout" l10n-key="logout" />
@@ -1452,6 +1457,87 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub" />
     <step id="expect-thread-kept" action="expect-text" semantics-id="fleet-hub.task-thread" value="seed-note" platforms="hub" />
     <step id="expect-no-duplicate-room" action="expect-absent" semantics-id="fleet-hub.project-room" value="dup:slug" platforms="hub" />
+  </scenario>
+
+  <!-- Two accounts, bob active: the switcher row of the other account opens its store. -->
+  <scenario id="account-switch-account">
+    <step id="open-switcher" action="tap" semantics-id="account-switch.account-switch-open" by="key" platforms="headless" />
+    <step id="expect-rows" action="expect-count" semantics-id="account-switch.account-switch-rows" value="2" platforms="headless" />
+    <step id="tap-other-account" action="tap" semantics-id="account-switch.account-switch-rows" value="nth:0" platforms="headless" />
+    <step id="expect-store-opened" action="expect-backend-call" value="init:@alice:example.org" platforms="headless" />
+  </scenario>
+
+  <!-- The add-account row of the switcher opens the login screen in add mode. -->
+  <scenario id="account-switch-add">
+    <step id="open-switcher" action="tap" semantics-id="account-switch.account-switch-open" by="key" platforms="headless" />
+    <step id="tap-add-account" action="tap" semantics-id="account-switch.account-switch-add-account" by="key" platforms="headless" />
+    <step id="expect-add-mode" action="expect-present" semantics-id="login.add-account-close" platforms="headless" />
+  </scenario>
+
+  <!-- The logout row of the switcher signs the active account out after a confirmation. -->
+  <scenario id="account-switch-logout">
+    <step id="open-switcher" action="tap" semantics-id="account-switch.account-switch-open" by="key" platforms="headless" />
+    <step id="tap-logout" action="tap" semantics-id="account-switch.account-switch-logout" by="key" platforms="headless" />
+    <step id="expect-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless" />
+    <step id="confirm" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-core-logout" action="expect-backend-call" value="logout" platforms="headless" />
+    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless" />
+  </scenario>
+
+  <!-- The link preview under a message is swiped away. -->
+  <scenario id="url-preview-dismiss">
+    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="receive-link" action="backend-emit" value="https://example.org/page" platforms="headless" />
+    <step id="expect-preview" action="expect-present" semantics-id="url-preview.preview" platforms="headless" />
+    <step id="swipe-away" action="swipe" semantics-id="url-preview.preview" platforms="headless" />
+    <step id="expect-dismissed" action="expect-absent" semantics-id="url-preview.preview" platforms="headless" />
+  </scenario>
+
+  <!-- The ring of another author opens the viewer; a tap marks the story seen and shows the next one. -->
+  <scenario id="story-view">
+    <step id="expect-authors" action="expect-count" semantics-id="stories-bar.story-avatar" value="2" platforms="headless" />
+    <step id="expect-ring" action="expect-count" semantics-id="stories-bar.story-ring" by="key" value="2" platforms="headless" />
+    <step id="open-first-author" action="tap" semantics-id="stories-bar.story-avatar" value="nth:0" platforms="headless" />
+    <step id="expect-items-loaded" action="expect-backend-call" value="story-items:!alice:localhost" platforms="headless" />
+    <step id="expect-header" action="expect-present" semantics-id="story-viewer.story-header" platforms="headless" />
+    <step id="expect-progress" action="expect-present" semantics-id="story-viewer.story-progress-bar" platforms="headless" />
+    <step id="expect-caption" action="expect-text" semantics-id="story-viewer.story-overlay-text" value="first story" platforms="headless" />
+    <step id="expect-not-own" action="expect-absent" semantics-id="story-viewer.story-delete-button" platforms="headless" />
+    <step id="tap-forward" action="tap" semantics-id="story-viewer.story-media" platforms="headless" />
+    <step id="expect-seen" action="expect-backend-call" value="seen:!alice:localhost:$a1" platforms="headless" />
+    <step id="expect-next-caption" action="expect-text" semantics-id="story-viewer.story-overlay-text" value="second story" platforms="headless" />
+  </scenario>
+
+  <!-- The author deletes their own story; the viewer closes and the bar drops the ring. -->
+  <scenario id="story-delete">
+    <step id="open-own" action="tap" semantics-id="stories-bar.story-avatar" value="nth:1" platforms="headless" />
+    <step id="tap-delete" action="tap" semantics-id="story-viewer.story-delete-button" by="key" platforms="headless" />
+    <step id="confirm" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-redacted" action="expect-backend-call" value="delete-story:!me:localhost:$m1" platforms="headless" />
+    <step id="expect-viewer-closed" action="expect-absent" semantics-id="story-viewer.story-header" platforms="headless" />
+    <step id="expect-own-ring-gone" action="expect-count" semantics-id="stories-bar.story-avatar" value="1" platforms="headless" />
+  </scenario>
+
+  <!-- A photo story: camera, change of mind, gallery, caption placed by a tap, post. -->
+  <scenario id="story-compose">
+    <step id="open-composer" action="tap" semantics-id="stories-bar.add-story-slot" platforms="headless" />
+    <step id="take-photo" action="tap" semantics-id="story-composer.story-pick-camera" by="key" platforms="headless" />
+    <step id="expect-preview" action="expect-present" semantics-id="story-composer.story-preview-gesture" platforms="headless" />
+    <step id="change-media" action="tap" semantics-id="story-composer.story-change-media" by="key" platforms="headless" />
+    <step id="choose-photo" action="tap" semantics-id="story-composer.story-pick-photo" by="key" platforms="headless" />
+    <step id="type-caption" action="enter-text" semantics-id="story-composer.story-caption-field" value="hello" platforms="headless" />
+    <step id="place-caption" action="tap" semantics-id="story-composer.story-preview-gesture" platforms="headless" />
+    <step id="post" action="tap" semantics-id="story-composer.story-post-button" by="key" platforms="headless" />
+    <step id="expect-posted" action="expect-backend-call" value="post:!me:localhost:m.image:gallery.jpg:hello:0.50:0.50" platforms="headless" />
+    <step id="expect-composer-closed" action="expect-absent" semantics-id="story-composer.story-post-button" platforms="headless" />
+  </scenario>
+
+  <!-- A video story without a caption posts no overlay position. -->
+  <scenario id="story-compose-video">
+    <step id="open-composer" action="tap" semantics-id="stories-bar.add-story-slot" platforms="headless" />
+    <step id="choose-video" action="tap" semantics-id="story-composer.story-pick-video" by="key" platforms="headless" />
+    <step id="post" action="tap" semantics-id="story-composer.story-post-button" by="key" platforms="headless" />
+    <step id="expect-posted" action="expect-backend-call" value="post:!me:localhost:m.video:clip.mp4::-1.00:-1.00" platforms="headless" />
   </scenario>
 
   <screen id="app-shell">

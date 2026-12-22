@@ -461,16 +461,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Dynamic rows (userId): one id/key on the container, a scenario
-            // picks a row by index inside this node, never by its text.
-            Semantics(
-              identifier: AccountSwitchIds.accountSwitchRows,
-              child: Column(
+            // Dynamic rows (userId): each row carries the same id and a
+            // scenario picks one by index, never by its text.
+            Column(
                 key: AccountSwitchKeys.accountSwitchRows,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 0; i < am.accounts.length; i++)
-                    ListTile(
+                    withSemanticsId(AccountSwitchIds.accountSwitchRows, ListTile(
                       leading: BCAvatar(
                         radius: 16,
                         name: am.accounts[i].userId.isEmpty
@@ -484,10 +482,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
                             : Icons.circle_outlined,
                       ),
                       onTap: () => Navigator.pop(ctx, i),
-                    ),
+                    )),
                 ],
               ),
-            ),
             const Divider(),
             withSemanticsId(
               AccountSwitchIds.accountSwitchLogout,

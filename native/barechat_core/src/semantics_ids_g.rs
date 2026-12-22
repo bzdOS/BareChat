@@ -273,6 +273,7 @@ pub mod local_home {
 }
 
 pub mod account_switch {
+    pub const ACCOUNT_SWITCH_OPEN: &str = "account-switch.account-switch-open";
     pub const ACCOUNT_SWITCH_ROWS: &str = "account-switch.account-switch-rows";
     pub const ACCOUNT_SWITCH_ADD_ACCOUNT: &str = "account-switch.account-switch-add-account";
     pub const ACCOUNT_SWITCH_LOGOUT: &str = "account-switch.account-switch-logout";

@@ -35,7 +35,10 @@ import 'package:barechat/barechat/features/desktop_exit.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/startup_error_app.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
+import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
+import 'package:barechat/barechat/ui/story_composer.dart';
+import 'package:barechat/barechat/ui/widgets/stories_bar.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/room_settings.dart';
 import 'package:barechat/barechat/ui/app_settings_page.dart';
@@ -123,7 +126,10 @@ Map<String, String> loadEnglish() {
 class Fixture {
   Fixture(this.pump, this.afterTap,
       {this.finish, this.emit, this.calls, this.sync, this.arm, this.restart,
-      this.exitApp});
+      this.exitApp, this.web});
+  /// The web the app sees while the scenario runs (link previews are fetched
+  /// by the client itself); null keeps the test binding's default.
+  final http.Client Function()? web;
   final Future<void> Function(WidgetTester) pump;
   final Future<void> Function(WidgetTester) afterTap;
 
@@ -943,6 +949,249 @@ Fixture _memberListFixture() {
   }, _settle, calls: () => backend.calls);
 }
 
+/// The store side of the account switcher: which account's store was opened,
+/// and the logout of the active one.
+class _AccountsChatBackend extends _ChatBackend {
+  String active = '';
+  bool _loggedOut = false;
+
+  _AccountsChatBackend() : super(signedIn: true);
+
+  @override
+  String? get userId => active;
+
+  @override
+  bool get isLoggedIn => !_loggedOut;
+
+  @override
+  Future<void> init({String? dbPath, String? storeKey}) async {
+    active = AccountManager()
+        .accounts
+        .firstWhere((a) => a.dbPath == dbPath)
+        .userId;
+    calls.add('init:$active');
+  }
+
+  @override
+  Future<BCStoreState> storeState(String dbPath) async =>
+      BCStoreState(exists: false, encrypted: false, needsMigration: false);
+
+  @override
+  Future<void> wipeStore(String dbPath) async {}
+
+  @override
+  Future<void> logout() async {
+    _loggedOut = true;
+    calls.add('logout');
+  }
+}
+
+/// The chat list with two accounts registered, the second one active.
+Fixture _accountSwitchFixture() {
+  final backend = _AccountsChatBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    AccountManager.resetForTest();
+    BareChatBackend.enableTestMode();
+    BareChatBackend.injectTestBackend(backend);
+    await tester.runAsync(() async {
+      for (final name in ['alice', 'bob']) {
+        backend.active = '@$name:example.org';
+        await AccountManager().addAccount(
+          userId: backend.active,
+          homeserver: 'https://example.org',
+        );
+      }
+    });
+    await _pumpRouter(
+      tester,
+      GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) =>
+                const BCChatList(rooms: [], isLoggedIn: true),
+          ),
+          AppRoutes.routes.whereType<GoRoute>().firstWhere(
+                (r) => r.path == '/bc/login',
+              ),
+        ],
+      ),
+    );
+    await _settle(tester);
+  }, (tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+  }, finish: () {
+    BareChatBackend().stopSync();
+    AccountManager().disposeBackgroundSessionsForTest();
+    AccountManager.resetForTest();
+    BareChatBackend.disableTestMode();
+  }, calls: () => backend.calls);
+}
+
+/// The story calls of the core: a feed of two authors (another one, this
+/// account), their items, and a record of what the app asked to change.
+class _StoryBackend extends _ChatBackend {
+  static const alice = '!alice:localhost';
+  static const me = '!me:localhost';
+
+  final Map<String, List<Map<String, dynamic>>> stories = {
+    alice: [
+      _item(r'$a1', '@alice:localhost', 'first story'),
+      _item(r'$a2', '@alice:localhost', 'second story'),
+    ],
+    me: [_item(r'$m1', '@me:localhost', 'my story')],
+  };
+
+  static Map<String, dynamic> _item(String id, String sender, String text) => {
+        'event_id': id,
+        'sender': sender,
+        'ts': _t0,
+        'story_media_msgtype': 'm.image',
+        'file': {'url': 'mxc://localhost/image-$id'},
+        'overlay_text': text,
+        'overlay_dx': 0.5,
+        'overlay_dy': 0.3,
+      };
+
+  @override
+  Future<List<Map<String, dynamic>>> storyFeed() async {
+    calls.add('story-feed');
+    return [
+      for (final e in stories.entries)
+        if (e.value.isNotEmpty)
+          {
+            'room_id': e.key,
+            'user_id': e.value.first['sender'],
+            'latest_ts': _t0,
+            'has_unseen': true,
+          },
+    ];
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getStoryItems(String roomId) async {
+    calls.add('story-items:$roomId');
+    return [...stories[roomId]!];
+  }
+
+  @override
+  Future<void> markStorySeen(String roomId, String eventId) async {
+    calls.add('seen:$roomId:$eventId');
+  }
+
+  @override
+  Future<void> deleteStory(String roomId, String eventId) async {
+    calls.add('delete-story:$roomId:$eventId');
+    stories[roomId]!.removeWhere((i) => i['event_id'] == eventId);
+  }
+
+  @override
+  Future<String?> ensureStoryRoom() async => me;
+
+  @override
+  Future<String?> postStory(
+    String roomId,
+    List<int> data,
+    String mimeType,
+    String storyMediaMsgtype, {
+    String? filename,
+    String overlayText = '',
+    double overlayDx = -1.0,
+    double overlayDy = -1.0,
+  }) async {
+    calls.add(
+      'post:$roomId:$storyMediaMsgtype:$filename:$overlayText:'
+      '${overlayDx.toStringAsFixed(2)}:${overlayDy.toStringAsFixed(2)}',
+    );
+    return r'$posted';
+  }
+}
+
+/// A device with a camera and a gallery: the file name says which one the app
+/// asked.
+class _StoryPicker extends ImagePickerPlatform {
+  @override
+  bool supportsImageSource(ImageSource source) => true;
+
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async =>
+      XFile.fromData(photo1Bytes, path: '${source.name}.jpg');
+
+  @override
+  Future<XFile?> getVideo({
+    required ImageSource source,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    Duration? maxDuration,
+  }) async =>
+      XFile.fromData(videoNoteBytes, path: 'clip.mp4');
+}
+
+/// The stories bar on a screen of its own. No screen of the app builds it at
+/// present, so the fixture is its host: the add slot opens the composer. The
+/// video thumbnail plugin never answers in a widget test, hence the override.
+Fixture _storiesFixture() {
+  final backend = _StoryBackend();
+  ImagePickerPlatform? savedPicker;
+  return Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    savedPicker = ImagePickerPlatform.instance;
+    ImagePickerPlatform.instance = _StoryPicker();
+    BareChatBackend.injectTestBackend(backend);
+    await _pumpRouter(
+      tester,
+      GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Scaffold(
+              body: StoriesBar(
+                onAddStory: () => Navigator.of(context).push(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => StoryComposerPage(
+                      extractVideoThumbnailOverride: (_) async => null,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    await _settle(tester);
+  }, (tester) async {
+    // bounded: a shown story advances by itself, so settling would run
+    // through every story
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+  }, finish: () {
+    if (savedPicker != null) ImagePickerPlatform.instance = savedPicker!;
+  }, calls: () => backend.calls);
+}
+
+/// The chat list and room with link previews switched on.
+Fixture _urlPreviewFixture() {
+  final room = _chatListToRoomFixture(canEmit: true);
+  return Fixture((tester) async {
+    await AppState().setBool(SettingKeys.linkPreviews, true);
+    await room.pump(tester);
+  }, room.afterTap,
+      finish: room.finish,
+      emit: room.emit,
+      sync: room.sync,
+      calls: room.calls,
+      web: () => MockClient((request) async => http.Response(
+          '<html><head><title>Example page</title></head></html>', 200)));
+}
+
 Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false}) {
   final backend = _WakingChatBackend();
   final armed = PickerArm();
@@ -1646,6 +1895,14 @@ final Map<String, Fixture> fixtures = {
   'app-settings-presence': _appSettingsPresenceFixture(),
   'media-settings-presence': _mediaSettingsPresenceFixture(),
   'adaptive-shell-presence': _adaptiveShellPresenceFixture(),
+  'account-switch-account': _accountSwitchFixture(),
+  'account-switch-add': _accountSwitchFixture(),
+  'account-switch-logout': _accountSwitchFixture(),
+  'url-preview-dismiss': _urlPreviewFixture(),
+  'story-view': _storiesFixture(),
+  'story-delete': _storiesFixture(),
+  'story-compose': _storiesFixture(),
+  'story-compose-video': _storiesFixture(),
   // presence: the spaces rail with one space row, ids only
   'spaces-sidebar': _spacesSidebarPresenceFixture(),
   // presence: the agent MCP page from its default state, connected to a
@@ -1901,6 +2158,9 @@ Future<void> runStep(
       case 'long-press':
         _longPress(tester, s, _target(s, sid!));
         await afterTap(tester);
+      case 'swipe':
+        await tester.drag(_target(s, sid!), const Offset(-600, 0));
+        await afterTap(tester);
       case 'expect-present':
         expect(_find(s, sid!), findsOneWidget);
       case 'expect-absent':
@@ -2130,7 +2390,7 @@ void main() {
       }
       final handle = tester.ensureSemantics();
       final onError = FlutterError.onError;
-      try {
+      Future<void> run() async {
         await fixture.pump(tester);
         for (final s in loadSteps(f.readAsStringSync())) {
           await runStep(tester, s, english, fixture.afterTap,
@@ -2138,6 +2398,11 @@ void main() {
               arm: fixture.arm, restart: fixture.restart,
               exitApp: fixture.exitApp);
         }
+      }
+
+      try {
+        final web = fixture.web;
+        await (web == null ? run() : http.runWithClient(run, web));
       } finally {
         FlutterError.onError = onError;
         fixture.finish?.call();

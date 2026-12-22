@@ -250,6 +250,7 @@ SEMANTICS_IDS = {
         'local-settings-about': 'local-home.local-settings-about',
     },
     'account-switch': {
+        'account-switch-open': 'account-switch.account-switch-open',
         'account-switch-rows': 'account-switch.account-switch-rows',
         'account-switch-add-account': 'account-switch.account-switch-add-account',
         'account-switch-logout': 'account-switch.account-switch-logout',

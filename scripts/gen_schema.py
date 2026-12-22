@@ -376,7 +376,11 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
 # itself is exercised in console by console-offline-send.
                          "net-cut", "b-send-offline", "net-restore",
                          "receive-after-restore", "send-after-restore",
-                         "offline-send", "cancel-upload"}
+                         "offline-send", "cancel-upload",
+                         "account-switch-account", "account-switch-add",
+                         "account-switch-logout", "url-preview-dismiss",
+                         "story-view", "story-delete", "story-compose",
+                         "story-compose-video"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {
@@ -471,6 +475,10 @@ def generate_headless(xml):
                     raise SystemExit("step %s: expect-backend-call needs a value" % st.get("id"))
                 if act == "expect-count" and (sid is None or st.get("value") is None):
                     raise SystemExit("step %s: expect-count needs a semantics-id and a value" % st.get("id"))
+            elif act == "swipe" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+                # swipe: drag the widget with the semantics id off to the left (a dismiss gesture)
+                if sid not in finder:
+                    raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
             elif act == "restart-app" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
                 # restart-app: the app's widget tree and in-memory state are dropped and the app starts
                 # again on what was stored (the fixture's restart)

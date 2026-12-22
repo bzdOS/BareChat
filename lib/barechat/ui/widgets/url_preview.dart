@@ -19,7 +19,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show UrlPreviewKeys;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show UrlPreviewIds, UrlPreviewKeys;
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 
 /// purpose: Cached OpenGraph metadata for a URL.
@@ -236,11 +236,18 @@ class _BCUrlPreviewState extends State<BCUrlPreview> {
         ],
       ),
     );
-    return Dismissible(
-      key: UrlPreviewKeys.preview(widget.data.url),
-      direction: DismissDirection.horizontal,
-      onDismissed: (_) => setState(() => _dismissed = true),
-      child: card,
+    // A node of its own with explicit children: the card's copy button stays a
+    // separate, pressable node.
+    return Semantics(
+      identifier: UrlPreviewIds.preview,
+      container: true,
+      explicitChildNodes: true,
+      child: Dismissible(
+        key: UrlPreviewKeys.preview(widget.data.url),
+        direction: DismissDirection.horizontal,
+        onDismissed: (_) => setState(() => _dismissed = true),
+        child: card,
+      ),
     );
   }
 }

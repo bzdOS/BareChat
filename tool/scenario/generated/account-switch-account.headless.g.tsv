@@ -1,0 +1,6 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-switcher	tap	account-switch.account-switch-open	-	-	-	-	key	yes
+expect-rows	expect-count	account-switch.account-switch-rows	-	-	-	2	-	yes
+tap-other-account	tap	account-switch.account-switch-rows	-	-	-	nth:0	-	yes
+expect-store-opened	expect-backend-call	-	-	-	-	init:@alice:example.org	-	yes

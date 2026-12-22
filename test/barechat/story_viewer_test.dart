@@ -470,13 +470,13 @@ void main() {
         );
         await settleLoad(tester);
 
-        final richText = tester.widget<RichText>(
+        final caption = tester.widget<Text>(
           find.descendant(
             of: find.byKey(const Key('story-overlay-text')),
-            matching: find.byType(RichText),
+            matching: find.byType(Text),
           ),
         );
-        final span = richText.text as TextSpan;
+        final span = caption.textSpan! as TextSpan;
         final children = span.children!.cast<TextSpan>();
         expect(children.map((s) => s.text).toList(), [
           'hello ',

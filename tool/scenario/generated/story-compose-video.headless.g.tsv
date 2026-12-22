@@ -1,0 +1,6 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-composer	tap	stories-bar.add-story-slot	-	-	-	-	-	yes
+choose-video	tap	story-composer.story-pick-video	-	-	-	-	key	yes
+post	tap	story-composer.story-post-button	-	-	-	-	key	yes
+expect-posted	expect-backend-call	-	-	-	-	post:!me:localhost:m.video:clip.mp4::-1.00:-1.00	-	yes

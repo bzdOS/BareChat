@@ -704,6 +704,10 @@ abstract final class LocalHomeFinders {
 }
 
 abstract final class AccountSwitchFinders {
+  static Finder get accountSwitchOpen =>
+      find.bySemanticsIdentifier(AccountSwitchIds.accountSwitchOpen);
+  static Finder get accountSwitchOpenByKey =>
+      find.byKey(AccountSwitchKeys.accountSwitchOpen);
   static Finder get accountSwitchRows =>
       find.bySemanticsIdentifier(AccountSwitchIds.accountSwitchRows);
   static Finder get accountSwitchRowsByKey =>
@@ -1081,6 +1085,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   LocalHomeIds.localSettingsAgent: LocalHomeKeys.localSettingsAgent,
   LocalHomeIds.localSettingsApp: LocalHomeKeys.localSettingsApp,
   LocalHomeIds.localSettingsAbout: LocalHomeKeys.localSettingsAbout,
+  AccountSwitchIds.accountSwitchOpen: AccountSwitchKeys.accountSwitchOpen,
   AccountSwitchIds.accountSwitchRows: AccountSwitchKeys.accountSwitchRows,
   AccountSwitchIds.accountSwitchAddAccount: AccountSwitchKeys.accountSwitchAddAccount,
   AccountSwitchIds.accountSwitchLogout: AccountSwitchKeys.accountSwitchLogout,

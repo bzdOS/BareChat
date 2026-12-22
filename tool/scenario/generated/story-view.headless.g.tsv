@@ -1,0 +1,13 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-authors	expect-count	stories-bar.story-avatar	-	-	-	2	-	yes
+expect-ring	expect-count	stories-bar.story-ring	-	-	-	2	key	yes
+open-first-author	tap	stories-bar.story-avatar	-	-	-	nth:0	-	yes
+expect-items-loaded	expect-backend-call	-	-	-	-	story-items:!alice:localhost	-	yes
+expect-header	expect-present	story-viewer.story-header	-	-	-	-	-	yes
+expect-progress	expect-present	story-viewer.story-progress-bar	-	-	-	-	-	yes
+expect-caption	expect-text	story-viewer.story-overlay-text	-	-	-	first story	-	yes
+expect-not-own	expect-absent	story-viewer.story-delete-button	-	-	-	-	-	yes
+tap-forward	tap	story-viewer.story-media	-	-	-	-	-	yes
+expect-seen	expect-backend-call	-	-	-	-	seen:!alice:localhost:$a1	-	yes
+expect-next-caption	expect-text	story-viewer.story-overlay-text	-	-	-	second story	-	yes

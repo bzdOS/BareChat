@@ -83,6 +83,7 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="invite-join-membership"/>
       <xs:enumeration value="offline-send"/>
       <xs:enumeration value="saved-file-sha"/>
+      <xs:enumeration value="swipe"/>
     </xs:restriction>
   </xs:simpleType>
 

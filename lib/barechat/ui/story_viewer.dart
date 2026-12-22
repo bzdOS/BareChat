@@ -567,7 +567,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         children: [
           Positioned.fill(
             key: StoryViewerKeys.storyMedia(item.eventId),
-            child: _buildMedia(item),
+            child: Semantics(
+              identifier: StoryViewerIds.storyMedia,
+              container: true,
+              child: _buildMedia(item),
+            ),
           ),
           // REQ-MISC-004 (FC #258, "text position in stories"): the
           // composer lets the author drag the overlay text anywhere in the
@@ -594,14 +598,22 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             top: 8,
             left: 8,
             right: 8,
-            child: Column(
+            child: Semantics(
+              identifier: StoryViewerIds.storyHeader,
+              container: true,
+              explicitChildNodes: true,
+              child: Column(
               key: StoryViewerKeys.storyHeader,
               children: [
-                AnimatedBuilder(
-                  animation: _progress ?? kAlwaysDismissedAnimation,
-                  builder: (context, _) => Row(
-                    key: StoryViewerKeys.storyProgressBar,
-                    children: _progressSegments(),
+                Semantics(
+                  identifier: StoryViewerIds.storyProgressBar,
+                  container: true,
+                  child: AnimatedBuilder(
+                    animation: _progress ?? kAlwaysDismissedAnimation,
+                    builder: (context, _) => Row(
+                      key: StoryViewerKeys.storyProgressBar,
+                      children: _progressSegments(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -643,6 +655,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   ],
                 ),
               ],
+            ),
             ),
           ),
           if (widget.onReply != null)
@@ -764,14 +777,15 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       ),
       // Exactly how message_bubble.dart renders ||spoiler|| text — no
       // reimplementation of the tap-to-reveal styling here.
-      child: RichText(
-        textAlign: TextAlign.center,
-        text: TextSpan(
+      // Text.rich, not RichText: the caption follows the system text size.
+      child: Text.rich(
+        TextSpan(
           children: parseSpoilers(
             text,
             const TextStyle(color: Color(0xFFFFFFFF), fontSize: 16),
           ),
         ),
+        textAlign: TextAlign.center,
       ),
     ));
   }

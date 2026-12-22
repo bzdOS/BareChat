@@ -517,6 +517,7 @@ abstract final class LocalHomeKeys {
 }
 
 abstract final class AccountSwitchIds {
+  static const accountSwitchOpen = 'account-switch.account-switch-open';
   static const accountSwitchRows = 'account-switch.account-switch-rows';
   static const accountSwitchAddAccount =
       'account-switch.account-switch-add-account';
@@ -524,6 +525,7 @@ abstract final class AccountSwitchIds {
 }
 
 abstract final class AccountSwitchKeys {
+  static const accountSwitchOpen = ValueKey<String>('account_switch_open');
   static const accountSwitchRows = ValueKey<String>('account_switch_rows');
   static const accountSwitchAddAccount =
       ValueKey<String>('account_switch_add_account');
