@@ -375,9 +375,7 @@ class SyncUseCase {
       await _notifPlugin!.initialize(
         settings: InitializationSettings(
           android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
-          iOS: DarwinInitializationSettings(
-            notificationCategories: darwinCategories,
-          ),
+          iOS: quietDarwinInitializationSettings(darwinCategories),
           linux: LinuxInitializationSettings(
             defaultActionName: initStrings.openApp,
           ),
@@ -385,9 +383,7 @@ class SyncUseCase {
           // macOS ("macOS settings must be set when targeting macOS
           // platform") and the catch below swallowed it silently — no local
           // notification of any kind could ever show on macOS.
-          macOS: DarwinInitializationSettings(
-            notificationCategories: darwinCategories,
-          ),
+          macOS: quietDarwinInitializationSettings(darwinCategories),
         ),
         onDidReceiveNotificationResponse: _onNotificationResponse,
       );

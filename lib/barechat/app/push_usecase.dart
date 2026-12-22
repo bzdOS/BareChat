@@ -120,15 +120,15 @@ class PushUseCase {
             defaultActionName: initStrings.openApp,
           ),
           android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
-          iOS: DarwinInitializationSettings(
-            notificationCategories: notificationCategories,
+          iOS: quietDarwinInitializationSettings(
+            notificationCategories,
           ),
           // #2590: omitting macOS settings makes the plugin's initialize()
           // throw ("macOS settings must be set when targeting macOS
           // platform"), which the try/catch below swallowed silently — no
           // local notification of any kind could ever show on macOS.
-          macOS: DarwinInitializationSettings(
-            notificationCategories: notificationCategories,
+          macOS: quietDarwinInitializationSettings(
+            notificationCategories,
           ),
         ),
         onDidReceiveNotificationResponse: handleNotificationResponse,
@@ -180,7 +180,10 @@ class PushUseCase {
       // everywhere else; the plugin's own doc comment confirms
       // `requestNotificationsPermission()` itself is a no-op on pre-13
       // Android too, so this is always safe to call unconditionally.
-      await ensurePermissionAsked();
+      // Not awaited: the answer comes from a person, and UnifiedPush setup
+      // below must not wait for it.
+      unawaited(ensurePermissionAsked());
+      unawaited(_requestDarwinPermission());
     } catch (e) {
       debugPrint('PushUseCase: notifications unavailable: $e');
     }
@@ -249,6 +252,30 @@ class PushUseCase {
       debugPrint('PushUseCase: notifications unavailable: $e');
     }
   }
+
+  // START_REQUEST_DARWIN_PERMISSION
+  // purpose: ask macOS/iOS for notification permission once the user is in.
+  // intent: not behind the install flag: the OS shows its prompt only while the answer is still unknown, so a prompt the user quit on comes back.
+  // input: none.
+  // output: completes when the person answers; callers do not await it.
+  // sideEffects: OS permission prompt.
+  Future<void> _requestDarwinPermission() async {
+    try {
+      await _notifPlugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >()
+          ?.requestPermissions(alert: true, badge: true, sound: true);
+      await _notifPlugin
+          .resolvePlatformSpecificImplementation<
+            MacOSFlutterLocalNotificationsPlugin
+          >()
+          ?.requestPermissions(alert: true, badge: true, sound: true);
+    } catch (e) {
+      debugPrint('PushUseCase: notifications unavailable: $e');
+    }
+  }
+  // END_REQUEST_DARWIN_PERMISSION
 
   /// purpose: Whether the OS notification-permission request has already
   /// been made on this install (REQ-PUSH-015). Read through

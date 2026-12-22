@@ -12,6 +12,22 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 /// Category id shared with `PushUseCase.kMessageNotificationCategoryId`.
 const String kNotificationMessageCategoryId = 'bc_message';
 
+// START_QUIET_DARWIN_SETTINGS
+// purpose: the only Darwin init settings the app passes to `initialize()`.
+// intent: with the plugin's default request flags `initialize()` shows the OS permission prompt and completes only when a person answers it, which held app start-up; the ask belongs to `PushUseCase.ensurePermissionAsked` after login.
+// input: notification categories.
+// output: settings with every permission request off.
+// sideEffects: none.
+DarwinInitializationSettings quietDarwinInitializationSettings(
+  List<DarwinNotificationCategory> categories,
+) => DarwinInitializationSettings(
+  requestAlertPermission: false,
+  requestSoundPermission: false,
+  requestBadgePermission: false,
+  notificationCategories: categories,
+);
+// END_QUIET_DARWIN_SETTINGS
+
 /// purpose: Load [L10n] for the app's active locale without a BuildContext
 /// (notifications are built from sync/push code, possibly with no widget tree
 /// at all, and no WidgetsBinding in a background isolate): the in-app
