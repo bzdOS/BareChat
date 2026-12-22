@@ -8,7 +8,7 @@
 # Usage: scripts/build-arch.sh <bundle-dir> <x86_64|aarch64> <out-dir>
 # Writes <out-dir>/barechat-<version>-<release>-<arch>.pkg.tar.zst
 #
-# The recipe is linux/packaging/generated/PKGBUILD (generated from
+# The recipe PKGBUILD is generated at build time (from
 # linux/packaging/packages.yaml by scripts/gen_linux_packaging.py; this script
 # first checks generated = schema). makepkg runs as a non-root user in an
 # archlinux container (derived image barechat-linux-pkg-arch with base-devel,
@@ -34,7 +34,6 @@ if [ ! -x "$BUNDLE_DIR/barechat" ]; then
   exit 1
 fi
 python3 "$REPO_ROOT/scripts/check_bundle_dlopen.py" "$BUNDLE_DIR"
-python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --check
 eval "$(python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --env)"
 
 # Load gate: no docker build while the host is busy.
@@ -56,7 +55,7 @@ trap 'rm -rf "$STAGE"' EXIT
 tar --owner=0 --group=0 --numeric-owner -C "$BUNDLE_DIR" -czf "$STAGE/$PKG_BUNDLE_TAR" .
 install -m644 "$REPO_ROOT/$PKG_DESKTOP_SRC" "$STAGE/$PKG_DESKTOP_NAME"
 install -m644 "$REPO_ROOT/$PKG_ICON_SRC" "$STAGE/$PKG_ICON_NAME"
-install -m644 "$REPO_ROOT/linux/packaging/generated/PKGBUILD" "$STAGE/PKGBUILD"
+python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --print PKGBUILD > "$STAGE/PKGBUILD"
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   printf 'FROM archlinux:latest\nRUN pacman -Syu --noconfirm base-devel && useradd -m builder && pacman -Scc --noconfirm\n' |

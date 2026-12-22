@@ -38,9 +38,10 @@ OUT_DEB="$4"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Package name, metadata and install layout come from the one schema
-# (linux/packaging/packages.yaml) through the generated deb.env.
-# shellcheck source=/dev/null
-. "$REPO_ROOT/linux/packaging/generated/deb.env"
+# (linux/packaging/packages.yaml) through the generator's deb.env. Assigned
+# first so that a failing generator stops the script.
+deb_env="$(python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --print deb.env)"
+eval "$deb_env"
 
 # START_DEB_PKG_PRUNE
 # purpose: When the .deb is written into a per-build package directory

@@ -113,7 +113,7 @@ def main(argv=None):
         for n in bad:
             print('  ' + n)
         print('Add each to linux/packaging/packages.yaml dlopen: (required|optional|ignore) '
-              'and run scripts/gen_linux_packaging.py.')
+              'then build again: the recipes are generated at build time.')
         return 1
     print('check_bundle_dlopen: ok')
     return 0

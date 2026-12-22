@@ -6,10 +6,8 @@
 """Generate the native Linux package recipes from one schema.
 
 Usage:
-  python3 scripts/gen_linux_packaging.py            write the generated files
-  python3 scripts/gen_linux_packaging.py --check    exit 1 when the committed
-                                                    files differ from a fresh
-                                                    generation
+  python3 scripts/gen_linux_packaging.py --print barechat.spec|PKGBUILD|deb.env
+                                                    print one recipe to stdout
   python3 scripts/gen_linux_packaging.py --env [--flavor el|suse]
                                                     print shell assignments
                                                     (version, names, paths,
@@ -18,10 +16,10 @@ Usage:
 
 Inputs: linux/packaging/packages.yaml (everything but the version) and
 pubspec.yaml `version: 0.6.0+2` (version 0.6.0, release 2).
-Outputs: linux/packaging/generated/barechat.spec, PKGBUILD and deb.env
-(the last is sourced by scripts/build-deb.sh).
---schema, --pubspec, --out-dir override the paths (used by the tests so the
-real generated files are never edited).
+The recipes are not committed: scripts/build-rpm.sh, build-arch.sh and
+build-deb.sh generate them at build time, so a version bump cannot leave a
+stale copy behind.
+--schema, --pubspec override the input paths (used by the tests).
 """
 import argparse
 import os
@@ -291,13 +289,12 @@ def render(m):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--check', action='store_true')
     ap.add_argument('--env', action='store_true')
     ap.add_argument('--flavor', default='el',
                     help='rpm flavor for --env (a key of packages.yaml rpm_flavors)')
     ap.add_argument('--schema', default=os.path.join(ROOT, 'linux/packaging/packages.yaml'))
     ap.add_argument('--pubspec', default=os.path.join(ROOT, 'pubspec.yaml'))
-    ap.add_argument('--out-dir', default=os.path.join(ROOT, 'linux/packaging/generated'))
+    ap.add_argument('--print', dest='recipe', choices=['barechat.spec', 'PKGBUILD', 'deb.env'])
     args = ap.parse_args()
     m = model(args.schema, args.pubspec)
     if args.env:
@@ -313,27 +310,9 @@ def main():
         print('PKG_RPM_DIST=%s' % shlex.quote(fl['dist']))
         print('PKG_RPM_BUILDDEPS=%s' % shlex.quote(fl['builddeps']))
         return 0
-    files = render(m)
-    if args.check:
-        bad = 0
-        for name, text in files.items():
-            p = os.path.join(args.out_dir, name)
-            try:
-                cur = open(p, encoding='utf-8').read()
-            except OSError:
-                cur = None
-            if cur != text:
-                print('DRIFT: %s differs from a fresh generation; run '
-                      'python3 scripts/gen_linux_packaging.py' % p)
-                bad = 1
-        if not bad:
-            print('linux packaging: generated = schema')
-        return bad
-    os.makedirs(args.out_dir, exist_ok=True)
-    for name, text in files.items():
-        with open(os.path.join(args.out_dir, name), 'w', encoding='utf-8') as f:
-            f.write(text)
-        print('wrote', os.path.join(args.out_dir, name))
+    if not args.recipe:
+        ap.error('one of --env or --print is required')
+    sys.stdout.write(render(m)[args.recipe])
     return 0
 
 

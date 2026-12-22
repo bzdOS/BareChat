@@ -3,12 +3,12 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The generated rpm spec and PKGBUILD agree with packages.yaml and pubspec.
+"""The generated rpm spec, PKGBUILD and deb.env agree with packages.yaml and pubspec.
 
-The committed files are parsed as data (spec tags and %global lines, the
+The recipes are generated into a temp directory with the command the build
+scripts run (--print) and parsed as data (spec tags and %global lines, the
 PKGBUILD by sourcing it in bash and declaring its variables); the expected
-values are computed here straight from packages.yaml and pubspec.yaml. The
---check cases run on temp copies, never on the real generated files.
+values are computed here straight from packages.yaml and pubspec.yaml.
 
 Run: python3 -m pytest scripts/test_gen_linux_packaging.py
 """
@@ -24,7 +24,6 @@ import yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(ROOT, 'scripts/gen_linux_packaging.py')
 SCHEMA = os.path.join(ROOT, 'linux/packaging/packages.yaml')
-GENERATED = os.path.join(ROOT, 'linux/packaging/generated')
 
 
 def pubspec_version():
@@ -105,14 +104,29 @@ def pkgbuild_vars(path):
     return vals
 
 
-@pytest.fixture(scope='module')
-def spec():
-    return parse_spec(os.path.join(GENERATED, 'barechat.spec'))
+def gen(*args):
+    return subprocess.run([sys.executable, GEN, *args], capture_output=True, text=True)
 
 
 @pytest.fixture(scope='module')
-def pkgbuild():
-    return pkgbuild_vars(os.path.join(GENERATED, 'PKGBUILD'))
+def generated(tmp_path_factory):
+    """The three recipes, written the way the build scripts write them."""
+    d = tmp_path_factory.mktemp('generated')
+    for name in ('barechat.spec', 'PKGBUILD', 'deb.env'):
+        r = gen('--print', name)
+        assert r.returncode == 0, r.stderr
+        (d / name).write_text(r.stdout)
+    return str(d)
+
+
+@pytest.fixture(scope='module')
+def spec(generated):
+    return parse_spec(os.path.join(generated, 'barechat.spec'))
+
+
+@pytest.fixture(scope='module')
+def pkgbuild(generated):
+    return pkgbuild_vars(os.path.join(generated, 'PKGBUILD'))
 
 
 def test_spec_version_release_from_pubspec(spec):
@@ -145,13 +159,13 @@ def test_spec_requires_equal_schema(spec):
     assert 'libglvnd-egl' in spec['requires']['default']
 
 
-def test_spec_recommends_optional_dlopen(spec):
+def test_spec_recommends_optional_dlopen(spec, generated):
     for branch, fam in (('suse', 'suse'), ('el', 'el'), ('default', 'rpm')):
         assert spec['recommends'][branch] == schema_deps(fam, 'optional')
         assert not set(spec['recommends'][branch]) & set(spec['requires'][branch])
     assert 'alsa-lib' in spec['recommends']['el'] and 'libasound2' in spec['recommends']['suse']
     # ignored rows (onnxruntime GPU providers) appear nowhere
-    text = open(os.path.join(GENERATED, 'barechat.spec'), encoding='utf-8').read()
+    text = open(os.path.join(generated, 'barechat.spec'), encoding='utf-8').read()
     assert 'onnx' not in text and 'cuda' not in text
 
 
@@ -167,16 +181,16 @@ def test_pkgbuild_optdepends_are_the_optional_dlopen_rows(pkgbuild):
     assert 'alsa-lib' in [o.split(':')[0] for o in pkgbuild['optdepends']]
 
 
-def deb_env():
+def deb_env(generated):
     out = subprocess.run(
         ['bash', '-c', 'source "$1"; printf "%s\\n%s\\n" "$DEB_DEPENDS" "$DEB_RECOMMENDS"', '_',
-         os.path.join(GENERATED, 'deb.env')], capture_output=True, text=True, check=True).stdout
+         os.path.join(generated, 'deb.env')], capture_output=True, text=True, check=True).stdout
     dep, rec = out.split('\n')[:2]
     return dep.split(', '), [r for r in rec.split(', ') if r]
 
 
-def test_deb_depends_are_old_names_from_the_deb_column():
-    dep, rec = deb_env()
+def test_deb_depends_are_old_names_from_the_deb_column(generated):
+    dep, rec = deb_env(generated)
     assert dep == schema_deps('deb')
     assert 'libgtk-3-0' in dep and 'libegl1' in dep and 'libglib2.0-0' in dep
     assert not [d for d in dep + rec if 't64' in d]  # Debian 12 / Ubuntu 22.04 have no t64 names
@@ -200,61 +214,44 @@ def test_spec_filters_bundled_and_jvm(spec):
     assert not ex.match('libgtk-3.so.0()(64bit)')
 
 
-def test_icon_dir_matches_real_png_size(spec):
+def test_icon_dir_matches_real_png_size(spec, generated):
     with open(os.path.join(ROOT, schema()['layout']['icon']['src']), 'rb') as f:
         head = f.read(24)
     w = int.from_bytes(head[16:20], 'big')
     assert w == 1024  # hicolor has no 1024x1024 directory: 512x512@2
-    with open(os.path.join(GENERATED, 'barechat.spec'), encoding='utf-8') as f:
+    with open(os.path.join(generated, 'barechat.spec'), encoding='utf-8') as f:
         files = f.read().split('%files', 1)[1].split()
     assert '/usr/share/icons/hicolor/512x512@2/apps/barechat.png' in files
 
 
-def run_check(out_dir, *extra):
-    return subprocess.run([sys.executable, GEN, '--check', '--out-dir', out_dir, *extra],
-                          capture_output=True, text=True)
-
-
-def test_check_passes_on_committed_files():
-    r = run_check(GENERATED)
-    assert r.returncode == 0, r.stdout + r.stderr
-
-
-@pytest.mark.parametrize('name,old,new', [
-    ('barechat.spec', 'Requires:       gtk3', 'Requires:       gtk4'),
-    ('PKGBUILD', "'gtk3'", "'gtk4'"),
-])
-def test_check_fails_after_hand_edit(tmp_path, name, old, new):
-    d = tmp_path / 'generated'
-    shutil.copytree(GENERATED, d)
-    p = d / name
-    text = p.read_text()
-    assert old in text
-    p.write_text(text.replace(old, new, 1))
-    r = run_check(str(d))
-    assert r.returncode == 1, r.stdout + r.stderr
-    assert 'DRIFT' in r.stdout and name in r.stdout
-
-
-def test_check_fails_after_schema_change_without_regeneration(tmp_path):
-    s = schema()
-    s['requires'][0]['rpm'] = 'gtk4'
-    p = tmp_path / 'packages.yaml'
-    p.write_text(yaml.safe_dump(s))
-    r = run_check(GENERATED, '--schema', str(p))
-    assert r.returncode == 1, r.stdout + r.stderr
-
-
-def test_check_fails_after_version_bump_without_regeneration(tmp_path):
+def test_recipe_follows_a_version_bump(tmp_path):
     p = tmp_path / 'pubspec.yaml'
     p.write_text('name: x\nversion: 9.9.9+7\n')
-    r = run_check(GENERATED, '--pubspec', str(p))
-    assert r.returncode == 1, r.stdout + r.stderr
+    r = gen('--print', 'PKGBUILD', '--pubspec', str(p))
+    assert r.returncode == 0, r.stderr
+    assert 'pkgver=9.9.9\npkgrel=7\n' in r.stdout
 
 
-def test_check_fails_when_generated_file_missing(tmp_path):
-    r = run_check(str(tmp_path))
-    assert r.returncode == 1
+@pytest.mark.parametrize('script,staged', [('build-rpm.sh', 'barechat.spec'), ('build-arch.sh', 'PKGBUILD')])
+def test_build_script_stages_the_current_recipe(tmp_path, script, staged):
+    """The real script with a stub docker: the recipe it hands to the container
+    is the one generated from today's pubspec."""
+    bundle, out, bin_dir = tmp_path / 'bundle', tmp_path / 'out', tmp_path / 'bin'
+    bundle.mkdir()
+    bin_dir.mkdir()
+    shutil.copy('/bin/true', bundle / 'barechat')
+    stub = bin_dir / 'docker'
+    stub.write_text('#!/bin/sh\n'
+                    'for a; do case "$a" in *:/stage:ro) cp "${a%:/stage:ro}"/* "$SEEN" ;; esac; done\n')
+    stub.chmod(0o755)
+    seen = tmp_path / 'seen'
+    seen.mkdir()
+    env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ['PATH'],
+               SEEN=str(seen), LOAD_MAX='100000')
+    r = subprocess.run(['bash', os.path.join(ROOT, 'scripts', script), str(bundle), 'x86_64', str(out)],
+                       capture_output=True, text=True, env=env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (seen / staged).read_text() == gen('--print', staged).stdout
 
 
 def run_env(flavor=None):

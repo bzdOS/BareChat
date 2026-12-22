@@ -46,8 +46,8 @@ echo 'extern int fake_fn(void); extern const char *zlibVersion(void);
 int main(void){return fake_fn() + (zlibVersion() == 0);}' |
   cc -x c - -o "$B/barechat" -L"$B/lib" -Wl,-rpath-link,"$WORK/stub" -Wl,--no-as-needed -lfake -l:libz.so.1 -Wl,-rpath,'$ORIGIN/lib'
 echo hello > "$B/data/asset.txt"
-readelf -d "$B/lib/libfake.so" | grep -q 'NEEDED.*libjvm.so' || { fail "fake bundle: libfake.so does not NEED libjvm.so"; }
-readelf -d "$B/barechat" | grep -q 'NEEDED.*libfake.so' || { fail "fake bundle: barechat does not NEED libfake.so"; }
+grep -q 'NEEDED.*libjvm.so' <<<"$(readelf -d "$B/lib/libfake.so")" || { fail "fake bundle: libfake.so does not NEED libjvm.so"; }
+grep -q 'NEEDED.*libfake.so' <<<"$(readelf -d "$B/barechat")" || { fail "fake bundle: barechat does not NEED libfake.so"; }
 
 # expected requirement names for the rpm container (almalinux: %rhel is set)
 python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_el.txt" <<'PY'
@@ -95,8 +95,8 @@ bash "$REPO_ROOT/scripts/build-deb.sh" "$B" amd64 "$FULLVER" "$WORK/out/barechat
   { cat "$WORK/deb.log" >&2; fail "build-deb.sh failed"; }
 DEB="$WORK/out/barechat_${FULLVER}_amd64.deb"
 echo "== dpkg-deb -I"; dpkg-deb -I "$DEB"
-dpkg-deb -I "$DEB" | grep -qx " Package: ${PKG_NAME}" || fail "deb: Package"
-dpkg-deb -I "$DEB" | grep -qx " Version: ${FULLVER}" || fail "deb: Version"
+grep -qx " Package: ${PKG_NAME}" <<<"$(dpkg-deb -I "$DEB")" || fail "deb: Package"
+grep -qx " Version: ${FULLVER}" <<<"$(dpkg-deb -I "$DEB")" || fail "deb: Version"
 dpkg-deb -c "$DEB" | awk '{print $6}' | sed 's|^\./|/|; s|/$||; s|^\(/usr/bin/barechat\) -> .*|\1|' > "$WORK/deb_files.txt"
 check_files deb "$WORK/deb_files.txt"
 # The deb's metadata and layout are the schema's (parsed from dpkg-deb output).
@@ -115,6 +115,13 @@ dpkg-deb -f "$DEB" Depends | tr ',' '\n' | sed 's/^ *//' | sort -u > "$WORK/deb_
 ! grep -q t64 "$WORK/deb_depends.txt" || fail "deb: Depends carry a t64 name"
 has_line libegl1 "$WORK/deb_depends.txt" || fail "deb: Depends lack libegl1"
 has_line "$SCHEMA_DESKTOP" "$WORK/deb_files.txt" || fail "deb: file list lacks the schema desktop path $SCHEMA_DESKTOP"
+
+# The rpm and Arch packages are built in containers.
+if ! docker info >/dev/null 2>&1; then
+  if [ "$FAILS" -ne 0 ]; then echo "FAILED: $FAILS assertion(s)" >&2; exit 1; fi
+  echo "SKIP: rpm and Arch packages not checked: no access to a docker daemon (deb checks passed)"
+  exit 0
+fi
 
 # --- rpm ---------------------------------------------------------------------
 RPM_OUT="$WORK/rpm"
@@ -168,8 +175,9 @@ else
 fi
 
 # --- rpm falsification: spec without the requires filter must fail -----------
+python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --print barechat.spec > "$WORK/barechat.spec"
 grep -v -e '^%global __requires_exclude' -e '^%global __provides_exclude' \
-  "$REPO_ROOT/linux/packaging/generated/barechat.spec" > "$WORK/nofilter.spec"
+  "$WORK/barechat.spec" > "$WORK/nofilter.spec"
 BARECHAT_PKG_SPEC="$WORK/nofilter.spec" bash "$REPO_ROOT/scripts/build-rpm.sh" "$B" x86_64 "$WORK/rpm_nofilter" > "$WORK/rpm_nofilter.log" 2>&1 ||
   { tail -30 "$WORK/rpm_nofilter.log" >&2; fail "build-rpm.sh (no-filter spec) failed"; }
 echo "== falsification: rpm built from a spec WITHOUT the requires filter (assertions must fail)"

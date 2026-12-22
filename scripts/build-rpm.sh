@@ -13,7 +13,7 @@
 # container (el: almalinux:9, suse: opensuse/leap:15.6, which also installs on
 # Tumbleweed); the dist suffix is passed to rpmbuild as %pkg_dist.
 #
-# The recipe is linux/packaging/generated/barechat.spec (generated from
+# The recipe barechat.spec is generated at build time (from
 # linux/packaging/packages.yaml by scripts/gen_linux_packaging.py; this script
 # first checks generated = schema). The spec packs the prebuilt bundle, it
 # compiles nothing. rpmbuild runs in the flavor's container (derived image with rpm-build added,
@@ -40,15 +40,6 @@ if [ ! -x "$BUNDLE_DIR/barechat" ]; then
   exit 1
 fi
 python3 "$REPO_ROOT/scripts/check_bundle_dlopen.py" "$BUNDLE_DIR"
-SPEC="$REPO_ROOT/linux/packaging/generated/barechat.spec"
-if [ -n "${BARECHAT_PKG_SPEC:-}" ]; then
-  # Test hook (scripts/test_build_linux_packages.sh falsification): build
-  # from another spec instead of the generated one, without the check.
-  echo "warning: using BARECHAT_PKG_SPEC=$BARECHAT_PKG_SPEC, not the generated spec" >&2
-  SPEC="$BARECHAT_PKG_SPEC"
-else
-  python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --check
-fi
 eval "$(python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --env --flavor "$FLAVOR")"
 if [ "$FLAVOR" = el ]; then IMAGE=barechat-linux-pkg-rpm:1; else IMAGE="barechat-linux-pkg-rpm-$FLAVOR:1"; fi
 
@@ -71,7 +62,14 @@ trap 'rm -rf "$STAGE"' EXIT
 tar --owner=0 --group=0 --numeric-owner -C "$BUNDLE_DIR" -czf "$STAGE/$PKG_BUNDLE_TAR" .
 install -m644 "$REPO_ROOT/$PKG_DESKTOP_SRC" "$STAGE/$PKG_DESKTOP_NAME"
 install -m644 "$REPO_ROOT/$PKG_ICON_SRC" "$STAGE/$PKG_ICON_NAME"
-install -m644 "$SPEC" "$STAGE/barechat.spec"
+if [ -n "${BARECHAT_PKG_SPEC:-}" ]; then
+  # Test hook (scripts/test_build_linux_packages.sh falsification): build
+  # from another spec instead of the generated one.
+  echo "warning: using BARECHAT_PKG_SPEC=$BARECHAT_PKG_SPEC, not the generated spec" >&2
+  install -m644 "$BARECHAT_PKG_SPEC" "$STAGE/barechat.spec"
+else
+  python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --print barechat.spec > "$STAGE/barechat.spec"
+fi
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   printf 'FROM %s\nRUN %s\n' "$PKG_RPM_IMAGE" "$PKG_RPM_BUILDDEPS" |

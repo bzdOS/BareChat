@@ -57,6 +57,14 @@ if bash "$RA" --version "$PKG_VERSION" --linux-bundle "$B" --apk "$APK1" --windo
 if bash "$RA" --version "$PKG_VERSION" --linux-bundle "$B" --apk "$APK1" --windows-zip "$WZ" --ios-ipa "$WORK/in/nope.ipa" --out "$WORK/o_noipa" --patterns "$WORK/patterns" >/dev/null 2>&1; then
   fail "falsification: nonexistent --ios-ipa did not fail"; else echo "ok: nonexistent ios ipa fails"; fi
 
+# Everything below needs release_assets.sh to build the rpm and Arch packages,
+# which it does in containers.
+if ! docker info >/dev/null 2>&1; then
+  if [ "$FAILS" -ne 0 ]; then echo "$FAILS check(s) FAILED" >&2; exit 1; fi
+  echo "SKIP: package assets, leak scan and SHA256SUMS not checked: no access to a docker daemon (argument checks passed)"
+  exit 0
+fi
+
 # seeded asset: an apk member (compressed zip entry, found only via member scan)
 mkdir "$WORK/seed"; head -c 3000 /dev/zero | tr '\0' 'a' > "$WORK/seed/pad.bin"; echo 'xx SECRETMARKER42 yy' > "$WORK/seed/leak.txt"
 ( cd "$WORK/seed" && zip -q "$WORK/in/app-leaky-release.apk" pad.bin leak.txt )
