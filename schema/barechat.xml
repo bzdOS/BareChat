@@ -697,14 +697,31 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-sidebar-collapse-button" action="expect-present" semantics-id="adaptive-shell.sidebar-collapse-button" platforms="headless" />
   </scenario>
 
-  <!-- Presence of the agent MCP page in its default state: the command and
-       argument fields and the connect button. The tool list, the argument
-       dialog, the confirmation dialog and the error/result lines appear only
-       after a connection is opened, so they stay out of this scenario. -->
+  <!-- Presence of the agent MCP page: the command and argument fields and the
+       connect button in the default state; then, connected to a scripted
+       in-memory server, the tool list, the argument dialog and the
+       confirmation dialog. The server's first call fails (the error line),
+       the second answers (the result line). No process is started. -->
   <scenario id="agent-mcp-presence">
     <step id="expect-mcp-command" action="expect-present" semantics-id="agent-mcp.mcp-command" platforms="headless" />
     <step id="expect-mcp-args" action="expect-present" semantics-id="agent-mcp.mcp-args" platforms="headless" />
     <step id="expect-mcp-connect" action="expect-present" semantics-id="agent-mcp.mcp-connect" platforms="headless" />
+    <step id="type-mcp-command" action="enter-text" semantics-id="agent-mcp.mcp-command" value="scripted" platforms="headless" />
+    <step id="connect-mcp" action="tap" semantics-id="agent-mcp.mcp-connect" platforms="headless" />
+    <step id="expect-mcp-tool" action="expect-present" semantics-id="agent-mcp.mcp-tool" platforms="headless" />
+    <step id="open-mcp-args" action="tap" semantics-id="agent-mcp.mcp-tool" value="hub_send" platforms="headless" />
+    <step id="expect-mcp-args-input" action="expect-present" semantics-id="agent-mcp.mcp-args-input" platforms="headless" />
+    <step id="expect-mcp-args-ok" action="expect-present" semantics-id="agent-mcp.mcp-args-ok" platforms="headless" />
+    <step id="submit-mcp-args" action="tap" semantics-id="agent-mcp.mcp-args-ok" platforms="headless" />
+    <step id="expect-mcp-confirm-dialog" action="expect-present" semantics-id="agent-mcp.mcp-confirm-dialog" platforms="headless" />
+    <step id="expect-mcp-confirm-yes" action="expect-present" semantics-id="agent-mcp.mcp-confirm-yes" platforms="headless" />
+    <step id="expect-mcp-confirm-no" action="expect-present" semantics-id="agent-mcp.mcp-confirm-no" platforms="headless" />
+    <step id="allow-mcp-call" action="tap" semantics-id="agent-mcp.mcp-confirm-yes" platforms="headless" />
+    <step id="expect-mcp-error" action="expect-present" semantics-id="agent-mcp.mcp-error" platforms="headless" />
+    <step id="open-mcp-args-again" action="tap" semantics-id="agent-mcp.mcp-tool" value="hub_send" platforms="headless" />
+    <step id="submit-mcp-args-again" action="tap" semantics-id="agent-mcp.mcp-args-ok" platforms="headless" />
+    <step id="allow-mcp-call-again" action="tap" semantics-id="agent-mcp.mcp-confirm-yes" platforms="headless" />
+    <step id="expect-mcp-result" action="expect-present" semantics-id="agent-mcp.mcp-result" platforms="headless" />
   </scenario>
 
   <!-- Presence of the backup page in its default state: the hybrid-v2 choice

@@ -42,6 +42,7 @@ import 'package:barechat/barechat/ui/backup_page.dart';
 import 'package:barechat/barechat/ui/media_settings.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
 import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
+import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -1468,14 +1469,17 @@ final Map<String, Fixture> fixtures = {
   'app-settings-presence': _appSettingsPresenceFixture(),
   'media-settings-presence': _mediaSettingsPresenceFixture(),
   'adaptive-shell-presence': _adaptiveShellPresenceFixture(),
-  // presence: the agent MCP page in its default state, before any connection
+  // presence: the agent MCP page from its default state, connected to a
+  // scripted in-memory server: the tool list, the arguments dialog and the
+  // confirmation dialog; the server's first call fails (the error line), the
+  // second answers (the result line). No process is started.
   'agent-mcp-presence': Fixture((tester) async {
     _bigView(tester, const Size(1200, 2400));
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: McpPage(),
+        home: McpPage(connector: (cfg) async => _ScriptedMcpTransport()),
       ),
     );
     await tester.pumpAndSettle();
@@ -1501,6 +1505,69 @@ final Map<String, Fixture> fixtures = {
     await tester.pumpAndSettle();
   }, _settle),
 };
+
+/// In-memory MCP server for the MCP page scenario: one tool; the first
+/// tools/call fails (an error text), the next answers with a text. Every
+/// request is answered on a microtask, so pumpAndSettle drives the page to
+/// its next state; no process is started.
+class _ScriptedMcpTransport implements McpTransport {
+  final _out = StreamController<String>();
+  int _calls = 0;
+
+  @override
+  Stream<String> get lines => _out.stream;
+
+  @override
+  void send(String line) {
+    final m = jsonDecode(line) as Map<String, dynamic>;
+    final id = m['id'];
+    if (id == null) return;
+    final Object result;
+    switch (m['method']) {
+      case 'initialize':
+        result = {
+          'protocolVersion': McpClient.protocolVersion,
+          'capabilities': {'tools': <String, dynamic>{}},
+          'serverInfo': {'name': 'scripted', 'version': '0'},
+        };
+      case 'tools/list':
+        result = {
+          'tools': [
+            {
+              'name': 'hub_send',
+              'description': 'Send a message',
+              'inputSchema': {'type': 'object'},
+            },
+          ],
+        };
+      case 'tools/call':
+        result = ++_calls == 1
+            ? {
+                'isError': true,
+                'content': [
+                  {'type': 'text', 'text': 'server said no'},
+                ],
+              }
+            : {
+                'content': [
+                  {'type': 'text', 'text': 'ran hub_send'},
+                ],
+              };
+      default:
+        result = <String, dynamic>{};
+    }
+    scheduleMicrotask(
+      () => _out.add(
+        jsonEncode({'jsonrpc': '2.0', 'id': id, 'result': result}),
+      ),
+    );
+  }
+
+  @override
+  Future<void> close() async {
+    if (!_out.isClosed) await _out.close();
+  }
+}
 
 Finder _find(Step s, String sid) {
   if (s.byKey) {
