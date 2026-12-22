@@ -29,13 +29,19 @@ import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/features/desktop_exit.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
+import 'package:barechat/barechat/startup_error_app.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/room_settings.dart';
+import 'package:barechat/barechat/ui/app_settings_page.dart';
 import 'package:barechat/barechat/ui/backup_page.dart';
+import 'package:barechat/barechat/ui/media_settings.dart';
+import 'package:barechat/barechat/ui/user_settings.dart';
+import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -799,6 +805,28 @@ class _WakingChatBackend extends _ChatBackend implements SyncWakeSource {
   _WakingChatBackend({super.signedIn});
 }
 
+/// The chat double with a non-empty media archive: the media settings delete
+/// button is enabled, so its confirmation dialog can be opened.
+class _ArchiveChatBackend extends _WakingChatBackend {
+  @override
+  Future<int> mediaArchiveSize() async => 2048;
+
+  @override
+  Future<int> mediaCacheSize() async => 0;
+}
+
+/// The chat double whose profile reads fail: the account settings page shows
+/// its server-unavailable banner, and its custom-fields read times out.
+class _UnavailableProfileBackend extends _WakingChatBackend {
+  @override
+  Future<String> getOwnDisplayName() async =>
+      throw Exception('server unavailable');
+
+  @override
+  Future<List<Map<String, String>>> listCustomProfileFields() async =>
+      throw TimeoutException('custom profile fields');
+}
+
 // The member list with one other member: the ignore-user scenario opens that
 // member's menu and asserts the ignore/unignore backend calls by their id.
 class _MemberBackend implements MatrixBackend, LocalMembersSource {
@@ -1169,6 +1197,80 @@ Fixture _agentSettingsPresenceFixture() {
   });
 }
 
+/// Presence: the account settings page with a backend whose profile reads
+/// fail, semantics ids only.
+Fixture _userSettingsPresenceFixture() {
+  final backend = _UnavailableProfileBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 12000));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: BCUserSettings()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, finish: () {
+    backend.dispose();
+  });
+}
+
+/// Presence: the app settings page, semantics ids only.
+Fixture _appSettingsPresenceFixture() {
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 6000));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCAppSettings(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle);
+}
+
+/// Presence: the media settings page with a non-empty archive, so the delete
+/// dialog can be opened, semantics ids only.
+Fixture _mediaSettingsPresenceFixture() {
+  final backend = _ArchiveChatBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 4000));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: BCMediaSettings()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, finish: () {
+    backend.dispose();
+  });
+}
+
+/// Presence: the wide-window shell with the room-list sidebar showing.
+Fixture _adaptiveShellPresenceFixture() {
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 900));
+    await AppState().setBool(SettingKeys.roomListSidebar, true);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: AdaptiveChatShell(
+          sidebar: Text('sidebar'),
+          chat: Text('chat'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle);
+}
+
 /// The agent's rows in the chat list (an API key is saved): the real list
 /// entry opens the real agent chat. The agent store is the app's singleton,
 /// rebuilt on a restart over the same preferences and key storage. With
@@ -1342,6 +1444,11 @@ final Map<String, Fixture> fixtures = {
   'agent-settings-presence': _agentSettingsPresenceFixture(),
   // presence: chat list screen, semantics ids only
   'chatlist-presence': _chatListPresenceFixture(),
+  // presence: settings screens (account, app, media) and the wide shell, ids only
+  'user-settings-presence': _userSettingsPresenceFixture(),
+  'app-settings-presence': _appSettingsPresenceFixture(),
+  'media-settings-presence': _mediaSettingsPresenceFixture(),
+  'adaptive-shell-presence': _adaptiveShellPresenceFixture(),
   // presence: the agent MCP page in its default state, before any connection
   'agent-mcp-presence': Fixture((tester) async {
     _bigView(tester, const Size(1200, 2400));
@@ -1363,6 +1470,14 @@ final Map<String, Fixture> fixtures = {
         supportedLocales: L10n.supportedLocales,
         home: BCBackupPage(),
       ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle),
+  // presence: the start-up error screen with its cause line and both ways out
+  'startup-error-presence': Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    await tester.pumpWidget(
+      StartupErrorApp(error: 'boom', onRetry: () {}, onReset: () async {}),
     );
     await tester.pumpAndSettle();
   }, _settle),

@@ -1,0 +1,11 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-back	expect-present	app-settings.back	-	-	-	-	-	yes
+expect-agent-settings-tile	expect-present	app-settings.agent-settings-tile	-	-	-	-	-	yes
+expect-agent-mcp-tile	expect-present	app-settings.agent-mcp-tile	-	-	-	-	-	yes
+expect-clear-recent-emoji	expect-present	app-settings.clear-recent-emoji	-	-	-	-	-	yes
+expect-clear-recent-stickers	expect-present	app-settings.clear-recent-stickers	-	-	-	-	-	yes
+expect-about	expect-present	app-settings.about	-	-	-	-	-	yes
+expect-source-code	expect-present	app-settings.source-code	-	-	-	-	-	yes
+expect-bug-report	expect-present	app-settings.bug-report	-	-	-	-	-	yes
+expect-website	expect-present	app-settings.website	-	-	-	-	-	yes

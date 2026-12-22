@@ -1,0 +1,15 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-media-archive-tile	expect-present	media-settings.media-archive-tile	-	-	-	-	-	yes
+expect-auto-load-images	expect-present	media-settings.auto-load-images	-	-	-	-	-	yes
+expect-link-previews	expect-present	media-settings.link-previews	-	-	-	-	-	yes
+expect-show-captions	expect-present	media-settings.show-captions	-	-	-	-	-	yes
+expect-clear-media-cache	expect-present	media-settings.clear-media-cache	-	-	-	-	-	yes
+expect-font-size-slider	expect-present	media-settings.font-size-slider	-	-	-	-	-	yes
+expect-sticker-size-slider	expect-present	media-settings.sticker-size-slider	-	-	-	-	-	yes
+expect-preview-lines-slider	expect-present	media-settings.preview-lines-slider	-	-	-	-	-	yes
+expect-bubble-radius-slider	expect-present	media-settings.bubble-radius-slider	-	-	-	-	-	yes
+open-delete-dialog	tap	media-settings.media-archive-delete	-	-	-	-	-	yes
+expect-delete-dialog-cancel	expect-present	media-settings.delete-dialog-cancel	-	-	-	-	-	yes
+expect-delete-dialog-confirm	expect-present	media-settings.delete-dialog-confirm	-	-	-	-	-	yes
+close-delete-dialog	tap	media-settings.delete-dialog-cancel	-	-	-	-	-	yes

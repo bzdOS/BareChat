@@ -1,0 +1,6 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-title	expect-present	startup-error.title	-	-	-	-	-	yes
+expect-details	expect-present	startup-error.details	-	-	-	-	-	yes
+expect-retry	expect-present	startup-error.retry	-	-	-	-	-	yes
+expect-reset	expect-present	startup-error.reset	-	-	-	-	-	yes

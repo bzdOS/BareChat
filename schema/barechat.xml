@@ -649,6 +649,49 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-menu-logout-devices" action="expect-present" semantics-id="chatlist.menu-logout-devices" by="key" platforms="headless" />
   </scenario>
 
+  <!-- Presence: the account settings page (/bc/settings, opened from the
+       app shell's settings tab/rail) and the app settings page it pushes
+       (/bc/settings/app). The fixture's backend refuses the profile reads, so
+       the two failure lines show too. -->
+  <scenario id="user-settings-presence">
+    <step id="expect-server-unavailable" action="expect-present" semantics-id="user-settings.server-unavailable" platforms="headless" />
+    <step id="expect-custom-fields-timed-out" action="expect-present" semantics-id="user-settings.custom-fields-timed-out" platforms="headless" />
+    <step id="expect-app-settings" action="expect-present" semantics-id="user-settings.app-settings" platforms="headless" />
+    <step id="expect-danger-zone" action="expect-present" semantics-id="user-settings.danger-zone" platforms="headless" />
+  </scenario>
+  <scenario id="app-settings-presence">
+    <step id="expect-back" action="expect-present" semantics-id="app-settings.back" platforms="headless" />
+    <step id="expect-agent-settings-tile" action="expect-present" semantics-id="app-settings.agent-settings-tile" platforms="headless" />
+    <step id="expect-agent-mcp-tile" action="expect-present" semantics-id="app-settings.agent-mcp-tile" platforms="headless" />
+    <step id="expect-clear-recent-emoji" action="expect-present" semantics-id="app-settings.clear-recent-emoji" platforms="headless" />
+    <step id="expect-clear-recent-stickers" action="expect-present" semantics-id="app-settings.clear-recent-stickers" platforms="headless" />
+    <step id="expect-about" action="expect-present" semantics-id="app-settings.about" platforms="headless" />
+    <step id="expect-source-code" action="expect-present" semantics-id="app-settings.source-code" platforms="headless" />
+    <step id="expect-bug-report" action="expect-present" semantics-id="app-settings.bug-report" platforms="headless" />
+    <step id="expect-website" action="expect-present" semantics-id="app-settings.website" platforms="headless" />
+  </scenario>
+  <scenario id="media-settings-presence">
+    <step id="expect-media-archive-tile" action="expect-present" semantics-id="media-settings.media-archive-tile" platforms="headless" />
+    <step id="expect-auto-load-images" action="expect-present" semantics-id="media-settings.auto-load-images" platforms="headless" />
+    <step id="expect-link-previews" action="expect-present" semantics-id="media-settings.link-previews" platforms="headless" />
+    <step id="expect-show-captions" action="expect-present" semantics-id="media-settings.show-captions" platforms="headless" />
+    <step id="expect-clear-media-cache" action="expect-present" semantics-id="media-settings.clear-media-cache" platforms="headless" />
+    <step id="expect-font-size-slider" action="expect-present" semantics-id="media-settings.font-size-slider" platforms="headless" />
+    <step id="expect-sticker-size-slider" action="expect-present" semantics-id="media-settings.sticker-size-slider" platforms="headless" />
+    <step id="expect-preview-lines-slider" action="expect-present" semantics-id="media-settings.preview-lines-slider" platforms="headless" />
+    <step id="expect-bubble-radius-slider" action="expect-present" semantics-id="media-settings.bubble-radius-slider" platforms="headless" />
+    <step id="open-delete-dialog" action="tap" semantics-id="media-settings.media-archive-delete" platforms="headless" />
+    <step id="expect-delete-dialog-cancel" action="expect-present" semantics-id="media-settings.delete-dialog-cancel" platforms="headless" />
+    <step id="expect-delete-dialog-confirm" action="expect-present" semantics-id="media-settings.delete-dialog-confirm" platforms="headless" />
+    <step id="close-delete-dialog" action="tap" semantics-id="media-settings.delete-dialog-cancel" platforms="headless" />
+  </scenario>
+  <!-- Presence: the wide-window shell (AdaptiveChatShell, shell_frame's
+       side-by-side layout) with the room-list sidebar showing. -->
+  <scenario id="adaptive-shell-presence">
+    <step id="expect-sidebar-resize-handle" action="expect-present" semantics-id="adaptive-shell.sidebar-resize-handle" platforms="headless" />
+    <step id="expect-sidebar-collapse-button" action="expect-present" semantics-id="adaptive-shell.sidebar-collapse-button" platforms="headless" />
+  </scenario>
+
   <!-- Presence of the agent MCP page in its default state: the command and
        argument fields and the connect button. The tool list, the argument
        dialog, the confirmation dialog and the error/result lines appear only
@@ -665,6 +708,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <scenario id="backup-presence">
     <step id="expect-backup-hybrid-toggle" action="expect-present" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
     <step id="expect-backup-enable" action="expect-present" semantics-id="backup.backup-enable" platforms="headless" />
+  </scenario>
+
+  <!-- Presence of the start-up error screen: the title and the cause line,
+       plus the retry and the reset way out when one is offered. All four are
+       in the default state of the screen, so no state has to be opened first. -->
+  <scenario id="startup-error-presence">
+    <step id="expect-title" action="expect-present" semantics-id="startup-error.title" platforms="headless" />
+    <step id="expect-details" action="expect-present" semantics-id="startup-error.details" platforms="headless" />
+    <step id="expect-retry" action="expect-present" semantics-id="startup-error.retry" platforms="headless" />
+    <step id="expect-reset" action="expect-present" semantics-id="startup-error.reset" platforms="headless" />
   </scenario>
 
   <!-- Exit guard, the widget-level twin of the desktop exit guard (no guest):

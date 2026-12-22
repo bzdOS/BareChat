@@ -1,0 +1,6 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-server-unavailable	expect-present	user-settings.server-unavailable	-	-	-	-	-	yes
+expect-custom-fields-timed-out	expect-present	user-settings.custom-fields-timed-out	-	-	-	-	-	yes
+expect-app-settings	expect-present	user-settings.app-settings	-	-	-	-	-	yes
+expect-danger-zone	expect-present	user-settings.danger-zone	-	-	-	-	-	yes
