@@ -302,6 +302,7 @@ def default_model(screen="chats"):
         el.update({
             ROOM_PREVIEW: {"text": "hello"},
             _IDS["chatlist"]["room-row"]: {"text": "Room"},
+            _IDS["chatlist"]["room-name"]: {},
             _IDS["chatlist"]["popup-room-options"]: {},
         })
     else:
@@ -309,6 +310,7 @@ def default_model(screen="chats"):
             ROOM_PREVIEW: {"text": "hello"},
             MESSAGE_BUBBLE: {"rect": (0, 0, 100, 20)},
             MESSAGE_LIST: {"rect": (0, 0, 400, 600)},
+            _IDS["chatlist"]["room-name"]: {},
             _IDS["chatlist"]["popup-room-options"]: {},
         })
     return ModelDriver(el, on_tap={

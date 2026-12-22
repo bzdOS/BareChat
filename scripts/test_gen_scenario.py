@@ -107,7 +107,7 @@ class ScenarioTables(unittest.TestCase):
     def test_the_chat_open_toolbar_steps_are_in_the_schema_in_order(self):
         with open(os.path.join(STEPS, "chat-open-toolbar.linux.g.tsv"), encoding="utf-8") as fh:
             names = [l.split("\t")[0] for l in fh.read().splitlines()[2:]]
-        self.assertEqual(names, ["relaunch", "preview-not-placeholder", "click-message"])
+        self.assertEqual(names, ["relaunch", "expect-room-name", "preview-not-placeholder", "click-message"])
 
 
 if __name__ == "__main__":

@@ -32,6 +32,11 @@ class HeadlessRunner(unittest.TestCase):
             for step, res, why in hr.run_scenario(hr.model_for(rows), rows):
                 self.assertEqual(res, hr.PASS, "%s %s %s" % (f, step, why))
 
+    def test_chat_open_toolbar_passes_on_model(self):
+        rows = hr.load(CHAT)
+        res = hr.run_scenario(hr.model_for(rows), rows)
+        self.assertEqual([r[1] for r in res], [hr.PASS] * len(rows), res)
+
     def test_unwired_reported_not_passed(self):
         # generated scenarios are all wired now: build one with an unwired step
         rows = hr.load(CHAT)
