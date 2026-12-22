@@ -5,7 +5,9 @@
 import 'dart:convert';
 
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/render/hub_view.dart';
 import 'package:flutter/material.dart';
 
 /// Names of hubd MCP tools used by the hub screens and the task button. They
@@ -51,7 +53,16 @@ class HubRow {
   const HubRow(this.title, this.subtitle);
 }
 
-const _listKeys = ['tasks', 'entries', 'journal', 'items', 'agents', 'roster', 'rows', 'presence'];
+const _listKeys = [
+  'tasks',
+  'entries',
+  'journal',
+  'items',
+  'agents',
+  'roster',
+  'rows',
+  'presence',
+];
 
 /// Reads a tool reply as rows: the first list inside the JSON object (or the
 /// top-level list); plain text becomes one row.
@@ -90,16 +101,31 @@ HubRow _rowOf(Map e) {
     return null;
   }
 
-  final title = pick(['text', 'title', 'summary', 'message', 'name', 'agent']) ?? jsonEncode(e);
+  final title =
+      pick(['text', 'title', 'summary', 'message', 'name', 'agent']) ??
+      jsonEncode(e);
   final meta = [
-    for (final k in ['id', 'project', 'status', 'importance', 'agent', 'role', 'kind', 'ts', 'node'])
+    for (final k in [
+      'id',
+      'project',
+      'status',
+      'importance',
+      'agent',
+      'role',
+      'kind',
+      'ts',
+      'node',
+    ])
       if (e[k] != null && '${e[k]}'.isNotEmpty && '${e[k]}' != title) '${e[k]}',
   ];
   return HubRow(title, meta.join(' · '));
 }
 
-/// Simple "whole hub" screen: open tasks, recent journal, presence. Each tab
-/// is one hubd MCP tool call with pull-to-refresh.
+/// "Whole hub" screen. With a Matrix account the view is the hub plugin's: it
+/// arrives as data from the plugin room ([HubPluginView]) and changes without a
+/// new build. Without an account there is no room to take it from, and the
+/// screen is the local one: open tasks, recent journal, presence, each tab one
+/// hubd MCP tool call with pull-to-refresh.
 class HubOverviewPage extends StatelessWidget {
   final List<AgentTool> tools;
   const HubOverviewPage({super.key, required this.tools});
@@ -107,6 +133,12 @@ class HubOverviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    if (BareChatBackend().isLoggedIn) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.agentHubOverviewTitle)),
+        body: const HubPluginView(),
+      );
+    }
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -132,7 +164,10 @@ class HubOverviewPage extends StatelessWidget {
               tool: findHubTool(tools, HubToolNames.whatsNew),
               args: () => {
                 'agent': hubAppAgent,
-                'since': DateTime.now().toUtc().subtract(const Duration(days: 2)).toIso8601String(),
+                'since': DateTime.now()
+                    .toUtc()
+                    .subtract(const Duration(days: 2))
+                    .toIso8601String(),
               },
             ),
             _HubList(
@@ -193,18 +228,31 @@ class _HubListState extends State<_HubList> with AutomaticKeepAliveClientMixin {
             final msg = widget.tool == null
                 ? l10n.agentHubUnavailable
                 : l10n.agentHubLoadError(e is ToolError ? e.message : '$e');
-            return ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(msg))]);
+            return ListView(
+              children: [
+                Padding(padding: const EdgeInsets.all(24), child: Text(msg)),
+              ],
+            );
           }
           final rows = snap.data!;
           if (rows.isEmpty) {
-            return ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(l10n.agentHubEmpty))]);
+            return ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(l10n.agentHubEmpty),
+                ),
+              ],
+            );
           }
           return ListView.separated(
             itemCount: rows.length,
             separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (_, i) => ListTile(
               title: Text(rows[i].title),
-              subtitle: rows[i].subtitle.isEmpty ? null : Text(rows[i].subtitle),
+              subtitle: rows[i].subtitle.isEmpty
+                  ? null
+                  : Text(rows[i].subtitle),
             ),
           );
         },

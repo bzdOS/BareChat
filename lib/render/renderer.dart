@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:barechat/render/preconditions.dart';
 import 'package:barechat/render/semver_rule.dart';
 import 'package:barechat/render/version_pointer.dart';
+import 'package:barechat/widgets/hub/hub_widget_library.dart';
 import 'package:barechat/widgets/hub/widget_vocab.dart';
 
 /// Дескриптор одного виджета описания: тип + данные.
@@ -36,11 +37,9 @@ class RfwDescription {
     final widgets = <WidgetDescriptor>[];
     for (final raw in (json['widgets'] as List? ?? const <dynamic>[])) {
       if (raw is Map<dynamic, dynamic>) {
+        final type = raw['type'];
         widgets.add(
-          WidgetDescriptor(
-            type: (raw['type'] as String? ?? ''),
-            data: raw['data'],
-          ),
+          WidgetDescriptor(type: type is String ? type : '', data: raw['data']),
         );
       }
     }
@@ -79,7 +78,8 @@ const Set<String> kKnownWidgetTypes = <String>{
 };
 
 /// Версия набора виджетов у клиента (semver): с ней сверяется указатель.
-const String kClientWidgetSetVersion = '1.0.1';
+/// Это версия самой библиотеки виджетов, второй копии числа нет.
+const String kClientWidgetSetVersion = hubWidgetSetVersion;
 
 /// Доставка байтов mxc-вложения: рендерер в сеть не ходит, транспорт
 /// инжектится вызывающим (после ADR шва).
@@ -136,49 +136,66 @@ class Renderer {
     );
   }
 
+  /// START_DESCRIBE
+  /// purpose: все §3.1 проверки пакета — до первого пикселя. Описание вида,
+  ///   которое можно рисовать, или null (тогда текстовый фолбэк указателя).
+  /// intent: [dataDoc] — документ данных, где запрещён null и сверяется число
+  ///   версии; не задан — проверяется весь разобранный пакет.
+  /// END_DESCRIBE
+  RfwDescription? describe({required List<int> packageBytes, dynamic dataDoc}) {
+    // (2.1) версии набора у клиента хватает для этого описания (неразборчивая
+    // semver — не хватает).
+    if (!widgetSetSupported(
+      required: pointer.widgetSetVersion,
+      client: clientWidgetSetVersion,
+    )) {
+      return null;
+    }
+    // (2.2–2.4) sha256 пакета и лимиты — ДО разбора.
+    bool violates(dynamic doc) => verifyPreconditions(
+      packageBytes: packageBytes,
+      pointerSha256: pointer.sha256,
+      dataDoc: doc,
+    ).isNotEmpty;
+    if (violates(dataDoc ?? const <String, dynamic>{})) return null;
+    // Верный sha256 не делает пакет разборчивым.
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(packageBytes));
+    } on FormatException {
+      return null;
+    }
+    if (decoded is! Map<String, dynamic> || decoded['widgets'] is! List) {
+      return null;
+    }
+    if (dataDoc == null && violates(decoded)) return null;
+    // «одно число ↔ semver»: число в данных не должно расходиться. Ключ числа
+    // в данных — widget_set_version_num (как в WIDGETS.md); если числа нет,
+    // оно выводится из semver указателя (единственный источник).
+    final number =
+        _declaredNumber(dataDoc ?? decoded) ??
+        widgetSetNumber(pointer.widgetSetVersion);
+    if (checkNumberVsSemver(pointer.widgetSetVersion, number) ==
+        SemverCheck.divergence) {
+      return null;
+    }
+    // (3) дерево виджетов: пустое или с неизвестным виджетом — фолбэк.
+    final description = RfwDescription.fromJson(decoded);
+    if (description.widgets.isEmpty ||
+        description.widgets.any((w) => !kKnownWidgetTypes.contains(w.type))) {
+      return null;
+    }
+    return description;
+  }
+
   /// Рендер из байт пакета и данных. Все §3.1 проверки — до первого пикселя.
   RenderResult render({
     required List<int> packageBytes,
     required dynamic dataDoc,
   }) {
-    // (2.1) версия набора виджетов разбирается как semver.
-    final semver = Semver.tryParse(pointer.widgetSetVersion);
-    if (semver == null) {
+    final description = describe(packageBytes: packageBytes, dataDoc: dataDoc);
+    if (description == null) {
       return RenderResult.fallback(pointer.fallbackText);
-    }
-    // Версии набора у клиента хватает для этого описания?
-    if (!widgetSetSupported(
-      required: pointer.widgetSetVersion,
-      client: clientWidgetSetVersion,
-    )) {
-      return RenderResult.fallback(pointer.fallbackText);
-    }
-    // «одно число ↔ semver»: число в данных не должно расходиться. Ключ числа
-    // в данных — widget_set_version_num (как в WIDGETS.md); если числа нет,
-    // оно выводится из semver указателя (единственный источник).
-    final number =
-        _declaredNumber(dataDoc) ?? widgetSetNumber(pointer.widgetSetVersion);
-    if (checkNumberVsSemver(pointer.widgetSetVersion, number) ==
-        SemverCheck.divergence) {
-      return RenderResult.fallback(pointer.fallbackText);
-    }
-    // (2.2–2.4) предусловия: sha256 пакета ДО рендера, null, лимиты.
-    final violations = verifyPreconditions(
-      packageBytes: packageBytes,
-      pointerSha256: pointer.sha256,
-      dataDoc: dataDoc,
-    );
-    if (violations.isNotEmpty) {
-      return RenderResult.fallback(pointer.fallbackText);
-    }
-    // (3) дерево виджетов: неизвестный виджет — фолбэк.
-    final description = RfwDescription.fromJson(
-      jsonDecode(utf8.decode(packageBytes)) as Map<String, dynamic>,
-    );
-    for (final widget in description.widgets) {
-      if (!kKnownWidgetTypes.contains(widget.type)) {
-        return RenderResult.fallback(pointer.fallbackText);
-      }
     }
     return RenderResult.rendered(_build(description, description.data));
   }

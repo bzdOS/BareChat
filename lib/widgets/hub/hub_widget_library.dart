@@ -6,7 +6,7 @@
 /// contract: library "ui.widgets", widget_set_version semver 1.0.0 (num 10000).
 /// input: rfw DataSource args; events via source.handler.
 /// output: LocalWidgetLibrary consumed by rfw Runtime.
-/// usedBy: [rfw host integration (later), tests]
+/// usedBy: [lib/render/hub_view.dart, lib/render/renderer.dart (version), tests]
 /// END_HUB_WIDGET_LIBRARY
 
 import 'package:flutter/widgets.dart';
