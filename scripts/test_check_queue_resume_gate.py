@@ -19,6 +19,14 @@ def run(e2ee, extra=None):
         return r.returncode, r.stdout
 
 
+def mutated(old, new):
+    """The guard source with one seeded defect; a stale anchor is an error, not
+    a silent run on the untouched source."""
+    assert old in GOOD, f"mutation anchor is gone from e2ee_guard.rs: {old!r}"
+    return GOOD.replace(old, new, 1)
+
+
+WAKE = "    client.send_queue().set_enabled(true).await;\n"
 fails = 0
 def expect(name, code, got):
     global fails
@@ -28,16 +36,16 @@ def expect(name, code, got):
 
 expect("untouched source passes", 0, run(GOOD))
 expect("set_enabled in another file", 1, run(GOOD, "fn f(c: &C) { c.send_queue().set_enabled(true); }\n"))
-expect("global wake only when nothing is held", 1, run(GOOD.replace("    client.send_queue().set_enabled(true).await;\n}\n\n/// Set while", "    if held.is_empty() { client.send_queue().set_enabled(true).await; }\n}\n\n/// Set while")))
-expect("no retry loop", 1, run(GOOD.replace("while !held.is_empty() {", "while false {")))
-expect("a second, per-room wake", 1, run(GOOD.replace("    if !held.is_empty() {\n        tracing::info!", "    for r in client.joined_rooms() { r.send_queue().set_enabled(true); }\n    if !held.is_empty() {\n        tracing::info!")))
-expect("ready without the device check", 1, run(GOOD.replace("if report.all_ok() && every_member_has_a_device {", "if report.all_ok() {")))
-expect("wake before the refresh", 1, run(GOOD.replace("let mut held = refresh_rooms_before_queue_resume(", "client.send_queue().set_enabled(true).await;\n    let mut held = refresh_rooms_before_queue_resume(")))
+expect("global wake only when nothing is held", 1, run(mutated(WAKE, "    if held.is_empty() { client.send_queue().set_enabled(true).await; }\n")))
+expect("no retry loop", 1, run(mutated("while !held.is_empty() {", "while false {")))
+expect("a second, per-room wake", 1, run(mutated("    if !held.is_empty() {\n        tracing::info!", "    for r in client.joined_rooms() { r.send_queue().set_enabled(true); }\n    if !held.is_empty() {\n        tracing::info!")))
+expect("ready without the device check", 1, run(mutated("if report.all_ok() && every_member_has_a_device {", "if report.all_ok() {")))
+expect("wake before the refresh", 1, run(mutated("    let (mut held,", WAKE + "    let (mut held,")))
 expect("get_user_devices in another file", 1, run(GOOD, "fn f(c: &C) { c.encryption().get_user_devices(u); }\n"))
 expect("get_user_ids in another file", 1, run(GOOD, "fn f(c: &C) { c.state_store().get_user_ids(r, m); }\n"))
 expect("get_user_devices read elsewhere in e2ee_guard", 1, run(GOOD + "\nasync fn sneaky(c: &Client, u: &UserId) -> usize { c.encryption().get_user_devices(u).await.map(|d| d.devices().count()).unwrap_or(0) }\n"))
 expect("get_user_ids unwrap_or_default elsewhere in e2ee_guard", 1, run(GOOD + "\nasync fn sneaky2(r: &Room) { r.client().state_store().get_user_ids(r.room_id(), M).await.unwrap_or_default(); }\n"))
-expect("read_user_devices without a WARN", 1, run(GOOD.replace('tracing::warn!("recipient_devices_read: read=err");', "")))
-expect("active_members without a WARN", 1, run(GOOD.replace('tracing::warn!("recipient_members_read: read=err, counted as no members");', "")))
+expect("read_user_devices without a WARN", 1, run(mutated('tracing::warn!("recipient_devices_read: read=err");', "")))
+expect("active_members without a WARN", 1, run(mutated('tracing::warn!("recipient_members_read: read=err, counted as no members");', "")))
 expect("get_user_devices mentioned in a comment only passes", 0, run(GOOD, "// c.encryption().get_user_devices(u)\nfn f() {}\n"))
 sys.exit(1 if fails else 0)

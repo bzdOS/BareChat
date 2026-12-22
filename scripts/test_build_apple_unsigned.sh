@@ -46,6 +46,10 @@ chmod +x "$T/bin/"*
 mkroot() { # fresh fake repo root
   R="$T/root$1"; rm -rf "$R"; mkdir -p "$R"
   printf 'name: x\nversion: 0.6.0+2\n' > "$R/pubspec.yaml"
+  # the icon stamping step has its own test (test_stamp_app_icons.py)
+  mkdir -p "$R/scripts"
+  printf 'import os, sys\nopen(os.environ["LOG"], "a").write("stamp " + " ".join(sys.argv[1:]) + "\\n")\n' \
+    > "$R/scripts/stamp_app_icons.py"
 }
 run() { # script, env...
   local s="$1"; shift
@@ -56,6 +60,7 @@ run() { # script, env...
 mkroot 1; : > "$T/log"
 if run build-macos.sh; then ok "macos script exits 0"; else bad "macos script failed: $(cat "$T/out")"; fi
 [ -f "$R/build/release/BareChat-0.6.0-macos.zip" ] && ok "macos zip name" || bad "macos zip name"
+grep -qx -- "stamp --worktree $R" "$T/log" && ok "icons stamped into the root" || bad "icons not stamped"
 grep -q '^codesign --force --deep -s - build/macos/Build/Products/Release/BareChat.app$' "$T/log" && ok "codesign args -s -" || bad "codesign args"
 grep -q '^codesign -dv ' "$T/log" && ok "codesign -dv called" || bad "codesign -dv not called"
 grep -q '^ditto -c -k --keepParent .*BareChat.app build/release/BareChat-0.6.0-macos.zip$' "$T/log" && ok "ditto args" || bad "ditto args"

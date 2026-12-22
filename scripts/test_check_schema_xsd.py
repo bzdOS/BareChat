@@ -59,8 +59,8 @@ class CheckSchemaTest(unittest.TestCase):
         self.assert_fails('semantics-id="login.password"', 'semantics-id="login.username"')
 
     def test_dangling_frame_screen(self):
-        self.assert_fails('<frame id="01-start-a" screen="login"/>',
-                          '<frame id="01-start-a" screen="nowhere"/>')
+        self.assert_fails('<frame id="01-start-a" screen="login"',
+                          '<frame id="01-start-a" screen="nowhere"')
 
     def test_bad_stand_prefix(self):
         self.assert_fails('prefix="bc_lin_"', 'prefix="Bc-Lin"')

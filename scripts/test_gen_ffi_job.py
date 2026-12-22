@@ -66,7 +66,7 @@ class DartBody(unittest.TestCase):
 
     def test_last_error_text_is_used_when_the_start_is_refused(self):
         body = dart({**KICK, 'job': True, 'last_error': True})
-        self.assertIn("throw Exception(_lastFfiError('Kick failed'))", body)
+        self.assertIn("throw _coreError(_lastFfiError('Kick failed'))", body)
 
 
 class RustWrapper(unittest.TestCase):
