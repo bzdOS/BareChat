@@ -9,7 +9,7 @@
 #   configuration, and every configuration against every other (one tree).
 #   N/A configurations are reported explicitly with a reason, never as green:
 #   a counter without artefacts is not a verdict.
-# input: verify_kconfig.py <k1|k2|k3|k4>  (artefacts from BC_HUB_DIR or, when the
+# input: verify_kconfig.py <k1|k3|k4>  (artefacts from BC_HUB_DIR or, when the
 #        catalog lives on a server, BC_TREE_OUT_DIR; default cwd)
 #        or verify_kconfig.py [artifacts_dir]
 #        or verify_kconfig.py <tree.txt> <hub.tsv>
@@ -20,7 +20,7 @@ import argparse
 import os
 import sys
 
-CONFIGS = ("k1", "k2", "k3", "k4")
+CONFIGS = ("k1", "k3", "k4")
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
 from ids_g import SEMANTICS_IDS  # noqa: E402
@@ -34,12 +34,11 @@ HUB_DEFAULT = os.path.join(ARTIFACT_DIR, "hub-k3.tsv")
 
 # The K1-K4 matrix of design-k1k4-1981.md (10.12 addendum) as the VERDICT knows it: the
 # scenario never names K, so applicability and the expected sync face are decided here.
-# (8 sync_status) K1 K2 synced, K3 offline, K4 offline->synced.
-SYNC_BY_CONFIG = {"k1": ("synced",), "k2": ("synced",), "k3": ("offline",),
+# (8 sync_status) K1 synced, K3 offline, K4 offline->synced.
+SYNC_BY_CONFIG = {"k1": ("synced",), "k3": ("offline",),
                   "k4": ("offline", "synced")}
 # Matrix N/A lines: a scenario that does not apply to a configuration is an explicit
-# line with its reason, never a green. K2 now seeds the write scenarios server-side
-# (hub CLI into the bridge's hub folder, BC_HUB_DIR unset), so it applies like K1/K3/K4.
+# line with its reason, never a green. Today every scenario applies to every K.
 N_A_BY_CONFIG = {}
 GENERATED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated")
 
@@ -112,7 +111,7 @@ def pair_diff(tree_text, hub_text):
 # contract:
 #   input: an artefact text (tree: pipe fields, hub: tab fields) and its separator.
 #   output: the rows with the sync field removed. The K1-K4 matrix deliberately
-#     fixes a different sync face per configuration (K3 offline, K1/K2 synced,
+#     fixes a different sync face per configuration (K3 offline, K1 synced,
 #     K4 offline->synced), so the cross-configuration "one tree" comparison must
 #     compare everything else; the sync face itself is checked against the
 #     matrix by matrix_check.
@@ -195,7 +194,7 @@ def compare(artifacts_dir):
 
 # START_VERIFY_CONFIG_PAIR
 # contract:
-#   input: config in {"k1","k2","k3","k4"}, artifacts_dir.
+#   input: config in {"k1","k3","k4"}, artifacts_dir.
 #   output: exit 0 only when both tree-<K>.txt and hub-<K>.tsv exist and agree;
 #     nonzero with an explicit reason line when either is missing or they diverge.
 # sideEffects: none.

@@ -18,7 +18,7 @@ The fleet-hub steps (`fleet-hub.*` semantics ids) are read at the client: the
 ConsoleDriver asks `bc_console hub-view` for the hub catalog at BC_HUB_DIR and
 records every row the scenario read; after the run those rows are written to
 tree-<K>.txt (config from --config or BC_HUB_CONFIG) for verify_kconfig.py.
-Usage: headless_runner.py [--driver model|console] [--config k1|k2|k3|k4]
+Usage: headless_runner.py [--driver model|console] [--config k1|k3|k4]
        [--allow-unwired] [--modelled] file.g.tsv...
 --modelled keeps only the tables of the scenarios the ModelDriver runs (MODEL_SCENARIOS).
 """
@@ -336,7 +336,7 @@ def model_for(rows):
 CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "timeline", "sync",
                            "react", "redact", "create-room", "invite", "join", "send-file",
                            "fetch-media", "ignore", "unignore", "leave", "forget", "room-info",
-                           "edit", "thread", "hub-view", "hub-tree", "offline-send",
+                           "edit", "thread", "hub-view", "hub-local", "offline-send",
                            "saved-file-sha"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OFFLINE_FEED_BUDGET = 60  # seconds an offline-send may take to show up in the room feed
@@ -652,8 +652,8 @@ class ConsoleDriver(Driver):
         env = self._env
         if getattr(self, "_cut", False) and (user is None or user == self.suffix):
             env = dict(self._env, BARECHAT_HS=self._dead_hs, STAND_HOMESERVER=self._dead_hs)
-        if verb == "hub-view":
-            # Offline hub catalog: no account, no password, no server.
+        if verb in ("hub-view", "hub-local"):
+            # The hub inside the app: no account, no password, no server.
             acc_pw = ""
             argv = [self.bin, verb] + list(args)
             self.log.append(argv)
@@ -1469,17 +1469,11 @@ class ConsoleDriver(Driver):
     #     one element, expect-absent checks it is gone (dup:slug = no duplicate room).
     # sideEffects: calls the hub catalog verb (read-only) and records what it read.
     def _hub_rows(self):
-        """Every row of the client's catalog view, as one catalog call prints it.
-
-        The verb is the topology's, not a K name: BC_HUB_VIEW_VERB is "hub-view"
-        (offline, BC_HUB_DIR) by default and "hub-tree" when the catalog lives on
-        a server the client is logged in to (BARECHAT_HS + the stand account).
-        """
-        verb = os.environ.get("BC_HUB_VIEW_VERB") or "hub-view"
-        v = self._call(verb)
+        """Every row of the client's catalog view, as one hub-view call prints it."""
+        v = self._call("hub-view")
         rows = v.get("rows")
         if not isinstance(rows, list):
-            raise RuntimeError("%s: rows missing" % verb)
+            raise RuntimeError("hub-view: rows missing")
         return [(str(r[0]), str(r[1])) for r in rows
                 if isinstance(r, (list, tuple)) and len(r) == 2]
 
@@ -1506,35 +1500,34 @@ class ConsoleDriver(Driver):
                 return tid
         return None
 
+    def _hub_act(self, tool, **args):
+        """One hub action of the core the app runs (bc_console hub-local call)."""
+        fields = {k: v for k, v in args.items() if v is not None}
+        v = self._call("hub-local", "call", tool, json.dumps(fields, ensure_ascii=False))
+        return v.get("result") or {}
+
     def _hub_task_project(self, task_id):
-        """The project of a stored task, read through the hub CLI (never guessed)."""
-        out = self._hub_cli("task", "list", "--json")
-        start = out.find("{")
-        if start < 0:
-            return ""
-        try:
-            data = json.loads(out[start:])
-        except ValueError:
-            return ""
-        for t in data.get("tasks", []):
-            if isinstance(t, dict) and str(t.get("id")) == task_id:
-                return t.get("project") or ""
+        """The project of a stored task, asked from the hub itself (never guessed)."""
+        rooms = self._call("hub-local", "rooms").get("result") or []
+        for room in rooms:
+            listed = self._call("hub-local", "call", "task_list",
+                                json.dumps({"project": room.get("slug")}))
+            items = (listed.get("result") or {}).get("items") or []
+            if any(str(t.get("id")) == task_id for t in items):
+                return room.get("slug") or ""
         return ""
 
-    def _hub_cli(self, *args):
-        """One hub CLI call against the fixture hub: the hub-side write channel of a scenario.
-
-        The fixture exports HUBD_DIR/HUBD_TEAM_DIR (and the queue dir) for its own directory,
-        so the write lands in the test hub and nowhere else.
-        """
-        argv = [os.environ.get("HUB_CLI") or "hub"] + list(args)
-        self.log.append(argv)
-        r = self.run(argv, env=self._env, capture_output=True, text=True,
-                     timeout=CONSOLE_TIMEOUT)
-        if r.returncode != 0:
-            raise RuntimeError("%s exit %s: %s" % (
-                " ".join(args), r.returncode, (r.stderr or r.stdout).strip()[:300]))
-        return r.stdout
+    def _hub_queue_append(self, role, text):
+        """A message to a role: the hub has no action for it, so the queue file is
+        appended in the hub's usual format, inside the fixture's own hub."""
+        hub_dir = self._env.get("BC_HUB_DIR")
+        if not hub_dir or os.path.basename(role) != role:
+            raise RuntimeError("owner message: no fixture hub for role %r" % (role,))
+        queues = os.path.join(hub_dir, "queues")
+        os.makedirs(queues, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
+        with open(os.path.join(queues, "%s.fixture.queue.md" % role), "a", encoding="utf-8") as fh:
+            fh.write("## %s from owner\n%s\n" % (stamp, text))
 
     def _hub_shown(self, sid):
         values = self._hub_values(sid)
@@ -1580,17 +1573,16 @@ class ConsoleDriver(Driver):
                     self.why = "status: no card is selected"
                     return False
                 if value in ("high", "med", "normal"):
-                    self._hub_cli("task", "update", self.hub_card, "-i", value,
-                                  "--by", "fixture-role")
+                    self._hub_act("task_set", id=self.hub_card, priority=value)
                     return True
                 if value in ("✅", "❌"):
                     project = self.hub_project or self._hub_task_project(self.hub_card)
                     if not project:
                         self.why = "decision: the card has no project"
                         return False
-                    self._hub_cli("decide", "approved" if value == "✅" else "rejected",
-                                  "--why", "hub scenario reaction on the task card",
-                                  "-p", project, "--by", "fixture-role")
+                    verdict = "approved" if value == "✅" else "rejected"
+                    self._hub_act("report", kind="decision", project=project, agent="fixture-role",
+                                  text=verdict + ": hub scenario reaction on the task card")
                     return True
                 self.why = "status: unknown edit value %r" % (value,)
                 return False
@@ -1598,8 +1590,7 @@ class ConsoleDriver(Driver):
                 if not self.hub_project:
                     self.why = "task button: no project room is selected"
                     return False
-                self._hub_cli("task", "add", value or "agent task", "-p", self.hub_project,
-                              "--by", "fixture-role")
+                self._hub_act("task_add", title=value or "agent task", project=self.hub_project)
                 return True
             if self._hub_shown(sid) is None:
                 self.why = "%s is absent" % sid
@@ -1609,11 +1600,10 @@ class ConsoleDriver(Driver):
             if not self.hub_role:
                 self.why = "owner message: no agent contact is selected"
                 return False
-            args = ["queue", "send", self.hub_role, value or "", "--from", "owner",
-                    "--new-reader"]
+            text = value or ""
             if self.hub_card:
-                args += ["--task", self.hub_card]
-            self._hub_cli(*args)
+                text += " #" + self.hub_card
+            self._hub_queue_append(self.hub_role, text)
             return True
         if action == "wait-sync":
             # K3 is the standalone offline hub: one re-read of the catalog is the sync round.
@@ -1750,9 +1740,8 @@ def write_tree(config, rows, out_dir=None):
 
     This is the tree producer of the K verdict: it holds only what the client
     observed during the scene, never a store export. The artefacts directory is
-    its own (BC_TREE_OUT_DIR, or --out-dir), never BC_HUB_DIR: on K2 the catalog
-    lives on a server and there is no local hub folder to write into. Returns
-    the path, or None when there is no configuration or no artefacts directory.
+    its own (BC_TREE_OUT_DIR, or --out-dir), never BC_HUB_DIR: nothing of a run is
+    written into the hub. Returns the path, or None when there is no configuration or no artefacts directory.
     """
     out_dir = out_dir or os.environ.get("BC_TREE_OUT_DIR")
     if not config or not out_dir:

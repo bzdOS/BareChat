@@ -55,6 +55,31 @@ def test_store_rows_read_the_stored_tasks():
         ])
 
 
+def test_task_events_of_the_core_are_folded_in_time_order():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "tasks.n1.events.jsonl"), "w", encoding="utf-8") as fh:
+            for event in (
+                    {"ev": "add", "id": "n1-1", "ts": "1", "t": {"id": "n1-1", "text": "one",
+                                                               "importance": "normal", "project": "p1"}},
+                    {"ev": "set", "id": "n1-1", "ts": "2", "patch": {"importance": "high"}}):
+                fh.write(json.dumps(event) + "\n")
+        rows = E.store_rows(d)
+        assert (IDS["task-status"], "n1-1 high") in rows
+        assert (IDS["task-status"], "n1-1 normal") not in rows
+        assert (IDS["project-room"], "p1") in rows
+
+
+def test_a_project_card_without_tasks_is_a_room():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "projects", "history"))
+        with open(os.path.join(d, "projects", "home.md"), "w", encoding="utf-8") as fh:
+            fh.write("# Home\n")
+        assert (IDS["project-room"], "home") in E.store_rows(d)
+        assert (IDS["project-room"], "history") not in E.store_rows(d)
+
+
 def test_a_missing_store_is_an_empty_hub():
     import tempfile
     with tempfile.TemporaryDirectory() as d:

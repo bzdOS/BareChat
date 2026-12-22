@@ -12,7 +12,7 @@
 # input: see common.sh; K1_KEEP=1 keeps the dir, K1_MUTATE_AFTER_VIEW=1 proves
 #   the verdict red when the catalog changes after the view.
 # output: tree-k1.txt and hub-k1.tsv in the fixture dir; the verdict and the
-#   matrix check (sync must be "synced", the K2-only N/A lines do not apply).
+#   matrix check (sync must be "synced").
 # sideEffects: creates and removes its own fresh temp hub directory only.
 # END_FIXTURE_K1
 set -euo pipefail

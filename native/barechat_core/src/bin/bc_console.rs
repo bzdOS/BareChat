@@ -664,50 +664,6 @@ fn cmd_hub_local(args: &[String]) -> Result<(), String> {
 }
 // END_CMD_HUB_LOCAL
 
-// START_CMD_HUB_TREE
-// purpose: READ-ONLY hub tree from the SERVER: the hub catalog as the bridge replicated
-//   it into rooms (hub files in the hub room, queue blocks in the queue rooms) folded
-//   back into catalog files and normalised by the SAME reader the offline hub-view uses -
-//   one schema, whatever the source. Server form of login/sync/rooms, then GET /messages.
-// input: hs, user, pass, device_id (BC_TOKEN_FILE works through the same auth path).
-// output: one JSON line {ok, op:"hub-tree", space, sync, rows:[[semantics id, value]...]}.
-// sideEffects: login/sync reads and GET /messages only.
-async fn cmd_hub_tree(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<(), String> {
-    const ROOM_EVENT_CAP: usize = 20000;
-    let client = authed_client(hs, user, pass, device_id).await?;
-    first_sync(&client).await?;
-    let mut files = std::collections::BTreeMap::new();
-    for room in client.joined_rooms() {
-        // The timeline carries the append log (journal, task events); the state
-        // carries the card sections and a queue room's role. Both are the hub.
-        let mut events = barechat_core::console_fetch_all_raw(&room, ROOM_EVENT_CAP).await?;
-        let req = ruma::api::client::state::get_state_events::v3::Request::new(room.room_id().to_owned());
-        let state = client.send(req).await.map_err(|e| e.to_string())?;
-        events.extend(state.room_state.iter().filter_map(|raw| {
-            serde_json::from_str::<serde_json::Value>(raw.json().get()).ok()
-        }));
-        files.extend(barechat_core::hub_room_catalog::fold_hub_files(&events));
-        files.extend(barechat_core::hub_room_catalog::fold_queue_files(&events));
-    }
-    let mut catalog = barechat_core::hub_catalog::read_hub_catalog_files(&files);
-    // We are talking to a server: the sync face is the connected one, not a marker file.
-    catalog.sync = "synced".to_string();
-    let rows: Vec<serde_json::Value> = catalog
-        .rows()
-        .into_iter()
-        .map(|(id, value)| serde_json::json!([id, value]))
-        .collect();
-    out(&serde_json::json!({
-        "ok": true,
-        "op": "hub-tree",
-        "space": catalog.space,
-        "sync": catalog.sync,
-        "rows": rows,
-    }));
-    Ok(())
-}
-// END_CMD_HUB_TREE
-
 async fn cmd_view(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     first_sync(&client).await?;
@@ -1097,10 +1053,9 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|hub-tree|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
-    eprintln!("  hub-tree <user> <pass>: READ-ONLY, the same catalog rows read from the SERVER (hub files and queue blocks replicated into rooms); needs BARECHAT_HS and a login");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     eprintln!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     eprintln!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
@@ -1120,11 +1075,10 @@ fn usage() -> ! {
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|hub-tree|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     println!("  hub-local: the hub inside the app in BC_HUB_DIR (made when empty): rooms | view <room> | call <tool> <args-json> | join <-|@FILE> | sync | status; no BARECHAT_HS, no login");
-    println!("  hub-tree <user> <pass>: READ-ONLY, the same catalog rows read from the SERVER (hub files and queue blocks replicated into rooms); needs BARECHAT_HS and a login");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     println!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     println!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
@@ -1975,7 +1929,6 @@ async fn real_main() {
             cmd_timeline(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), limit).await
         }
         "rooms" => cmd_rooms(&hs, get(0, "user"), get(1, "pass"), device_id).await,
-        "hub-tree" => cmd_hub_tree(&hs, get(0, "user"), get(1, "pass"), device_id).await,
         "chat-list" => {
             let cfg = match pos.iter().position(|p| *p == "--config") {
                 Some(i) => *pos.get(i + 1).unwrap_or_else(|| { eprintln!("--config needs a JSON value"); usage(); }),

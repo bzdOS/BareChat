@@ -124,14 +124,20 @@ def test_matrix_missing_sync_row_is_red(tmp_path, capsys):
     assert "sync scenario produced no artefact" in capsys.readouterr().out
 
 
-def test_matrix_k2_na_lines_are_explicit_with_reason(tmp_path, capsys):
+def with_na(monkeypatch):
+    monkeypatch.setitem(V.N_A_BY_CONFIG, "k3", [(name, "write scenario is N/A on K3") for name in
+                                               ("task_card_status", "reaction_decision", "role_reply")])
+
+
+def test_matrix_na_lines_are_explicit_with_reason(tmp_path, capsys, monkeypatch):
+    with_na(monkeypatch)
     sync = V.HUB_IDS["sync"]
-    path = write(tmp_path, "tree-k2.txt", f"{sync}|synced\n")
-    assert V.matrix_check("k2", path) == 0
+    path = write(tmp_path, "tree-k3.txt", f"{sync}|offline\n")
+    assert V.matrix_check("k3", path) == 0
     out = capsys.readouterr().out
     for name in ("task_card_status", "reaction_decision", "role_reply"):
-        assert f"N/A k2 {name}:" in out
-    assert out.count("N/A on K2") == 3
+        assert f"N/A k3 {name}:" in out
+    assert out.count("N/A on K3") == 3
 
 
 def test_matrix_is_not_applied_without_a_hub_row(tmp_path, capsys):
@@ -142,28 +148,30 @@ def test_matrix_is_not_applied_without_a_hub_row(tmp_path, capsys):
 
 # --- the cross-config comparison and the documented N/A write rows ----------------
 
-def test_na_semantics_names_the_widgets_of_the_write_scenarios():
-    ids = V.na_semantics("k2")
+def test_na_semantics_names_the_widgets_of_the_write_scenarios(monkeypatch):
+    with_na(monkeypatch)
+    ids = V.na_semantics("k3")
     # the three N/A scenarios' generated steps touch exactly these hub widgets
     for key in ("fleet-hub.task-status", "fleet-hub.hub-board", "fleet-hub.agent-step"):
         assert key in ids, key
-    assert V.na_semantics("k1") == {} and V.na_semantics("k3") == {}
+    assert V.na_semantics("k1") == {} and V.na_semantics("k4") == {}
 
 
-def test_cross_config_na_rows_are_explicit_not_red(tmp_path, capsys):
+def test_cross_config_na_rows_are_explicit_not_red(tmp_path, capsys, monkeypatch):
+    with_na(monkeypatch)
     sync = V.HUB_IDS["sync"]
-    # K2 has no local hub: its N/A write scenarios leave the baseline value.
+    # A configuration with N/A write scenarios leaves the baseline value.
     write(tmp_path, "tree-k1.txt",
           f"{sync}|synced\nfleet-hub.task-status|card-1 high\nfleet-hub.space|Флот\n")
     write(tmp_path, "hub-k1.tsv",
           f"{sync}\tsynced\nfleet-hub.task-status\tcard-1 high\nfleet-hub.space\tФлот\n")
-    write(tmp_path, "tree-k2.txt",
-          f"{sync}|synced\nfleet-hub.task-status|card-1 normal\nfleet-hub.space|Флот\n")
-    write(tmp_path, "hub-k2.tsv",
-          f"{sync}\tsynced\nfleet-hub.task-status\tcard-1 normal\nfleet-hub.space\tФлот\n")
+    write(tmp_path, "tree-k3.txt",
+          f"{sync}|offline\nfleet-hub.task-status|card-1 normal\nfleet-hub.space|Флот\n")
+    write(tmp_path, "hub-k3.tsv",
+          f"{sync}\toffline\nfleet-hub.task-status\tcard-1 normal\nfleet-hub.space\tФлот\n")
     assert V.compare(str(tmp_path)) == 0
     out = capsys.readouterr().out
-    assert "N/A tree k1-k2 fleet-hub.task-status" in out
+    assert "N/A tree k1-k3 fleet-hub.task-status" in out
     assert "task_card_status" in out and "reaction_decision" in out
     assert "verify_kconfig: OK" in out
 
@@ -172,9 +180,9 @@ def test_cross_config_non_na_divergence_stays_red(tmp_path, capsys):
     sync = V.HUB_IDS["sync"]
     write(tmp_path, "tree-k1.txt", f"{sync}|synced\nfleet-hub.space|Флот\n")
     write(tmp_path, "hub-k1.tsv", f"{sync}\tsynced\nfleet-hub.space\tФлот\n")
-    write(tmp_path, "tree-k2.txt", f"{sync}|synced\nfleet-hub.space|другое\n")
-    write(tmp_path, "hub-k2.tsv", f"{sync}\tsynced\nfleet-hub.space\tдругое\n")
+    write(tmp_path, "tree-k4.txt", f"{sync}|synced\nfleet-hub.space|другое\n")
+    write(tmp_path, "hub-k4.tsv", f"{sync}\tsynced\nfleet-hub.space\tдругое\n")
     assert V.compare(str(tmp_path)) != 0
     out = capsys.readouterr().out
-    assert "FAIL: tree-k1.txt != tree-k2.txt" in out
+    assert "FAIL: tree-k1.txt != tree-k4.txt" in out
     assert "fleet-hub.space" in out

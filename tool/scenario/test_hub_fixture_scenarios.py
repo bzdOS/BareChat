@@ -127,16 +127,6 @@ def client_write_scenarios():
     return names
 
 
-def test_k2_na_lines_are_exactly_the_client_write_scenarios():
-    # K2 has no local hub, so a client write would go to whatever hub the CLI
-    # falls back to. Every such scenario must be an explicit N/A, with a reason.
-    na = V.N_A_BY_CONFIG.get("k2", [])
-    assert {name for name, _ in na} == client_write_scenarios()
-    assert all(reason for _, reason in na)
-    assert {name for name, _ in na} <= {os.path.basename(p)[: -len(".hub.g.tsv")]
-                                       for p in hub_tables(GENERATED)}
-
-
 # --- the generated set covers the hub screen, and stays on it --------------------
 
 SCHEMA = os.path.join(ROOT, "schema", "barechat.xml")
@@ -214,13 +204,13 @@ def test_a_new_table_enters_the_grid(tmp_path):
     (steps / "zz_slice_probe.hub.g.tsv").write_text("step\taction\n", encoding="utf-8")
     g = HM.grid(str(steps))
     assert list(g) == ["zz_slice_probe"]
-    assert g["zz_slice_probe"]["k2"] == "run"
+    assert g["zz_slice_probe"]["k1"] == "run"
 
 
 def test_a_na_line_without_a_table_is_missing(tmp_path, monkeypatch):
     steps = tmp_path / "generated"
     steps.mkdir()
     (steps / "real.hub.g.tsv").write_text("step\taction\n", encoding="utf-8")
-    monkeypatch.setitem(V.N_A_BY_CONFIG, "k2", [("ghost", "write scenario is N/A on K2")])
-    assert HM.missing(str(steps)) == [("k2", "ghost")]
+    monkeypatch.setitem(V.N_A_BY_CONFIG, "k3", [("ghost", "write scenario is N/A on K3")])
+    assert HM.missing(str(steps)) == [("k3", "ghost")]
     assert HM.render_markdown(str(steps)).count("ghost") == 0

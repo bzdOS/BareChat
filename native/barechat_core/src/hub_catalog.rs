@@ -90,7 +90,7 @@ impl HubCatalog {
 //   input: rel - a path relative to the catalog root ("", "projects", "journal.a.jsonl").
 //   output: list - the file names directly inside that folder; read - one file's text.
 //     A missing folder or file is empty, never an error (the catalog's own rule).
-// sideEffects: none; DirSource reads the folder, MapSource a map already in memory.
+// sideEffects: none; DirSource reads the folder.
 pub trait CatalogSource {
     fn list(&self, rel: &str) -> Vec<String>;
     fn read(&self, rel: &str) -> Option<String>;
@@ -116,29 +116,6 @@ impl CatalogSource for DirSource<'_> {
 
     fn read(&self, rel: &str) -> Option<String> {
         std::fs::read_to_string(self.0.join(rel)).ok()
-    }
-}
-
-/// The catalog as files in memory: the hub files a server replicated into rooms.
-pub struct MapSource<'a>(pub &'a std::collections::BTreeMap<String, String>);
-
-impl CatalogSource for MapSource<'_> {
-    fn list(&self, rel: &str) -> Vec<String> {
-        let prefix = if rel.is_empty() { String::new() } else { format!("{}/", rel.trim_end_matches('/')) };
-        let mut names: Vec<String> = self
-            .0
-            .keys()
-            .filter_map(|key| key.strip_prefix(&prefix))
-            .filter(|rest| !rest.is_empty() && !rest.contains('/'))
-            .map(str::to_string)
-            .collect();
-        names.sort();
-        names.dedup();
-        names
-    }
-
-    fn read(&self, rel: &str) -> Option<String> {
-        self.0.get(rel).cloned()
     }
 }
 // END_HUB_CATALOG_SOURCE
@@ -202,10 +179,10 @@ fn task_row(t: &serde_json::Value) -> Option<TaskRow> {
 // contract:
 //   input: src - the catalog source.
 //   output: the task cards and statuses, one row per task id: tasks.json first,
-//     then the task event mirrors (tasks.<node>.events.jsonl, each event's `t` is
-//     the task at that moment) for ids tasks.json does not hold. A server
-//     replicates the event mirror, a local hub also has tasks.json; both give the
-//     same rows.
+//     then, for ids tasks.json does not hold, the task event mirrors of every node
+//     (tasks.<node>.events.jsonl) folded in time order: an event's `t` is the whole
+//     task, a "set" event's `patch` changes only the fields it names. The core's own
+//     hub writes only the mirrors; a hubd hub also has tasks.json.
 // sideEffects: reads the source only.
 fn stored_tasks(src: &dyn CatalogSource) -> Vec<TaskRow> {
     let mut from_store = BTreeSet::new();
@@ -220,16 +197,35 @@ fn stored_tasks(src: &dyn CatalogSource) -> Vec<TaskRow> {
             by_id.insert(row.id.clone(), row);
         }
     }
-    for name in src.list("") {
-        let Some(rest) = name.strip_prefix("tasks.") else { continue };
-        if !rest.ends_with(".events.jsonl") {
-            continue;
+    let mut events = Vec::new();
+    let mut names = src.list("");
+    names.sort();
+    for name in names {
+        if name.starts_with("tasks.") && name.ends_with(".events.jsonl") {
+            events.extend(json_lines(src.read(&name).unwrap_or_default()));
         }
-        for line in src.read(&name).unwrap_or_default().lines() {
-            let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else { continue };
-            let Some(row) = event.get("t").and_then(task_row) else { continue };
+    }
+    // Stable: events of one file keep their order when the stamps are equal.
+    events.sort_by_key(|e| e.get("ts").map(|ts| ts.as_str().map_or_else(|| ts.to_string(), str::to_string)));
+    for event in events {
+        if let Some(row) = event.get("t").and_then(task_row) {
             if !from_store.contains(&row.id) {
                 by_id.insert(row.id.clone(), row);
+            }
+            continue;
+        }
+        let (Some(id), Some(patch)) = (event.get("id").and_then(|v| v.as_str()), event.get("patch")) else {
+            continue;
+        };
+        if from_store.contains(id) {
+            continue;
+        }
+        if let Some(row) = by_id.get_mut(id) {
+            if let Some(text) = patch.get("text").and_then(|v| v.as_str()) {
+                row.text = text.to_string();
+            }
+            if let Some(importance) = patch.get("importance").and_then(|v| v.as_str()) {
+                row.importance = importance.to_string();
             }
         }
     }
@@ -339,14 +335,6 @@ pub fn read_hub_catalog(dir: &Path) -> Result<HubCatalog, String> {
     Ok(read_hub_catalog_source(&DirSource(dir)))
 }
 
-/// Read the client view from the catalog files a server replicated into rooms
-/// (path -> text). Same reader as the offline folder: one schema, two sources.
-pub fn read_hub_catalog_files(
-    files: &std::collections::BTreeMap<String, String>,
-) -> HubCatalog {
-    read_hub_catalog_source(&MapSource(files))
-}
-
 /// Read the client view from any catalog source.
 pub fn read_hub_catalog_source(src: &dyn CatalogSource) -> HubCatalog {
     let tasks = stored_tasks(src);
@@ -386,6 +374,19 @@ pub fn read_hub_catalog_source(src: &dyn CatalogSource) -> HubCatalog {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn a_set_event_patches_the_stored_task() {
+        let dir = TempDir::new("set-event");
+        let events = concat!(
+            r#"{"ev":"add","id":"n1-1","t":{"id":"n1-1","text":"one","importance":"normal"},"ts":"1"}"#,
+            "\n",
+            r#"{"ev":"set","id":"n1-1","patch":{"importance":"high"},"ts":"2"}"#,
+            "\n"
+        );
+        fs::write(dir.0.join("tasks.n1.events.jsonl"), events).unwrap();
+        assert_eq!(read_hub_catalog(&dir.0).unwrap().task_statuses, vec!["n1-1 high".to_string()]);
+    }
 
     struct TempDir(std::path::PathBuf);
 

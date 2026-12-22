@@ -64,7 +64,7 @@ reset; newm >/dev/null; bash "$SCRIPT"
 chk "a: row OK" "$(line | cut -d' ' -f1,2)" "HUBFIXTURE OK"
 chk "a: verify in row" "$(line | grep -c 'verify_kconfig=OK')" 1
 chk "a: nine tables in row" "$(line | grep -o 'scenarios=9')" "scenarios=9"
-chk "a: fixture called four times" "$(wc -l < "$T/hf_called")" 4
+chk "a: fixture called three times" "$(wc -l < "$T/hf_called")" 3
 chk "a: note carries the row" "$(grep 'push_build verdict' "$T/hub" | grep -c 'HUBFIXTURE OK')" 1
 chk "a: verdict3 has five rows" "$(wc -l < "$S/master/verdict3")" 5
 chk "a: fifth row is the fixture row" "$(v3line | cut -d' ' -f1,2)" "HUBFIXTURE OK"

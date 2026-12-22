@@ -35,11 +35,21 @@ fn lock() -> MutexGuard<'static, Option<Open>> {
     HUB.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+// START_HUB_NODE_FILE
+/// purpose: `<hub dir>.node`. The whole directory name is kept: `with_extension`
+///   would give `hub.a` and `hub.b` the same file.
+fn node_file(dir: &Path) -> Result<PathBuf, String> {
+    let mut name = dir.file_name().ok_or("hub node name: the hub folder has no name")?.to_os_string();
+    name.push(".node");
+    Ok(dir.with_file_name(name))
+}
+// END_HUB_NODE_FILE
+
 // START_HUB_NODE_NAME
 /// purpose: the name this device writes its hub records under; made once and
 ///   kept beside the hub directory, so it is not part of what is replicated.
 fn node_name(dir: &Path) -> Result<String, String> {
-    let file = dir.with_extension("node");
+    let file = node_file(dir)?;
     if let Ok(name) = std::fs::read_to_string(&file) {
         if !name.trim().is_empty() {
             return Ok(name.trim().to_owned());

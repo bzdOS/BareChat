@@ -38,7 +38,7 @@ def test_identical_trees_are_equal(tmp_path, capsys):
     one = tmp_path / "one"
     two = tmp_path / "two"
     tree(one, "tree-k1.txt", rows)
-    tree(two, "tree-k2.txt", rows)
+    tree(two, "tree-k4.txt", rows)
     rc, out = run(capsys, one, two)
     assert rc == 0
     assert "OK" in out

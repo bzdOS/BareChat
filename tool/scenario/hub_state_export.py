@@ -5,8 +5,8 @@
 # START_MODULE_HUB_STATE_EXPORT
 # MODULE: hub_state_export.py
 # purpose: the hub-state producer of the K1-K4 verdict: print hub-<K>.tsv rows from the
-#   hub state a fixture created (tasks.json, the journal, the queue files and the sync
-#   marker), independently of the client view that writes tree-<K>.txt. The client reads
+#   hub state a fixture created (tasks.json and the task events, the journal, the queue
+#   files and the sync marker), independently of the client view that writes tree-<K>.txt. The client reads
 #   the hub through the core; this reads the same hub state in Python with its own
 #   parsers - two producers that share no expression, so a view that hides, invents or
 #   renames an entry turns the pair red.
@@ -32,12 +32,57 @@ HUB_IDS = SEMANTICS_IDS["fleet-hub"]
 SPACE_NAME = os.environ.get("BC_HUB_STATE_SPACE", "Флот")
 
 
+def _task_events(hub_dir):
+    """Events of the task mirrors (tasks.<node>.events.jsonl) of every node, oldest first."""
+    events = []
+    try:
+        names = sorted(n for n in os.listdir(hub_dir)
+                       if n.startswith("tasks.") and n.endswith(".events.jsonl"))
+    except OSError:
+        return events
+    for name in names:
+        try:
+            with open(os.path.join(hub_dir, name), encoding="utf-8") as fh:
+                for line in fh:
+                    try:
+                        e = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(e, dict):
+                        events.append(e)
+        except OSError:
+            continue
+    return sorted(events, key=lambda e: str(e.get("ts") or ""))
+
+
 def _tasks(hub_dir):
+    """The stored tasks: tasks.json, and for the ids it does not hold the task events folded
+    in order (an "add" carries the whole task `t`, a "set" only the changed fields `patch`)."""
     try:
         with open(os.path.join(hub_dir, "tasks.json"), encoding="utf-8") as fh:
             data = json.load(fh)
-        return [t for t in data.get("tasks", []) if isinstance(t, dict)]
+        stored = [t for t in data.get("tasks", []) if isinstance(t, dict)]
     except (OSError, ValueError):
+        stored = []
+    held = {str(t.get("id") or "") for t in stored}
+    folded = {}
+    for e in _task_events(hub_dir):
+        t, patch = e.get("t"), e.get("patch")
+        if isinstance(t, dict) and t.get("id"):
+            folded[str(t["id"])] = dict(t)
+        elif isinstance(patch, dict) and str(e.get("id")) in folded:
+            folded[str(e["id"])].update(patch)
+    return stored + [t for tid, t in sorted(folded.items()) if tid not in held]
+
+
+def _project_cards(hub_dir):
+    """Slugs of the project cards (projects/<slug>.md): a project with no task yet is
+    still a project of the hub (the hub's own home project is one)."""
+    try:
+        with os.scandir(os.path.join(hub_dir, "projects")) as entries:
+            return [e.name[:-len(".md")] for e in entries
+                    if e.is_file() and e.name.endswith(".md") and e.name != ".md"]
+    except OSError:
         return []
 
 
@@ -119,8 +164,8 @@ def _sync(hub_dir):
 # START_HUB_STORE_ROWS
 # contract:
 #   input: hub_dir - the hub folder a fixture created.
-#   output: sorted [(semantics id, value)]: one project-room row per project the stored
-#     tasks name, one agent-contact row per assignee they carry, one task-card and one
+#   output: sorted [(semantics id, value)]: one project-room row per project card and per
+#     project the stored tasks name, one agent-contact row per assignee they carry, one task-card and one
 #     task-status row per stored task, one thread row per journal line naming a task, the
 #     board's decision texts, the queue block texts and the sync field. A missing file is
 #     an empty part of the hub, not an error.
@@ -129,6 +174,7 @@ def store_rows(hub_dir):
     tasks = _tasks(hub_dir)
     journal = _journal(hub_dir)
     rows = [(HUB_IDS["project-room"], t["project"]) for t in tasks if t.get("project")]
+    rows += [(HUB_IDS["project-room"], slug) for slug in _project_cards(hub_dir)]
     rows += [(HUB_IDS["agent-contact"], t["assignee"]) for t in tasks if t.get("assignee")]
     for t in tasks:
         tid = str(t.get("id") or "")

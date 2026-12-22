@@ -2276,7 +2276,7 @@ headless_step() { # dir
 #   to <branch dir>/hubfixture/.
 # intent: The nine generated *.hub.g.tsv step tables are otherwise never executed: the headless
 #   gate (scripts/headless_gate.sh) and the widget test (test/barechat/schema_scenarios_test.dart)
-#   run only *.headless.g.tsv. Each fixture seeds a fresh temp hub with the hub CLI, runs the
+#   run only *.headless.g.tsv. Each fixture seeds a fresh temp hub with the console's hub-local commands, runs the
 #   whole scenario set through bc_console, exports the store and compares client view against
 #   store with verify_kconfig.py. A fixture that fails, or a run with fewer than nine distinct
 #   .hub.g.tsv tables executed, fails the build: a green row is proof the scenarios ran.
@@ -2297,7 +2297,7 @@ hub_fixture_step() { # dir
   fi
   console_for_sha "$hd"
   if [ -z "${PB_HUBFIXTURE_CMD:-}" ]; then mkdir -p "$hd/artifacts"; fi
-  for config in k1 k2 k3 k4; do
+  for config in k1 k3 k4; do
     if [ -n "${PB_HUBFIXTURE_CMD:-}" ]; then
       ( cd "$WT" && bash -c "$PB_HUBFIXTURE_CMD" "$config" ) > "$hd/$config.log" 2>&1
     else
@@ -2339,7 +2339,7 @@ hub_fixture_step() { # dir
     fi
   fi
   if [ "$ok" = 1 ] && [ "$n" -ge 9 ]; then
-    v=OK; last="verify_kconfig=OK scenarios=$n configs=k1,k2,k3,k4"
+    v=OK; last="verify_kconfig=OK scenarios=$n configs=k1,k3,k4"
   else
     v=FAIL
     if [ "$ok" = 1 ] && [ "$n" -lt 9 ]; then last="only $n of 9 hub scenario tables ran"; fi
