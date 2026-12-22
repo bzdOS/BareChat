@@ -2118,6 +2118,7 @@ class BCChatListController extends BCChatListState
       return;
     }
     PerfTrace.event('room_open');
+    PerfTrace.watchStall('room_open')(const Duration(seconds: 2));
     // Three-column shell: the chat opens in the pane beside the list.
     final pane = widget.shell ?? _hostShell;
     if (pane != null && pane.paneActive) {

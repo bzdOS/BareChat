@@ -360,6 +360,7 @@ class AccountManager extends ChangeNotifier {
     final b = backend ?? BareChatBackend();
     // The switch as the user feels it, on a live app's performance trace.
     PerfTrace.event('account_switch_begin');
+    final stall = PerfTrace.watchStall('account_switch');
     final watch = Stopwatch()..start();
     Object? failure;
     try {
@@ -383,6 +384,8 @@ class AccountManager extends ChangeNotifier {
         ms: watch.elapsedMilliseconds,
         error: failure,
       );
+      // Previews are still being read after the switch returns.
+      stall(const Duration(seconds: 3));
     }
     notifyListeners();
   }

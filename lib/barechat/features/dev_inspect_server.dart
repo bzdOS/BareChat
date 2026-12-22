@@ -315,6 +315,51 @@ class DevInspectServer {
     _ => null,
   };
 
+  /// purpose: the nodes whose label contains [pattern] (lower case).
+  @visibleForTesting
+  static List<SemanticsNode> matchByLabel(SemanticsNode root, String pattern) =>
+      _nodes(root)
+          .where(
+            (n) => n
+                .getSemanticsData()
+                .attributedLabel
+                .string
+                .toLowerCase()
+                .contains(pattern),
+          )
+          .toList();
+
+  /// purpose: the [index]-th (tree order) element carrying the schema's
+  /// semantics id, as the node that takes the action: the element's own node,
+  /// or the first one below it that offers any. A script names an element this
+  /// way, never by its caption. Empty when there is no such element.
+  @visibleForTesting
+  static List<SemanticsNode> matchByIdentifier(
+    SemanticsNode root,
+    String identifier,
+    int index,
+  ) {
+    final found = _nodes(
+      root,
+    ).where((n) => n.getSemanticsData().identifier == identifier).toList();
+    if (index < 0 || index >= found.length) return const [];
+    final own = found[index];
+    return [
+      _nodes(
+        own,
+      ).firstWhere((n) => n.getSemanticsData().actions != 0, orElse: () => own),
+    ];
+  }
+
+  static List<SemanticsNode> _nodes(SemanticsNode root) {
+    final out = <SemanticsNode>[root];
+    root.visitChildren((child) {
+      out.addAll(_nodes(child));
+      return true;
+    });
+    return out;
+  }
+
   static Future<void> _handleActivate(HttpRequest req) async {
     if (req.method != 'POST') {
       await _replyJson(req, {
@@ -324,9 +369,11 @@ class DevInspectServer {
     }
     final body = await _readBody(req);
     final pattern = (body['label'] ?? '').toString().toLowerCase();
-    if (pattern.isEmpty) {
+    final identifier = (body['identifier'] ?? '').toString();
+    final index = int.tryParse('${body['index'] ?? 0}') ?? 0;
+    if (pattern.isEmpty && identifier.isEmpty) {
       await _replyJson(req, {
-        'error': 'missing required field "label"',
+        'error': 'missing required field "label" or "identifier"',
       }, status: HttpStatus.badRequest);
       return;
     }
@@ -347,23 +394,14 @@ class DevInspectServer {
       return;
     }
 
-    final matches = <SemanticsNode>[];
-    void visit(SemanticsNode node) {
-      final data = node.getSemanticsData();
-      if (data.attributedLabel.string.toLowerCase().contains(pattern)) {
-        matches.add(node);
-      }
-      node.visitChildren((child) {
-        visit(child);
-        return true;
-      });
-    }
-
-    visit(root);
+    final matches = identifier.isEmpty
+        ? matchByLabel(root, pattern)
+        : matchByIdentifier(root, identifier, index);
 
     if (matches.isEmpty) {
       await _replyJson(req, {
-        'error': 'no semantics node matches "$pattern"',
+        'error':
+            'no semantics node matches "${identifier.isEmpty ? pattern : identifier}"',
       }, status: HttpStatus.notFound);
       return;
     }
@@ -650,6 +688,7 @@ class DevInspectServer {
       // of the ancestor StatefulWidget (the login page), which re-evaluates
       // onPressed for the Sign In button.
       TextEditingController? ctrl;
+      ValueChanged<String>? onChanged;
       Element? ctrlElement;
       {
         final binding = WidgetsBinding.instance;
@@ -660,6 +699,7 @@ class DevInspectServer {
             final widget = element.widget;
             if (widget is TextField && widget.key == ValueKey(valueKey)) {
               ctrl = widget.controller;
+              onChanged = widget.onChanged;
               ctrlElement = element;
               return;
             }
@@ -673,6 +713,9 @@ class DevInspectServer {
       if (ctrl != null && ctrlElement != null) {
         ctrl!.text = value;
         ctrl!.selection = TextSelection.collapsed(offset: value.length);
+        // As typing would: a form that keeps its submit button disabled until
+        // a field reports a change otherwise never enables it.
+        onChanged?.call(value);
 
         // Walk up to the nearest StatefulElement and call setState to
         // force a rebuild of the login page. Without this, the Sign In
@@ -862,9 +905,11 @@ class DevInspectServer {
       final value = data.attributedValue.string;
       final tooltip = data.tooltip;
       final rect = MatrixUtils.transformRect(global, node.rect);
+      final identifier = data.identifier;
       final named = label.isNotEmpty || tooltip.isNotEmpty;
       final actionable = data.actions != 0;
-      if (!rect.isEmpty && (named || value.isNotEmpty || actionable)) {
+      if (!rect.isEmpty &&
+          (named || value.isNotEmpty || actionable || identifier.isNotEmpty)) {
         nodes.add({
           'id': node.id,
           'depth': depth,
@@ -882,6 +927,7 @@ class DevInspectServer {
             if (data.flagsCollection.isSlider) 'slider',
           ],
           'label': label,
+          if (identifier.isNotEmpty) 'identifier': identifier,
           if (tooltip.isNotEmpty) 'tooltip': tooltip,
           if (label.isEmpty && tooltip.isNotEmpty && actionable)
             'TOOLTIP_ONLY_NOT_FINDABLE_BY_LABEL': true,

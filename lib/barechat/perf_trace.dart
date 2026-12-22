@@ -197,6 +197,45 @@ class PerfTrace {
   /// a duration or the failure that stopped it. For the few spots where a
   /// `catch` would otherwise swallow the only evidence (e.g. the cold-start
   /// room read) — names and numbers, never room or message content.
+  // START_STALL_WATCH
+  static const Duration _stallTick = Duration(milliseconds: 8);
+  static final Map<String, void Function()> _stalls = <String, void Function()>{};
+
+  /// Lets a test without a started trace measure too.
+  @visibleForTesting
+  static bool watchStallsUnstarted = false;
+
+  /// purpose: measure the longest stretch in which the UI isolate ran nothing
+  /// (what the user sees as a hang) from now until the returned closer's window
+  /// ends; reports it as the app event `<name>_stall` with `ms`.
+  /// input: name of the action. output: closer taking how long to keep watching.
+  /// sideEffects: an 8 ms timer while the window is open; nothing when the
+  /// trace is not running. A second window of the same name closes the first.
+  static void Function(Duration settle) watchStall(String name) {
+    if (!enabled || (_beat == null && !watchStallsUnstarted)) return (_) {};
+    _stalls.remove(name)?.call();
+    var last = Timeline.now;
+    var worst = 0;
+    void tick() {
+      final now = Timeline.now;
+      worst = math.max(worst, now - last);
+      last = now;
+    }
+
+    final timer = Timer.periodic(_stallTick, (_) => tick());
+    late final void Function() close;
+    close = () {
+      if (!timer.isActive) return;
+      tick();
+      timer.cancel();
+      if (identical(_stalls[name], close)) _stalls.remove(name);
+      event('${name}_stall', ms: worst ~/ 1000);
+    };
+    _stalls[name] = close;
+    return (settle) => Timer(settle, close);
+  }
+  // END_STALL_WATCH
+
   static void event(String name, {int? n, int? ms, Object? error}) {
     if (!enabled) return;
     final e = error == null ? null : '$error';
