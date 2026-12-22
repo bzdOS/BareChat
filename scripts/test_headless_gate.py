@@ -467,3 +467,18 @@ def test_port_lock_follows_the_acceptance_symlink(tmp_path):
     assert p.returncode == 0, p.stdout + p.stderr
     got = [l for l in log.read_text().splitlines() if l]
     assert got == [str(shared)], got
+
+
+def test_verdict_names_the_tree_it_judged(tmp_path):
+    # a verdict without its commit is read as the tip's (22.12: a 16-commit-old
+    # HEADLESS FAIL was taken for the trunk tip's); the row must carry the sha
+    p, _ = run(tmp_path, ["--app", "skip", "--core", "skip", "--core-tests", "skip"])
+    assert p.returncode == 0
+    line = last(p)
+    g = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short=12", "HEAD"],
+                       capture_output=True, text=True)
+    if g.returncode != 0:
+        assert " sha=unknown " in line, line
+        return
+    sha = g.stdout.strip()
+    assert (" sha=%s " % sha) in line or (" sha=%s+dirty " % sha) in line, line

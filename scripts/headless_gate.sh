@@ -508,21 +508,35 @@ run_core() {
   fi
 }
 
+# purpose: name the tree this verdict is about.
+# intent: a verdict that does not carry its commit is read as the tip's: on 22.12 the
+#   published HEADLESS FAIL was a 16-commit-old run's and was taken for the tip's.
+#   The sha (and +dirty when the tree differs from it) makes every row attributable;
+#   outside a git checkout it says unknown instead of guessing.
+tree_tag() {
+  local sha
+  sha="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null)"
+  if [ -z "$sha" ]; then printf 'sha=unknown'; return 0; fi
+  if ! git -C "$ROOT" diff --quiet HEAD -- 2>/dev/null; then sha="$sha+dirty"; fi
+  printf 'sha=%s' "$sha"
+}
+
 # purpose: print the single verdict line and exit with its code.
 verdict() {
-  local n core_tag tests_tag
+  local n core_tag tests_tag tree
   n="$(find "$ROOT/tool/scenario/generated" -maxdepth 1 -name '*.headless.g.tsv' 2>/dev/null | wc -l)"
   core_tag="$CORE:$CORE_STATUS"
+  tree="$(tree_tag)"
   if [ "$CORE_TESTS_STATUS" = skip ]; then tests_tag=skip; else tests_tag="$CORE_TESTS_COUNT"; fi
   if [ "$APP_STATUS" != fail ] && [ "$CORE_STATUS" != fail ] && [ "$CORE_TESTS_STATUS" != fail ]; then
-    echo "HEADLESS GATE: OK app=$APP_STATUS core=$core_tag scenarios=$n core_tests=$tests_tag log=$OUT"
+    echo "HEADLESS GATE: OK app=$APP_STATUS core=$core_tag scenarios=$n core_tests=$tests_tag $tree log=$OUT"
     exit 0
   fi
   local part reason
   if [ "$APP_STATUS" = fail ]; then part=app; reason="$APP_REASON"
   elif [ "$CORE_STATUS" = fail ]; then part=core; reason="$CORE_REASON"
   else part=core-tests; reason="$CORE_TESTS_REASON"; fi
-  echo "HEADLESS GATE: FAIL part=$part app=$APP_STATUS core=$core_tag core_tests=$tests_tag reason=$reason log=$OUT"
+  echo "HEADLESS GATE: FAIL part=$part app=$APP_STATUS core=$core_tag core_tests=$tests_tag $tree reason=$reason log=$OUT"
   exit 1
 }
 
