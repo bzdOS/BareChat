@@ -679,6 +679,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-edit-string-field" action="expect-present" semantics-id="app-settings.edit-string-field" platforms="headless" />
     <step id="expect-edit-cancel" action="expect-present" semantics-id="app-settings.edit-cancel" platforms="headless" />
     <step id="expect-edit-save" action="expect-present" semantics-id="app-settings.edit-save" platforms="headless" />
+    <step id="type-dropped-value" action="enter-text" semantics-id="app-settings.edit-string-field" value="dropped.example.org" platforms="headless" />
+    <step id="cancel-edit" action="tap" semantics-id="app-settings.edit-cancel" platforms="headless" />
+    <step id="expect-dialog-closed" action="expect-absent" semantics-id="app-settings.edit-string-field" platforms="headless" />
+    <step id="expect-value-dropped" action="expect-absent" semantics-id="app-settings.string-row" value="dropped.example.org" platforms="headless" />
+    <step id="open-string-row-again" action="tap" semantics-id="app-settings.string-row" value="nth:0" platforms="headless" />
+    <step id="type-value" action="enter-text" semantics-id="app-settings.edit-string-field" value="meet.example.org" platforms="headless" />
+    <step id="save-value" action="tap" semantics-id="app-settings.edit-save" platforms="headless" />
+    <step id="expect-dialog-saved" action="expect-absent" semantics-id="app-settings.edit-string-field" platforms="headless" />
+    <step id="expect-value-shown" action="expect-text" semantics-id="app-settings.string-row" value="meet.example.org" platforms="headless" />
   </scenario>
   <scenario id="media-settings-presence">
     <step id="expect-media-archive-tile" action="expect-present" semantics-id="media-settings.media-archive-tile" platforms="headless" />

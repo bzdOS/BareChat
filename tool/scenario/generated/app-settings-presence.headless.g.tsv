@@ -13,3 +13,12 @@ open-string-row	tap	app-settings.string-row	-	-	-	nth:0	-	yes
 expect-edit-string-field	expect-present	app-settings.edit-string-field	-	-	-	-	-	yes
 expect-edit-cancel	expect-present	app-settings.edit-cancel	-	-	-	-	-	yes
 expect-edit-save	expect-present	app-settings.edit-save	-	-	-	-	-	yes
+type-dropped-value	enter-text	app-settings.edit-string-field	-	-	-	dropped.example.org	-	yes
+cancel-edit	tap	app-settings.edit-cancel	-	-	-	-	-	yes
+expect-dialog-closed	expect-absent	app-settings.edit-string-field	-	-	-	-	-	yes
+expect-value-dropped	expect-absent	app-settings.string-row	-	-	-	dropped.example.org	-	yes
+open-string-row-again	tap	app-settings.string-row	-	-	-	nth:0	-	yes
+type-value	enter-text	app-settings.edit-string-field	-	-	-	meet.example.org	-	yes
+save-value	tap	app-settings.edit-save	-	-	-	-	-	yes
+expect-dialog-saved	expect-absent	app-settings.edit-string-field	-	-	-	-	-	yes
+expect-value-shown	expect-text	app-settings.string-row	-	-	-	meet.example.org	-	yes
