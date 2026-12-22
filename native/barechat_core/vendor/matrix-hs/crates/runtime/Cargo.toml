@@ -27,11 +27,25 @@ tokio = { version = "1", features = ["process", "io-std", "time", "macros", "rt"
 serde_json = { version = "1" }
 jsonrpsee = { version = "0.26", features = ["client", "server", "tokio"], optional = true }
 thiserror = { version = "1", optional = true }
-# The bus seam and the shared hub-room policy the hub projection sits on.
+# The bus seam: the single inward contract the runtime is built on.
 bus = { path = "../bus" }
-hub-rooms = { path = "../hub-rooms" }
+hub-contract = { path = "../hub-contract" }
+# Only for the one log-line helper (wall mark); no server surface.
+mrgd-core = { path = "../mrgd-core" }
 sha1 = "0.10"
 sha2 = "0.10"
 base64 = "0.22"
+# Ed25519 detached signatures for signed catalog packages (verify on install;
+# the publisher/signing key never lives in this tree — tests generate a pair).
+ed25519-dalek = "2"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 rand = "0.9"
+
+[dev-dependencies]
+# The seam tests live with the runtime (the owner of the hub rules); the server
+# crate is only their harness, so the moved tests can still drive AppState.
+mrgd = { path = "../..", features = ["cluster"] }
+hub-rooms = { path = "../../plugins/hub/hub-rooms" }
+axum-test = "21"
+axum = "0.8"
+zenoh = { version = "1", default-features = false, features = ["transport_tcp", "unstable"] }

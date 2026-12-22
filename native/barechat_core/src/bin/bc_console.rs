@@ -625,6 +625,45 @@ fn cmd_hub_view() -> Result<(), String> {
 }
 // END_CMD_HUB_VIEW
 
+// START_CMD_HUB_LOCAL
+// purpose: the hub inside the app, driven from the console through the same core the
+//   app calls: rooms, view, call, join, sync, status over a hub in BC_HUB_DIR (made when
+//   empty). Offline by design: no BARECHAT_HS, no login, no external program.
+// input: env BC_HUB_DIR; args <rooms|view <room-id>|call <tool> <args-json>|join <-|@FILE>|sync|status>.
+// output: one JSON line {ok:true, op:"hub-local-<verb>", result}.
+// sideEffects: reads and writes the hub directory; sync talks to the configured nodes.
+fn cmd_hub_local(args: &[String]) -> Result<(), String> {
+    use barechat_core::hub_node;
+    let dir = std::env::var("BC_HUB_DIR")
+        .map_err(|_| "BC_HUB_DIR is not set (the hub folder)".to_string())?;
+    let arg = |n: usize, what: &str| args.get(n).map(String::as_str).ok_or(format!("missing {what}"));
+    let verb = arg(0, "hub-local verb")?;
+    hub_node::open(std::path::Path::new(&dir))?;
+    let answer = match verb {
+        "rooms" => hub_node::rooms(),
+        "view" => hub_node::view(arg(1, "room-id")?),
+        "call" => hub_node::call(arg(1, "tool")?, arg(2, "args-json")?),
+        "join" => {
+            // The invitation carries keys: stdin or a file, never the command line.
+            let source = arg(1, "invite (- or @FILE)")?;
+            if source != "-" && !source.starts_with('@') {
+                return Err("the invitation is read from - (stdin) or @FILE".to_string());
+            }
+            hub_node::join(&resolve_secret(source, &mut std::io::stdin().lock())?)
+        }
+        "sync" => hub_node::sync(),
+        "status" => hub_node::status(),
+        _ => Err(format!("unknown hub-local verb {verb}")),
+    };
+    let mut line = hub_node::envelope(answer);
+    if let Some(error) = line.get("error").and_then(|e| e.as_str()) {
+        return Err(error.to_string());
+    }
+    out(&serde_json::json!({"ok": true, "op": format!("hub-local-{verb}"), "result": line["ok"].take()}));
+    Ok(())
+}
+// END_CMD_HUB_LOCAL
+
 // START_CMD_HUB_TREE
 // purpose: READ-ONLY hub tree from the SERVER: the hub catalog as the bridge replicated
 //   it into rooms (hub files in the hub room, queue blocks in the queue rooms) folded
@@ -1058,7 +1097,7 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-tree|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|hub-tree|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     eprintln!("  hub-tree <user> <pass>: READ-ONLY, the same catalog rows read from the SERVER (hub files and queue blocks replicated into rooms); needs BARECHAT_HS and a login");
@@ -1081,9 +1120,10 @@ fn usage() -> ! {
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-tree|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|hub-tree|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
+    println!("  hub-local: the hub inside the app in BC_HUB_DIR (made when empty): rooms | view <room> | call <tool> <args-json> | join <-|@FILE> | sync | status; no BARECHAT_HS, no login");
     println!("  hub-tree <user> <pass>: READ-ONLY, the same catalog rows read from the SERVER (hub files and queue blocks replicated into rooms); needs BARECHAT_HS and a login");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     println!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
@@ -1854,6 +1894,10 @@ async fn real_main() {
 
     // Offline commands come before the homeserver: they talk to a local hub catalog, never
     // to a server, so they must run with BARECHAT_HS unset.
+    if cmd == "hub-local" {
+        if let Err(e) = cmd_hub_local(&args[2..]) { fail(e); }
+        return;
+    }
     if cmd == "hub-view" {
         if let Err(e) = cmd_hub_view() { fail(e); }
         return;
