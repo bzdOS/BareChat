@@ -47,7 +47,7 @@ printf 'echo bundle >> "%s/winlog"\nif [ -f "%s/bundle_gone" ]; then echo "missi
 printf 'echo build >> "%s/winlog"\nif [ -f "%s/build_fail" ]; then echo "FAIL guest_release: build.ps1 exited 1"; exit 1; fi\necho "OK guest_release: sha=abc zip=z sha256=00"\n' "$T" "$T" > "$T/winbuild.sh"
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in; content is never read by the stubs
 export STAND_ACCOUNTS_FILE="$T/stand.acc"
-printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn_hs"\nprintf "%%s" "$STAND_ACCOUNTS_FILE" > "%s/scn_acc"\nprintf "%%s" "$STAND_WIN_EXE_DIR" > "%s/scn_exe"\nprintf "%%s" "$STAND_LINUX_BUNDLE" > "%s/scn_bundle"\nm="$(cat "%s/scn_mode" 2>/dev/null || echo ok)"\ncase "$m" in ok) echo "OK sign-in"; echo "SCENARIO: OK steps=7/7"; exit 0;; fail) echo "SCENARIO: FAIL step=restart app did not return"; exit 1;; rcfail) echo "SCENARIO: OK steps=7/7"; exit 3;; none) echo "crashed"; exit 1;; esac\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" > "$T/winscn.sh"
+printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn_hs"\nprintf "%%s" "$STAND_ACCOUNTS_FILE" > "%s/scn_acc"\nprintf "%%s" "$STAND_WIN_EXE_DIR" > "%s/scn_exe"\nprintf "%%s" "$STAND_LINUX_BUNDLE" > "%s/scn_bundle"\nm="$(cat "%s/scn_mode" 2>/dev/null || echo ok)"\ncase "$m" in ok) echo "OK sign-in"; echo "SCENARIO: OK steps=7/7"; exit 0;; silent) echo "SKIP media_send_voice reset failed after media_send_archive: guest_launch: virsh qemu-agent-command: error: Guest agent is not responding: Guest agent not available for now"; echo "SCENARIO: OK steps=5/7 skipped=1"; exit 0;; prepenv|loginenv) s=keep_awake; [ "$m" = prepenv ] || s=chat_open; echo "SCENARIO: FAIL step=$s env: Windows Settings window (SystemSettings) covers the guest session and could not be closed skipped=58 table=/x/scn/20261222T210121Z-3850535/steps.tsv"; exit 1;; fail) echo "SCENARIO: FAIL step=restart app did not return"; exit 1;; rcfail) echo "SCENARIO: OK steps=7/7"; exit 3;; none) echo "crashed"; exit 1;; esac\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" > "$T/winscn.sh"
 printf 'echo guard >> "%s/winlog"\nprintf "%%s\\n" "$@" > "%s/guard_args"\nif [ -f "%s/guard_fail" ]; then echo "EXIT-GUARD FAIL round=1: barechat still running after 30s"; exit 1; fi\necho "EXIT-GUARD round=1 exit_s=1.0"\necho "EXIT-GUARD OK relaunch_rounds=2 max_exit_s=1.0"\n' "$T" "$T" "$T" > "$T/winguard.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_REQUIRED_PLATFORMS=android   # these checks look at the Windows step alone; the run status is in test_push_build_gate3.sh
@@ -122,7 +122,7 @@ chk "loopback PB_HOMESERVER ok when PB_WIN_HOMESERVER is set" "$(winlog)" "ping 
 reset; : > "$T/ping_fail"; M3="$(newm)"
 bash "$SCRIPT"
 chk "silent guest: Android verdict intact" "$(verdict "$M3")" OK
-chk "silent guest: FAIL step=guest" "$(wline)" "WINDOWS FAIL step=guest prune=ok"
+chk "silent guest: not checked, step=guest" "$(wline)" "WINDOWS BUSY step=guest prune=ok"
 chk "silent guest: reason says not rebooted" "$(grep -c 'not rebooted' "$S/master/windows.line")" 1
 chk "silent guest: no restart, no prune, no build" "$(winlog)" "ping "
 
@@ -197,12 +197,21 @@ printf 'exec "$@"\n' > "$T/guard2.sh"
 cat > "$T/fed2.sh" <<FEDEOF
 echo "\$1" >> "$T/llog"
 case "\$1" in
-  run) sleep "\$(cat "$T/lsleep" 2>/dev/null || echo 0)"; echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9 table=/x/scn-1/steps.tsv"; exit "\$(cat "$T/lrc" 2>/dev/null || echo 0)" ;;
+  run) sh "$T/par.sh" l w; echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9 table=/x/scn-1/steps.tsv"; exit "\$(cat "$T/lrc" 2>/dev/null || echo 0)" ;;
 esac
 FEDEOF
-printf 'sleep "$(cat "%s/wsleep" 2>/dev/null || echo 0)"\nexec bash "%s/winscn.sh"\n' "$T" "$T" > "$T/winscn2.sh"
+printf 'sh "%s/par.sh" w l\nexec bash "%s/winscn.sh"\n' "$T" "$T" > "$T/winscn2.sh"
+# the two lane stubs mark their own start and end in $T/par; each ends only after it saw the other
+# one start (or gave up), so overlap of the two intervals is what shows they ran side by side
+cat > "$T/par.sh" <<EOP
+[ -f "$T/par_on" ] || exit 0
+echo "\$1 start" >> "$T/par"; i=0
+while ! grep -qx "\$2 start" "$T/par" && [ "\$i" -lt 1200 ]; do sleep 0.1; i=\$((i+1)); done
+echo "\$1 end" >> "$T/par"
+EOP
+overlap() { awk '$2=="end" {e=1} $2=="start" {n++; if (e) late=1} END {print (n==2 && !late) ? "yes" : "no"}' "$T/par" 2>/dev/null; }
 export PB_ANDROID_BUILD_CMD="bash $T/abuild.sh" PB_SCENARIO_CMD="bash $T/ascn.sh" PB_LINUX_BUILD_CMD="bash $T/lbuild2.sh" PB_LINUX_GUARD_CMD="bash $T/guard2.sh" PB_SPARE_CMD="bash $T/fed2.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn2.sh"
-rreset() { reset; rm -f "$T/alog" "$T/llog" "$T/lsleep" "$T/wsleep" "$T/lrc"; }
+rreset() { reset; rm -f "$T/alog" "$T/llog" "$T/par_on" "$T/par" "$T/lrc"; }
 nb() { grep -c "^$2\$" "$1" 2>/dev/null || true; }
 v3() { cat "$S/master/verdict3"; }
 
@@ -278,11 +287,11 @@ printf 'def guest_ps(script, timeout=1800):\n    open(\047%s\047, "w").write(scr
 chk "wipe default: runs under set -u and exits 0" "$wrc" 0
 chk "wipe default: guest script names the tree and both dirs" "$(grep -c "^\$root='E:\\\\bc-gb'\$" "$WG/ps.txt" 2>/dev/null):$(grep -c "'build\\\\windows','.dart_tool\\\\flutter_build'" "$WG/ps.txt" 2>/dev/null)" 1:1
 
-# Linux and Windows run side by side: 3 s each would take 6 s or more one after the other
-rreset; echo 3 > "$T/lsleep"; echo 3 > "$T/wsleep"; newc lib/c.dart >/dev/null
-t0=$SECONDS; bash "$SCRIPT"; el=$((SECONDS - t0))
+# Linux and Windows run side by side
+rreset; : > "$T/par_on"; newc lib/c.dart >/dev/null
+bash "$SCRIPT"
 chk "parallel: both ran" "$(nb "$T/llog" run):$(nb "$T/winlog" scenario)" 1:1
-chk "parallel: wall time under the sum of the two" "$([ "$el" -lt 6 ] && echo yes || echo "no ${el}s")" yes
+chk "parallel: the two lanes overlap" "$(overlap)" yes
 chk "parallel: combined verdict has its rows in the usual order (hubfixture last)" "$(v3 | cut -d' ' -f1 | tr '\n' ' ')" "ANDROID LINUX WINDOWS HEADLESS HUBFIXTURE "
 # one fails: the other still reports and the combined line carries both
 rreset; echo 1 > "$T/lrc"; newc lib/d.dart >/dev/null; bash "$SCRIPT"
@@ -366,6 +375,31 @@ chk "copy without a helper next to it still restarts the agent from the checkout
 chk "copy without a helper next to it: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
 chk "copy without a helper next to it: verdict intact" "$(verdict "$MD")" OK
 rm -rf "$T/harness"
+
+# the guest stops answering mid-run: neither red nor green, and the same sha runs exactly once more
+lastj() { tail -n 1 "$J" | cut -f4; }
+reset; echo silent > "$T/scn_mode"; newm >/dev/null; bash "$SCRIPT"
+chk "silent skips: not checked although the scenario said OK" "$(wline)" "WINDOWS BUSY step=scenario-skip prune=ok"
+chk "silent skips: run status" "$(lastj)" YELLOW
+rm -f "$T/winlog"; bash "$SCRIPT"
+chk "silent skips: one rerun of the same sha" "$(winlog | grep -c scenario)" 1
+rm -f "$T/winlog"; bash "$SCRIPT"
+chk "silent skips: no second rerun" "$(winlog)" ""
+printf 'echo "EXIT-GUARD FAIL round=1: launch FAIL guest_launch: virsh qemu-agent-command: error: Guest agent is not responding: Guest agent not available for now"\nexit 1\n' > "$T/silentguard.sh"
+reset; newm >/dev/null; PB_WIN_EXIT_GUARD_CMD="bash $T/silentguard.sh" bash "$SCRIPT"
+chk "silent exit guard: not checked" "$(wline)" "WINDOWS BUSY step=exit-guard prune=ok"
+
+# a preparation step that failed on the guest's own state ("env:") is yellow, any other step stays red
+reset; echo prepenv > "$T/scn_mode"; newm >/dev/null; bash "$SCRIPT"
+chk "prep env: not checked, not red" "$(wline)" "WINDOWS BUSY step=keep_awake prune=ok"
+chk "prep env: the row says why" "$(grep -c 'stand not ready: SCENARIO: FAIL step=keep_awake env: ' "$S/master/windows.line")" 1
+chk "prep env: run status" "$(lastj)" YELLOW
+rm -f "$T/winlog"; bash "$SCRIPT"
+chk "prep env: one rerun of the same sha" "$(winlog | grep -c scenario)" 1
+rm -f "$T/winlog"; bash "$SCRIPT"
+chk "prep env: no second rerun" "$(winlog)" ""
+reset; echo loginenv > "$T/scn_mode"; newm >/dev/null; bash "$SCRIPT"
+chk "env on a step that is not preparation stays red" "$(wline)" "WINDOWS FAIL step=chat_open prune=ok"
 
 # the script never touches the guest's power
 chk "no reboot/reset/destroy/shutdown of the guest in code" "$(grep -v '^ *#' "$SCRIPT" | grep -cE 'virsh.*(reset|destroy|shutdown|reboot)|[^t]reboot ')" 0

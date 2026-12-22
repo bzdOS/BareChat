@@ -8,7 +8,8 @@
 #   (core=skip) fails the run; PB_HEADLESS=0 gives HEADLESS off and the gate is never called, and off
 #   fails the run too; a missing headless.line gives HEADLESS off; a timeout is FAIL. Only with headless
 #   left out of PB_REQUIRED_PLATFORMS does the row stay informational. A SKIP step in the Android
-#   scenario log names the step in the row and fails the run.
+#   scenario log names the step in the row; covered by a passing headless scenario the run is green, else
+#   YELLOW (not checked), never FAIL.
 # context: Usage: tool/push_build/test_push_build_headless.sh [script]. The gate is a stub
 #   (PB_HEADLESS_CMD); no flutter, no device, no node is touched.
 # END_PUSH_BUILD_HEADLESS_TEST
@@ -44,7 +45,7 @@ printf 'echo "OK guest_release: sha=abc"\n' > "$T/winbuild.sh"
 printf 'echo "SCENARIO: OK steps=7/7"\n' > "$T/winscn.sh"
 export PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" PB_SPARE_CMD="bash $T/fed.sh" PB_LINUX=1 PB_WINDOWS=1
 printf 'x\n' > "$T/stand.acc"; export STAND_ACCOUNTS_FILE="$T/stand.acc"
-export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
+export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_EXIT_GUARD_CMD=true PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
 # stub gate: marks the call, prints a verdict line, exits with the chosen code
 cat > "$T/gate.sh" <<EOG
 #!/bin/sh
@@ -145,13 +146,13 @@ reset; echo fail > "$T/gate_mode"; newm >/dev/null; ( export PB_REQUIRED_PLATFOR
 chk "h: row FAIL" "$(row4)" "HEADLESS FAIL"
 chk "h: not required, the run stays OK" "$(tickres)" "OK"
 
-# (i) a SKIP step in the Android scenario log: the row names it, the run fails
+# (i) a SKIP step in the Android scenario log, no cover list: the row names it, the run is not checked
 reset; newm >/dev/null
 printf '#!/bin/sh\necho "STAGE stub $1"\nprintf "SKIP media_send_video_note camera unusable\\nSKIP register_accounts existing\\nSCENARIO: OK steps=9/9 skipped=2\\n" > "$3/scenario.log"\nexit 0\n' > "$T/pipe.sh"
 bash "$SCRIPT"
 chk "i: android row names the skipped steps" "$(sed -n 1p "$V" | grep -o 'skipped=[^ ]*')" "skipped=media_send_video_note+register_accounts"
-chk "i: skipped steps fail the run" "$(tickres)" "FAIL"
-chk "i: the hub run note names them" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -c 'android:skip-media_send_video_note+register_accounts')" 1
+chk "i: an uncovered skip is not green and not red" "$(tickres)" "YELLOW"
+chk "i: the hub run note names them" "$(grep 'push_build master .*: YELLOW' "$T/hub" | grep -c 'Not checked: android:skip-media_send_video_note+register_accounts')" 1
 
 # (j) the same skipped steps, each covered by a shared headless scenario that ran and passed in this
 # run (cover list: platform, step, schema scenario): the row still names them, the run is green
@@ -163,8 +164,8 @@ chk "j: steps covered by passing headless scenarios keep the run green" "$(tickr
 
 # (k) the cover scenario of one step did not run (absent from the app log): that step fails the run
 reset; newm >/dev/null; echo nonote > "$T/gate_mode"; bash "$SCRIPT"
-chk "k: an uncovered step fails the run" "$(tickres)" "FAIL"
-chk "k: the note names only the uncovered step" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -o 'android:skip-[^ ,.]*' | tail -1)" "android:skip-media_send_video_note"
+chk "k: an uncovered step keeps the run from green, not red" "$(tickres)" "YELLOW"
+chk "k: the note names only the uncovered step" "$(grep 'push_build master .*: YELLOW' "$T/hub" | grep -o 'android:skip-[^ ,.]*' | tail -1)" "android:skip-media_send_video_note"
 
 # (m) the app part failed, but the covering scenarios ran and passed in its log: the android row
 # keeps the note of the skipped steps and the run fails through the HEADLESS row, not android:skip-*
@@ -173,9 +174,13 @@ chk "m: android row still names the skipped steps" "$(sed -n 1p "$V" | grep -o '
 chk "m: a covered skip is not a run failure of its own" "$(grep 'push_build master .*: FAIL' "$T/hub" | grep -c 'android:skip-')" 0
 chk "m: the run still fails through headless" "$(tickres)" "FAIL"
 
-# (l) a covered step with no step in the cover list for it (empty list): the run fails as in (i)
+# (n) an uncovered skip next to a red headless run: red stays red
+reset; newm >/dev/null; echo fail > "$T/gate_mode"; : > "$T/cover.tsv"; bash "$SCRIPT"
+chk "n: a red next to an uncovered skip stays red" "$(tickres)" "FAIL"
+
+# (l) a covered step with no step in the cover list for it (empty list): as in (i)
 : > "$T/cover.tsv"; reset; newm >/dev/null; bash "$SCRIPT"
-chk "l: empty cover list, skipped steps fail the run" "$(tickres)" "FAIL"
+chk "l: empty cover list, not checked" "$(tickres)" "YELLOW"
 unset PB_SKIP_COVERED
 
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi

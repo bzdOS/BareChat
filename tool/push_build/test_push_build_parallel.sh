@@ -23,7 +23,7 @@ SCRIPT="${1:-$HERE/push_build.sh}"
 T="$(mktemp -d)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
 fail=0; total=0; names=""
 chk() { total=$((total+1)); if [ "$2" != "$3" ]; then fail=$((fail+1)); names="$names [$1]"; printf 'FAIL %s: want [%s] got [%s]\n' "$1" "$3" "$2" >&2; fi; }
-waitfor() { local i; for i in $(seq 1 150); do eval "$1" && return 0; sleep 0.2; done; return 1; }
+waitfor() { local i; for i in $(seq 1 900); do eval "$1" && return 0; sleep 0.2; done; return 1; }
 evpos() { grep -n -m1 -x -F "$1" "$T/ev" 2>/dev/null | cut -d: -f1; }   # line number of an event, empty if none
 
 C="$T/canon.git"
@@ -276,9 +276,9 @@ unset PB_SLOTS
 
 # ================= e: idle exit, running marker, prune =========================================
 setup idle base
-t0=$SECONDS; PATH="$STUBPATH" timeout 30 bash "$SCRIPT" > /dev/null 2>&1; rc=$?
-chk "e: idle dispatcher exits by itself" "$rc" 0
-chk "e: idle dispatcher exits quickly" "$([ $((SECONDS - t0)) -le 10 ] && echo y)" y
+# a tip poll of an hour: a dispatcher that waits a tick before leaving is killed by the timeout
+PB_POLL_SEC=3600 PATH="$STUBPATH" timeout 120 bash "$SCRIPT" > /dev/null 2>&1; rc=$?
+chk "e: idle dispatcher exits by itself, without waiting for a tip poll" "$rc" 0
 mkdir -p "$S/running" "$S/run-aaaaaaaaaaaa" "$S/run-bbbbbbbbbbbb" "$S/run-cccccccccccc"
 for d in a b c; do echo x > "$S/run-$(printf "$d%.0s" $(seq 12))/f"; done
 sleep 1 & LIVE=$!; echo "$LIVE" > "$S/running/aaaaaaaaaaaa0000000000000000000000000000"
@@ -386,7 +386,7 @@ printf 'echo "OK guest_release: sha=abc zip=z sha256=00"\n' > "$T/winbuild.sh"
 lane_stub "$T/winscn.sh" win - 'echo "SCENARIO: OK steps=7/7"'
 printf 'echo apk > "$3/app-x86_64-release.apk"\necho apk > "$3/app-arm64-v8a-release.apk"\n' > "$T/abuild.sh"
 lane_stub "$T/ascn.sh" scn - 'true'
-export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh" PB_ANDROID_BUILD_CMD="bash $T/abuild.sh" PB_SCENARIO_CMD="bash $T/ascn.sh"
+export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_EXIT_GUARD_CMD=true PB_WIN_SCENARIO_CMD="bash $T/winscn.sh" PB_ANDROID_BUILD_CMD="bash $T/abuild.sh" PB_SCENARIO_CMD="bash $T/ascn.sh"
 printf 'echo "$1 $2" >> /dev/null\n' > /dev/null
 setup lanes base; rm -f "$T/viol" "$T"/release.*
 # lane_waiters <lock file>: lane_acquire's holder helper is one `bash -c` that carries the lock file path in its

@@ -232,7 +232,8 @@ required_set() { printf '%s' "${PB_REQUIRED_PLATFORMS:-android,linux,windows,hea
 
 # START_SCN_SKIPS
 # purpose: The names of the skipped steps of one scenario log ("SKIP <step> <why>" lines), joined by "+".
-# intent: A skipped step is a feature nobody checked, so it is never part of a green run (verdict3).
+# intent: A skipped step is a feature the lane did not check: the row names it (skipped=...) and
+#   verdict3 lets it be green only when the cover list accounts for it (skip_uncovered).
 # END_SCN_SKIPS
 scn_skips() { # scenario log
   [ -f "$1" ] || return 0
@@ -251,7 +252,8 @@ scn_skips() { # scenario log
 #   already fails the run through its own HEADLESS row (required by default), and the ANDROID row
 #   says only whether the skipped android feature was checked (22.12: a red headless suite made
 #   every trunk run read android:skip-register_accounts although the register scenario passed).
-#   Anything else stays a hole and fails the run.
+#   Anything else stays a hole: nobody checked the feature. A skip is not a failure either, so the
+#   run is YELLOW "not checked: <platform>:skip-<step>" (verdict3) - never red for it, never green.
 # input: $1 platform, $2 skipped steps, $3 the headless gate log dir.
 # END_SKIP_UNCOVERED
 skip_uncovered() { # platform skips headless_dir
@@ -273,12 +275,15 @@ skip_uncovered() { # platform skips headless_dir
 # A row whose platforms= field differs does not count, so switching platforms on or off gives a new
 # run of the same commit. Old rows without the field are read as platforms=android (the only
 # platform that was part of the verdict then). BASELINE rows (nothing built) match any set.
-# A YELLOW row (a platform's screen was busy, nothing checked there) does not count: the sha runs again.
+# A YELLOW row (something was not checked: a busy screen, a silent stand, an uncovered skip) does not
+# count on its own: the sha runs again. The second YELLOW in a row on the same sha is final.
 already_done() {
   [ -f "$JOURNAL" ] || return 1
   awk -F'\t' -v s="$1" -v b="$2" -v e="$(enabled_set)" '
-    $2==s && $3==b && $4!="YELLOW" {
+    $2==s && $3==b {
       p = $10; sub(/^platforms=/, "", p); if (p == "") p = "android"
+      if ($4 == "YELLOW") { if (p == e && ++y >= 2) f = 1; next }
+      y = 0
       if ($4 == "FAIL" && index($7, "stand=down:") && p == e) { sd++; next }   # environment red: re-run, see STAND_RERUN
       if ($4 == "BASELINE" || p == e) f = 1
     }
@@ -2055,11 +2060,36 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   STAND-SLOW: on a failed sign-in (step=login/login_a) PB_WIN_HOMESERVER is probed from this
 #   host (/_matrix/client/versions x3, no proxy); the measurement rides in the line and any slow
 #   or absent answer renames the verdict STAND-SLOW instead of FAIL (still a red verdict).
+#   BUSY "stand silent": the guest did not answer (win_silent) - neither red nor green (YELLOW).
+#   BUSY "stand not ready": a preparation step failed with the scenario's "env:" (win_prep_env).
 # END_WINDOWS_STEP
 win_ping() {
   if [ -n "${PB_WIN_PING_CMD:-}" ]; then $PB_WIN_PING_CMD; return $?; fi
   [ -n "${BC_GUEST_DOMAIN:-}" ] || { echo "BC_GUEST_DOMAIN is not set"; return 1; }
   timeout 60 python3 -c "import sys; sys.path.insert(0, 'tool/windows'); import guest_agent as G; G.agent({'execute': 'guest-ping'}, timeout=30)"
+}
+# START_WIN_SILENT
+# purpose: rc 0 when the text carries the guest agent's own "no answer" error: the stand did not
+#   answer, so what it was asked to check was not checked.
+# intent: the one place that reads that error. tool/windows/guest_agent.py has no result code of
+#   its own for a silent agent, so the marks are the ones it retries on, as virsh words them. Such a
+#   stage is neither red (the tree was not shown broken) nor green: WINDOWS BUSY "stand silent".
+# END_WIN_SILENT
+win_silent() {
+  printf '%s\n' "$1" | grep -qE 'qemu-agent-command: .*(not responding|not available for now)|guest agent did not answer guest-ping'
+}
+# START_WIN_PREP_ENV
+# purpose: rc 0 when the SCENARIO line says a step that only prepares the guest failed on the
+#   guest's own state: nothing of the app was checked.
+# intent: the scenario marks such a fault itself, with a reason starting "env:" (stand_scenario.py);
+#   only its preparation steps count, and a line that also names other failed steps stays red.
+# END_WIN_PREP_ENV
+win_prep_env() {
+  case "$1" in
+    *" other_failed="*) return 1 ;;
+    "SCENARIO: FAIL step=keep_awake env: "*|"SCENARIO: FAIL step=reset_app env: "*|"SCENARIO: FAIL step=stand_reach env: "*) return 0 ;;
+  esac
+  return 1
 }
 windows_step() { # sha branch dir task
   local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok wipe=ok last="" v=OK rc=0 reused=""
@@ -2217,6 +2247,19 @@ windows_step() { # sha branch dir task
     reason="$reason $probe"
   fi
   # END_STAND_PROBE_WINDOWS
+  # START_SILENT_WINDOWS
+  # A silent guest: the ping at the start got no answer (a missing BC_GUEST_DOMAIN is our own
+  # configuration and stays red), the failing step ended on the agent's silence, or a passing
+  # scenario skipped steps because of it.
+  local silent="" skipsil=""
+  if [ "$step" = guest ] && [ -n "${PB_WIN_PING_CMD:-}${BC_GUEST_DOMAIN:-}" ]; then silent=1
+  elif [ "$v" != OK ] && win_silent "$reason"; then silent=1
+  elif [ "$v" = OK ] && skipsil="$(grep -E '^SKIP ' "$wd/scenario.log" 2>/dev/null)" && win_silent "$skipsil"; then
+    silent=1; step=scenario-skip; reason="guest stopped answering, steps skipped"
+  fi
+  [ -z "$silent" ] || { v=BUSY; reason="stand silent: $reason"; }
+  # END_SILENT_WINDOWS
+  [ "$v" != FAIL ] || ! win_prep_env "${sline:-}" || { v=BUSY; reason="stand not ready: $reason"; }
   printf 'WINDOWS %s step=%s prune=%s wipe=%s scenario=%s %s%s\n' "$v" "${step:--}" "$prune" "$wipe" "$scn" "${reason:-$last}" "$reused" > "$dir/windows.line"
   win_reclaim_stale "$wd/lane.log"
   lane_release windows-guest
@@ -2353,8 +2396,9 @@ hub_fixture_step() { # dir
 # intent: Rows ANDROID, LINUX, WINDOWS, each with its reason (failed step, rc, the platform's own
 #   line). A platform whose step is off (PB_LINUX / PB_WINDOWS not 1) shows `off`, never OK, so a
 #   missing platform cannot read as a pass. Reads only what the steps wrote. Sets the run status
-#   RUN_V/RUN_ST: a required platform (headless included) that failed, is off or ran only in part,
-#   and a skipped step no shared headless scenario covered (skip_uncovered), make it FAIL.
+#   RUN_V/RUN_ST: a required platform (headless included) that failed, is off or ran only in part
+#   makes it FAIL. What was not checked (a busy or silent stand, a skipped step no shared headless
+#   scenario covered) makes an otherwise green run YELLOW.
 # END_VERDICT3
 verdict3() { # sha dir task android_verdict rc failed_step
   local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h hf="" hf_file="HUBFIXTURE off"
@@ -2365,7 +2409,7 @@ verdict3() { # sha dir task android_verdict rc failed_step
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
   if [ -f "$dir/hubfixture.line" ]; then hf="$(cat "$dir/hubfixture.line")"; hf_file="$hf"; fi
-  # a skipped scenario step is an unchecked feature: the row names it and the run below is not green
+  # a skipped scenario step: the row names it, the run below is green only if it is covered
   local ska skl skw
   ska="$(scn_skips "$dir/scenario.log")"; skl="$(scn_skips "$dir/linux/run.out")"; skw="$(scn_skips "$dir/windows/scenario.log")"
   [ -z "$ska" ] || a="$a skipped=$ska"
@@ -2383,19 +2427,18 @@ verdict3() { # sha dir task android_verdict rc failed_step
     case "$state" in
       OK) ;;
       FAIL|STAND-SLOW) st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"; RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}" ;;
-      BUSY) busy="${busy:+$busy,}$p:busy" ;;
+      BUSY) st=busy; case "$line" in *" stand silent: "*) st="stand silent" ;; *" stand not ready: "*) st="stand not ready" ;; esac; busy="${busy:+$busy,}$p:$st" ;;
       *) case ",$(required_set)," in *",$p,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:off/disabled";; esac ;;
     esac
   done
-  # Skipped steps fail the run unless a shared headless scenario checked the same feature in this
-  # run (skip_uncovered): green means every feature was checked and passed.
-  local uca ucl ucw
-  uca="$(skip_uncovered android "$ska" "$dir/headless")"
-  ucl="$(skip_uncovered linux "$skl" "$dir/headless")"
-  ucw="$(skip_uncovered windows "$skw" "$dir/headless")"
-  [ -z "$uca" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}android:skip-$uca"; }
-  [ -z "$ucl" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}linux:skip-$ucl"; }
-  [ -z "$ucw" ] || { RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}windows:skip-$ucw"; }
+  # A skipped step is not a failure; one no shared headless scenario checked in this run
+  # (skip_uncovered) is not checked either, so the run cannot be green.
+  local unc u
+  for p in android linux windows; do
+    case "$p" in android) st="$ska" ;; linux) st="$skl" ;; *) st="$skw" ;; esac
+    unc="$(skip_uncovered "$p" "$st" "$dir/headless")"
+    [ -z "$unc" ] || busy="${busy:+$busy,}$p:skip-$unc"
+  done
   # HEADLESS counts like a platform when it is required (default): FAIL, off, or a part of the gate
   # that did not run (app=skip, core=...:skip) fails the run. It used to be informational, and every
   # run read OK with core=skip: the console part never ran and nobody saw it.
@@ -2414,8 +2457,8 @@ verdict3() { # sha dir task android_verdict rc failed_step
   case "$hf" in
     "HUBFIXTURE FAIL"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}hubfixture:fail" ;;
   esac
-  # A platform not run because its screen was busy: YELLOW - not green (unchecked), not red (nothing
-  # broke); a FAIL elsewhere keeps the run FAIL. A YELLOW row does not count in already_done: retried.
+  # Something was not checked (busy screen, silent stand, uncovered skip): YELLOW - not green, not
+  # red (nothing broke); a FAIL elsewhere keeps the run FAIL. already_done retries it once.
   if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi
   say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}${hf:+ | ${hf%% step*}}"
   VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s%s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3" "${hf:+| $hf}")"
@@ -2566,7 +2609,7 @@ process() { # sha branch
   stand_watch_stop
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
   local fv="$RUN_V" fst="$RUN_ST" fnote="" pubd="" jnote="rc=$rc" sdspan=""
-  case "$fv" in OK) ;; YELLOW) fnote=" Not checked (busy): $fst." ;; *) fnote=" Failed: $fst." ;; esac
+  case "$fv" in OK) ;; YELLOW) fnote=" Not checked: $fst." ;; *) fnote=" Failed: $fst." ;; esac
   if [ "$fv" = FAIL ] && sdspan="$(stand_down_span "$dir/stand-watch.tsv")"; then
     jnote="rc=$rc stand=down:$sdspan"
     rm -f "$STATE/stand-up-since"   # the stand died in this run: an up streak seen before it does not count

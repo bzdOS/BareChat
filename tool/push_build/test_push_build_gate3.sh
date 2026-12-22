@@ -43,16 +43,16 @@ printf 'case "$1" in run) echo "GATE=1 REPEAT=1 SCENARIO=OK steps=9 table=/x/scn
 printf '[ ! -f "%s/ping_fail" ] || { echo "no answer"; exit 1; }\n' "$T" > "$T/ping.sh"
 printf 'exit 0\n' > "$T/ret.sh"
 printf 'echo "SCENARIO: OK steps=7/7"\nexit 0\n' > "$T/winscn.sh"
-printf 'echo "OK guest_release: sha=abc"\n' > "$T/winbuild.sh"
+printf '[ ! -f "%s/wbuild_fail" ] || exit 1\necho "OK guest_release: sha=abc"\n' "$T" > "$T/winbuild.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 # headless gate stub: both parts ran and passed (headless is required by default)
 printf 'echo "HEADLESS GATE: OK app=ok core=console:ok"\n' > "$T/hl.sh"; export PB_HEADLESS_CMD="sh $T/hl.sh"
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
 export PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" PB_SPARE_CMD="bash $T/fed.sh"
 printf 'x\n' > "$T/stand.acc"; export STAND_ACCOUNTS_FILE="$T/stand.acc"   # the Windows step needs a readable stand accounts file
-export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
+export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_EXIT_GUARD_CMD=true PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
 unset PB_REQUIRED_PLATFORMS PB_LINUX PB_WINDOWS
-reset() { rm -f "$T/hub" "$T/lbuild_fail" "$T/ping_fail"; }
+reset() { rm -f "$T/hub" "$T/lbuild_fail" "$T/ping_fail" "$T/wbuild_fail"; }
 jv() { awk -F'\t' -v s="$1" '$2==s && $3=="master" {v=$4} END {print v}' "$J"; }   # last journal verdict of a sha
 jstep() { awk -F'\t' -v s="$1" '$2==s && $3=="master" {v=$8} END {print v}' "$J"; }
 rows() { awk -F'\t' -v s="$1" '$2==s' "$J" | wc -l; }
@@ -68,9 +68,12 @@ reset; : > "$T/lbuild_fail"; MB="$(newm)"; bash "$SCRIPT"
 chk "A linux red: journal FAIL" "$(jv "$MB")" FAIL
 chk "A linux red: journal step names platform and step" "$(jstep "$MB")" "step=linux:build"
 chk "A linux red: hub line FAIL naming linux:build" "$(runline "$MB" | grep -c ': FAIL (.*linux:build')" 1
-reset; : > "$T/ping_fail"; MC="$(newm)"; bash "$SCRIPT"
+reset; : > "$T/wbuild_fail"; MC="$(newm)"; bash "$SCRIPT"
 chk "A windows red: journal FAIL" "$(jv "$MC")" FAIL
-chk "A windows red: hub line FAIL naming windows:guest" "$(runline "$MC" | grep -c ': FAIL (.*windows:guest')" 1
+chk "A windows red: hub line FAIL naming windows:build" "$(runline "$MC" | grep -c ': FAIL (.*windows:build')" 1
+reset; : > "$T/ping_fail"; MS="$(newm)"; bash "$SCRIPT"
+chk "A silent guest: journal YELLOW, not red and not green" "$(jv "$MS")" YELLOW
+chk "A silent guest: hub line names windows:guest" "$(runline "$MS" | grep -c ': YELLOW (.*windows:stand silent')" 1
 
 # ---- B: a required platform that is off fails the run ----
 unset PB_LINUX PB_WINDOWS

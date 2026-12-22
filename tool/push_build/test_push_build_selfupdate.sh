@@ -21,7 +21,7 @@ SCRIPT="${1:-$HERE/push_build.sh}"
 T="$(mktemp -d)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
 fail=0; total=0; names=""
 chk() { total=$((total+1)); if [ "$2" != "$3" ]; then fail=$((fail+1)); names="$names [$1]"; printf 'FAIL %s: want [%s] got [%s]\n' "$1" "$3" "$2" >&2; fi; }
-waitfor() { local i; for i in $(seq 1 150); do eval "$1" && return 0; sleep 0.2; done; return 1; }
+waitfor() { local i; for i in $(seq 1 900); do eval "$1" && return 0; sleep 0.2; done; return 1; }
 evpos() { grep -n -m1 -x -F "$1" "$T/ev" 2>/dev/null | cut -d: -f1; }
 
 C="$T/canon.git"

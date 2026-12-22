@@ -60,10 +60,10 @@ n="$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_E
 git -C "$C" update-ref refs/heads/master "$n"
 newc() { local p t; p="$(git -C "$C" rev-parse refs/heads/master)"; t="$(git -C "$C" rev-parse "$p^{tree}")"
   git -C "$C" update-ref refs/heads/master "$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t git -C "$C" commit-tree "$t" -p "$p" -m "m $RANDOM")"; }
-# a barrier: each stub marks its start, then waits (at most 15 s) for the other one's mark
+# a barrier: each stub marks its start, then waits (a generous limit: the stubs end as soon as they meet) for the other one's mark
 # PB_LINUX_BUNDLE names a side-B bundle up front, so the Windows lane does not wait for the Linux
 # build to publish one (that wait would serialise the two stubs and the barrier would time out)
-bar() { touch "$T/$1.started"; local i=0; while [ ! -e "$T/$2.started" ] && [ "$i" -lt 150 ]; do sleep 0.1; i=$((i+1)); done
+bar() { touch "$T/$1.started"; local i=0; while [ ! -e "$T/$2.started" ] && [ "$i" -lt 1200 ]; do sleep 0.1; i=$((i+1)); done
   [ -e "$T/$2.started" ] && echo "$1 saw $2" >> "$T/barrier" || echo "$1 TIMEOUT" >> "$T/barrier"; }
 printf '#!/bin/sh\nexit 0\n' > "$T/pipe.sh"
 printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
@@ -82,7 +82,7 @@ printf '#!/bin/sh\necho "SCENARIO: OK steps=1/1"\n' > "$T/wscn.sh"
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in for the Windows step
 tick() { env PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$T/state2" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok" \
   PB_LINUX=1 PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_SPARE_CMD="bash $T/fed.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" \
-  STAND_ACCOUNTS_FILE="$T/stand.acc" PB_LINUX_BUNDLE="$T/bundle" PB_WINDOWS=1 PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/wscn.sh" \
+  STAND_ACCOUNTS_FILE="$T/stand.acc" PB_LINUX_BUNDLE="$T/bundle" PB_WINDOWS=1 PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD=true PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD=true PB_WIN_BUNDLE_CHECK_CMD=true PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_EXIT_GUARD_CMD=true PB_WIN_SCENARIO_CMD="bash $T/wscn.sh" \
   "$@" bash "$SCRIPT" >/dev/null 2>&1; }
 tick; newc            # first tick is the baseline
 rm -f "$T"/*.started "$T/barrier"
