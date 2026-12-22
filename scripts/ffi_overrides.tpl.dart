@@ -1981,6 +1981,42 @@
         failure: 'DeleteStory failed', coreDetail: true);
   }
 
+  // START_HUB_CORE_CALL
+  /// purpose: one `barechat_hub_*` export with its string arguments, on a
+  ///   short-lived isolate (the calls block on disk and network); answers the
+  ///   JSON envelope. The hub is process-global in the core: no handle.
+  /// intent: static, so the isolate carries only the symbol and the strings;
+  ///   an argument may hold an invitation and is never logged.
+  static Future<String> hubCall(String symbol, List<String> args) =>
+      Isolate.run(() => _hubCallInIsolate(symbol, args));
+
+  static String _hubCallInIsolate(String symbol, List<String> args) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final native = [for (final a in args) a.toNativeUtf8(allocator: malloc)];
+    try {
+      final ptr = switch (native.length) {
+        0 => lib.lookupFunction<Pointer<Utf8> Function(),
+            Pointer<Utf8> Function()>(symbol)(),
+        1 => lib.lookupFunction<Pointer<Utf8> Function(Pointer<Utf8>),
+            Pointer<Utf8> Function(Pointer<Utf8>)>(symbol)(native[0]),
+        _ => lib.lookupFunction<
+            Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>),
+            Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>)>(symbol)(
+            native[0], native[1]),
+      };
+      if (ptr == nullptr) return '';
+      final answer = ptr.toDartString();
+      freeString(ptr);
+      return answer;
+    } finally {
+      native.forEach(malloc.free);
+    }
+  }
+  // END_HUB_CORE_CALL
+
   // __AUTO_METHODS__
 
   @override
