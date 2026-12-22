@@ -342,6 +342,7 @@ pub mod hub_overview {
     pub const INVITE: &str = "hub-overview.invite";
     pub const CONNECT: &str = "hub-overview.connect";
     pub const SYNC_STATE: &str = "hub-overview.sync-state";
+    pub const ENTRY: &str = "hub-overview.entry";
 }
 
 pub mod fleet_hub {

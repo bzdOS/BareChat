@@ -2305,7 +2305,7 @@
     "agentHubTask": "허브로 작업 보내기",
     "agentHubTaskCreated": "허브 작업이 생성되었습니다: {id}",
     "agentHubTaskFailed": "허브 작업 실패: {error}",
-    "agentHubOverviewTitle": "전체 허브",
+    "agentHubOverviewTitle": "허브",
     "agentHubLoadError": "불러오지 못했습니다: {error}",
     "agentProviderLabel": "공급자",
     "agentModelLabel": "모델",

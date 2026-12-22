@@ -2304,7 +2304,7 @@
     "agentHubTask": "Tasko al la nabo",
     "agentHubTaskCreated": "Tasko de la nabo kreita: {id}",
     "agentHubTaskFailed": "Tasko de la nabo malsukcesis: {error}",
-    "agentHubOverviewTitle": "Tuta nabo",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Ne eblis ŝargi: {error}",
     "agentProviderLabel": "Provizanto",
     "agentModelLabel": "Modelo",

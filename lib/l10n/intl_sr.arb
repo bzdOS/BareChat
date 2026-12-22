@@ -2304,7 +2304,7 @@
     "agentHubTask": "Задатак за хаб",
     "agentHubTaskCreated": "Задатак хаба креиран: {id}",
     "agentHubTaskFailed": "Задатак хаба није успео: {error}",
-    "agentHubOverviewTitle": "Цео хаб",
+    "agentHubOverviewTitle": "Хаб",
     "agentHubLoadError": "Учитавање није успело: {error}",
     "agentProviderLabel": "Провајдер",
     "agentModelLabel": "Модел",

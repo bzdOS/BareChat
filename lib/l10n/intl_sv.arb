@@ -2305,7 +2305,7 @@
     "agentHubTask": "Uppgift till hubben",
     "agentHubTaskCreated": "Hubbuppgift skapad: {id}",
     "agentHubTaskFailed": "Hubbuppgiften misslyckades: {error}",
-    "agentHubOverviewTitle": "Hela hubben",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Det gick inte att läsa in: {error}",
     "agentProviderLabel": "Leverantör",
     "agentModelLabel": "Modell",

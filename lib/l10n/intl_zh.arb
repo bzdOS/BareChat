@@ -2315,7 +2315,7 @@
     "agentHubTask": "发送任务到 hub",
     "agentHubTaskCreated": "已创建 hub 任务：{id}",
     "agentHubTaskFailed": "hub 任务失败：{error}",
-    "agentHubOverviewTitle": "整个 hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "无法加载：{error}",
     "agentProviderLabel": "提供方",
     "agentModelLabel": "模型",

@@ -2293,7 +2293,7 @@
     "agentHubTask": "হাবে কাজ পাঠান",
     "agentHubTaskCreated": "হাবের কাজ তৈরি হয়েছে: {id}",
     "agentHubTaskFailed": "হাবের কাজ ব্যর্থ হয়েছে: {error}",
-    "agentHubOverviewTitle": "সম্পূর্ণ হাব",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "লোড করা যায়নি: {error}",
     "agentProviderLabel": "সরবরাহকারী",
     "agentModelLabel": "মডেল",

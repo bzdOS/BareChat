@@ -2311,7 +2311,7 @@
     "agentHubTask": "Zeregina hubera",
     "agentHubTaskCreated": "Hubaren zeregina sortu da: {id}",
     "agentHubTaskFailed": "Hubaren zereginak huts egin du: {error}",
-    "agentHubOverviewTitle": "Hub osoa",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Ezin izan da kargatu: {error}",
     "agentProviderLabel": "Hornitzailea",
     "agentModelLabel": "Eredua",

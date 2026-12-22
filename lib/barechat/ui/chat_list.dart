@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
 import 'package:barechat/barechat/ui/local_location.dart' show localHomeRoute;
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/ui/add_account.dart';
@@ -2191,8 +2192,10 @@ class BCChatListController extends BCChatListState
     // Only in the plain list: any search text or a filter other than "all" hides it, so it
     // neither pushes the matching rooms down nor takes clicks meant for them.
     final items = <Widget>[
-      if (_filter == BCChatFilter.all && _searchQuery.isEmpty)
-        const AgentListEntry(),
+      if (_filter == BCChatFilter.all && _searchQuery.isEmpty) ...const [
+        AgentListEntry(),
+        HubListRow(),
+      ],
     ];
     // Over every known room, not the filtered ones, so a tag does not come
     // and go as the search text or the filter changes.

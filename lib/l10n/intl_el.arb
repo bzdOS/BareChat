@@ -2288,7 +2288,7 @@
     "agentHubTask": "Εργασία προς το hub",
     "agentHubTaskCreated": "Η εργασία του hub δημιουργήθηκε: {id}",
     "agentHubTaskFailed": "Η εργασία του hub απέτυχε: {error}",
-    "agentHubOverviewTitle": "Ολόκληρο το hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Αδυναμία φόρτωσης: {error}",
     "agentProviderLabel": "Πάροχος",
     "agentModelLabel": "Μοντέλο",

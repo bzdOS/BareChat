@@ -62,7 +62,7 @@ void main() {
           isA<HubError>().having((e) => e.message, 'message', isNotEmpty),
         ),
       );
-      expect(await core.isJoined(), isFalse);
+      expect((await core.status()).joined, isFalse);
     },
     skip: _coreHasHub ? false : 'no core library with the hub was built',
   );

@@ -17,6 +17,9 @@ class FakeHub {
   final calls = <(String, List<String>)>[];
   final tasks = <Map<String, Object?>>[];
   final projects = <String, String>{'home': 'Home'};
+
+  /// Open task counts that `rooms` answers beside a project.
+  final open = <String, int>{};
   Map<String, Object?> state = {'state': 'offline', 'at': null};
 
   /// The error of one export instead of its answer.
@@ -24,6 +27,12 @@ class FakeHub {
 
   /// Holds `barechat_hub_join` open until completed.
   Completer<void>? joining;
+
+  /// The status a finished join leaves behind, when set.
+  Map<String, dynamic>? stateAfterJoin;
+
+  /// Holds `barechat_hub_view` open until completed.
+  Completer<void>? viewing;
 
   HubCore core() =>
       HubCore(invoke: invoke, directory: () async => '/app-data/hub');
@@ -33,6 +42,7 @@ class FakeHub {
   Future<String> invoke(String symbol, List<String> args) async {
     calls.add((symbol, args));
     if (symbol == 'barechat_hub_join') await joining?.future;
+    if (symbol == 'barechat_hub_view') await viewing?.future;
     final error = errors[symbol];
     if (error != null) return jsonEncode({'error': error});
     return jsonEncode({'ok': _answer(symbol, args)});
@@ -45,7 +55,12 @@ class FakeHub {
       case 'barechat_hub_rooms':
         return [
           for (final p in projects.entries)
-            {'id': '!hub-${p.key}:hubd', 'slug': p.key, 'name': p.value},
+            {
+              'id': '!hub-${p.key}:hubd',
+              'slug': p.key,
+              'name': p.value,
+              'open': ?open[p.key],
+            },
         ];
       case 'barechat_hub_view':
         return _view(args[0]);
@@ -55,7 +70,7 @@ class FakeHub {
       case 'barechat_hub_sync':
         return state;
       case 'barechat_hub_join':
-        return state;
+        return state = stateAfterJoin ?? state;
     }
     throw StateError('unknown export $symbol');
   }

@@ -2306,7 +2306,7 @@
     "agentHubTask": "傳送任務到 hub",
     "agentHubTaskCreated": "已建立 hub 任務：{id}",
     "agentHubTaskFailed": "hub 任務失敗：{error}",
-    "agentHubOverviewTitle": "整個 hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "無法載入：{error}",
     "agentProviderLabel": "提供者",
     "agentModelLabel": "模型",

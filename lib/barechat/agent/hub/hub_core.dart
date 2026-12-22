@@ -18,7 +18,6 @@ import 'dart:convert';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Runs one core export and returns its JSON envelope.
 typedef HubInvoke = Future<String> Function(String symbol, List<String> args);
@@ -30,12 +29,13 @@ class HubError implements Exception {
   String toString() => message;
 }
 
-/// One project room of the hub.
+/// One project room of the hub; [open] tasks in it when the core counts them.
 class HubRoom {
   final String id;
   final String slug;
   final String name;
-  const HubRoom(this.id, this.slug, this.name);
+  final int? open;
+  const HubRoom(this.id, this.slug, this.name, {this.open});
 }
 
 /// The sync state; [done] of [total] while a join loads the hub.
@@ -45,9 +45,22 @@ class HubSyncState {
   final int? done;
   final int? total;
 
-  /// The hub is joined to a fleet and holds changes not yet sent to it.
+  /// The hub is connected to a fleet.
+  final bool joined;
+
+  /// The hub holds changes not yet sent to the fleet.
   final bool unsent;
-  const HubSyncState(this.state, {this.done, this.total, this.unsent = false});
+
+  /// Why the fleet node refused the changes; null while it takes them.
+  final String? refusal;
+  const HubSyncState(
+    this.state, {
+    this.done,
+    this.total,
+    this.joined = false,
+    this.unsent = false,
+    this.refusal,
+  });
 
   int? get percent {
     final d = done, t = total;
@@ -64,17 +77,11 @@ class HubCore {
   /// The one hub of the process; a test puts its own here.
   static HubCore instance = HubCore();
 
-  static const joinedPref = 'barechat.hub.joined';
-  static const unsentPref = 'barechat.hub.unsent';
-
   static const _writes = {'task_add', 'task_set', 'report'};
 
   final HubInvoke _invoke;
   final Future<String> Function() _directory;
   Future<void>? _opening;
-
-  /// Counts writes: a sync that a write overtook does not clear the unsent mark.
-  int _written = 0;
 
   static Future<String> _appHubDirectory() async =>
       '${(await getApplicationSupportDirectory()).path}/hub';
@@ -116,7 +123,12 @@ class HubCore {
     return [
       if (list is List)
         for (final r in list.whereType<Map>())
-          HubRoom('${r['id']}', '${r['slug']}', '${r['name']}'),
+          HubRoom(
+            '${r['id']}',
+            '${r['slug']}',
+            '${r['name']}',
+            open: (r['open'] as num?)?.toInt(),
+          ),
     ];
   }
 
@@ -129,22 +141,23 @@ class HubCore {
   }
 
   // START_HUB_CORE_CALL_ACTION
-  /// purpose: one hub action; a write of a joined hub is marked unsent and a
-  ///   sync is started for it without holding the caller.
+  /// purpose: one hub action; after a write a sync of a joined hub is started
+  ///   without holding the caller.
   Future<Object?> call(String action, Map<String, Object?> args) async {
     await _ensureOpen();
     final result = await _ask('barechat_hub_call', [action, jsonEncode(args)]);
-    if (_writes.contains(action) && await isJoined()) {
-      _written++;
-      await (await SharedPreferences.getInstance()).setBool(unsentPref, true);
-      unawaited(trySync());
-    }
+    if (_writes.contains(action)) unawaited(_syncIfJoined());
     return result;
   }
-  // END_HUB_CORE_CALL_ACTION
 
-  Future<bool> isJoined() async =>
-      (await SharedPreferences.getInstance()).getBool(joinedPref) ?? false;
+  Future<void> _syncIfJoined() async {
+    try {
+      if ((await status()).joined) await sync();
+    } on HubError catch (e) {
+      AgentLog.error('HubCore', 'hub_sync_failed', cause: e);
+    }
+  }
+  // END_HUB_CORE_CALL_ACTION
 
   // START_HUB_CORE_JOIN
   /// purpose: connect a fleet hub from its invitation and load it; [status]
@@ -157,7 +170,6 @@ class HubCore {
     } on HubError catch (e) {
       throw HubError(scrubInvite(e.message, invite));
     }
-    await (await SharedPreferences.getInstance()).setBool(joinedPref, true);
   }
 
   static String scrubInvite(String text, String invite) {
@@ -184,15 +196,10 @@ class HubCore {
   // END_HUB_CORE_JOIN
 
   // START_HUB_CORE_SYNC
-  /// purpose: synchronise; the unsent mark goes only when the core says synced
-  ///   and nothing was written while it ran.
+  /// purpose: synchronise with the fleet; [status] tells what came of it.
   Future<void> sync() async {
     await _ensureOpen();
-    final before = _written;
-    final state = await _ask('barechat_hub_sync');
-    if (state is Map && state['state'] == 'synced' && before == _written) {
-      await (await SharedPreferences.getInstance()).setBool(unsentPref, false);
-    }
+    await _ask('barechat_hub_sync');
   }
 
   /// [sync] for callers that only need the state to catch up.
@@ -205,16 +212,30 @@ class HubCore {
   }
   // END_HUB_CORE_SYNC
 
+  // START_HUB_CORE_STATUS
+  /// purpose: the core's sync state, the one record of what the hub is joined
+  ///   to and what it has not sent.
+  /// intent: an answer without `joined` comes from a joined hub when it speaks
+  ///   of unsent changes or of the node's verdict.
   Future<HubSyncState> status() async {
     await _ensureOpen();
     final s = await _ask('barechat_hub_status');
     final map = s is Map ? s : const {};
-    final prefs = await SharedPreferences.getInstance();
+    final joined = map['joined'];
+    final unsent = map['unsent'];
+    final verdict = map['verdict'];
     return HubSyncState(
       '${map['state'] ?? 'offline'}',
       done: (map['done'] as num?)?.toInt(),
       total: (map['total'] as num?)?.toInt(),
-      unsent: prefs.getBool(unsentPref) ?? false,
+      joined: joined is bool
+          ? joined
+          : map.containsKey('unsent') || map.containsKey('verdict'),
+      unsent: unsent == true || (unsent is num && unsent > 0),
+      refusal: verdict is Map && verdict['ok'] == false
+          ? '${verdict['reason'] ?? verdict['node'] ?? ''}'
+          : null,
     );
   }
+  // END_HUB_CORE_STATUS
 }

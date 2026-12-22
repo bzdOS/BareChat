@@ -2300,7 +2300,7 @@
     "agentHubTask": "Úloha pre hub",
     "agentHubTaskCreated": "Úloha hubu vytvorená: {id}",
     "agentHubTaskFailed": "Úloha hubu zlyhala: {error}",
-    "agentHubOverviewTitle": "Celý hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Načítanie zlyhalo: {error}",
     "agentProviderLabel": "Poskytovateľ",
     "agentModelLabel": "Model",

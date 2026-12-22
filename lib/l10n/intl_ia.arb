@@ -2434,7 +2434,7 @@
     "agentHubTask": "Labor al hub",
     "agentHubTaskCreated": "Labor del hub create: {id}",
     "agentHubTaskFailed": "Le labor del hub falleva: {error}",
-    "agentHubOverviewTitle": "Tote le hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Non esseva possibile cargar: {error}",
     "agentProviderLabel": "Fornitor",
     "agentModelLabel": "Modello",

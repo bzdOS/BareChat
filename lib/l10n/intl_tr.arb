@@ -2306,7 +2306,7 @@
     "agentHubTask": "Hub’a görev",
     "agentHubTaskCreated": "Hub görevi oluşturuldu: {id}",
     "agentHubTaskFailed": "Hub görevi başarısız oldu: {error}",
-    "agentHubOverviewTitle": "Tüm hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Yüklenemedi: {error}",
     "agentProviderLabel": "Sağlayıcı",
     "agentModelLabel": "Model",

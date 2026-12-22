@@ -2306,7 +2306,7 @@
     "agentHubTask": "Oppgave til huben",
     "agentHubTaskCreated": "Hub-oppgave opprettet: {id}",
     "agentHubTaskFailed": "Hub-oppgaven mislyktes: {error}",
-    "agentHubOverviewTitle": "Hele huben",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Kunne ikke laste: {error}",
     "agentProviderLabel": "Leverandør",
     "agentModelLabel": "Modell",

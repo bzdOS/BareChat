@@ -2288,7 +2288,7 @@
     "agentHubTask": "हब को कार्य",
     "agentHubTaskCreated": "हब कार्य बनाया गया: {id}",
     "agentHubTaskFailed": "हब कार्य विफल: {error}",
-    "agentHubOverviewTitle": "पूरा हब",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "लोड नहीं हो सका: {error}",
     "agentProviderLabel": "प्रदाता",
     "agentModelLabel": "मॉडल",

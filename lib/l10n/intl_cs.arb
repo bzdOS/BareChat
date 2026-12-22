@@ -2306,7 +2306,7 @@
     "agentHubTask": "Úkol pro hub",
     "agentHubTaskCreated": "Úkol hubu vytvořen: {id}",
     "agentHubTaskFailed": "Úkol hubu selhal: {error}",
-    "agentHubOverviewTitle": "Celý hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Načtení se nezdařilo: {error}",
     "agentProviderLabel": "Poskytovatel",
     "agentModelLabel": "Model",

@@ -664,6 +664,7 @@ abstract final class HubOverviewIds {
   static const invite = 'hub-overview.invite';
   static const connect = 'hub-overview.connect';
   static const syncState = 'hub-overview.sync-state';
+  static const entry = 'hub-overview.entry';
 }
 
 abstract final class FleetHubIds {

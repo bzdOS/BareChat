@@ -904,6 +904,7 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.connect);
   static Finder get syncState =>
       find.bySemanticsIdentifier(HubOverviewIds.syncState);
+  static Finder get entry => find.bySemanticsIdentifier(HubOverviewIds.entry);
 }
 
 abstract final class FleetHubFinders {

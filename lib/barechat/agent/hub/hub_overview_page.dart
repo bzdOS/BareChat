@@ -24,6 +24,10 @@ const hubAppAgent = 'barechat-app';
 /// From this width the projects are a side list instead of a strip.
 const double _sideListFrom = 720;
 
+/// Height of a side list row: fixed, so the list finds a row without building
+/// the ones before it.
+const double _projectExtent = 48;
+
 class HubOverviewPage extends StatefulWidget {
   final HubCore? core;
 
@@ -44,10 +48,21 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   final TextEditingController _title = TextEditingController();
   final TextEditingController _invite = TextEditingController();
 
+  final ScrollController _projects = ScrollController();
+
   List<HubRoom> _rooms = const [];
   HubRoom? _room;
+
+  /// The views already read, by room: a project seen before is drawn at once.
+  final Map<String, Map<String, dynamic>> _views = {};
+
+  /// The view on screen and the room it belongs to; while the view of the
+  /// chosen room is being read it is still the previous room's.
   Map<String, dynamic>? _view;
+  String? _viewRoom;
   HubSyncState _sync = const HubSyncState('offline');
+
+  /// Null until the core has said.
   bool? _joined;
   bool _joining = false;
   String? _error;
@@ -68,43 +83,71 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     _syncTimer?.cancel();
     _progressTimer?.cancel();
     _title.dispose();
+    _projects.dispose();
     _invite.dispose();
     super.dispose();
   }
 
   Future<void> _start() async {
-    final joined = await _core.isJoined();
-    if (!mounted) return;
-    setState(() => _joined = joined);
     await _reload();
-    if (joined) {
-      _keepSynced();
-      await _syncNow();
-    }
+    if (mounted && _joined == true) await _syncNow();
   }
 
+  /// A joined hub is synchronised while the page is open.
   void _keepSynced() {
-    _syncTimer?.cancel();
-    _syncTimer = Timer.periodic(widget.syncEvery, (_) => _syncNow());
+    _syncTimer ??= Timer.periodic(widget.syncEvery, (_) => _syncNow());
   }
 
   // START_HUB_PAGE_RELOAD
   /// purpose: rooms, the chosen room's view and the sync state from the core.
+  /// intent: the list and the state are on screen before the view is read.
   Future<void> _reload() => _guard(() async {
     final rooms = await _core.rooms();
-    final room =
-        rooms.where((r) => r.id == _room?.id).firstOrNull ?? rooms.firstOrNull;
-    final view = room == null ? null : await _core.view(room.id);
     final sync = await _core.status();
     if (!mounted) return;
+    final room =
+        rooms.where((r) => r.id == _room?.id).firstOrNull ?? rooms.firstOrNull;
     setState(() {
       _rooms = rooms;
       _room = room;
-      _view = view;
       _sync = sync;
+      if (!_joining) _joined = sync.joined;
     });
+    if (_joined == true) _keepSynced();
+    _showChosen();
+    if (room != null) await _readView(room);
   });
+
+  /// Reads one room's view; an answer for a room left meanwhile is only kept.
+  Future<void> _readView(HubRoom room) async {
+    final view = await _core.view(room.id);
+    _views[room.id] = view;
+    if (!mounted || _room?.id != room.id) return;
+    setState(() {
+      _view = view;
+      _viewRoom = room.id;
+    });
+  }
   // END_HUB_PAGE_RELOAD
+
+  // START_HUB_PAGE_SHOW_CHOSEN
+  /// purpose: the chosen project is in sight in the side list, also when the
+  ///   core's order moved it.
+  void _showChosen() {
+    final at = _rooms.indexWhere((r) => r.id == _room?.id);
+    if (at < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_projects.hasClients) return;
+      final view = _projects.position;
+      final top = at * _projectExtent;
+      if (top >= view.pixels &&
+          top + _projectExtent <= view.pixels + view.viewportDimension) {
+        return;
+      }
+      _projects.jumpTo(top.clamp(0, view.maxScrollExtent).toDouble());
+    });
+  }
+  // END_HUB_PAGE_SHOW_CHOSEN
 
   /// Runs a hub step; its failure is the line under the sync state.
   Future<bool> _guard(Future<void> Function() step) async {
@@ -201,23 +244,31 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     setState(() {
       _joining = false;
       _joinError = failure;
-      if (failure == null) _joined = true;
     });
     if (failure == null) {
       _invite.clear();
-      _keepSynced();
+      _views.clear();
     }
     await _reload();
   }
   // END_HUB_PAGE_JOIN
 
+  // START_HUB_PAGE_CHOOSE
+  /// purpose: the tap answers at once: the project is marked, its view is drawn
+  ///   from the cache or, until read, the previous one stays under a progress
+  ///   line and takes no taps.
   void _choose(HubRoom room) {
+    final kept = _views[room.id];
     setState(() {
       _room = room;
-      _view = null;
+      if (kept != null) {
+        _view = kept;
+        _viewRoom = room.id;
+      }
     });
-    _reload();
+    _guard(() => _readView(room));
   }
+  // END_HUB_PAGE_CHOOSE
 
   @override
   Widget build(BuildContext context) {
@@ -241,23 +292,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 220,
-                child: ListView(
-                  children: [
-                    for (final r in _rooms)
-                      Semantics(
-                        identifier: HubOverviewIds.project,
-                        child: ListTile(
-                          dense: true,
-                          title: Text(r.name),
-                          selected: r.id == _room?.id,
-                          onTap: () => _choose(r),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              SizedBox(width: 220, child: _projectList()),
               const VerticalDivider(width: 1),
               Expanded(child: content),
             ],
@@ -267,13 +302,49 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     );
   }
 
+  Widget _projectList() => ListView.builder(
+    controller: _projects,
+    itemExtent: _projectExtent,
+    itemCount: _rooms.length,
+    itemBuilder: (context, i) {
+      final r = _rooms[i];
+      return Semantics(
+        identifier: HubOverviewIds.project,
+        child: ListTile(
+          dense: true,
+          title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: r.open == null ? null : Text('${r.open}'),
+          selected: r.id == _room?.id,
+          onTap: () => _choose(r),
+        ),
+      );
+    },
+  );
+
   Widget _board() {
     final view = _view;
     if (view != null) {
-      return HubViewBoard(
-        key: ValueKey(_room?.id),
-        package: view,
-        onTask: _pickStatus,
+      final stale = _viewRoom != _room?.id;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: stale,
+              child: HubViewBoard(
+                key: ValueKey(_viewRoom),
+                package: view,
+                onTask: _pickStatus,
+              ),
+            ),
+          ),
+          if (stale)
+            const Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: LinearProgressIndicator(),
+            ),
+        ],
       );
     }
     if (_error != null) return const SizedBox.shrink();
@@ -314,6 +385,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           ),
         for (final line in [
           if (_joinError case final why?) l10n.hubJoinFailed(why),
+          if (_sync.refusal case final why?) l10n.hubRefused(why),
           if (error != null) l10n.agentHubLoadError(error),
         ])
           Padding(
@@ -389,24 +461,26 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     ),
   );
 
-  Widget _projectStrip() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-    child: Row(
-      children: [
-        for (final r in _rooms)
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: Semantics(
-              identifier: HubOverviewIds.project,
-              child: ChoiceChip(
-                label: Text(r.name),
-                selected: r.id == _room?.id,
-                onSelected: (_) => _choose(r),
-              ),
+  Widget _projectStrip() => SizedBox(
+    height: 48,
+    child: ListView.builder(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+      itemCount: _rooms.length,
+      itemBuilder: (context, i) {
+        final r = _rooms[i];
+        return Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: Semantics(
+            identifier: HubOverviewIds.project,
+            child: ChoiceChip(
+              label: Text(r.open == null ? r.name : '${r.name} ${r.open}'),
+              selected: r.id == _room?.id,
+              onSelected: (_) => _choose(r),
             ),
           ),
-      ],
+        );
+      },
     ),
   );
 }

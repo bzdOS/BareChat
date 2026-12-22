@@ -2288,7 +2288,7 @@
     "agentHubTask": "დავალება ჰაბისთვის",
     "agentHubTaskCreated": "ჰაბის დავალება შეიქმნა: {id}",
     "agentHubTaskFailed": "ჰაბის დავალება ვერ შესრულდა: {error}",
-    "agentHubOverviewTitle": "მთელი ჰაბი",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "ჩატვირთვა ვერ მოხერხდა: {error}",
     "agentProviderLabel": "პროვაიდერი",
     "agentModelLabel": "მოდელი",

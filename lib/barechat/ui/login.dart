@@ -5,6 +5,7 @@
 // START_LOGIN
 /// purpose: Login and registration screen — server check, credentials, SSO.
 // END_LOGIN
+import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
 import 'dart:convert';
@@ -2320,6 +2321,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       ),
                     ),
                   ),
+                  const HubListRow(),
                 ],
                 const SizedBox(height: 8),
                 // ux-login: the login screen used to present every

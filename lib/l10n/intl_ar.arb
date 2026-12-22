@@ -2306,7 +2306,7 @@
     "agentHubTask": "مهمة إلى المحور",
     "agentHubTaskCreated": "أُنشئت مهمة المحور: {id}",
     "agentHubTaskFailed": "فشلت مهمة المحور: {error}",
-    "agentHubOverviewTitle": "المحور بالكامل",
+    "agentHubOverviewTitle": "المحور",
     "agentHubLoadError": "تعذّر التحميل: {error}",
     "agentProviderLabel": "المزوّد",
     "agentModelLabel": "النموذج",

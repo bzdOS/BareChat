@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/reminders_runtime.dart';
@@ -114,6 +115,7 @@ class _BCLocalChatListState extends State<BCLocalChatList> {
             query: _query,
             selectedId: openId,
           ),
+          if (_query.isEmpty) const HubListRow(),
           // Not among the conversations while one is being looked for.
           if (_query.isEmpty) ...[
             const Divider(height: 24),

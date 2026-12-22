@@ -2315,7 +2315,7 @@
     "agentHubTask": "Aufgabe an den Hub",
     "agentHubTaskCreated": "Hub-Aufgabe erstellt: {id}",
     "agentHubTaskFailed": "Hub-Aufgabe fehlgeschlagen: {error}",
-    "agentHubOverviewTitle": "Gesamter Hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Laden fehlgeschlagen: {error}",
     "agentProviderLabel": "Anbieter",
     "agentModelLabel": "Modell",

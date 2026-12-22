@@ -2295,7 +2295,7 @@
     "agentHubTask": "ஹப்பிற்கு பணி",
     "agentHubTaskCreated": "ஹப் பணி உருவாக்கப்பட்டது: {id}",
     "agentHubTaskFailed": "ஹப் பணி தோல்வியடைந்தது: {error}",
-    "agentHubOverviewTitle": "முழு ஹப்",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "ஏற்ற முடியவில்லை: {error}",
     "agentProviderLabel": "வழங்குநர்",
     "agentModelLabel": "மாடல்",

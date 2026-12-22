@@ -2286,7 +2286,7 @@
     "agentHubTask": "Hubga vazifa",
     "agentHubTaskCreated": "Hub vazifasi yaratildi: {id}",
     "agentHubTaskFailed": "Hub vazifasi bajarilmadi: {error}",
-    "agentHubOverviewTitle": "Butun hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Yuklab bo‘lmadi: {error}",
     "agentProviderLabel": "Provayder",
     "agentModelLabel": "Model",

@@ -2290,7 +2290,7 @@
     "agentHubTask": "Giao việc cho hub",
     "agentHubTaskCreated": "Đã tạo tác vụ hub: {id}",
     "agentHubTaskFailed": "Tác vụ hub thất bại: {error}",
-    "agentHubOverviewTitle": "Toàn bộ hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Không thể tải: {error}",
     "agentProviderLabel": "Nhà cung cấp",
     "agentModelLabel": "Mô hình",

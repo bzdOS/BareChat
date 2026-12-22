@@ -2287,7 +2287,7 @@
     "agentHubTask": "Tawuri i uzeṭṭa",
     "agentHubTaskCreated": "Tawuri n uzeṭṭa tennulfa: {id}",
     "agentHubTaskFailed": "Tawuri n uzeṭṭa ur teddi ara: {error}",
-    "agentHubOverviewTitle": "Akk azeṭṭa",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Ur izmir ara ad yettwasali: {error}",
     "agentProviderLabel": "Amusnaw",
     "agentModelLabel": "Tamudemt",

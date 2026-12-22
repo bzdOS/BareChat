@@ -2307,7 +2307,7 @@
     "agentHubTask": "Feladat a hubnak",
     "agentHubTaskCreated": "Hubfeladat létrehozva: {id}",
     "agentHubTaskFailed": "A hubfeladat sikertelen: {error}",
-    "agentHubOverviewTitle": "Teljes hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Nem sikerült betölteni: {error}",
     "agentProviderLabel": "Szolgáltató",
     "agentModelLabel": "Modell",

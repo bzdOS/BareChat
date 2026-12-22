@@ -2306,7 +2306,7 @@
     "agentHubTask": "وظیفه برای هاب",
     "agentHubTaskCreated": "وظیفهٔ هاب ایجاد شد: {id}",
     "agentHubTaskFailed": "وظیفهٔ هاب ناموفق بود: {error}",
-    "agentHubOverviewTitle": "کل هاب",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "بارگیری ممکن نبود: {error}",
     "agentProviderLabel": "ارائه‌دهنده",
     "agentModelLabel": "مدل",

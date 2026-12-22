@@ -23,6 +23,7 @@ expect-app-shell-tab-settings-absent	expect-absent	app-shell.tab-settings	-	-	-	
 expect-app-shell-chat-pane-absent	expect-absent	app-shell.chat-pane	-	-	-	-	-	yes
 expect-app-shell-chat-pane-empty-absent	expect-absent	app-shell.chat-pane-empty	-	-	-	-	-	yes
 continue-without-account	tap	login.continue-without-account	-	-	-	-	-	yes
+expect-hub-row	expect-present	hub-overview.entry	-	-	-	-	-	yes
 expect-add-account-row	expect-present	local-home.local-add-account	-	-	-	-	-	yes
 expect-local-search	expect-present	local-home.local-search	-	-	-	-	-	yes
 open-local-directory	tap	app-shell.tab-directory	-	-	-	-	-	yes

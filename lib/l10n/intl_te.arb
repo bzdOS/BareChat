@@ -2430,7 +2430,7 @@
     "agentHubTask": "హబ్‌కు పని",
     "agentHubTaskCreated": "హబ్ పని సృష్టించబడింది: {id}",
     "agentHubTaskFailed": "హబ్ పని విఫలమైంది: {error}",
-    "agentHubOverviewTitle": "మొత్తం హబ్",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "లోడ్ చేయలేకపోయింది: {error}",
     "agentProviderLabel": "ప్రొవైడర్",
     "agentModelLabel": "మోడల్",

@@ -2308,7 +2308,7 @@
     "agentHubTask": "משימה ל-hub",
     "agentHubTaskCreated": "משימת hub נוצרה: {id}",
     "agentHubTaskFailed": "משימת hub נכשלה: {error}",
-    "agentHubOverviewTitle": "כל ה-hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "לא ניתן לטעון: {error}",
     "agentProviderLabel": "ספק",
     "agentModelLabel": "מודל",

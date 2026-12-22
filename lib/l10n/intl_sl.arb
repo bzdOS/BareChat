@@ -2292,7 +2292,7 @@
     "agentHubTask": "Naloga za vozlišče",
     "agentHubTaskCreated": "Naloga vozlišča ustvarjena: {id}",
     "agentHubTaskFailed": "Naloga vozlišča ni uspela: {error}",
-    "agentHubOverviewTitle": "Celotno vozlišče",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Nalaganje ni uspelo: {error}",
     "agentProviderLabel": "Ponudnik",
     "agentModelLabel": "Model",

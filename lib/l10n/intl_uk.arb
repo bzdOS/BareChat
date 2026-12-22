@@ -2725,7 +2725,7 @@
     "agentHubTask": "Завдання для хаба",
     "agentHubTaskCreated": "Завдання хаба створено: {id}",
     "agentHubTaskFailed": "Не вдалося створити завдання хаба: {error}",
-    "agentHubOverviewTitle": "Увесь хаб",
+    "agentHubOverviewTitle": "Хаб",
     "agentHubLoadError": "Не вдалося завантажити: {error}",
     "agentProviderLabel": "Постачальник",
     "agentModelLabel": "Модель",

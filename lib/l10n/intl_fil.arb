@@ -2288,7 +2288,7 @@
     "agentHubTask": "Gawain para sa hub",
     "agentHubTaskCreated": "Nagawa ang gawain ng hub: {id}",
     "agentHubTaskFailed": "Nabigo ang gawain ng hub: {error}",
-    "agentHubOverviewTitle": "Buong hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Hindi ma-load: {error}",
     "agentProviderLabel": "Provider",
     "agentModelLabel": "Modelo",

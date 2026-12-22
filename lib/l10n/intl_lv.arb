@@ -2298,7 +2298,7 @@
     "agentHubTask": "Uzdevums centram",
     "agentHubTaskCreated": "Centra uzdevums izveidots: {id}",
     "agentHubTaskFailed": "Centra uzdevums neizdevās: {error}",
-    "agentHubOverviewTitle": "Viss centrs",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Neizdevās ielādēt: {error}",
     "agentProviderLabel": "Pakalpojumu sniedzējs",
     "agentModelLabel": "Modelis",

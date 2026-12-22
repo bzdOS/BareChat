@@ -2306,7 +2306,7 @@
     "agentHubTask": "Attività all’hub",
     "agentHubTaskCreated": "Attività dell’hub creata: {id}",
     "agentHubTaskFailed": "Attività dell’hub non riuscita: {error}",
-    "agentHubOverviewTitle": "Tutto l’hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Impossibile caricare: {error}",
     "agentProviderLabel": "Provider",
     "agentModelLabel": "Modello",

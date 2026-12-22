@@ -2314,7 +2314,7 @@
     "agentHubTask": "Taak naar de hub",
     "agentHubTaskCreated": "Hubtaak gemaakt: {id}",
     "agentHubTaskFailed": "Hubtaak mislukt: {error}",
-    "agentHubOverviewTitle": "Hele hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Laden mislukt: {error}",
     "agentProviderLabel": "Aanbieder",
     "agentModelLabel": "Model",

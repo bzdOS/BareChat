@@ -313,6 +313,7 @@ SEMANTICS_IDS = {
         'invite': 'hub-overview.invite',
         'connect': 'hub-overview.connect',
         'sync-state': 'hub-overview.sync-state',
+        'entry': 'hub-overview.entry',
     },
     'fleet-hub': {
         'space': 'fleet-hub.space',

@@ -2430,7 +2430,7 @@
     "agentHubTask": "hub ལ་ལས་འགན།",
     "agentHubTaskCreated": "hub ཀྱི་ལས་འགན་བཟོས་ཟིན། {id}",
     "agentHubTaskFailed": "hub ཀྱི་ལས་འགན་ཕམ་སོང་། {error}",
-    "agentHubOverviewTitle": "hub ཡོངས་རྫོགས།",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "ཁ་སྤྲོད་མ་ཐུབ། {error}",
     "agentProviderLabel": "མཁོ་སྤྲོད་པ།",
     "agentModelLabel": "དཔེ་དབྱིབས།",

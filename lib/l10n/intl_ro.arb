@@ -2305,7 +2305,7 @@
     "agentHubTask": "Sarcină către hub",
     "agentHubTaskCreated": "Sarcina hubului a fost creată: {id}",
     "agentHubTaskFailed": "Sarcina hubului a eșuat: {error}",
-    "agentHubOverviewTitle": "Tot hubul",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Nu s-a putut încărca: {error}",
     "agentProviderLabel": "Furnizor",
     "agentModelLabel": "Model",

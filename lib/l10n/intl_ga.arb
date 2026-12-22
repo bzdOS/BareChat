@@ -2313,7 +2313,7 @@
     "agentHubTask": "Tasc don mhol",
     "agentHubTaskCreated": "Cruthaíodh tasc an mhoil: {id}",
     "agentHubTaskFailed": "Theip ar thasc an mhoil: {error}",
-    "agentHubOverviewTitle": "An mol ar fad",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Níorbh fhéidir a luchtú: {error}",
     "agentProviderLabel": "Soláthraí",
     "agentModelLabel": "Samhail",

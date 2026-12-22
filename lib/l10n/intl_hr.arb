@@ -2307,7 +2307,7 @@
     "agentHubTask": "Zadatak za hub",
     "agentHubTaskCreated": "Zadatak huba stvoren: {id}",
     "agentHubTaskFailed": "Zadatak huba nije uspio: {error}",
-    "agentHubOverviewTitle": "Cijeli hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Učitavanje nije uspjelo: {error}",
     "agentProviderLabel": "Pružatelj",
     "agentModelLabel": "Model",

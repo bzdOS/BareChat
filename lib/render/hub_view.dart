@@ -30,13 +30,41 @@ const Map<String, String> _baseContainers = <String, String>{
   'Row': 'HubRow',
 };
 
+// START_HUB_VIEW_SPLIT
+/// purpose: a kanban entry as one entry per card, the first of a column with
+///   its head, so the list builds only the cards in sight.
+/// intent: one entry holding a project's 120 cards costs a frame of hundreds of
+///   milliseconds.
+Iterable<Object?> _oneCardEach(Object? entry) {
+  if (entry is! Map) return [entry];
+  final data = entry['data'];
+  final columns = data is Map ? data['columns'] : null;
+  if (columns is! Map) return [entry];
+  return [
+    // The columns in the order the card widget draws them.
+    for (final column in const ['open', 'closed'])
+      if (columns[column] case final List<Object?> items)
+        for (var i = 0; i < items.length; i++)
+          {
+            'type': entry['type'],
+            'data': {
+              'columns': {
+                column: [items[i]],
+              },
+              'head': i == 0,
+            },
+          },
+  ];
+}
+// END_HUB_VIEW_SPLIT
+
 // START_HUB_VIEW_CALLS
 /// purpose: package entries as rfw calls. `HubFallback` and names without a
 ///   builder are dropped, and so are null values (rfw has none).
 List<ConstructorCall> _calls(Object? entries) {
   final calls = <ConstructorCall>[];
   if (entries is! List) return calls;
-  for (final entry in entries) {
+  for (final entry in entries.expand(_oneCardEach)) {
     if (entry is! Map) continue;
     final type = _baseContainers[entry['type']] ?? entry['type'];
     if (type is! String || !_library.widgets.containsKey(type)) continue;
@@ -96,7 +124,10 @@ class _HubViewBoardState extends State<HubViewBoard> {
   @override
   void didUpdateWidget(HubViewBoard old) {
     super.didUpdateWidget(old);
-    if (jsonEncode(widget.package) != _drawn) _load();
+    if (!identical(old.package, widget.package) &&
+        jsonEncode(widget.package) != _drawn) {
+      _load();
+    }
   }
 
   @override

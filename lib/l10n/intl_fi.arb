@@ -2305,7 +2305,7 @@
     "agentHubTask": "Tehtävä hubille",
     "agentHubTaskCreated": "Hub-tehtävä luotu: {id}",
     "agentHubTaskFailed": "Hub-tehtävä epäonnistui: {error}",
-    "agentHubOverviewTitle": "Koko hubi",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Lataus epäonnistui: {error}",
     "agentProviderLabel": "Palveluntarjoaja",
     "agentModelLabel": "Malli",

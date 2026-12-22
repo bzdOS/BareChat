@@ -3106,7 +3106,7 @@
     "agentHubTask": "Задача в хаб",
     "agentHubTaskCreated": "Задача в хабе создана: {id}",
     "agentHubTaskFailed": "Задача в хаб не создана: {error}",
-    "agentHubOverviewTitle": "Хаб целиком",
+    "agentHubOverviewTitle": "Хаб",
     "agentHubLoadError": "Не удалось загрузить: {error}",
     "agentErrorBadKey": "API-ключ отклонён. Проверьте или замените его в настройках.",
     "agentErrorNetwork": "Ошибка сети. Проверьте соединение и повторите.",
@@ -3417,5 +3417,6 @@
   "hubSyncing": "Синхронизация",
   "hubLoadingPercent": "Загрузка {percent}%",
   "hubUnsent": "есть неотправленное",
+  "hubRefused": "Хаб флота не принял изменения: {reason}",
   "hubJoinFailed": "Хаб флота не подключён: {error}"
 }

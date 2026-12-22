@@ -5,7 +5,6 @@ import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
-import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -162,7 +161,7 @@ void main() {
     await t.tap(_id(HubOverviewIds.connect));
     await t.pump(const Duration(milliseconds: 600));
     expect(_in(HubOverviewIds.syncState, 'Loading 25%'), findsOneWidget);
-    hub.state = {'state': 'synced', 'at': 1};
+    hub.state = {'state': 'synced', 'at': 1, 'unsent': false};
     hub.joining!.complete();
     await t.pumpAndSettle();
     expect(hub.calls.firstWhere((c) => c.$1 == 'barechat_hub_join').$2, ['invite-text']);
@@ -188,12 +187,13 @@ void main() {
     expect(find.textContaining('Could not connect the fleet hub: bad invite'), findsOneWidget);
     final shown = t.widgetList<Text>(find.byType(Text)).map((w) => '${w.data}').join('\n');
     expect('$shown\n${log.join('\n')}', isNot(contains('s3cret')));
-    expect(await hub.core().isJoined(), isFalse);
+    expect((await hub.core().status()).joined, isFalse);
   });
 
   testWidgets('a change of a joined hub that did not reach it is said so', (t) async {
-    SharedPreferences.setMockInitialValues({HubCore.joinedPref: true});
-    final hub = FakeHub()..errors['barechat_hub_sync'] = 'no route';
+    final hub = FakeHub()
+      ..state = {'state': 'offline', 'unsent': true}
+      ..errors['barechat_hub_sync'] = 'no route';
     await _openPage(t, hub);
     await _type(t, HubOverviewIds.newTask, 'offline work');
     await t.tap(_id(HubOverviewIds.addTask));
@@ -201,11 +201,30 @@ void main() {
     expect(_in(HubOverviewIds.syncState, 'Offline · changes not sent'), findsOneWidget);
 
     hub.errors.clear();
-    hub.state = {'state': 'synced', 'at': 2};
+    hub.state = {'state': 'synced', 'at': 2, 'unsent': false};
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
     expect(_in(HubOverviewIds.syncState, 'Synced'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a refusal of the fleet node is shown with its reason', (t) async {
+    final hub = FakeHub()
+      ..state = {
+        'state': 'offline',
+        'unsent': true,
+        'verdict': {'node': 'n', 'head': 'h', 'ok': false, 'reason': 'over limit'},
+      };
+    await _openPage(t, hub);
+    expect(find.text('The fleet hub refused the changes: over limit'), findsOneWidget);
+    expect(_id(HubOverviewIds.invite), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the open count of a project is beside it', (t) async {
+    final hub = FakeHub()..open['home'] = 7;
+    await _openPage(t, hub);
+    expect(find.text('7'), findsOneWidget);
   });
 
   testWidgets('a hub that cannot open says why', (t) async {

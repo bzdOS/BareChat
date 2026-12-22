@@ -2314,7 +2314,7 @@
     "agentHubTask": "Tugas ke hub",
     "agentHubTaskCreated": "Tugas hub dibuat: {id}",
     "agentHubTaskFailed": "Tugas hub gagal: {error}",
-    "agentHubOverviewTitle": "Seluruh hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Tidak dapat memuat: {error}",
     "agentProviderLabel": "Penyedia",
     "agentModelLabel": "Model",

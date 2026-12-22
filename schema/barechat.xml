@@ -283,6 +283,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   
   <scenario id="open-room">
+    <step id="expect-hub-row" action="expect-present" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="expect-message-list" action="expect-present" semantics-id="chat.message-list" platforms="headless" />
     <step id="expect-stub-message" action="expect-text" semantics-id="chat.message-bubble" value="body number 0" platforms="headless" />
@@ -547,6 +548,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-app-shell-chat-pane-absent" action="expect-absent" semantics-id="app-shell.chat-pane" platforms="headless" />
     <step id="expect-app-shell-chat-pane-empty-absent" action="expect-absent" semantics-id="app-shell.chat-pane-empty" platforms="headless" />
     <step id="continue-without-account" action="tap" semantics-id="login.continue-without-account" platforms="headless" />
+    <step id="expect-hub-row" action="expect-present" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-add-account-row" action="expect-present" semantics-id="local-home.local-add-account" platforms="headless" />
     <step id="expect-local-search" action="expect-present" semantics-id="local-home.local-search" platforms="headless" />
     <step id="open-local-directory" action="tap" semantics-id="app-shell.tab-directory" platforms="headless" />
@@ -1407,6 +1409,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="invite" kind="text-field" semantics-id="hub-overview.invite" />
     <widget id="connect" kind="button" semantics-id="hub-overview.connect" />
     <widget id="sync-state" kind="text" semantics-id="hub-overview.sync-state" />
+    <widget id="entry" kind="button" semantics-id="hub-overview.entry" />
   </screen>
 
   
@@ -1429,7 +1432,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <!-- The hub without an account: a task is added, is among the open ones, is
        closed and is among the closed ones. -->
   <scenario id="hub-local-tasks">
-    <step id="open-hub" action="tap" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-project" action="expect-present" semantics-id="hub-overview.project" platforms="headless" />
     <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
     <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
@@ -1439,6 +1442,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="close-task" action="tap" semantics-id="hub-overview.task-status" value="Closed" platforms="headless" />
     <step id="expect-closed" action="expect-text" semantics-id="hub-overview.column-closed" value="write the report" platforms="headless" />
     <step id="expect-none-open" action="expect-absent" semantics-id="hub-overview.column-open" platforms="headless" />
+  </scenario>
+
+  <!-- Connecting a fleet hub without an account: the invitation is entered and
+       connected, the state is shown and the invitation field leaves. -->
+  <scenario id="hub-connect">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="stand-in-invitation" platforms="headless" />
+    <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
+    <step id="expect-synced" action="expect-text" semantics-id="hub-overview.sync-state" value="Synced" platforms="headless" />
+    <step id="expect-no-invite" action="expect-absent" semantics-id="hub-overview.invite" platforms="headless" />
   </scenario>
 
   <scenario id="hub_catalog_view">

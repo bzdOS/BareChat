@@ -2304,7 +2304,7 @@
     "agentHubTask": "Tasca por li hub",
     "agentHubTaskCreated": "Tasca del hub creat: {id}",
     "agentHubTaskFailed": "Li tasca del hub ne successat: {error}",
-    "agentHubOverviewTitle": "Li tot hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "On ne poset cargar: {error}",
     "agentProviderLabel": "Provisor",
     "agentModelLabel": "Modelle",

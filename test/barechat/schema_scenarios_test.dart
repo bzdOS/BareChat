@@ -908,22 +908,26 @@ Future<void> _pumpRouter(WidgetTester tester, GoRouter router) async {
 
 Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
 
-/// The agent's chat with the hub inside the core answered in memory; no
-/// account.
-Fixture _hubLocalFixture() {
-  final agent = _agentFixture(home: () => const AgentChatView());
+/// The sign-in screen with the hub inside the core answered in memory: the hub
+/// opens from it with no account, agent or model key.
+Fixture _hubLocalFixture([FakeHub Function() core = FakeHub.new]) {
   final saved = HubCore.instance;
   return Fixture(
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      HubCore.instance = FakeHub().core();
-      await agent.pump(tester);
+      _bigView(tester, const Size(800, 1600));
+      HubCore.instance = core().core();
+      BareChatBackend.injectTestBackend(MockMatrixBackend());
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCLogin(),
+        ),
+      );
+      await tester.pumpAndSettle();
     },
-    agent.afterTap,
-    finish: () {
-      HubCore.instance = saved;
-      agent.finish?.call();
-    },
+    _settle,
+    finish: () => HubCore.instance = saved,
   );
 }
 
@@ -1982,6 +1986,10 @@ final Map<String, Fixture> fixtures = {
   'spaces-sidebar': _spacesSidebarPresenceFixture(),
   // the hub without an account: add a task, close it
   'hub-local-tasks': _hubLocalFixture(),
+  // the hub without an account: connect a fleet hub by its invitation
+  'hub-connect': _hubLocalFixture(
+    () => FakeHub()..stateAfterJoin = {'state': 'synced', 'unsent': false},
+  ),
   // presence: the agent MCP page from its default state, connected to a
   // scripted in-memory server: the tool list, the arguments dialog and the
   // confirmation dialog; the server's first call fails (the error line), the

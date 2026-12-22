@@ -4696,7 +4696,7 @@
     "@agentHubTaskCreated": {"placeholders": {"id": {"type": "String"}}},
     "agentHubTaskFailed": "Hub task failed: {error}",
     "@agentHubTaskFailed": {"placeholders": {"error": {"type": "String"}}},
-    "agentHubOverviewTitle": "Whole hub",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Could not load: {error}",
     "@agentHubLoadError": {"placeholders": {"error": {"type": "String"}}},
     "agentErrorBadKey": "The API key was rejected. Check or replace it in settings.",
@@ -5072,6 +5072,8 @@
     }
   },
   "hubUnsent": "changes not sent",
+  "hubRefused": "The fleet hub refused the changes: {reason}",
+  "@hubRefused": {"type": "String", "placeholders": {"reason": {"type": "String"}}},
   "hubJoinFailed": "Could not connect the fleet hub: {error}",
   "@hubJoinFailed": {"type": "String", "placeholders": {"error": {"type": "String"}}}
 }

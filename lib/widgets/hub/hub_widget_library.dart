@@ -122,7 +122,10 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
         explicitChildNodes: true,
         child: HubColumn(
           gap: 8,
-          children: <Widget>[Text(label ?? column), ...cards],
+          children: <Widget>[
+            if (source.v<bool>(['head']) ?? true) Text(label ?? column),
+            ...cards,
+          ],
         ),
       ),
     );

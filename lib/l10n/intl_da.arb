@@ -2288,7 +2288,7 @@
     "agentHubTask": "Opgave til hubben",
     "agentHubTaskCreated": "Hub-opgave oprettet: {id}",
     "agentHubTaskFailed": "Hub-opgaven mislykkedes: {error}",
-    "agentHubOverviewTitle": "Hele hubben",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Kunne ikke indlæses: {error}",
     "agentProviderLabel": "Udbyder",
     "agentModelLabel": "Model",

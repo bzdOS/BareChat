@@ -2430,7 +2430,7 @@
     "agentHubTask": "Detyrë për hub-in",
     "agentHubTaskCreated": "Detyra e hub-it u krijua: {id}",
     "agentHubTaskFailed": "Detyra e hub-it dështoi: {error}",
-    "agentHubOverviewTitle": "I gjithë hub-i",
+    "agentHubOverviewTitle": "Hub",
     "agentHubLoadError": "Nuk u ngarkua dot: {error}",
     "agentProviderLabel": "Ofruesi",
     "agentModelLabel": "Modeli",
