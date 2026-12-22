@@ -1,0 +1,10 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-no-warning	expect-absent	backup.backup-hybrid-warning	-	-	-	-	-	yes
+hybrid-on	tap	backup.backup-hybrid-toggle	-	-	-	-	-	yes
+expect-warning	expect-present	backup.backup-hybrid-warning	-	-	-	-	-	yes
+hybrid-off	tap	backup.backup-hybrid-toggle	-	-	-	-	-	yes
+expect-warning-gone	expect-absent	backup.backup-hybrid-warning	-	-	-	-	-	yes
+hybrid-on-again	tap	backup.backup-hybrid-toggle	-	-	-	-	-	yes
+enable	tap	backup.backup-enable	-	-	-	-	-	yes
+expect-enable-v2	expect-backend-call	-	-	-	-	enableBackup:v2	-	yes

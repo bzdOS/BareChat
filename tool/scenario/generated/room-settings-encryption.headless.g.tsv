@@ -1,0 +1,10 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+ask	tap	room-settings.enable-encryption	-	-	-	-	-	yes
+cancel	tap-text	-	-	cancel	-	-	-	yes
+expect-no-call	expect-backend-call	-	-	-	-	count:enableEncryption=0	-	yes
+ask-again	tap	room-settings.enable-encryption	-	-	-	-	-	yes
+confirm	tap-text	-	-	roomSettingsEnable	-	-	-	yes
+expect-call	expect-backend-call	-	-	-	-	enableEncryption:!r:localhost	-	yes
+expect-button-gone	expect-absent	room-settings.enable-encryption	-	-	-	-	-	yes
+expect-reset-keys	expect-present	room-settings.reset-encryption-keys	-	-	-	-	-	yes

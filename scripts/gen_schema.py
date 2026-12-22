@@ -359,6 +359,9 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
                           "spaces-sidebar",
                           "agent-mcp-presence", "backup-presence",
                           "startup-error-presence",
+                          "agent-settings-keys", "agent-settings-access",
+                          "backup-hybrid", "chatlist-sections",
+                          "user-settings-loading", "room-settings-encryption",
                          # wave 1 of the media place: the same tables run on the
                          # console driver against the real core
                          "receive-archive", "receive-nonlatin", "receive-image-exif",

@@ -1,0 +1,6 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-room	expect-present	agent-settings.agent-access-room	-	-	-	-	-	yes
+revoke	tap	agent-settings.agent-access-revoke	-	-	-	-	-	yes
+expect-room-gone	expect-absent	agent-settings.agent-access-room	-	-	-	-	-	yes
+expect-empty	expect-present	agent-settings.agent-access-empty	-	-	-	-	-	yes

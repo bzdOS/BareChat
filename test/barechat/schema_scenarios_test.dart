@@ -21,6 +21,7 @@ import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
+import 'package:barechat/barechat/agent/domain/room_access.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
@@ -1143,6 +1144,139 @@ class _AgentCoreBackend extends RustSdkBackend {
   }) => _core.send(request, abort: abort);
 }
 
+/// An unencrypted room whose encryption the user can switch on; the call is
+/// recorded.
+class _PlainRoomBackend extends _MembersChatBackend {
+  @override
+  Future<BCRoom?> getRoom(String roomId) async =>
+      BCRoom('!r:localhost', name: 'Room', memberCount: 3);
+
+  @override
+  Future<void> enableEncryption(String roomId) async {
+    calls.add('enableEncryption:$roomId');
+  }
+}
+
+Fixture _roomSettingsEncryptionFixture() {
+  final backend = _PlainRoomBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 3200));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: BCRoomSettings(roomId: '!r:localhost')),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, calls: () => backend.calls, finish: backend.dispose);
+}
+
+/// No backup yet; enabling one is recorded with its algorithm.
+class _BackupBackend extends _WakingChatBackend {
+  @override
+  Future<String> backupState() async => '{"enabled":false}';
+
+  @override
+  Future<void> enableBackup(String algorithm) async {
+    calls.add('enableBackup:$algorithm');
+  }
+}
+
+Fixture _backupHybridFixture() {
+  final backend = _BackupBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 12000));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCBackupPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, calls: () => backend.calls, finish: backend.dispose);
+}
+
+/// A favourite, a plain room and one quiet for forty days: one row per section.
+Fixture _chatListSectionsFixture() {
+  final backend = _WakingChatBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 2200));
+    BareChatBackend.injectTestBackend(backend);
+    await BareChatBackend().startSync();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCChatList(
+          rooms: [
+            BCRoom('!f:localhost', name: 'Fav', membership: BCMembership.join)
+              ..isFavourite = true,
+            BCRoom('!r:localhost', name: 'Plain', membership: BCMembership.join),
+            BCRoom(
+              '!q:localhost',
+              name: 'Old',
+              membership: BCMembership.join,
+              latestEventTime: _t0 - 40 * 24 * 3600 * 1000,
+            ),
+          ],
+          isLoggedIn: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, finish: () {
+    BareChatBackend().stopSync();
+    backend.dispose();
+  });
+}
+
+Fixture _agentSettingsAccessFixture() {
+  // Its own store of allowed chats, made inside the test: the shared one keeps
+  // a write chain that belongs to the zone of the first test that used it.
+  final inner = _agentSettingsPresenceFixture(ownAccess: true);
+  return Fixture((tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('agent_room_access_v1', '["!r:localhost"]');
+    await inner.pump(tester);
+  }, _settle, finish: inner.finish);
+}
+
+/// The profile name arrives only when the scenario says so.
+class _SlowProfileBackend extends _WakingChatBackend {
+  // Made at the first call, inside the test's fake-async zone: a completer of
+  // the outer zone would never reach the page's listeners.
+  late final name = Completer<String>();
+
+  @override
+  Future<String> getOwnDisplayName() => name.future;
+}
+
+Fixture _userSettingsLoadingFixture() {
+  final backend = _SlowProfileBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 12000));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: BCUserSettings()),
+      ),
+    );
+    // not pumpAndSettle: the spinner turns until the answer. The second frame
+    // is the page: the first one only loads the localizations.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  }, _settle, sync: (tester) async {
+    backend.name.complete('Yuki');
+    await tester.pumpAndSettle();
+  }, finish: backend.dispose);
+}
+
 Fixture _roomSettingsPresenceFixture() {
   final backend = _MembersChatBackend();
   return Fixture((tester) async {
@@ -1198,7 +1332,7 @@ Fixture _chatListPresenceFixture() {
   });
 }
 
-Fixture _agentSettingsPresenceFixture() {
+Fixture _agentSettingsPresenceFixture({bool ownAccess = false}) {
   final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
   final savedStore = AgentStore.instance;
   return Fixture((tester) async {
@@ -1206,10 +1340,10 @@ Fixture _agentSettingsPresenceFixture() {
     AgentStore.instance = AgentStore(secure: secure);
     BareChatBackend.injectTestBackend(_AgentCoreBackend(const []));
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: Scaffold(body: AgentSettingsPage()),
+        home: Scaffold(body: AgentSettingsPage(access: ownAccess ? AgentRoomAccess() : null)),
       ),
     );
     await tester.pumpAndSettle();
@@ -1498,6 +1632,13 @@ final Map<String, Fixture> fixtures = {
   'room-settings-presence': _roomSettingsPresenceFixture(),
   // presence: agent settings screen with saved key, semantics ids only
   'agent-settings-presence': _agentSettingsPresenceFixture(),
+  // behaviour: keys, chat access, hybrid backup, list sections, a slow profile, switching encryption on
+  'agent-settings-keys': _agentSettingsPresenceFixture(),
+  'agent-settings-access': _agentSettingsAccessFixture(),
+  'backup-hybrid': _backupHybridFixture(),
+  'chatlist-sections': _chatListSectionsFixture(),
+  'user-settings-loading': _userSettingsLoadingFixture(),
+  'room-settings-encryption': _roomSettingsEncryptionFixture(),
   // presence: chat list screen, semantics ids only
   'chatlist-presence': _chatListPresenceFixture(),
   // presence: settings screens (account, app, media) and the wide shell, ids only

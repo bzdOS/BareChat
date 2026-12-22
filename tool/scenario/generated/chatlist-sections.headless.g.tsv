@@ -1,0 +1,11 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-two-rows	expect-count	chatlist.room-row	-	-	-	2	-	yes
+collapse-favourites	tap	chatlist.favourites-section-header	-	-	-	-	-	yes
+expect-one-row	expect-count	chatlist.room-row	-	-	-	1	-	yes
+unfold-favourites	tap	chatlist.favourites-section-header	-	-	-	-	-	yes
+expect-two-again	expect-count	chatlist.room-row	-	-	-	2	-	yes
+open-inactive	tap	chatlist.inactive-section-header	-	-	-	-	-	yes
+expect-three-rows	expect-count	chatlist.room-row	-	-	-	3	-	yes
+close-inactive	tap	chatlist.inactive-section-header	-	-	-	-	-	yes
+expect-inactive-hidden	expect-count	chatlist.room-row	-	-	-	2	-	yes

@@ -1,0 +1,13 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-provider	tap	agent-settings.agent-provider-row	-	-	-	Anthropic	-	yes
+type-key	enter-text	agent-settings.agent-key-input	-	-	-	sk-new-abcdef123456	-	yes
+save-key	tap	agent-settings.agent-key-save	-	-	-	-	-	yes
+expect-new-masked	expect-text	agent-settings.agent-key-masked	-	-	-	sk-••••••3456	-	yes
+remove-key	tap	agent-settings.agent-key-remove	-	-	-	-	-	yes
+expect-remove-gone	expect-absent	agent-settings.agent-key-remove	-	-	-	-	-	yes
+expect-masked-gone	expect-absent	agent-settings.agent-key-masked	-	-	-	sk-••••••3456	-	yes
+close-provider	tap	agent-settings.agent-provider-row	-	-	-	Anthropic	-	yes
+open-custom	tap	agent-settings.agent-provider-row	-	-	-	Custom (OpenAI-compatible)	-	yes
+type-bad-base	enter-text	agent-settings.agent-custom-base	-	-	-	http://plain.example	-	yes
+expect-base-refused	expect-text	agent-settings.agent-custom-base	-	agentCustomBaseInvalid	-	-	-	yes

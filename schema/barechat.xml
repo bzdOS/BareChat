@@ -665,6 +665,76 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-app-settings" action="expect-present" semantics-id="user-settings.app-settings" platforms="headless" />
     <step id="expect-danger-zone" action="expect-present" semantics-id="user-settings.danger-zone" platforms="headless" />
   </scenario>
+  <!-- A provider row opens its key form: a saved key replaces the masked one, remove drops it,
+       and the custom provider asks for an https base address. -->
+  <scenario id="agent-settings-keys">
+    <step id="open-provider" action="tap" semantics-id="agent-settings.agent-provider-row" value="Anthropic" platforms="headless" />
+    <step id="type-key" action="enter-text" semantics-id="agent-settings.agent-key-input" value="sk-new-abcdef123456" platforms="headless" />
+    <step id="save-key" action="tap" semantics-id="agent-settings.agent-key-save" platforms="headless" />
+    <step id="expect-new-masked" action="expect-text" semantics-id="agent-settings.agent-key-masked" value="sk-••••••3456" platforms="headless" />
+    <step id="remove-key" action="tap" semantics-id="agent-settings.agent-key-remove" platforms="headless" />
+    <step id="expect-remove-gone" action="expect-absent" semantics-id="agent-settings.agent-key-remove" platforms="headless" />
+    <step id="expect-masked-gone" action="expect-absent" semantics-id="agent-settings.agent-key-masked" value="sk-••••••3456" platforms="headless" />
+    <step id="close-provider" action="tap" semantics-id="agent-settings.agent-provider-row" value="Anthropic" platforms="headless" />
+    <step id="open-custom" action="tap" semantics-id="agent-settings.agent-provider-row" value="Custom (OpenAI-compatible)" platforms="headless" />
+    <step id="type-bad-base" action="enter-text" semantics-id="agent-settings.agent-custom-base" value="http://plain.example" platforms="headless" />
+    <step id="expect-base-refused" action="expect-text" semantics-id="agent-settings.agent-custom-base" l10n-key="agentCustomBaseInvalid" platforms="headless" />
+  </scenario>
+
+  <!-- A chat the agent was allowed to read is listed; taking the yes back empties the list. -->
+  <scenario id="agent-settings-access">
+    <step id="expect-room" action="expect-present" semantics-id="agent-settings.agent-access-room" platforms="headless" />
+    <step id="revoke" action="tap" semantics-id="agent-settings.agent-access-revoke" platforms="headless" />
+    <step id="expect-room-gone" action="expect-absent" semantics-id="agent-settings.agent-access-room" platforms="headless" />
+    <step id="expect-empty" action="expect-present" semantics-id="agent-settings.agent-access-empty" platforms="headless" />
+  </scenario>
+
+  <!-- The hybrid choice shows its warning and reaches the core with the enable call. -->
+  <scenario id="backup-hybrid">
+    <step id="expect-no-warning" action="expect-absent" semantics-id="backup.backup-hybrid-warning" platforms="headless" />
+    <step id="hybrid-on" action="tap" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
+    <step id="expect-warning" action="expect-present" semantics-id="backup.backup-hybrid-warning" platforms="headless" />
+    <step id="hybrid-off" action="tap" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
+    <step id="expect-warning-gone" action="expect-absent" semantics-id="backup.backup-hybrid-warning" platforms="headless" />
+    <step id="hybrid-on-again" action="tap" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
+    <step id="enable" action="tap" semantics-id="backup.backup-enable" platforms="headless" />
+    <step id="expect-enable-v2" action="expect-backend-call" value="enableBackup:v2" platforms="headless" />
+  </scenario>
+
+  <!-- The favourites and inactive headers fold and unfold their rows. -->
+  <scenario id="chatlist-sections">
+    <step id="expect-two-rows" action="expect-count" semantics-id="chatlist.room-row" value="2" platforms="headless" />
+    <step id="collapse-favourites" action="tap" semantics-id="chatlist.favourites-section-header" platforms="headless" />
+    <step id="expect-one-row" action="expect-count" semantics-id="chatlist.room-row" value="1" platforms="headless" />
+    <step id="unfold-favourites" action="tap" semantics-id="chatlist.favourites-section-header" platforms="headless" />
+    <step id="expect-two-again" action="expect-count" semantics-id="chatlist.room-row" value="2" platforms="headless" />
+    <step id="open-inactive" action="tap" semantics-id="chatlist.inactive-section-header" platforms="headless" />
+    <step id="expect-three-rows" action="expect-count" semantics-id="chatlist.room-row" value="3" platforms="headless" />
+    <step id="close-inactive" action="tap" semantics-id="chatlist.inactive-section-header" platforms="headless" />
+    <step id="expect-inactive-hidden" action="expect-count" semantics-id="chatlist.room-row" value="2" platforms="headless" />
+  </scenario>
+
+  <!-- The profile line says it is loading until the server answers, then gives way to the name. -->
+  <scenario id="user-settings-loading">
+    <step id="expect-loading" action="expect-present" semantics-id="user-settings.loading-profile" platforms="headless" />
+    <step id="answer" action="wait-sync" platforms="headless" />
+    <step id="expect-loaded" action="expect-absent" semantics-id="user-settings.loading-profile" platforms="headless" />
+    <step id="expect-name" action="expect-text" value="Yuki" platforms="headless" />
+  </scenario>
+
+  <!-- Turning encryption on asks first: cancel changes nothing, confirm calls the core once
+       and the button is gone. -->
+  <scenario id="room-settings-encryption">
+    <step id="ask" action="tap" semantics-id="room-settings.enable-encryption" platforms="headless" />
+    <step id="cancel" action="tap-text" l10n-key="cancel" platforms="headless" />
+    <step id="expect-no-call" action="expect-backend-call" value="count:enableEncryption=0" platforms="headless" />
+    <step id="ask-again" action="tap" semantics-id="room-settings.enable-encryption" platforms="headless" />
+    <step id="confirm" action="tap-text" l10n-key="roomSettingsEnable" platforms="headless" />
+    <step id="expect-call" action="expect-backend-call" value="enableEncryption:!r:localhost" platforms="headless" />
+    <step id="expect-button-gone" action="expect-absent" semantics-id="room-settings.enable-encryption" platforms="headless" />
+    <step id="expect-reset-keys" action="expect-present" semantics-id="room-settings.reset-encryption-keys" platforms="headless" />
+  </scenario>
+
   <scenario id="app-settings-presence">
     <step id="expect-back" action="expect-present" semantics-id="app-settings.back" platforms="headless" />
     <step id="expect-agent-settings-tile" action="expect-present" semantics-id="app-settings.agent-settings-tile" platforms="headless" />
