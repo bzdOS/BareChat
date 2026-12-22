@@ -10,56 +10,18 @@
 /// intent: the test goes through HubOverviewPage, the page the app opens, so
 ///   dropping the wiring turns it red.
 // END_HUB_VIEW_FROM_ROOM_TEST
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
-import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
-import 'package:barechat/render/hub_view.dart';
 import 'package:barechat/render/preconditions.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 
-import '../mocks/mock_matrix_backend.dart';
+import '../mocks/plugin_room.dart';
 import '../mocks/settle_io.dart';
-
-/// The plugin room as the client sees it: one state event and the media.
-class _Room {
-  String state = '{}';
-  final media = <String, List<int>>{};
-  int downloads = 0;
-
-  /// The temporary directories the page handed to the core.
-  final dirs = <Directory>[];
-
-  /// Thrown instead of the next media answer, once.
-  Error? failNext;
-
-  /// Puts [package] into the media repo and points the room at it.
-  void publish(
-    Object package, {
-    String? sha,
-    String version = '1.0.1',
-    String fallback = 'view not available',
-  }) {
-    final bytes = utf8.encode(
-      package is String ? package : jsonEncode(package),
-    );
-    final mxc = 'mxc://hubd/view${media.length}';
-    media[mxc] = bytes;
-    state = jsonEncode({
-      'widgetSetVersion': version,
-      'sha256': sha ?? packageSha256(bytes),
-      'mxc_uris': [mxc],
-      'fallbackText': fallback,
-    });
-  }
-}
 
 Map<String, Object> _package(List<Map<String, Object?>> widgets) => {
   'widgets': widgets,
@@ -94,37 +56,6 @@ final _v2 = _package([
   },
 ]);
 
-_Room _setUp({bool joined = true}) {
-  final room = _Room();
-  final mock = MockMatrixBackend()..fakeLogin('owner', 'https://hs.test');
-  when(
-    () => mock.getStateEvent(kHubPluginRoomId, kHubViewEventType),
-  ).thenAnswer((_) async => room.state);
-  when(() => mock.downloadMedia(any())).thenAnswer((call) async {
-    final request = call.positionalArguments.single as Map<String, dynamic>;
-    room.downloads++;
-    room.dirs.add(File(request['dest'] as String).parent);
-    final failure = room.failNext;
-    if (failure != null) {
-      room.failNext = null;
-      throw failure;
-    }
-    File(
-      request['dest'] as String,
-    ).writeAsBytesSync(room.media[request['mxc']]!);
-    return <String, dynamic>{'path': request['dest']};
-  });
-  BareChatBackend.injectTestBackend(mock);
-  addTearDown(BareChatBackend.resetBackend);
-  BareChatBackend().syncStoreForTest.addMissing([
-    BCRoom(
-      kHubPluginRoomId,
-      membership: joined ? BCMembership.join : BCMembership.invite,
-    ),
-  ]);
-  return room;
-}
-
 Future<void> _open(WidgetTester t) async {
   await t.pumpWidget(
     const MaterialApp(
@@ -153,10 +84,7 @@ T _drawn<T extends Widget>(WidgetTester t) =>
 
 /// No view: the pending line over the three local tabs, no board.
 void _expectLocal() {
-  expect(
-    find.bySemanticsIdentifier(FleetHubIds.viewPending),
-    findsOneWidget,
-  );
+  expect(find.bySemanticsIdentifier(FleetHubIds.viewPending), findsOneWidget);
   expect(find.bySemanticsIdentifier(FleetHubIds.hubBoard), findsNothing);
   expect(find.byType(Tab), findsNWidgets(3));
   expect(find.byType(TabBarView), findsOneWidget);
@@ -164,7 +92,7 @@ void _expectLocal() {
 
 void main() {
   testWidgets('a new package in the room changes the open page', (t) async {
-    final room = _setUp()..publish(_v1);
+    final room = setUpPluginRoom()..publish(_v1);
     await _open(t);
     expect(_drawn<HubTaskCard>(t).title, 'first view');
 
@@ -180,7 +108,7 @@ void main() {
   });
 
   testWidgets('bad sha256 keeps the local tabs, then recovers', (t) async {
-    final room = _setUp()..publish(_v1, sha: 'deadbeef');
+    final room = setUpPluginRoom()..publish(_v1, sha: 'deadbeef');
     await _open(t);
     _expectLocal();
     expect(find.byType(HubTaskCard), findsNothing);
@@ -191,7 +119,7 @@ void main() {
   });
 
   testWidgets('a type error while reading does not freeze the page', (t) async {
-    final room = _setUp()
+    final room = setUpPluginRoom()
       ..publish(_v1)
       ..failNext = TypeError();
     await _open(t);
@@ -205,7 +133,7 @@ void main() {
   });
 
   testWidgets('no pointer: local tabs, a pointer switches the page', (t) async {
-    final room = _setUp();
+    final room = setUpPluginRoom();
     await _open(t);
     _expectLocal();
     expect(room.downloads, 0);
@@ -219,13 +147,13 @@ void main() {
   });
 
   testWidgets('a room the account only is invited to gives no view', (t) async {
-    final room = _setUp(joined: false)..publish(_v1);
+    final room = setUpPluginRoom(joined: false)..publish(_v1);
     await _open(t);
     _expectLocal();
     expect(room.downloads, 0);
   });
 
-  final broken = <String, void Function(_Room)>{
+  final broken = <String, void Function(PluginRoom)>{
     'newer widget set': (r) => r.publish(_v1, version: '1.1.0'),
     'not JSON': (r) => r.publish('{'),
     'wrong shape': (r) => r.publish('{"widgets": 7}'),
@@ -258,7 +186,7 @@ void main() {
   };
   for (final entry in broken.entries) {
     testWidgets('${entry.key}: the local tabs', (t) async {
-      final room = _setUp();
+      final room = setUpPluginRoom();
       entry.value(room);
       await _open(t);
       _expectLocal();

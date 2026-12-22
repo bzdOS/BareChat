@@ -24,6 +24,7 @@ import 'package:audioplayers_platform_interface/audioplayers_platform_interface.
 import 'package:barechat/barechat/agent/domain/room_access.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
@@ -71,6 +72,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import '../mocks/plugin_room.dart';
+import '../mocks/settle_io.dart';
 import 'agent_fake_core.dart';
 import 'support/finders.g.dart';
 import 'support/media_scenario_fixtures.dart';
@@ -900,6 +903,41 @@ Future<void> _pumpRouter(WidgetTester tester, GoRouter router) async {
 }
 
 Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
+
+/// The whole-hub page over a plugin room with no view pointer; the control
+/// emit publishes one and reports a sync, as the next sync answer would.
+Fixture _hubViewArrivesFixture() {
+  late PluginRoom room;
+  return Fixture(
+    (tester) async {
+      _bigView(tester, const Size(800, 1600));
+      room = setUpPluginRoom();
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: HubOverviewPage(tools: []),
+        ),
+      );
+      await tester.settleIo();
+    },
+    (tester) => tester.settleIo(),
+    emit: (_) {
+      room.publish({
+        'widgets': [
+          {
+            'type': 'LawsCard',
+            'data': {
+              'laws': ['view'],
+            },
+          },
+        ],
+      });
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      BareChatBackend().notifyListeners();
+    },
+  );
+}
 
 Fixture _logoutFixture() {
   return Fixture((tester) async {
@@ -1905,6 +1943,8 @@ final Map<String, Fixture> fixtures = {
   'story-compose-video': _storiesFixture(),
   // presence: the spaces rail with one space row, ids only
   'spaces-sidebar': _spacesSidebarPresenceFixture(),
+  // the whole-hub page before and after the view pointer arrives
+  'hub-view-arrives': _hubViewArrivesFixture(),
   // presence: the agent MCP page from its default state, connected to a
   // scripted in-memory server: the tool list, the arguments dialog and the
   // confirmation dialog; the server's first call fails (the error line), the

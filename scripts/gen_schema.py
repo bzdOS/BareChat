@@ -358,7 +358,7 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
                           "media-settings-presence", "adaptive-shell-presence",
                           "spaces-sidebar",
                           "agent-mcp-presence", "backup-presence",
-                          "startup-error-presence",
+                          "startup-error-presence", "hub-view-arrives",
                           "agent-settings-keys", "agent-settings-access",
                           "backup-hybrid", "chatlist-sections",
                           "user-settings-loading", "room-settings-encryption",

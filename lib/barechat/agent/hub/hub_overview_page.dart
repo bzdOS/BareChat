@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
 import 'package:flutter/material.dart';
@@ -136,9 +137,9 @@ class HubOverviewPage extends StatelessWidget {
     final loggedIn = BareChatBackend().isLoggedIn;
     final tabBar = TabBar(
       tabs: [
-        Tab(text: l10n.agentHubTabTasks),
-        Tab(text: l10n.agentHubTabJournal),
-        Tab(text: l10n.agentHubTabPresence),
+        _tab(FleetHubIds.localTasks, l10n.agentHubTabTasks),
+        _tab(FleetHubIds.localJournal, l10n.agentHubTabJournal),
+        _tab(FleetHubIds.localPresence, l10n.agentHubTabPresence),
       ],
     );
     final tabs = TabBarView(
@@ -187,6 +188,16 @@ class HubOverviewPage extends StatelessWidget {
     );
   }
   // END_HUB_OVERVIEW_BUILD
+
+  // START_HUB_OVERVIEW_TAB
+  /// purpose: a tab of the local screen, found by its schema identifier.
+  static Tab _tab(String id, String label) => Tab(
+    child: Semantics(
+      identifier: id,
+      child: Text(label, softWrap: false, overflow: TextOverflow.fade),
+    ),
+  );
+  // END_HUB_OVERVIEW_TAB
 }
 
 class _HubList extends StatefulWidget {

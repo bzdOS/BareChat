@@ -902,6 +902,12 @@ abstract final class FleetHubFinders {
       find.bySemanticsIdentifier(FleetHubIds.hubBoard);
   static Finder get viewPending =>
       find.bySemanticsIdentifier(FleetHubIds.viewPending);
+  static Finder get localTasks =>
+      find.bySemanticsIdentifier(FleetHubIds.localTasks);
+  static Finder get localJournal =>
+      find.bySemanticsIdentifier(FleetHubIds.localJournal);
+  static Finder get localPresence =>
+      find.bySemanticsIdentifier(FleetHubIds.localPresence);
   static Finder get hubTaskButton =>
       find.bySemanticsIdentifier(FleetHubIds.hubTaskButton);
   static Finder get createScreen =>
