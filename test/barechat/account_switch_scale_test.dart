@@ -127,7 +127,11 @@ void main() {
     await switchToBob(tester);
     expect(core.getRoomsCalls, 1, reason: 'rooms read and parsed once');
     expect(events, lessThanOrEqualTo(2), reason: 'sync events per switch');
-    expect(core.stateCalls, lessThanOrEqualTo(6));
+    expect(
+      core.stateCalls,
+      lessThanOrEqualTo(4),
+      reason: 'the restart-sort diagnostics ask the core nothing',
+    );
     await stop(tester);
   });
 

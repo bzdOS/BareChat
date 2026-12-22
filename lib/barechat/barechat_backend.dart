@@ -460,7 +460,6 @@ class BareChatBackend extends ChangeNotifier {
     _sync = SyncUseCase(
       _backend!,
       onNotificationResponse: notificationResponseHandler,
-      orderRooms: _inCoreOrder,
     );
     _hasSynced = true;
     diagTrace('B4 SyncUseCase built');

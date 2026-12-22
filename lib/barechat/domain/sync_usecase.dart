@@ -103,8 +103,11 @@ List<String> restartSortLines(String stage, List<BCRoom> rooms) {
 class SyncUseCase {
   bool _firstMergeLogged = false;
 
+  /// purpose: print the restart-path order without costing a frame: a copy is
+  /// sorted by [BCRoom.sortTime] here. The core's order is not asked for, as
+  /// that is a synchronous call on the UI thread in the middle of a switch.
   void _logRestartSort(String stage, List<BCRoom> rooms) {
-    final ordered = _orderRooms?.call(rooms) ?? rooms;
+    final ordered = [...rooms]..sort((a, b) => b.sortTime.compareTo(a.sortTime));
     for (final l in restartSortLines(stage, ordered)) {
       debugPrint(l);
     }
@@ -251,17 +254,11 @@ class SyncUseCase {
   /// the narrower `MatrixBackend` interface. Null on platforms/tests that
   /// don't wire it; avatar-in-notification (#664) then just degrades to no
   /// large icon.
-  /// Puts rooms in the core's chat-list order for the restart diagnostics; null
-  /// leaves them as the store holds them.
-  final List<BCRoom> Function(List<BCRoom>)? _orderRooms;
-
   SyncUseCase(
     this._backend, {
     void Function(NotificationResponse)? onNotificationResponse,
     String? accountKey,
-    List<BCRoom> Function(List<BCRoom>)? orderRooms,
-  }) : _orderRooms = orderRooms,
-       _onNotificationResponse = onNotificationResponse,
+  }) : _onNotificationResponse = onNotificationResponse,
        _accountKey = accountKey {
     // Only a server sync response carries a non-empty nextBatch. Local
     // re-emissions (store seed, optimistic edits) use '' and must not count.
