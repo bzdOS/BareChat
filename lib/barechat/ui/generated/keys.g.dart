@@ -660,6 +660,7 @@ abstract final class FleetHubIds {
   static const taskThread = 'fleet-hub.task-thread';
   static const agentStep = 'fleet-hub.agent-step';
   static const hubBoard = 'fleet-hub.hub-board';
+  static const viewPending = 'fleet-hub.view-pending';
   static const hubTaskButton = 'fleet-hub.hub-task-button';
   static const createScreen = 'fleet-hub.create-screen';
 }

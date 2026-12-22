@@ -5,8 +5,8 @@
 // START_HUB_VIEW_FROM_ROOM_TEST
 /// purpose: The hub page draws the view the plugin room carries: one binary,
 ///   package v1 then v2 in the room changes the open widget tree; a bad sha256,
-///   a broken package or no package is a line of text, never a crash or an
-///   empty screen.
+///   a broken package or no package keeps the local tabs under a line saying
+///   the view has not arrived, never a crash or an empty screen.
 /// intent: the test goes through HubOverviewPage, the page the app opens, so
 ///   dropping the wiring turns it red.
 // END_HUB_VIEW_FROM_ROOM_TEST
@@ -26,12 +26,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import '../mocks/settle_io.dart';
 
 /// The plugin room as the client sees it: one state event and the media.
 class _Room {
   String state = '{}';
   final media = <String, List<int>>{};
   int downloads = 0;
+
+  /// The temporary directories the page handed to the core.
+  final dirs = <Directory>[];
 
   /// Thrown instead of the next media answer, once.
   Error? failNext;
@@ -99,6 +103,7 @@ _Room _setUp({bool joined = true}) {
   when(() => mock.downloadMedia(any())).thenAnswer((call) async {
     final request = call.positionalArguments.single as Map<String, dynamic>;
     room.downloads++;
+    room.dirs.add(File(request['dest'] as String).parent);
     final failure = room.failNext;
     if (failure != null) {
       room.failNext = null;
@@ -128,14 +133,14 @@ Future<void> _open(WidgetTester t) async {
       home: HubOverviewPage(tools: []),
     ),
   );
-  await t.pumpAndSettle();
+  await t.settleIo();
 }
 
 /// What a sync tick does: the backend notifies its listeners.
 Future<void> _sync(WidgetTester t) async {
   // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
   BareChatBackend().notifyListeners();
-  await t.pumpAndSettle();
+  await t.settleIo();
 }
 
 Finder _onBoard(Finder matching) => find.descendant(
@@ -143,16 +148,19 @@ Finder _onBoard(Finder matching) => find.descendant(
   matching: matching,
 );
 
-/// The lines of plain text the board shows: a text replacement is exactly one.
-List<String?> _lines(WidgetTester t) => [
-  for (final w in t.widgetList<Text>(_onBoard(find.byType(Text)))) w.data,
-];
-
 T _drawn<T extends Widget>(WidgetTester t) =>
     t.widget<T>(_onBoard(find.byType(T)));
 
-String _unavailable(WidgetTester t) =>
-    L10n.of(t.element(find.byType(HubPluginView))).agentHubUnavailable;
+/// No view: the pending line over the three local tabs, no board.
+void _expectLocal() {
+  expect(
+    find.bySemanticsIdentifier(FleetHubIds.viewPending),
+    findsOneWidget,
+  );
+  expect(find.bySemanticsIdentifier(FleetHubIds.hubBoard), findsNothing);
+  expect(find.byType(Tab), findsNWidgets(3));
+  expect(find.byType(TabBarView), findsOneWidget);
+}
 
 void main() {
   testWidgets('a new package in the room changes the open page', (t) async {
@@ -171,10 +179,10 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('bad sha256 shows the pointer text, then recovers', (t) async {
+  testWidgets('bad sha256 keeps the local tabs, then recovers', (t) async {
     final room = _setUp()..publish(_v1, sha: 'deadbeef');
     await _open(t);
-    expect(_lines(t), ['view not available']);
+    _expectLocal();
     expect(find.byType(HubTaskCard), findsNothing);
 
     room.publish(_v1);
@@ -187,7 +195,8 @@ void main() {
       ..publish(_v1)
       ..failNext = TypeError();
     await _open(t);
-    expect(_lines(t), ['view not available']);
+    _expectLocal();
+    expect(room.dirs.single.existsSync(), isFalse, reason: 'left on a throw');
 
     room.publish(_v2);
     await _sync(t);
@@ -195,17 +204,24 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('no package shows the app text', (t) async {
+  testWidgets('no pointer: local tabs, a pointer switches the page', (t) async {
     final room = _setUp();
     await _open(t);
-    expect(_lines(t), [_unavailable(t)]);
+    _expectLocal();
     expect(room.downloads, 0);
+
+    room.publish(_v1);
+    await _sync(t);
+    expect(_drawn<HubTaskCard>(t).title, 'first view');
+    expect(find.bySemanticsIdentifier(FleetHubIds.viewPending), findsNothing);
+    expect(find.byType(Tab), findsNothing);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('a room the account only is invited to gives no view', (t) async {
     final room = _setUp(joined: false)..publish(_v1);
     await _open(t);
-    expect(_lines(t), [_unavailable(t)]);
+    _expectLocal();
     expect(room.downloads, 0);
   });
 
@@ -241,11 +257,11 @@ void main() {
     'too large': (r) => r.publish(' ' * (kMaxPackageSize + 1)),
   };
   for (final entry in broken.entries) {
-    testWidgets('${entry.key}: the pointer text', (t) async {
+    testWidgets('${entry.key}: the local tabs', (t) async {
       final room = _setUp();
       entry.value(room);
       await _open(t);
-      expect(_lines(t), ['view not available']);
+      _expectLocal();
       expect(t.takeException(), isNull);
     });
   }

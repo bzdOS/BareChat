@@ -4703,6 +4703,7 @@
     "agentHubTabPresence": "Presence",
     "agentHubEmpty": "Nothing here.",
     "agentHubUnavailable": "This hub tool is not available.",
+    "agentHubViewPending": "The plugin view of the hub has not arrived yet.",
     "agentHubLoadError": "Could not load: {error}",
     "@agentHubLoadError": {"placeholders": {"error": {"type": "String"}}},
     "agentErrorBadKey": "The API key was rejected. Check or replace it in settings.",

@@ -3113,6 +3113,7 @@
     "agentHubTabPresence": "Присутствие",
     "agentHubEmpty": "Здесь пусто.",
     "agentHubUnavailable": "Этот инструмент хаба недоступен.",
+    "agentHubViewPending": "Вид плагина хаба ещё не пришёл.",
     "agentHubLoadError": "Не удалось загрузить: {error}",
     "agentErrorBadKey": "API-ключ отклонён. Проверьте или замените его в настройках.",
     "agentErrorNetwork": "Ошибка сети. Проверьте соединение и повторите.",

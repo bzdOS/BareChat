@@ -1,8 +1,14 @@
 [
   {
     "type": "TaskCard",
-    "id": "",
-    "title": "second version",
+    "id": "t2",
+    "title": "",
+    "priority": "normal"
+  },
+  {
+    "type": "TaskCard",
+    "id": "t1",
+    "title": "",
     "priority": "normal"
   },
   {
@@ -17,7 +23,17 @@
   },
   {
     "type": "JournalRow",
-    "kind": "",
-    "text": ""
+    "kind": "note",
+    "text": "alpha-1"
+  },
+  {
+    "type": "JournalRow",
+    "kind": "done",
+    "text": "alpha-2"
+  },
+  {
+    "type": "JournalRow",
+    "kind": "note",
+    "text": "alpha-3"
   }
 ]

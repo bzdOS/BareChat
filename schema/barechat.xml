@@ -1390,6 +1390,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="task-thread" kind="button" semantics-id="fleet-hub.task-thread" />
     <widget id="agent-step" kind="list" semantics-id="fleet-hub.agent-step" />
     <widget id="hub-board" kind="list" semantics-id="fleet-hub.hub-board" />
+    <widget id="view-pending" kind="text" semantics-id="fleet-hub.view-pending" />
     <widget id="hub-task-button" kind="button" semantics-id="fleet-hub.hub-task-button" />
     <widget id="create-screen" kind="button" semantics-id="fleet-hub.create-screen" />
   </screen>

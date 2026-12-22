@@ -102,12 +102,14 @@ class HubTaskCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    title,
-                    style: BCTokens.itemTitle.copyWith(color: p.ink),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: title.isEmpty
+                      ? const SizedBox.shrink()
+                      : Text(
+                          title,
+                          style: BCTokens.itemTitle.copyWith(color: p.ink),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                 ),
                 if (live)
                   Container(

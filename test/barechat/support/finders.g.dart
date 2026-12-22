@@ -900,6 +900,8 @@ abstract final class FleetHubFinders {
       find.bySemanticsIdentifier(FleetHubIds.agentStep);
   static Finder get hubBoard =>
       find.bySemanticsIdentifier(FleetHubIds.hubBoard);
+  static Finder get viewPending =>
+      find.bySemanticsIdentifier(FleetHubIds.viewPending);
   static Finder get hubTaskButton =>
       find.bySemanticsIdentifier(FleetHubIds.hubTaskButton);
   static Finder get createScreen =>

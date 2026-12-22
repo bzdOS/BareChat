@@ -340,6 +340,7 @@ pub mod fleet_hub {
     pub const TASK_THREAD: &str = "fleet-hub.task-thread";
     pub const AGENT_STEP: &str = "fleet-hub.agent-step";
     pub const HUB_BOARD: &str = "fleet-hub.hub-board";
+    pub const VIEW_PENDING: &str = "fleet-hub.view-pending";
     pub const HUB_TASK_BUTTON: &str = "fleet-hub.hub-task-button";
     pub const CREATE_SCREEN: &str = "fleet-hub.create-screen";
 }

@@ -54,11 +54,17 @@ List<Map<String, Object?>> _mapList(DataSource source, List<Object> key) {
   for (var i = 0; i < n; i++) {
     final base = <Object>[...key, i];
     // Read known presence fields; absent = missing (no null contract).
-    final name = source.v<String>([...base, 'name']);
+    // A raw presence record of the hub has `agent` and `status` instead of
+    // `name` and `note`.
+    final name =
+        source.v<String>([...base, 'name']) ??
+        source.v<String>([...base, 'agent']);
     final state = source.v<String>([...base, 'state']);
     final kind = source.v<String>([...base, 'kind']);
     final hue = source.v<String>([...base, 'hue']);
-    final note = source.v<String>([...base, 'note']);
+    final note =
+        source.v<String>([...base, 'note']) ??
+        source.v<String>([...base, 'status']);
     out.add({
       'name': ?name,
       'state': ?state,
@@ -70,34 +76,75 @@ List<Map<String, Object?>> _mapList(DataSource source, List<Object> key) {
   return out;
 }
 
+// START_HUB_LIST_SHAPES
+/// purpose: the plugin publishes one entry per role: `TaskCard` with
+///   `columns` of the kanban, `JournalRow` with the `entries` of the journal.
+///   Each item is drawn as a card or row of its own.
+/// intent: without this the single-card arguments are all absent and the page
+///   shows one blank card and one blank row.
+Widget _taskCard(DataSource source, List<Object> at, String id) {
+  return HubTaskCard(
+    id: id,
+    title: source.v<String>([...at, 'title']) ?? '',
+    priority: source.v<String>([...at, 'priority']) ?? 'normal',
+    assignee: source.v<String>([...at, 'assignee']),
+    dep: source.v<String>([...at, 'dep']),
+    live: source.v<bool>([...at, 'live']) ?? false,
+    onOpen: source.voidHandler(['onOpen'], <String, Object>{'id': id}),
+  );
+}
+
+Widget _kanbanCard(BuildContext context, DataSource source) {
+  if (!source.isMap(['columns'])) {
+    return _taskCard(source, const <Object>[], source.v<String>(['id']) ?? '');
+  }
+  final cards = <Widget>[];
+  for (final column in const <String>['open', 'closed']) {
+    final key = <Object>['columns', column];
+    for (var i = 0; i < source.length(key); i++) {
+      final at = <Object>[...key, i];
+      // A column item is a task id or an object with the card's arguments.
+      final id = source.v<String>(at) ?? source.v<String>([...at, 'id']);
+      if (id != null) cards.add(_taskCard(source, at, id));
+    }
+  }
+  return HubColumn(gap: 8, children: cards);
+}
+
+/// Unix seconds as local `dd.MM HH:mm`.
+String? _stamp(DataSource source, List<Object> key) {
+  final seconds =
+      source.v<double>(key) ?? source.v<int>(key)?.toDouble();
+  if (seconds == null) return null;
+  final t = DateTime.fromMillisecondsSinceEpoch((seconds * 1000).round());
+  String two(int n) => '$n'.padLeft(2, '0');
+  return '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
+}
+
+Widget _journalRows(BuildContext context, DataSource source) {
+  Widget row(List<Object> at) => HubJournalRow(
+    kind: source.v<String>([...at, 'kind']) ?? '',
+    text: source.v<String>([...at, 'text']) ?? '',
+    time: source.v<String>([...at, 'time']) ?? _stamp(source, [...at, 'ts']),
+    tone: source.v<String>([...at, 'tone']),
+    onTap: source.voidHandler(['onTap']),
+  );
+  if (!source.isList(['entries'])) return row(const <Object>[]);
+  return HubColumn(
+    gap: 4,
+    children: <Widget>[
+      for (var i = 0; i < source.length(['entries']); i++) row(['entries', i]),
+    ],
+  );
+}
+// END_HUB_LIST_SHAPES
+
 /// Builds the hub LocalWidgetLibrary (`ui.widgets`).
 LocalWidgetLibrary createHubWidgetLibrary() {
   return LocalWidgetLibrary(<String, LocalWidgetBuilder>{
     // TaskCard / kanbanCard
-    'TaskCard': (BuildContext context, DataSource source) {
-      final id = source.v<String>(['id']) ?? '';
-      return HubTaskCard(
-        id: id,
-        title: source.v<String>(['title']) ?? '',
-        priority: source.v<String>(['priority']) ?? 'normal',
-        assignee: source.v<String>(['assignee']),
-        dep: source.v<String>(['dep']),
-        live: source.v<bool>(['live']) ?? false,
-        onOpen: source.voidHandler(['onOpen'], <String, Object>{'id': id}),
-      );
-    },
-    'kanbanCard': (BuildContext context, DataSource source) {
-      final id = source.v<String>(['id']) ?? '';
-      return HubTaskCard(
-        id: id,
-        title: source.v<String>(['title']) ?? '',
-        priority: source.v<String>(['priority']) ?? 'normal',
-        assignee: source.v<String>(['assignee']),
-        dep: source.v<String>(['dep']),
-        live: source.v<bool>(['live']) ?? false,
-        onOpen: source.voidHandler(['onOpen'], <String, Object>{'id': id}),
-      );
-    },
+    'TaskCard': _kanbanCard,
+    'kanbanCard': _kanbanCard,
 
     // StatusChip / attemptChip
     'StatusChip': (BuildContext context, DataSource source) {
@@ -119,15 +166,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
       );
     },
 
-    'JournalRow': (BuildContext context, DataSource source) {
-      return HubJournalRow(
-        kind: source.v<String>(['kind']) ?? '',
-        text: source.v<String>(['text']) ?? '',
-        time: source.v<String>(['time']),
-        tone: source.v<String>(['tone']),
-        onTap: source.voidHandler(['onTap']),
-      );
-    },
+    'JournalRow': _journalRows,
 
     'PresenceStrip': (BuildContext context, DataSource source) {
       return HubPresenceStrip(

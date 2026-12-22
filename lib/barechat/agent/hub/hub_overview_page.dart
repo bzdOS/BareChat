@@ -121,65 +121,72 @@ HubRow _rowOf(Map e) {
   return HubRow(title, meta.join(' · '));
 }
 
-/// "Whole hub" screen. With a Matrix account the view is the hub plugin's: it
-/// arrives as data from the plugin room ([HubPluginView]) and changes without a
-/// new build. Without an account there is no room to take it from, and the
-/// screen is the local one: open tasks, recent journal, presence, each tab one
-/// hubd MCP tool call with pull-to-refresh.
+/// "Whole hub" screen. The local one is open tasks, recent journal, presence,
+/// each tab one hubd MCP tool call with pull-to-refresh. With a Matrix account
+/// the hub plugin's view replaces it once it arrives as data from the plugin
+/// room ([HubPluginView]) and changes without a new build.
 class HubOverviewPage extends StatelessWidget {
   final List<AgentTool> tools;
   const HubOverviewPage({super.key, required this.tools});
 
+  // START_HUB_OVERVIEW_BUILD
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    if (BareChatBackend().isLoggedIn) {
-      return Scaffold(
-        appBar: AppBar(title: Text(l10n.agentHubOverviewTitle)),
-        body: const HubPluginView(),
-      );
-    }
+    final loggedIn = BareChatBackend().isLoggedIn;
+    final tabBar = TabBar(
+      tabs: [
+        Tab(text: l10n.agentHubTabTasks),
+        Tab(text: l10n.agentHubTabJournal),
+        Tab(text: l10n.agentHubTabPresence),
+      ],
+    );
+    final tabs = TabBarView(
+      children: [
+        _HubList(
+          key: const ValueKey('hub_tab_tasks'),
+          tool: findHubTool(tools, HubToolNames.taskList),
+          args: () => {'status': 'open'},
+        ),
+        _HubList(
+          key: const ValueKey('hub_tab_journal'),
+          tool: findHubTool(tools, HubToolNames.whatsNew),
+          args: () => {
+            'agent': hubAppAgent,
+            'since': DateTime.now()
+                .toUtc()
+                .subtract(const Duration(days: 2))
+                .toIso8601String(),
+          },
+        ),
+        _HubList(
+          key: const ValueKey('hub_tab_presence'),
+          tool: findHubTool(tools, HubToolNames.presence),
+          args: () => {},
+        ),
+      ],
+    );
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.agentHubOverviewTitle),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: l10n.agentHubTabTasks),
-              Tab(text: l10n.agentHubTabJournal),
-              Tab(text: l10n.agentHubTabPresence),
-            ],
-          ),
+          bottom: loggedIn ? null : tabBar,
         ),
-        body: TabBarView(
-          children: [
-            _HubList(
-              key: const ValueKey('hub_tab_tasks'),
-              tool: findHubTool(tools, HubToolNames.taskList),
-              args: () => {'status': 'open'},
-            ),
-            _HubList(
-              key: const ValueKey('hub_tab_journal'),
-              tool: findHubTool(tools, HubToolNames.whatsNew),
-              args: () => {
-                'agent': hubAppAgent,
-                'since': DateTime.now()
-                    .toUtc()
-                    .subtract(const Duration(days: 2))
-                    .toIso8601String(),
-              },
-            ),
-            _HubList(
-              key: const ValueKey('hub_tab_presence'),
-              tool: findHubTool(tools, HubToolNames.presence),
-              args: () => {},
-            ),
-          ],
-        ),
+        body: loggedIn
+            ? HubPluginView(
+                local: Column(
+                  children: [
+                    tabBar,
+                    Expanded(child: tabs),
+                  ],
+                ),
+              )
+            : tabs,
       ),
     );
   }
+  // END_HUB_OVERVIEW_BUILD
 }
 
 class _HubList extends StatefulWidget {

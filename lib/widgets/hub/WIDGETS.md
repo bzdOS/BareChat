@@ -52,7 +52,13 @@ The hub view is data; the app only draws it with the library above.
 - `HubFallback` entries draw nothing. A top-level `Text` takes a string as `data`;
   `Column` and `Row` are drawn as `HubColumn` and `HubRow`.
 - A new pointer in the room redraws the open page, no new build.
-- Text instead of the view: no room, event or `mxc_uris` shows the app's "hub
-  unavailable" line; a failed download, a bad sha256, an unsupported version, a
-  name the library has no builder for, `null` anywhere in the package, or nothing
-  left to draw shows the pointer's `fallbackText`.
+- List shapes, one package entry per role: `TaskCard` with
+  `columns: {open: [...], closed: [...]}` draws one card per item (a task id, or an
+  object with the card arguments above); `JournalRow` with `entries: [...]` draws
+  one row per entry (`kind`, `text`, `time` or unix seconds `ts`). A presence
+  record may carry `agent` for `name` and `status` for `note`.
+- No view: no room, event or `mxc_uris`, a failed download, a bad sha256, an
+  unsupported version, a name the library has no builder for, `null` anywhere in
+  the package, or nothing left to draw. The page then shows the app's local tabs
+  (tasks, journal, presence) under a line saying the plugin view has not arrived,
+  and switches to the view when a later pointer can be drawn.

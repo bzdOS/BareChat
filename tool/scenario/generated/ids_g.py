@@ -311,6 +311,7 @@ SEMANTICS_IDS = {
         'task-thread': 'fleet-hub.task-thread',
         'agent-step': 'fleet-hub.agent-step',
         'hub-board': 'fleet-hub.hub-board',
+        'view-pending': 'fleet-hub.view-pending',
         'hub-task-button': 'fleet-hub.hub-task-button',
         'create-screen': 'fleet-hub.create-screen',
     },

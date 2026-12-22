@@ -9,7 +9,8 @@
 //   with [Renderer] and draws them with `createHubWidgetLibrary()`.
 // intent: the view of the hub arrives as data; a new pointer in the room
 //   changes the open page without a new build. Never an empty screen and never
-//   a crash: any failure is a line of text.
+//   a crash: while there is no view (no pointer, or any failure) the page keeps
+//   the local screen under a line saying the view has not arrived.
 // contract: format in lib/widgets/hub/WIDGETS.md ("View delivery from the
 //   plugin room"). Read only: nothing is sent to the room, widget events are
 //   not wired.
@@ -75,7 +76,9 @@ List<ConstructorCall>? _calls(List<Object?> entries) {
 /// The page body of the hub plugin view. Re-reads the pointer whenever the
 /// backend reports a sync.
 class HubPluginView extends StatefulWidget {
-  const HubPluginView({super.key});
+  /// What the page shows until there is a view: the app's local hub screen.
+  final Widget local;
+  const HubPluginView({super.key, required this.local});
 
   @override
   State<HubPluginView> createState() => _HubPluginViewState();
@@ -86,13 +89,12 @@ class _HubPluginViewState extends State<HubPluginView> {
   final Runtime _runtime = Runtime();
   final DynamicContent _content = DynamicContent();
 
-  /// What is on screen: widgets, or [_text] when there are none. Both null
-  /// while the first read runs.
+  /// The drawn view; null while there is none.
   List<Widget>? _view;
-  String? _text;
 
-  /// The room has no pointer: the text is the app's own.
-  bool _absent = false;
+  /// A read ended without a view: [HubPluginView.local] is on screen. Both
+  /// unset while the first read runs.
+  bool _pending = false;
 
   /// Pointer content already drawn; a failed read is not remembered, so the
   /// next sync tries again.
@@ -137,7 +139,6 @@ class _HubPluginViewState extends State<HubPluginView> {
   // START_HUB_VIEW_READ
   /// purpose: pointer from the room, package from its media, checks, tree.
   Future<void> _read() async {
-    VersionPointer? pointer;
     try {
       final joined = _backend.rooms.any(
         (r) => r.id == kHubPluginRoomId && r.membership == BCMembership.join,
@@ -148,14 +149,14 @@ class _HubPluginViewState extends State<HubPluginView> {
       final json = raw == null ? null : jsonDecode(raw);
       if (json is! Map<String, dynamic> || json.isEmpty) return _show();
       if (raw == _drawn) return;
-      pointer = VersionPointer.fromJson(json);
+      final pointer = VersionPointer.fromJson(json);
       if (pointer.mxcUris.isEmpty) return _show();
       final bytes = await Renderer.loadPackageFromMxc(
         pointer.mxcUris.first,
         fetch: _fetch,
       );
       final description = Renderer(pointer).describe(packageBytes: bytes);
-      if (description == null) return _show(fallback: pointer.fallbackText);
+      if (description == null) return _show();
       final view = <Widget>[];
       final declarations = <WidgetDeclaration>[];
       for (final w in description.widgets) {
@@ -166,7 +167,7 @@ class _HubPluginViewState extends State<HubPluginView> {
         final calls = _calls(<Object?>[
           <String, Object?>{'type': w.type, 'data': w.data},
         ]);
-        if (calls == null) return _show(fallback: pointer.fallbackText);
+        if (calls == null) return _show();
         if (calls.isEmpty) continue;
         final name = 'w${declarations.length}';
         declarations.add(WidgetDeclaration(name, null, calls.single));
@@ -180,7 +181,7 @@ class _HubPluginViewState extends State<HubPluginView> {
           ),
         );
       }
-      if (view.isEmpty) return _show(fallback: pointer.fallbackText);
+      if (view.isEmpty) return _show();
       if (!mounted) return;
       _runtime.update(
         _viewName,
@@ -189,72 +190,86 @@ class _HubPluginViewState extends State<HubPluginView> {
       _drawn = raw;
       setState(() {
         _view = view;
-        _text = null;
-        _absent = false;
+        _pending = false;
       });
     } catch (e, stack) {
       // Errors too: a package or a core answer of an unexpected shape throws
-      // TypeError, and the page must stay a line of text that the next sync
-      // can replace.
+      // TypeError, and the page must stay a screen that the next sync can
+      // replace.
       debugPrint('[HubPluginView] view not loaded: $e\n$stack');
-      _show(fallback: pointer?.fallbackText);
+      _show();
     }
   }
   // END_HUB_VIEW_READ
 
   /// The package bytes: the core downloads the media to a file (it owns the
-  /// token), the read stops past the size limit.
+  /// token), the read stops past the size limit. No file call blocks the UI.
+  // START_HUB_VIEW_FETCH
   Future<Stream<List<int>>> _fetch(String mxcUri) async {
-    final dir = Directory.systemTemp.createTempSync('bc_hub_view');
+    final dir = await Directory.systemTemp.createTemp('bc_hub_view');
     try {
       final file = File('${dir.path}/package');
       final answer = await _backend.downloadMedia(<String, dynamic>{
         'mxc': mxcUri,
         'dest': file.path,
       });
-      if (answer['error'] != null || !file.existsSync()) {
+      if (answer['error'] != null || !await file.exists()) {
         throw FileSystemException('media download failed: ${answer['error']}');
       }
-      if (file.lengthSync() > kMaxPackageSize) {
+      if (await file.length() > kMaxPackageSize) {
         throw PackageLimitExceeded(kMaxPackageSize);
       }
-      return Stream<List<int>>.value(file.readAsBytesSync());
+      return Stream<List<int>>.value(await file.readAsBytes());
     } finally {
-      dir.deleteSync(recursive: true);
+      await dir.delete(recursive: true);
     }
   }
+  // END_HUB_VIEW_FETCH
 
-  /// Text instead of the view: the pointer's own, or (no pointer) the app's.
-  void _show({String? fallback}) {
+  /// No view to draw: the local screen until a later sync brings one.
+  void _show() {
     _drawn = null;
     if (!mounted) return;
     setState(() {
       _view = null;
-      _text = fallback;
-      _absent = fallback == null;
+      _pending = true;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final view = _view;
-    final text = _absent ? L10n.of(context).agentHubUnavailable : _text;
-    if (view == null && text == null) {
-      return const Center(child: CircularProgressIndicator());
+    if (view != null) {
+      return Semantics(
+        identifier: FleetHubIds.hubBoard,
+        container: true,
+        explicitChildNodes: true,
+        child: ListView(
+          padding: const EdgeInsets.all(14),
+          children: <Widget>[
+            for (final w in view)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: w),
+          ],
+        ),
+      );
     }
-    return Semantics(
-      identifier: FleetHubIds.hubBoard,
-      container: true,
-      explicitChildNodes: true,
-      child: ListView(
-        padding: const EdgeInsets.all(14),
-        children: view == null
-            ? <Widget>[Text(text!)]
-            : <Widget>[
-                for (final w in view)
-                  Padding(padding: const EdgeInsets.only(bottom: 8), child: w),
-              ],
-      ),
+    if (!_pending) return const Center(child: CircularProgressIndicator());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Semantics(
+          identifier: FleetHubIds.viewPending,
+          container: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            child: Text(
+              L10n.of(context).agentHubViewPending,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ),
+        Expanded(child: widget.local),
+      ],
     );
   }
 }

@@ -32,6 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../mocks/mock_matrix_backend.dart';
+import '../../mocks/settle_io.dart';
 
 const String _fixtures = 'test/widgets/hub/fixtures';
 
@@ -147,17 +148,17 @@ void main() {
       const MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: Scaffold(body: HubPluginView()),
+        home: Scaffold(body: HubPluginView(local: SizedBox())),
       ),
     );
-    await t.pumpAndSettle();
+    await t.settleIo();
     final first = _dump(t);
 
     served = v2;
     // What a sync tick does: the backend notifies its listeners.
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     BareChatBackend().notifyListeners();
-    await t.pumpAndSettle();
+    await t.settleIo();
     final second = _dump(t);
 
     expect(second, isNot(first), reason: 'the screen did not follow the room');
