@@ -4,6 +4,7 @@
 flutter/python executables that record their argv."""
 import glob
 import os
+import shutil
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -411,3 +412,53 @@ def test_app_tests_env_with_no_existing_file_runs_schema_test(tmp_path):
     p, logs = run(tmp_path, ["--core", "skip"], env={"HG_APP_TESTS": "test/none/gone_test.dart"})
     assert p.returncode == 0
     assert app_test_argv(logs) == ["test test/barechat/schema_scenarios_test.dart"]
+
+
+def flock_logger(tmp_path):
+    """A fake flock that records which lock fd 9 points at, then runs the real one."""
+    real = shutil.which("flock")
+    assert real
+    d = tmp_path / "fakebin"
+    d.mkdir()
+    log = tmp_path / "flock.log"
+    p = d / "flock"
+    p.write_text("#!/bin/sh\nreadlink -f /proc/self/fd/9 >> '%s'\nexec '%s' \"$@\"\n" % (log, real))
+    os.chmod(p, 0o755)
+    return d, log
+
+
+def test_port_lock_is_one_machine_wide_inode_across_tmpdirs(tmp_path):
+    # two gates with different TMPDIRs must serialize on the same lock inode: a
+    # per-TMPDIR lock let both bind one port at once (22.12: Connection refused).
+    fakebin, log = flock_logger(tmp_path)
+    binp = tmp_path / "bcc"
+    fake_console(binp)
+    for i in range(2):
+        td = tmp_path / ("gate%d" % i)
+        td.mkdir()
+        p, _ = run(td, ["--core", "console", "--app", "skip"],
+                  env={"BC_CONSOLE_BIN": str(binp), "HG_LOCK_WAIT": "120",
+                       "PATH": "%s:%s" % (fakebin, os.environ["PATH"])})
+        assert p.returncode == 0, p.stdout + p.stderr
+    paths = [l for l in log.read_text().splitlines() if l]
+    assert len(paths) == 2, paths
+    assert paths[0] == paths[1], paths
+    assert os.stat(paths[0]).st_ino == os.stat(paths[1]).st_ino
+
+
+def test_port_lock_follows_the_acceptance_symlink(tmp_path):
+    # the acceptance harness links $TMPDIR/headless-gate-port.lock to its shared
+    # lock: the gate must lock that target, not a private file of its TMPDIR.
+    fakebin, log = flock_logger(tmp_path)
+    binp = tmp_path / "bcc"
+    fake_console(binp)
+    td = tmp_path / "gateshared"
+    td.mkdir()
+    shared = tmp_path / "shared-gate-port.lock"
+    os.symlink(shared, td / "headless-gate-port.lock")
+    p, _ = run(td, ["--core", "console", "--app", "skip"],
+               env={"BC_CONSOLE_BIN": str(binp), "HG_LOCK_WAIT": "120",
+                    "PATH": "%s:%s" % (fakebin, os.environ["PATH"])})
+    assert p.returncode == 0, p.stdout + p.stderr
+    got = [l for l in log.read_text().splitlines() if l]
+    assert got == [str(shared)], got

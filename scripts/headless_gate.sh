@@ -19,7 +19,9 @@
 #      named instead of eating the whole gate's budget),
 #      HG_LOCK_WAIT (seconds the port lock may be held before the gate fails, default the
 #      HG_CORE_TESTS_TIMEOUT value; the lock only serializes port selection and the matrix-hs
-#      spawn, but the timeout must exceed a legitimate full gate pass),
+#      spawn, but the timeout must exceed a legitimate full gate pass), HG_GATE_PORT_LOCK (the
+#      port lock file; default one machine-wide path, or the acceptance harness's shared lock
+#      when $TMPDIR/headless-gate-port.lock links it),
 #      HG_CORE_BUILD_CMD (core cdylib build, default "cargo build --offline --release --lib",
 #      run in native/barechat_core with CARGO_TARGET_DIR set), HG_CORE_TARGET_DIR (its target
 #      dir, default CARGO_TARGET_DIR or native/barechat_core/target; <dir>/release goes to
@@ -288,6 +290,24 @@ find_free_port() {
   return 1
 }
 
+# START_GATE_PORT_LOCK
+# purpose: pick the port lock shared by every gate on the machine.
+# intent: each run has its own TMPDIR, so a $TMPDIR lock let two gates bind one
+# port at once (22.12: both took 19000, the loser got Connection refused). The
+# acceptance harness links $TMPDIR/headless-gate-port.lock to its shared lock:
+# follow that link when it is there, else use one fixed path for the machine.
+gate_port_lock() {
+  local f="${TMPDIR:-/tmp}/headless-gate-port.lock"
+  if [ -n "${HG_GATE_PORT_LOCK:-}" ]; then
+    printf '%s\n' "$HG_GATE_PORT_LOCK"
+  elif [ -L "$f" ]; then
+    readlink -f "$f"
+  else
+    printf '%s\n' "/tmp/headless-gate-port.lock"
+  fi
+}
+# END_GATE_PORT_LOCK
+
 # purpose: run the self-contained console gate.
 # intent: raises matrix-hs on 127.0.0.1, registers two fresh users, runs a
 # console scenario, tears down. Sets CORE_STATUS/CORE_REASON.
@@ -331,7 +351,8 @@ run_console_selfcontained() {
   trap 'cleanup; exit 143' TERM
 
   # serialize port selection + bind so parallel gates never pick the same port
-  local lockf="${TMPDIR:-/tmp}/headless-gate-port.lock"
+  local lockf
+  lockf="$(gate_port_lock)"
   (
     flock -w "$LOCK_WAIT" 9 || { echo "headless_gate: port lock busy (held ${LOCK_WAIT}s)" >&2; exit 1; }
     port="$(find_free_port)" || { echo "no free loopback port" >&2; exit 1; }
