@@ -32,6 +32,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import join_state_core as J  # noqa: E402
@@ -294,6 +295,8 @@ CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "
                            "edit", "thread", "hub-view", "hub-tree", "offline-send",
                            "saved-file-sha"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
+OFFLINE_FEED_BUDGET = 60  # seconds an offline-send may take to show up in the room feed
+OFFLINE_SEND_WAIT = 30  # seconds the console offline-send waits for its own confirmation
 OPEN_LIMIT = "20"
 SEED_BODY = "body number 0"  # the stub message the open-room scenario expects
 UNREAD_PROBE = "unread probe"  # text side B sends in the unread-before-restart twin
@@ -420,7 +423,16 @@ class ConsoleDriver(Driver):
                                     the event B sent is fetched back with fetch-media:
                                     its sha256, size, msgtype and voice/video-note
                                     flags must equal what was sent (and the sha, when
-                                    the step names one)
+                                    the step names one); the saved path and the
+                                    sent sha256 are kept for saved-file-sha
+      offline-send <fixture>        `offline-send` of the fixture: ok even when only
+                                    queued, but the event it queued must then reach
+                                    the room feed (bounded wait, never just ok);
+                                    the file it reports feeds the sendMedia checks
+      saved-file-sha                `saved-file-sha` of the file the last expect-media
+                                    saved: its sha256 on disk must equal the sha256
+                                    the sender sent (a fetch that wrote other bytes
+                                    than it reported is caught here)
       expect-text (no id) <name>    the staged/sent file's name
       expect-backend-call sendMedia:<name>|<size>|<sha256>
                                     the sent file must be in the `timeline` with name and size
@@ -508,6 +520,7 @@ class ConsoleDriver(Driver):
         self._last_timeline = None  # the last timeline envelope (fromCache, end, ...)
         self._sends = self._reacts = 0
         self._files = []  # (name, size, sha256) of every send-file this run did
+        self._fetched = None  # {"path", "sha256"} of the last expect-media fetch
         self.armed = []  # [(name, path)] picked and waiting for send
         self.emitted = []  # (name, msgtype, sha256, size) of every media B sent this run
         self._login_pw = None  # the scenario's enter-text password, when it typed one
@@ -1004,21 +1017,56 @@ class ConsoleDriver(Driver):
             else:
                 _, _, kind = FIXTURES[name]
                 path = self._fixture_path(name)
-            v = self._call("offline-send", self.room_id, path, "--kind", kind)
+            # a bounded wait, so the verb itself may see its event confirmed;
+            # the default of the verb stays zero, and a send still queued is
+            # checked below by its event in the room feed, never by ok alone
+            v = self._call("offline-send", self.room_id, path, "--kind", kind,
+                           "--wait", str(OFFLINE_SEND_WAIT))
             if not v.get("ok"):
                 self.why = "offline-send: " + str(v.get("error") or v)
                 return False
-            self.refs["$offline%d" % (len([k for k in self.refs if k.startswith("$offline")]) + 1)] = (v.get("detail") or {}).get("event_id") or ""
-            return True
+            # ok is only "handed to the queue": the file it reports goes into the
+            # sent-files record, and the event itself must reach the room feed
+            # (a timeline call resumes the durable queue) before this can pass.
+            d = v.get("detail") or {}
+            sent = (d.get("name") or name, d.get("size"), d.get("sha256"))
+            self._files.append(sent)
+            self.refs["$offline%d" % (len([k for k in self.refs if k.startswith("$offline")]) + 1)] = d.get("event_id") or ""
+            deadline = time.monotonic() + OFFLINE_FEED_BUDGET
+            seen = []
+            while True:
+                seen = self._events()
+                for e in seen:
+                    if (not e.get("redacted") and e.get("name") == sent[0]
+                            and str(e.get("size")) == str(sent[1])):
+                        return True
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(2)
+            b_rows = []
+            try:
+                bv = self._call("timeline", self.room_id, "50", user=self.b_suffix)
+                b_rows = [(e.get("type"), e.get("name"), e.get("size"))
+                          for e in bv.get("events") or [] if isinstance(e, dict)]
+            except RuntimeError as ex:
+                b_rows = [("timeline failed", str(ex), None)]
+            self.why = ("offline-send: %r (size %s, event_id %r, queued=%r) never reached the room "
+                        "feed in %ds; A rows %r; B rows %r") % (
+                sent[0], sent[1], d.get("event_id"), d.get("queued"), OFFLINE_FEED_BUDGET,
+                [(e.get("type"), e.get("name"), e.get("size")) for e in seen], b_rows)
+            return False
         elif action == "saved-file-sha":
-            name = row.get("value") or ""
-            if not name:
-                raise RuntimeError("saved-file-sha: no path specified")
-            path = self._fixture_path(name) if name in FIXTURES else name
-            v = self._call("saved-file-sha", path)
+            # The file fetch-media saved is hashed again on disk; the hash must
+            # equal the sha256 of what the sender sent, not just be non-empty.
+            if not self._fetched or not self._fetched.get("path"):
+                raise RuntimeError("saved-file-sha: no fetch-media before it (nothing saved to check)")
+            v = self._call("saved-file-sha", self._fetched["path"])
             detail = v.get("detail") or {}
             if not v.get("ok") or not detail.get("sha256"):
                 self.why = "saved-file-sha: " + str(v.get("error") or v)
+                return False
+            if detail["sha256"] != self._fetched["sha256"]:
+                self.why = "saved file sha256 %s, the sender sent %s" % (detail["sha256"], self._fetched["sha256"])
                 return False
             self.refs["$sha256"] = detail["sha256"]
             return True
@@ -1096,6 +1144,7 @@ class ConsoleDriver(Driver):
             if kind == "voice" and got.get("voice") is not True:
                 self.why = "the received event is not a voice message"
                 return False
+            self._fetched = {"path": got.get("path") or "", "sha256": sha}
             return True
         elif action == "room-cleanup":
             if self.room_id is None:

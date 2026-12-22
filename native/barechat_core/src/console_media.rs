@@ -358,9 +358,10 @@ pub async fn console_send_file(
     console_send_file_inner(client, room_id, path, opts, send_wait_budget(opts.wait_secs)).await
 }
 
-/// `offline-send`: hand the file to the send queue and return at once. Unlike
-/// `send-file` it does not wait for server confirmation: a queued send is
-/// reported as ok with the local queue id (event_id) and `queued: true`.
+/// `offline-send`: hand the file to the send queue and return at once, unless
+/// the caller asks for a bounded wait with `--wait`. Unlike `send-file` a send
+/// still queued after the wait is reported as ok with the local queue id
+/// (event_id) and `queued: true`; the default wait is zero.
 pub async fn console_offline_send(
     client: &Client, room_id: &str, path: &str, opts: &SendFileOpts,
 ) -> Result<Value, String> {
@@ -368,7 +369,8 @@ pub async fn console_offline_send(
         .and_then(|n| n.to_str()).ok_or("file name is not valid UTF-8")?.to_owned();
     let data = std::fs::read(path).map_err(|e| format!("cannot read file: {e}"))?;
     let kind = opts.kind.unwrap_or_else(|| kind_from_name(&name));
-    let (line, confirmed) = console_send_file_inner(client, room_id, path, opts, Duration::ZERO).await?;
+    let wait = opts.wait_secs.map(Duration::from_secs).unwrap_or(Duration::ZERO);
+    let (line, confirmed) = console_send_file_inner(client, room_id, path, opts, wait).await?;
     if confirmed {
         return Ok(line);
     }

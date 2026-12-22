@@ -365,15 +365,14 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
                          "send-archive", "send-nonlatin", "send-image-exif",
                          "send-images-multi", "send-video", "send-sticker", "send-voice",
                          "send-file-large",
-                         # wave 2 (offline/network): the trunk net_cut family runs
-                         # on both drivers; offline-send/cancel-upload are
-                         # headless-only until bc_console can queue a send
-                         # made while the server is unreachable
+# wave 2 (offline/network): the trunk net_cut family runs
+# on both drivers; offline-send and cancel-upload are headless-only (their
+# durable queue across a cut is the widget stub's; cancel-upload's control:*
+# backend-emit steps cover it, dev measurement 00:12). The offline-send verb
+# itself is exercised in console by console-offline-send.
                          "net-cut", "b-send-offline", "net-restore",
                          "receive-after-restore", "send-after-restore",
-                         "offline-send", "cancel-upload",
-                         # console media slice-2
-                         "saved-file-sha"}
+                         "offline-send", "cancel-upload"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {
@@ -384,6 +383,7 @@ HEADLESS_SCENARIOS = {
         "    await tester.pumpAndSettle();"]),
     "logout-devices": (HEADLESS_LOGOUT_HEADER, HEADLESS_LOGOUT_PROLOGUE, [
         "    await tester.pumpAndSettle();"]),
+    "cancel-upload": (None, None, []),
 }
 
 
@@ -487,7 +487,7 @@ def generate_headless(xml):
                 # delivers it with its next sync answer, held while cut)
                 if st.get("value") is None:
                     raise SystemExit("step %s: send-as-b needs a value" % st.get("id"))
-            elif act in ("tap-text", "arm-picker", "expect-media", "offline-send", "saved-file-sha") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act in ("tap-text", "arm-picker", "expect-media", "offline-send") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
                 # tap-text: tap the widget showing the text of l10n-key or value (a sheet tile or a text
                 # button without a semantics id); arm-picker: value "files:<name>[,<name>]" or
                 # "media:<name>[,<name>]" sets what the fake pickers return next; expect-media: the
@@ -499,7 +499,7 @@ def generate_headless(xml):
                     raise SystemExit("step %s: arm-picker needs a value" % st.get("id"))
                 if act == "expect-media" and (sid is None or st.get("value") is None):
                     raise SystemExit("step %s: expect-media needs a semantics-id and a value" % st.get("id"))
-                if act in ("offline-send", "saved-file-sha") and st.get("value") is None:
+                if act == "offline-send" and st.get("value") is None:
                     raise SystemExit("step %s: %s needs a value (fixture name or path)" % (st.get("id"), act))
             else:
                 raise SystemExit("step %s: action %s is not supported headless" % (st.get("id"), act))

@@ -834,7 +834,7 @@ async fn cmd_fetch_media(hs: &str, user: &str, pass: &str, device_id: Option<&st
     Ok(())
 }
 
-/// `offline-send <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT]`
+/// `offline-send <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--wait SECS]`
 /// prints {"ok":true,"event_id","kind","name","size","sha256"}, exit 0 even without confirmed-delivery
 async fn cmd_offline_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, path: &str, opts: &barechat_core::console_media::SendFileOpts) -> Result<serde_json::Value, String> {
     let client = authed_client(hs, user, pass, device_id).await?;
@@ -1068,7 +1068,7 @@ fn usage() -> ! {
     eprintln!("  prune-devices <user> <pass> [--older-than-hours N] [--dry-run] [--logout-self]: deletes the account's other devices not seen for N hours (default 24; UIA password answer), never the running session; prints counts and ids");
     eprintln!("  prune-rooms <user> <pass> [--older-than-hours N] [--peer <user>]... [--dry-run] [--logout-self]: leaves and forgets joined or invited rooms created by the account or a named peer with no activity for N hours (default 24); other people's rooms are never touched; prints counts only");
     eprintln!("  send-file <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--mime TYPE] [--duration-ms N] [--dims WxH] [--thumb PATH] [--wait SECS]: sends a file through the app's media path; prints one JSON line with event_id, kind, name, size, sha256 (exit 1 with queued:true when not confirmed in time)");
-    eprintln!("  offline-send <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT]: saves a file and prints event_id, kind, name, size, sha256; exit 0 even without confirmed-delivery");
+    eprintln!("  offline-send <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--wait SECS]: saves a file and prints event_id, kind, name, size, sha256; exit 0 even without confirmed-delivery (default wait 0)");
     eprintln!("  saved-file-sha <user> <pass> <path>: reads a file and prints its sha256 hash; exit 0");
     eprintln!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
     eprintln!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
@@ -1091,7 +1091,7 @@ fn print_help() -> ! {
     println!("  prune-devices <user> <pass> [--older-than-hours N] [--dry-run] [--logout-self]: deletes the account's other devices not seen for N hours (default 24; UIA password answer), never the running session; prints counts and ids");
     println!("  prune-rooms <user> <pass> [--older-than-hours N] [--peer <user>]... [--dry-run] [--logout-self]: leaves and forgets joined or invited rooms created by the account or a named peer with no activity for N hours (default 24); other people's rooms are never touched; prints counts only");
     println!("  send-file <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--mime TYPE] [--duration-ms N] [--dims WxH] [--thumb PATH] [--wait SECS]: sends a file through the app's media path; prints one JSON line with event_id, kind, name, size, sha256 (exit 1 with queued:true when not confirmed in time)");
-    println!("  offline-send <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT]: saves a file and prints event_id, kind, name, size, sha256; exit 0 even without confirmed-delivery");
+    println!("  offline-send <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--wait SECS]: saves a file and prints event_id, kind, name, size, sha256; exit 0 even without confirmed-delivery (default wait 0)");
     println!("  saved-file-sha <user> <pass> <path>: reads a file and prints its sha256 hash; exit 0");
     println!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
     println!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");

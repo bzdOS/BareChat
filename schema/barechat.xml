@@ -989,8 +989,23 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
   </scenario>
   <scenario id="saved-file-sha">
-    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
-    <step id="saved-file-sha-check" action="saved-file-sha" value="photo1.jpg" platforms="headless console" />
+    <!-- console-only: the attachment fetch-media saved is hashed again on disk
+         and must equal the sha256 of what the sender sent; the widget app has
+         no such step to drive. -->
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="console" />
+    <step id="backend-emits-media" action="backend-emit" value="m.image|photo1.jpg|image/jpeg|695|w=16|h=12" platforms="console" />
+    <step id="expect-image-fetched" action="expect-media" semantics-id="chat.message-bubble" value="image" platforms="console" />
+    <step id="saved-file-sha-check" action="saved-file-sha" platforms="console" />
+  </scenario>
+  <scenario id="console-offline-send">
+    <!-- console-only: the offline-send verb hands a file to the send queue
+         without waiting for confirmation. The cut/restore flow of the
+         offline-send scenario needs the widget stub's durable queue, so it
+         stays headless; here the verb runs against the live server and the
+         event it queued is checked in the room feed, never by the verb's ok. -->
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="console" />
+    <step id="offline-send-file" action="offline-send" value="photo1.jpg" platforms="console" />
+    <step id="expect-file-in-feed" action="expect-backend-call" value="sendMedia:photo1.jpg|695|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="console" />
   </scenario>
 
   <!-- Wave 2 of the media place (offline/network): the trunk steps net_cut,
@@ -1000,10 +1015,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        restore A's connection to the homeserver inside the driver (the widget
        stub holds its sync answers and queues own sends while cut; the console
        driver points A's calls at a dead loopback port while B keeps the real
-       server), never a network adapter. offline-send and cancel-upload are
-       headless-only for now: the console verbs cannot queue a send made
-       while the server is unreachable (bc_console syncs first), so their
-       honest driver is the widget stub's durable queue. -->
+       server), never a network adapter. cancel-upload and offline-send are
+       headless-only: both hold a durable send queue across the cut and replay
+       it on restore, which a console driver (a fresh process per verb) cannot
+       hold; the console exercises the offline-send verb itself in
+       console-offline-send. -->
   <scenario id="net-cut">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
     <step id="net-cut" action="net-cut" platforms="headless console" />
