@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentMcpIds;
 import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_config_store.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
@@ -190,6 +191,23 @@ void main() {
     await t.tap(AgentMcpFinders.mcpArgsOkByKey);
     await t.pumpAndSettle();
     expect(AgentMcpFinders.mcpConfirmDialogByKey, findsOneWidget);
+    // the dialog's buttons stay separate semantics nodes inside it
+    final handle = t.ensureSemantics();
+    await t.pump();
+    for (final id in [
+      AgentMcpIds.mcpConfirmDialog,
+      AgentMcpIds.mcpConfirmNo,
+      AgentMcpIds.mcpConfirmYes,
+    ]) {
+      expect(
+        find.semantics.byPredicate(
+          (n) => !n.isMergedIntoParent && n.getSemanticsData().identifier == id,
+        ),
+        findsOne,
+        reason: id,
+      );
+    }
+    handle.dispose();
     await t.tap(AgentMcpFinders.mcpConfirmNoByKey);
     await t.pumpAndSettle();
     expect(fake.calls, isEmpty);

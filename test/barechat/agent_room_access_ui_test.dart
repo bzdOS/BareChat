@@ -15,7 +15,7 @@ import 'package:barechat/barechat/agent/domain/room_tools.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
-    show AgentChatKeys, AgentSettingsKeys;
+    show AgentChatIds, AgentChatKeys, AgentSettingsIds, AgentSettingsKeys;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -46,6 +46,17 @@ Widget _app(Widget home) => MaterialApp(
   localizationsDelegates: L10n.localizationsDelegates,
   supportedLocales: L10n.supportedLocales,
   home: home,
+);
+
+/// purpose: the schema id [id] has its own semantics node, not one merged into
+///   the card, dialog or row around it: automation and screen readers act on
+///   the node, so a swallowed button cannot be pressed on its own.
+void _ownNode(String id) => expect(
+  find.semantics.byPredicate(
+    (n) => !n.isMergedIntoParent && n.getSemanticsData().identifier == id,
+  ),
+  findsOne,
+  reason: id,
 );
 
 void main() {
@@ -127,6 +138,17 @@ void main() {
       await decline(t);
     });
 
+    testWidgets('the card and each of its buttons are separate semantics nodes', (t) async {
+      final handle = t.ensureSemantics();
+      await ask(t);
+      _ownNode(AgentChatIds.agentConfirmCard);
+      _ownNode(AgentChatIds.agentConfirmText);
+      _ownNode(AgentChatIds.agentConfirmDecline);
+      _ownNode(AgentChatIds.agentConfirmSend);
+      await decline(t);
+      handle.dispose();
+    });
+
     testWidgets('Allow reading: the room is read, remembered, and the answer comes', (t) async {
       await ask(t);
       await t.tap(find.byKey(AgentChatKeys.agentConfirmSend));
@@ -189,6 +211,14 @@ void main() {
       await t.tap(find.byKey(AgentSettingsKeys.agentAccessRevoke('!gone:x')));
       await t.pumpAndSettle();
       expect(find.byKey(AgentSettingsKeys.agentAccessEmpty), findsOneWidget);
+    });
+
+    testWidgets('the chat row and its revoke button are separate semantics nodes', (t) async {
+      final handle = t.ensureSemantics();
+      await open(t, allowed: [_family]);
+      _ownNode(AgentSettingsIds.agentAccessRoom);
+      _ownNode(AgentSettingsIds.agentAccessRevoke);
+      handle.dispose();
     });
 
     testWidgets('the revoke button says which chat it takes back', (t) async {

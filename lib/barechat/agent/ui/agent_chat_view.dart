@@ -733,7 +733,7 @@ class _AgentChatViewState extends State<AgentChatView> {
                   ),
           ),
           if (_pending case final p?)
-            withSemanticsId(AgentChatIds.agentConfirmCard, Card(
+            withContainerSemanticsId(AgentChatIds.agentConfirmCard, Card(
               key: AgentChatKeys.agentConfirmCard,
               margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
               child: Padding(

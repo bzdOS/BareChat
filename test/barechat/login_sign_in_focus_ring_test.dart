@@ -17,7 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginIds, LoginKeys;
 
 Color _ringColor(WidgetTester tester) {
   final box = tester.widget<DecoratedBox>(
@@ -58,6 +58,23 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await AppSettings.init(loadWebConfigFile: false);
+  });
+
+  testWidgets('the ring and the button are separate semantics nodes', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pumpLogin(tester);
+    for (final id in [LoginIds.signInFocusRing, LoginIds.signIn]) {
+      expect(
+        find.semantics.byPredicate(
+          (n) => !n.isMergedIntoParent && n.getSemanticsData().identifier == id,
+        ),
+        findsOne,
+        reason: id,
+      );
+    }
+    handle.dispose();
   });
 
   testWidgets('Tab onto Sign in: the ring turns the theme primary', (

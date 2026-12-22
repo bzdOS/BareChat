@@ -2007,7 +2007,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     // END_LOGIN_SIGN_IN_FOCUS_RING
                     child: AnimatedBuilder(
                       animation: _signInFocusNode,
-                      builder: (context, child) => withSemanticsId(LoginIds.signInFocusRing, DecoratedBox(
+                      builder: (context, child) => withContainerSemanticsId(LoginIds.signInFocusRing, DecoratedBox(
                         key: LoginKeys.signInFocusRing,
                         decoration: BoxDecoration(
                           border: Border.all(

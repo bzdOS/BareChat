@@ -1681,6 +1681,19 @@ String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
 Widget withSemanticsId(String id, Widget child) =>
     MergeSemantics(child: Semantics(identifier: id, child: child));
 
+/// purpose: Give a container with controls of its own (a card, a dialog, a row
+///   with a button) its schema Semantics identifier. [withSemanticsId] would
+///   merge the controls into the container's node: one id and one tap action
+///   survive, the rest cannot be reached by automation or a screen reader.
+/// input: id: String — a generated `<Screen>Ids` constant; child: Widget.
+/// output: Widget — [child] under a node of its own whose children stay nodes.
+Widget withContainerSemanticsId(String id, Widget child) => Semantics(
+  identifier: id,
+  container: true,
+  explicitChildNodes: true,
+  child: child,
+);
+
 /// purpose: The app's slider, drawn and handled here instead of by Material's
 ///   [Slider], because a Material Slider keeps an always-shown OverlayPortal
 ///   (its value indicator) in the Navigator's Overlay and that overlay child's

@@ -83,7 +83,7 @@ class _McpPageState extends State<McpPage> {
     final l10n = L10n.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => withSemanticsId(
+      builder: (ctx) => withContainerSemanticsId(
         AgentMcpIds.mcpConfirmDialog,
         AlertDialog(
           key: AgentMcpKeys.mcpConfirmDialog,

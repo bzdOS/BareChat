@@ -527,7 +527,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
           for (final id in _allowedRooms)
             () {
               final name = (widget.roomName ?? _backendRoomName)(id) ?? id;
-              return withSemanticsId(
+              return withContainerSemanticsId(
                 AgentSettingsIds.agentAccessRoom,
                 ListTile(
                   key: AgentSettingsKeys.agentAccessRoom(id),
