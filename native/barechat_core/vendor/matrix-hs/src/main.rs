@@ -179,6 +179,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // subcommands: `matrix-hs probe <name>`, `matrix-hs admin ...`,
     // git-remote mode (argv[0] = git-remote-mrgd).
     let args: Vec<String> = std::env::args().collect();
+    // `matrix-hs hub-invite issue|devices|revoke ...`: who may take this node's hub.
+    if args.len() >= 2 && args[1] == "hub-invite" {
+        match runtime::hub_invite::command(&args[2..]) {
+            Ok(out) => println!("{out}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    }
     if args.len() >= 2 && args[1] == "probe" {
         let (name, tail) = probe_tail(&args);
         #[cfg(feature = "cluster")]
@@ -333,14 +344,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // No-op unless MATRIX_HS_HUBD_HUB_DIR is set.
     {
         let adapter = std::sync::Arc::new(mrgd::hub_host::HubState::new(state.clone()));
-        // The client's hub page is drawn from the plugin room's view pointer.
-        if std::env::var("MATRIX_HS_HUBD_HUB_DIR").is_ok_and(|d| !d.trim().is_empty()) {
-            let source = state.clone();
-            runtime::hub_view::spawn_view_publisher(
-                adapter.clone(),
-                std::sync::Arc::new(move || source.scripting.hub_view_publication()),
-            );
-        }
         tokio::spawn(async move {
             runtime::hub::spawn(adapter).await;
         });
@@ -483,6 +486,9 @@ fn spawn_hub_sync(state: std::sync::Arc<AppState>) -> bool {
         return false;
     };
     let hub_path = sync.hub_dir().to_path_buf();
+    // mrgd:// peers are fetched by this process, not by an external program.
+    #[cfg(feature = "http-client")]
+    git_remote_mrgd::register_hub_carrier();
     let self_node = std::env::var("MRGD_NODE_ID")
         .or_else(|_| std::env::var("MATRIX_HS_NODE_ID"))
         .unwrap_or_default();

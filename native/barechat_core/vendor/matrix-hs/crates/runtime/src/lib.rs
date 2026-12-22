@@ -21,6 +21,7 @@
 //             mcp::{McpHost, McpPlugin, McpError, MCP_HANDSHAKE_TIMEOUT,
 //                   MCP_MAX_MESSAGE_SIZE, MCP_MAX_PLUGINS};
 //             hub_sync::{HubSync, HubSyncStatus};
+//             hub_invite::{issue, parse, redeem, admits, revoke};
 //             hub_git::reconcile_peer_remotes
 // END_AI_HEADER
 
@@ -36,11 +37,15 @@
 
 pub mod catalog;
 pub mod hub;
-pub mod hub_view;
+#[cfg(feature = "scripting")]
+mod hub_scan;
+#[cfg(feature = "scripting")]
+mod hub_view;
 #[cfg(feature = "scripting")]
 pub mod embed;
 pub(crate) mod git_sync;
 pub mod hub_git;
+pub mod hub_invite;
 pub mod hub_sync;
 #[cfg(test)]
 mod hub_git_loopback_test;

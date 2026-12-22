@@ -97,9 +97,8 @@ pub fn call(tool: &str, args_json: &str) -> Result<String, String> {
 
 /// purpose: connect the hub of a fleet node from its invitation and load it; the
 ///   invitation carries keys and is never logged.
-pub fn join(_invite_json: &str) -> Result<String, String> {
-    node()?;
-    Err("this build cannot join a fleet hub yet".to_owned())
+pub fn join(invite_json: &str) -> Result<String, String> {
+    node()?.join(invite_json)
 }
 
 /// purpose: synchronise with the configured nodes.
