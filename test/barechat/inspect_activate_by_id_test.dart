@@ -25,7 +25,7 @@ void main() {
             children: [
               for (var i = 0; i < 2; i++)
                 Semantics(
-                  identifier: AccountSwitchIds.accountSwitchRow,
+                  identifier: AccountSwitchIds.accountSwitchRows,
                   child: ListTile(
                     title: Text('row $i'),
                     onTap: () => tapped.add(i),
@@ -41,7 +41,7 @@ void main() {
 
     final match = DevInspectServer.matchByIdentifier(
       root,
-      AccountSwitchIds.accountSwitchRow,
+      AccountSwitchIds.accountSwitchRows,
       1,
     );
     owner.performAction(match.single.id, SemanticsAction.tap);
@@ -51,7 +51,7 @@ void main() {
     expect(
       DevInspectServer.matchByIdentifier(
         root,
-        AccountSwitchIds.accountSwitchRow,
+        AccountSwitchIds.accountSwitchRows,
         2,
       ),
       isEmpty,

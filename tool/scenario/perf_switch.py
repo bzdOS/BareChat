@@ -32,9 +32,9 @@ import seed_rooms
 from generated import ids_g, inspect_g
 
 IDS = ids_g.SEMANTICS_IDS
-SWITCH_BUTTON = IDS["chatlist"]["switch-account"]
+SWITCH_BUTTON = IDS["account-switch"]["account-switch-open"]
 ROOM_ROW = IDS["chatlist"]["room-row"]
-ACCOUNT_ROW = IDS["account-switch"]["account-switch-row"]
+ACCOUNT_ROW = IDS["account-switch"]["account-switch-rows"]
 LOGIN_FIELD = IDS["login"]["homeserver"]
 
 
