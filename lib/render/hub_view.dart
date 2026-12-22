@@ -258,7 +258,7 @@ class _HubPluginViewState extends State<HubPluginView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Semantics(
-          identifier: FleetHubIds.viewPending,
+          identifier: HubOverviewIds.viewPending,
           container: true,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),

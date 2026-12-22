@@ -650,6 +650,13 @@ abstract final class AdaptiveShellKeys {
       ValueKey<String>('sidebar-collapse-button');
 }
 
+abstract final class HubOverviewIds {
+  static const viewPending = 'hub-overview.view-pending';
+  static const localTasks = 'hub-overview.local-tasks';
+  static const localJournal = 'hub-overview.local-journal';
+  static const localPresence = 'hub-overview.local-presence';
+}
+
 abstract final class FleetHubIds {
   static const space = 'fleet-hub.space';
   static const sync = 'fleet-hub.sync';
@@ -660,10 +667,6 @@ abstract final class FleetHubIds {
   static const taskThread = 'fleet-hub.task-thread';
   static const agentStep = 'fleet-hub.agent-step';
   static const hubBoard = 'fleet-hub.hub-board';
-  static const viewPending = 'fleet-hub.view-pending';
-  static const localTasks = 'fleet-hub.local-tasks';
-  static const localJournal = 'fleet-hub.local-journal';
-  static const localPresence = 'fleet-hub.local-presence';
   static const hubTaskButton = 'fleet-hub.hub-task-button';
   static const createScreen = 'fleet-hub.create-screen';
 }

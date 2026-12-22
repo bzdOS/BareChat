@@ -330,6 +330,13 @@ pub mod adaptive_shell {
     pub const SIDEBAR_COLLAPSE_BUTTON: &str = "adaptive-shell.sidebar-collapse-button";
 }
 
+pub mod hub_overview {
+    pub const VIEW_PENDING: &str = "hub-overview.view-pending";
+    pub const LOCAL_TASKS: &str = "hub-overview.local-tasks";
+    pub const LOCAL_JOURNAL: &str = "hub-overview.local-journal";
+    pub const LOCAL_PRESENCE: &str = "hub-overview.local-presence";
+}
+
 pub mod fleet_hub {
     pub const SPACE: &str = "fleet-hub.space";
     pub const SYNC: &str = "fleet-hub.sync";
@@ -340,10 +347,6 @@ pub mod fleet_hub {
     pub const TASK_THREAD: &str = "fleet-hub.task-thread";
     pub const AGENT_STEP: &str = "fleet-hub.agent-step";
     pub const HUB_BOARD: &str = "fleet-hub.hub-board";
-    pub const VIEW_PENDING: &str = "fleet-hub.view-pending";
-    pub const LOCAL_TASKS: &str = "fleet-hub.local-tasks";
-    pub const LOCAL_JOURNAL: &str = "fleet-hub.local-journal";
-    pub const LOCAL_PRESENCE: &str = "fleet-hub.local-presence";
     pub const HUB_TASK_BUTTON: &str = "fleet-hub.hub-task-button";
     pub const CREATE_SCREEN: &str = "fleet-hub.create-screen";
 }

@@ -301,6 +301,12 @@ SEMANTICS_IDS = {
         'sidebar-resize-handle': 'adaptive-shell.sidebar-resize-handle',
         'sidebar-collapse-button': 'adaptive-shell.sidebar-collapse-button',
     },
+    'hub-overview': {
+        'view-pending': 'hub-overview.view-pending',
+        'local-tasks': 'hub-overview.local-tasks',
+        'local-journal': 'hub-overview.local-journal',
+        'local-presence': 'hub-overview.local-presence',
+    },
     'fleet-hub': {
         'space': 'fleet-hub.space',
         'sync': 'fleet-hub.sync',
@@ -311,10 +317,6 @@ SEMANTICS_IDS = {
         'task-thread': 'fleet-hub.task-thread',
         'agent-step': 'fleet-hub.agent-step',
         'hub-board': 'fleet-hub.hub-board',
-        'view-pending': 'fleet-hub.view-pending',
-        'local-tasks': 'fleet-hub.local-tasks',
-        'local-journal': 'fleet-hub.local-journal',
-        'local-presence': 'fleet-hub.local-presence',
         'hub-task-button': 'fleet-hub.hub-task-button',
         'create-screen': 'fleet-hub.create-screen',
     },

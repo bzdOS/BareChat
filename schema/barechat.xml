@@ -1378,6 +1378,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="sidebar-collapse-button" kind="button" semantics-id="adaptive-shell.sidebar-collapse-button" key="sidebar-collapse-button" />
   </screen>
 
+  <!-- The app's own whole-hub page, shown until the plugin view (screen
+       fleet-hub) arrives. -->
+  <screen id="hub-overview">
+    <widget id="view-pending" kind="text" semantics-id="hub-overview.view-pending" />
+    <widget id="local-tasks" kind="button" semantics-id="hub-overview.local-tasks" />
+    <widget id="local-journal" kind="button" semantics-id="hub-overview.local-journal" />
+    <widget id="local-presence" kind="button" semantics-id="hub-overview.local-presence" />
+  </screen>
+
   
   
   <screen id="fleet-hub">
@@ -1390,10 +1399,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="task-thread" kind="button" semantics-id="fleet-hub.task-thread" />
     <widget id="agent-step" kind="list" semantics-id="fleet-hub.agent-step" />
     <widget id="hub-board" kind="list" semantics-id="fleet-hub.hub-board" />
-    <widget id="view-pending" kind="text" semantics-id="fleet-hub.view-pending" />
-    <widget id="local-tasks" kind="button" semantics-id="fleet-hub.local-tasks" />
-    <widget id="local-journal" kind="button" semantics-id="fleet-hub.local-journal" />
-    <widget id="local-presence" kind="button" semantics-id="fleet-hub.local-presence" />
     <widget id="hub-task-button" kind="button" semantics-id="fleet-hub.hub-task-button" />
     <widget id="create-screen" kind="button" semantics-id="fleet-hub.create-screen" />
   </screen>
@@ -1403,14 +1408,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        plugin room it shows the pending line over the local tabs; the pointer
        arrives with a sync and the plugin view takes their place. -->
   <scenario id="hub-view-arrives">
-    <step id="expect-pending" action="expect-present" semantics-id="fleet-hub.view-pending" platforms="headless" />
-    <step id="expect-local-tasks" action="expect-present" semantics-id="fleet-hub.local-tasks" platforms="headless" />
-    <step id="expect-local-journal" action="expect-present" semantics-id="fleet-hub.local-journal" platforms="headless" />
-    <step id="expect-local-presence" action="expect-present" semantics-id="fleet-hub.local-presence" platforms="headless" />
+    <step id="expect-pending" action="expect-present" semantics-id="hub-overview.view-pending" platforms="headless" />
+    <step id="expect-local-tasks" action="expect-present" semantics-id="hub-overview.local-tasks" platforms="headless" />
+    <step id="expect-local-journal" action="expect-present" semantics-id="hub-overview.local-journal" platforms="headless" />
+    <step id="expect-local-presence" action="expect-present" semantics-id="hub-overview.local-presence" platforms="headless" />
     <step id="pointer-arrives" action="backend-emit" value="control:hub-view" platforms="headless" />
     <step id="expect-board" action="expect-present" semantics-id="fleet-hub.hub-board" platforms="headless" />
-    <step id="expect-pending-gone" action="expect-absent" semantics-id="fleet-hub.view-pending" platforms="headless" />
-    <step id="expect-local-gone" action="expect-absent" semantics-id="fleet-hub.local-tasks" platforms="headless" />
+    <step id="expect-pending-gone" action="expect-absent" semantics-id="hub-overview.view-pending" platforms="headless" />
+    <step id="expect-local-gone" action="expect-absent" semantics-id="hub-overview.local-tasks" platforms="headless" />
   </scenario>
 
   <scenario id="hub_catalog_view">

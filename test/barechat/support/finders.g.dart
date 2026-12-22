@@ -880,6 +880,17 @@ abstract final class AdaptiveShellFinders {
       find.byKey(AdaptiveShellKeys.sidebarCollapseButton);
 }
 
+abstract final class HubOverviewFinders {
+  static Finder get viewPending =>
+      find.bySemanticsIdentifier(HubOverviewIds.viewPending);
+  static Finder get localTasks =>
+      find.bySemanticsIdentifier(HubOverviewIds.localTasks);
+  static Finder get localJournal =>
+      find.bySemanticsIdentifier(HubOverviewIds.localJournal);
+  static Finder get localPresence =>
+      find.bySemanticsIdentifier(HubOverviewIds.localPresence);
+}
+
 abstract final class FleetHubFinders {
   static Finder get space => find.bySemanticsIdentifier(FleetHubIds.space);
   static Finder get spaceByKey => find.byKey(FleetHubKeys.space);
@@ -900,14 +911,6 @@ abstract final class FleetHubFinders {
       find.bySemanticsIdentifier(FleetHubIds.agentStep);
   static Finder get hubBoard =>
       find.bySemanticsIdentifier(FleetHubIds.hubBoard);
-  static Finder get viewPending =>
-      find.bySemanticsIdentifier(FleetHubIds.viewPending);
-  static Finder get localTasks =>
-      find.bySemanticsIdentifier(FleetHubIds.localTasks);
-  static Finder get localJournal =>
-      find.bySemanticsIdentifier(FleetHubIds.localJournal);
-  static Finder get localPresence =>
-      find.bySemanticsIdentifier(FleetHubIds.localPresence);
   static Finder get hubTaskButton =>
       find.bySemanticsIdentifier(FleetHubIds.hubTaskButton);
   static Finder get createScreen =>

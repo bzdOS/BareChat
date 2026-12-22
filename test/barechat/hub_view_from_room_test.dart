@@ -84,7 +84,7 @@ T _drawn<T extends Widget>(WidgetTester t) =>
 
 /// No view: the pending line over the three local tabs, no board.
 void _expectLocal() {
-  expect(find.bySemanticsIdentifier(FleetHubIds.viewPending), findsOneWidget);
+  expect(find.bySemanticsIdentifier(HubOverviewIds.viewPending), findsOneWidget);
   expect(find.bySemanticsIdentifier(FleetHubIds.hubBoard), findsNothing);
   expect(find.byType(Tab), findsNWidgets(3));
   expect(find.byType(TabBarView), findsOneWidget);
@@ -141,7 +141,7 @@ void main() {
     room.publish(_v1);
     await _sync(t);
     expect(_drawn<HubTaskCard>(t).title, 'first view');
-    expect(find.bySemanticsIdentifier(FleetHubIds.viewPending), findsNothing);
+    expect(find.bySemanticsIdentifier(HubOverviewIds.viewPending), findsNothing);
     expect(find.byType(Tab), findsNothing);
     expect(t.takeException(), isNull);
   });

@@ -137,9 +137,9 @@ class HubOverviewPage extends StatelessWidget {
     final loggedIn = BareChatBackend().isLoggedIn;
     final tabBar = TabBar(
       tabs: [
-        _tab(FleetHubIds.localTasks, l10n.agentHubTabTasks),
-        _tab(FleetHubIds.localJournal, l10n.agentHubTabJournal),
-        _tab(FleetHubIds.localPresence, l10n.agentHubTabPresence),
+        _tab(HubOverviewIds.localTasks, l10n.agentHubTabTasks),
+        _tab(HubOverviewIds.localJournal, l10n.agentHubTabJournal),
+        _tab(HubOverviewIds.localPresence, l10n.agentHubTabPresence),
       ],
     );
     final tabs = TabBarView(
