@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
+import 'pump_until.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -62,12 +64,7 @@ void main() {
         ),
       );
       // Deferred locale libraries load on real time, not fake-async time.
-      for (var i = 0; i < 20 && find.byType(BCLogin).evaluate().isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 100)),
-        );
-        await tester.pump();
-      }
+      await pumpUntil(tester, () => find.byType(BCLogin).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
       final label = L10n.of(tester.element(find.byType(BCLogin))).signIn;
 

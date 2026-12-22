@@ -225,6 +225,7 @@ abstract final class ChatIds {
   static const xTickRead = 'chat.x-tick-read';
   static const xTickSent = 'chat.x-tick-sent';
   static const cancelUpload = 'chat.cancel-upload';
+  static const uploadingIndicator = 'chat.uploading-indicator';
   static const videoNoteBubble = 'chat.video-note-bubble';
   static const attachVideoNote = 'chat.attach-video-note';
   static const roomOptions = 'chat.room-options';
@@ -271,6 +272,8 @@ abstract final class ChatKeys {
   static const xTickRead = ValueKey<String>('x_tick_read');
   static const xTickSent = ValueKey<String>('x_tick_sent');
   static const cancelUpload = ValueKey<String>('cancel_upload');
+  static const uploadingIndicator =
+      ValueKey<String>('chat_uploading_indicator');
   static const videoNoteBubble = ValueKey<String>('video_note_bubble');
   static const attachVideoNote = ValueKey<String>('attach_video_note');
   static const roomOptions = ValueKey<String>('chat_room_options');

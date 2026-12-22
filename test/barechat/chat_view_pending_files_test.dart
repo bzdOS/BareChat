@@ -24,6 +24,9 @@ import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
+import 'pump_until.dart';
+import 'support/finders.g.dart';
+
 class _FakeFilePicker extends FilePicker {
   _FakeFilePicker(this.result);
   final FilePickerResult? result;
@@ -201,20 +204,13 @@ void main() {
       await tester.pump();
 
       expect(find.byType(BCPendingFilesBar), findsNothing);
+      final uploading = ChatFinders.uploadingIndicatorByKey;
+      expect(uploading, findsOneWidget);
 
-      // The send runs on a real core job that RustSdkBackend._pollSendJob
-      // polls on a 20 ms timer. Against this nonexistent room the job fails
-      // on its own, but under CPU load it is still running at the first poll,
-      // so a poll timer is pending when the test body ends and flutter_test
-      // fails with "A Timer is still pending". Let the real job finish (real
-      // time, outside fake async) and fire each poll timer (fake time) until
-      // the poll loop has seen the error and stopped.
-      for (var i = 0; i < 100; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 30)),
-        );
-        await tester.pump(const Duration(milliseconds: 25));
-      }
+      // The send outlives the screen by design and polls its core job on a
+      // timer until there is a result. The progress line goes when the send
+      // has ended: wait for that, so no poll is left.
+      await pumpUntil(tester, () => uploading.evaluate().isEmpty);
     });
   });
 

@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'pump_until.dart';
+
 int _n = 0;
 BCMessageBubble _bubble() => BCMessageBubble(
   event: BCEvent(
@@ -50,12 +52,7 @@ Widget _app(Locale locale, Widget body) => MaterialApp(
 Future<void> _warm(WidgetTester t, Locale locale, Widget body) async {
   await t.pumpWidget(_app(locale, const SizedBox()));
   // Deferred locale libraries load in real time, not fake-async time.
-  for (var i = 0; i < 20 && find.byType(Scaffold).evaluate().isEmpty; i++) {
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
-    await t.pump();
-  }
+  await pumpUntil(t, () => find.byType(Scaffold).evaluate().isNotEmpty);
   await t.pumpAndSettle();
   await t.pumpWidget(_app(locale, body));
   await t.pumpAndSettle();

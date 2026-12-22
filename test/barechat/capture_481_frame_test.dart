@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'pump_until.dart';
+
 const _fixturePngBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAAPAAAACgCAIAAAC9uXYyAAABXUlEQVR42u3UMRGAMBBEUY5JjQUEpKGOhnjAXRSgKXUkxMfxnoSdPxt3ew/I4jQBggZBg6BB0AgaBA2CBkGDoBE0CBoEDYIGQSNoEDQIGgQNgkbQIGgQNAgaBI2gQdAgaBA0CBpBg6BB0CBoEDSCBkGDoEHQIGgEDYIGQYOgQdAIGgQNggZBg6ARNAgaBA2CRtCQQ6yvWwEPDYIGQYOgETQIGgQNggZBI2gQNAgaBA2CRtAgaBA0CBoEjaBB0CBoEDQIGkGDoEHQIGgQNIIGQYOgQdAgaAQNggZBg6ARNORQ5lhWwEODoEHQIGgEDYIGQYOgQdAIGgQNggZBg6ARNAgaBA2CBkEjaBA0CBoEDYJG0CBoEDQIGgSNoEHQIGgQNAgaQYOgQdAgaAQNOWxDogbQC5G/XQAAAABJRU5ErkJggg==';
 
@@ -199,12 +201,7 @@ void main() {
     // reaches the render tree. Each round gives the codec real time and
     // then pumps the frame its completion schedules.
     final mediaKey = find.byKey(const ValueKey<int>(0));
-    for (var i = 0; i < 20 && mediaKey.evaluate().isEmpty; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await pumpUntil(tester, () => mediaKey.evaluate().isNotEmpty);
     expect(
       mediaKey,
       findsOneWidget,

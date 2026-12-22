@@ -7,6 +7,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'pump_until.dart';
+
 // covers: REQ-E2EE-005
 Future<void> _open(WidgetTester tester, Locale locale, List<Object?> out) async {
   await tester.pumpWidget(const SizedBox());
@@ -36,10 +38,7 @@ Future<void> _open(WidgetTester tester, Locale locale, List<Object?> out) async 
       ),
     ),
   );
-  for (var i = 0; i < 20 && find.text('open').evaluate().isEmpty; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await tester.pump();
-  }
+  await pumpUntil(tester, () => find.text('open').evaluate().isNotEmpty);
   await tester.pumpAndSettle();
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();

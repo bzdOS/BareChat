@@ -25,6 +25,8 @@ import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
+import 'pump_until.dart';
+
 class _NoopRecordPlatform extends RecordPlatform {
   @override
   Future<void> create(String recorderId) async {}
@@ -103,19 +105,16 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(signIn);
-      // Real sockets: give the refused connection real time.
-      for (var i = 0; i < 40; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 100)),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      TextField passwordField() =>
+          tester.widget<TextField>(find.byKey(LoginKeys.password));
+      await tester.pump();
+      expect(passwordField().enabled, isFalse, reason: 'sign-in started');
+      // Client setup and the refused connection run on real time: wait for
+      // the fields to be re-enabled, then for the focus request of that frame.
+      await pumpUntil(tester, () => passwordField().enabled != false);
       await tester.pump();
 
-      final pass = tester.widget<TextField>(
-        find.byKey(LoginKeys.password),
-      );
-      expect(pass.enabled, isTrue, reason: 'sign-in finished');
+      final pass = passwordField();
       expect(
         pass.focusNode!.hasFocus,
         isTrue,

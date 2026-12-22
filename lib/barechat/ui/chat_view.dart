@@ -9111,6 +9111,7 @@ class BCChatViewController extends BCChatViewState
                                             _uploadTotal!,
                                           )
                                         : l10n.chatViewUploadingEllipsis,
+                                    key: ChatKeys.uploadingIndicator,
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: theme.colorScheme.onSurfaceVariant,

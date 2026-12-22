@@ -151,6 +151,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="x-tick-read" kind="icon" semantics-id="chat.x-tick-read" key="x_tick_read" />
     <widget id="x-tick-sent" kind="icon" semantics-id="chat.x-tick-sent" key="x_tick_sent" />
     <widget id="cancel-upload" kind="button" semantics-id="chat.cancel-upload" key="cancel_upload" l10n-key="chatViewCancelUpload" />
+    <widget id="uploading-indicator" kind="text" semantics-id="chat.uploading-indicator" key="chat_uploading_indicator" />
     <widget id="video-note-bubble" kind="button" semantics-id="chat.video-note-bubble" key="video_note_bubble" />
     <widget id="attach-video-note" kind="button" semantics-id="chat.attach-video-note" key="attach_video_note" />
     <widget id="room-options" kind="button" semantics-id="chat.room-options" key="chat_room_options" l10n-key="chatViewRoomOptionsTooltip" /><widget id="menu-room-settings" kind="button" semantics-id="chat.menu-room-settings" key="chat_menu_room_settings" l10n-key="roomSettingsTitle" />

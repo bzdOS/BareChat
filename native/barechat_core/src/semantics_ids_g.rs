@@ -152,6 +152,7 @@ pub mod chat {
     pub const X_TICK_READ: &str = "chat.x-tick-read";
     pub const X_TICK_SENT: &str = "chat.x-tick-sent";
     pub const CANCEL_UPLOAD: &str = "chat.cancel-upload";
+    pub const UPLOADING_INDICATOR: &str = "chat.uploading-indicator";
     pub const VIDEO_NOTE_BUBBLE: &str = "chat.video-note-bubble";
     pub const ATTACH_VIDEO_NOTE: &str = "chat.attach-video-note";
     pub const ROOM_OPTIONS: &str = "chat.room-options";

@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'pump_until.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -126,12 +128,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.pumpWidget(app(const BCLogin()));
-      for (var i = 0; i < 20 && find.byType(BCLogin).evaluate().isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 100)),
-        );
-        await tester.pump();
-      }
+      await pumpUntil(tester, () => find.byType(BCLogin).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
       for (final key in [
         'login_homeserver_field',
