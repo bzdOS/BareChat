@@ -283,6 +283,15 @@ mod abort_pending_send_tests {
         teardown(addr, store, server).await;
     }
 
+    /// Waits for a state; the bound only keeps a broken run from hanging.
+    async fn within_hang_guard(mut f: impl FnMut() -> bool) -> bool {
+        for _ in 0..1200 {
+            if f() { return true; }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        f()
+    }
+
     /// Sets up an in-flight send: the PUT /send has reached the mock and its
     /// answer is held. Returns once the mock has the request.
     async fn send_in_flight(c: &Client, db: &str, txn: &str, puts: &Puts, ctl: &Ctl) -> Room {
@@ -293,21 +302,9 @@ mod abort_pending_send_tests {
         outbox_insert(db, ROOM, r#"{"body":"delete-me","msgtype":"m.text"}"#, Some(txn)).expect("outbox row");
         let t: ruma_common::OwnedTransactionId = txn.to_string().into();
         queue.send_raw_with_txn(text_content("delete-me"), "m.room.message".into(), Some(t)).await.expect("queued");
-        for _ in 0..100 {
-            if !puts.lock().unwrap().is_empty() { break; }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
+        assert!(within_hang_guard(|| !puts.lock().unwrap().is_empty()).await, "the PUT never reached the server");
         assert_eq!(puts.lock().unwrap().len(), 1, "precondition: the PUT is in flight");
         room
-    }
-
-    /// Polls up to 5 s for `f` to hold.
-    async fn within_5s(mut f: impl FnMut() -> bool) -> bool {
-        for _ in 0..100 {
-            if f() { return true; }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        f()
     }
 
     /// (e) The user deletes a message whose PUT /send is in flight and the
@@ -329,7 +326,7 @@ mod abort_pending_send_tests {
                 ctl2.release.notify_waiters();
                 ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
                 let c2 = ctl2.clone();
-                let redacted = within_5s(|| !c2.redacts.lock().unwrap().is_empty()).await;
+                let redacted = within_hang_guard(|| !c2.redacts.lock().unwrap().is_empty()).await;
                 let mut pending = Vec::new();
                 for _ in 0..40 {
                     pending = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
@@ -446,39 +443,72 @@ mod abort_pending_send_tests {
         teardown(addr, store, server).await;
     }
 
-    /// (i) The user deletes a message whose PUT is in flight and the answer is
-    /// lost (the server may or may not have stored it). The queue goes back
-    /// to sending once the link is back. Whatever then happens must end with
-    /// the message gone for everybody: either it never reaches the server, or
-    /// it does and a redaction follows it. Never "stored and not redacted".
+    /// (i) The user deletes a message whose PUT /send is in flight and every
+    /// answer to it is lost (the server may hold the event): once the link is
+    /// back the request is sent again under the same txn and redacted.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn deleted_in_flight_send_with_lost_answer_never_ends_stored_and_unredacted() {
+        lost_answer_then_deleted("i", "txn-abort-i", false).await;
+    }
+
+    /// (i2) The same with the delete coming after the queue has already seen
+    /// the lost answer and stopped.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn deleted_after_a_lost_answer_never_ends_stored_and_unredacted() {
+        lost_answer_then_deleted("i2", "txn-abort-i2", true).await;
+    }
+
+    // purpose: drive one send whose answers are all lost, delete it, restore
+    // the link. intent: wait on queue and server states, never on the clock.
+    async fn lost_answer_then_deleted(tag: &str, txn: &'static str, delete_late: bool) {
         init_logging();
-        let (addr, store, server, puts, ctl) = setup_ctl("i").await;
+        let (addr, store, server, puts, ctl) = setup_ctl(tag).await;
         let st = store.clone();
         let ctl2 = ctl.clone();
         let (out, pending, rows, puts_n) = tokio::task::spawn_blocking(move || {
             let (c, rt) = client_of(addr);
             rt.block_on(async {
-                let room = send_in_flight(&c, &st, "txn-abort-i", &puts, &ctl2).await;
+                let room = send_in_flight(&c, &st, txn, &puts, &ctl2).await;
                 let rid = RoomId::parse(ROOM).unwrap();
-                let out = abort_pending_send_and_forget(&c, Some(&st), &rid, "txn-abort-i").await.expect("abort");
+                let early = if delete_late { None } else {
+                    Some(abort_pending_send_and_forget(&c, Some(&st), &rid, txn).await.expect("abort"))
+                };
                 ctl2.send_status.store(0, std::sync::atomic::Ordering::SeqCst);
                 ctl2.release.notify_waiters();
                 ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
-                tokio::time::sleep(Duration::from_millis(1000)).await;
+                // The queue has seen the lost answer: it stops the room. Enabled
+                // any earlier it would stop again afterwards and nothing would
+                // be sent after the link is back.
+                assert!(within_hang_guard(|| !room.send_queue().is_enabled()).await, "the queue never saw the lost answer");
+                let out = match early {
+                    Some(out) => out,
+                    None => abort_pending_send_and_forget(&c, Some(&st), &rid, txn).await.expect("abort"),
+                };
                 // The link is back.
                 ctl2.send_status.store(200, std::sync::atomic::Ordering::SeqCst);
                 room.send_queue().set_enabled(true);
-                tokio::time::sleep(Duration::from_millis(4000)).await;
+                // Settled: the event is redacted and nothing is left to send
+                // (the queue's requests and their dependents, the outbox, the
+                // pending list).
+                let settled = std::time::Instant::now() + Duration::from_secs(60);
+                loop {
+                    let store = c.state_store();
+                    let queued = store.load_send_queue_requests(&rid).await.unwrap().len()
+                        + store.load_dependent_queued_requests(&rid).await.unwrap().len();
+                    let listed = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
+                    let redacted = !ctl2.redacts.lock().unwrap().is_empty();
+                    if redacted && queued == 0 && listed.is_empty() && outbox_count(&st).unwrap() == 0 { break; }
+                    assert!(std::time::Instant::now() < settled, "never settled: queued={queued} pending={listed:?} redacted={redacted}");
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
                 let pending = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
                 let n = puts.lock().unwrap().len();
                 (out, pending, outbox_count(&st).unwrap(), n)
             })
         }).await.unwrap();
         let reds = ctl.redacts.lock().unwrap().clone();
-        eprintln!("ABORT_I outcome={out:?} puts={puts_n} redacts={reds:?} pending={pending:?} rows={rows}");
-        assert!(puts_n <= 1 || !reds.is_empty(), "the message was stored and never redacted (puts={puts_n}, redacts={reds:?})");
+        eprintln!("ABORT_{tag} outcome={out:?} puts={puts_n} redacts={reds:?} pending={pending:?} rows={rows}");
+        assert!(!reds.is_empty(), "the message may be stored and was never redacted (puts={puts_n})");
         assert!(pending.is_empty(), "echo still pending: {pending:?}");
         assert_eq!(rows, 0, "outbox row survived");
         teardown(addr, store, server).await;
@@ -510,7 +540,7 @@ mod abort_pending_send_tests {
             let op = CString::new("send:j").unwrap();
             let j = CString::new(r#"{"msgtype":"m.text","body":"delete-me"}"#).unwrap();
             assert_eq!(barechat_send_message_start(h, room.as_ptr(), j.as_ptr(), op.as_ptr()), 0);
-            for _ in 0..100 {
+            for _ in 0..1200 {
                 if !puts.lock().unwrap().is_empty() { break; }
                 std::thread::sleep(Duration::from_millis(50));
             }
@@ -523,7 +553,7 @@ mod abort_pending_send_tests {
             ctl2.hold.store(false, std::sync::atomic::Ordering::SeqCst);
             // The send job's own end.
             let mut job = String::new();
-            for _ in 0..400 {
+            for _ in 0..1200 {
                 let a = call(barechat_job_poll(h, op.as_ptr()));
                 if a != "{}" && !a.is_empty() { job = a; break; }
                 std::thread::sleep(Duration::from_millis(50));
@@ -535,8 +565,14 @@ mod abort_pending_send_tests {
                 let rop = CString::new("redact:j").unwrap();
                 barechat_redact_start(h, room.as_ptr(), eid.as_ptr(), none.as_ptr(), rop.as_ptr());
             }
-            std::thread::sleep(Duration::from_millis(3000));
-            let pending_after = call(barechat_get_pending_sends(h, room.as_ptr()));
+            // the echo and the outbox row leave on their own tasks
+            let mut pending_after = String::new();
+            for _ in 0..1200 {
+                pending_after = call(barechat_get_pending_sends(h, room.as_ptr()));
+                let undone = !puts.lock().unwrap().is_empty() && ctl2.redacts.lock().unwrap().is_empty();
+                if pending_after == "[]" && outbox_count(&st).unwrap() == 0 && !undone { break; }
+                std::thread::sleep(Duration::from_millis(50));
+            }
             (outcome, job, pending_after, outbox_count(&st).unwrap(), puts.lock().unwrap().len())
         }).await.unwrap();
         let reds = ctl.redacts.lock().unwrap().clone();
@@ -556,6 +592,7 @@ mod abort_pending_send_tests {
         init_logging();
         let (addr, store, server, puts) = setup("d").await;
         let st = store.clone();
+        let seen = puts.clone();
         let (answer, rows_after, answer_again) = tokio::task::spawn_blocking(move || {
             let bc = unsafe { &mut *(addr as *mut BareChatClient) };
             let c = bc.client.clone().unwrap();
@@ -583,7 +620,13 @@ mod abort_pending_send_tests {
                 let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
                 room.send_queue().set_enabled(true);
                 flush_outbox(bc, &c).await;
-                tokio::time::sleep(Duration::from_millis(1500)).await;
+                // A room queue sends in order: whatever the flush had enqueued
+                // again would reach the server before this later message.
+                let txn: ruma_common::OwnedTransactionId = "txn-after-flush".to_string().into();
+                room.send_queue().send_raw_with_txn(text_content("sent after the flush"), "m.room.message".into(), Some(txn))
+                    .await.expect("queued");
+                assert!(within_hang_guard(|| seen.lock().unwrap().iter().any(|p| p.contains("txn-after-flush"))).await,
+                    "the queue never sent the message queued after the flush");
             });
             (answer, rows_after, call("txn-abort-d"))
         }).await.unwrap();
@@ -591,7 +634,7 @@ mod abort_pending_send_tests {
         assert_eq!(rows_after, 0, "outbox row survived the abort");
         assert_eq!(answer_again, r#"{"outcome":"not_found"}"#);
         let sent = puts.lock().unwrap().clone();
-        assert!(sent.is_empty(), "aborted message reached the server after the flush: {sent:?}");
+        assert!(sent.iter().all(|p| p.contains("txn-after-flush")), "aborted message reached the server after the flush: {sent:?}");
         teardown(addr, store, server).await;
     }
 
@@ -604,6 +647,7 @@ mod abort_pending_send_tests {
         init_logging();
         let (addr, store, server, puts) = setup("t").await;
         let st = store.clone();
+        let seen = puts.clone();
         tokio::task::spawn_blocking(move || {
             let bc = unsafe { &mut *(addr as *mut BareChatClient) };
             let c = bc.client.clone().unwrap();
@@ -617,7 +661,8 @@ mod abort_pending_send_tests {
             assert!(rows.iter().any(|r| r.1 == "txn-type-plain" && r.3 == "m.room.message"));
             bc.rt.block_on(async {
                 flush_outbox(bc, &c).await;
-                tokio::time::sleep(Duration::from_millis(1500)).await;
+                assert!(within_hang_guard(|| seen.lock().unwrap().len() >= 2 && outbox_count(&st).unwrap() == 0).await,
+                    "the replayed rows were never sent");
             });
         }).await.unwrap();
         let sent = puts.lock().unwrap().clone();
@@ -643,7 +688,7 @@ mod abort_pending_send_tests {
             let op = CString::new("send_event:test").unwrap();
             let tok = CString::new("").unwrap();
             assert_eq!(barechat_send_event_start(h, room.as_ptr(), et.as_ptr(), j.as_ptr(), op.as_ptr(), tok.as_ptr()), 0);
-            for _ in 0..200 {
+            for _ in 0..1200 {
                 let ptr = barechat_job_poll(h, op.as_ptr());
                 let a = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string();
                 if a != "{}" && !a.is_empty() { return a; }

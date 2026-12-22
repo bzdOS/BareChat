@@ -6,8 +6,9 @@ use super::*;
 
 /// At most one background sync loop per client session (user + device) in the
 /// process, whatever the caller does. A raw-TCP mock homeserver holds every
-/// `/sync` open (a long-poll) and counts the connections that are inside one
-/// at the same time, so a second loop shows up as a second concurrent request.
+/// `/sync` open (a long-poll); a second loop is counted where it lives, by the
+/// core's `SYNC_LOOP_LIVE`, and a loop that was left running shows up as a
+/// second open request that never closes.
 #[cfg(test)]
 mod single_loop_tests {
     use super::*;
@@ -22,8 +23,6 @@ mod single_loop_tests {
     struct Seen {
         /// /sync requests open right now.
         in_flight: AtomicUsize,
-        /// Highest value `in_flight` ever had.
-        max_in_flight: AtomicUsize,
         /// /sync requests received in total.
         total: AtomicUsize,
     }
@@ -64,8 +63,7 @@ mod single_loop_tests {
                     let path = head.lines().next().unwrap_or("").split_whitespace().nth(1).unwrap_or("").to_string();
                     if path.contains("/sync") {
                         seen.total.fetch_add(1, AO::SeqCst);
-                        let now = seen.in_flight.fetch_add(1, AO::SeqCst) + 1;
-                        seen.max_in_flight.fetch_max(now, AO::SeqCst);
+                        seen.in_flight.fetch_add(1, AO::SeqCst);
                         // Long-poll: hold the request until the client hangs
                         // up (its task was aborted) or a long time passed.
                         let held = tokio::time::timeout(Duration::from_secs(60), async {
@@ -149,6 +147,12 @@ mod single_loop_tests {
         let _ = tokio::task::spawn_blocking(move || barechat_destroy(h as *mut BareChatClient)).await;
     }
 
+    /// Most loops of `device`'s session that were ever alive at once.
+    fn max_live_loops(device: &str) -> usize {
+        let m = crate::sync_loop::SYNC_LOOP_LIVE.lock().unwrap_or_else(|p| p.into_inner());
+        m.iter().filter(|(k, _)| k.split('|').nth(1) == Some(device)).map(|(_, v)| v.1).max().unwrap_or(0)
+    }
+
     async fn until(what: &str, bound: Duration, pred: impl Fn() -> bool) {
         let t = Instant::now();
         while !pred() {
@@ -165,9 +169,9 @@ mod single_loop_tests {
         begin(h).await;
         until("first request", Duration::from_secs(20), || rig.seen.in_flight.load(AO::SeqCst) == 1).await;
         begin(h).await;
-        tokio::time::sleep(Duration::from_millis(800)).await;
-        assert_eq!(rig.seen.in_flight.load(AO::SeqCst), 1, "one open /sync after the second start");
-        assert_eq!(rig.seen.max_in_flight.load(AO::SeqCst), 1, "never two open /sync at once");
+        until("the second loop's request, the first one's closed", Duration::from_secs(20),
+            || rig.seen.total.load(AO::SeqCst) >= 2 && rig.seen.in_flight.load(AO::SeqCst) == 1).await;
+        assert_eq!(max_live_loops("DEV_SAME"), 1, "never two loops alive at once");
         destroy(h).await;
         let _ = std::fs::remove_dir_all(&store);
         rig.server.abort();
@@ -184,10 +188,9 @@ mod single_loop_tests {
         begin(h1).await;
         until("h1 request", Duration::from_secs(20), || rig.seen.in_flight.load(AO::SeqCst) == 1).await;
         begin(h2).await;
-        until("h2 request", Duration::from_secs(20), || rig.seen.total.load(AO::SeqCst) >= 2).await;
-        tokio::time::sleep(Duration::from_millis(800)).await;
-        assert_eq!(rig.seen.in_flight.load(AO::SeqCst), 1, "one open /sync with two handles of one session");
-        assert_eq!(rig.seen.max_in_flight.load(AO::SeqCst), 1, "never two open /sync at once");
+        until("h2's request, h1's closed", Duration::from_secs(20),
+            || rig.seen.total.load(AO::SeqCst) >= 2 && rig.seen.in_flight.load(AO::SeqCst) == 1).await;
+        assert_eq!(max_live_loops("DEV_PAIR"), 1, "never two loops alive at once");
         destroy(h1).await;
         destroy(h2).await;
         let _ = std::fs::remove_dir_all(&s1);
@@ -210,8 +213,7 @@ mod single_loop_tests {
         let (h2, s2) = handle_on(&rig, "r2", "DEV_RESTART", Some(s1.clone())).await;
         begin(h2).await;
         until("h2 request", Duration::from_secs(20), || rig.seen.in_flight.load(AO::SeqCst) == 1).await;
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        assert_eq!(rig.seen.max_in_flight.load(AO::SeqCst), 1, "never two open /sync at once");
+        assert_eq!(max_live_loops("DEV_RESTART"), 1, "never two loops alive at once");
         destroy(h2).await;
         let _ = std::fs::remove_dir_all(&s1);
         let _ = std::fs::remove_dir_all(&s2);

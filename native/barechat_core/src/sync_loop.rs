@@ -987,6 +987,24 @@ struct SyncLoopGuard {
     reason: Arc<Mutex<&'static str>>,
 }
 
+// START_SYNC_LOOP_LIVE_COUNT
+// purpose: (test builds) how many loop futures of one session are alive, now
+//   and at most ever. The mock homeserver cannot measure that: it sees the
+//   replaced loop's connection close asynchronously, after the new loop's
+//   request may already have arrived.
+#[cfg(test)]
+pub(crate) static SYNC_LOOP_LIVE: Mutex<std::collections::BTreeMap<String, (usize, usize)>> =
+    Mutex::new(std::collections::BTreeMap::new());
+
+#[cfg(test)]
+fn count_live_loop(key: &str, born: bool) {
+    let mut m = SYNC_LOOP_LIVE.lock().unwrap_or_else(|p| p.into_inner());
+    let (now, max) = m.entry(key.to_owned()).or_default();
+    if born { *now += 1 } else { *now -= 1 }
+    *max = (*max).max(*now);
+}
+// END_SYNC_LOOP_LIVE_COUNT
+
 impl SyncLoopGuard {
     fn set_reason(&self, why: &'static str) {
         *self.reason.lock().unwrap_or_else(|p| p.into_inner()) = why;
@@ -1003,6 +1021,8 @@ impl Drop for SyncLoopGuard {
                 loops.remove(&self.key);
             }
         }
+        #[cfg(test)]
+        count_live_loop(&self.key, false);
         let (flag, cv) = &*self.ended;
         *flag.lock().unwrap_or_else(|p| p.into_inner()) = true;
         cv.notify_all();
@@ -1071,6 +1091,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         ended: loop_ended.clone(),
         reason: loop_reason.clone(),
     };
+    #[cfg(test)]
+    count_live_loop(&loop_key, true);
     tracing::info!("sync loop start id={loop_id}");
     sync_status_update(&state, |s| s.loop_started());
     let task = bc.rt.spawn(async move {

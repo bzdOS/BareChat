@@ -27,9 +27,14 @@ mod send_queue_resume_tests {
     /// server returns; the core's own part (probe, refresh, queue) must be far
     /// inside that, and must not wait for a held long poll (30 s) to end.
     const RESUME_BOUND_S: u64 = 30;
-    /// The scenario's own window after the link is back (a held 30 s sync round
-    /// may have to end before the queue is woken).
-    const DEAD_LINK_RESUME_BOUND_S: u64 = 60;
+    /// Bound of a wait that is not the property under test (a control step, a
+    /// state the test needs before it goes on): it only keeps a broken run from
+    /// hanging, so it is far above what a loaded machine takes.
+    const HANG_GUARD_S: u64 = 120;
+    /// Dead link: the queue can come back no sooner than the request that was
+    /// swallowed times out (HTTP_READ_TIMEOUT) and the sync loop's longest
+    /// backoff step (60 s) has passed.
+    const DEAD_LINK_RESUME_BOUND_S: u64 = crate::client_build::HTTP_READ_TIMEOUT.as_secs() + 60;
     const ROOM: &str = "!resume:localhost";
     const ROOM2: &str = "!joined:localhost";
     const ME: &str = "@me:localhost";
@@ -69,6 +74,12 @@ mod send_queue_resume_tests {
         /// While set, /keys/query answers an EMPTY device list for the peer
         /// (a server that has not yet got the peer's devices, a lagging replica).
         empty_peer_query: AtomicBool,
+        /// How many requests `fail_e2ee` refused, how many to-device sends were
+        /// refused, and how many peer queries were answered empty: the fault
+        /// windows close on these, not on a clock.
+        failed_e2ee: AtomicUsize,
+        failed_to_device: AtomicUsize,
+        empty_answers: AtomicUsize,
         /// Long-poll /sync requests answered after their hold (not aborted by the client).
         sync_held_answered: AtomicUsize,
     }
@@ -148,6 +159,8 @@ mod send_queue_resume_tests {
                 && (path.ends_with("/keys/query") || path.ends_with("/keys/claim") || path.contains("/sendToDevice/")))
                 || (hs.fail_to_device.load(Ordering::SeqCst) && path.contains("/sendToDevice/")) {
                 eprintln!("[fail_e2ee] {method} {path}");
+                if path.contains("/sendToDevice/") { hs.failed_to_device.fetch_add(1, Ordering::SeqCst); }
+                else { hs.failed_e2ee.fetch_add(1, Ordering::SeqCst); }
                 let out = json!({"errcode": "M_UNKNOWN", "error": "boom"}).to_string();
                 let resp = format!("HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{out}", out.len());
                 if socket.write_all(resp.as_bytes()).await.is_err() { return; }
@@ -185,6 +198,7 @@ mod send_queue_resume_tests {
                     if hs.listed2.load(Ordering::SeqCst) {
                         if let Some((id, keys, _)) = hs.peer_dev2.lock().unwrap().as_ref() { m.insert(id.clone(), keys.clone()); }
                     }
+                    if hs.empty_peer_query.load(Ordering::SeqCst) { hs.empty_answers.fetch_add(1, Ordering::SeqCst); }
                     dk[PEER] = Value::Object(m);
                 }
                 let hold = hs.keys_query_hold_ms.load(Ordering::SeqCst) as u64;
@@ -418,11 +432,11 @@ mod send_queue_resume_tests {
                 }
             });
         }
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await, "the loop must sync twice while the server is up");
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await, "the loop must sync twice while the server is up");
         // control: online media send reaches the room
         let big = vec![7u8; 200_000];
         assert_eq!(start_media(h, "m_online", "online.pdf", &big), 0);
-        let ctl = wait_until(20, || message_puts(&hs) >= 1).await;
+        let ctl = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await;
         if !ctl { for (m, p, b) in hs.log.lock().unwrap().iter().filter(|(_, p, _)| !p.ends_with("/sync")) { eprintln!("[req] {m} {p} {}", b.chars().take(120).collect::<String>()); } eprintln!("[poll] {}", poll(h, "m_online")); }
         assert!(ctl, "control: a file sent while the server is up must reach the room");
 
@@ -482,6 +496,20 @@ mod send_queue_resume_tests {
         run_with_ui(false, Some(3000)).await;
     }
 
+    // purpose: wait until the crypto store holds a device of the peer.
+    // intent: the client's own state, not the server's count of key queries.
+    async fn wait_until_known_device(client: &matrix_sdk::Client) -> bool {
+        let peer = ruma::UserId::parse(PEER).expect("peer id");
+        let t0 = std::time::Instant::now();
+        while t0.elapsed() < Duration::from_secs(HANG_GUARD_S) {
+            if client.encryption().get_user_devices(&peer).await.is_ok_and(|d| d.devices().next().is_some()) {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        false
+    }
+
     /// A room joined in the very round that also starts the queue resume (an
     /// earlier outage left an unsent request in another encrypted room, and the
     /// server stalls the device query) is handed to the app at once and is
@@ -495,12 +523,23 @@ mod send_queue_resume_tests {
         give_peer_a_device(&hs).await;
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 1).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 1).await);
+        let client = unsafe { &*(h as *const BareChatClient) }.client.clone().expect("client");
+        let rid = ruma::RoomId::parse(ROOM).unwrap();
+        // the round counter is the server's: wait until the CLIENT has the room
+        assert!(wait_until(HANG_GUARD_S, || client.get_room(&rid).is_some_and(|r| r.encryption_state().is_encrypted())).await,
+            "the first sync never gave the client the encrypted room");
+        let left = client.get_room(&rid).expect("the encrypted room");
+        // the send guard refuses a room none of whose peers it knows a device
+        // for: the client must have the peer's keys before the link drops
+        assert!(wait_until_known_device(&client).await, "the client never learned the peer's device");
         // a request is left unsent in the encrypted room: queued while the server is down
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_left", "left unsent"), 0);
-        tokio::time::sleep(Duration::from_secs(8)).await;
+        // the failed send stops the room's queue: only the resume starts it again
+        assert!(wait_until(HANG_GUARD_S, || !left.send_queue().is_enabled()).await,
+            "the unsent request never stopped the room queue");
         // later: server back, the device query stalls, and the first successful
         // sync also brings the freshly joined encrypted room
         hs.synced.store(false, Ordering::SeqCst);
@@ -510,7 +549,9 @@ mod send_queue_resume_tests {
         let h2 = h;
         let t0 = std::time::Instant::now();
         let mut seen: Option<Value> = None;
-        while t0.elapsed() < Duration::from_secs(20) && seen.is_none() {
+        let mut queue_held = false;
+        // the bound only keeps a broken run from hanging
+        while t0.elapsed() < Duration::from_secs(60) && seen.is_none() {
             let v = tokio::task::spawn_blocking(move || {
                 let p = barechat_sync_poll(h2 as *mut BareChatClient);
                 let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().to_string();
@@ -518,20 +559,18 @@ mod send_queue_resume_tests {
                 serde_json::from_str::<Value>(&s).unwrap_or(Value::Null)
             }).await.unwrap();
             if let Some(rooms) = v["rooms"].as_array() {
-                if let Some(r) = rooms.iter().find(|r| r["id"] == ROOM2 || r["room_id"] == ROOM2) { seen = Some(r.clone()); }
+                if let Some(r) = rooms.iter().find(|r| r["id"] == ROOM2 || r["room_id"] == ROOM2) { seen = Some(r.clone()); queue_held = !left.send_queue().is_enabled(); }
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        let took = t0.elapsed();
+        drop((left, client));
         destroy(h2).await;
         srv.stop();
-        let room = seen.expect("the joined room never reached the room list within 20 s");
+        let room = seen.expect("the joined room never reached the room list");
         assert!(room["is_encrypted"] != json!(false), "a joined encrypted room was reported plain: {room}");
-        // Measured full pass ~3.1 s on a loaded box (one run of the suite), so
-        // the bound is that plus a quarter; it still sits far below the 30 s
-        // key-query stall the test sets up, which is what it discriminates.
-        assert!(took < Duration::from_secs(5),
-            "the joined room reached the room list only after {took:?}: the queue resume's device refresh held the round");
+        // A round held by the resume publishes its rooms only after the queue
+        // is enabled; the resume is still stalled on the key query here.
+        assert!(queue_held, "the joined room reached the room list only after the queue resume ended: the resume's device refresh held the round");
     }
 
     /// A real peer device: its machine, and what the server answers for it.
@@ -608,11 +647,11 @@ mod send_queue_resume_tests {
         *hs.peer_dev2.lock().unwrap() = Some(slot2);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         let big = vec![7u8; 200_000];
         // online: A learns B's first device and shares a session with it
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -649,9 +688,9 @@ mod send_queue_resume_tests {
         *hs.peer_dev2.lock().unwrap() = Some(slot2);
         let srv = Server::start(hs.clone()).await;
         let (h, store) = open_in_store(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -693,13 +732,13 @@ mod send_queue_resume_tests {
         *hs.peer_dev2.lock().unwrap() = Some(slot2);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
         hs.send_status.store(403, Ordering::SeqCst);
         assert_eq!(start_text(h, "t_bad", "refused once"), 0);
         let mut txn = String::new();
-        let got = wait_until(45, || {
+        let got = wait_until(HANG_GUARD_S, || {
             let r = poll(h, "t_bad");
             if let Some(id) = r["local_id"].as_str() { txn = id.to_owned(); true } else { false }
         }).await;
@@ -740,9 +779,9 @@ mod send_queue_resume_tests {
         *hs.peer_dev.lock().unwrap() = Some(slot);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         hs.fail_e2ee.store(true, Ordering::SeqCst);
@@ -753,8 +792,15 @@ mod send_queue_resume_tests {
         assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
         srv.restart().await;
         let hs2 = hs.clone();
-        tokio::spawn(async move { tokio::time::sleep(Duration::from_secs(4)).await; hs2.fail_e2ee.store(false, Ordering::SeqCst); tokio::time::sleep(Duration::from_secs(12)).await; hs2.fail_to_device.store(false, Ordering::SeqCst); });
-        let ok = wait_until(45, || message_puts(&hs) >= 3).await;
+        // the key query and claim recover after the resume has been refused and
+        // asked again; the to-device send after it has been refused twice
+        tokio::spawn(async move {
+            wait_until(HANG_GUARD_S, || hs2.failed_e2ee.load(Ordering::SeqCst) >= 2).await;
+            hs2.fail_e2ee.store(false, Ordering::SeqCst);
+            wait_until(HANG_GUARD_S, || hs2.failed_to_device.load(Ordering::SeqCst) >= 2).await;
+            hs2.fail_to_device.store(false, Ordering::SeqCst);
+        });
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 3).await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let read = readable_events(&bob, "PEERDEV", &hs).await;
         eprintln!("[peer decrypts] sent_ok={ok} puts={} readable={read}", message_puts(&hs));
@@ -777,9 +823,9 @@ mod send_queue_resume_tests {
         *hs.peer_dev.lock().unwrap() = Some(slot);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
         hs.blackhole.store(true, Ordering::SeqCst);
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while dead"), 0);
@@ -810,7 +856,7 @@ mod send_queue_resume_tests {
         *hs.peer_dev.lock().unwrap() = Some(slot);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -818,7 +864,7 @@ mod send_queue_resume_tests {
         tokio::time::sleep(Duration::from_secs(8)).await;
         assert_eq!(message_puts(&hs), 0, "nothing may reach the room while the server is down");
         srv.restart().await;
-        let ok = wait_until(45, || message_puts(&hs) >= 2).await;
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let read = readable_events(&bob, "PEERDEV", &hs).await;
         eprintln!("[peer decrypts, first sends] sent_ok={ok} puts={} readable={read}", message_puts(&hs));
@@ -843,9 +889,9 @@ mod send_queue_resume_tests {
         *hs.peer_dev.lock().unwrap() = Some(slot);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -855,8 +901,13 @@ mod send_queue_resume_tests {
         hs.empty_peer_query.store(true, Ordering::SeqCst);
         srv.restart().await;
         let hs2 = hs.clone();
-        tokio::spawn(async move { tokio::time::sleep(Duration::from_secs(10)).await; hs2.empty_peer_query.store(false, Ordering::SeqCst); });
-        let ok = wait_until(45, || message_puts(&hs) >= 3).await;
+        // the peer's device appears once the resume has had the empty answer and
+        // asked again (a resume that does not ask again never gets it)
+        tokio::spawn(async move {
+            wait_until(HANG_GUARD_S, || hs2.empty_answers.load(Ordering::SeqCst) >= 2).await;
+            hs2.empty_peer_query.store(false, Ordering::SeqCst);
+        });
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 3).await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let read = readable_events(&bob, "PEERDEV", &hs).await;
         let todev = hs.count(|m, p, _| m == "PUT" && p.contains("/sendToDevice/"));
@@ -880,9 +931,9 @@ mod send_queue_resume_tests {
         *hs.peer_dev.lock().unwrap() = Some(slot);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -923,10 +974,10 @@ mod send_queue_resume_tests {
         if encrypted { give_peer_a_device(&hs).await; }
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await, "two syncs while up");
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await, "two syncs while up");
         let big = vec![7u8; 200_000];
         assert_eq!(start_media(h, "m_online", "online.pdf", &big), 0);
-        assert!(wait_until(20, || message_puts(&hs) >= 1).await, "control: online file reaches the room");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: online file reaches the room");
 
         hs.blackhole.store(true, Ordering::SeqCst);
         tokio::time::sleep(Duration::from_millis(500)).await;
@@ -1039,7 +1090,7 @@ mod send_queue_resume_tests {
         hs.empty_peer_query.store(true, Ordering::SeqCst);
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;
-        assert!(wait_until(20, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         // The server now has the device but answers the query later than the
         // guard's first 5 s refresh budget, so the guard spends 5 s and then
         // the forced refresh, answered at the 10 s hold (15 s in all; the
@@ -1052,7 +1103,7 @@ mod send_queue_resume_tests {
         let t0 = std::time::Instant::now();
         assert_eq!(start_media(h, "m_slowkeys", "slow.pdf", &[7u8; 119]), 0);
         let mut res = Value::Null;
-        let done = wait_until(45, || { res = poll(h, "m_slowkeys"); res["event_id"].is_string() || res["queued"] == json!(true) || res["failed"] == json!(true) }).await;
+        let done = wait_until(HANG_GUARD_S, || { res = poll(h, "m_slowkeys"); res["event_id"].is_string() || res["queued"] == json!(true) || res["failed"] == json!(true) }).await;
         let took = t0.elapsed();
         destroy(h).await;
         srv.stop();

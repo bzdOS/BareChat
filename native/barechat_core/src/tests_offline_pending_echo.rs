@@ -189,7 +189,11 @@ mod offline_pending_echo {
 
         let mut seen: Option<Value> = None;
         let mut last = Vec::new();
-        while started.elapsed() < Duration::from_secs(5) {
+        // The server refuses or hangs for good: the item being listed at all,
+        // before any request could have timed out, proves the send did not wait
+        // for the network. The bound is that timeout, not a speed requirement.
+        let bound = crate::client_build::HTTP_READ_TIMEOUT - Duration::from_secs(10);
+        while started.elapsed() < bound {
             last = pending(h).await;
             seen = last.iter().find(|e| e["kind"] == "media" && e["body"] == "offline-file.bin").cloned();
             if seen.is_some() { break; }
@@ -198,7 +202,7 @@ mod offline_pending_echo {
         let _ = tokio::task::spawn_blocking(move || barechat_destroy(h as *mut BareChatClient)).await;
         let _ = std::fs::remove_dir_all(&store);
         server.abort();
-        assert!(seen.is_some(), "{tag}: no pending item for the file within 5 s of the send; pending list: {last:?}");
+        assert!(seen.is_some(), "{tag}: no pending item for the file within {bound:?} of the send; pending list: {last:?}");
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -258,17 +262,9 @@ mod offline_pending_echo {
         }).await.unwrap();
         assert_eq!(rc, 0);
 
-        let mut got = Value::Null;
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while std::time::Instant::now() < deadline {
-            got = tokio::task::spawn_blocking(move || {
-                let o = CString::new("send_text:dq").unwrap();
-                serde_json::from_str::<Value>(&ffi_str(barechat_job_poll(h as *mut BareChatClient, o.as_ptr())))
-                    .unwrap_or(Value::Null)
-            }).await.unwrap();
-            if got.get("event_id").is_some() || got.get("queued").is_some() || got.get("error").map_or(false, |e| !e.is_null()) { break; }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
+        // The job's own end, not a fixed window: the resume it waits for runs in
+        // the background and takes as long as the machine lets it.
+        let got = job(h, "send_text:dq").await;
         let _ = tokio::task::spawn_blocking(move || barechat_destroy(h as *mut BareChatClient)).await;
         let _ = std::fs::remove_dir_all(&store);
         server.abort();

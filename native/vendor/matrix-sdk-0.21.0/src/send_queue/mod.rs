@@ -135,7 +135,7 @@
 //! remembered and fixed up into the media event, just before sending it.
 
 use std::{
-    collections::{BTreeMap, HashMap, VecDeque},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     future::IntoFuture,
     str::FromStr as _,
     sync::{
@@ -1197,6 +1197,13 @@ impl RoomSendQueue {
 
                     let is_recoverable = failure == SendFailure::WaitForReconnect;
 
+                    // The request may have reached the server and only its
+                    // answer was lost: from now on, deleting it means redacting
+                    // it, not forgetting it.
+                    if is_recoverable && may_have_been_delivered(&err) {
+                        queue.maybe_delivered.lock().insert(txn_id.clone());
+                    }
+
                     // Disable the queue for this room after any kind of error happened.
                     locally_enabled.store(false, Ordering::SeqCst);
 
@@ -1218,6 +1225,8 @@ impl RoomSendQueue {
                         // The retry budget of this request is spent; a manual
                         // unwedge starts it over.
                         retry_attempts = 0;
+                        // The server answered with a refusal: it holds nothing.
+                        queue.maybe_delivered.lock().remove(&txn_id);
 
                         // Mark the request as wedged, so it's not picked at any future point.
                         if let Err(storage_error) =
@@ -1509,6 +1518,19 @@ fn send_update(
     let _ = global_update_sender.send(SendQueueUpdate { room_id: room_id.to_owned(), update });
 }
 
+// START_MAY_HAVE_BEEN_DELIVERED
+/// Purpose: tell a lost answer from a request that never left.
+/// Intent: an HTTP-layer failure other than a failed connection leaves open
+/// whether the server stored the event; an API error response does not.
+fn may_have_been_delivered(err: &crate::Error) -> bool {
+    matches!(
+        err,
+        crate::Error::Http(http_err)
+            if matches!(&**http_err, crate::HttpError::Reqwest(e) if !e.is_connect())
+    )
+}
+// END_MAY_HAVE_BEEN_DELIVERED
+
 // START_CLASSIFY_SEND_FAILURE
 /// purpose: The one classification of a failed send, shared by the sending
 ///   task (retry, wait or park) and the wedge-error mapping (what a parked
@@ -1744,6 +1766,11 @@ struct QueueStorage {
     /// gallery, the vector needs to hold optional usize's.
     thumbnail_file_sizes: Arc<SyncMutex<HashMap<OwnedTransactionId, Vec<Option<usize>>>>>,
 
+    /// Queued requests whose send failed without an answer, so the server may
+    /// hold the event already. Deleting one saves a redaction and resends it
+    /// (same transaction id, so no second copy) to learn the event id.
+    /// In memory only: after a restart such a request is simply forgotten.
+    maybe_delivered: Arc<SyncMutex<HashSet<OwnedTransactionId>>>,
     /// Event ids of the latest requests the server confirmed, so a waiter can
     /// read the outcome as a state and does not depend on catching the
     /// `SentEvent` update.
@@ -1763,6 +1790,7 @@ impl QueueStorage {
             room_id: room,
             store: StoreLock { client, being_sent: Default::default() },
             thumbnail_file_sizes: Default::default(),
+            maybe_delivered: Default::default(),
             confirmed: Default::default(),
         }
     }
@@ -1933,6 +1961,7 @@ impl QueueStorage {
         // Keep the lock until we're done touching the storage.
         let mut guard = self.store.lock().await;
         let was_being_sent = guard.being_sent.take();
+        self.maybe_delivered.lock().remove(transaction_id);
 
         let prev_txn = was_being_sent.as_ref().map(|info| info.transaction_id.as_ref());
         if prev_txn != Some(transaction_id) {
@@ -1984,6 +2013,7 @@ impl QueueStorage {
 
         if guard.being_sent.as_ref().map(|info| info.transaction_id.as_ref())
             == Some(transaction_id)
+            || self.maybe_delivered.lock().contains(transaction_id)
         {
             // Save the intent to redact the event.
             guard
@@ -2792,6 +2822,10 @@ impl QueueStorage {
                         warn!("error when sending a redact for {event_id}: {err}");
                         return Ok(false);
                     }
+                } else if self.maybe_delivered.lock().contains(&dependent_request.parent_transaction_id) {
+                    // The answer to the send was lost: keep the request, the
+                    // redaction follows once a resend returns the event id.
+                    return Ok(false);
                 } else {
                     // The parent event is still local (sending must have
                     // failed); redact the local echo.
