@@ -1,0 +1,5 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-mcp-command	expect-present	agent-mcp.mcp-command	-	-	-	-	-	yes
+expect-mcp-args	expect-present	agent-mcp.mcp-args	-	-	-	-	-	yes
+expect-mcp-connect	expect-present	agent-mcp.mcp-connect	-	-	-	-	-	yes

@@ -35,6 +35,8 @@ import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/room_settings.dart';
+import 'package:barechat/barechat/ui/backup_page.dart';
+import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/login.dart';
@@ -1340,6 +1342,30 @@ final Map<String, Fixture> fixtures = {
   'agent-settings-presence': _agentSettingsPresenceFixture(),
   // presence: chat list screen, semantics ids only
   'chatlist-presence': _chatListPresenceFixture(),
+  // presence: the agent MCP page in its default state, before any connection
+  'agent-mcp-presence': Fixture((tester) async {
+    _bigView(tester, const Size(1200, 2400));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: McpPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle),
+  // presence: the backup page in its default state, no backup active
+  'backup-presence': Fixture((tester) async {
+    _bigView(tester, const Size(1200, 12000));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCBackupPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle),
 };
 
 Finder _find(Step s, String sid) {

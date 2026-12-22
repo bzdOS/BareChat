@@ -649,6 +649,24 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-menu-logout-devices" action="expect-present" semantics-id="chatlist.menu-logout-devices" by="key" platforms="headless" />
   </scenario>
 
+  <!-- Presence of the agent MCP page in its default state: the command and
+       argument fields and the connect button. The tool list, the argument
+       dialog, the confirmation dialog and the error/result lines appear only
+       after a connection is opened, so they stay out of this scenario. -->
+  <scenario id="agent-mcp-presence">
+    <step id="expect-mcp-command" action="expect-present" semantics-id="agent-mcp.mcp-command" platforms="headless" />
+    <step id="expect-mcp-args" action="expect-present" semantics-id="agent-mcp.mcp-args" platforms="headless" />
+    <step id="expect-mcp-connect" action="expect-present" semantics-id="agent-mcp.mcp-connect" platforms="headless" />
+  </scenario>
+
+  <!-- Presence of the backup page in its default state: the hybrid-v2 choice
+       and the enable action, shown while no backup is active. The hybrid
+       warning appears only after the toggle is switched on, so it stays out. -->
+  <scenario id="backup-presence">
+    <step id="expect-backup-hybrid-toggle" action="expect-present" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
+    <step id="expect-backup-enable" action="expect-present" semantics-id="backup.backup-enable" platforms="headless" />
+  </scenario>
+
   <!-- Exit guard, the widget-level twin of the desktop exit guard (no guest):
        the platform's exit request must reach the app's exit hook, be answered
        with exit, and tear the backend down once; a second request must not
