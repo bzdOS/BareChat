@@ -1300,7 +1300,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       ),
                     ),
                   ),
-                  withSemanticsId(RoomSettingsIds.memberSearch, TextField(
+                  withContainerSemanticsId(RoomSettingsIds.memberSearch, TextField(
                     controller: _memberSearchCtrl,
                     decoration: InputDecoration(
                       labelText: l10n.roomSettingsSearchMembers,

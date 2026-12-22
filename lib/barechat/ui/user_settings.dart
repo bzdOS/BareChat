@@ -1501,8 +1501,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     // policy) are one status panel; as separate siblings they
                     // were four stops and read as four lines of restating copy.
                     // One merged node reads them in order and stops once.
-                    MergeSemantics(
-                      child: Column(
+                    mergedControlSemantics(
+                      'user-settings-session',
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _sectionHeader(

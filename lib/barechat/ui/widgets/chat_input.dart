@@ -1095,8 +1095,9 @@ class _BCInputBarState extends State<BCInputBar> {
                           // decoration-supplied label did not reach the node at all while a
                           // tooltip on that same node did, so the name now travels by both
                           // routes rather than one.
-                          child: MergeSemantics(
-                            child: Semantics(
+                          child: mergedControlSemantics(
+                            'composer-field',
+                            Semantics(
                               label: widget.hintText ??
                                   (widget.captionableAttachment
                                       ? (l10n?.chatInputAddCaptionHint ??

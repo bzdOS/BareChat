@@ -2024,7 +2024,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         key: _signInButtonKey,
                         width: double.infinity,
                         height: 48,
-                        child: MergeSemantics(child: Semantics(
+                        child: mergedControlSemantics(LoginIds.signIn, Semantics(
                           identifier: LoginIds.signIn,
                           child: FilledButton.icon(
                             key: LoginKeys.signIn,

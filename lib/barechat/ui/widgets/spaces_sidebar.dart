@@ -366,9 +366,9 @@ class _SpaceTreeRow extends StatelessWidget {
       message: room.isSpace
           ? (maybeL10n(context)?.spacesSidebarOpenSpace ?? 'Open this space')
           : (maybeL10n(context)?.openThisRoom ?? 'Open this room'),
-      // The id goes on the row's own tap target, not on the row container:
-      // the toggle below is a separate button and must keep its own node.
-      child: withSemanticsId(SpacesSidebarIds.row, InkWell(
+      // A row with a toggle of its own: a merged node would keep one of the two
+      // tap actions, so the row is a container and both stay nodes.
+      child: withContainerSemanticsId(SpacesSidebarIds.row, InkWell(
         onTap: onTap,
         child: Padding(
           // Indents one level (16px) per depth, so a sub-space's children

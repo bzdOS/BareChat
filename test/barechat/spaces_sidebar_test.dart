@@ -26,8 +26,10 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/widgets/spaces_sidebar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -228,6 +230,43 @@ void main() {
       expect(l3Left, greaterThan(l2Left));
       expect(l4Left, greaterThan(l3Left));
       expect(leafLeft, greaterThan(l4Left));
+    });
+
+    testWidgets('a row and its toggle are two tappable semantics nodes', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        sidebarOf([
+          space('!parent:s', name: 'Parent Space', children: ['!room1:s']),
+          room('!room1:s', name: 'Room One'),
+        ]),
+      );
+      await tester.pump();
+
+      SemanticsNode node(String identifier) => tester.getSemantics(
+        find.bySemanticsIdentifier(identifier),
+      );
+      final row = node(SpacesSidebarIds.row);
+      final toggle = node(SpacesSidebarIds.toggle);
+      expect(row.id, isNot(toggle.id));
+      expect(
+        toggle.getSemanticsData().hasAction(SemanticsAction.tap),
+        isTrue,
+      );
+      var rowTaps = 0;
+      void count(SemanticsNode n) {
+        if (n.id == toggle.id) return;
+        if (n.getSemanticsData().hasAction(SemanticsAction.tap)) rowTaps++;
+        n.visitChildren((child) {
+          count(child);
+          return true;
+        });
+      }
+
+      count(row);
+      expect(rowTaps, 1);
+      handle.dispose();
     });
 
     testWidgets('collapsing hides children again', (tester) async {

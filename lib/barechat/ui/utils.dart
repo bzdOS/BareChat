@@ -20,6 +20,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' as intl;
@@ -1679,7 +1680,94 @@ String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
 /// input: id: String — a generated `<Screen>Ids` constant; child: Widget.
 /// output: Widget — [child] wrapped in MergeSemantics(Semantics(identifier)).
 Widget withSemanticsId(String id, Widget child) =>
-    MergeSemantics(child: Semantics(identifier: id, child: child));
+    mergedControlSemantics(id, Semantics(identifier: id, child: child));
+
+/// purpose: MergeSemantics for one control. In a debug build (every widget
+///   test) the merged subtree is checked: with two controls in it only one tap
+///   action survives, and the frame reports an error naming [name].
+/// input: name: String — the semantics id or a name of the control; child: Widget.
+/// output: Widget — MergeSemantics around [child].
+/// intent: the only place in lib/ that creates MergeSemantics, so a container
+///   with controls of its own cannot be given an id without a red test; such a
+///   container takes [withContainerSemanticsId].
+Widget mergedControlSemantics(String name, Widget child) {
+  assert(() {
+    child = _OneControlCheck(name, child: child);
+    return true;
+  }());
+  return MergeSemantics(child: child);
+}
+
+// START_ONE_CONTROL_CHECK
+// purpose: debug-only render object that counts the controls under a merged node.
+// intent: a control is a place with a tap or long-press action; wrappers of one
+//   control cover the same rectangle and count once, a nested MergeSemantics
+//   declares its own subtree one control.
+class _OneControlCheck extends SingleChildRenderObjectWidget {
+  const _OneControlCheck(this.name, {required super.child});
+
+  final String name;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderOneControlCheck(name);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderOneControlCheck renderObject,
+  ) => renderObject.name = name;
+}
+
+class _RenderOneControlCheck extends RenderProxyBox {
+  _RenderOneControlCheck(this.name);
+
+  String name;
+  bool _reported = false;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    if (_reported) return;
+    final controls = <Rect>[];
+    _collect(this, controls);
+    if (controls.length < 2) return;
+    _reported = true;
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: FlutterError(
+          'Semantics "$name" merges ${controls.length} controls into one node '
+          '($controls); use withContainerSemanticsId for a container.',
+        ),
+        library: 'barechat semantics',
+      ),
+    );
+  }
+
+  void _collect(RenderObject node, List<Rect> controls) {
+    if (node is RenderMergeSemantics) {
+      final inner = <Rect>[];
+      node.visitChildrenForSemantics((child) => _collect(child, inner));
+      if (inner.isNotEmpty) _add(controls, inner.first);
+      return;
+    }
+    final config = SemanticsConfiguration();
+    node.describeSemanticsConfiguration(config);
+    if (node is RenderBox &&
+        (config.onTap != null || config.onLongPress != null)) {
+      _add(
+        controls,
+        MatrixUtils.transformRect(node.getTransformTo(this), node.paintBounds),
+      );
+    }
+    node.visitChildrenForSemantics((child) => _collect(child, controls));
+  }
+
+  static void _add(List<Rect> controls, Rect rect) {
+    if (!controls.contains(rect)) controls.add(rect);
+  }
+}
+// END_ONE_CONTROL_CHECK
 
 /// purpose: Give a container with controls of its own (a card, a dialog, a row
 ///   with a button) its schema Semantics identifier. [withSemanticsId] would
@@ -2138,8 +2226,9 @@ Widget withSemanticsIdAndTooltip(String id, String tooltip, Widget child) =>
     Tooltip(
       message: tooltip,
       excludeFromSemantics: true,
-      child: MergeSemantics(
-        child: Semantics(
+      child: mergedControlSemantics(
+        id,
+        Semantics(
           identifier: id,
           tooltip: tooltip,
           child: TooltipVisibility(visible: false, child: child),

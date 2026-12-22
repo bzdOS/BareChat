@@ -38,7 +38,8 @@ class _AgentStepRowState extends State<AgentStepRow> {
           side: BorderSide(color: p.bd),
         ),
         clipBehavior: Clip.antiAlias,
-        child: withSemanticsId(
+        // The expanded text takes taps of its own (selection): a container.
+        child: withContainerSemanticsId(
           AgentChatIds.agentToolRow,
           InkWell(
             key: AgentChatKeys.agentToolRow,
