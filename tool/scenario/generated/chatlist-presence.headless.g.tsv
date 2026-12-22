@@ -1,8 +1,12 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 expect-room-row	expect-present	chatlist.room-row	-	-	-	-	-	yes
+expect-room-disambiguator	expect-present	chatlist.chat-list-item-disambiguator	-	-	-	-	-	yes
 expect-search-field	expect-present	chatlist.search-field	-	-	-	-	-	yes
 expect-more-filters	expect-present	chatlist.more-filters	-	-	-	-	-	yes
+focus-search	tap	chatlist.search-field	-	-	-	-	-	yes
+enter-search-text	enter-text	chatlist.search-field	-	-	-	Room	-	yes
+expect-search-summary	expect-present	chatlist.search-summary	-	-	-	-	-	yes
 open-more-menu	tap	chatlist.popup-room-options	-	-	-	-	key	yes
 expect-menu-join-room	expect-present	chatlist.menu-join-room	-	-	-	-	-	yes
 expect-menu-new-dm	expect-present	chatlist.menu-new-dm	-	-	-	-	-	yes

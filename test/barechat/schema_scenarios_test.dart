@@ -805,6 +805,15 @@ class _WakingChatBackend extends _ChatBackend implements SyncWakeSource {
   _WakingChatBackend({super.signedIn});
 }
 
+/// The chat double with one member in the room: the room settings page shows
+/// its members section (and the member search field under it) only when the
+/// member list is not empty (`if (_memberCount > 0)`).
+class _MembersChatBackend extends _WakingChatBackend {
+  @override
+  Future<List<BCUser>> getMembers(String roomId) async =>
+      [BCUser('@yuki:localhost', displayName: 'Yuki')];
+}
+
 /// The chat double with a non-empty media archive: the media settings delete
 /// button is enabled, so its confirmation dialog can be opened.
 class _ArchiveChatBackend extends _WakingChatBackend {
@@ -1133,9 +1142,9 @@ class _AgentCoreBackend extends RustSdkBackend {
 }
 
 Fixture _roomSettingsPresenceFixture() {
-  final backend = _WakingChatBackend();
+  final backend = _MembersChatBackend();
   return Fixture((tester) async {
-    _bigView(tester, const Size(1200, 2200));
+    _bigView(tester, const Size(1200, 3200));
     BareChatBackend.injectTestBackend(backend);
     await BareChatBackend().startSync();
     await tester.pumpWidget(
@@ -1165,6 +1174,16 @@ Fixture _chatListPresenceFixture() {
         home: BCChatList(
           rooms: [
             BCRoom('!r:localhost', name: 'Room', membership: BCMembership.join),
+            // A second room with the same name, parked in the collapsed
+            // Inactive section: the disambiguator tag is computed over every
+            // known room, but only the active row is built, so the scenario
+            // finds exactly one tag.
+            BCRoom(
+              '!q:localhost',
+              name: 'Room',
+              membership: BCMembership.join,
+              latestEventTime: _t0 - 40 * 24 * 3600 * 1000,
+            ),
           ],
           isLoggedIn: true,
         ),
@@ -1624,7 +1643,9 @@ Future<void> runStep(
     switch (s.action) {
       case 'enter-text':
         await tester.enterText(_find(s, sid!), s.value ?? '');
-        await tester.pump();
+        // The app debounces its own reaction to typing (the chat list's search
+        // field waits 250 ms): let that timer fire before the next step reads.
+        await tester.pump(const Duration(milliseconds: 300));
       case 'tap':
         // a long menu or dialog may extend past the viewport
         await tester.ensureVisible(_target(s, sid!));

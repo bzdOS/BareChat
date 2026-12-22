@@ -18,6 +18,7 @@ expect-clear-all-messages	expect-present	room-settings.clear-all-messages	-	-	-	
 expect-leave-room	expect-present	room-settings.leave-room	-	-	-	-	-	yes
 expect-forget-room	expect-present	room-settings.forget-room	-	-	-	-	-	yes
 expect-invite-member	expect-present	room-settings.invite-member	-	-	-	-	-	yes
+expect-member-search	expect-present	room-settings.member-search	-	-	-	-	-	yes
 expect-reset-encryption-keys	expect-present	room-settings.reset-encryption-keys	-	-	-	-	-	yes
 open-clear-all-confirm	tap	room-settings.clear-all-messages	-	-	-	-	-	yes
 expect-confirm-field	expect-present	room-settings.confirm-field	-	-	-	-	-	yes

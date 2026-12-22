@@ -614,6 +614,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-leave-room" action="expect-present" semantics-id="room-settings.leave-room" platforms="headless" />
     <step id="expect-forget-room" action="expect-present" semantics-id="room-settings.forget-room" platforms="headless" />
     <step id="expect-invite-member" action="expect-present" semantics-id="room-settings.invite-member" platforms="headless" />
+    <step id="expect-member-search" action="expect-present" semantics-id="room-settings.member-search" platforms="headless" />
     <step id="expect-reset-encryption-keys" action="expect-present" semantics-id="room-settings.reset-encryption-keys" platforms="headless" />
     <step id="open-clear-all-confirm" action="tap" semantics-id="room-settings.clear-all-messages" platforms="headless" />
     <step id="expect-confirm-field" action="expect-present" semantics-id="room-settings.confirm-field" platforms="headless" />
@@ -636,8 +637,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <scenario id="chatlist-presence">
     <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-room-disambiguator" action="expect-present" semantics-id="chatlist.chat-list-item-disambiguator" platforms="headless" />
     <step id="expect-search-field" action="expect-present" semantics-id="chatlist.search-field" platforms="headless" />
     <step id="expect-more-filters" action="expect-present" semantics-id="chatlist.more-filters" platforms="headless" />
+    <step id="focus-search" action="tap" semantics-id="chatlist.search-field" platforms="headless" />
+    <step id="enter-search-text" action="enter-text" semantics-id="chatlist.search-field" value="Room" platforms="headless" />
+    <step id="expect-search-summary" action="expect-present" semantics-id="chatlist.search-summary" platforms="headless" />
     <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless" />
     <step id="expect-menu-join-room" action="expect-present" semantics-id="chatlist.menu-join-room" platforms="headless" />
     <step id="expect-menu-new-dm" action="expect-present" semantics-id="chatlist.menu-new-dm" platforms="headless" />
