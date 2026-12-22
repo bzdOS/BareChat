@@ -9,9 +9,14 @@
 //         (contract c). The files keep a hash of the code, never the code, and
 //         nothing here prints a code or a key: the invite itself is the only
 //         place a code appears.
+//          Where contract c/d' is silent: the invite is {v, carriers, node_id,
+//          pub, hub, code, expires}, the serving node first in carriers; a
+//          device admitted by a code has source "tofu"; a revocation is {at,
+//          sig} in the device's row; times are unix seconds. The carrier kind is
+//          passed through unchecked: it is the carriers' own vocabulary.
 // DEPENDENCIES: mrgd_core::{carriers, node_auth}, sha2, serde
 // PUBLIC_API: Invite, Refusal, Device, issue, parse, redeem, admits, revoke,
-//          devices, command
+//          devices, record_listening, command
 // END_AI_HEADER
 
 use std::collections::HashMap;
@@ -28,6 +33,7 @@ use sha2::{Digest, Sha256};
 const TRUST_FILE: &str = "trust.jsonl";
 const INVITES_FILE: &str = "invites.jsonl";
 const LOCK_FILE: &str = "trust.lock";
+const LISTEN_FILE: &str = "listen.json";
 const DEFAULT_TTL_SECS: u64 = 24 * 60 * 60;
 
 // CONTRACT: The invite handed to a device. `code` is the secret of it.
@@ -236,6 +242,29 @@ fn save<T: Serialize>(state: &Path, name: &str, rows: &[T]) -> Result<(), Refusa
     write().map_err(|e| storage(&path, e))
 }
 
+// What the serving side of this node listens on.
+#[derive(Serialize, Deserialize)]
+struct Listening {
+    kind: String,
+    addr: String,
+}
+
+// record_listening:start
+//   purpose: Note the carrier the node serves the hub on, so that invites name
+//            it without being told.
+//   input:  node key dir, carrier kind and address
+//   output: Ok
+//   sideEffects: writes the record
+// record_listening:end
+pub fn record_listening(state: &Path, kind: &str, addr: &str) -> Result<(), Refusal> {
+    let _held = lock(state)?;
+    let row = Listening {
+        kind: kind.to_string(),
+        addr: addr.to_string(),
+    };
+    save(state, LISTEN_FILE, &[row])
+}
+
 // issue:start
 //   purpose: Write out an invite of this node for one device.
 //   input:  node key dir and id, carrier kind and address, hub name, lifetime
@@ -430,7 +459,8 @@ pub fn devices(state: &Path) -> Result<Vec<Device>, Refusal> {
 }
 
 const USAGE: &str = "usage:
-  hub-invite issue   --state DIR --node ID --addr ADDR --hub NAME [--kind wifi-scout] [--ttl SECS]
+  hub-invite issue   --state DIR --node ID --hub NAME [--kind KIND --addr ADDR] [--ttl SECS]
+                     (without --kind/--addr: what hub-serve listens on)
   hub-invite devices --state DIR
   hub-invite revoke  --state DIR --node ID --device ID";
 
@@ -461,8 +491,21 @@ pub fn command(args: &[String]) -> Result<String, String> {
                 Some(value) => value.parse().map_err(|_| "--ttl: not a number")?,
                 None => DEFAULT_TTL_SECS,
             };
-            let kind = flags.get("kind").copied().unwrap_or("wifi-scout");
-            issue(state, flag("node")?, kind, flag("addr")?, flag("hub")?, ttl)
+            let served = rows::<Listening>(state, LISTEN_FILE)
+                .map_err(|r| r.explain())?
+                .pop();
+            let carrier = |name: &str, recorded: Option<&String>| {
+                flags
+                    .get(name)
+                    .map(|value| value.to_string())
+                    .or_else(|| recorded.cloned())
+                    .ok_or_else(|| {
+                        format!("the node has not served its hub yet: give --{name}\n{USAGE}")
+                    })
+            };
+            let kind = carrier("kind", served.as_ref().map(|s| &s.kind))?;
+            let addr = carrier("addr", served.as_ref().map(|s| &s.addr))?;
+            issue(state, flag("node")?, &kind, &addr, flag("hub")?, ttl)
         }
         "devices" => {
             let lines: Vec<String> = devices(state)

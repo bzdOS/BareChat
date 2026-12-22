@@ -34,6 +34,8 @@ pub struct HubNode {
     scripting: Scripting,
     sync: HubSync,
     dir: PathBuf,
+    #[cfg_attr(not(feature = "carrier"), allow(dead_code))]
+    node: String,
     widget_set_version: String,
     writing: Mutex<()>,
 }
@@ -72,18 +74,45 @@ impl HubNode {
             scripting,
             sync: HubSync::new(dir),
             dir: dir.to_path_buf(),
+            node: node.to_string(),
             widget_set_version,
             writing: Mutex::new(()),
         })
     }
 
-    /// `[{"id": "!hub-<slug>:hubd", "slug": "...", "name": "..."}]`
+    // HubNode::rooms:start
+    //   purpose: The projects, the one written to last first:
+    //            `[{"id","slug","name","open","at"}]`, "open" its open tasks and
+    //            "at" the time of its newest record in unix seconds, null for a
+    //            project nothing was written about.
+    //   input:  none
+    //   output: JSON array
+    //   sideEffects: reads the hub files
+    // HubNode::rooms:end
     pub fn rooms(&self) -> Result<String, String> {
-        let rooms: Vec<Value> = read_project_rooms(&self.dir)
+        let (ids, names): (Vec<String>, Vec<String>) =
+            read_project_rooms(&self.dir).into_iter().unzip();
+        let slugs: Vec<String> = ids
+            .iter()
+            .map(|id| {
+                crate::hub::project_slug_from_room_id(id)
+                    .unwrap_or_default()
+                    .to_string()
+            })
+            .collect();
+        let activity = hub_view::activity(&self.dir, &slugs);
+        let mut rows: Vec<_> = ids
             .into_iter()
-            .map(|(id, name)| {
-                let slug = crate::hub::project_slug_from_room_id(&id).unwrap_or_default();
-                json!({ "id": id, "slug": slug, "name": name })
+            .zip(slugs)
+            .zip(names)
+            .zip(activity)
+            .collect();
+        // Stable: projects written to at the same time stay in name order.
+        rows.sort_by_key(|(_, (_, at))| std::cmp::Reverse(*at));
+        let rooms: Vec<Value> = rows
+            .into_iter()
+            .map(|(((id, slug), name), (open, at))| {
+                json!({ "id": id, "slug": slug, "name": name, "open": open, "at": at })
             })
             .collect();
         Ok(Value::Array(rooms).to_string())
@@ -114,26 +143,45 @@ impl HubNode {
 
     /// Bring the hub in line with the configured peers; answers like `status`.
     pub fn sync(&self) -> Result<String, String> {
-        self.sync.sync().map(|s| status_json(&s))
+        self.sync.sync().map(|s| self.status_json(&s))
     }
 
-    /// Connect the hub of another node from its invite. Not implemented here.
-    pub fn join(&self, _invite_json: &str) -> Result<String, String> {
-        Err("hub: join: not implemented".into())
+    /// Take the hub of a fleet node from its invite: a shallow first load into
+    /// a hub that holds nothing of its own yet; later `sync` calls bring only
+    /// what is new. `status` shows the bytes done and total while it runs.
+    pub fn join(&self, invite_json: &str) -> Result<String, String> {
+        #[cfg(feature = "carrier")]
+        {
+            let _one = self.writing.lock().map_err(|_| "hub: poisoned")?;
+            let status = self.sync.join(&self.node, invite_json)?;
+            Ok(self.status_json(&status))
+        }
+        #[cfg(not(feature = "carrier"))]
+        {
+            let _ = invite_json;
+            Err("hub: join: this build has no carrier".into())
+        }
     }
 
-    /// `{"state":"offline"|"synced"|"syncing","at":<unix secs|null>}`
+    /// `{"state":"offline"|"synced"|"syncing","at":<unix secs|null>,
+    /// "joined":<taken from a fleet node>}`, and for a
+    /// hub taken from a fleet node also "done"/"total" (a running load),
+    /// "unsent" and "verdict" (`{"node","head","ok","reason"}`, the hub side's
+    /// answer about this device's commits).
     pub fn status(&self) -> String {
-        status_json(&self.sync.status())
+        self.status_json(&self.sync.status())
     }
-}
 
-fn status_json(status: &HubSyncStatus) -> String {
-    let at = status
-        .last_success()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_secs());
-    json!({ "state": status.state(), "at": at }).to_string()
+    fn status_json(&self, status: &HubSyncStatus) -> String {
+        let at = status
+            .last_success()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs());
+        let mut answer = self.sync.details();
+        answer.insert("state".into(), json!(status.state()));
+        answer.insert("at".into(), json!(at));
+        Value::Object(answer).to_string()
+    }
 }
 
 fn ensure_project(dir: &Path, slug: &str) -> std::io::Result<()> {
