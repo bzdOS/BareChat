@@ -356,6 +356,7 @@ DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reacti
                           "chatlist-presence",
                           "user-settings-presence", "app-settings-presence",
                           "media-settings-presence", "adaptive-shell-presence",
+                          "spaces-sidebar",
                           "agent-mcp-presence", "backup-presence",
                           "startup-error-presence",
                          # wave 1 of the media place: the same tables run on the

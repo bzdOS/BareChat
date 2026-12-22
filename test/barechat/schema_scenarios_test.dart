@@ -43,6 +43,7 @@ import 'package:barechat/barechat/ui/media_settings.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
 import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
+import 'package:barechat/barechat/ui/widgets/spaces_sidebar.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -1291,6 +1292,41 @@ Fixture _adaptiveShellPresenceFixture() {
   }, _settle);
 }
 
+/// Presence: the spaces rail (wide window, spaces sidebar on) around one
+/// space with a child, so the tree row and its expand toggle exist beside the
+/// rail's resize handle and collapse button.
+Fixture _spacesSidebarPresenceFixture() {
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1600, 1200));
+    await AppState().setBool(SettingKeys.spacesSidebar, true);
+    await AppState().setDouble(
+      SettingKeys.spacesSidebarWidth,
+      BCSpacesRailShell.defaultRailWidth,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCSpacesRailShell(
+          child: const SizedBox(key: Key('chat-content')),
+          rail: BCSpacesSidebar(
+            rooms: [
+              BCRoom(
+                '!space:s',
+                name: 'Space',
+                isSpace: true,
+                spaceChildren: ['!child:s'],
+              ),
+              BCRoom('!child:s', name: 'Child'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle);
+}
+
 /// The agent's rows in the chat list (an API key is saved): the real list
 /// entry opens the real agent chat. The agent store is the app's singleton,
 /// rebuilt on a restart over the same preferences and key storage. With
@@ -1469,6 +1505,8 @@ final Map<String, Fixture> fixtures = {
   'app-settings-presence': _appSettingsPresenceFixture(),
   'media-settings-presence': _mediaSettingsPresenceFixture(),
   'adaptive-shell-presence': _adaptiveShellPresenceFixture(),
+  // presence: the spaces rail with one space row, ids only
+  'spaces-sidebar': _spacesSidebarPresenceFixture(),
   // presence: the agent MCP page from its default state, connected to a
   // scripted in-memory server: the tool list, the arguments dialog and the
   // confirmation dialog; the server's first call fails (the error line), the

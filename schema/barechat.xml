@@ -697,6 +697,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-sidebar-collapse-button" action="expect-present" semantics-id="adaptive-shell.sidebar-collapse-button" platforms="headless" />
   </scenario>
 
+  <!-- Presence: the spaces rail (wide window, spaces sidebar on) around one
+       space that has a child, so the tree row and its expand toggle exist
+       next to the rail's resize handle and collapse button. -->
+  <scenario id="spaces-sidebar">
+    <step id="expect-row" action="expect-present" semantics-id="spaces-sidebar.row" platforms="headless" />
+    <step id="expect-toggle" action="expect-present" semantics-id="spaces-sidebar.toggle" platforms="headless" />
+    <step id="expect-rail-resize-handle" action="expect-present" semantics-id="spaces-sidebar.rail-resize-handle" platforms="headless" />
+    <step id="expect-rail-collapse-button" action="expect-present" semantics-id="spaces-sidebar.rail-collapse-button" platforms="headless" />
+  </scenario>
+
   <!-- Presence of the agent MCP page: the command and argument fields and the
        connect button in the default state; then, connected to a scripted
        in-memory server, the tool list, the argument dialog and the

@@ -359,11 +359,16 @@ class _SpaceTreeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final displayName = room.displayName;
+    final toggleTooltip = expanded
+        ? (maybeL10n(context)?.spacesSidebarCollapse ?? 'Collapse')
+        : (maybeL10n(context)?.spacesSidebarExpand ?? 'Expand');
     return Tooltip(
       message: room.isSpace
           ? (maybeL10n(context)?.spacesSidebarOpenSpace ?? 'Open this space')
           : (maybeL10n(context)?.openThisRoom ?? 'Open this room'),
-      child: InkWell(
+      // The id goes on the row's own tap target, not on the row container:
+      // the toggle below is a separate button and must keep its own node.
+      child: withSemanticsId(SpacesSidebarIds.row, InkWell(
         onTap: onTap,
         child: Padding(
           // Indents one level (16px) per depth, so a sub-space's children
@@ -375,21 +380,23 @@ class _SpaceTreeRow extends StatelessWidget {
                 width: 22,
                 height: 22,
                 child: hasChildren
-                    ? IconButton(
-                        key: SpacesSidebarKeys.toggle(room.id),
-                        padding: EdgeInsets.zero,
-                        iconSize: 16,
-                        constraints: const BoxConstraints(
-                          minWidth: 22,
-                          minHeight: 22,
+                    ? withSemanticsIdAndTooltip(
+                        SpacesSidebarIds.toggle,
+                        toggleTooltip,
+                        IconButton(
+                          key: SpacesSidebarKeys.toggle(room.id),
+                          padding: EdgeInsets.zero,
+                          iconSize: 16,
+                          constraints: const BoxConstraints(
+                            minWidth: 22,
+                            minHeight: 22,
+                          ),
+                          tooltip: toggleTooltip,
+                          icon: Icon(
+                            expanded ? Icons.expand_more : Icons.chevron_right,
+                          ),
+                          onPressed: onToggle,
                         ),
-                        tooltip: expanded
-                            ? (maybeL10n(context)?.spacesSidebarCollapse ?? 'Collapse')
-                            : (maybeL10n(context)?.spacesSidebarExpand ?? 'Expand'),
-                        icon: Icon(
-                          expanded ? Icons.expand_more : Icons.chevron_right,
-                        ),
-                        onPressed: onToggle,
                       )
                     : null,
               ),
@@ -449,7 +456,7 @@ class _SpaceTreeRow extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

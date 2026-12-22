@@ -1,0 +1,6 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-row	expect-present	spaces-sidebar.row	-	-	-	-	-	yes
+expect-toggle	expect-present	spaces-sidebar.toggle	-	-	-	-	-	yes
+expect-rail-resize-handle	expect-present	spaces-sidebar.rail-resize-handle	-	-	-	-	-	yes
+expect-rail-collapse-button	expect-present	spaces-sidebar.rail-collapse-button	-	-	-	-	-	yes
