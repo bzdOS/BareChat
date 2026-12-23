@@ -888,13 +888,29 @@ after_ok() { # sha branch
 }
 
 # ---- lanes: one device = one run at a time -------------------------------------------------------
+# START_POLL_NAP
+# purpose: One wait step of a polling loop: 10 ms first, then twice as long each time, up to <max ms>.
+# intent: A fixed interval makes a wait that ends at once cost the whole interval (a run over stubs
+#   spent 1.8 of its 1.9 s asleep); a long wait still ends up polling at <max ms>.
+# context: The caller keeps the current step in its own `local nap_ms=0` (bash scopes it
+#   dynamically) and sets it back to 0 when the thing it waits for changes. fd 9 is the dispatcher
+#   lock and is not passed to sleep.
+# END_POLL_NAP
+poll_nap() { # max_ms
+  local s
+  nap_ms=$(( ${nap_ms:-0} ? nap_ms * 2 : 10 ))
+  [ "$nap_ms" -le "$1" ] || nap_ms=$1
+  printf -v s '%d.%03d' $((nap_ms / 1000)) $((nap_ms % 1000))
+  sleep "$s" 9>&-
+}
+
 # lane_acquire <lane> <lockfile> <maxwait> [what]: take an exclusive flock on <lockfile> for the calling
 # shell. maxwait: empty = wait for ever, 0 = do not wait, N = at most N seconds. The lock is held by a
 # helper process that ends when the calling shell ends (or on lane_release), so no child of a stage
 # can keep it. Sets LANE_WAITED (seconds spent waiting); rc 1 when the lock was not obtained.
 # The wait is spent BEFORE the stage's own `timeout` starts, so it never counts against it.
 lane_acquire() {
-  local lane="$1" lf="$2" mw="${3:-}" what="${4:-}" t0=$SECONDS ready fl=() owner=$BASHPID   # owner: before the fork, a background command expands $BASHPID in the child
+  local lane="$1" lf="$2" mw="${3:-}" what="${4:-}" t0=$SECONDS ready fl=() nap_ms=0 owner=$BASHPID   # owner: before the fork, a background command expands $BASHPID in the child
   case "$mw" in "") ;; 0) fl=(-n) ;; *) fl=(-w "$mw") ;; esac
   ready="$STATE/.lane-ready.$BASHPID.$RANDOM"; rm -f "$ready" "$ready.f"; mkfifo "$ready.f"
   # The holder is one bash that opens the lock file itself and flocks its own fd (flock(1) with a command
@@ -908,7 +924,7 @@ lane_acquire() {
       [ -e "$ready" ] && break
       wait "${LANE_PID[$lane]}" 2>/dev/null; unset 'LANE_PID[$lane]'; rm -f "$ready.f"; return 1
     fi
-    sleep 0.2 9>&-
+    poll_nap 200
   done
   rm -f "$ready" "$ready.f"; LANE_WAITED=$((SECONDS - t0)); return 0
 }
@@ -2242,10 +2258,12 @@ windows_step() { # sha branch dir task
     # after the cap: the scenario runs as it always did and b_join names what it finds.
     bsrc="$dir/linux-bundle"
     if [ ! -d "$bsrc" ] && [ -z "${PB_LINUX_BUNDLE:-}" ] && [ "${PB_LINUX:-0}" = 1 ]; then
+      local nap_ms=0 bw0=$SECONDS
       while [ ! -d "$bsrc" ] && [ ! -f "$dir/linux.line" ] \
-            && [ "$bw" -lt "${PB_WIN_BUNDLE_WAIT:-2400}" ]; do
-        sleep "${PB_WIN_BUNDLE_POLL:-15}"; bw=$((bw + ${PB_WIN_BUNDLE_POLL:-15}))
+            && [ "$((SECONDS - bw0))" -lt "${PB_WIN_BUNDLE_WAIT:-2400}" ]; do
+        if [ -n "${PB_WIN_BUNDLE_POLL:-}" ]; then sleep "$PB_WIN_BUNDLE_POLL" 9>&-; else poll_nap 2000; fi
       done
+      bw=$((SECONDS - bw0))
       [ -d "$bsrc" ] || say "windows: no side-B bundle after ${bw}s; scenario keeps the slot-tree path"
     fi
     [ -d "$bsrc" ] || bsrc="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}"
@@ -2673,7 +2691,10 @@ process() { # sha branch
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
   trap 'kill_tree "$ppid" $lpid $wpid >/dev/null 2>&1; win_reclaim_stale "$run/windows/lane.log" >/dev/null 2>&1; kill $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
-  while [ ! -e "$run/cores.done" ] && [ ! -e "$run/superseded" ] && kill -0 "$ppid" 2>/dev/null; do sleep "${PB_POLL:-1}" 9>&-; done
+  local nap_ms=0
+  while [ ! -e "$run/cores.done" ] && [ ! -e "$run/superseded" ] && kill -0 "$ppid" 2>/dev/null; do
+    if [ -n "${PB_POLL:-}" ]; then sleep "$PB_POLL" 9>&-; else poll_nap 1000; fi
+  done
   # The desktop stages build from the cores of this run's prepare. A pipeline that ended without cores.done
   # and not with rc 0 (prepare, source-id, schema or core build failed) has nothing to give them: they do
   # not start, and their lines name the run's real stage failure instead of a build that cannot work.
@@ -2691,10 +2712,12 @@ process() { # sha branch
     linux_step "$sha" "$br" "$run" "$task" "$dir" & lpid=$!
     windows_step "$sha" "$br" "$run" "$task" "$dir" & wpid=$!
     # wait for the stages, but notice a superseded mark of any of them at once and stop the others
+    nap_ms=0
     while [ ! -e "$run/superseded" ]; do
       p=""; for rp in "$ppid" $lpid $wpid; do kill -0 "$rp" 2>/dev/null && p=1; done
       [ -n "$p" ] || break
-      sleep "${PB_SUPERSEDE_POLL:-0.2}" 9>&-   # short: this loop sits on the run's normal end path and must not add whole seconds
+      # short: this loop sits on the run's normal end path and must not add whole seconds
+      if [ -n "${PB_SUPERSEDE_POLL:-}" ]; then sleep "$PB_SUPERSEDE_POLL" 9>&-; else poll_nap 200; fi
     done
   fi
   if [ -e "$run/superseded" ]; then
@@ -2860,7 +2883,7 @@ handover_exec() { # old-blob new-blob
 # is done or could not start (deferred: the timer starts the next dispatcher a minute later).
 dispatch() {
   local -A CHSHA=() CHSLOT=() DEFERAT=() ADOPT=()
-  local last=-100000 reaped pid sha k rc tip cand d warned="" mycode newcode behind="" polled="" hotried="" f sgate_last=-100000 sgate_warned="" sgate_ok="" sgate_why="" sgate_up=0
+  local last=-100000 reaped pid sha k rc tip cand d warned="" mycode newcode behind="" polled="" hotried="" f sgate_last=-100000 sgate_warned="" sgate_ok="" sgate_why="" sgate_up=0 nap_ms=0
   # blob id of the code this process runs: hash of $SELF (the run copy, byte-identical to the started file),
   # not HEAD of PB_SRC_DIR, which can be dirty, moved or not a git tree at all
   mycode="$(git hash-object "$SELF" 2>/dev/null)" || mycode=""
@@ -2894,6 +2917,7 @@ dispatch() {
       elif ! already_done "$sha" "$WATCH_BASE"; then DEFERAT[$sha]=$SECONDS; fi
       reaped=1
     done
+    [ "$reaped" = 0 ] || nap_ms=0
     if [ "$reaped" = 1 ] || [ $((SECONDS - last)) -ge "$POLL_SEC" ]; then
       last=$SECONDS
       # not ls-remote: upload-pack refuses a linked worktree whose admin directory has another owner
@@ -2959,12 +2983,12 @@ dispatch() {
           printf '%s\n' "$$" > "$STATE/running/$cand"
           ( run_child "$cand" "$WATCH_BASE" "$k" ) 9>&- &   # fd 9 = the dispatcher lock: a run must not hold it (it outlives an exec handover)
           pid=$!; CHSHA[$pid]="$cand"; CHSLOT[$pid]="$k"; SLOTUSED[$k]="$pid"; RAN_BRANCH=1
-          unset 'DEFERAT[$cand]'
+          unset 'DEFERAT[$cand]'; nap_ms=0
         elif [ "$warned" != "$cand" ]; then warned="$cand"; say "tip ${cand:0:12} waits: no free build slot"; fi
       fi
       [ "${#CHSHA[@]}" -gt 0 ] || [ "${#ADOPT[@]}" -gt 0 ] || break
     fi
-    sleep 0.2 9>&-
+    poll_nap 200
   done
   trap - TERM INT HUP
 }

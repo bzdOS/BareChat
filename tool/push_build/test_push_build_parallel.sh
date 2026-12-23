@@ -24,6 +24,7 @@ T="$(mktemp -d)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
 fail=0; total=0; names=""
 chk() { total=$((total+1)); if [ "$2" != "$3" ]; then fail=$((fail+1)); names="$names [$1]"; printf 'FAIL %s: want [%s] got [%s]\n' "$1" "$3" "$2" >&2; fi; }
 waitfor() { local i; for i in $(seq 1 900); do eval "$1" && return 0; sleep 0.2; done; return 1; }
+waits() { waitfor "grep -q 'tip ${1:0:12} waits' $S/tick.log"; }   # the dispatcher saw that tip and could not start it
 evpos() { grep -n -m1 -x -F "$1" "$T/ev" 2>/dev/null | cut -d: -f1; }   # line number of an event, empty if none
 
 C="$T/canon.git"
@@ -79,7 +80,9 @@ EOF
 chmod +x "$T"/stubs/* "$T/hubcap.sh" "$T/pipe.sh"
 # a PATH without fuse-overlayfs / fusermount3: symlink farm of the real tools
 mkdir -p "$T/nofuse"
-for f in /usr/bin/* /usr/local/bin/*; do b="${f##*/}"; case "$b" in fuse-overlayfs|fusermount3|fusermount) continue;; esac; ln -sf "$f" "$T/nofuse/$b" 2>/dev/null; done
+# one ln per source directory (a process per file is minutes on a loaded host); /usr/local/bin second, it wins
+ln -sf -t "$T/nofuse" /usr/bin/* 2>/dev/null; ln -sf -t "$T/nofuse" /usr/local/bin/* 2>/dev/null
+rm -f "$T/nofuse/fuse-overlayfs" "$T/nofuse/fusermount3" "$T/nofuse/fusermount"
 REALPATH="$PATH"
 
 export PB_REQUIRED_PLATFORMS=android PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok" PB_POLL_SEC=1 PB_PIPELINE_CMD="bash $T/pipe.sh"
@@ -149,7 +152,7 @@ chk "f: failing run: upper removed" "$(ls -d "$S"/slot-2/upper 2>/dev/null | wc 
 setup mfail base
 touch "$T/mount_fail"; A="$(newc)"; touch "$T/hold.$A"; dispatcher
 waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"
-B="$(newc)"; sleep 3; rm -f "$T/hold.$A"; wait "$DP"
+B="$(newc)"; waits "$B"; rm -f "$T/hold.$A"; wait "$DP"
 chk "f: failed mount: logged as unavailable with the reason" "$(grep -c 'slot 2 unavailable: mount failed' "$S/tick.log" 2>/dev/null)" 1
 chk "f: failed mount: both shas still built through slot 1" "$(awk -F'\t' -v a="$A" -v b="$B" '($2==a||$2==b)&&$4=="OK"' "$(J)" | wc -l)" 2
 chk "f: failed mount: upper removed" "$(ls -d "$S"/slot-2/upper 2>/dev/null | wc -l)" 0
@@ -158,7 +161,7 @@ chk "f: failed mount: upper removed" "$(ls -d "$S"/slot-2/upper 2>/dev/null | wc
 setup nofuse base
 A="$(newc)"; touch "$T/hold.$A"; dispatcher "$T/nofuse"
 waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"
-B="$(newc)"; sleep 3
+B="$(newc)"; waits "$B"
 chk "f: no fuse: B does not start while A holds slot 1" "$([ -z "$(evpos "S ${B:0:12}")" ] && echo y)" y
 rm -f "$T/hold.$A"; wait "$DP"
 chk "f: no fuse: B built after A" "$([ "$(evpos "S ${B:0:12}")" -gt "$(evpos "E ${A:0:12}")" ] && echo y)" y
@@ -168,7 +171,7 @@ chk "f: no fuse: reason logged once" "$(grep -c 'slot 2 unavailable: fuse-overla
 # base-build missing: slots k>=2 are unavailable even with the tools
 setup nobase
 A="$(newc)"; touch "$T/hold.$A"; dispatcher
-waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; sleep 3
+waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; waits "$B"
 chk "f: no build-base: B waits for slot 1" "$([ -z "$(evpos "S ${B:0:12}")" ] && echo y)" y
 chk "f: no build-base: reason logged" "$(grep -c 'slot 2 unavailable: build-base does not exist' "$S/tick.log")" 1
 rm -f "$T/hold.$A"; wait "$DP"; chk "f: no build-base: nothing mounted" "$(grep -c '^mount ' "$T/ev")" 0
@@ -178,7 +181,7 @@ setup oldfmt base
 echo 2 > "$S/build-base/.base-format"; mkdir -p "$S/build-base/build/linux"; echo stale > "$S/build-base/build/linux/CMakeCache.txt"
 mkdir -p "$S/build-base/.dart_tool/hooks_runner/shared/x/build"; echo stale > "$S/build-base/.dart_tool/hooks_runner/shared/x/build/CMakeCache.txt"
 A="$(newc)"; touch "$T/hold.$A"; dispatcher
-waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; sleep 3
+waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; waits "$B"
 chk "f: old base format: B waits for slot 1" "$([ -z "$(evpos "S ${B:0:12}")" ] && echo y)" y
 chk "f: old base format: reason logged" "$(grep -c 'slot 2 unavailable: build-base predates format 3' "$S/tick.log")" 1
 rm -f "$T/hold.$A"; wait "$DP"
@@ -191,7 +194,7 @@ chk "f: old base format: stale hooks_runner gone" "$(ls -d "$S/build-base/.dart_
 setup rustbase base
 mkdir -p "$S/build-base/build/rust_builder/intermediates"; echo stale > "$S/build-base/build/rust_builder/intermediates/stale"
 A="$(newc)"; touch "$T/hold.$A"; dispatcher
-waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; sleep 3
+waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; waits "$B"
 chk "f: base with build/: B waits for slot 1" "$([ -z "$(evpos "S ${B:0:12}")" ] && echo y)" y
 chk "f: base with build/: reason logged" "$(grep -c 'slot 2 unavailable: build-base carries build/ outputs' "$S/tick.log")" 1
 rm -f "$T/hold.$A"; wait "$DP"
@@ -259,7 +262,7 @@ chk "g0: the tip was built" "$(awk -F'\t' -v s="$A" '$2==s && $4=="OK"' "$(J)" |
 setup one base
 export PB_SLOTS=1
 A="$(newc)"; touch "$T/hold.$A"; dispatcher
-waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; sleep 3
+waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; waits "$B"
 chk "d: slots=1: B does not start while A runs" "$([ -z "$(evpos "S ${B:0:12}")" ] && echo y)" y
 rm -f "$T/hold.$A"; wait "$DP"
 chk "d: slots=1: B built after A ended" "$([ "$(evpos "S ${B:0:12}")" -gt "$(evpos "E ${A:0:12}")" ] && echo y)" y

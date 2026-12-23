@@ -94,7 +94,7 @@ setup a base
 A="$(newc)"; touch "$T/hold.$A"; dispatcher
 waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"
 B="$(newc)"; touch "$T/hold.$B"
-waitfor "[ -n \"\$(evpos 'mount wt-a-2')\" ]"
+waitfor "[ -n \"\$(evpos 'mount wt-a-2')\" ] && [ -n \"\$(evpos 'S ${B:0:12}')\" ]"   # the slot is mounted before its pipeline starts
 chk "a: A started" "$([ -n "$(evpos "S ${A:0:12}")" ] && echo y)" y
 chk "a: B started in the overlay slot, A still running" "$([ -n "$(evpos "S ${B:0:12}")" ] && [ -z "$(evpos "E ${A:0:12}")" ] && echo y)" y
 chk "a: one start marker so far" "$(wc -l < "$S/code.marker")" 1
