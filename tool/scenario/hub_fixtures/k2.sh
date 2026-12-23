@@ -256,7 +256,7 @@ for c in json.load(sys.stdin)["result"]["items"]:
 k2_expect() {  # <what> <device> <line its task list must hold>
   local tasks
   tasks="$(k2_tasks "$2")"
-  if ! printf '%s\n' "$tasks" | grep -qxF -- "$3"; then
+  if ! grep -qxF -- "$3" <<<"$tasks"; then
     echo "k2 two devices: $1: device $2 lacks '${3:0:200}'; it has:" >&2
     printf '%s\n' "$tasks" | cut -c1-200 >&2
     K2_CASE_OK=0
@@ -470,7 +470,7 @@ k2_case_full_disk_card() {
 k2_case_full_disk_rewrite() {
   k2_call a 0 presence status "written before" >/dev/null
   k2_refused_call 0 presence status "did not fit"
-  if ! k2_call a 0 presence | grep -qF "written before"; then
+  if [[ "$(k2_call a 0 presence)" != *"written before"* ]]; then
     echo "k2 two devices: full disk: the presence row written before is gone" >&2
     K2_CASE_OK=0
   fi

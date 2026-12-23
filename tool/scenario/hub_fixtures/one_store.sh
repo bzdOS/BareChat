@@ -38,7 +38,7 @@ one_store_device() {
 # named with the step.
 one_store_ask() {
   if ! ONE_ANSWER="$(one_store_device "$@" 2> "$HUB_FIXTURE_DIR/console.log")" \
-     || printf '%s' "$ONE_ANSWER" | grep -q '"ok":false'; then
+     || [[ "$ONE_ANSWER" == *'"ok":false'* ]]; then
     echo "onestore fixture: the console refused $1 ${2:-}: $ONE_ANSWER $(tail -n 3 "$HUB_FIXTURE_DIR/console.log")" >&2
     exit 1
   fi

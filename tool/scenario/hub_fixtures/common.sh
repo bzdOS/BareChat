@@ -241,7 +241,7 @@ PY
   local rc=0 out
   out="$(python3 "$HUB_FIXTURE_SCENARIO_DIR/verify_kconfig.py" "$tree" "$corrupt_tsv")" || rc=$?
   printf '%s\n' "$out"
-  if [ "$rc" -eq 0 ] || ! printf '%s' "$out" | grep -q 'divergence'; then
+  if [ "$rc" -eq 0 ] || [[ "$out" != *divergence* ]]; then
     echo "${HUB_FIXTURE_CONFIG} negative: one edited hub line did not turn the verdict red with a named divergence (rc=$rc)" >&2
     exit 1
   fi
