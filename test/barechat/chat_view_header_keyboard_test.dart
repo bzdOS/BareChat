@@ -236,8 +236,10 @@ void main() {
         await tester.tap(unmuteItem);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        await settleRoomWrites(tester);
+        // The tap shows at once. With no server the write is then refused and
+        // the flag goes back, so look before the writes are finished.
         expect(AppState().isMuted(_roomId), isFalse);
+        await settleRoomWrites(tester);
       },
     );
   });
