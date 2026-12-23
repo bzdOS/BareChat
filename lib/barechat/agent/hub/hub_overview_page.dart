@@ -15,6 +15,7 @@ import 'dart:async';
 
 import 'package:barechat/barechat/agent/hub/hub_connect_code.dart';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
+import 'package:barechat/barechat/agent/hub/hub_failure.dart';
 import 'package:barechat/barechat/agent/hub/hub_project_list.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
@@ -85,7 +86,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   HubError? _error;
 
   /// Why the last join failed; stays until the next attempt.
-  String? _joinError;
+  HubError? _joinError;
   Timer? _syncTimer;
   Timer? _loadTimer;
   Timer? _pluginTimer;
@@ -186,6 +187,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       if (mounted && _error != null) setState(() => _error = null);
       return true;
     } on HubError catch (e) {
+      if (e.message != _error?.message) HubCore.journal('hub_step_failed', e);
       if (mounted) setState(() => _error = e);
       return false;
     }
@@ -300,18 +302,17 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   Future<void> _join() async {
     final code = readConnectCode(_invite.text);
     if (code == null || _joining) return;
-    final l10n = L10n.of(context);
     setState(() {
       _joining = true;
       _joinError = null;
       _sync = const HubSyncState('joining');
     });
     _followLoad();
-    String? failure;
+    HubError? failure;
     try {
       await _core.join(code);
     } on HubError catch (e) {
-      failure = e is HubKeyUnavailable ? l10n.hubKeyUnavailable : e.message;
+      failure = e;
     }
     _stopFollowing();
     if (failure != null) {
@@ -727,29 +728,53 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   /// purpose: how the first load goes and what went wrong.
   /// intent: a load that waits says why it was cut and when it goes on; one that
   ///   stopped (key revoked, repository refused or never answered) says why and
-  ///   promises nothing.
+  ///   promises nothing. The line is a phrase of the app's language; the core's
+  ///   words are behind "details".
   Widget _syncLine(BuildContext context) {
     final l10n = L10n.of(context);
     final error = _error;
     final reason = _sync.reason;
     // why a join that does not go on by itself failed
-    final failed = _loading || _joined == true ? null : reason ?? _joinError;
+    final join = _loading || _joined == true
+        ? null
+        : reason != null
+        ? HubError(reason, kind: _sync.kind)
+        : _joinError;
+    final shown = error is HubKeyUnavailable ? null : error;
+    String phrase(String? kind) => hubFailureText(l10n, hubFailureKind(kind));
+    final lines = [
+      // a revoked key says why the join failed
+      if (join != null && !_sync.revoked) l10n.hubJoinFailed(phrase(join.kind)),
+      if (_sync.waiting && reason != null) l10n.hubLoadCut(phrase(_sync.kind)),
+      if (_sync.revoked) l10n.hubKeyRevokedLine,
+      if (_sync.refusal != null) l10n.hubRefused,
+      if (shown != null) l10n.agentHubLoadError(phrase(shown.kind)),
+    ];
+    final details = <String>{
+      if (join != null && join is! HubKeyUnavailable) join.message,
+      if (_sync.waiting || _sync.revoked) ?reason,
+      ?_sync.refusal,
+      ?shown?.message,
+    }.where((d) => d.isNotEmpty).join('\n');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_loading && !_sync.waiting)
           LinearProgressIndicator(value: _sync.unpacked),
-        for (final line in [
-          // a revoked key says why the join failed
-          if (failed case final why? when !_sync.revoked)
-            l10n.hubJoinFailed(why),
-          if (_sync.waiting && reason != null) l10n.hubLoadCut(reason),
-          if (_sync.revoked) l10n.hubKeyRevokedLine,
-          if (_sync.refusal case final why?) l10n.hubRefused(why),
-          if (error != null && error is! HubKeyUnavailable)
-            l10n.agentHubLoadError(error.message),
-        ])
+        for (final line in lines)
           _failureLine(context, HubOverviewIds.errorLine, line),
+        if (details.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Semantics(
+              identifier: HubOverviewIds.errorDetails,
+              button: true,
+              child: TextButton(
+                onPressed: () => showHubDetails(context, details),
+                child: Text(l10n.hubDetails),
+              ),
+            ),
+          ),
         if (error is HubKeyUnavailable)
           _failureLine(
             context,

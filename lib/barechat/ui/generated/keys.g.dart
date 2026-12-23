@@ -405,6 +405,7 @@ abstract final class AgentChatIds {
   static const agentModelUse = 'agent-chat.agent-model-use';
   static const agentEffortSelect = 'agent-chat.agent-effort-select';
   static const agentHubTask = 'agent-chat.agent-hub-task';
+  static const agentHubTaskDetails = 'agent-chat.agent-hub-task-details';
   static const agentHubOverview = 'agent-chat.agent-hub-overview';
   static const agentTyping = 'agent-chat.agent-typing';
   static const agentModelPicker = 'agent-chat.agent-model-picker';
@@ -687,6 +688,10 @@ abstract final class HubOverviewIds {
   static const hintConnect = 'hub-overview.hint-connect';
   static const closedToggle = 'hub-overview.closed-toggle';
   static const errorLine = 'hub-overview.error-line';
+  static const errorDetails = 'hub-overview.error-details';
+  static const errorDetailsText = 'hub-overview.error-details-text';
+  static const errorDetailsCopy = 'hub-overview.error-details-copy';
+  static const errorDetailsClose = 'hub-overview.error-details-close';
   static const emptyHint = 'hub-overview.empty-hint';
   static const codeError = 'hub-overview.code-error';
   static const projectHead = 'hub-overview.project-head';

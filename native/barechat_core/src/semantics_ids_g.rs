@@ -235,6 +235,7 @@ pub mod agent_chat {
     pub const AGENT_MODEL_USE: &str = "agent-chat.agent-model-use";
     pub const AGENT_EFFORT_SELECT: &str = "agent-chat.agent-effort-select";
     pub const AGENT_HUB_TASK: &str = "agent-chat.agent-hub-task";
+    pub const AGENT_HUB_TASK_DETAILS: &str = "agent-chat.agent-hub-task-details";
     pub const AGENT_HUB_OVERVIEW: &str = "agent-chat.agent-hub-overview";
     pub const AGENT_TYPING: &str = "agent-chat.agent-typing";
     pub const AGENT_MODEL_PICKER: &str = "agent-chat.agent-model-picker";
@@ -358,6 +359,10 @@ pub mod hub_overview {
     pub const HINT_CONNECT: &str = "hub-overview.hint-connect";
     pub const CLOSED_TOGGLE: &str = "hub-overview.closed-toggle";
     pub const ERROR_LINE: &str = "hub-overview.error-line";
+    pub const ERROR_DETAILS: &str = "hub-overview.error-details";
+    pub const ERROR_DETAILS_TEXT: &str = "hub-overview.error-details-text";
+    pub const ERROR_DETAILS_COPY: &str = "hub-overview.error-details-copy";
+    pub const ERROR_DETAILS_CLOSE: &str = "hub-overview.error-details-close";
     pub const EMPTY_HINT: &str = "hub-overview.empty-hint";
     pub const CODE_ERROR: &str = "hub-overview.code-error";
     pub const PROJECT_HEAD: &str = "hub-overview.project-head";

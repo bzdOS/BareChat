@@ -132,9 +132,16 @@ class HubTool extends AgentTool {
     try {
       return jsonEncode(await (core ?? HubCore.instance).call(action, args));
     } on HubError catch (e) {
-      throw ToolError(e.message);
+      throw HubToolError(e);
     }
   }
+}
+
+/// A hub tool that failed: the model hears the core's words, a screen reads
+/// [cause] and says them in the app's language.
+class HubToolError extends ToolError {
+  final HubError cause;
+  HubToolError(this.cause) : super(cause.message);
 }
 
 class HubAgentTools {

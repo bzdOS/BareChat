@@ -29,8 +29,12 @@ import 'package:path_provider/path_provider.dart';
 typedef HubInvoke = Future<String> Function(String symbol, List<String> args);
 
 class HubError implements Exception {
+  /// The core's own words: for the details and the log, not for the screen.
   final String message;
-  const HubError(this.message);
+
+  /// The core's `kind` field of the failure, when it sent one.
+  final String? kind;
+  const HubError(this.message, {this.kind});
   @override
   String toString() => message;
 }
@@ -47,6 +51,7 @@ class HubKeyNotSealed extends HubError {
 class HubKeyUnavailable extends HubError {
   const HubKeyUnavailable()
     : super(
+        kind: 'key-locked',
         'the hub key is unavailable from secure storage; the hub connection '
         'is kept',
       );
@@ -85,8 +90,9 @@ class HubSyncState {
   final int? retryAt;
 
   /// Why the last exchange did not get through or was not taken, in the core's
-  /// words, for a hub that has not joined.
+  /// words; [kind] is the same as a field.
   final String? reason;
+  final String? kind;
 
   /// The hub is connected to a fleet.
   final bool joined;
@@ -111,6 +117,7 @@ class HubSyncState {
     this.total,
     this.retryAt,
     this.reason,
+    this.kind,
     this.joined = false,
     this.unsent = false,
     this.refusal,
@@ -156,6 +163,9 @@ class HubCore {
 
   /// How long the secure storage is waited for.
   final Duration keyBudget;
+  /// The failure of the status already written to the log.
+  String? _journalled;
+
   /// The open hub was given a storage key.
   bool _sealing = false;
   Future<void>? _opening;
@@ -183,7 +193,10 @@ class HubCore {
     }
     if (envelope is Map && envelope.containsKey('ok')) return envelope['ok'];
     final error = envelope is Map ? envelope['error'] : null;
-    throw HubError('${error ?? '$symbol: no answer'}');
+    throw HubError(
+      '${error ?? '$symbol: no answer'}',
+      kind: envelope is Map ? envelope['kind'] as String? : null,
+    );
   }
   // END_HUB_CORE_ASK
 
@@ -228,7 +241,7 @@ class HubCore {
       await _ask('barechat_hub_open', [dir, key]);
     } on HubError catch (e) {
       if (key.isEmpty) rethrow;
-      throw HubError(e.message.replaceAll(key, '…'));
+      throw HubError(e.message.replaceAll(key, '…'), kind: e.kind);
     }
     _sealing = key.isNotEmpty;
     await _checkSealed();
@@ -352,7 +365,7 @@ class HubCore {
       _changed = true;
       await sync();
     } on HubError catch (e) {
-      AgentLog.error('HubCore', 'hub_sync_failed', cause: e);
+      journal('hub_sync_failed', e);
     }
   }
   // END_HUB_CORE_CALL_ACTION
@@ -366,10 +379,19 @@ class HubCore {
     try {
       await _ask('barechat_hub_join', [invite]);
     } on HubError catch (e) {
-      throw HubError(scrubInvite(e.message, invite));
+      final scrubbed = HubError(scrubInvite(e.message, invite), kind: e.kind);
+      journal('hub_join_failed', scrubbed);
+      throw scrubbed;
     }
     await _checkSealed();
   }
+
+  /// The core's words go to the log, to be sent on; callers cut secrets first.
+  static void journal(String event, HubError e) => AgentLog.error(
+    'HubCore',
+    event,
+    fields: {'kind': e.kind, 'text': e.message},
+  );
 
   static String scrubInvite(String text, String invite) {
     final secrets = <String>{invite, invite.trim()};
@@ -421,7 +443,7 @@ class HubCore {
     try {
       await sync();
     } on HubError catch (e) {
-      AgentLog.error('HubCore', 'hub_sync_failed', cause: e);
+      journal('hub_sync_failed', e);
     }
   }
   // END_HUB_CORE_SYNC
@@ -447,6 +469,12 @@ class HubCore {
     final refused =
         kind == 'refused' || (kind == null && verdict['ok'] == false);
     final state = '${map['state'] ?? 'offline'}';
+    final failed = verdict['ok'] == false;
+    final reason = failed ? verdict['reason'] as String? : null;
+    if (reason != null && reason != _journalled) {
+      journal('hub_exchange_failed', HubError(reason, kind: kind as String?));
+    }
+    _journalled = reason;
     return HubSyncState(
       // A cut load is still a load: its verdict says only why it waits.
       kind == 'offline' && state != 'joining' ? 'offline' : state,
@@ -455,9 +483,12 @@ class HubCore {
       done: (map['done'] as num?)?.toInt(),
       total: (map['total'] as num?)?.toInt(),
       retryAt: (map['retry_at'] as num?)?.toInt(),
-      reason: !joined && verdict['ok'] == false
-          ? verdict['reason'] as String?
-          : null,
+      reason: reason,
+      // The pinned core calls a failed write of files "offline" too: while
+      // unpacking, that word is not taken for a lost link.
+      kind: kind == 'offline' && map['phase'] == 'unpack'
+          ? null
+          : kind as String?,
       joined: joined,
       unsent: _unsent(map['unsent']),
       revoked: kind == 'revoked',

@@ -1311,6 +1311,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-model-use" kind="button" semantics-id="agent-chat.agent-model-use" key="agent_model_use" />
     <widget id="agent-effort-select" kind="button" semantics-id="agent-chat.agent-effort-select" key="agent_effort_select" />
     <widget id="agent-hub-task" kind="button" semantics-id="agent-chat.agent-hub-task" key="agent_hub_task" />
+    <widget id="agent-hub-task-details" kind="button" semantics-id="agent-chat.agent-hub-task-details" />
     <widget id="agent-hub-overview" kind="button" semantics-id="agent-chat.agent-hub-overview" key="agent_hub_overview" />
     <widget id="agent-typing" kind="text" semantics-id="agent-chat.agent-typing" key="agent_typing" />
     <widget id="agent-model-picker" kind="text" semantics-id="agent-chat.agent-model-picker" key="agent_model_picker" />
@@ -1438,6 +1439,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="hint-connect" kind="button" semantics-id="hub-overview.hint-connect" />
     <widget id="closed-toggle" kind="button" semantics-id="hub-overview.closed-toggle" />
     <widget id="error-line" kind="text" semantics-id="hub-overview.error-line" />
+    <widget id="error-details" kind="button" semantics-id="hub-overview.error-details" />
+    <widget id="error-details-text" kind="text" semantics-id="hub-overview.error-details-text" />
+    <widget id="error-details-copy" kind="button" semantics-id="hub-overview.error-details-copy" />
+    <widget id="error-details-close" kind="button" semantics-id="hub-overview.error-details-close" />
     <widget id="empty-hint" kind="text" semantics-id="hub-overview.empty-hint" />
     <widget id="code-error" kind="text" semantics-id="hub-overview.code-error" />
     <widget id="project-head" kind="text" semantics-id="hub-overview.project-head" />
@@ -1502,7 +1507,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-code-error" action="expect-text" semantics-id="hub-overview.code-error" l10n-key="hubCodeBroken" platforms="headless" />
     <step id="type-refused" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
     <step id="connect-refused" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
-    <step id="expect-join-error" action="expect-text" semantics-id="hub-overview.error-line" value="Could not connect the fleet hub: bad code" platforms="headless" />
+    <step id="expect-join-error" action="expect-text" semantics-id="hub-overview.error-line" value="Could not connect the fleet hub: another error, see the details" platforms="headless" />
     <step id="reopen-connection" action="tap" semantics-id="hub-overview.link" platforms="headless" />
     <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
     <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
@@ -1516,7 +1521,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        has come. -->
   <scenario id="hub-load-resumes">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
-    <step id="expect-cut" action="expect-text" semantics-id="hub-overview.error-line" value="The load was cut off: the connection was lost" platforms="headless" />
+    <step id="expect-cut" action="expect-text" semantics-id="hub-overview.error-line" value="The load was cut off: no connection to the hub repository" platforms="headless" />
+    <step id="open-details" action="tap" semantics-id="hub-overview.error-details" platforms="headless" />
+    <step id="expect-core-words" action="expect-text" semantics-id="hub-overview.error-details-text" value="the connection was lost" platforms="headless" />
+    <step id="close-details" action="tap" semantics-id="hub-overview.error-details-close" platforms="headless" />
     <step id="expect-wait" action="expect-present" semantics-id="hub-overview.load-line" platforms="headless" />
     <step id="expect-no-connect" action="expect-absent" semantics-id="hub-overview.hint-connect" platforms="headless" />
     <step id="retry" action="tap" semantics-id="hub-overview.load-retry" platforms="headless" />

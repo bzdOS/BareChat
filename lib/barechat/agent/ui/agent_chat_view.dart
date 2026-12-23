@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
+import 'package:barechat/barechat/agent/hub/hub_core.dart';
+import 'package:barechat/barechat/agent/hub/hub_failure.dart';
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
@@ -120,15 +122,42 @@ class _AgentChatViewState extends State<AgentChatView> {
     final l10n = L10n.of(context);
     final messenger = ScaffoldMessenger.of(context);
     String msg;
+    String? details;
     try {
       msg = l10n.agentHubTaskCreated(await addHubTask(tool, m.text));
-    } on ToolError catch (e) {
-      msg = l10n.agentHubTaskFailed(e.message);
     } catch (e) {
-      msg = l10n.agentHubTaskFailed('$e');
+      final cause = e is HubToolError ? e.cause : null;
+      details = cause?.message ?? (e is ToolError ? e.message : '$e');
+      HubCore.journal('hub_task_failed', HubError(details, kind: cause?.kind));
+      msg = l10n.agentHubTaskFailed(
+        hubFailureText(l10n, hubFailureKind(cause?.kind)),
+      );
     }
-    messenger.showSnackBar(SnackBar(content: Text(msg)));
+    messenger.showSnackBar(_hubTaskNotice(l10n, msg, details));
   }
+
+  // START_AGENT_CHAT_HUB_NOTICE
+  /// purpose: what came of the hub task; a failure keeps the core's words
+  ///   behind a button.
+  SnackBar _hubTaskNotice(L10n l10n, String msg, String? details) => SnackBar(
+    content: details == null
+        ? Text(msg)
+        : Row(
+            children: [
+              Expanded(child: Text(msg)),
+              withSemanticsId(
+                AgentChatIds.agentHubTaskDetails,
+                TextButton(
+                  onPressed: () {
+                    if (mounted) showHubDetails(context, details);
+                  },
+                  child: Text(l10n.hubDetails),
+                ),
+              ),
+            ],
+          ),
+  );
+  // END_AGENT_CHAT_HUB_NOTICE
 
   Future<List<AgentTool>> _startExtra() async {
     final load = widget.extraTools ?? HubAgentTools.instance.load;

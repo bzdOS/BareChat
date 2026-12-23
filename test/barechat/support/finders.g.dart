@@ -591,6 +591,8 @@ abstract final class AgentChatFinders {
   static Finder get agentHubTask =>
       find.bySemanticsIdentifier(AgentChatIds.agentHubTask);
   static Finder get agentHubTaskByKey => find.byKey(AgentChatKeys.agentHubTask);
+  static Finder get agentHubTaskDetails =>
+      find.bySemanticsIdentifier(AgentChatIds.agentHubTaskDetails);
   static Finder get agentHubOverview =>
       find.bySemanticsIdentifier(AgentChatIds.agentHubOverview);
   static Finder get agentHubOverviewByKey =>
@@ -941,6 +943,14 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.closedToggle);
   static Finder get errorLine =>
       find.bySemanticsIdentifier(HubOverviewIds.errorLine);
+  static Finder get errorDetails =>
+      find.bySemanticsIdentifier(HubOverviewIds.errorDetails);
+  static Finder get errorDetailsText =>
+      find.bySemanticsIdentifier(HubOverviewIds.errorDetailsText);
+  static Finder get errorDetailsCopy =>
+      find.bySemanticsIdentifier(HubOverviewIds.errorDetailsCopy);
+  static Finder get errorDetailsClose =>
+      find.bySemanticsIdentifier(HubOverviewIds.errorDetailsClose);
   static Finder get emptyHint =>
       find.bySemanticsIdentifier(HubOverviewIds.emptyHint);
   static Finder get codeError =>

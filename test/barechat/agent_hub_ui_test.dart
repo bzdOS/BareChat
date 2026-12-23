@@ -10,6 +10,7 @@ import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -66,6 +67,11 @@ String _read(WidgetTester t, Finder f) => t
     .join('\n');
 
 Finder _id(String id) => find.bySemanticsIdentifier(id);
+
+/// The core's words in the open details window.
+String? _details(WidgetTester t) => t
+    .widget<SelectableText>(find.descendant(of: HubOverviewFinders.errorDetailsText, matching: find.byType(SelectableText)))
+    .data;
 Finder _in(String id, String text) =>
     find.descendant(of: _id(id), matching: find.text(text));
 
@@ -119,7 +125,11 @@ void main() {
     await _openChat(t, hub);
     await t.tap(find.byKey(const ValueKey('agent_hub_task')));
     await t.pumpAndSettle();
-    expect(find.textContaining('hub down'), findsOneWidget);
+    expect(find.textContaining('hub down'), findsNothing);
+    expect(find.text('Hub task failed: another error, see the details'), findsOneWidget);
+    await t.tap(_id(AgentChatIds.agentHubTaskDetails));
+    await t.pumpAndSettle();
+    expect(_details(t), 'hub down');
   });
 
   testWidgets('the hub button is there even when no tool loaded', (t) async {
@@ -270,23 +280,57 @@ void main() {
     } finally {
       debugPrint = print;
     }
-    expect(_read(t, HubOverviewFinders.errorLine), startsWith('Could not connect the fleet hub: bad code'));
+    expect(_read(t, HubOverviewFinders.errorLine), 'Could not connect the fleet hub: another error, see the details');
+    await t.tap(_id(HubOverviewIds.errorDetails));
+    await t.pumpAndSettle();
+    expect(_details(t), isNot(contains(_keyBody.substring(0, 24))));
+    await t.tap(_id(HubOverviewIds.errorDetailsClose));
+    await t.pumpAndSettle();
     final shown = t.widgetList<Text>(find.byType(Text)).map((w) => '${w.data}').join('\n');
     expect('$shown\n${log.join('\n')}', isNot(contains(_keyBody.substring(0, 24))));
     expect((await hub.core().status()).joined, isFalse);
 
-    // the repository never answered: the core's reason, no promise to go on
-    await t.pumpWidget(const SizedBox());
-    final unreached = FakeHub()
-      ..state = {
-        'state': 'offline',
-        'joined': false,
-        'verdict': {'ok': false, 'kind': 'offline', 'reason': 'no such host'},
-      };
-    await _openPage(t, unreached);
-    expect(_read(t, HubOverviewFinders.errorLine), 'Could not connect the fleet hub: no such host');
-    expect(HubOverviewFinders.loadLine, findsNothing);
-    expect(HubOverviewFinders.loadRetry, findsNothing);
+    // the repository never answered: a phrase by the core's kind, its words
+    // behind the button, no promise to go on
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    for (final (kind, phrase) in const [
+      ('offline', 'no connection to the hub repository'),
+      ('silent', 'the server does not answer'),
+      ('address', 'the address is wrong'),
+      ('refused', 'the repository refused'),
+      ('server-key', "the server's key is not the expected one"),
+      ('no-space', 'no space left on the disk'),
+      ('key-locked', 'the key storage is closed or the key does not fit'),
+      ('joined', 'a hub is already connected, or this one has a history of its own'),
+      ('record', 'the connection code cannot be read'),
+      ('busy', 'an exchange is already running'),
+      ('read-only', 'the hub can only be read'),
+      ('local', 'another error, see the details'),
+      ('new to the app', 'another error, see the details'),
+    ]) {
+      await t.pumpWidget(const SizedBox());
+      final unreached = FakeHub()
+        ..state = {
+          'state': 'offline',
+          'joined': false,
+          'verdict': {'ok': false, 'kind': kind, 'reason': 'core words of $kind'},
+        };
+      await _openPage(t, unreached);
+      expect(_read(t, HubOverviewFinders.errorLine), 'Could not connect the fleet hub: $phrase');
+      expect(find.textContaining('core words'), findsNothing);
+      expect(HubOverviewFinders.loadLine, findsNothing);
+      expect(HubOverviewFinders.loadRetry, findsNothing);
+    }
+    await t.tap(_id(HubOverviewIds.errorDetails));
+    await t.pumpAndSettle();
+    expect(_details(t), 'core words of new to the app');
+    await t.tap(_id(HubOverviewIds.errorDetailsCopy));
+    expect(copied, 'core words of new to the app');
   });
 
   testWidgets('a code wrapped by a messenger is put back together', (t) async {
@@ -346,7 +390,7 @@ void main() {
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
     expect(_in(HubOverviewIds.syncState, 'Refused'), findsOneWidget);
-    expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes: branch is closed');
+    expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes.');
 
     hub.state = {
       'state': 'offline',
@@ -406,7 +450,10 @@ void main() {
         'verdict': {'node': 'n', 'head': 'h', 'ok': false, 'reason': 'over limit'},
       };
     await _openPage(t, hub);
-    expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes: over limit');
+    expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes.');
+    await t.tap(_id(HubOverviewIds.errorDetails));
+    await t.pumpAndSettle();
+    expect(_details(t), 'over limit');
     expect(_id(HubOverviewIds.invite), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
@@ -420,7 +467,8 @@ void main() {
   testWidgets('a hub that cannot open says why', (t) async {
     final hub = FakeHub()..errors['barechat_hub_open'] = 'disk full';
     await _openPage(t, hub);
-    expect(find.textContaining('disk full'), findsOneWidget);
+    expect(find.text('Could not load: another error, see the details'), findsOneWidget);
+    expect(find.textContaining('disk full'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
