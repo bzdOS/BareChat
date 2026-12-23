@@ -130,6 +130,8 @@ pub extern "C" fn barechat_init(
     store_key: *const c_char,
 ) -> *mut BareChatClient {
     init_logging();
+    // Made here, off the UI isolate, so destroy never creates a thread.
+    reaper();
     if !db_path.is_null() {
         wait_teardown(Some(unsafe { cstr(db_path) }));
     }
@@ -274,6 +276,27 @@ pub extern "C" fn barechat_init(
 type Teardown = (Option<String>, Arc<(Mutex<bool>, std::sync::Condvar)>);
 static TEARDOWNS: Mutex<Vec<Teardown>> = Mutex::new(Vec::new());
 
+type Close = Box<dyn FnOnce() + Send>;
+
+/// purpose: The thread that starts teardown threads, made ahead of the first
+///   destroy: creating a thread allocates, and under memory pressure the
+///   kernel reclaims pages on the creating thread for hundreds of ms, which
+///   must not be the UI isolate.
+/// sideEffects: the first call starts the thread; it lives with the process.
+pub(crate) fn reaper() -> &'static std::sync::mpsc::Sender<Close> {
+    static REAPER: std::sync::OnceLock<std::sync::mpsc::Sender<Close>> = std::sync::OnceLock::new();
+    REAPER.get_or_init(|| {
+        let (send, jobs) = std::sync::mpsc::channel::<Close>();
+        std::thread::spawn(move || {
+            for job in jobs {
+                // A thread each: a close that hangs must not hold back others.
+                std::thread::spawn(job);
+            }
+        });
+        send
+    })
+}
+
 /// purpose: Closes a destroyed handle's client and runtime on a thread of its
 ///   own: the caller is the UI isolate, and dropping them waits for the pool
 ///   and for blocking tasks.
@@ -282,12 +305,16 @@ static TEARDOWNS: Mutex<Vec<Teardown>> = Mutex::new(Vec::new());
 fn spawn_teardown(db_path: Option<String>, close: impl FnOnce() + Send + 'static) {
     let done = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
     TEARDOWNS.lock().unwrap_or_else(|p| p.into_inner()).push((db_path, done.clone()));
-    std::thread::spawn(move || {
+    let job: Close = Box::new(move || {
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(close));
         *done.0.lock().unwrap_or_else(|p| p.into_inner()) = true;
         done.1.notify_all();
         TEARDOWNS.lock().unwrap_or_else(|p| p.into_inner()).retain(|(_, d)| !Arc::ptr_eq(d, &done));
     });
+    // The reaper never ends; should it be gone, the close still runs here.
+    if let Err(unsent) = reaper().send(job) {
+        (unsent.0)();
+    }
 }
 
 /// purpose: Waits until no teardown still holds the store at `path` (every
