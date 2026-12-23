@@ -17,12 +17,48 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// ad-hoc build). SecItemAdd and SecItemDelete answer with it.
 const int errSecMissingEntitlement = -34018;
 
+/// Keychain namespace of this build, from
+/// `--dart-define=BARECHAT_KEYCHAIN_NAMESPACE=...`; empty in every shipped
+/// build. On Apple systems the keychain is shared by the builds of one user,
+/// so a trial build installed beside the app passes its own name and neither
+/// reads, replaces nor deletes the app's secrets. The plugin's service name is
+/// the only thing it changes; other platforms keep a store per application and
+/// ignore it.
+const String kKeychainNamespace = String.fromEnvironment(
+  'BARECHAT_KEYCHAIN_NAMESPACE',
+);
+
 /// purpose: The secure storage every secret goes through.
+/// input: [namespace] - the Apple keychain service of this build; empty means the plugin's own.
 /// output: a plain [FlutterSecureStorage] on every platform except macOS; on macOS a [KeychainFallbackStorage].
-FlutterSecureStorage openSecureStorage() =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
-    ? KeychainFallbackStorage()
-    : const FlutterSecureStorage();
+FlutterSecureStorage openSecureStorage({
+  String namespace = kKeychainNamespace,
+}) {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+    return KeychainFallbackStorage(namespace: namespace);
+  }
+  return _keychain(namespace);
+}
+
+/// purpose: One plugin handle for [namespace]; with no namespace the options are the plugin's defaults, untouched.
+FlutterSecureStorage _keychain(String namespace) => namespace.isEmpty
+    ? const FlutterSecureStorage()
+    : FlutterSecureStorage(
+        iOptions: IOSOptions(accountName: namespace),
+        mOptions: MacOsOptions(accountName: namespace),
+      );
+
+/// purpose: The file-based login keychain of macOS for [namespace].
+FlutterSecureStorage _fileKeychain(String namespace) => namespace.isEmpty
+    ? const FlutterSecureStorage(
+        mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+      )
+    : FlutterSecureStorage(
+        mOptions: MacOsOptions(
+          accountName: namespace,
+          usesDataProtectionKeychain: false,
+        ),
+      );
 
 /// True when [e] is the plugin's answer for errSecMissingEntitlement.
 /// The plugin reports a keychain failure as code "Unexpected security result
@@ -53,12 +89,9 @@ class KeychainFallbackStorage extends FlutterSecureStorage {
   KeychainFallbackStorage({
     FlutterSecureStorage? primary,
     FlutterSecureStorage? fallback,
-  }) : _primary = primary ?? const FlutterSecureStorage(),
-       _fallback =
-           fallback ??
-           const FlutterSecureStorage(
-             mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-           ),
+    String namespace = kKeychainNamespace,
+  }) : _primary = primary ?? _keychain(namespace),
+       _fallback = fallback ?? _fileKeychain(namespace),
        super();
 
   final FlutterSecureStorage _primary;
