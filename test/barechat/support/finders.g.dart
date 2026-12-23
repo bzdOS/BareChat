@@ -943,6 +943,7 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.codeError);
   static Finder get projectHead =>
       find.bySemanticsIdentifier(HubOverviewIds.projectHead);
+  static Finder get metric => find.bySemanticsIdentifier(HubOverviewIds.metric);
   static Finder get cardStatus =>
       find.bySemanticsIdentifier(HubOverviewIds.cardStatus);
   static Finder cardStatusByKey(String taskId) =>

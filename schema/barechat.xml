@@ -1439,6 +1439,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="empty-hint" kind="text" semantics-id="hub-overview.empty-hint" />
     <widget id="code-error" kind="text" semantics-id="hub-overview.code-error" />
     <widget id="project-head" kind="text" semantics-id="hub-overview.project-head" />
+    <widget id="metric" kind="text" semantics-id="hub-overview.metric" />
     <widget id="card-status" kind="text" semantics-id="hub-overview.card-status" key="hub-card-status-" param="taskId" />
     <widget id="card-priority" kind="text" semantics-id="hub-overview.card-priority" key="hub-card-priority-" param="taskId" />
     <widget id="card-assignee" kind="text" semantics-id="hub-overview.card-assignee" key="hub-card-assignee-" param="taskId" />

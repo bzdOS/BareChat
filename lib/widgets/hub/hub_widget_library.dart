@@ -305,10 +305,14 @@ LocalWidgetLibrary createHubWidgetLibrary() {
     },
 
     'MetricSpark': (BuildContext context, DataSource source) {
-      return HubMetricSpark(
-        values: _numList(source, ['values']),
-        label: source.v<String>(['label']),
-        tone: source.v<String>(['tone']),
+      return Semantics(
+        identifier: HubOverviewIds.metric,
+        container: true,
+        child: HubMetricSpark(
+          values: _numList(source, ['values']),
+          label: source.v<String>(['label']),
+          tone: source.v<String>(['tone']),
+        ),
       );
     },
 

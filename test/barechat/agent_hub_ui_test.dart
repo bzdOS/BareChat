@@ -183,6 +183,20 @@ void main() {
     });
   }
 
+  testWidgets('a widget of a plugin package from the hub is drawn after the sync brings it', (t) async {
+    final hub = FakeHub()..state = {'state': 'synced', 'joined': true};
+    await _openPage(t, hub);
+    expect(_id(HubOverviewIds.metric), findsNothing, reason: 'the built-in view has no such widget');
+
+    hub.packageWidgets = [
+      {'type': 'MetricSpark', 'role': 'metric', 'data': {'values': [1, 3, 2], 'label': 'package'}},
+    ];
+    await t.pump(const Duration(seconds: 31));
+    await t.pumpAndSettle();
+    expect(_id(HubOverviewIds.metric), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('one project needs no chooser on a phone, two get one', (t) async {
     await _openPage(t, FakeHub(), size: const Size(390, 800));
     expect(find.byType(ChoiceChip), findsNothing);

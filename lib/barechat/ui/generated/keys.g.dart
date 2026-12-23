@@ -688,6 +688,7 @@ abstract final class HubOverviewIds {
   static const emptyHint = 'hub-overview.empty-hint';
   static const codeError = 'hub-overview.code-error';
   static const projectHead = 'hub-overview.project-head';
+  static const metric = 'hub-overview.metric';
   static const cardStatus = 'hub-overview.card-status';
   static const cardPriority = 'hub-overview.card-priority';
   static const cardAssignee = 'hub-overview.card-assignee';

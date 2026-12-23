@@ -11,7 +11,8 @@
 #   tsv prove that two hubs converged, not that one folder was read.
 #   After that run, two devices of one hub go through a week without the
 #   network, an unconnected edit of one task, clocks an hour apart and a full
-#   disk (k2_two_devices).
+#   disk (k2_two_devices). Last, a newer plugin package reaches one open hub
+#   through git and changes its view (k2_hub_view_cases).
 # intent: no server, port or invitation: the repository is the whole exchange,
 #   and here it is a local path, or ssh behind the hub's device gate
 #   (K2_DEVICE_GATE=<device-gate.sh>: an sshd of the fixture's own on 127.0.0.1,
@@ -539,6 +540,150 @@ k2_two_devices() {
 }
 # END_K2_LIFE
 
+# START_K2_VIEW
+# purpose: the view and the actions of the hub change without a new build: a
+#   newer plugin package arrives in the hub through git and the same console
+#   binary draws it.
+# input: one console binary, one hub, one device of it. The package is the
+#   built-in one with a higher version and one more widget, so the difference is
+#   a widget type the built-in view never has.
+# output: one "k2 hub view: <case>: OK|FAIL" line per case.
+# sideEffects: a repository and a device hub of its own in the fixture dir.
+K2_PLUGIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/native/barechat_core/vendor/matrix-hs/plugins/hub"
+K2_VIEW_ROOM='!hub-life:hubd'
+
+# The hub side takes what the devices sent, adds a change and publishes main.
+k2_publish_change() {  # <message>
+  k2_git -C "$K2_LIFE/merge" add -A
+  k2_git -C "$K2_LIFE/merge" commit -q -m "$1"
+  k2_git -C "$K2_LIFE/merge" push -q origin main
+}
+
+# A package of this version in the hub; <tail> is added to the built-in's code.
+k2_publish_package() {  # <version> <tail of hub.lua>
+  local to="$K2_LIFE/merge/plugins/hub"
+  mkdir -p "$to"
+  sed "s/^version = \"1\"\$/version = \"$1\"/" "$K2_PLUGIN/manifest.toml" > "$to/manifest.toml"
+  if ! grep -qx "version = \"$1\"" "$to/manifest.toml"; then
+    echo "k2 fixture: the built-in manifest has no 'version = \"1\"' to raise" >&2
+    exit 1
+  fi
+  { cat "$K2_PLUGIN/hub.lua"; printf '\n%s\n' "$2"; } > "$to/hub.lua"
+  { cat "$K2_PLUGIN/widgets.md"; printf -- '- `MetricSpark` — metric\n'; } > "$to/widgets.md"
+  k2_publish_change "hub plugin $1"
+}
+
+# One command to the device's open hub; the answer is its one line.
+k2_ask() {  # <command line>
+  local answer
+  printf '%s\n' "$1" >&"$K2_TO_HUB"
+  if ! IFS= read -r -t 120 answer <&"$K2_FROM_HUB"; then
+    echo "k2 fixture: the open hub did not answer '$1'" >&2
+    exit 1
+  fi
+  printf '%s' "$answer"
+}
+
+k2_view() { k2_ask "view $K2_VIEW_ROOM" | python3 -c 'import json, sys
+print(json.dumps(json.load(sys.stdin)["result"], sort_keys=True))'; }
+
+k2_has_widget() {  # <view> <type>
+  printf '%s' "$1" | python3 -c 'import json, sys
+sys.exit(sys.argv[1] not in [w["type"] for w in json.load(sys.stdin)["widgets"]])' "$2"
+}
+
+# The device syncs; what runs afterwards and why, as `status` says it.
+k2_plugin_after_sync() {
+  local answer
+  answer="$(k2_ask sync)"
+  if [ "$(k2_result state "$answer")" != "synced" ]; then
+    echo "k2 fixture: the device's sync did not succeed: $answer" >&2
+    exit 1
+  fi
+  k2_ask status
+}
+
+k2_view_wants() {  # <what> <status line> <from> <version>
+  local from version
+  from="$(k2_result plugin.from "$2")"
+  version="$(k2_result plugin.version "$2")"
+  if [ "$from" != "$3" ] || [ "$version" != "$4" ]; then
+    echo "k2 hub view: $1: status.plugin is from='$from' version='$version', expected from='$3' version='$4'" >&2
+    K2_CASE_OK=0
+  fi
+}
+
+k2_view_verdict() {  # <case>
+  if [ "$K2_CASE_OK" = 1 ]; then
+    echo "k2 hub view: $1: OK"
+  else
+    echo "k2 hub view: $1: FAIL"
+    K2_FAILED=1
+  fi
+  K2_CASE_OK=1
+}
+
+k2_hub_view_cases() {
+  local built view status reason sum
+  sum="$(sha256sum < "$BC_CONSOLE_BIN")"
+  k2_life_setup view
+  K2_CASE_OK=1
+  k2_hub_merge "$K2_LIFE/merge"
+  coproc K2_SERVE { BC_HUB_DIR="$K2_LIFE/a/hub" "$BC_CONSOLE_BIN" hub-local serve; }
+  local serve="$K2_SERVE_PID"
+  # A coproc's own descriptors are closed in subshells; copies are not.
+  exec {K2_TO_HUB}>&"${K2_SERVE[1]}" {K2_FROM_HUB}<&"${K2_SERVE[0]}"
+  eval "exec ${K2_SERVE[1]}>&-"
+  k2_plugin_after_sync >/dev/null
+  built="$(k2_view)"
+
+  # The hub changes, but holds no package.
+  printf 'notes\n' > "$K2_LIFE/merge/notes.md"
+  k2_publish_change "k2 notes"
+  status="$(k2_plugin_after_sync)"
+  k2_view_wants "no package" "$status" app 1
+  if [ "$(k2_view)" != "$built" ] || [ -n "$(k2_result plugin.reason "$status")" ]; then
+    echo "k2 hub view: no package: the view or the reason changed: $status" >&2
+    K2_CASE_OK=0
+  fi
+  k2_view_verdict "no package, the view stays"
+
+  k2_publish_package 2 'local built = hub_widget_view
+function hub_widget_view(room_id)
+  local view = built(room_id)
+  view.widgets[#view.widgets + 1] =
+    { type = "MetricSpark", role = "metric", data = { values = { 1, 3, 2 }, label = "package" } }
+  return view
+end'
+  status="$(k2_plugin_after_sync)"
+  view="$(k2_view)"
+  k2_view_wants "newer package" "$status" hub 2
+  if k2_has_widget "$built" MetricSpark || ! k2_has_widget "$view" MetricSpark; then
+    echo "k2 hub view: newer package: the view does not show the package's widget: ${view:0:400}" >&2
+    K2_CASE_OK=0
+  fi
+  if [ "$(sha256sum < "$BC_CONSOLE_BIN")" != "$sum" ]; then
+    echo "k2 hub view: newer package: the console binary changed during the case" >&2
+    K2_CASE_OK=0
+  fi
+  k2_view_verdict "newer package from git, same binary"
+
+  # A package with an error in its code: what ran before keeps running.
+  k2_publish_package 3 'this is not lua ('
+  status="$(k2_plugin_after_sync)"
+  reason="$(k2_result plugin.reason "$status")"
+  k2_view_wants "broken package" "$status" hub 2
+  if [ "$(k2_view)" != "$view" ] || [[ "$reason" != *"version 3"* ]]; then
+    echo "k2 hub view: broken package: the view changed or the reason does not name it: '$reason'" >&2
+    K2_CASE_OK=0
+  fi
+  k2_view_verdict "broken package, the view stays and the reason is named"
+
+  exec {K2_TO_HUB}>&- {K2_FROM_HUB}<&-
+  wait "$serve"
+}
+# END_K2_VIEW
+
 k2_main() {
   hub_fixture_values
   hub_fixture_setup
@@ -558,6 +703,8 @@ k2_main() {
   k2_join
   hub_fixture_run
   k2_two_devices
+  k2_hub_view_cases
+  [ "$K2_FAILED" = 0 ]
 }
 
 # Sourced by one_store.sh for the steps above; run only when executed.

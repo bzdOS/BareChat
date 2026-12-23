@@ -330,6 +330,7 @@ SEMANTICS_IDS = {
         'empty-hint': 'hub-overview.empty-hint',
         'code-error': 'hub-overview.code-error',
         'project-head': 'hub-overview.project-head',
+        'metric': 'hub-overview.metric',
         'card-status': 'hub-overview.card-status',
         'card-priority': 'hub-overview.card-priority',
         'card-assignee': 'hub-overview.card-assignee',

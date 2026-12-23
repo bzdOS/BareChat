@@ -81,6 +81,10 @@ class FakeHub {
   /// Holds `barechat_hub_view` open until completed.
   Completer<void>? viewing;
 
+  /// Widgets the running plugin adds to the built-in view, as a newer package
+  /// from the hub does.
+  List<Map<String, Object?>> packageWidgets = const [];
+
   /// What the plugin's card carries beside its id and title.
   Map<String, Object?> cardFields = const {};
 
@@ -211,6 +215,7 @@ class FakeHub {
           },
         },
         {'type': 'HubFallback', 'role': 'graph'},
+        ...packageWidgets,
       ],
     };
   }

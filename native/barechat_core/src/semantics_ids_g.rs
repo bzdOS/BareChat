@@ -359,6 +359,7 @@ pub mod hub_overview {
     pub const EMPTY_HINT: &str = "hub-overview.empty-hint";
     pub const CODE_ERROR: &str = "hub-overview.code-error";
     pub const PROJECT_HEAD: &str = "hub-overview.project-head";
+    pub const METRIC: &str = "hub-overview.metric";
     pub const CARD_STATUS: &str = "hub-overview.card-status";
     pub const CARD_PRIORITY: &str = "hub-overview.card-priority";
     pub const CARD_ASSIGNEE: &str = "hub-overview.card-assignee";

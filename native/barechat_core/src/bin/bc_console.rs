@@ -637,7 +637,8 @@ fn cmd_hub_view() -> Result<(), String> {
 // purpose: the hub inside the app, driven from the console through the same core the
 //   app calls: rooms, view, call, join, sync, status over a hub in BC_HUB_DIR (made when
 //   empty). Offline by design: no BARECHAT_HS, no login, no external program.
-// input: env BC_HUB_DIR; args <rooms|view <room-id>|call <tool> <args-json>|join <-|@FILE>|sync|status>; the join record is
+// input: env BC_HUB_DIR; args <rooms|view <room-id>|call <tool> <args-json>|join <-|@FILE>|sync|status|serve>; serve reads
+//   one of the other commands per stdin line and answers each on one open hub. The join record is
 //   {"url","node"} or {"url","host_key","node","key"}.
 // output: one JSON line {ok:true, op:"hub-local-<verb>", result}.
 // sideEffects: reads and writes the hub directory; join and sync talk to the hub's repository.
@@ -649,6 +650,26 @@ fn cmd_hub_local(args: &[String]) -> Result<(), String> {
     let verb = arg(0, "hub-local verb")?;
     // The console has no secure storage.
     hub_node::open(std::path::Path::new(&dir), None)?;
+    if verb != "serve" {
+        return hub_local_step(args);
+    }
+    // One open hub for many commands, as the application holds it.
+    for line in std::io::stdin().lines() {
+        let line = line.map_err(|e| format!("hub-local serve: {e}"))?;
+        // The arguments of `call` are JSON and may hold spaces.
+        let parts = if line.starts_with("call ") { 3 } else { usize::MAX };
+        let step: Vec<String> = line.splitn(parts, ' ').map(str::to_string).collect();
+        if let Err(error) = hub_local_step(&step) {
+            out(&serde_json::json!({"ok": false, "error": error}));
+        }
+    }
+    Ok(())
+}
+
+fn hub_local_step(args: &[String]) -> Result<(), String> {
+    use barechat_core::hub_node;
+    let arg = |n: usize, what: &str| args.get(n).map(String::as_str).ok_or(format!("missing {what}"));
+    let verb = arg(0, "hub-local verb")?;
     let answer = match verb {
         "rooms" => hub_node::rooms(),
         "view" => hub_node::view(arg(1, "room-id")?),
@@ -1088,7 +1109,7 @@ fn print_help() -> ! {
     println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
-    println!("  hub-local: the hub inside the app in BC_HUB_DIR (made when empty): rooms | view <room> | call <tool> <args-json> | join <-|@FILE> | sync | status; no BARECHAT_HS, no login");
+    println!("  hub-local: the hub inside the app in BC_HUB_DIR (made when empty): rooms | view <room> | call <tool> <args-json> | join <-|@FILE> | sync | status | serve (these, one per stdin line, on one open hub); no BARECHAT_HS, no login");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     println!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     println!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
