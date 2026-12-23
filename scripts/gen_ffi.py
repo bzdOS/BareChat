@@ -37,6 +37,7 @@ class GenConfig:
         # Freeze diagnosis: every synchronous call of the core on the UI
         # isolate is timed through PerfTrace.wN (see _constructor).
         'package:barechat/barechat/perf_trace.dart',
+        'package:barechat/barechat/backend/room_write_queue.dart',
         # REQ-E2EE-005: createRoom's override reads the "encrypt new rooms by
         # default" setting directly from SharedPreferences (not AppState —
         # app_state.dart imports barechat_backend.dart, which imports this

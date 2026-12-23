@@ -18,6 +18,7 @@ import 'package:barechat/barechat/domain/notification_decision.dart';
 import 'package:barechat/barechat/domain/startup_progress.dart';
 import 'package:barechat/barechat/domain/sync_core_state.dart';
 import 'package:barechat/barechat/perf_trace.dart';
+import 'package:barechat/barechat/backend/room_write_queue.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 export 'package:barechat/barechat/domain/matrix_backend.dart' show CoreError;
@@ -1564,10 +1565,11 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check();
     final address = _handle.address;
     final fake = _fakeLookup?.call(symbol);
-    return _eventIdOf(fake != null
-        ? _fakedStringCall(fake, args)
-        : await _guardedOffIsolate(
-            () => _stringArgsIsolate(symbol, address, args)));
+    return _eventIdOf(await _guardedOffIsolate(() => roomWrites.run(
+        RoomWriteQueue.laneOf(args),
+        () async => fake != null
+            ? _fakedStringCall(fake, args)
+            : await _stringArgsIsolate(symbol, address, args))));
   }
 
   static String? _eventIdOf(String json) =>
@@ -1634,8 +1636,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       String roomId, String description, int timeoutMs) async {
     _check();
     final address = _handle.address;
-    return _eventIdOf(await _guardedOffIsolate(() =>
-        _startBeaconIsolate(address, roomId, description, timeoutMs)));
+    return _eventIdOf(await _guardedOffIsolate(() => roomWrites.run(
+        roomId,
+        () => _startBeaconIsolate(address, roomId, description, timeoutMs))));
   }
 
   static Future<String> _startBeaconIsolate(
@@ -1946,6 +1949,10 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// happens then instead. [dispose] cannot await (the interface returns
   /// void), so this defers rather than reports.
   int _ownProfileReadsInFlight = 0;
+
+  /// Order of the server writes of each room (see [RoomWriteQueue]).
+  @visibleForTesting
+  final roomWrites = RoomWriteQueue();
   bool _disposeDeferred = false;
   /// REQ-FFI-001: guards against double _destroy(_handle) — the logout flow
   /// (wipeStore→dispose) and the deferred profile-read path can both race
@@ -2688,7 +2695,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       String roomId, String threadRootId, String eventId) async {
     _check();
     final r = await _i32OffUi(
-        'barechat_mark_thread_read', [roomId, threadRootId, eventId]);
+        'barechat_mark_thread_read', [roomId, threadRootId, eventId],
+        lane: '$roomId read');
     if (r[0] != '0') throw _coreError(_isolateError('MarkThreadRead', r[1]));
   }
 
@@ -3005,9 +3013,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   @override
   Future<void> markStorySeen(String roomId, String eventId) async {
     _check();
-    final address = _handle.address;
-    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
-        'barechat_mark_story_seen', address, [roomId, eventId]));
+    final r = await _i32OffUi(
+        'barechat_mark_story_seen', [roomId, eventId],
+        lane: '$roomId read');
     if (r[0] != '0') throw _coreError(_isolateError('MarkStorySeen', r[1]));
   }
   @override Future<List<Map<String, String>>> listCustomProfileFields() async {
@@ -3093,9 +3101,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// A `int f(handle, args...)` core call (0 is success) off the UI isolate,
   /// under the dispose guard. Result `[code, error]`, the error read on the
   /// isolate that made the call (see [_i32ArgsIsolate]).
-  Future<List<String>> _i32OffUi(String symbol, List<Object> args) {
+  Future<List<String>> _i32OffUi(String symbol, List<Object> args,
+      {String? lane}) {
     final address = _handle.address;
-    return _guardedOffIsolate(() => _i32ArgsIsolate(symbol, address, args));
+    return _guardedOffIsolate(() => roomWrites.run(
+        lane ?? RoomWriteQueue.laneOf(args),
+        () => _i32ArgsIsolate(symbol, address, args)));
   }
   @override Future<void> setRoomNotificationMode(String roomId, String mode) async {
     _check(); final m = mode == 'mute' ? 2 : (mode == 'mentions' ? 1 : 0);
@@ -3958,19 +3969,25 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// calls whose result nobody reads (a receipt, a typing notice).
   Future<void> _roomStrCallOffUi(
       String symbol, String first, String second) async {
-    await _roomStrResultOffUi(symbol, first, second);
+    // Nobody reads the answer (receipt, typing): in order among themselves,
+    // never holding up the room's other writes.
+    await _roomStrResultOffUi(symbol, first, second, lane: '$first $symbol');
   }
 
   /// The same call, with what the core answered: `[code, error]`, where the
   /// error text is the core's last error and is read only when the code is not
   /// zero (on this isolate, right after the call, so nothing can overwrite it).
   Future<List<String>> _roomStrResultOffUi(
-      String symbol, String first, String second) {
+      String symbol, String first, String second,
+      {String? lane}) {
     final address = _handle.address;
     return PerfTrace.background(
       symbol.replaceFirst('barechat_', ''),
       () => _guardedOffIsolate(
-        () => _roomStrCallIsolate(symbol, address, first, second),
+        () => roomWrites.run(
+          lane ?? RoomWriteQueue.laneOf([first]),
+          () => _roomStrCallIsolate(symbol, address, first, second),
+        ),
       ),
     );
   }
@@ -3986,7 +4003,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final address = _handle.address;
     final out = await PerfTrace.background(
       'enable_encryption',
-      () => _guardedOffIsolate(() => _enableEncryptionIsolate(address, roomId)),
+      () => _guardedOffIsolate(() => roomWrites.run(
+          roomId, () => _enableEncryptionIsolate(address, roomId))),
     );
     if (out[0] != '0') {
       throw Exception(out[1].isEmpty
@@ -4349,9 +4367,10 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   Future<void> addSpaceChild(String spaceId, String childRoomId, {bool suggested = false, String? order}) async {
     _check();
     final address = _handle.address;
-    final r = await _guardedOffIsolate(() => _addSpaceChildIsolate(
-        address, spaceId, childRoomId, suggested ? 1 : 0,
-        order != null && order.isNotEmpty ? order : null));
+    final r = await _guardedOffIsolate(() => roomWrites.run(
+        spaceId,
+        () => _addSpaceChildIsolate(address, spaceId, childRoomId,
+            suggested ? 1 : 0, order != null && order.isNotEmpty ? order : null)));
     if (r[0] != '0') throw _coreError(_isolateError('AddSpaceChild', r[1]));
   }
   /// Result `[code, error]` like [_i32ArgsIsolate]; the optional `order`
@@ -4382,9 +4401,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   @override
   Future<void> removeSpaceChild(String spaceId, String childRoomId) async {
     _check();
-    final address = _handle.address;
-    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
-        'barechat_remove_space_child', address, [spaceId, childRoomId]));
+    final r = await _i32OffUi(
+        'barechat_remove_space_child', [spaceId, childRoomId]);
     if (r[0] != '0') throw _coreError(_isolateError('RemoveSpaceChild', r[1]));
   }
 
