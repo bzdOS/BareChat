@@ -963,23 +963,6 @@ impl<'a> Ctx<'a> {
     }
 }
 
-/// The newest previewable event of `events` (JSON as `timeline_event_to_json`
-/// emits, oldest first) that can stand as a room's preview: not a reaction, a
-/// redaction, bare state or an edit. Used by the backfill to pick what an
-/// evidence-less first-sync row shows until Dart chooses its own preview.
-pub(crate) fn pick_preview(events: &[serde_json::Value]) -> Option<LatestEvent> {
-    events.iter().rev().find_map(|j| {
-        let ev: LatestEvent = serde_json::from_value(j.clone()).ok()?;
-        let is_edit = ev
-            .content
-            .as_ref()
-            .and_then(|c| c.pointer("/m.relates_to/rel_type"))
-            .and_then(|r| r.as_str())
-            == Some("m.replace");
-        (!ev.id.is_empty() && !ev.is_unpreviewable() && !is_edit).then_some(ev)
-    })
-}
-
 /// The latest event as a preview may use it: not a reaction/redaction/bare
 /// state event, not one the user hid.
 fn preview_event<'a>(r: &'a RowInput, hidden: &HashSet<&str>) -> Option<&'a LatestEvent> {
