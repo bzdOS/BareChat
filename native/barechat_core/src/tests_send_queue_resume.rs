@@ -80,6 +80,11 @@ mod send_queue_resume_tests {
         empty_answers: AtomicUsize,
         /// Long-poll /sync requests answered after their hold (not aborted by the client).
         sync_held_answered: AtomicUsize,
+        /// While set, a long poll whose hold has run out stays open and
+        /// unanswered (the connection kept alive, so no read timeout ends it).
+        keep_long_polls: AtomicBool,
+        /// Long polls the client dropped before they were answered.
+        sync_held_dropped: AtomicUsize,
     }
 
     impl Hs {
@@ -113,6 +118,30 @@ mod send_queue_resume_tests {
             joined[ROOM2] = json!({"state": {"events": st2}, "timeline": {"limited": false, "events": [json!({"type": "m.room.message", "sender": PEER, "event_id": "$m15:localhost", "origin_server_ts": 1_700_000_001_000i64, "content": {"msgtype": "m.text", "body": "hi"}})]}});
         }
         json!({"next_batch": if second_room { "s_full2" } else { "s_1" }, "rooms": {"join": joined}}).to_string()
+    }
+
+    /// Keeps a long poll unanswered while `keep_long_polls` is set, sending a
+    /// blank of the chunked body now and then so the client does not take the
+    /// connection for dead, then answers `out`. False when the client went away.
+    async fn keep_open(socket: &mut tokio::net::TcpStream, hs: &Hs, out: &str) -> bool {
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n";
+        let mut alive = socket.write_all(head.as_bytes()).await.is_ok();
+        let mut probe = [0u8; 1];
+        let mut ticks = 0u32;
+        while alive && hs.keep_long_polls.load(Ordering::SeqCst) {
+            alive = tokio::select! {
+                _ = tokio::time::sleep(Duration::from_millis(100)) => true,
+                r = socket.read(&mut probe) => !matches!(r, Ok(0) | Err(_)),
+            };
+            ticks += 1;
+            if alive && ticks % 20 == 0 { alive = socket.write_all(b"1\r\n \r\n").await.is_ok(); }
+        }
+        if !alive {
+            hs.sync_held_dropped.fetch_add(1, Ordering::SeqCst);
+            return false;
+        }
+        hs.sync_held_answered.fetch_add(1, Ordering::SeqCst);
+        socket.write_all(format!("{:x}\r\n{out}\r\n0\r\n\r\n", out.len()).as_bytes()).await.is_ok()
     }
 
     async fn handle(mut socket: tokio::net::TcpStream, hs: Arc<Hs>) {
@@ -180,9 +209,18 @@ mod send_queue_resume_tests {
                         _ = tokio::time::sleep(Duration::from_millis(hold)) => false,
                         r = socket.read(&mut probe) => matches!(r, Ok(0) | Err(_)),
                     };
-                    if client_gave_up { return; }
-                    if hold >= 25_000 { hs.sync_held_answered.fetch_add(1, Ordering::SeqCst); }
-                    json!({"next_batch": "s_2"}).to_string()
+                    let long = hold >= 25_000;
+                    if client_gave_up {
+                        if long { hs.sync_held_dropped.fetch_add(1, Ordering::SeqCst); }
+                        return;
+                    }
+                    let out = json!({"next_batch": "s_2"}).to_string();
+                    if long && hs.keep_long_polls.load(Ordering::SeqCst) {
+                        if !keep_open(&mut socket, &hs, &out).await { return; }
+                        continue;
+                    }
+                    if long { hs.sync_held_answered.fetch_add(1, Ordering::SeqCst); }
+                    out
                 }
             } else if path.ends_with("/keys/upload") {
                 json!({"one_time_key_counts": {"signed_curve25519": 50}}).to_string()
@@ -392,6 +430,16 @@ mod send_queue_resume_tests {
         serde_json::from_str(&s).unwrap_or(Value::Null)
     }
 
+    /// From here on no long poll is answered. Returns the number the client has
+    /// dropped so far: what the queue sends must arrive while that number
+    /// stands, i.e. without any long poll having ended first. A queue that waits
+    /// for one gets nothing until the client gives the poll up, and that shows.
+    fn keep_long_polls(hs: &Hs) -> usize {
+        hs.keep_long_polls.store(true, Ordering::SeqCst);
+        hs.sync_held_dropped.load(Ordering::SeqCst)
+    }
+    fn long_polls_dropped(hs: &Hs) -> usize { hs.sync_held_dropped.load(Ordering::SeqCst) }
+
     async fn wait_until(secs: u64, mut cond: impl FnMut() -> bool) -> bool {
         let end = std::time::Instant::now() + Duration::from_secs(secs);
         while !cond() {
@@ -456,10 +504,12 @@ mod send_queue_resume_tests {
         tokio::time::sleep(Duration::from_secs(8)).await;
         assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
 
+        let dropped_before = keep_long_polls(&hs);
         srv.restart().await;
         let t0 = std::time::Instant::now();
         let ok_text = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await;
         let ok_file = wait_until(if ok_text { HANG_GUARD_S } else { 1 }, || message_puts(&hs) >= 3 && uploads(&hs) >= 2).await;
+        let dropped = long_polls_dropped(&hs);
         let took = t0.elapsed();
         if !(ok_text && ok_file) {
             for (m, p, _) in hs.log.lock().unwrap().iter() { eprintln!("[req] {m} {p}"); }
@@ -470,6 +520,7 @@ mod send_queue_resume_tests {
         srv.stop();
         assert!(ok_text, "first queued item never reached the room within {HANG_GUARD_S} s of the server returning (waited {took:?})");
         assert!(ok_file, "second queued item never reached the room within {HANG_GUARD_S} s of the server returning (waited {took:?})");
+        assert_eq!(dropped, dropped_before, "the queue waited for a long poll to end (waited {took:?})");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -665,14 +716,17 @@ mod send_queue_resume_tests {
         tokio::time::sleep(Duration::from_secs(8)).await;
         assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
         hs.listed2.store(true, Ordering::SeqCst);
+        let dropped_before = keep_long_polls(&hs);
         srv.restart().await;
         let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 3).await;
+        let dropped = long_polls_dropped(&hs);
         tokio::time::sleep(Duration::from_secs(1)).await;
         let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
         eprintln!("[app path] sent_ok={ok} puts={} readable first device={r1} new device={r2}", message_puts(&hs));
         destroy(h).await;
         srv.stop();
         assert!(ok, "the queued text and file never reached the room after the server returned");
+        assert_eq!(dropped, dropped_before, "the queue waited for a long poll to end");
         // events: online text + queued text + file event; the online one predates the new device
         assert_eq!(r1, 3, "B's first device must read all three events");
         assert!(r2 >= 2, "B's second device must read the text and the file queued while offline (read {r2})");
@@ -752,6 +806,7 @@ mod send_queue_resume_tests {
         hs.listed2.store(true, Ordering::SeqCst);
         hs.send_status.store(0, Ordering::SeqCst);
         let before = message_puts(&hs);
+        let dropped_before = keep_long_polls(&hs);
         let (room_c, txn_c) = (CString::new(ROOM).unwrap(), CString::new(txn.clone()).unwrap());
         let answer = tokio::task::spawn_blocking(move || {
             let p = barechat_retry_pending_send(h as *mut BareChatClient, room_c.as_ptr(), txn_c.as_ptr());
@@ -760,12 +815,14 @@ mod send_queue_resume_tests {
             a
         }).await.unwrap();
         let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) > before).await;
+        let dropped = long_polls_dropped(&hs);
         tokio::time::sleep(Duration::from_secs(1)).await;
         let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
         eprintln!("[retry] answer={answer} sent_ok={ok} puts={} readable first device={r1} new device={r2}", message_puts(&hs));
         destroy(h).await;
         srv.stop();
         assert!(ok, "the retried send never reached the room: {answer}");
+        assert_eq!(dropped, dropped_before, "the retried send waited for a long poll to end");
         assert!(r1 >= 2, "B's first device must read the online text and the retried one (read {r1})");
         assert_eq!(r2, 1, "B's new device must read exactly the retried send (read {r2})");
     }
@@ -948,14 +1005,17 @@ mod send_queue_resume_tests {
         assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
         // the peer's device list is empty for good
         hs.empty_peer_query.store(true, Ordering::SeqCst);
+        let dropped_before = keep_long_polls(&hs);
         srv.restart().await;
         let t0 = std::time::Instant::now();
         // the resume wakes the queue when its budget ends, device or not
         let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 3).await;
+        let dropped = long_polls_dropped(&hs);
         let took = t0.elapsed();
         destroy(h).await;
         srv.stop();
         assert!(ok, "a member without any device kept the queued text and file from the room (waited {took:?})");
+        assert_eq!(dropped, dropped_before, "the queue waited for a long poll to end (waited {took:?})");
     }
 
     #[test]
