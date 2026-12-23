@@ -94,7 +94,7 @@ class Run:
     # END_APP
     def start_app(self):
         self.launches += 1
-        env = dict(os.environ, STAND_ALLOW_UNSTAMPED="1")
+        env = dict(os.environ, STAND_ALLOW_UNSTAMPED="1", BARECHAT_PERF_STALL_MS=str(perf_frames.PAUSE_MS))
         out = subprocess.run(["bash", SESSION, self.a.bundle, self.home, self.a.display], env=env,
                              capture_output=True, text=True, timeout=300)
         if out.returncode:
@@ -394,6 +394,19 @@ class Run:
             raise SystemExit("perf_soak: no room list 600 s after reopening")
         self.counts["reopen ms max"] = max(self.counts["reopen ms max"], int((time.monotonic() - started) * 1000))
 
+    # START_SWITCH_SCENE
+    # purpose: The other account, then five of its rooms one after another. Nothing else: no sending, no restart.
+    # END_SWITCH_SCENE
+    def switch_scene(self, deadline):
+        self.switch(self.counts["account switches"] % 2)
+        seen = set()
+        for _ in range(5):
+            if time.monotonic() > deadline:
+                break
+            if self.open_room(seen):
+                time.sleep(random.uniform(1.0, 2.0))
+            self.collect()
+
     def run_phase(self, name, secs, net):
         if not secs:
             return
@@ -405,7 +418,7 @@ class Run:
         deadline = time.monotonic() + secs
         report_at = time.monotonic() + min(secs, 600)
         while time.monotonic() < deadline:
-            self.cycle(min(deadline, report_at))
+            (self.switch_scene if self.a.scene == "switch" else self.cycle)(min(deadline, report_at))
             if time.monotonic() >= report_at:
                 self.collect()
                 self.note("interim: " + json.dumps(self.summary(name), ensure_ascii=False))
@@ -496,6 +509,8 @@ def main(argv=None):
     ap.add_argument("--spaces", type=int, default=6)
     ap.add_argument("--good", type=int, default=600, help="seconds on a good network")
     ap.add_argument("--bad", type=int, default=3600, help="seconds on a bad network")
+    ap.add_argument("--scene", choices=("full", "switch"), default="full",
+                    help="switch: only account switching and opening rooms")
     ap.add_argument("--display", default=":93")
     ap.add_argument("--perf", default=next(iter(sorted(glob.glob("/usr/lib/linux-tools-*/perf"))), shutil.which("perf")))
     ap.add_argument("--symbols", default="build/symbols/app.linux-x64.symbols", help="Dart symbols of the bundle")
@@ -563,8 +578,12 @@ def main(argv=None):
             for cause, n in report["slow frame causes"][name]:
                 print("%s frames>100ms x%d: %s" % (name, n, cause))
         for kind, n in collections.Counter(q["kind"] for q in report["silences"]).most_common():
-            print("ui silent >200ms, %s: x%d, longest %d ms" % (
-                kind, n, max(q["ms"] for q in report["silences"] if q["kind"] == kind)))
+            print("ui silent >%d ms, %s: x%d, longest %d ms" % (
+                perf_frames.PAUSE_MS, kind, n, max(q["ms"] for q in report["silences"] if q["kind"] == kind)))
+        long = [q for q in report["silences"]
+                if q["ms"] - q.get("uiWaitProcessorMs", 0) > perf_frames.PAUSE_LIMIT_MS]
+        print("window pauses over %d ms, processor wait not counted: %d; longest raw %d ms" % (
+            perf_frames.PAUSE_LIMIT_MS, len(long), max((q["ms"] for q in report["silences"]), default=0)))
         print("network: %s" % json.dumps(net.stats))
         print("report: %s/report.json" % work)
         if (a.bad and not report["phases"]["bad"]["done"].get("rooms opened")) or not run.events:

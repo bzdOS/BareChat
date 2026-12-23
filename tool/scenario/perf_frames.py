@@ -21,6 +21,9 @@ import re
 
 FRAME_MS = 100
 BLOCKED_MS = 200
+# The window may stand still this long at most; every stall over PAUSE_MS gets its cause named.
+PAUSE_LIMIT_MS = 500
+PAUSE_MS = 100
 
 # What a sample was doing, by the first rule that matches anywhere in its stack; order matters.
 _RULES = (
@@ -110,12 +113,12 @@ def slow_frames(events):
 
 # START_SILENCES
 # purpose: The stretches the UI isolate did not turn over (the watchdog's `loop_late`, written when it is over).
-# input: events; epoch_us — monotonic us minus wall-clock us. output: (event, start_us, end_us) over BLOCKED_MS.
+# input: events; epoch_us — monotonic us minus wall-clock us. output: (event, start_us, end_us) over PAUSE_MS.
 # END_SILENCES
 def silences(events, epoch_us):
     out = []
     for e in events:
-        if e["k"] == "loop_late" and e.get("ms", 0) > BLOCKED_MS:
+        if e["k"] == "loop_late" and e.get("ms", 0) > PAUSE_MS:
             end = int(datetime.datetime.fromisoformat(e["t"]).timestamp() * 1e6 + epoch_us)
             out.append((e, end - e["ms"] * 1000, end))
     return out
@@ -134,7 +137,7 @@ def explain_silence(event, times, stacks, ours):
     run, wait = got
     asleep = max(0.0, event["ms"] - run - wait)
     out.update(uiRunMs=round(run), uiWaitProcessorMs=round(wait), uiAsleepMs=round(asleep))
-    if run < BLOCKED_MS:
+    if run < PAUSE_MS:
         return dict(out, kind="waiting for a processor" if wait >= asleep else "asleep")
     out["kind"] = "own work"
     out["labels"] = collections.Counter(classify(s, ours) for s in stacks).most_common(4)

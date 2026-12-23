@@ -20,7 +20,9 @@
 ///    written by the blocked isolate itself could only appear when it is over.
 ///  * a 100 ms heartbeat on the UI isolate: a late tick (more than 300 ms)
 ///    is logged as `loop_late`; the watchdog logs `ui_stalled` when the
-///    heartbeat stops for 3 s outside any FFI call.
+///    heartbeat stops for 3 s outside any FFI call. A measuring run sets
+///    BARECHAT_PERF_STALL_MS in the environment: the heartbeat then runs five
+///    times per that bound and every gap between beats over it is logged.
 ///  * frame timings from the engine (`addTimingsCallback`): a frame over
 ///    100 ms is logged, and every 10 s a summary when any frame was over 16 ms.
 ///  * `route_push`: a NavigatorObserver (`PerfTrace.navigatorObserver`, attached
@@ -77,6 +79,25 @@ class PerfTrace {
 
   /// A synchronous FFI call at least this long gets its own log line.
   static const int slowFfiMicros = 50 * 1000;
+
+  /// Measuring runs only: the longest gap between heartbeats that goes
+  /// unreported, µs; 0 in an ordinary run.
+  static int stallBoundMicros(Map<String, String> environment) =>
+      (int.tryParse(environment['BARECHAT_PERF_STALL_MS'] ?? '') ?? 0) * 1000;
+  static final int _stallBound = stallBoundMicros(Platform.environment);
+  static final int _beatMicros =
+      _stallBound > 0 ? _stallBound ~/ 5 : 100 * 1000;
+
+  /// What a heartbeat that came [gap] µs after the previous one is worth in the
+  /// log, ms; null when nothing. A measuring run reports the whole gap, which
+  /// is never shorter than the pause in it and also counts a pause that had a
+  /// slow native call inside.
+  static int? lateBeatMs(int gap,
+      {required int bound, required int beat, required bool slowCall}) {
+    if (bound > 0) return gap > bound ? gap ~/ 1000 : null;
+    final late = gap - beat;
+    return !slowCall && late > 300000 ? late ~/ 1000 : null;
+  }
 
   /// A core call that runs off the UI isolate is only worth a line when it is
   /// slow enough for a user to wait on the answer; it never freezes a frame.
@@ -652,7 +673,7 @@ class PerfTrace {
     });
     _lastBeat = Timeline.now;
     _slot[2] = _lastBeat;
-    _beat = Timer.periodic(const Duration(milliseconds: 100), _onBeat);
+    _beat = Timer.periodic(Duration(microseconds: _beatMicros), _onBeat);
     try {
       SchedulerBinding.instance.addTimingsCallback(_onFrames);
     } catch (_) {}
@@ -687,14 +708,13 @@ class PerfTrace {
     final prev = _lastBeat;
     _lastBeat = n;
     _slot[2] = n;
-    if (prev != 0 && !_slowSinceBeat) {
-      final late = n - prev - 100000;
-      if (late > 300000) {
-        _emit(<String, Object?>{'k': 'loop_late', 'ms': late ~/ 1000});
-      }
+    if (prev != 0) {
+      final ms = lateBeatMs(n - prev,
+          bound: _stallBound, beat: _beatMicros, slowCall: _slowSinceBeat);
+      if (ms != null) _emit(<String, Object?>{'k': 'loop_late', 'ms': ms});
     }
     _slowSinceBeat = false;
-    if (++_beats % 100 == 0) _frameSummary();
+    if (++_beats % (10 * 1000 * 1000 ~/ _beatMicros) == 0) _frameSummary();
   }
 
   static void _onFrames(List<FrameTiming> timings) {

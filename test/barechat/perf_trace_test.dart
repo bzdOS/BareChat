@@ -36,6 +36,22 @@ void main() {
     expect(PerfTrace.statsFor('t_boom')['count'], 1);
   });
 
+  test('a measuring run logs every gap over its bound, whatever was inside',
+      () {
+    expect(PerfTrace.stallBoundMicros({'BARECHAT_PERF_STALL_MS': '100'}),
+        100000);
+    expect(PerfTrace.stallBoundMicros(const {}), 0);
+    int? measured(int gap) => PerfTrace.lateBeatMs(gap,
+        bound: 100000, beat: 20000, slowCall: true);
+    expect(measured(100000), isNull);
+    expect(measured(101000), 101);
+    int? ordinary(int gap, {bool slow = false}) => PerfTrace.lateBeatMs(gap,
+        bound: 0, beat: 100000, slowCall: slow);
+    expect(ordinary(400000), isNull);
+    expect(ordinary(401000), 301);
+    expect(ordinary(900000, slow: true), isNull);
+  });
+
   test('a call over 50 ms is logged with its name and duration', () {
     final slow = PerfTrace.w0<void>(
       't_slow',
