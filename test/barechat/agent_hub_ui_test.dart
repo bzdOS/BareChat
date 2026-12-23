@@ -72,6 +72,13 @@ Future<void> _openPage(WidgetTester t, FakeHub hub, {Size size = const Size(1000
 Future<void> _type(WidgetTester t, String id, String text) =>
     t.enterText(find.descendant(of: _id(id), matching: find.byType(TextField)), text);
 
+/// The invitation is asked behind the header's connection button.
+Future<void> _invite(WidgetTester t, String text) async {
+  await t.tap(_id(HubOverviewIds.link));
+  await t.pumpAndSettle();
+  await _type(t, HubOverviewIds.invite, text);
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -142,6 +149,9 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(_in(HubOverviewIds.taskStatus, 'Closed'));
       await t.pumpAndSettle();
+      expect(find.text('write the report'), findsNothing);
+      await t.tap(_id(HubOverviewIds.closedToggle));
+      await t.pumpAndSettle();
       expect(_in(HubOverviewIds.columnClosed, 'write the report'), findsOneWidget);
       expect(_id(HubOverviewIds.columnOpen), findsNothing);
       expect(hub.calls.where((c) => c.$1 == 'barechat_hub_call').last.$2, ['task_set', '{"id":"t1","status":"closed"}']);
@@ -153,11 +163,26 @@ void main() {
     });
   }
 
+  testWidgets('one project needs no chooser on a phone, two get one', (t) async {
+    await _openPage(t, FakeHub(), size: const Size(390, 800));
+    expect(find.byType(ChoiceChip), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await _openPage(t, FakeHub()..projects['other'] = 'Other', size: const Size(390, 800));
+    expect(find.byType(ChoiceChip), findsNWidgets(2));
+  });
+
+  testWidgets('an empty hub offers to connect by name, under its line', (t) async {
+    await _openPage(t, FakeHub(), size: const Size(390, 800));
+    final line = find.text('No tasks yet.');
+    final connect = find.text('Connect the fleet hub');
+    expect(t.getTopLeft(connect).dy, greaterThan(t.getBottomLeft(line).dy));
+  });
+
   testWidgets('joining shows the load in percent and then the sync state', (t) async {
     final hub = FakeHub()..joining = Completer<void>();
     await _openPage(t, hub);
     hub.state = {'state': 'syncing', 'done': 3, 'total': 12};
-    await _type(t, HubOverviewIds.invite, 'invite-text');
+    await _invite(t, 'invite-text');
     await t.tap(_id(HubOverviewIds.connect));
     await t.pump(const Duration(milliseconds: 600));
     expect(_in(HubOverviewIds.syncState, 'Loading 25%'), findsOneWidget);
@@ -177,7 +202,7 @@ void main() {
     debugPrint = (String? m, {int? wrapWidth}) => log.add('$m');
     try {
       await _openPage(t, hub);
-      await _type(t, HubOverviewIds.invite, invite);
+      await _invite(t, invite);
       expect(t.widget<TextField>(find.descendant(of: _id(HubOverviewIds.invite), matching: find.byType(TextField))).obscureText, isTrue);
       await t.tap(_id(HubOverviewIds.connect));
       await t.pumpAndSettle();

@@ -1,8 +1,8 @@
 # Hub widget contract (0.7 L2 / widget-vocab-09)
 
 - Library: `ui.widgets` (rfw `LocalWidgetLibrary` name)
-- `widget_set_version` (semver, authoritative): `1.0.1`
-- `widget_set_version_num` (derived, = major*10000 + minor*100 + patch): `10001`
+- `widget_set_version` (semver, authoritative): `1.1.0`
+- `widget_set_version_num` (derived, = major*10000 + minor*100 + patch): `10100`
   - single source is the semver field; client compares semver only (ADR §3.1).
 - Source of truth: this file + `lib/widgets/hub/hub_widget_library.dart`.
 - Design tokens: `schema/design_tokens.xml` / `lib/barechat/generated/design_tokens.g.dart` (host theme; never hardcode palette).
@@ -16,7 +16,7 @@
 
 | Widget name | Kind | Args (data) | Event(s) | Notes |
 |---|---|---|---|---|
-| `TaskCard` / `kanbanCard` | pure | `id:String`, `title:String`, `priority:high\|med\|low`, `assignee:String?`, `dep:String?`, `live:bool` | `onOpen` `{id}` | kanban card; no drag |
+| `TaskCard` / `kanbanCard` | pure | `id:String`, `title:String`, `priority:high\|med\|low`, `status:open\|in_progress\|blocked\|done\|closed?`, `updated:int?` (unix seconds), `assignee:String?`, `dep:String?`, `live:bool` | `onOpen` `{id}` | kanban card; no drag |
 | `StatusChip` / `attemptChip` | pure | `kind:String` (dead/lead/...), `title:String`, `body:String?`, `time:String?` | `onOpen` `{}` | attempt/status chip |
 | `JournalRow` | pure | `kind:String` (решение/факт/урок/сделано), `text:String`, `time:String?`, `tone:String?` | `onTap` `{}` | journal line |
 | `PresenceStrip` | pure | `people:List<{name,state,kind,hue?,note?}>` | `onSelect` `{name}` | presence row |
@@ -50,4 +50,8 @@ plugin inside the core answers it for one project room
   object with the card arguments above); `JournalRow` with `entries: [...]` draws
   one row per entry (`kind`, `text`, `time` or unix seconds `ts`). A presence
   record may carry `agent` for `name` and `status` for `note`.
+- A column's head shows its count: the cards that came, or the room's open
+  count (open column) and `tasks` minus it (closed column) when larger. The
+  closed column is folded to its head; `collapsed: false` in the entry's data
+  shows it.
 - `HubFallback` entries, unknown types and `null` values are left out.

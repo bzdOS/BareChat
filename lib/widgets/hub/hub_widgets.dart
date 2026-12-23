@@ -11,6 +11,37 @@
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:flutter/material.dart';
 
+// START_HUB_PALETTE
+/// purpose: the hub widgets' colours as the roles of the app's colour scheme,
+///   so they follow every theme the app has (dark, OLED). Amber has no role
+///   and stays the token.
+BCPalette _palette(BuildContext context) {
+  final theme = Theme.of(context);
+  final c = theme.colorScheme;
+  final base =
+      theme.extension<BCPalette>() ??
+      (theme.brightness == Brightness.dark ? BCTokens.dark : BCTokens.light);
+  return base.copyWith(
+    sur: c.surface,
+    sur2: c.surfaceContainerHighest,
+    bd: c.outlineVariant,
+    bd2: c.outline,
+    ink: c.onSurface,
+    ink2: c.onSurfaceVariant,
+    ink3: c.onSurfaceVariant,
+    acc: c.primary,
+    accSoft: c.primaryContainer,
+    accInk: c.onPrimary,
+    blue: c.secondary,
+    blueSoft: c.secondaryContainer,
+    violet: c.tertiary,
+    violetSoft: c.tertiaryContainer,
+    red: c.error,
+    redSoft: c.errorContainer,
+  );
+}
+// END_HUB_PALETTE
+
 Color _toneColor(BCPalette p, String? tone) {
   switch (tone) {
     case 'acc':
@@ -49,12 +80,18 @@ Color _toneSoft(BCPalette p, String? tone) {
   }
 }
 
+/// One task. Every field but the id is drawn only when it came; the words of
+/// status, priority and time are the caller's.
 class HubTaskCard extends StatelessWidget {
   const HubTaskCard({
     super.key,
     required this.id,
     required this.title,
     required this.priority,
+    this.priorityText,
+    this.status,
+    this.statusText,
+    this.updated,
     this.assignee,
     this.dep,
     this.live = false,
@@ -64,6 +101,12 @@ class HubTaskCard extends StatelessWidget {
   final String id;
   final String title;
   final String priority;
+  final String? priorityText;
+  final String? status;
+  final String? statusText;
+
+  /// When the task last changed, ready to show.
+  final String? updated;
   final String? assignee;
   final String? dep;
   final bool live;
@@ -71,19 +114,14 @@ class HubTaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
-    final prColor = switch (priority) {
-      'high' => p.red,
-      'med' => p.amber,
-      _ => p.slate,
-    };
+    final p = _palette(context);
+    final meta = BCTokens.meta.copyWith(color: p.ink3);
     return InkWell(
       onTap: onOpen,
       borderRadius: BorderRadius.circular(BCTokens.radiusCard),
       child: Container(
-        padding: const EdgeInsets.all(10),
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: p.sur,
           border: Border.all(color: p.bd),
@@ -95,12 +133,6 @@ class HubTaskCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(color: prColor, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 6),
                 Expanded(
                   child: title.isEmpty
                       ? const SizedBox.shrink()
@@ -116,29 +148,58 @@ class HubTaskCard extends StatelessWidget {
                     width: 6,
                     height: 6,
                     margin: const EdgeInsets.only(left: 6),
-                    decoration: BoxDecoration(color: p.acc, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: p.acc,
+                      shape: BoxShape.circle,
+                    ),
                   ),
               ],
             ),
-            const SizedBox(height: 6),
-            Row(
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(id, style: BCTokens.meta.copyWith(color: p.ink3)),
-                if (assignee != null && assignee!.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      assignee!,
-                      style: BCTokens.chip.copyWith(color: p.ink2),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                if (statusText case final text? when text.isNotEmpty)
+                  _HubTag(
+                    text,
+                    _toneColor(p, switch (status) {
+                      'in_progress' => 'blue',
+                      'blocked' => 'red',
+                      'done' || 'closed' => 'acc',
+                      _ => 'slate',
+                    }),
                   ),
-                ],
+                if (priorityText case final text? when text.isNotEmpty)
+                  _HubTag(
+                    text,
+                    _toneColor(p, switch (priority) {
+                      'high' => 'red',
+                      'med' => 'amber',
+                      _ => 'slate',
+                    }),
+                  ),
+                if (assignee case final who? when who.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.person_outline, size: 14, color: p.ink2),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          who,
+                          style: BCTokens.chip.copyWith(color: p.ink2),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 if (dep != null && dep!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: Icon(Icons.link, size: 12, color: p.ink3),
-                  ),
+                  Icon(Icons.link, size: 14, color: p.ink3),
+                if (updated case final when_? when when_.isNotEmpty)
+                  Text(when_, style: meta),
+                Text(id, style: meta),
               ],
             ),
           ],
@@ -146,6 +207,23 @@ class HubTaskCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A word on the tint of its colour.
+class _HubTag extends StatelessWidget {
+  const _HubTag(this.text, this.color);
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(BCTokens.radiusPill),
+    ),
+    child: Text(text, style: BCTokens.chip.copyWith(color: color)),
+  );
 }
 
 class HubStatusChip extends StatelessWidget {
@@ -166,9 +244,7 @@ class HubStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
+    final p = _palette(context);
     final tone = switch (kind) {
       'dead' => 'red',
       'lead' => 'blue',
@@ -249,9 +325,7 @@ class HubJournalRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
+    final p = _palette(context);
     final c = _toneColor(p, tone ?? switch (kind) {
       'решение' => 'violet',
       'факт' => 'blue',
@@ -306,9 +380,7 @@ class HubPresencePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
+    final p = _palette(context);
     final dot = switch (state) {
       'working' => p.acc,
       'waiting' => p.amber,
@@ -347,9 +419,7 @@ class HubPresenceStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
+    final p = _palette(context);
     if (people.isEmpty) {
       return Text('—', style: BCTokens.bodySmall.copyWith(color: p.ink3));
     }
@@ -380,9 +450,7 @@ class HubSyncChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
+    final p = _palette(context);
     final tone = switch (mode) {
       'direct' => 'acc',
       'relay' => 'amber',
@@ -415,16 +483,20 @@ class HubSyncChip extends StatelessWidget {
 }
 
 class HubLawsCard extends StatelessWidget {
-  const HubLawsCard({super.key, required this.laws, this.onOpen});
+  const HubLawsCard({
+    super.key,
+    required this.laws,
+    this.title = '',
+    this.onOpen,
+  });
 
   final List<String> laws;
+  final String title;
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
+    final p = _palette(context);
     return InkWell(
       onTap: onOpen,
       borderRadius: BorderRadius.circular(BCTokens.radiusCard),
@@ -439,7 +511,7 @@ class HubLawsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Законы', style: BCTokens.label.copyWith(color: p.ink)),
+            Text(title, style: BCTokens.label.copyWith(color: p.ink)),
             const SizedBox(height: 6),
             for (var i = 0; i < laws.length; i++)
               Padding(
@@ -467,9 +539,7 @@ class HubMetricSpark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
+    final p = _palette(context);
     final c = _toneColor(p, tone ?? 'acc');
     return Container(
       padding: const EdgeInsets.all(8),
@@ -539,9 +609,7 @@ class HubTaskStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
+    final p = _palette(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

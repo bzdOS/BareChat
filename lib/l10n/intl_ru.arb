@@ -3418,5 +3418,16 @@
   "hubLoadingPercent": "Загрузка {percent}%",
   "hubUnsent": "есть неотправленное",
   "hubRefused": "Хаб флота не принял изменения: {reason}",
-  "hubJoinFailed": "Хаб флота не подключён: {error}"
+  "hubJoinFailed": "Хаб флота не подключён: {error}",
+    "hubPriorityHigh": "Высокий",
+    "hubPriorityMed": "Средний",
+    "hubPriorityLow": "Низкий",
+    "hubOpenCount": "{count, plural, =0{Нет открытых} one{{count} открытая} few{{count} открытых} many{{count} открытых} other{{count} открытых}}",
+    "hubChanged": "изменён {when}",
+    "hubHomeProject": "Дом",
+    "hubRowHint": "Проекты и задачи",
+    "hubEmptyHint": "Задач пока нет.",
+    "hubEmptyConnect": "Подключить хаб флота",
+    "hubConnectTitle": "Подключение к хабу флота",
+    "hubLaws": "Законы"
 }

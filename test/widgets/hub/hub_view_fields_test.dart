@@ -13,6 +13,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart';
@@ -66,6 +68,9 @@ void main() {
       final entries = _data(package, 'JournalRow')['entries'] as List;
 
       await _open(t, bytes);
+      // the closed column comes folded
+      await t.tap(find.bySemanticsIdentifier(HubOverviewIds.closedToggle));
+      await t.pumpAndSettle();
 
       final cards = t.widgetList<HubTaskCard>(find.byType(HubTaskCard));
       expect([for (final c in cards) c.id], ids);
@@ -84,6 +89,72 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('a card draws the fields that came, a column its count', (t) async {
+    await _open(
+      t,
+      utf8.encode(
+        jsonEncode({
+          'widgets': [
+            {
+              'type': 'TaskCard',
+              'data': {
+                'tasks': 40,
+                'columns': {
+                  'closed': [
+                    {
+                      'id': 't1',
+                      'title': 'old task',
+                      'status': 'blocked',
+                      'priority': 'high',
+                      'updated': 86400,
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    expect(find.byType(HubTaskCard), findsNothing);
+    expect(find.text('Closed · 1'), findsOneWidget);
+    await t.tap(find.bySemanticsIdentifier(HubOverviewIds.closedToggle));
+    await t.pumpAndSettle();
+    expect(find.text('Blocked'), findsOneWidget);
+    expect(find.text('High'), findsOneWidget);
+    expect(t.widget<HubTaskCard>(find.byType(HubTaskCard)).updated, isNotEmpty);
+    await t.tap(find.bySemanticsIdentifier(HubOverviewIds.closedToggle));
+    await t.pumpAndSettle();
+    expect(find.byType(HubTaskCard), findsNothing);
+  });
+
+  testWidgets('a card changed before today shows its date, as the chat list', (t) async {
+    final now = DateTime.now();
+    final at = DateTime(now.year, now.month, now.day - 1, 6, 12);
+    await _open(
+      t,
+      utf8.encode(
+        jsonEncode({
+          'widgets': [
+            {
+              'type': 'TaskCard',
+              'data': {
+                'columns': {
+                  'open': [
+                    {'id': 't1', 'title': 'yesterday', 'updated': at.millisecondsSinceEpoch ~/ 1000},
+                  ],
+                },
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    final shown = t.widget<HubTaskCard>(find.byType(HubTaskCard)).updated;
+    expect(shown, formatTimestamp(at.millisecondsSinceEpoch, const Locale('en')));
+    expect(shown, isNot(contains(':')));
+  });
 
   testWidgets('a column item with card arguments shows its title', (t) async {
     await _open(

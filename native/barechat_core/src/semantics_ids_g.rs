@@ -343,6 +343,9 @@ pub mod hub_overview {
     pub const CONNECT: &str = "hub-overview.connect";
     pub const SYNC_STATE: &str = "hub-overview.sync-state";
     pub const ENTRY: &str = "hub-overview.entry";
+    pub const LINK: &str = "hub-overview.link";
+    pub const HINT_CONNECT: &str = "hub-overview.hint-connect";
+    pub const CLOSED_TOGGLE: &str = "hub-overview.closed-toggle";
 }
 
 pub mod fleet_hub {

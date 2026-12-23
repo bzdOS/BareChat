@@ -1,27 +1,22 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:barechat/barechat/generated/design_tokens.g.dart';
+import 'package:barechat/config/themes.dart';
 import 'package:barechat/widgets/hub/hub_widget_library.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rfw/rfw.dart';
 
+/// Under the app's own theme, whose colour roles the widgets take.
 Widget _wrap(Widget child, Brightness brightness) {
-  final p = brightness == Brightness.dark ? BCTokens.dark : BCTokens.light;
-  return MaterialApp(
-    theme: ThemeData(
-      brightness: brightness,
-      scaffoldBackgroundColor: p.bg,
-      colorScheme: brightness == Brightness.dark
-          ? ColorScheme.dark(surface: p.sur, primary: p.acc)
-          : ColorScheme.light(surface: p.sur, primary: p.acc),
-      useMaterial3: true,
-    ),
-    home: Scaffold(
-      backgroundColor: p.bg,
-      body: Center(child: Padding(padding: const EdgeInsets.all(16), child: child)),
+  return Builder(
+    builder: (context) => MaterialApp(
+      theme: FluffyThemes.buildTheme(context, brightness),
+      home: Scaffold(
+        body: Center(
+          child: Padding(padding: const EdgeInsets.all(16), child: child),
+        ),
+      ),
     ),
   );
 }
@@ -30,9 +25,9 @@ void main() {
   group('hub widget contract', () {
     test('version constants match ADR §3.1', () {
       expect(hubWidgetLibraryName, 'ui.widgets');
-      expect(hubWidgetSetVersion, '1.0.1');
-      expect(hubWidgetSetVersionNum, 10001);
-      expect(hubWidgetSetVersionNum, 1 * 10000 + 0 * 100 + 1);
+      expect(hubWidgetSetVersion, '1.1.0');
+      expect(hubWidgetSetVersionNum, 10100);
+      expect(hubWidgetSetVersionNum, 1 * 10000 + 1 * 100 + 0);
     });
 
     test('library registers expected names', () {
@@ -133,7 +128,7 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets('renders ${brightness.name}', (tester) async {
         await tester.pumpWidget(_wrap(
-          const SizedBox(width: 320, child: HubLawsCard(laws: [
+          const SizedBox(width: 320, child: HubLawsCard(title: 'Законы', laws: [
             'Не пушить в master',
             'Frozen пути не трогать',
           ])),

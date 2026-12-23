@@ -2321,7 +2321,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       ),
                     ),
                   ),
-                  const HubListRow(),
+                  const SizedBox(height: 8),
+                  HubEntryButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 8),
                 // ux-login: the login screen used to present every

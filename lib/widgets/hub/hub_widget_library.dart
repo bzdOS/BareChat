@@ -10,17 +10,19 @@
 /// END_HUB_WIDGET_LIBRARY
 
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:rfw/rfw.dart';
 
 import 'hub_widgets.dart';
 
 /// Semver version of the hub widget vocabulary. Single source of truth.
-const String hubWidgetSetVersion = '1.0.1';
+const String hubWidgetSetVersion = '1.1.0';
 
 /// Derived numeric version (major*10000 + minor*100 + patch). Must match semver.
-const int hubWidgetSetVersionNum = 10001;
+const int hubWidgetSetVersionNum = 10100;
 
 /// rfw library name for hub widgets.
 const String hubWidgetLibraryName = 'ui.widgets';
@@ -84,11 +86,41 @@ List<Map<String, Object?>> _mapList(DataSource source, List<Object> key) {
 ///   Each item is drawn as a card or row of its own.
 /// intent: without this the single-card arguments are all absent and the page
 ///   shows one blank card and one blank row.
-Widget _taskCard(DataSource source, List<Object> at, String id) {
+Widget _taskCard(
+  BuildContext context,
+  DataSource source,
+  List<Object> at,
+  String id,
+) {
+  final l10n = Localizations.of<L10n>(context, L10n);
+  final priority = source.v<String>([...at, 'priority']) ?? 'normal';
+  final status = source.v<String>([...at, 'status']);
+  final updated =
+      source.v<int>([...at, 'updated']) ??
+      source.v<double>([...at, 'updated'])?.round();
   return HubTaskCard(
     id: id,
     title: source.v<String>([...at, 'title']) ?? '',
-    priority: source.v<String>([...at, 'priority']) ?? 'normal',
+    priority: priority,
+    priorityText: switch (priority) {
+      'high' => l10n?.hubPriorityHigh,
+      'med' => l10n?.hubPriorityMed,
+      'low' => l10n?.hubPriorityLow,
+      _ => null,
+    },
+    status: status,
+    statusText: switch (status) {
+      'open' => l10n?.hubStatusOpen,
+      'in_progress' => l10n?.hubStatusInProgress,
+      'blocked' => l10n?.hubStatusBlocked,
+      'done' => l10n?.hubStatusDone,
+      'closed' => l10n?.hubStatusClosed,
+      // A status this build has no word for is shown as it came.
+      _ => status,
+    },
+    updated: updated == null
+        ? null
+        : formatTimestamp(updated * 1000, Localizations.maybeLocaleOf(context)),
     assignee: source.v<String>([...at, 'assignee']),
     dep: source.v<String>([...at, 'dep']),
     live: source.v<bool>([...at, 'live']) ?? false,
@@ -96,9 +128,44 @@ Widget _taskCard(DataSource source, List<Object> at, String id) {
   );
 }
 
+// START_HUB_COLUMN_HEAD
+/// purpose: a column's name and how many tasks it has; a column that folds
+///   (`collapsed` came) answers a tap on it.
+Widget _columnHead(DataSource source, String label) {
+  final count = source.v<int>(['count']);
+  final text = Text(count == null ? label : '$label · $count');
+  final collapsed = source.v<bool>(['collapsed']);
+  if (collapsed == null) return text;
+  return Semantics(
+    identifier: HubOverviewIds.closedToggle,
+    button: true,
+    expanded: !collapsed,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: source.voidHandler(['onToggle']),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Icon(collapsed ? Icons.chevron_right : Icons.expand_more, size: 18),
+            const SizedBox(width: 4),
+            text,
+          ],
+        ),
+      ),
+    ),
+  );
+}
+// END_HUB_COLUMN_HEAD
+
 Widget _kanbanCard(BuildContext context, DataSource source) {
   if (!source.isMap(['columns'])) {
-    return _taskCard(source, const <Object>[], source.v<String>(['id']) ?? '');
+    return _taskCard(
+      context,
+      source,
+      const <Object>[],
+      source.v<String>(['id']) ?? '',
+    );
   }
   final l10n = Localizations.of<L10n>(context, L10n);
   final columns = <Widget>[];
@@ -112,9 +179,11 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
       final at = <Object>[...key, i];
       // A column item is a task id or an object with the card's arguments.
       final id = source.v<String>(at) ?? source.v<String>([...at, 'id']);
-      if (id != null) cards.add(_taskCard(source, at, id));
+      if (id != null) cards.add(_taskCard(context, source, at, id));
     }
-    if (cards.isEmpty) continue;
+    final folded =
+        source.isList(key) && (source.v<bool>(['collapsed']) ?? false);
+    if (cards.isEmpty && !folded) continue;
     columns.add(
       Semantics(
         identifier: id,
@@ -123,7 +192,8 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
         child: HubColumn(
           gap: 8,
           children: <Widget>[
-            if (source.v<bool>(['head']) ?? true) Text(label ?? column),
+            if (source.v<bool>(['head']) ?? true)
+              _columnHead(source, label ?? column),
             ...cards,
           ],
         ),
@@ -218,6 +288,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
 
     'LawsCard': (BuildContext context, DataSource source) {
       return HubLawsCard(
+        title: Localizations.of<L10n>(context, L10n)?.hubLaws ?? '',
         laws: _stringList(source, ['laws']),
         onOpen: source.voidHandler(['onOpen']),
       );

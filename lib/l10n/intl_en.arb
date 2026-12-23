@@ -5075,5 +5075,18 @@
   "hubRefused": "The fleet hub refused the changes: {reason}",
   "@hubRefused": {"type": "String", "placeholders": {"reason": {"type": "String"}}},
   "hubJoinFailed": "Could not connect the fleet hub: {error}",
-  "@hubJoinFailed": {"type": "String", "placeholders": {"error": {"type": "String"}}}
+  "@hubJoinFailed": {"type": "String", "placeholders": {"error": {"type": "String"}}},
+    "hubPriorityHigh": "High",
+    "hubPriorityMed": "Medium",
+    "hubPriorityLow": "Low",
+    "hubOpenCount": "{count, plural, =0{No open tasks} =1{1 open} other{{count} open}}",
+    "hubChanged": "updated {when}",
+    "hubHomeProject": "Home",
+    "hubRowHint": "Projects and tasks",
+    "hubEmptyHint": "No tasks yet.",
+    "hubEmptyConnect": "Connect the fleet hub",
+    "hubConnectTitle": "Fleet hub connection",
+    "hubLaws": "Laws",
+    "@hubOpenCount": {"placeholders": {"count": {"type": "int"}}},
+    "@hubChanged": {"placeholders": {"when": {"type": "String"}}}
 }

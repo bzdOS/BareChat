@@ -665,6 +665,9 @@ abstract final class HubOverviewIds {
   static const connect = 'hub-overview.connect';
   static const syncState = 'hub-overview.sync-state';
   static const entry = 'hub-overview.entry';
+  static const link = 'hub-overview.link';
+  static const hintConnect = 'hub-overview.hint-connect';
+  static const closedToggle = 'hub-overview.closed-toggle';
 }
 
 abstract final class FleetHubIds {

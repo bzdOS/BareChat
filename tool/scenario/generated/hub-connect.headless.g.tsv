@@ -1,6 +1,8 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 open-hub	tap	hub-overview.entry	-	-	-	-	-	yes
+expect-hint	expect-present	hub-overview.hint-connect	-	-	-	-	-	yes
+open-connection	tap	hub-overview.link	-	-	-	-	-	yes
 type-invite	enter-text	hub-overview.invite	-	-	-	stand-in-invitation	-	yes
 connect	tap	hub-overview.connect	-	-	-	-	-	yes
 expect-synced	expect-text	hub-overview.sync-state	-	-	-	Synced	-	yes

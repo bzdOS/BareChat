@@ -32,39 +32,79 @@ const Map<String, String> _baseContainers = <String, String>{
 
 // START_HUB_VIEW_SPLIT
 /// purpose: a kanban entry as one entry per card, the first of a column with
-///   its head, so the list builds only the cards in sight.
+///   its head and count, so the list builds only the cards in sight. The closed
+///   column is folded to its head unless [closedShown]; a package saying
+///   `collapsed: false` shows it until the head is tapped.
+/// input: [openCount] the room's open tasks, so a capped column still says its
+///   true number (`tasks` of the entry is every task of the room).
 /// intent: one entry holding a project's 120 cards costs a frame of hundreds of
 ///   milliseconds.
-Iterable<Object?> _oneCardEach(Object? entry) {
+Iterable<Object?> _oneCardEach(
+  Object? entry,
+  bool? closedShown,
+  int? openCount,
+) {
   if (entry is! Map) return [entry];
   final data = entry['data'];
   final columns = data is Map ? data['columns'] : null;
   if (columns is! Map) return [entry];
-  return [
-    // The columns in the order the card widget draws them.
-    for (final column in const ['open', 'closed'])
-      if (columns[column] case final List<Object?> items)
-        for (var i = 0; i < items.length; i++)
-          {
-            'type': entry['type'],
-            'data': {
-              'columns': {
-                column: [items[i]],
-              },
-              'head': i == 0,
-            },
+  final total = (data as Map)['tasks'];
+  Map<String, Object?> one(Map<String, Object?> data) => {
+    'type': entry['type'],
+    'data': data,
+  };
+  final out = <Object?>[];
+  // The columns in the order the card widget draws them.
+  for (final column in const ['open', 'closed']) {
+    final items = columns[column];
+    if (items is! List || items.isEmpty) continue;
+    final closed = column == 'closed';
+    final known = !closed
+        ? openCount
+        : (total is int && openCount != null ? total - openCount : null);
+    final count = known != null && known > items.length ? known : items.length;
+    final folded = closed && !(closedShown ?? data['collapsed'] == false);
+    if (folded) {
+      out.add(
+        one({
+          'columns': {column: const <Object?>[]},
+          'head': true,
+          'count': count,
+          'collapsed': true,
+        }),
+      );
+      continue;
+    }
+    for (var i = 0; i < items.length; i++) {
+      out.add(
+        one({
+          'columns': {
+            column: [items[i]],
           },
-  ];
+          'head': i == 0,
+          'count': count,
+          if (closed) 'collapsed': false,
+        }),
+      );
+    }
+  }
+  return out;
 }
 // END_HUB_VIEW_SPLIT
 
 // START_HUB_VIEW_CALLS
 /// purpose: package entries as rfw calls. `HubFallback` and names without a
 ///   builder are dropped, and so are null values (rfw has none).
-List<ConstructorCall> _calls(Object? entries) {
+List<ConstructorCall> _calls(
+  Object? entries, [
+  bool? closedShown,
+  int? openCount,
+]) {
   final calls = <ConstructorCall>[];
   if (entries is! List) return calls;
-  for (final entry in entries.expand(_oneCardEach)) {
+  for (final entry in entries.expand(
+    (e) => _oneCardEach(e, closedShown, openCount),
+  )) {
     if (entry is! Map) continue;
     final type = _baseContainers[entry['type']] ?? entry['type'];
     if (type is! String || !_library.widgets.containsKey(type)) continue;
@@ -72,9 +112,14 @@ List<ConstructorCall> _calls(Object? entries) {
     final args = <String, Object?>{
       if (data is Map) ...(_withoutNulls(data) as Map<String, Object?>),
     };
-    if (args['children'] is List) args['children'] = _calls(args['children']);
+    if (args['children'] is List) args['children'] = _calls(args['children'], closedShown, openCount);
     if (type == 'TaskCard' || type == 'kanbanCard') {
       args['onOpen'] = const EventHandler('task', <String, Object?>{});
+      if (args['collapsed'] case final bool collapsed) {
+        args['onToggle'] = EventHandler('closed', <String, Object?>{
+          'show': collapsed,
+        });
+      }
     }
     calls.add(ConstructorCall(type, args));
   }
@@ -102,7 +147,15 @@ Object _withoutNulls(Object value) {
 class HubViewBoard extends StatefulWidget {
   final Map<String, dynamic> package;
   final void Function(String taskId)? onTask;
-  const HubViewBoard({super.key, required this.package, this.onTask});
+
+  /// The room's open tasks, when counted.
+  final int? openCount;
+  const HubViewBoard({
+    super.key,
+    required this.package,
+    this.onTask,
+    this.openCount,
+  });
 
   @override
   State<HubViewBoard> createState() => _HubViewBoardState();
@@ -112,6 +165,9 @@ class _HubViewBoardState extends State<HubViewBoard> {
   final Runtime _runtime = Runtime();
   final DynamicContent _content = DynamicContent();
   int _count = 0;
+
+  /// The closed column as the user left it; null until the head was tapped.
+  bool? _closedShown;
   String _drawn = '';
 
   @override
@@ -124,8 +180,9 @@ class _HubViewBoardState extends State<HubViewBoard> {
   @override
   void didUpdateWidget(HubViewBoard old) {
     super.didUpdateWidget(old);
-    if (!identical(old.package, widget.package) &&
-        jsonEncode(widget.package) != _drawn) {
+    if (old.openCount != widget.openCount ||
+        !identical(old.package, widget.package) &&
+            jsonEncode(widget.package) != _drawn) {
       _load();
     }
   }
@@ -140,7 +197,11 @@ class _HubViewBoardState extends State<HubViewBoard> {
   /// purpose: the package as an rfw library with one declaration per widget.
   void _load() {
     _drawn = jsonEncode(widget.package);
-    final calls = _calls(widget.package['widgets']);
+    final calls = _calls(
+      widget.package['widgets'],
+      _closedShown,
+      widget.openCount,
+    );
     _count = calls.length;
     _runtime.update(
       _viewName,
@@ -170,6 +231,12 @@ class _HubViewBoardState extends State<HubViewBoard> {
             onEvent: (name, args) {
               final id = args['id'];
               if (name == 'task' && id is String) widget.onTask?.call(id);
+              if (name == 'closed') {
+                setState(() {
+                  _closedShown = args['show'] == true;
+                  _load();
+                });
+              }
             },
           ),
         ),

@@ -1418,6 +1418,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="connect" kind="button" semantics-id="hub-overview.connect" />
     <widget id="sync-state" kind="text" semantics-id="hub-overview.sync-state" />
     <widget id="entry" kind="button" semantics-id="hub-overview.entry" />
+    <widget id="link" kind="button" semantics-id="hub-overview.link" />
+    <widget id="hint-connect" kind="button" semantics-id="hub-overview.hint-connect" />
+    <widget id="closed-toggle" kind="button" semantics-id="hub-overview.closed-toggle" />
   </screen>
 
   
@@ -1447,6 +1450,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-none-closed" action="expect-absent" semantics-id="hub-overview.column-closed" platforms="headless" />
     <step id="open-card" action="tap" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
     <step id="close-task" action="tap" semantics-id="hub-overview.task-status" value="Closed" platforms="headless" />
+    <step id="show-closed" action="tap" semantics-id="hub-overview.closed-toggle" platforms="headless" />
     <step id="expect-closed" action="expect-text" semantics-id="hub-overview.column-closed" value="write the report" platforms="headless" />
     <step id="expect-none-open" action="expect-absent" semantics-id="hub-overview.column-open" platforms="headless" />
   </scenario>
@@ -1455,6 +1459,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        connected, the state is shown and the invitation field leaves. -->
   <scenario id="hub-connect">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-hint" action="expect-present" semantics-id="hub-overview.hint-connect" platforms="headless" />
+    <step id="open-connection" action="tap" semantics-id="hub-overview.link" platforms="headless" />
     <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="stand-in-invitation" platforms="headless" />
     <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
     <step id="expect-synced" action="expect-text" semantics-id="hub-overview.sync-state" value="Synced" platforms="headless" />

@@ -314,6 +314,9 @@ SEMANTICS_IDS = {
         'connect': 'hub-overview.connect',
         'sync-state': 'hub-overview.sync-state',
         'entry': 'hub-overview.entry',
+        'link': 'hub-overview.link',
+        'hint-connect': 'hub-overview.hint-connect',
+        'closed-toggle': 'hub-overview.closed-toggle',
     },
     'fleet-hub': {
         'space': 'fleet-hub.space',

@@ -8,5 +8,6 @@ expect-open	expect-text	hub-overview.column-open	-	-	-	write the report	-	yes
 expect-none-closed	expect-absent	hub-overview.column-closed	-	-	-	-	-	yes
 open-card	tap	hub-overview.column-open	-	-	-	write the report	-	yes
 close-task	tap	hub-overview.task-status	-	-	-	Closed	-	yes
+show-closed	tap	hub-overview.closed-toggle	-	-	-	-	-	yes
 expect-closed	expect-text	hub-overview.column-closed	-	-	-	write the report	-	yes
 expect-none-open	expect-absent	hub-overview.column-open	-	-	-	-	-	yes

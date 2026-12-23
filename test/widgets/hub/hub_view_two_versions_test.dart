@@ -92,6 +92,12 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      // the closed column comes folded
+      final folded = find.byIcon(Icons.chevron_right);
+      if (folded.evaluate().isNotEmpty) {
+        await t.tap(folded);
+        await t.pumpAndSettle();
+      }
       return _dump(t);
     }
 

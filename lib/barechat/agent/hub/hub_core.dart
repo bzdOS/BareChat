@@ -17,6 +17,7 @@ import 'dart:convert';
 
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:path_provider/path_provider.dart';
 
 /// Runs one core export and returns its JSON envelope.
@@ -35,7 +36,10 @@ class HubRoom {
   final String slug;
   final String name;
   final int? open;
-  const HubRoom(this.id, this.slug, this.name, {this.open});
+
+  /// Unix seconds of the room's newest record.
+  final int? at;
+  const HubRoom(this.id, this.slug, this.name, {this.open, this.at});
 }
 
 /// The sync state; [done] of [total] while a join loads the hub.
@@ -83,6 +87,9 @@ class HubCore {
   final Future<String> Function() _directory;
   Future<void>? _opening;
 
+  /// Open tasks of the whole hub as last read; null until the rooms were.
+  final ValueNotifier<int?> openTasks = ValueNotifier(null);
+
   /// The one sync in flight; [_changed] asks it for one more round.
   Future<void>? _syncing;
   bool _changed = false;
@@ -124,7 +131,7 @@ class HubCore {
   Future<List<HubRoom>> rooms() async {
     await _ensureOpen();
     final list = await _ask('barechat_hub_rooms');
-    return [
+    final rooms = [
       if (list is List)
         for (final r in list.whereType<Map>())
           HubRoom(
@@ -132,7 +139,16 @@ class HubCore {
             '${r['slug']}',
             '${r['name']}',
             open: (r['open'] as num?)?.toInt(),
+            at: (r['at'] as num?)?.toInt(),
           ),
+    ];
+    if (rooms.any((r) => r.open != null)) {
+      openTasks.value = rooms.fold<int>(0, (n, r) => n + (r.open ?? 0));
+    }
+    // The core's order (newest first), the rooms with nothing open at the end.
+    return [
+      ...rooms.where((r) => r.open != 0),
+      ...rooms.where((r) => r.open == 0),
     ];
   }
 

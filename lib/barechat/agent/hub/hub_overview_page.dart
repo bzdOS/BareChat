@@ -4,8 +4,9 @@
 
 // START_AI_HEADER
 // module: lib/barechat/agent/hub/hub_overview_page.dart
-// purpose: The hub page: projects, the plugin's view of the chosen one, adding a
-//   task, changing its status, connecting a fleet hub and the sync state.
+// purpose: The hub page: projects, the chosen one's name and counts, the
+//   plugin's view of it, adding a task, changing its status; connecting a fleet
+//   hub and the sync state in the header.
 // intent: needs no account. Everything shown comes from the core through
 //   [HubCore]; the invitation is typed into one field and kept nowhere.
 // END_AI_HEADER
@@ -14,6 +15,7 @@ import 'dart:async';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
 import 'package:flutter/material.dart';
@@ -287,7 +289,10 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.agentHubOverviewTitle)),
+      appBar: AppBar(
+        title: Text(l10n.agentHubOverviewTitle),
+        actions: _connectionActions(context),
+      ),
       body: LayoutBuilder(
         builder: (context, size) {
           final wide = size.maxWidth >= _sideListFrom;
@@ -295,9 +300,10 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _syncLine(context),
-              if (_joined == false) _inviteRow(l10n),
-              if (!wide) _projectStrip(),
+              if (!wide && _rooms.length > 1) _projectStrip(),
+              if (_room case final room?) _projectHead(context, room),
               _newTaskRow(l10n),
+              if (_empty) _emptyHint(context),
               Expanded(child: _board()),
             ],
           );
@@ -305,12 +311,212 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: 220, child: _projectList()),
+              SizedBox(width: 240, child: _projectList()),
               const VerticalDivider(width: 1),
-              Expanded(child: content),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: content,
+                  ),
+                ),
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// The hub's own stub project is called in the user's language.
+  String _name(HubRoom r) => r.slug == 'home' && r.name == 'Home'
+      ? L10n.of(context).hubHomeProject
+      : r.name;
+
+  String _stateText(L10n l10n) {
+    final percent = _sync.percent;
+    final state = switch (_sync.state) {
+      'synced' => l10n.hubSynced,
+      'syncing' =>
+        percent == null ? l10n.hubSyncing : l10n.hubLoadingPercent(percent),
+      _ => l10n.hubOffline,
+    };
+    return _sync.unsent ? '$state · ${l10n.hubUnsent}' : state;
+  }
+
+  // START_HUB_PAGE_CONNECTION
+  /// purpose: the fleet connection in the header: its state once there is one,
+  ///   and the button that opens it.
+  List<Widget> _connectionActions(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    // a hub of this device alone has no link to speak of
+    final linked = _joined == true || _joining;
+    return [
+      if (linked)
+        Center(
+          child: Semantics(
+            identifier: HubOverviewIds.syncState,
+            child: Text(_stateText(l10n), style: theme.textTheme.bodySmall),
+          ),
+        ),
+      Semantics(
+        identifier: HubOverviewIds.link,
+        button: true,
+        child: IconButton(
+          tooltip: l10n.hubConnectTitle,
+          icon: Icon(
+            !linked
+                ? Icons.link
+                : _sync.refusal != null || _sync.state == 'offline'
+                ? Icons.cloud_off_outlined
+                : _sync.state == 'syncing'
+                ? Icons.cloud_sync_outlined
+                : Icons.cloud_done_outlined,
+          ),
+          onPressed: _openConnection,
+        ),
+      ),
+    ];
+  }
+
+  /// purpose: the invitation is asked once, here; a joined hub shows its state.
+  Future<void> _openConnection() async {
+    final l10n = L10n.of(context);
+    final material = MaterialLocalizations.of(context);
+    final ask = _joined != true && !_joining;
+    final connect = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        void submit() {
+          if (_invite.text.trim().isNotEmpty) Navigator.of(context).pop(true);
+        }
+
+        return AlertDialog(
+          title: Text(l10n.hubConnectTitle),
+          content: ask
+              ? Semantics(
+                  identifier: HubOverviewIds.invite,
+                  child: TextField(
+                    controller: _invite,
+                    autofocus: true,
+                    // The invitation holds keys: not suggested, learned or
+                    // shown.
+                    obscureText: true,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    decoration: InputDecoration(hintText: l10n.hubInvite),
+                    onSubmitted: (_) => submit(),
+                  ),
+                )
+              : Text(_stateText(l10n)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(
+                ask ? material.cancelButtonLabel : material.closeButtonLabel,
+              ),
+            ),
+            if (ask)
+              Semantics(
+                identifier: HubOverviewIds.connect,
+                button: true,
+                child: FilledButton(
+                  onPressed: submit,
+                  child: Text(l10n.hubConnect),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+    if (!mounted) return;
+    if (connect == true) {
+      await _join();
+    } else {
+      _invite.clear();
+    }
+  }
+  // END_HUB_PAGE_CONNECTION
+
+  // START_HUB_PAGE_EMPTY
+  /// purpose: a hub of this device with no task anywhere says so, with the way
+  ///   to connect.
+  bool get _empty {
+    final widgets = _view?['widgets'];
+    return _joined == false &&
+        !_joining &&
+        _rooms.every((r) => (r.open ?? 0) == 0) &&
+        widgets is List &&
+        !widgets.any(_hasCards);
+  }
+
+  static bool _hasCards(Object? entry) {
+    final data = entry is Map ? entry['data'] : null;
+    final columns = data is Map ? data['columns'] : null;
+    return columns is Map &&
+        columns.values.any((c) => c is List && c.isNotEmpty);
+  }
+
+  Widget _emptyHint(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.hubEmptyHint,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Semantics(
+            identifier: HubOverviewIds.hintConnect,
+            button: true,
+            child: TextButton.icon(
+              onPressed: _openConnection,
+              icon: const Icon(Icons.link, size: 18),
+              label: Text(l10n.hubEmptyConnect),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  // END_HUB_PAGE_EMPTY
+
+  /// purpose: which project is below: its name, open tasks and last movement.
+  Widget _projectHead(BuildContext context, HubRoom room) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final facts = [
+      if (room.open case final open?) l10n.hubOpenCount(open),
+      if (room.at case final at?)
+        l10n.hubChanged(
+          formatTimestamp(at * 1000, Localizations.localeOf(context)),
+        ),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _name(room),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleLarge,
+          ),
+          if (facts.isNotEmpty)
+            Text(
+              facts,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -321,13 +527,23 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     itemCount: _rooms.length,
     itemBuilder: (context, i) {
       final r = _rooms[i];
+      final theme = Theme.of(context);
+      final quiet = r.open == 0 && r.id != _room?.id;
       return Semantics(
         identifier: HubOverviewIds.project,
         child: ListTile(
           dense: true,
-          title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: r.open == null ? null : Text('${r.open}'),
+          title: Text(
+            _name(r),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: quiet
+                ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
+                : null,
+          ),
+          trailing: (r.open ?? 0) == 0 ? null : Text('${r.open}'),
           selected: r.id == _room?.id,
+          selectedTileColor: theme.colorScheme.primaryContainer,
           onTap: () => _choose(r),
         ),
       );
@@ -347,6 +563,10 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                 key: ValueKey(_viewRoom),
                 package: view,
                 onTask: _pickStatus,
+                openCount: _rooms
+                    .where((r) => r.id == _viewRoom)
+                    .firstOrNull
+                    ?.open,
               ),
             ),
           ),
@@ -365,38 +585,17 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   }
 
   // START_HUB_PAGE_SYNC_LINE
-  /// purpose: the sync state, the unsent mark, the load percent and the failure.
+  /// purpose: the load percent and what went wrong.
   Widget _syncLine(BuildContext context) {
     final l10n = L10n.of(context);
     final percent = _sync.percent;
-    final state = switch (_sync.state) {
-      'synced' => l10n.hubSynced,
-      'syncing' =>
-        percent == null ? l10n.hubSyncing : l10n.hubLoadingPercent(percent),
-      _ => l10n.hubOffline,
-    };
     final error = _error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // a hub of this device alone has no link to speak of
-        if (_joined == true || _joining)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-            child: Semantics(
-              identifier: HubOverviewIds.syncState,
-              child: Text(
-                _sync.unsent ? '$state · ${l10n.hubUnsent}' : state,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ),
         if (_joining)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-            child: LinearProgressIndicator(
-              value: percent == null ? null : percent / 100,
-            ),
+          LinearProgressIndicator(
+            value: percent == null ? null : percent / 100,
           ),
         for (final line in [
           if (_joinError case final why?) l10n.hubJoinFailed(why),
@@ -415,66 +614,63 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   }
   // END_HUB_PAGE_SYNC_LINE
 
-  Widget _inviteRow(L10n l10n) => _fieldRow(
-    fieldId: HubOverviewIds.invite,
-    buttonId: HubOverviewIds.connect,
-    controller: _invite,
-    hint: l10n.hubInvite,
-    label: l10n.hubConnect,
-    icon: Icons.link,
-    // The invitation holds keys: not suggested, learned or shown.
-    secret: true,
-    onSubmit: _joining ? null : _join,
-  );
-
-  Widget _newTaskRow(L10n l10n) => _fieldRow(
-    fieldId: HubOverviewIds.newTask,
-    buttonId: HubOverviewIds.addTask,
-    controller: _title,
-    hint: l10n.hubNewTask,
-    label: l10n.hubAddTask,
-    icon: Icons.add_task,
-    onSubmit: _addTask,
-  );
-
-  Widget _fieldRow({
-    required String fieldId,
-    required String buttonId,
-    required TextEditingController controller,
-    required String hint,
-    required String label,
-    required IconData icon,
-    required VoidCallback? onSubmit,
-    bool secret = false,
-  }) => Padding(
+  Widget _newTaskRow(L10n l10n) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 8, 6, 0),
     child: Row(
       children: [
         Expanded(
           child: Semantics(
-            identifier: fieldId,
+            identifier: HubOverviewIds.newTask,
             child: TextField(
-              controller: controller,
-              obscureText: secret,
-              enableSuggestions: !secret,
-              autocorrect: !secret,
-              decoration: InputDecoration(hintText: hint, isDense: true),
-              onSubmitted: (_) => onSubmit?.call(),
+              controller: _title,
+              decoration: InputDecoration(
+                hintText: l10n.hubNewTask,
+                isDense: true,
+              ),
+              onSubmitted: (_) => _addTask(),
             ),
           ),
         ),
         Semantics(
-          identifier: buttonId,
+          identifier: HubOverviewIds.addTask,
           button: true,
           child: IconButton(
-            tooltip: label,
-            icon: Icon(icon),
-            onPressed: onSubmit,
+            tooltip: l10n.hubAddTask,
+            icon: const Icon(Icons.add_task),
+            onPressed: _addTask,
           ),
         ),
       ],
     ),
   );
+
+  /// The name, and the open count set apart from it as in the wide list.
+  Widget _chipLabel(BuildContext context, HubRoom r) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = r.id == _room?.id;
+    final color = selected
+        ? scheme.onPrimaryContainer
+        : r.open == 0
+        ? scheme.onSurfaceVariant
+        : scheme.onSurface;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(_name(r), style: TextStyle(color: color)),
+        if ((r.open ?? 0) > 0) ...[
+          const SizedBox(width: 10),
+          Text(
+            '${r.open}',
+            style: TextStyle(
+              color: selected
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 
   Widget _projectStrip() => SizedBox(
     height: 48,
@@ -489,7 +685,8 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           child: Semantics(
             identifier: HubOverviewIds.project,
             child: ChoiceChip(
-              label: Text(r.open == null ? r.name : '${r.name} ${r.open}'),
+              label: _chipLabel(context, r),
+              selectedColor: Theme.of(context).colorScheme.primaryContainer,
               selected: r.id == _room?.id,
               onSelected: (_) => _choose(r),
             ),
