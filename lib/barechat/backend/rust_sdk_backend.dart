@@ -1578,12 +1578,13 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// A send that answers `{"event_id":...}`, off the UI isolate. A
   /// [RustSdkBackend.withLookup] stand-in for [symbol] is a closure over its
   /// caller's state and cannot be carried to another isolate: it answers here.
-  Future<String?> _eventIdOffUi(String symbol, List<String> args) async {
+  Future<String?> _eventIdOffUi(String symbol, List<String> args,
+      {String? lane}) async {
     _check();
     final address = _handle.address;
     final fake = _fakeLookup?.call(symbol);
     return _eventIdOf(await _guardedOffIsolate(() => roomWrites.run(
-        RoomWriteQueue.laneOf(args),
+        lane ?? RoomWriteQueue.laneOf(args),
         () async => fake != null
             ? _fakedStringCall(fake, args)
             : await _stringArgsIsolate(symbol, address, args))));
@@ -1635,8 +1636,11 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   @override
   Future<String?> sendCallEvent(
           String roomId, String eventType, String contentJson) =>
+      // Calls keep their own order (invite, candidates, hang-up) and never
+      // wait behind the room's slower writes.
       _eventIdOffUi(
-          'barechat_send_call_event', [roomId, eventType, contentJson]);
+          'barechat_send_call_event', [roomId, eventType, contentJson],
+          lane: '$roomId call');
 
   @override
   Future<String?> sendBeaconUpdate(

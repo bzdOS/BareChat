@@ -61,6 +61,19 @@ void main() {
     ]);
   });
 
+  test('a slow write of the room does not hold its call', () async {
+    final b = backend();
+    final gate = Completer<void>();
+    final slow = b.roomWrites.run('!a:s', () => gate.future);
+
+    final hangup = b.sendCallEvent('!a:s', 'm.call.hangup', '{}');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(seen, ['!a:s m.call.hangup']);
+
+    gate.complete();
+    await Future.wait([slow, hangup]);
+  });
+
   test('a failed write does not stop the next one', () async {
     final b = backend();
     var first = true;
