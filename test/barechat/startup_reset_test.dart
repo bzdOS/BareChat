@@ -3,13 +3,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/app/local_data_reset.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
+import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/startup.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -130,6 +133,51 @@ void main() {
       expect(prefs.getStringList('accounts'), isNull);
       expect(prefs.getInt('active_account'), isNull);
       expect(prefs.getString(PrefKeys.themeMode), 'dark');
+    });
+
+    test('the keys of the deleted stores are forgotten, and no others', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final keys = StoreKeyService();
+      final stores = ['${dir.path}/barechat.db', '${dir.path}/barechat_77.db'];
+      final other = '${dir.path}/elsewhere/barechat.db';
+      Directory(stores[0]).createSync();
+      File(stores[1]).createSync();
+      for (final path in [...stores, other]) {
+        await keys.keyFor(path, randomB64: (n) => base64Encode(List.filled(n, 7)));
+      }
+
+      await resetLocalData(
+        docsDir: dir.path,
+        prefs: prefs,
+        hub: _hub(dir),
+        keys: keys,
+      );
+
+      for (final path in stores) {
+        expect(await keys.existingKeyFor(path), isNull);
+      }
+      expect(await keys.existingKeyFor(other), isNotNull);
+    });
+
+    test('a secure storage that fails or hangs does not stop a reset', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      for (final keys in [
+        FakeStoreKeys()..error = StateError('locked'),
+        FakeStoreKeys()..hang = true,
+      ]) {
+        Directory('${dir.path}/barechat.db').createSync();
+        await resetLocalData(
+          docsDir: dir.path,
+          prefs: prefs,
+          hub: _hub(dir),
+          keys: keys,
+          budget: const Duration(milliseconds: 100),
+        );
+        expect(Directory('${dir.path}/barechat.db').existsSync(), isFalse);
+      }
     });
 
     test('a missing data directory is not an error', () async {
