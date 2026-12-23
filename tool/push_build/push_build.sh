@@ -148,13 +148,13 @@ MEMINFO="${PB_MEMINFO:-/proc/meminfo}"
 #   scripts/build_guard.sh names BG_DF_OVERRIDE_GB) — and that deferral, unlike the memory
 #   stop, writes one "disk-stop" line into the journal (disk_stop_note), because a build that
 #   never started leaves no run directory to read. Before a build the build tree over
-#   BT_CEILING_KB loses its regenerable build/ (bt_clean) and the cleaning is one "bt-clean"
+#   BT_CEILING_KB loses its longest unused cargo artifacts, then build/ (bt_clean); each is one "bt-clean"
 #   journal line, in the free-form shape the journal already carries (fail-keep, pin-fail).
 # context: The guards run inside process(), after mem_ok and before any state is touched, so
 #   a deferred tick costs one measurement and retries the sha next tick; the ceiling clean
 #   runs in the same tick that then builds, so cleaning never costs the tick its verdict.
 # END_SPACE_GUARDS
-BT_CEILING_KB="${PB_BT_CEILING_KB:-20971520}"    # 20 GiB build tree; over it build/ is cleaned
+BT_CEILING_KB="${PB_BT_CEILING_KB:-20971520}"    # 20 GiB build tree; over it bt_clean evicts
 MIN_DISK_KB="${PB_MIN_DISK_KB:-30720000}"        # 30 GiB free on DF_DIR; under it no build starts
 DF_DIR="${PB_DF_DIR:-/}"
 DEFAULT_TASK="${PB_DEFAULT_TASK:-}"
@@ -632,16 +632,44 @@ disk_stop_note() { # $1 = branch, $2 = reason
   printf '%s\tdisk-stop\t%s\t%s\n' "$(now)" "$1" "$2" | jappend 2>/dev/null || :
 }
 
-# Over the ceiling the regenerable build/ of the build tree is removed before the build.
+# START_BT_CLEAN
+# purpose: Keep the build tree under BT_CEILING_KB without throwing away what the builds use.
+# intent: The tree grows in the cargo target dirs (23.12: 15.8 of 22.4 GB, superseded hashes of the core
+#   and test binaries, 0.3-1 GB each), while removing build/ (5 GB) cost a full Flutter rebuild every time.
+#   So the longest unused files of native/*/target go first, only until the tree fits: deps/,
+#   incremental/ and the top-level copies, never build/ (a build script's OUT_DIR is not rechecked by
+#   cargo) or .fingerprint/. Last use is the later of atime and mtime; a file and its hard links are one
+#   entry. A missing output makes cargo rebuild that unit. build/ is removed only when that is not enough.
+# input: $1 branch (named in the journal line).
+# sideEffects: removes files; one bt-clean journal line per kind of removal.
+bt_evict() { # need_kB -> prints the kB freed
+  find "$WT"/native/*/target -type f ! -path '*/build/*' ! -path '*/.fingerprint/*' ! -name CACHEDIR.TAG \
+      -printf '%i\t%A@\t%T@\t%k\t%n\t%p\n' 2>/dev/null \
+    | awk -F'\t' '{u=($2+0>$3+0)?$2+0:$3+0; if(!($1 in kb)){kb[$1]=$4; links[$1]=$5} if(u>last[$1])last[$1]=u; seen[$1]++; paths[$1]=paths[$1] "\t" $6}
+        END{for(i in kb) if(seen[i]>=links[i]) printf "%.0f\t%d%s\n", last[i], kb[i], paths[i]}' \
+    | sort -n \
+    | { local freed=0 last kb paths
+        while [ "$freed" -lt "$1" ] && IFS=$'\t' read -r last kb paths; do
+          ( IFS=$'\t'; set -f; rm -f -- $paths ) && freed=$((freed + kb))
+        done
+        cat >/dev/null; echo "$freed"; }
+}
 bt_clean() { # $1 = branch (named in the journal line)
-  local bt
-  [ -d "$WT/build" ] || return 0
+  local bt freed
+  [ -d "$WT" ] || return 0
   bt="$(du -sk "$WT" 2>/dev/null | cut -f1)"; bt="${bt:-0}"
   [ "$bt" -gt "$BT_CEILING_KB" ] || return 0
+  freed="$(bt_evict $((bt - BT_CEILING_KB)))"; freed="${freed:-0}"
+  if [ "$freed" -gt 0 ]; then
+    printf '%s\tbt-clean\t%s\t%s\n' "$(now)" "$WT" \
+      "cargo target: ${freed}kB of the longest unused removed: tree ${bt}kB > ceiling ${BT_CEILING_KB}kB" | jappend 2>/dev/null || :
+  fi
+  [ $((bt - freed)) -gt "$BT_CEILING_KB" ] && [ -d "$WT/build" ] || return 0
   rm -rf "$WT/build" || return 0
   printf '%s\tbt-clean\t%s\t%s\n' "$(now)" "$WT" \
-    "build/ removed: tree ${bt}kB > ceiling ${BT_CEILING_KB}kB" | jappend 2>/dev/null || :
+    "build/ removed: tree $((bt - freed))kB > ceiling ${BT_CEILING_KB}kB" | jappend 2>/dev/null || :
 }
+# END_BT_CLEAN
 
 # START_PRUNE_SAID
 # purpose: Log what rm actually did: "removed" only when the directory is gone. A directory that
