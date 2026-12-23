@@ -9,6 +9,9 @@
 #   DEVICE, then the device syncs; the hub side merges what the device sent in a
 #   SECOND clone, and hub-k2.tsv is read from that clone, so an agreeing tree and
 #   tsv prove that two hubs converged, not that one folder was read.
+#   After that run, two devices of one hub go through a week without the
+#   network, an unconnected edit of one task, clocks an hour apart
+#   (k2_two_devices).
 # intent: no server, port or invitation: the repository is the whole exchange,
 #   and here it is a local path, or ssh behind the hub's device gate
 #   (K2_DEVICE_GATE=<device-gate.sh>: an sshd of the fixture's own on 127.0.0.1,
@@ -123,6 +126,18 @@ print(json.dumps({"url": sys.argv[1], "node": sys.argv[2]}))' "$K2_REPO" "$HUB_F
 }
 # END_K2_JOIN
 
+# The hub side of the exchange, as the node does it with what devices sent:
+# every refs/nodes/* merged into main in a clone of the repository.
+k2_hub_merge() {  # <clone dir>
+  local ref
+  if [ ! -d "$1/.git" ]; then k2_git clone -q "$K2_REPO" "$1"; fi
+  k2_git -C "$1" fetch -q origin '+refs/nodes/*:refs/remotes/nodes/*'
+  for ref in $(k2_git -C "$1" for-each-ref --format='%(refname)' refs/remotes/nodes); do
+    k2_git -C "$1" merge -q --no-edit "$ref"
+  done
+  k2_git -C "$1" push -q origin main
+}
+
 # START_K2_EXCHANGE
 # contract:
 #   input: the device hub after the scenarios, K2_REPO.
@@ -134,7 +149,7 @@ print(json.dumps({"url": sys.argv[1], "node": sys.argv[2]}))' "$K2_REPO" "$HUB_F
 #     fixture. K2_SKIP_SYNC=1 merges without the device's sync.
 # sideEffects: writes the repository and the second clone.
 hub_fixture_exchange() {
-  local answer state="" main ref
+  local answer state="" main
   main="$(k2_git -C "$K2_REPO" rev-parse refs/heads/main)"
   if hub_fixture_skip_sync; then
     echo "k2 negative: the device does not sync"
@@ -155,17 +170,226 @@ hub_fixture_exchange() {
       exit 1
     fi
   fi
-  # The hub side: what the node exchange does with what devices sent.
-  k2_git clone -q "$K2_REPO" "$HUB_FIXTURE_STORE_DIR"
-  k2_git -C "$HUB_FIXTURE_STORE_DIR" fetch -q origin '+refs/nodes/*:refs/remotes/nodes/*'
-  for ref in $(k2_git -C "$HUB_FIXTURE_STORE_DIR" for-each-ref --format='%(refname)' refs/remotes/nodes); do
-    k2_git -C "$HUB_FIXTURE_STORE_DIR" merge -q --no-edit "$ref"
-  done
-  k2_git -C "$HUB_FIXTURE_STORE_DIR" push -q origin main
+  k2_hub_merge "$HUB_FIXTURE_STORE_DIR"
   printf '%s' "$HUB_FIXTURE_SEED_NODE" > "$HUB_FIXTURE_STORE_DIR.node"
   if [ -n "$state" ]; then printf '%s\n' "$state" > "$HUB_FIXTURE_STORE_DIR/.sync-status"; fi
 }
 # END_K2_EXCHANGE
+
+# START_K2_LIFE
+# purpose: what two devices of one hub go through: a week without the network,
+#   both editing one task unconnected, clocks an hour apart.
+#   Each runs the real console; only the clock is changed from outside.
+# input: a console binary and a C compiler (the moved clock); the devices reach
+#   the repository by its path.
+# output: one "k2 two devices: <case>: OK|FAIL" line per case; exit 1 when any
+#   case failed.
+# sideEffects: a repository and two device hubs of its own in the fixture dir.
+K2_A="bc-kdevicea"
+K2_B="bc-kdeviceb"
+K2_HOUR=3600
+K2_DAY=86400
+
+# The clock of one console run, moved by K2_CLOCK_OFFSET seconds.
+k2_clock() {
+  K2_CLOCK_SO="$K2_LIFE/clock.so"
+  "${CC:-cc}" -shared -fPIC -o "$K2_CLOCK_SO" -x c - <<'C'
+#define _GNU_SOURCE
+#include <stdlib.h>
+#include <sys/syscall.h>
+#include <time.h>
+#include <unistd.h>
+int clock_gettime(clockid_t id, struct timespec *out) {
+  int rc = (int)syscall(SYS_clock_gettime, id, out);
+  const char *offset = getenv("K2_CLOCK_OFFSET");
+  if (rc == 0 && offset && id == CLOCK_REALTIME) out->tv_sec += atol(offset);
+  return rc;
+}
+C
+}
+
+# One console command of a device ("seed" is the node's own hub).
+k2_on() {  # <a|b|seed> <clock offset, s> <hub-local args>...
+  local device="$1" offset="$2"
+  shift 2
+  BC_HUB_DIR="$K2_LIFE/$device/hub" K2_CLOCK_OFFSET="$offset" LD_PRELOAD="$K2_CLOCK_SO" \
+    "$BC_CONSOLE_BIN" hub-local "$@"
+}
+
+k2_call() {  # <device> <offset> <tool> <key> <value>... -> the answer line
+  local device="$1" offset="$2" tool="$3"
+  shift 3
+  k2_on "$device" "$offset" call "$tool" "$(python3 -c \
+    'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' "$@")"
+}
+
+k2_add() {  # <device> <offset> <title> -> the new task's id
+  k2_result id "$(k2_call "$1" "$2" task_add title "$3" project life)"
+}
+
+# The device's sync, which must succeed and be accepted.
+k2_sync() {  # <device>
+  local answer
+  answer="$(k2_on "$1" 0 sync)"
+  if [ "$(k2_result state "$answer")" != "synced" ] || [ "$(k2_result verdict.ok "$answer")" != "true" ]; then
+    echo "k2 fixture: the sync of device $1 did not succeed: $answer" >&2
+    exit 1
+  fi
+}
+
+# Every device sends, the hub merges, every device takes.
+k2_converge() {  # <device that sends first> <the other>
+  k2_sync "$1"
+  k2_sync "$2"
+  k2_hub_merge "$K2_LIFE/merge"
+  k2_sync "$1"
+  k2_sync "$2"
+}
+
+k2_tasks() {  # <device> -> one "title|priority|closed" line per task, sorted
+  k2_on "$1" 0 call task_list '{}' | python3 -c 'import json, sys
+for c in json.load(sys.stdin)["result"]["items"]:
+    print("%s|%s|%s" % (c["title"], c.get("priority", "-"), "closed" if c["closed"] else "open"))' | LC_ALL=C sort
+}
+
+k2_expect() {  # <what> <device> <line its task list must hold>
+  local tasks
+  tasks="$(k2_tasks "$2")"
+  if ! printf '%s\n' "$tasks" | grep -qxF -- "$3"; then
+    echo "k2 two devices: $1: device $2 lacks '${3:0:200}'; it has:" >&2
+    printf '%s\n' "$tasks" | cut -c1-200 >&2
+    K2_CASE_OK=0
+  fi
+}
+
+k2_both() {  # <what> <line> - both devices hold it
+  k2_expect "$1" a "$2"
+  k2_expect "$1" b "$2"
+}
+
+k2_same() {  # <what> - the two devices show one list
+  if [ "$(k2_tasks a)" != "$(k2_tasks b)" ]; then
+    echo "k2 two devices: $1: the devices show different tasks" >&2
+    diff <(k2_tasks a) <(k2_tasks b) | cut -c1-200 >&2 || true
+    K2_CASE_OK=0
+  fi
+}
+
+k2_verdict() {  # <case>
+  if [ "$K2_CASE_OK" = 1 ]; then
+    echo "k2 two devices: $1: OK"
+  else
+    echo "k2 two devices: $1: FAIL"
+    K2_FAILED=1
+  fi
+  K2_CASE_OK=1
+}
+
+# The hub both devices join: its tasks were made more than a week ago.
+k2_life_setup() {
+  local answer device node
+  K2_LIFE="$HUB_FIXTURE_DIR/life"
+  K2_REPO="$K2_LIFE/hub.git"
+  mkdir -p "$K2_LIFE/seed/hub" "$K2_LIFE/a" "$K2_LIFE/b"
+  k2_clock
+  printf '%s' "$HUB_FIXTURE_SEED_NODE" > "$K2_LIFE/seed/hub.node"
+  K2_WEEK_TASK="$(k2_add seed "-$((8 * K2_DAY))" "week task")"
+  K2_SHARED_TASK="$(k2_add seed "-$((8 * K2_DAY))" "shared task")"
+  k2_git init -q -b main "$K2_LIFE/seed/hub"
+  printf 'presence/\n' >> "$K2_LIFE/seed/hub/.git/info/exclude"
+  k2_git -C "$K2_LIFE/seed/hub" add -A
+  k2_git -C "$K2_LIFE/seed/hub" commit -q -m "k2 node hub"
+  k2_git clone -q --bare "$K2_LIFE/seed/hub" "$K2_REPO"
+  for device in a b; do
+    node="$K2_A"
+    [ "$device" = a ] || node="$K2_B"
+    printf '%s' "$node" > "$K2_LIFE/$device/hub.node"
+    printf '{"url": "%s", "node": "%s"}' "$K2_REPO" "$node" > "$K2_LIFE/$device/join.json"
+    answer="$(k2_on "$device" 0 join "@$K2_LIFE/$device/join.json")"
+    if [ "$(k2_result state "$answer")" != "synced" ]; then
+      echo "k2 fixture: device $device did not join: $answer" >&2
+      exit 1
+    fi
+  done
+}
+
+# Device a is a week without the network; b works and syncs meanwhile.
+k2_case_week_offline() {
+  local week="-$((7 * K2_DAY))"
+  k2_call a "$week" task_set id "$K2_WEEK_TASK" title "week task, a a week ago" priority low >/dev/null
+  k2_add a "$week" "made by a offline" >/dev/null
+  k2_call b 0 task_set id "$K2_WEEK_TASK" title "week task, b today" >/dev/null
+  k2_add b 0 "made by b meanwhile" >/dev/null
+  k2_sync b
+  k2_hub_merge "$K2_LIFE/merge"
+  k2_converge a b
+  # The later title, and the field only a touched.
+  k2_both "a week offline" "week task, b today|low|open"
+  k2_both "a week offline" "made by a offline|-|open"
+  k2_both "a week offline" "made by b meanwhile|-|open"
+  k2_same "a week offline"
+  k2_verdict "a week offline"
+}
+
+# Both edit one task unconnected; the later edit reaches the hub first.
+k2_case_both_edit() {
+  local text
+  k2_call a -600 task_set id "$K2_SHARED_TASK" title "shared, a earlier" priority high >/dev/null
+  k2_call b 0 task_set id "$K2_SHARED_TASK" title "shared, b later" >/dev/null
+  k2_converge b a
+  k2_both "both edit one task" "shared, b later|high|open"
+  k2_same "both edit one task"
+  # The title that lost stays in the hub's history of the task.
+  for text in "shared, a earlier" "shared, b later"; do
+    if ! grep -qF -- "$text" "$K2_LIFE"/merge/tasks.*.events.jsonl; then
+      echo "k2 two devices: both edit one task: the hub has no record of '$text'" >&2
+      K2_CASE_OK=0
+    fi
+  done
+  k2_verdict "both edit one task"
+}
+
+# b's clock is an hour behind: what it does to a task a has just made.
+k2_case_clock_behind() {
+  local id
+  id="$(k2_add a 0 "slow clock task")"
+  k2_converge a b
+  k2_call b "-$K2_HOUR" task_set id "$id" status done >/dev/null
+  k2_converge b a
+  k2_both "clock an hour behind" "slow clock task|-|closed"
+  k2_same "clock an hour behind"
+  k2_verdict "clock an hour behind"
+}
+
+# b's clock is an hour ahead: a field only b touched and one a set after it both
+# stay, and where both set one field the devices still show one value.
+k2_case_clock_ahead() {
+  local id
+  id="$(k2_add a 0 "fast clock task")"
+  k2_converge a b
+  k2_call b "$K2_HOUR" task_set id "$id" priority low title "fast clock task, b" >/dev/null
+  k2_call a 0 task_set id "$id" title "fast clock task, a after b" >/dev/null
+  k2_converge a b
+  k2_same "clock an hour ahead"
+  if [ "$(k2_tasks a | grep -c '^fast clock task, [ab].*|low|open$')" != 1 ]; then
+    echo "k2 two devices: clock an hour ahead: b's priority or the title is gone:" >&2
+    k2_tasks a | cut -c1-200 >&2
+    K2_CASE_OK=0
+  fi
+  k2_verdict "clock an hour ahead"
+}
+
+k2_two_devices() {
+  K2_CASE_OK=1
+  K2_FAILED=0
+  k2_life_setup
+  k2_case_week_offline
+  k2_case_both_edit
+  k2_case_clock_behind
+  k2_case_clock_ahead
+  [ "$K2_FAILED" = 0 ]
+}
+# END_K2_LIFE
 
 k2_main() {
   hub_fixture_values
@@ -185,6 +409,7 @@ k2_main() {
   printf '%s' "$HUB_FIXTURE_CLIENT_NODE" > "$BC_HUB_DIR.node"
   k2_join
   hub_fixture_run
+  k2_two_devices
 }
 
 # Sourced by one_store.sh for the steps above; run only when executed.
