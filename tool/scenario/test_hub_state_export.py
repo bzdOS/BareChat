@@ -142,3 +142,56 @@ def test_agreeing_producers_are_green_and_a_store_only_entry_is_red():
             "".join("%s|%s\n" % r for r in hub_rows),
             "".join("%s\t%s\n" % r for r in E.state_rows(d)))
         assert "late" in out and "only hub" in out
+
+
+# A record held twice by the store: the client view collapses it, the verdict must not.
+def test_a_seeded_duplicate_reddens_the_verdict(capsys):
+    import tempfile
+    task = {"id": "n-1", "text": "one", "importance": "normal", "project": "p1", "assignee": "r1"}
+    decision = '{"kind": "decision", "text": "approved - go"}\n'
+    block = "\n## 2026-01-01 00:00 . from owner\nhello\n"
+    seeds = {
+        "task": (IDS["task-card"], "n-1 one"),
+        "journal": (IDS["hub-board"], "approved - go"),
+        "queue": (IDS["agent-step"], "hello"),
+    }
+    for part, row in seeds.items():
+        with tempfile.TemporaryDirectory() as d:
+            write_store(d, [task])
+            os.mkdir(os.path.join(d, "queues"))
+            with open(os.path.join(d, "journal.n.jsonl"), "w", encoding="utf-8") as fh:
+                fh.write(decision)
+            with open(os.path.join(d, "queues/r.n.queue.md"), "w", encoding="utf-8") as fh:
+                fh.write(block)
+            once = E.state_rows(d)
+            write_pair(d, once, once)
+            assert K.verify_config("k3", d) == 0, part
+            if part == "task":
+                write_store(d, [task, task])
+            elif part == "journal":
+                with open(os.path.join(d, "journal.n.jsonl"), "a", encoding="utf-8") as fh:
+                    fh.write(decision)
+            else:
+                with open(os.path.join(d, "queues/r.n.queue.md"), "a", encoding="utf-8") as fh:
+                    fh.write(block)
+            twice = E.state_rows(d)
+            assert twice.count(row) == 2, part
+            # the view still shows the record once
+            write_pair(d, once, twice)
+            capsys.readouterr()
+            assert K.verify_config("k3", d) == 1, part
+            assert "red: line count differs" in capsys.readouterr().out, part
+
+
+# The tree side keeps what the view shows: a row the client shows twice reaches the verdict.
+def test_the_tree_artefact_keeps_a_row_shown_twice():
+    import tempfile
+
+    import headless_runner as R
+    rows = [(IDS["project-room"], "p1"), (IDS["project-room"], "p1")]
+    drv = R.ConsoleDriver.__new__(R.ConsoleDriver)
+    drv._hub_rows = lambda: list(rows)
+    drv.record_all()
+    with tempfile.TemporaryDirectory() as d:
+        with open(R.write_tree("k3", drv.hub_rows, d), encoding="utf-8") as fh:
+            assert fh.read() == "%s|p1\n%s|p1\n" % (IDS["project-room"], IDS["project-room"])

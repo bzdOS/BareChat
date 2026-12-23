@@ -13,7 +13,8 @@
 # input: hub_state_export.py <hub_dir> [--out PATH]; env BC_HUB_STATE_SPACE overrides the
 #   space name the design fixes (the hub store itself carries no space name).
 # output: TSV rows "<semantics id>\t<value>" on stdout (or in --out), keys from the
-#   schema-generated ids_g; the space row and the registry rows, sorted.
+#   schema-generated ids_g; the space row and the store rows, sorted. A project room or an
+#   agent contact is one row per name; a stored record repeated in the store stays repeated.
 # sideEffects: reads the store; writes only the --out file when asked.
 # END_MODULE_HUB_STATE_EXPORT
 import argparse
@@ -112,8 +113,9 @@ def _journal(hub_dir):
 
 def _queue_texts(hub_dir):
     """The message texts of the queue files: a block starts at a `## ` header, its text is the
-    non-empty lines after it, joined by newlines (the same block shape the client core parses)."""
-    texts = set()
+    non-empty lines after it, joined by newlines (the same block shape the client core parses).
+    One entry per block: a repeated block is returned repeated."""
+    texts = []
     qdir = os.path.join(hub_dir, "queues")
     try:
         names = sorted(os.listdir(qdir))
@@ -131,12 +133,12 @@ def _queue_texts(hub_dir):
         for line in lines:
             if line.startswith("## "):
                 if block:
-                    texts.add("\n".join(block))
+                    texts.append("\n".join(block))
                 block = []
             elif block is not None and line.strip():
                 block.append(line)
         if block:
-            texts.add("\n".join(block))
+            texts.append("\n".join(block))
     return sorted(texts)
 
 
@@ -164,18 +166,21 @@ def _sync(hub_dir):
 # START_HUB_STORE_ROWS
 # contract:
 #   input: hub_dir - the hub folder a fixture created.
-#   output: sorted [(semantics id, value)]: one project-room row per project card and per
-#     project the stored tasks name, one agent-contact row per assignee they carry, one task-card and one
-#     task-status row per stored task, one thread row per journal line naming a task, the
-#     board's decision texts, the queue block texts and the sync field. A missing file is
-#     an empty part of the hub, not an error.
+#   output: sorted [(semantics id, value)]: one project-room row per distinct project a card
+#     or a stored task names, one agent-contact row per distinct assignee; then, as a multiset,
+#     one task-card and one task-status row per stored task, one thread row per journal line
+#     naming a task, one row per decision line and per queue block, and the sync field. A
+#     record the store holds twice is two rows, so the verdict sees a view that collapses it.
+#     A missing file is an empty part of the hub, not an error.
 # sideEffects: reads the store, journal and queue files only.
 def store_rows(hub_dir):
     tasks = _tasks(hub_dir)
     journal = _journal(hub_dir)
-    rows = [(HUB_IDS["project-room"], t["project"]) for t in tasks if t.get("project")]
-    rows += [(HUB_IDS["project-room"], slug) for slug in _project_cards(hub_dir)]
-    rows += [(HUB_IDS["agent-contact"], t["assignee"]) for t in tasks if t.get("assignee")]
+    # Names, not records: many tasks name the same project or assignee.
+    names = {(HUB_IDS["project-room"], t["project"]) for t in tasks if t.get("project")}
+    names |= {(HUB_IDS["project-room"], slug) for slug in _project_cards(hub_dir)}
+    names |= {(HUB_IDS["agent-contact"], t["assignee"]) for t in tasks if t.get("assignee")}
+    rows = list(names)
     for t in tasks:
         tid = str(t.get("id") or "")
         if not tid:
@@ -187,12 +192,12 @@ def store_rows(hub_dir):
     rows += [(HUB_IDS["hub-board"], text) for kind, text in journal if kind == "decision"]
     rows += [(HUB_IDS["agent-step"], text) for text in _queue_texts(hub_dir)]
     rows.append((HUB_IDS["sync"], _sync(hub_dir)))
-    return sorted(set(rows))
+    return sorted(rows)
 # END_HUB_STORE_ROWS
 
 
 def state_rows(hub_dir):
-    """All rows of the hub artefact: the space label and the store's registry rows, sorted
+    """All rows of the hub artefact: the space label and the store's rows, sorted
     like the client's tree so the pairwise verdict compares data, not write order."""
     return sorted([(HUB_IDS["space"], SPACE_NAME)] + store_rows(hub_dir))
 

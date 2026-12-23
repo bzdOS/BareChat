@@ -1565,10 +1565,7 @@ class ConsoleDriver(Driver):
 
     def record_all(self):
         """Record the whole final catalog view, so the tree artefact is the view's full state."""
-        self.hub_rows = []
-        for sid, value in self._hub_rows():
-            if (sid, value) not in self.hub_rows:
-                self.hub_rows.append((sid, value))
+        self.hub_rows = self._hub_rows()
 
     def _hub_values(self, sid):
         """Values the client shows for one semantics id, recorded as artefact rows."""
@@ -1843,7 +1840,7 @@ def write_tree(config, rows, out_dir=None):
         return None
     path = os.path.join(out_dir, "tree-%s.txt" % config)
     with open(path, "w", encoding="utf-8") as fh:
-        for key, value in sorted(set(rows)):
+        for key, value in sorted(rows):
             fh.write("%s|%s\n" % (key, value))
     return path
 
@@ -1911,7 +1908,7 @@ def main(argv):
     if saw_hub:
         path = write_tree(config, hub_rows, out_dir)
         print("tree: %s (%d row(s))" % (path or "not written (no config or BC_TREE_OUT_DIR)",
-                                        len(set(hub_rows))))
+                                        len(hub_rows)))
     print("summary: %d problem(s), %d skipped" % (bad, skipped))
     return 1 if bad else 0
 
