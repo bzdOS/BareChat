@@ -316,6 +316,9 @@ superseded() { # sha
 # subshell (slot_run -> --phase-build -> prepare_tree.sh -> flutter -> dart), and they write the shared build
 # tree: killing only the direct children left a `flutter gen-l10n` writing lib/l10n while the next run's prepare
 # started (13:43 on 09.12, a truncated l10n_sk.dart). The next run touches the tree only after this returns 0.
+# A process seen once stays in the list until it is dead: when its parent dies of the TERM, a survivor is
+# reparented and a walk from the roots no longer finds it (23.12: a superseded run's scenario kept driving the
+# phone for half an hour next to the new run's scenario).
 tree_pids() {
   local seen=" " todo="$*" next p c
   while [ -n "$todo" ]; do
@@ -330,9 +333,9 @@ tree_pids() {
   printf '%s\n' $seen
 }
 kill_tree() {
-  local pids p sig=TERM t0=$SECONDS alive grace="${PB_KILL_GRACE:-10}" max="${PB_KILL_WAIT:-30}"
+  local pids p sig=TERM t0=$SECONDS alive="" grace="${PB_KILL_GRACE:-10}" max="${PB_KILL_WAIT:-30}"
   while :; do
-    pids="$(tree_pids "$@")"
+    pids="$(tree_pids "$@" $alive)"
     alive=""; for p in $pids; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
     [ -n "$alive" ] || return 0
     [ $((SECONDS - t0)) -lt "$max" ] || return 1
@@ -1519,9 +1522,11 @@ phase_build() {
 # END_ANDROID_SCENARIO_STEP
 # The device is one: the lock $PB_DEVICE_LOCK is taken HERE, blocking up to LOCK_WAIT (default 3600 s, a
 # lock wait, not a scenario timeout), before the scenario's own `timeout 3600` starts, so waiting for
-# another run's whole scenario never eats this run's time. The scenario gets a private lock file
-# instead (it would otherwise block on the lock this shell holds). Busy for longer: rc 75 as the
-# scenario itself returned for a busy device.
+# another run's whole scenario never eats this run's time. The scenario gets its own lock file,
+# $PB_DEVICE_LOCK.scenario (it would otherwise block on the lock this shell holds): the same file for every
+# run, held by the scenario process itself, so a scenario that outlived its run still keeps the phone and the
+# next one waits for it instead of driving the same screen. Busy for longer: rc 75 as the scenario itself
+# returned for a busy device.
 # START_DEVICE_FIXTURES_DROP
 # purpose: Take this run's media fixtures off the device once its scenario ended. The scenario pushes every
 #   fixture into /sdcard/Download (the large one is 50-100 MB) and never removes it: on 12.12, 94 large files
@@ -1734,7 +1739,7 @@ phase_scenario() {
     if lane_acquire android-device "$DEVICE_LOCK" "$LOCK_WAIT" "push_build scenario ${dir##*/}"; then
       echo "STAGE scenario waited ${LANE_WAITED}s for android-device"; say "LANE android-device: waited ${LANE_WAITED}s ${dir##*/}"
       if supersede_stage android; then lane_release android-device; return 76; fi
-      SCN_DEVICE_LOCK="$dir/scenario-device.lock"
+      SCN_DEVICE_LOCK="$DEVICE_LOCK.scenario"
       android_lane_prepare
       android_env_guard "$dir"
     else
@@ -1759,7 +1764,7 @@ phase_scenario_body() {
   # PB_STAND_ACCOUNTS_FILE wins; STAND_ACCOUNTS_FILE is the configured stand fallback.
   # Neither set: a fresh empty per-run file, which the scenario refuses on (no names).
   local dir="$1" acc="${PB_STAND_ACCOUNTS_FILE:-${STAND_ACCOUNTS_FILE:-$1/accounts}}" sum port
-  if [ -n "${PB_SCENARIO_CMD:-}" ]; then $PB_SCENARIO_CMD "$dir"; return $?; fi   # test seam
+  if [ -n "${PB_SCENARIO_CMD:-}" ]; then SCENARIO_DEVICE_LOCK="$SCN_DEVICE_LOCK" $PB_SCENARIO_CMD "$dir"; return $?; fi   # test seam
   [ -f "$WT/tool/android_scenario/scenario.py" ] || { echo "STAGE scenario FAIL: tool/android_scenario/scenario.py is not in this tree"; return 95; }
   if [ -z "${PB_STAND_ACCOUNTS_FILE:-}" ] && [ -z "${STAND_ACCOUNTS_FILE:-}" ]; then
     : > "$acc"; chmod 600 "$acc"

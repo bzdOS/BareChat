@@ -9,6 +9,8 @@
 #   Linux build moves master, so the run is superseded while the grandchild lives; the next run's build stub
 #   records whether the grandchild is still alive. (b) the stub Android build prints "STAGE prepare FAIL"
 #   and returns 99 without cores.done: the Linux build must not run and the verdict names prepare.
+#   (c) as (a) with a grandchild that ignores TERM and is orphaned when its parent dies of it: it is killed
+#   before the next run. (d) every run hands the scenario the same lock file next to the device lock.
 # context: Usage: tool/push_build/test_push_build_supersede_tree.sh [script]
 # END_PUSH_BUILD_SUPERSEDE_TREE_TEST
 set -u
@@ -47,12 +49,12 @@ if [ -s "$T/wpid" ] && kill -0 "\$(cat "$T/wpid")" 2>/dev/null; then echo "\$1" 
 if [ -e "$T/pfail" ]; then echo "STAGE prepare FAIL"; exit 99; fi
 if [ -e "$T/spawn" ]; then
   rm -f "$T/spawn"; : > "\$3/cores.done"
-  ( echo \$BASHPID > "$T/wpid"; while :; do echo w >> "$T/writes"; sleep 0.05; done ) &
+  ( [ ! -e "$T/stubborn" ] || trap '' TERM; echo \$BASHPID > "$T/wpid"; while :; do echo w >> "$T/writes"; sleep 0.05; done ) &
   sleep 60
 fi
 echo apk > "\$3/app-x86_64-release.apk"; echo apk > "\$3/app-arm64-v8a-release.apk"
 ABEOF
-printf 'echo "ascn $1" >> "%s/alog"\n' "$T" > "$T/ascn.sh"
+printf 'echo "ascn $1" >> "%s/alog"\necho "$SCENARIO_DEVICE_LOCK" >> "%s/scnlock"\n' "$T" "$T" > "$T/ascn.sh"
 # Linux build stub: moves master once when $T/move exists; logs every call
 printf 'echo lbuild >> "%s/llog"\nif [ -e "%s/move" ]; then rm -f "%s/move"; bash "%s/mv.sh" > "%s/moved"; fi\n' "$T" "$T" "$T" "$T" "$T" > "$T/lbuild.sh"
 printf 'echo "$1" >> "%s/fedlog"\necho "GATE=1 REPEAT=1 SCENARIO=OK steps=1 table=/x"\n' "$T" > "$T/fed.sh"
@@ -91,6 +93,19 @@ chk "(b) the Linux build did not run" "$(cat "$T/llog" 2>/dev/null | wc -l)" 0
 chk "(b) the Linux node was not used" "$(grep -c "$M2" "$T/fedlog" 2>/dev/null)" 0
 chk "(b) FAIL row" "$(rows "$M2" FAIL)" 1
 chk "(b) the verdict names prepare for android and linux" "$(grep -c 'android:prepare,linux:prepare' "$T/hub")" 1
+
+# (c) the same, the grandchild ignores TERM: the walk from the roots loses it once its parent is dead
+M3="$(newc)"; rm -f "$T/pfail" "$T/alive" "$T/writes" "$T/wpid" "$T/alog"; : > "$T/spawn"; : > "$T/move"; : > "$T/stubborn"
+PB_KILL_GRACE=2 bash "$SCRIPT" >/dev/null 2>&1
+chk "(c) the old run was given up" "$(rows "$M3" SUPERSEDED)" 1
+chk "(c) the writer existed" "$([ -s "$T/writes" ] && echo yes || echo no)" yes
+chk "(c) the next run started (old, tip)" "$(grep -c "^abuild " "$T/alog")" 2
+chk "(c) the grandchild was gone when the next run's build started" "$(cat "$T/alive" 2>/dev/null | wc -l)" 0
+sz="$(wc -c < "$T/writes")"; sleep 0.5
+chk "(c) the writer writes nothing after the run" "$(wc -c < "$T/writes")" "$sz"
+
+# (d) the scenario's lock is one file for all runs, so a scenario that outlived its run blocks the next one
+chk "(d) the scenario lock of every run" "$(sort -u "$T/scnlock")" "$T/dev.lock.scenario"
 
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $fail of $total"; exit 1
