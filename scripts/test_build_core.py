@@ -35,10 +35,12 @@ PINNED = (REPO / "scripts/core-rustc-version").read_text().splitlines()[0]
 
 STUB_CARGO = r"""#!/bin/sh
 echo "$@" >> "$STUB_LOG"
-while [ $# -gt 0 ]; do case "$1" in --target) T="$2";; --manifest-path) M="$2";; esac; shift; done
+P=release
+while [ $# -gt 0 ]; do case "$1" in --profile=*) P="${1#--profile=}";; --target) T="$2";; --manifest-path) M="$2";; esac; shift; done
 case "$T" in *windows*) L=barechat_core.dll;; *) L=libbarechat_core.so;; esac
-mkdir -p "$CARGO_TARGET_DIR/$T/release"
-cat "$(dirname "$M")/src/lib.rs" > "$CARGO_TARGET_DIR/$T/release/$L"
+mkdir -p "$CARGO_TARGET_DIR/$T/$P"
+printf '%s' "${CARGO_ENCODED_RUSTFLAGS-}" > "$STUB_LOG.flags"
+cat "$(dirname "$M")/src/lib.rs" > "$CARGO_TARGET_DIR/$T/$P/$L"
 """
 
 
@@ -60,7 +62,7 @@ class BuildCore(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.repo = self.tmp / "work" / "repo"
         for rel in ("scripts/build-core.sh", "scripts/build_guard.sh", "scripts/core-rustc-version", "scripts/core-ndk-version",
-                    "scripts/core_remap_flags.sh", "native/core_source_id.cmake"):
+                    "scripts/core_remap_flags.sh", "scripts/core_shared_tree.sh", "native/core_source_id.cmake"):
             d = self.repo / rel
             d.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, d)
@@ -186,6 +188,37 @@ class BuildCore(unittest.TestCase):
                 self.repo, self.env)
         self.assertNotEqual(r.returncode, 0)
         self.assertFalse(self.log.exists())
+
+    # ---- one cargo dir shared by several work trees ----------------------
+    # purpose: A check profile gets the same rustflags in every tree, release still remaps the tree.
+    def test_check_profile_flags_do_not_name_the_tree(self):
+        flags = Path(str(self.log) + ".flags")
+        r = self.build(env={"BARECHAT_CORE_PROFILE": "check-fast"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn(str(self.repo.resolve()), flags.read_text())
+        self.assertEqual(self.build().returncode, 0)
+        self.assertIn(f"{self.repo.resolve()}=/barechat", flags.read_text())
+
+    # purpose: After another tree used the dir, workspace members are rebuilt and registry units stay.
+    def test_shared_dir_drops_member_fingerprints_of_another_tree(self):
+        self.write("native/barechat_core/Cargo.toml", '[package]\nname = "barechat_core"\n')
+        self.write("native/barechat_core/vendor/h/Cargo.toml", '[package]\nname = "hub"\n\n[[bin]]\nname = "tool"\n')
+        ct = self.tmp / "tgt" / "by-target" / TARGET
+        names = ("barechat_core", "hub", "hub-rooms", "tool", "serde")
+        fps = [ct / sub / ".fingerprint" / f"{n}-0123456789abcdef"
+               for sub in ("check-fast", f"{TARGET}/check-fast") for n in names]
+
+        def build_and_list():
+            for f in fps:
+                f.mkdir(parents=True, exist_ok=True)
+            r = self.build("--allow-dirty", env={"BARECHAT_CORE_PROFILE": "check-fast"})
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return sorted({f.name.rsplit("-", 1)[0] for f in fps if not f.exists()})
+
+        self.assertEqual(build_and_list(), ["barechat_core", "hub"])  # dir of unknown origin
+        self.assertEqual(build_and_list(), [])                        # same tree again
+        (ct / ".tree-check-fast").write_text("/another/tree\n")
+        self.assertEqual(build_and_list(), ["barechat_core", "hub"])
 
     # ---- layout ---------------------------------------------------------
     def test_layout_manifest_and_sha(self):

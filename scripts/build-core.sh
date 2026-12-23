@@ -167,9 +167,16 @@ esac
 # the Rust library (its 16 KB comment concerns libwebcrypto.so only).
 # Release builds must not carry host paths (cargo home, sysroot, work tree):
 # the one shared recipe appends the --remap-path-prefix flags, every target.
+# Only release: a check profile is never shipped, and a flag naming the work tree makes cargo
+# rebuild every unit of a target dir shared by several trees (core_shared_tree.sh).
+# BARECHAT_CORE_PROFILE: release (default) or check-fast (the autobuild check tick, see Cargo.toml)
+PROFILE="${BARECHAT_CORE_PROFILE:-release}"
+case "$PROFILE" in release) PFLAG=--release;; *[!A-Za-z0-9_-]*|'') die "bad BARECHAT_CORE_PROFILE";; *) PFLAG="--profile=$PROFILE";; esac
 # shellcheck source=scripts/core_remap_flags.sh
 . "$ROOT/scripts/core_remap_flags.sh"
-core_remap_apply "$ROOT" || die "не удалось собрать флаги --remap-path-prefix"
+if [ "$PROFILE" = release ]; then
+  core_remap_apply "$ROOT" || die "не удалось собрать флаги --remap-path-prefix"
+fi
 ENVV=()
 if [[ "$TARGET" == *-linux-android* ]]; then
   case "$TARGET" in
@@ -264,14 +271,13 @@ mkdir -p "$CT"
 # START_CARGO_DIR_CEILING
 # purpose: Keep one cargo target dir under its size ceiling: trim incremental, else wipe and rebuild.
 # intent: The disk must not grow without a bound; automation holds the ceiling, no manual step.
-# Size ceiling per target dir (MB, BARECHAT_CORE_TARGET_MAX_MB, default 5120):
+# Size ceiling per target dir (MB, BARECHAT_CORE_TARGET_MAX_MB, default 5120 for release, 7168 for a
+# check profile: its dir holds the path crates of three acceptance trees, 5.2 GB measured):
 # over it, the build first drops the stale incremental dirs (artifacts of other
 # revisions that release builds never read) and, if still over, wipes the target
 # dir and rebuilds from zero instead of growing the disk further.
-# BARECHAT_CORE_PROFILE: release (default) or check-fast (the autobuild check tick, see Cargo.toml)
-PROFILE="${BARECHAT_CORE_PROFILE:-release}"
-case "$PROFILE" in release) PFLAG=--release;; *[!A-Za-z0-9_-]*|'') die "bad BARECHAT_CORE_PROFILE";; *) PFLAG="--profile=$PROFILE";; esac
-MAXMB="${BARECHAT_CORE_TARGET_MAX_MB:-5120}"
+case "$PROFILE" in release) MAXMB=5120;; *) MAXMB=7168;; esac
+MAXMB="${BARECHAT_CORE_TARGET_MAX_MB:-$MAXMB}"
 case "$MAXMB" in ''|*[!0-9]*) die "BARECHAT_CORE_TARGET_MAX_MB должен быть целым числом МБ";; esac
 ct_mb() { du -sm "$CT" | cut -f1; }
 USEDMB="$(ct_mb)"
@@ -285,6 +291,11 @@ if [ "$USEDMB" -gt "$MAXMB" ]; then
     mkdir -p "$CT"
   fi
 # END_CARGO_DIR_CEILING
+fi
+if [ "$PROFILE" != release ]; then
+  # shellcheck source=scripts/core_shared_tree.sh
+  . "$ROOT/scripts/core_shared_tree.sh"
+  core_shared_tree "$CT" "$PROFILE" "$ROOT" || die "не удалось подготовить общий каталог cargo $CT"
 fi
 # Compiler guard (clippy::disallowed_methods, see scripts/check_core_lints.sh): once per core build, on
 # the host target only (the lint does not depend on the target); same cargo dir as the build, no clean.
