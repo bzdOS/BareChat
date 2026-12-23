@@ -2292,7 +2292,11 @@ final Map<String, Fixture> fixtures = {
   'hub-connect': _hubLocalFixture(
     () => FakeHub()
       ..joinFailsOnce = 'bad code'
-      ..stateAfterJoin = {'state': 'synced', 'joined': true},
+      ..stateAfterJoin = {'state': 'synced', 'joined': true}
+      // the hub carries a plugin package whose view has a widget of its own
+      ..packageWidgets = const [
+        {'type': 'MetricSpark', 'role': 'metric', 'data': {'values': [1, 3, 2], 'label': 'package'}},
+      ],
   ),
   // the hub with many projects: find one by name, on a narrow screen and a wide
   'hub-find-project-narrow': _hubLocalFixture(

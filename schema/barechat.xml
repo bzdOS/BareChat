@@ -1505,6 +1505,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
     <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
     <step id="expect-synced" action="expect-text" semantics-id="hub-overview.sync-state" value="Connected" platforms="headless" />
+    <step id="expect-package-widget" action="expect-present" semantics-id="hub-overview.metric" platforms="headless" />
     <step id="expect-no-invite" action="expect-absent" semantics-id="hub-overview.invite" platforms="headless" />
   </scenario>
 

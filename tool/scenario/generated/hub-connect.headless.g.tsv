@@ -13,4 +13,5 @@ reopen-connection	tap	hub-overview.link	-	-	-	-	-	yes
 type-invite	enter-text	hub-overview.invite	-	-	-	{"url":"/stand-in/hub.git","node":"bc-standin1"}	-	yes
 connect	tap	hub-overview.connect	-	-	-	-	-	yes
 expect-synced	expect-text	hub-overview.sync-state	-	-	-	Connected	-	yes
+expect-package-widget	expect-present	hub-overview.metric	-	-	-	-	-	yes
 expect-no-invite	expect-absent	hub-overview.invite	-	-	-	-	-	yes
