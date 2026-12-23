@@ -137,13 +137,18 @@ class PerfTrace {
   // purpose: How long the calling thread has stood in the processor queue, ns,
   //   so a slow call can say how much of its time the machine kept from it.
   // output: the kernel's counter for this thread; null where there is none.
+  //   Reading it costs a file open and read, ~26 us per call against a budget
+  //   of 2 us, so only a diagnostic build (the one the soak runs) reads it.
   // END_PROCESSOR_WAIT
+  static bool measureProcessorWait =
+      const bool.fromEnvironment('BARECHAT_INSPECT');
   static final File? _schedstat = Platform.isLinux || Platform.isAndroid
       ? File('/proc/thread-self/schedstat')
       : null;
   static int? _waitAtEnter;
 
   static int? _processorWaitNs() {
+    if (!measureProcessorWait) return null;
     try {
       final fields = _schedstat?.readAsStringSync().split(' ');
       return fields == null ? null : int.tryParse(fields[1]);

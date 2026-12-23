@@ -54,6 +54,8 @@ void main() {
   test('the watchdog names a blocking call while it is still blocking', () async {
     final dir = Directory.systemTemp.createTempSync('perf_trace_test');
     addTearDown(() => dir.deleteSync(recursive: true));
+    PerfTrace.measureProcessorWait = true;
+    addTearDown(() => PerfTrace.measureProcessorWait = false);
     await PerfTrace.start(dir.path);
     expect(PerfTrace.snapshot()['watchdog'], isTrue);
 
@@ -77,15 +79,19 @@ void main() {
     expect(fromWatchdog, isNotEmpty, reason: rows.join('\n'));
     expect(fromWatchdog.first['call'], 't_blocked');
     expect(fromWatchdog.first['ms'], inInclusiveRange(200, 800));
-    expect(
-      rows.any((m) => m['src'] == 'ui' && m['k'] == 'ffi_slow' && m['call'] == 't_blocked'),
-      isTrue,
+    final slow = rows.firstWhere(
+      (m) => m['src'] == 'ui' && m['k'] == 'ffi_slow' && m['call'] == 't_blocked',
     );
+    // A diagnostic build tells the processor wait apart from the call where
+    // the kernel counts it; a sleep is the call's own time.
+    if (Platform.isLinux) {
+      expect(slow['waitMs'], inInclusiveRange(0, slow['ms']));
+    }
     for (final m in rows) {
       // Only names, durations and timestamps: nothing else may leak in.
       expect(
         m.keys.toSet().difference({'t', 'src', 'k', 'call', 'ms', 'pid', 'os', 'ffiNames',
-            'totalMs', 'buildMs', 'rasterMs', 'n', 'over16', 'over100', 'over1000',
+            'waitMs', 'totalMs', 'buildMs', 'rasterMs', 'n', 'over16', 'over100', 'over1000',
             'worstTotalMs', 'worstBuildMs', 'worstRasterMs', 'note', 'error'}),
         isEmpty,
         reason: '$m',
