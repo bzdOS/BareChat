@@ -81,6 +81,13 @@ pub fn open(dir: &Path) -> Result<String, String> {
 }
 // END_HUB_NODE_OPEN
 
+/// purpose: let go of the open hub, so its files can be removed; nothing open
+///   is not an error. A call still running holds the node until it returns.
+pub fn close() -> Result<String, String> {
+    lock().take();
+    Ok("{}".to_owned())
+}
+
 /// The open node, outside the lock: a long call (join, sync) must not keep
 /// `status` from reading its progress.
 fn node() -> Result<Arc<HubNode>, String> {
@@ -144,6 +151,11 @@ fn arg<'a>(ptr: *const c_char) -> Result<&'a str, String> {
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_hub_open(dir: *const c_char) -> *mut c_char {
     reply(arg(dir).and_then(|dir| open(Path::new(dir))))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_hub_close() -> *mut c_char {
+    reply(close())
 }
 
 #[unsafe(no_mangle)]
