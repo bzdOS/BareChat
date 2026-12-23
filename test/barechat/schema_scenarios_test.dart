@@ -24,6 +24,7 @@ import 'package:audioplayers_platform_interface/audioplayers_platform_interface.
 import 'package:barechat/barechat/agent/domain/room_access.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
@@ -1921,7 +1922,14 @@ MockClient _outwardModel() => MockClient((req) async {
           ? last
           : [for (final b in last as List) (b as Map)['text']].join();
       if (asked.contains('fail')) return http.Response('{}', 500);
-      final block = asked.contains('send')
+      final block = asked.contains('track')
+          ? {
+              'type': 'tool_use',
+              'id': 'tool-${messages.length}',
+              'name': 'hub_task_add',
+              'input': {'title': 'tracked'},
+            }
+          : asked.contains('send')
           ? {
               'type': 'tool_use',
               'id': 'tool-${messages.length}',
@@ -1943,6 +1951,11 @@ class _HubTool extends AgentTool {
   String get description => '';
   @override
   Map<String, dynamic> get inputSchema => const {};
+  @override
+  AgentToolSource get source => AgentToolSource.hub;
+  @override
+  String? objectId(Map<String, dynamic> args, String? result) =>
+      hubAnswerId(result);
   @override
   Future<String> run(Map<String, dynamic> args) async {
     calls.add('$name:${args['title'] ?? ''}');

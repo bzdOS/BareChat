@@ -386,6 +386,9 @@ abstract final class SpacesSidebarKeys {
 
 abstract final class AgentChatIds {
   static const agentToolRow = 'agent-chat.agent-tool-row';
+  static const agentToolName = 'agent-chat.agent-tool-name';
+  static const agentToolObject = 'agent-chat.agent-tool-object';
+  static const agentToolOutcome = 'agent-chat.agent-tool-outcome';
   static const agentConfirmCard = 'agent-chat.agent-confirm-card';
   static const agentConfirmDecline = 'agent-chat.agent-confirm-decline';
   static const agentConfirmSend = 'agent-chat.agent-confirm-send';
@@ -421,7 +424,14 @@ abstract final class AgentChatIds {
 }
 
 abstract final class AgentChatKeys {
-  static const agentToolRow = ValueKey<String>('agent_tool_row');
+  static ValueKey<String> agentToolRow(int step) =>
+      ValueKey<String>('agent_tool_row_$step');
+  static ValueKey<String> agentToolName(int step) =>
+      ValueKey<String>('agent_tool_name_$step');
+  static ValueKey<String> agentToolObject(int step) =>
+      ValueKey<String>('agent_tool_object_$step');
+  static ValueKey<String> agentToolOutcome(int step) =>
+      ValueKey<String>('agent_tool_outcome_$step');
   static const agentConfirmCard = ValueKey<String>('agent_confirm_card');
   static const agentConfirmDecline = ValueKey<String>('agent_confirm_decline');
   static const agentConfirmSend = ValueKey<String>('agent_confirm_send');

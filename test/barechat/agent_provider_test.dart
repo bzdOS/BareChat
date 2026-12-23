@@ -193,7 +193,7 @@ void main() {
         _hist,
         tools: ToolRegistry([tool]),
         confirm: (_) async => true,
-        onToolResult: (n, res) => seen.add('$n=$res'),
+        onToolResult: (s) => seen.add('${s.toolName}=${s.text}'),
       );
       expect(out, 'done');
       expect(tool.sent, ['hi']);

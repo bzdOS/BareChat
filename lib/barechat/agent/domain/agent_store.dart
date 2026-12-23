@@ -7,7 +7,9 @@ import 'dart:convert';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
+import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/agent/domain/text_cut.dart';
+import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
 import 'package:barechat/barechat/app/secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -300,6 +302,7 @@ class AgentStore extends ChangeNotifier {
 
   Future<List<AgentConversation>> _loadConversations() async {
     final p = await SharedPreferences.getInstance();
+    await _dropStoredHubTexts(p);
     final raw = p.getString(_chatsName);
     final list = raw == null
         ? await _migrateSingleChat(p)
@@ -322,8 +325,96 @@ class AgentStore extends ChangeNotifier {
   Future<List<AgentMessage>> loadConversationHistory(String id) =>
       _locked(() async {
         final p = await SharedPreferences.getInstance();
-        return _readHistory(p, '$_historyPrefix$id');
+        await _dropStoredHubTexts(p);
+        final key = '$_historyPrefix$id';
+        return _withLiveTexts(key, await _readHistory(p, key));
       });
+
+  // START_AGENT_STORE_HUB_STEPS
+  // purpose: the device keeps no copy of the hub. Writing omits the text of hub
+  //   steps (AgentMessage.toJson); records written before are rewritten without
+  //   it; the running app holds the texts in memory so that they stay readable
+  //   until it is closed.
+
+  static final _liveTexts = <String, Map<int, AgentMessage>>{};
+  static SharedPreferences? _cleaned;
+
+  /// What a restart of the app forgets.
+  @visibleForTesting
+  static void forgetLiveTexts() {
+    _liveTexts.clear();
+    _cleaned = null;
+  }
+
+  void _keepLiveTexts(String key, List<AgentMessage> history) {
+    _liveTexts[key] = {
+      for (final (i, m) in history.indexed)
+        if (m.source == AgentToolSource.hub && m.text.isNotEmpty) i: m,
+    };
+  }
+
+  List<AgentMessage> _withLiveTexts(String key, List<AgentMessage> read) {
+    final live = _liveTexts[key];
+    if (live == null) return read;
+    return [
+      for (final (i, m) in read.indexed)
+        if (live[i] case final kept?
+            when m.source == AgentToolSource.hub &&
+                m.toolName == kept.toolName &&
+                m.objectId == kept.objectId)
+          kept
+        else
+          m,
+    ];
+  }
+
+  /// Once per run: every stored conversation, the single one of the earlier
+  /// versions and the copies kept aside. A value that is not a list of entries
+  /// is left as it is: it is the only copy of that conversation.
+  Future<void> _dropStoredHubTexts(SharedPreferences p) async {
+    if (identical(p, _cleaned)) return;
+    for (final key in p.getKeys().toList()) {
+      if (!key.startsWith(_historyName)) continue;
+      final raw = p.getString(key);
+      if (raw == null) continue;
+      final clean = _withoutHubTexts(raw);
+      if (clean != null) await p.setString(key, clean);
+    }
+    _cleaned = p;
+  }
+
+  /// [raw] without the texts of hub steps, or null when it holds none. Works on
+  /// the stored entries, so the ones that cannot be read stay as they are.
+  static String? _withoutHubTexts(String raw) {
+    final Object? list;
+    try {
+      list = jsonDecode(raw);
+    } on FormatException {
+      return null;
+    }
+    if (list is! List) return null;
+    var changed = false;
+    for (final e in list) {
+      if (e is! Map || e['role'] != 'tool') continue;
+      final text = e['text'];
+      if (text is! String || text.isEmpty) continue;
+      final source = e['source'];
+      if (source != AgentToolSource.hub.name &&
+          (source != null || !recordedHubToolNames.contains(e['tool']))) {
+        continue;
+      }
+      if (e['tool'] == HubToolNames.taskAdd) {
+        final id = hubAnswerId(text);
+        if (id != null) e['object'] = id;
+      }
+      e['source'] = AgentToolSource.hub.name;
+      e['text'] = '';
+      changed = true;
+    }
+    return changed ? jsonEncode(list) : null;
+  }
+
+  // END_AGENT_STORE_HUB_STEPS
 
   /// Writes the messages of conversation [id] and its row in the index, and
   /// creates the row when the conversation is new. [session] is the id the
@@ -345,6 +436,7 @@ class AgentStore extends ChangeNotifier {
             : await _readIndex(p, raw)),
       ];
       final at = index.indexWhere((c) => c.id == id);
+      _keepLiveTexts('$_historyPrefix$id', history);
       await p.setString(
         '$_historyPrefix$id',
         jsonEncode([for (final m in history) m.toJson()]),
@@ -414,6 +506,7 @@ class AgentStore extends ChangeNotifier {
         if (c.id != id) c,
     ]);
     await p.remove('$_historyPrefix$id');
+    _liveTexts.remove('$_historyPrefix$id');
     for (final c in gone) {
       await p.remove('$chatSelectionPrefix${c.session}');
     }

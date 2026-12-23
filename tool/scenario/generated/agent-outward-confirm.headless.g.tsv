@@ -1,25 +1,31 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
-step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
-expect-no-messages	expect-present	agent-chat.agent-empty-chat	-	-	-	-	-	yes
-enter-request	enter-text	agent-chat.agent-input	-	-	-	send a note to Room	-	yes
-send-request	tap	agent-chat.agent-send	-	-	-	-	-	yes
-expect-card	expect-present	agent-chat.agent-confirm-card	-	-	-	-	-	yes
-expect-card-text	expect-text	agent-chat.agent-confirm-text	-	-	-	see you	-	yes
-expect-busy	expect-present	agent-chat.agent-typing	-	-	-	-	-	yes
-decline	tap	agent-chat.agent-confirm-decline	-	-	-	-	-	yes
-expect-nothing-sent	expect-backend-call	-	-	-	-	count:send:=0	-	yes
-expect-card-gone	expect-absent	agent-chat.agent-confirm-card	-	-	-	-	-	yes
-expect-idle	expect-absent	agent-chat.agent-typing	-	-	-	-	-	yes
-expect-declined-row	expect-count	agent-chat.agent-tool-row	-	-	-	1	-	yes
-enter-request-again	enter-text	agent-chat.agent-input	-	-	-	send it again	-	yes
-send-request-again	tap	agent-chat.agent-send	-	-	-	-	-	yes
-accept	tap	agent-chat.agent-confirm-send	-	-	-	-	-	yes
-expect-sent-once	expect-backend-call	-	-	-	-	count:send:see you=1	-	yes
-expect-sent-row	expect-count	agent-chat.agent-tool-row	-	-	-	2	-	yes
-enter-refused	enter-text	agent-chat.agent-input	-	-	-	fail now	-	yes
-send-refused	tap	agent-chat.agent-send	-	-	-	-	-	yes
-expect-error	expect-present	agent-chat.agent-error	-	-	-	-	-	yes
-make-task	tap	agent-chat.agent-hub-task	-	-	-	nth:0	-	yes
-expect-task-added	expect-backend-call	-	-	-	-	hub_task_add:understood	-	yes
-open-overview	tap	agent-chat.agent-hub-overview	-	-	-	-	-	yes
-expect-hub-tasks	expect-text	hub-overview.column-open	-	-	-	Open one	-	yes
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired	param
+expect-no-messages	expect-present	agent-chat.agent-empty-chat	-	-	-	-	-	yes	-
+enter-request	enter-text	agent-chat.agent-input	-	-	-	send a note to Room	-	yes	-
+send-request	tap	agent-chat.agent-send	-	-	-	-	-	yes	-
+expect-card	expect-present	agent-chat.agent-confirm-card	-	-	-	-	-	yes	-
+expect-card-text	expect-text	agent-chat.agent-confirm-text	-	-	-	see you	-	yes	-
+expect-busy	expect-present	agent-chat.agent-typing	-	-	-	-	-	yes	-
+decline	tap	agent-chat.agent-confirm-decline	-	-	-	-	-	yes	-
+expect-nothing-sent	expect-backend-call	-	-	-	-	count:send:=0	-	yes	-
+expect-card-gone	expect-absent	agent-chat.agent-confirm-card	-	-	-	-	-	yes	-
+expect-idle	expect-absent	agent-chat.agent-typing	-	-	-	-	-	yes	-
+expect-declined-row	expect-count	agent-chat.agent-tool-row	-	-	-	1	-	yes	-
+enter-request-again	enter-text	agent-chat.agent-input	-	-	-	send it again	-	yes	-
+send-request-again	tap	agent-chat.agent-send	-	-	-	-	-	yes	-
+accept	tap	agent-chat.agent-confirm-send	-	-	-	-	-	yes	-
+expect-sent-once	expect-backend-call	-	-	-	-	count:send:see you=1	-	yes	-
+expect-sent-row	expect-count	agent-chat.agent-tool-row	-	-	-	2	-	yes	-
+enter-hub-request	enter-text	agent-chat.agent-input	-	-	-	track it	-	yes	-
+send-hub-request	tap	agent-chat.agent-send	-	-	-	-	-	yes	-
+expect-hub-row	expect-present	agent-chat.agent-tool-row	-	-	-	-	key	yes	2
+expect-hub-row-name	expect-text	agent-chat.agent-tool-name	-	-	-	hub_task_add	key	yes	2
+expect-hub-row-object	expect-text	agent-chat.agent-tool-object	-	-	-	created	key	yes	2
+expect-hub-row-outcome	expect-present	agent-chat.agent-tool-outcome	-	-	-	-	key	yes	2
+enter-refused	enter-text	agent-chat.agent-input	-	-	-	fail now	-	yes	-
+send-refused	tap	agent-chat.agent-send	-	-	-	-	-	yes	-
+expect-error	expect-present	agent-chat.agent-error	-	-	-	-	-	yes	-
+make-task	tap	agent-chat.agent-hub-task	-	-	-	nth:0	-	yes	-
+expect-task-added	expect-backend-call	-	-	-	-	hub_task_add:understood	-	yes	-
+open-overview	tap	agent-chat.agent-hub-overview	-	-	-	-	-	yes	-
+expect-hub-tasks	expect-text	hub-overview.column-open	-	-	-	Open one	-	yes	-

@@ -216,6 +216,9 @@ pub mod spaces_sidebar {
 
 pub mod agent_chat {
     pub const AGENT_TOOL_ROW: &str = "agent-chat.agent-tool-row";
+    pub const AGENT_TOOL_NAME: &str = "agent-chat.agent-tool-name";
+    pub const AGENT_TOOL_OBJECT: &str = "agent-chat.agent-tool-object";
+    pub const AGENT_TOOL_OUTCOME: &str = "agent-chat.agent-tool-outcome";
     pub const AGENT_CONFIRM_CARD: &str = "agent-chat.agent-confirm-card";
     pub const AGENT_CONFIRM_DECLINE: &str = "agent-chat.agent-confirm-decline";
     pub const AGENT_CONFIRM_SEND: &str = "agent-chat.agent-confirm-send";

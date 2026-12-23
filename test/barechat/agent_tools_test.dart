@@ -87,7 +87,7 @@ void main() {
           }),
           _text('done'),
         ])
-        .run('k', _hist, tools: e.tools, onToolResult: (n, r) => seen.add(n));
+        .run('k', _hist, tools: e.tools, onToolResult: (s) => seen.add(s.toolName!));
     expect(out, 'done');
     expect(seen, ['create_reminder']);
     expect((await ReminderStore().load()).single.title, 'milk');
@@ -286,7 +286,7 @@ void main() {
     await t.pumpAndSettle();
     expect(e.sent, [('!r:x', 'running late')]);
     expect(find.byKey(AgentChatKeys.agentConfirmCard), findsNothing);
-    expect(find.byKey(AgentChatKeys.agentToolRow), findsOneWidget);
+    expect(find.byKey(AgentChatKeys.agentToolRow(0)), findsOneWidget);
     expect(find.text('all sent'), findsOneWidget);
   });
 

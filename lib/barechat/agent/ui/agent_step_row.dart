@@ -11,12 +11,23 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 /// One tool call in the agent chat, as the design 0.9 agent steps card shows a
-/// step: a check mark, the tool name in monospace, a one-line result, a
+/// step: a mark of the outcome (none recorded: [refused] null), the tool name in monospace, a one-line result, a
 /// chevron. Tapping expands the full text in a code block.
 class AgentStepRow extends StatefulWidget {
+  /// Number of the step in its conversation, from 0.
+  final int step;
+  final String? objectId;
   final String toolName;
   final String text;
-  const AgentStepRow({super.key, required this.toolName, required this.text});
+  final bool? refused;
+  const AgentStepRow({
+    super.key,
+    required this.step,
+    this.objectId,
+    required this.toolName,
+    required this.text,
+    this.refused,
+  });
 
   @override
   State<AgentStepRow> createState() => _AgentStepRowState();
@@ -24,6 +35,10 @@ class AgentStepRow extends StatefulWidget {
 
 class _AgentStepRowState extends State<AgentStepRow> {
   bool _open = false;
+
+  /// One field of the row, findable by its schema key and identifier.
+  Widget _field(Key key, String id, Widget child) =>
+      KeyedSubtree(key: key, child: withContainerSemanticsId(id, child));
 
   @override
   Widget build(BuildContext context) {
@@ -42,8 +57,10 @@ class _AgentStepRowState extends State<AgentStepRow> {
         child: withContainerSemanticsId(
           AgentChatIds.agentToolRow,
           InkWell(
-            key: AgentChatKeys.agentToolRow,
-            onTap: () => setState(() => _open = !_open),
+            key: AgentChatKeys.agentToolRow(widget.step),
+            onTap: widget.text.isEmpty
+                ? null
+                : () => setState(() => _open = !_open),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: Column(
@@ -52,18 +69,49 @@ class _AgentStepRowState extends State<AgentStepRow> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.check_circle_outline, size: 14, color: p.acc),
+                      _field(
+                        AgentChatKeys.agentToolOutcome(widget.step),
+                        AgentChatIds.agentToolOutcome,
+                        Icon(
+                          switch (widget.refused) {
+                            true => Icons.error_outline,
+                            false => Icons.check_circle_outline,
+                            null => Icons.history,
+                          },
+                          size: 14,
+                          color: widget.refused == false ? p.acc : p.ink3,
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      Text(
-                        widget.toolName,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
+                      _field(
+                        AgentChatKeys.agentToolName(widget.step),
+                        AgentChatIds.agentToolName,
+                        Text(
+                          widget.toolName,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: p.ink,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
+                      if (widget.objectId case final object?) ...[
+                        _field(
+                          AgentChatKeys.agentToolObject(widget.step),
+                          AgentChatIds.agentToolObject,
+                          Text(
+                            object,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11.5,
+                              color: p.ink2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
                       if (!_open)
                         Expanded(
                           child: Text(
@@ -75,11 +123,12 @@ class _AgentStepRowState extends State<AgentStepRow> {
                         )
                       else
                         const Spacer(),
-                      Icon(
-                        _open ? Icons.expand_less : Icons.expand_more,
-                        size: 16,
-                        color: p.ink3,
-                      ),
+                      if (widget.text.isNotEmpty)
+                        Icon(
+                          _open ? Icons.expand_less : Icons.expand_more,
+                          size: 16,
+                          color: p.ink3,
+                        ),
                     ],
                   ),
                   if (_open) ...[

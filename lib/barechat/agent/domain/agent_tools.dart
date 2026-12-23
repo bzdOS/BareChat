@@ -49,6 +49,10 @@ class ToolConfirmation {
 }
 
 /// A capability the model may call on the device.
+/// Where a tool comes from. What may be kept of a call depends on this, never
+/// on the tool's name or on what it answered.
+enum AgentToolSource { app, hub, mcp }
+
 abstract class AgentTool {
   String get name;
   String get description;
@@ -59,6 +63,12 @@ abstract class AgentTool {
   /// True when the tool acts on the owner's behalf outside the device. Such a
   /// tool never runs without an explicit confirmation by the user.
   bool get outward => false;
+
+  AgentToolSource get source => AgentToolSource.app;
+
+  /// The id of the one object a call was about, when the tool has such a thing:
+  /// an identifier only, never a text. [result] is null for a refused call.
+  String? objectId(Map<String, dynamic> args, String? result) => null;
 
   /// Only for outward tools: the exact request shown to the user. Throws
   /// [ToolError] when the arguments are unusable.

@@ -44,7 +44,62 @@ Future<String> addHubTask(AgentTool addTool, String text) async {
   return raw;
 }
 
+/// What a chat saved before steps carried their source may hold of the hub:
+/// the tools of [HubAgentTools] and, before them, those of hubd's own MCP
+/// server that the chat offered. The chat was given no other server's tools.
+/// Exact names, for those old records only.
+const recordedHubToolNames = {
+  HubToolNames.taskAdd,
+  HubToolNames.taskSet,
+  HubToolNames.taskList,
+  HubToolNames.report,
+  HubToolNames.whatsNew,
+  HubToolNames.presence,
+  'hub_status',
+  'hub_get',
+  'hub_context',
+  'hub_search',
+  'hub_task_get',
+  'hub_inbox',
+  'hub_brief',
+  'hub_kanban',
+  'hub_agenda',
+  'hub_trajectory',
+  'hub_recall',
+  'hub_queue_send',
+};
+
+/// [value] when it can only be an identifier: what a model puts in an id field
+/// is not to be trusted to be one.
+String? hubObjectId(Object? value) =>
+    value is String && RegExp(r'^[A-Za-z0-9_.:-]{1,64}$').hasMatch(value)
+    ? value
+    : null;
+
+/// The id the hub's answer to an added task carries.
+String? hubAnswerId(String? result) {
+  if (result == null) return null;
+  try {
+    final j = jsonDecode(result);
+    return j is Map ? hubObjectId(j['id']) : null;
+  } on FormatException {
+    return null;
+  }
+}
+
 class HubTool extends AgentTool {
+  @override
+  AgentToolSource get source => AgentToolSource.hub;
+
+  @override
+  String? objectId(Map<String, dynamic> args, String? result) =>
+      switch (action) {
+        'task_add' => hubAnswerId(result),
+        'task_set' => hubObjectId(args['id']),
+        'report' => hubObjectId(args['task']),
+        _ => null,
+      };
+
   @override
   final String name;
   @override

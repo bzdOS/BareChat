@@ -196,6 +196,9 @@ SEMANTICS_IDS = {
     },
     'agent-chat': {
         'agent-tool-row': 'agent-chat.agent-tool-row',
+        'agent-tool-name': 'agent-chat.agent-tool-name',
+        'agent-tool-object': 'agent-chat.agent-tool-object',
+        'agent-tool-outcome': 'agent-chat.agent-tool-outcome',
         'agent-confirm-card': 'agent-chat.agent-confirm-card',
         'agent-confirm-decline': 'agent-chat.agent-confirm-decline',
         'agent-confirm-send': 'agent-chat.agent-confirm-send',

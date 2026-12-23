@@ -519,7 +519,20 @@ abstract final class SpacesSidebarFinders {
 abstract final class AgentChatFinders {
   static Finder get agentToolRow =>
       find.bySemanticsIdentifier(AgentChatIds.agentToolRow);
-  static Finder get agentToolRowByKey => find.byKey(AgentChatKeys.agentToolRow);
+  static Finder agentToolRowByKey(int step) =>
+      find.byKey(AgentChatKeys.agentToolRow(step));
+  static Finder get agentToolName =>
+      find.bySemanticsIdentifier(AgentChatIds.agentToolName);
+  static Finder agentToolNameByKey(int step) =>
+      find.byKey(AgentChatKeys.agentToolName(step));
+  static Finder get agentToolObject =>
+      find.bySemanticsIdentifier(AgentChatIds.agentToolObject);
+  static Finder agentToolObjectByKey(int step) =>
+      find.byKey(AgentChatKeys.agentToolObject(step));
+  static Finder get agentToolOutcome =>
+      find.bySemanticsIdentifier(AgentChatIds.agentToolOutcome);
+  static Finder agentToolOutcomeByKey(int step) =>
+      find.byKey(AgentChatKeys.agentToolOutcome(step));
   static Finder get agentConfirmCard =>
       find.bySemanticsIdentifier(AgentChatIds.agentConfirmCard);
   static Finder get agentConfirmCardByKey =>
@@ -1103,7 +1116,6 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   StoriesBarIds.addStorySlot: StoriesBarKeys.addStorySlot,
   SpacesSidebarIds.railResizeHandle: SpacesSidebarKeys.railResizeHandle,
   SpacesSidebarIds.railCollapseButton: SpacesSidebarKeys.railCollapseButton,
-  AgentChatIds.agentToolRow: AgentChatKeys.agentToolRow,
   AgentChatIds.agentConfirmCard: AgentChatKeys.agentConfirmCard,
   AgentChatIds.agentConfirmDecline: AgentChatKeys.agentConfirmDecline,
   AgentChatIds.agentConfirmSend: AgentChatKeys.agentConfirmSend,
@@ -1212,6 +1224,10 @@ final Map<String, ValueKey<String> Function(String)> keyFactoriesBySemanticsId =
   UrlPreviewIds.preview: UrlPreviewKeys.preview,
   SpacesSidebarIds.row: SpacesSidebarKeys.row,
   SpacesSidebarIds.toggle: SpacesSidebarKeys.toggle,
+  AgentChatIds.agentToolRow: (v) => AgentChatKeys.agentToolRow(int.parse(v)),
+  AgentChatIds.agentToolName: (v) => AgentChatKeys.agentToolName(int.parse(v)),
+  AgentChatIds.agentToolObject: (v) => AgentChatKeys.agentToolObject(int.parse(v)),
+  AgentChatIds.agentToolOutcome: (v) => AgentChatKeys.agentToolOutcome(int.parse(v)),
   AgentChatIds.agentModelOption: AgentChatKeys.agentModelOption,
   AgentMcpIds.mcpTool: AgentMcpKeys.mcpTool,
   AgentListEntryIds.agentListChat: AgentListEntryKeys.agentListChat,

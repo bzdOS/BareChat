@@ -460,14 +460,9 @@ class _AgentChatViewState extends State<AgentChatView> {
             tools: await _loadTools(),
             confirm: _confirm,
             onUsage: (u) => usage += u,
-            onToolResult: (name, result) {
+            onToolResult: (step) {
               if (mounted) {
-                setState(() {
-                  _messages = [
-                    ..._messages,
-                    AgentMessage('tool', result, toolName: name),
-                  ];
-                });
+                setState(() => _messages = [..._messages, step]);
               }
             },
           ),
@@ -663,8 +658,15 @@ class _AgentChatViewState extends State<AgentChatView> {
                       final p = BCPalette.of(context);
                       if (m.role == 'tool') {
                         return AgentStepRow(
+                          step: _messages
+                              .take(_messages.length - 1 - i)
+                              .where((e) => e.role == 'tool')
+                              .length,
+                          objectId: m.objectId,
                           toolName: m.toolName ?? '',
+                          // A hub step read back has no text.
                           text: m.text,
+                          refused: m.refused,
                         );
                       }
                       return Align(

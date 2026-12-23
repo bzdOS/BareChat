@@ -1291,7 +1291,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </screen>
 
   <screen id="agent-chat">
-    <widget id="agent-tool-row" kind="list" semantics-id="agent-chat.agent-tool-row" key="agent_tool_row" />
+    <widget id="agent-tool-row" kind="list" semantics-id="agent-chat.agent-tool-row" key="agent_tool_row_" param="step" param-type="int" />
+    <widget id="agent-tool-name" kind="text" semantics-id="agent-chat.agent-tool-name" key="agent_tool_name_" param="step" param-type="int" />
+    <widget id="agent-tool-object" kind="text" semantics-id="agent-chat.agent-tool-object" key="agent_tool_object_" param="step" param-type="int" />
+    <widget id="agent-tool-outcome" kind="image" semantics-id="agent-chat.agent-tool-outcome" key="agent_tool_outcome_" param="step" param-type="int" />
     <widget id="agent-confirm-card" kind="list" semantics-id="agent-chat.agent-confirm-card" key="agent_confirm_card" />
     <widget id="agent-confirm-decline" kind="button" semantics-id="agent-chat.agent-confirm-decline" key="agent_confirm_decline" />
     <widget id="agent-confirm-send" kind="button" semantics-id="agent-chat.agent-confirm-send" key="agent_confirm_send" />
@@ -1635,6 +1638,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="accept" action="tap" semantics-id="agent-chat.agent-confirm-send" platforms="headless" />
     <step id="expect-sent-once" action="expect-backend-call" value="count:send:see you=1" platforms="headless" />
     <step id="expect-sent-row" action="expect-count" semantics-id="agent-chat.agent-tool-row" value="2" platforms="headless" />
+    <step id="enter-hub-request" action="enter-text" semantics-id="agent-chat.agent-input" value="track it" platforms="headless" />
+    <step id="send-hub-request" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="expect-hub-row" action="expect-present" semantics-id="agent-chat.agent-tool-row" by="key" param="2" platforms="headless" />
+    <step id="expect-hub-row-name" action="expect-text" semantics-id="agent-chat.agent-tool-name" value="hub_task_add" by="key" param="2" platforms="headless" />
+    <step id="expect-hub-row-object" action="expect-text" semantics-id="agent-chat.agent-tool-object" value="created" by="key" param="2" platforms="headless" />
+    <step id="expect-hub-row-outcome" action="expect-present" semantics-id="agent-chat.agent-tool-outcome" by="key" param="2" platforms="headless" />
     <step id="enter-refused" action="enter-text" semantics-id="agent-chat.agent-input" value="fail now" platforms="headless" />
     <step id="send-refused" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
     <step id="expect-error" action="expect-present" semantics-id="agent-chat.agent-error" platforms="headless" />

@@ -97,7 +97,7 @@ void main() {
 
   testWidgets('(a) tool message is a step row with the tool name; tap expands the full text', (t) async {
     await _open(t, hub: false);
-    final row = find.byKey(AgentChatKeys.agentToolRow);
+    final row = find.byKey(AgentChatKeys.agentToolRow(0));
     expect(row, findsOneWidget);
     expect(find.descendant(of: row, matching: find.text('git_diff')), findsOneWidget);
     // Collapsed: one line, newline folded; the full text is not shown.
@@ -131,7 +131,7 @@ void main() {
   testWidgets('(c) agent chat with tool row and hub controls sends no orphan semantics nodes', (t) async {
     final h = t.ensureSemantics();
     await _open(t, hub: true);
-    await t.tap(find.byKey(AgentChatKeys.agentToolRow));
+    await t.tap(find.byKey(AgentChatKeys.agentToolRow(0)));
     await t.pumpAndSettle();
     await t.tap(find.byKey(AgentChatKeys.agentHubOverview));
     await t.pumpAndSettle();

@@ -25,6 +25,9 @@ class McpAgentTool extends AgentTool {
   final McpClient client;
   final McpTool tool;
   final bool _outward;
+  @override
+  AgentToolSource get source => AgentToolSource.mcp;
+
   McpAgentTool(this.client, this.tool, {required bool outward})
     : _outward = outward;
 

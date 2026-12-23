@@ -18,18 +18,33 @@ class AgentMessage {
   final String text;
   final bool isError;
   final String? toolName;
+
+  /// Of a `tool` step: where the tool came from, the object the call was
+  /// about, and whether it was refused (null: not recorded).
+  final AgentToolSource? source;
+  final String? objectId;
+  final bool? refused;
+
   const AgentMessage(
     this.role,
     this.text, {
     this.isError = false,
     this.toolName,
+    this.source,
+    this.objectId,
+    this.refused,
   });
 
+  /// What is written to the device. The hub keeps its own data, so of a hub
+  /// step no text is written: the tool, the object and the outcome only.
   Map<String, dynamic> toJson() => {
     'role': role,
-    'text': text,
+    'text': source == AgentToolSource.hub ? '' : text,
     if (isError) 'error': true,
     if (toolName != null) 'tool': toolName,
+    if (source != null) 'source': source!.name,
+    if (objectId != null) 'object': objectId,
+    if (refused != null) 'refused': refused,
   };
 
   factory AgentMessage.fromJson(Map<String, dynamic> j) => AgentMessage(
@@ -37,6 +52,9 @@ class AgentMessage {
     j['text'] as String,
     isError: j['error'] == true,
     toolName: j['tool'] as String?,
+    source: AgentToolSource.values.asNameMap()[j['source']],
+    objectId: j['object'] as String?,
+    refused: j['refused'] as bool?,
   );
 }
 
@@ -306,7 +324,7 @@ class AgentClient {
     List<AgentMessage> history, {
     ToolRegistry? tools,
     Future<bool> Function(ToolConfirmation)? confirm,
-    void Function(String toolName, String result)? onToolResult,
+    void Function(AgentMessage step)? onToolResult,
     void Function(AgentUsage usage)? onUsage,
     int maxRounds = maxToolRounds,
   }) async {
@@ -369,8 +387,9 @@ class AgentClient {
     }
   }
 
-  /// Runs one tool call; returns (result, isError). Shared by both wires.
-  Future<(String, bool)> _runTool(
+  /// Runs one tool call; returns the step: its text is what goes back to the
+  /// model, [AgentMessage.refused] says it failed. Shared by both wires.
+  Future<AgentMessage> _runTool(
     ToolRegistry tools,
     String name,
     Map<String, dynamic> args,
@@ -378,6 +397,15 @@ class AgentClient {
   ) async {
     final sw = Stopwatch()..start();
     final argKeys = args.keys.toList()..sort();
+    final tool = tools.byName(name);
+    AgentMessage step(String result, {bool refused = false}) => AgentMessage(
+      'tool',
+      result,
+      toolName: name,
+      source: tool?.source,
+      objectId: tool?.objectId(args, refused ? null : result),
+      refused: refused,
+    );
     try {
       final r = await _execute(tools, name, args, confirm);
       AgentLog.event('tool', 'ran', {
@@ -386,15 +414,16 @@ class AgentClient {
         'ms': sw.elapsedMilliseconds,
         'result_chars': r.length,
       });
-      return (r, false);
+      return step(r);
     } on ToolError catch (e) {
       AgentLog.warn('tool', 'refused', {
         'name': name,
         'args': argKeys,
         'ms': sw.elapsedMilliseconds,
-        'reason': e.message,
+        // A hub error can quote what the hub holds.
+        if (tool?.source != AgentToolSource.hub) 'reason': e.message,
       });
-      return (e.message, true);
+      return step(e.message, refused: true);
     } catch (e) {
       AgentLog.error(
         'tool',
@@ -402,7 +431,7 @@ class AgentClient {
         cause: e,
         fields: {'name': name, 'args': argKeys, 'ms': sw.elapsedMilliseconds},
       );
-      return ('tool failed', true);
+      return step('tool failed', refused: true);
     }
   }
 
@@ -411,7 +440,7 @@ class AgentClient {
     List<AgentMessage> history, {
     ToolRegistry? tools,
     Future<bool> Function(ToolConfirmation)? confirm,
-    void Function(String toolName, String result)? onToolResult,
+    void Function(AgentMessage step)? onToolResult,
     void Function(AgentUsage usage)? onUsage,
     int maxRounds = maxToolRounds,
   }) async {
@@ -448,13 +477,13 @@ class AgentClient {
         final args = u['input'] is Map
             ? Map<String, dynamic>.from(u['input'] as Map)
             : <String, dynamic>{};
-        final (result, isError) = await _runTool(tools, name, args, confirm);
-        onToolResult?.call(name, result);
+        final step = await _runTool(tools, name, args, confirm);
+        onToolResult?.call(step);
         results.add({
           'type': 'tool_result',
           'tool_use_id': u['id'],
-          'content': result,
-          if (isError) 'is_error': true,
+          'content': step.text,
+          if (step.refused!) 'is_error': true,
         });
       }
       messages.add({'role': 'user', 'content': results});
@@ -471,7 +500,7 @@ class AgentClient {
     List<AgentMessage> history, {
     ToolRegistry? tools,
     Future<bool> Function(ToolConfirmation)? confirm,
-    void Function(String toolName, String result)? onToolResult,
+    void Function(AgentMessage step)? onToolResult,
     void Function(AgentUsage usage)? onUsage,
     int maxRounds = maxToolRounds,
   }) async {
@@ -551,12 +580,12 @@ class AgentClient {
           final parsed = jsonDecode(fn['arguments']?.toString() ?? '{}');
           if (parsed is Map) args = Map<String, dynamic>.from(parsed);
         } catch (_) {}
-        final (result, _) = await _runTool(tools, name, args, confirm);
-        onToolResult?.call(name, result);
+        final step = await _runTool(tools, name, args, confirm);
+        onToolResult?.call(step);
         messages.add({
           'role': 'tool',
           'tool_call_id': c['id'],
-          'content': result,
+          'content': step.text,
         });
       }
     }
