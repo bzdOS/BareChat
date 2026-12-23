@@ -92,6 +92,12 @@ printf '#!/bin/sh\nexec "%s" ranlib "$@"\n' "$ZIG" > "$WORK/ranlib"
 chmod +x "$WORK/ar" "$WORK/ranlib"
 # END_CC_WRAPPERS
 
+# The merge gate runs this from several work trees with one cargo dir: without
+# this a tree could be passed on another tree's build (core_shared_tree.sh).
+# shellcheck source=scripts/core_shared_tree.sh
+. "$ROOT/scripts/core_shared_tree.sh"
+core_shared_tree "$CARGO_TARGET_DIR" "$PROFILE" "$ROOT" || lack "cannot prepare the shared cargo dir $CARGO_TARGET_DIR"
+
 rc=0
 for t in "${TARGETS[@]}"; do
   u="${t//-/_}"
