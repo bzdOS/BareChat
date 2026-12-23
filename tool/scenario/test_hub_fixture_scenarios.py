@@ -12,6 +12,8 @@
 #   removed one leaves) and that it is non-empty; the fixture body uses the same
 #   function for its run list; the connect transition is the fixture's hook, not
 #   a K name in the runner; the verdict matrix is what the fixtures declare.
+#   The one-store scan is checked on a made-up app directory: each marker in its
+#   own store is green, a copy across is red, packed git objects are read.
 # context: run with python3 -m pytest tool/scenario/test_hub_fixture_scenarios.py.
 # END_TEST_HUB_FIXTURE_SCENARIOS
 import glob
@@ -31,6 +33,7 @@ GENERATED = os.path.join(ROOT, "tool", "scenario", "generated")
 
 sys.path.insert(0, HERE)
 import headless_runner as hr  # noqa: E402
+import one_store_scan as one  # noqa: E402
 import verify_kconfig as V  # noqa: E402
 
 
@@ -217,3 +220,44 @@ def test_a_na_line_without_a_table_is_missing(tmp_path, monkeypatch):
     monkeypatch.setitem(V.N_A_BY_CONFIG, "k3", [("ghost", "write scenario is N/A on K3")])
     assert HM.missing(str(steps)) == [("k3", "ghost")]
     assert HM.render_markdown(str(steps)).count("ghost") == 0
+
+
+# START_TEST_ONE_STORE_SCAN
+# purpose: the scan sees a marker in a plain file, a loose and a packed git
+#   object, and is red exactly for the copy on the wrong side.
+def test_one_store_scan_reads_git_and_names_the_copy(tmp_path):
+    app = tmp_path / "app"
+    hub = app / "hub"
+    (app / "store").mkdir(parents=True)
+    hub.mkdir()
+    (app / "store" / "room.db").write_bytes(b"\0roommark\0")
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(hub), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True)
+
+    git("init", "-q")
+    (hub / "tasks").write_text("hubmark\n")
+    git("add", "tasks")
+    git("commit", "-qm", "one")
+    markers = {"hub": "hubmark", "room": "roommark"}
+
+    loose = one.scan(str(app), markers)
+    assert ("hub", "hub/.git/objects", "git-loose blob", 1) in loose
+    assert one.violations(loose, "hub") == []
+
+    git("repack", "-adq")
+    packed = one.scan(str(app), markers)
+    assert ("hub", "hub/.git/objects", "git-packed blob", 1) in packed
+    assert one.violations(packed, "hub") == []
+
+    (app / "cache").write_text("hubmark")
+    (hub / "copy").write_text("roommark")
+    bad = one.violations(one.scan(str(app), markers), "hub")
+    assert len(bad) == 2 and " cache " in bad[0] + bad[1] and " hub/copy " in bad[0] + bad[1]
+
+
+def test_one_store_scan_that_sees_nothing_is_red(tmp_path):
+    (tmp_path / "hub").mkdir()
+    assert len(one.violations(one.scan(str(tmp_path), {"hub": "hubmark", "room": "roommark"}), "hub")) == 2
+# END_TEST_ONE_STORE_SCAN

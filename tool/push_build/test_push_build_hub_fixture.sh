@@ -7,7 +7,8 @@
 # intent: (a) a green fixture set gives HUBFIXTURE OK with verify_kconfig and all nine
 #   .hub.g.tsv tables named in the verdict NOTE; (b) a red fixture fails the run and names
 #   hubfixture:fail; (c) a run with only eight tables is not green; (d) PB_HUBFIXTURE=0 leaves
-#   the row off and never calls the fixture; (e) a tree without the fixtures is off, not OK.
+#   the row off and never calls the fixture; (e) a tree without the fixtures is off, not OK;
+#   (f) a red one_store check after green fixtures fails the run and names the copy.
 # context: Usage: tool/push_build/test_push_build_hub_fixture.sh [script]   (a falsification
 #   passes a mutated copy). The fixture is a stub (PB_HUBFIXTURE_CMD); no hub, console, device,
 #   node or guest is touched. One summary line.
@@ -40,6 +41,10 @@ printf 'echo "HEADLESS GATE: OK app=ok core=console:ok"\n' > "$T/hl.sh"
 cat > "$T/hf.sh" <<EOF
 #!/bin/sh
 echo called >> "$T/hf_called"
+if [ "\$0" = one_store ] || [ "\$1" = one_store ]; then
+  [ "\$(cat "$T/hf_mode" 2>/dev/null)" != copy ] || { echo "red: the hub's text lies outside the hub folder: cache/view (file, 1)"; echo "one_store: FAIL"; exit 1; }
+  echo "one_store: OK"; exit 0
+fi
 case "\$(cat "$T/hf_mode" 2>/dev/null || echo ok)" in
   fail) echo "red: k3 divergence at line 2"; exit 1;;
   short) for t in agent_task_visible connect_midrun hub_catalog_view hub_silent_setup reaction_decision role_reply sync_status task_card_status; do echo "\$t.hub.g.tsv\tstep\tpass\t"; done;;
@@ -50,7 +55,7 @@ exit 0
 EOF
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" \
   PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok" \
-  PB_REQUIRED_PLATFORMS=android PB_HEADLESS_CMD="sh $T/hl.sh" PB_HUBFIXTURE_CMD="sh $T/hf.sh" \
+  PB_REQUIRED_PLATFORMS=android PB_HEADLESS_CMD="sh $T/hl.sh" PB_HUBFIXTURE_CMD="sh $T/hf.sh \"\$0\"" \
   PB_CONSOLE_FROM_SHA=0
 unset PB_HUBFIXTURE
 reset() { rm -f "$T/hub" "$T/hf_called" "$T/hf_mode"; }
@@ -64,7 +69,8 @@ reset; newm >/dev/null; bash "$SCRIPT"
 chk "a: row OK" "$(line | cut -d' ' -f1,2)" "HUBFIXTURE OK"
 chk "a: verify in row" "$(line | grep -c 'verify_kconfig=OK')" 1
 chk "a: nine tables in row" "$(line | grep -o 'scenarios=9')" "scenarios=9"
-chk "a: fixture called four times" "$(wc -l < "$T/hf_called")" 4
+chk "a: four fixtures and one_store called" "$(wc -l < "$T/hf_called")" 5
+chk "a: one_store in row" "$(line | grep -c 'one_store=OK')" 1
 chk "a: note carries the row" "$(grep 'push_build verdict' "$T/hub" | grep -c 'HUBFIXTURE OK')" 1
 chk "a: verdict3 has six rows" "$(wc -l < "$S/master/verdict3")" 6
 chk "a: fifth row is the fixture row" "$(v3line | cut -d' ' -f1,2)" "HUBFIXTURE OK"
@@ -83,6 +89,12 @@ reset; echo short > "$T/hf_mode"; newm >/dev/null; bash "$SCRIPT"
 chk "c: row FAIL" "$(line | cut -d' ' -f1,2)" "HUBFIXTURE FAIL"
 chk "c: count named" "$(line | grep -c 'only 8 of 9')" 1
 chk "c: run FAIL" "$(tickres)" "FAIL"
+
+# (f) a second copy of the data: not green, and the place is named
+reset; echo copy > "$T/hf_mode"; newm >/dev/null; bash "$SCRIPT"
+chk "f: row FAIL" "$(line | cut -d' ' -f1,2)" "HUBFIXTURE FAIL"
+chk "f: copy named" "$(line | grep -c 'one_store: red: .*cache/view')" 1
+chk "f: run FAIL" "$(tickres)" "FAIL"
 
 # (d) disabled: off, fixture never called, run still green
 reset; export PB_HUBFIXTURE=0; newm >/dev/null; bash "$SCRIPT"

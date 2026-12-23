@@ -187,4 +187,5 @@ k2_main() {
   hub_fixture_run
 }
 
-k2_main
+# Sourced by one_store.sh for the steps above; run only when executed.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then k2_main; fi

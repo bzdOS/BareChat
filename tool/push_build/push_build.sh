@@ -2381,15 +2381,18 @@ headless_step() { # dir
 #   whole scenario set through bc_console, exports the store and compares client view against
 #   store with verify_kconfig.py. A fixture that fails, or a run with fewer than nine distinct
 #   .hub.g.tsv tables executed, fails the build: a green row is proof the scenarios ran.
+#   After them one_store.sh checks that the data is kept once: the hub's text only in the
+#   hub folder, a room's only outside it; it starts a homeserver of its own.
 # context: Runs after the platform stages, next to headless_step. console_for_sha supplies this
 #   run's own console (PB_CONSOLE_FROM_SHA=0 keeps the old fixed one); every fixture creates and
-#   removes only its own temp hub directory - no shared stand, no homeserver, no permanent account.
+#   removes only its own temp hub directory - no shared stand, no permanent account. Only
+#   one_store.sh needs a homeserver binary, and without one it fails, never passes.
 #   PB_HUBFIXTURE_CMD replaces the fixture command (tests); PB_HUBFIXTURE=0 disables the stage;
 #   PB_HUBFIXTURE_TIMEOUT bounds one fixture (default 900 s). A tree without the fixtures leaves
 #   the row off, never a false green.
 # END_HUB_FIXTURE_STEP
 hub_fixture_step() { # dir
-  local dir="$1" hd="$1/hubfixture" rc=0 last="" v config ok=1 tree
+  local dir="$1" hd="$1/hubfixture" rc=0 last="" v config ok=1 tree one=""
   rm -f "$dir/hubfixture.line"
   [ "${PB_HUBFIXTURE:-1}" = 1 ] || { printf 'HUBFIXTURE off step=- disabled (PB_HUBFIXTURE=0)\n' > "$dir/hubfixture.line"; return 0; }
   mkdir -p "$hd"
@@ -2426,6 +2429,21 @@ hub_fixture_step() { # dir
       esac
     fi
   done
+  if [ "$ok" = 1 ] && { [ -n "${PB_HUBFIXTURE_CMD:-}" ] || [ -f "$WT/tool/scenario/hub_fixtures/one_store.sh" ]; }; then
+    if [ -n "${PB_HUBFIXTURE_CMD:-}" ]; then
+      ( cd "$WT" && bash -c "$PB_HUBFIXTURE_CMD" one_store ) > "$hd/one_store.log" 2>&1
+    else
+      ( cd "$WT" && timeout "${PB_HUBFIXTURE_TIMEOUT:-900}" bash tool/scenario/hub_fixtures/one_store.sh ) > "$hd/one_store.log" 2>&1
+    fi
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      one=" one_store=OK"
+    else
+      ok=0
+      last="one_store: $(grep -m1 -E '^red:|fixture:|negative:' "$hd/one_store.log" 2>/dev/null | cut -c1-200)"
+      [ "$last" != "one_store: " ] || last="one_store: exit $rc, no verdict line"
+    fi
+  fi
   local n; n="$(grep -ohE '[a-z_]+\.hub\.g\.tsv' "$hd"/k*.log 2>/dev/null | sort -u | wc -l)"
   if [ "$ok" = 1 ]; then
     if [ -n "${PB_HUBFIXTURE_CMD:-}" ]; then
@@ -2440,7 +2458,7 @@ hub_fixture_step() { # dir
     fi
   fi
   if [ "$ok" = 1 ] && [ "$n" -ge 9 ]; then
-    v=OK; last="verify_kconfig=OK scenarios=$n configs=k1,k2,k3,k4"
+    v=OK; last="verify_kconfig=OK scenarios=$n configs=k1,k2,k3,k4$one"
   else
     v=FAIL
     if [ "$ok" = 1 ] && [ "$n" -lt 9 ]; then last="only $n of 9 hub scenario tables ran"; fi
