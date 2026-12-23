@@ -19,6 +19,7 @@ SEMANTICS_IDS = {
         'wide-form': 'login.wide-form',
     },
     'user-settings': {
+        'switch-account': 'user-settings.switch-account',
         'loading-profile': 'user-settings.loading-profile',
         'server-unavailable': 'user-settings.server-unavailable',
         'custom-fields-timed-out': 'user-settings.custom-fields-timed-out',
@@ -161,6 +162,7 @@ SEMANTICS_IDS = {
     },
     'dialog': {
         'confirm': 'dialog.confirm',
+        'signing-out': 'dialog.signing-out',
         'cancel': 'dialog.cancel',
         'close': 'dialog.close',
         'recovery-close': 'dialog.recovery-close',

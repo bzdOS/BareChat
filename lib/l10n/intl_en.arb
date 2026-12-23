@@ -2791,6 +2791,11 @@
         "type": "String",
         "placeholders": {}
     },
+    "signingOut": "Signing out…",
+    "@signingOut": {
+        "type": "String",
+        "placeholders": {}
+    },
     "logoutServerNotReached": "Signed out on this device. The server could not be reached, so the session may still be active there.",
     "@logoutServerNotReached": {
         "type": "String",

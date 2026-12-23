@@ -77,7 +77,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
-import '../mocks/settle_io.dart';
 import 'agent_fake_core.dart';
 import 'support/account_switch_fixtures.dart';
 import 'support/finders.g.dart';
@@ -258,6 +257,7 @@ class _ChatBackend implements MatrixBackend {
   }
   Map<String, dynamic>? _failedPending;
   Completer<void>? _hangUpload;
+  Completer<void>? _hangLogout;
   int _syncBump = 0;
 
   void emit(String body) {
@@ -278,6 +278,11 @@ class _ChatBackend implements MatrixBackend {
         _incoming.add('__sync__');
       } else if (cmd == 'hang-upload') {
         _hangUpload ??= Completer<void>();
+      } else if (cmd == 'hang-logout') {
+        _hangLogout ??= Completer<void>();
+      } else if (cmd == 'unhang-logout') {
+        _hangLogout?.complete();
+        _hangLogout = null;
       } else if (cmd == 'unhang-upload') {
         _hangUpload?.complete();
         _hangUpload = null;
@@ -1152,14 +1157,15 @@ class _AccountsChatBackend extends _ChatBackend {
   Future<void> logout() async {
     _loggedOut = true;
     calls.add('logout');
+    await _hangLogout?.future;
   }
 }
 
 /// The chat list with two accounts registered, the second one active.
-Fixture _accountSwitchFixture() {
+Fixture _accountSwitchFixture({bool fromSettings = false}) {
   final backend = _AccountsChatBackend();
   return Fixture((tester) async {
-    _bigView(tester, const Size(800, 1600));
+    _bigView(tester, Size(800, fromSettings ? 4000 : 1600));
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     AccountManager.resetForTest();
     BareChatBackend.enableTestMode();
@@ -1179,8 +1185,9 @@ Fixture _accountSwitchFixture() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (context, state) =>
-                const BCChatList(rooms: [], isLoggedIn: true),
+            builder: (context, state) => fromSettings
+                ? const BCUserSettings()
+                : const BCChatList(rooms: [], isLoggedIn: true),
           ),
           AppRoutes.routes.whereType<GoRoute>().firstWhere(
                 (r) => r.path == '/bc/login',
@@ -1198,7 +1205,7 @@ Fixture _accountSwitchFixture() {
     AccountManager().disposeBackgroundSessionsForTest();
     AccountManager.resetForTest();
     BareChatBackend.disableTestMode();
-  }, calls: () => backend.calls);
+  }, emit: backend.emit, calls: () => backend.calls);
 }
 
 /// The story calls of the core: a feed of two authors (another one, this
@@ -2358,6 +2365,7 @@ final Map<String, Fixture> fixtures = {
   'account-switch-account': _accountSwitchFixture(),
   'account-switch-add': _accountSwitchFixture(),
   'account-switch-logout': _accountSwitchFixture(),
+  'settings-account-switch': _accountSwitchFixture(fromSettings: true),
   'url-preview-dismiss': _urlPreviewFixture(),
   'story-view': _storiesFixture(),
   'story-delete': _storiesFixture(),

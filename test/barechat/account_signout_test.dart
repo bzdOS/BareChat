@@ -6,6 +6,7 @@
 // (chat_list) and the user_settings account switcher sheet. Verifies the
 // item is present and that tapping it runs the full logout flow (confirm ->
 // wipeStore -> logout -> navigate to /bc/login) against a fake backend.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/account_manager.dart';
@@ -25,6 +26,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'support/finders.g.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -138,6 +140,69 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  group('while the server is asked', () {
+    for (final inSettings in [true, false]) {
+      final screen = inSettings ? 'user_settings' : 'chat_list';
+      testWidgets('$screen says that the sign-out is under way', (tester) async {
+        final server = Completer<void>();
+        when(() => mockBackend.logout()).thenAnswer((_) => server.future);
+        if (inSettings) {
+          await pumpSettings(tester);
+          await tester.scrollUntilVisible(
+              UserSettingsFinders.switchAccount, 200,
+              scrollable: find.byType(Scrollable).first);
+          await tester.pumpAndSettle();
+          await tester.tap(UserSettingsFinders.switchAccount);
+        } else {
+          await pumpChatList(tester);
+          await tester.tap(AccountSwitchFinders.accountSwitchOpen);
+        }
+        await tester.pumpAndSettle();
+        await tester.tap(AccountSwitchFinders.accountSwitchLogout);
+        await tester.pumpAndSettle();
+        await tester.tap(DialogFinders.confirm);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        // Not noticeable yet: nothing is shown, but the app takes no tap.
+        expect(DialogFinders.signingOut, findsNothing);
+        if (!inSettings) {
+          await tester.tap(AccountSwitchFinders.accountSwitchOpen,
+              warnIfMissed: false);
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(AccountSwitchFinders.accountSwitchLogout, findsNothing);
+        }
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(DialogFinders.signingOut, findsOneWidget);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pump(const Duration(seconds: 1));
+        expect(DialogFinders.signingOut, findsOneWidget);
+
+        server.complete();
+        await tester.pumpAndSettle();
+        expect(DialogFinders.signingOut, findsNothing);
+        expect(LoginFinders.signIn, findsOneWidget);
+      });
+    }
+  });
+
+  testWidgets('a quick server: the sign-out note never shows', (tester) async {
+    when(() => mockBackend.logout()).thenAnswer(
+        (_) => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await pumpChatList(tester);
+    await tester.tap(AccountSwitchFinders.accountSwitchOpen);
+    await tester.pumpAndSettle();
+    await tester.tap(AccountSwitchFinders.accountSwitchLogout);
+    await tester.pumpAndSettle();
+    await tester.tap(DialogFinders.confirm);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(DialogFinders.signingOut, findsNothing);
+    }
+    await tester.pumpAndSettle();
+    expect(LoginFinders.signIn, findsOneWidget);
+  });
 
   group('account sign out: presence + tap path', () {
     testWidgets('user_settings account switcher sheet shows Sign out and '

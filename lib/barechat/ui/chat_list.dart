@@ -6,7 +6,6 @@ import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:barechat/barechat/app/sign_out.dart';
 import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
 import 'package:barechat/barechat/ui/local_location.dart' show localHomeRoute;
 import 'package:barechat/barechat/ui/room_location.dart';
@@ -44,6 +43,7 @@ import 'package:barechat/barechat/domain/startup_progress.dart';
 import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/barechat/ui/room_directory.dart';
+import 'package:barechat/barechat/ui/sign_out_progress.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
 import 'package:barechat/barechat/ui/widgets/startup_progress_label.dart';
 
@@ -2166,7 +2166,7 @@ class BCChatListController extends BCChatListState
   Future<void> _signOut(String cause) async {
     final l10n = L10n.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final ended = await signOutAccount(cause);
+    final ended = await signOutWithProgress(context, cause);
     if (!ended) {
       messenger?.showSnackBar(
         SnackBar(content: Text(l10n.logoutServerNotReached)),

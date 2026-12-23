@@ -51,6 +51,8 @@ abstract final class LoginFinders {
 }
 
 abstract final class UserSettingsFinders {
+  static Finder get switchAccount =>
+      find.bySemanticsIdentifier(UserSettingsIds.switchAccount);
   static Finder get loadingProfile =>
       find.bySemanticsIdentifier(UserSettingsIds.loadingProfile);
   static Finder get loadingProfileByKey =>
@@ -428,6 +430,8 @@ abstract final class StartupErrorFinders {
 
 abstract final class DialogFinders {
   static Finder get confirm => find.bySemanticsIdentifier(DialogIds.confirm);
+  static Finder get signingOut =>
+      find.bySemanticsIdentifier(DialogIds.signingOut);
   static Finder get cancel => find.bySemanticsIdentifier(DialogIds.cancel);
   static Finder get close => find.bySemanticsIdentifier(DialogIds.close);
   static Finder get recoveryClose =>

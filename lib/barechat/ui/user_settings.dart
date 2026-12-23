@@ -6,7 +6,6 @@
 /// purpose: The user settings screen: profile, account, security, privacy
 ///   and story visibility entries for the signed-in account.
 // END_USER_SETTINGS
-import 'package:barechat/barechat/app/sign_out.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
@@ -15,6 +14,7 @@ import 'dart:io';
 import 'package:barechat/barechat/ui/add_account.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AccountSwitchIds, AccountSwitchKeys, UserSettingsIds, UserSettingsKeys;
+import 'package:barechat/barechat/ui/sign_out_progress.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -683,7 +683,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
     );
     if (!confirm || !mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final ended = await signOutAccount('user');
+    final ended = await signOutWithProgress(context, 'user');
     if (!ended) {
       messenger?.showSnackBar(
         SnackBar(content: Text(l10n.logoutServerNotReached)),
@@ -2132,10 +2132,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         constraints: const BoxConstraints(minHeight: 48),
                         child: Tooltip(
                           message: l10n.userSettingsAddOrSwitchAccounts,
-                          child: OutlinedButton.icon(
-                            onPressed: _switchAccount,
-                            icon: const Icon(Icons.swap_horiz),
-                            label: Text(l10n.userSettingsSwitchAccount),
+                          child: Semantics(
+                            identifier: UserSettingsIds.switchAccount,
+                            child: OutlinedButton.icon(
+                              onPressed: _switchAccount,
+                              icon: const Icon(Icons.swap_horiz),
+                              label: Text(l10n.userSettingsSwitchAccount),
+                            ),
                           ),
                         ),
                       ),

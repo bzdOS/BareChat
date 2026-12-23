@@ -25,6 +25,7 @@ pub mod login {
 }
 
 pub mod user_settings {
+    pub const SWITCH_ACCOUNT: &str = "user-settings.switch-account";
     pub const LOADING_PROFILE: &str = "user-settings.loading-profile";
     pub const SERVER_UNAVAILABLE: &str = "user-settings.server-unavailable";
     pub const CUSTOM_FIELDS_TIMED_OUT: &str = "user-settings.custom-fields-timed-out";
@@ -175,6 +176,7 @@ pub mod startup_error {
 
 pub mod dialog {
     pub const CONFIRM: &str = "dialog.confirm";
+    pub const SIGNING_OUT: &str = "dialog.signing-out";
     pub const CANCEL: &str = "dialog.cancel";
     pub const CLOSE: &str = "dialog.close";
     pub const RECOVERY_CLOSE: &str = "dialog.recovery-close";

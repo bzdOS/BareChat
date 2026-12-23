@@ -1,8 +1,11 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+hold-server	backend-emit	-	-	-	-	control:hang-logout	-	yes
 open-switcher	tap	account-switch.account-switch-open	-	-	-	-	key	yes
 tap-logout	tap	account-switch.account-switch-logout	-	-	-	-	key	yes
 expect-question	expect-text	-	-	areYouSureYouWantToLogout	-	-	-	yes
 confirm	tap	dialog.confirm	-	-	-	-	-	yes
 expect-core-logout	expect-backend-call	-	-	-	-	logout	-	yes
+expect-signing-out	expect-present	dialog.signing-out	-	-	-	-	-	yes
+server-answers	backend-emit	-	-	-	-	control:unhang-logout	-	yes
 expect-login-screen	expect-present	login.sign-in	-	-	-	-	-	yes

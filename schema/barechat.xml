@@ -24,6 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </screen>
 
   <screen id="user-settings">
+    <widget id="switch-account" kind="button" semantics-id="user-settings.switch-account" l10n-key="userSettingsSwitchAccount" />
     <widget id="loading-profile" kind="text" semantics-id="user-settings.loading-profile" key="user_settings_loading_profile" l10n-key="userSettingsLoadingProfile" />
     <widget id="server-unavailable" kind="text" semantics-id="user-settings.server-unavailable" key="user_settings_server_unavailable" l10n-key="userSettingsServerUnavailableBanner" />
     <widget id="custom-fields-timed-out" kind="text" semantics-id="user-settings.custom-fields-timed-out" key="user_settings_custom_fields_timed_out" l10n-key="userSettingsCustomFieldsTimedOut" />
@@ -174,6 +175,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <screen id="dialog">
     <widget id="confirm" kind="button" semantics-id="dialog.confirm" />
+    <widget id="signing-out" kind="text" semantics-id="dialog.signing-out" l10n-key="signingOut" />
     <widget id="cancel" kind="button" semantics-id="dialog.cancel" />
     <widget id="close" kind="button" semantics-id="dialog.close" l10n-key="close" />
     <widget id="recovery-close" kind="button" semantics-id="dialog.recovery-close" l10n-key="close" />
@@ -1655,12 +1657,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <!-- The logout row of the switcher signs the active account out after a confirmation. -->
   <scenario id="account-switch-logout">
+    <step id="hold-server" action="backend-emit" value="control:hang-logout" platforms="headless" />
     <step id="open-switcher" action="tap" semantics-id="account-switch.account-switch-open" by="key" platforms="headless" />
     <step id="tap-logout" action="tap" semantics-id="account-switch.account-switch-logout" by="key" platforms="headless" />
     <step id="expect-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless" />
     <step id="confirm" action="tap" semantics-id="dialog.confirm" platforms="headless" />
     <step id="expect-core-logout" action="expect-backend-call" value="logout" platforms="headless" />
+    <step id="expect-signing-out" action="expect-present" semantics-id="dialog.signing-out" platforms="headless" />
+    <step id="server-answers" action="backend-emit" value="control:unhang-logout" platforms="headless" />
     <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless" />
+  </scenario>
+
+  <!-- The settings screen opens the same switcher as the chat list. -->
+  <scenario id="settings-account-switch">
+    <step id="open-switcher" action="tap" semantics-id="user-settings.switch-account" platforms="headless" />
+    <step id="expect-logout-row" action="expect-present" semantics-id="account-switch.account-switch-logout" platforms="headless" />
   </scenario>
 
   <!-- The link preview under a message is swiped away. -->

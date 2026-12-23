@@ -41,6 +41,7 @@ abstract final class LoginKeys {
 }
 
 abstract final class UserSettingsIds {
+  static const switchAccount = 'user-settings.switch-account';
   static const loadingProfile = 'user-settings.loading-profile';
   static const serverUnavailable = 'user-settings.server-unavailable';
   static const customFieldsTimedOut = 'user-settings.custom-fields-timed-out';
@@ -303,6 +304,7 @@ abstract final class StartupErrorKeys {
 
 abstract final class DialogIds {
   static const confirm = 'dialog.confirm';
+  static const signingOut = 'dialog.signing-out';
   static const cancel = 'dialog.cancel';
   static const close = 'dialog.close';
   static const recoveryClose = 'dialog.recovery-close';

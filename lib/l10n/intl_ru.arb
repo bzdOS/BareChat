@@ -3173,6 +3173,11 @@
     "deleteStoryTitle": "Удалить историю?",
     "deleteStoryTooltip": "Удалить историю",
     "sessionEndedSignIn": "Сеанс завершён. Войдите снова.",
+    "signingOut": "Выходим из аккаунта…",
+    "@signingOut": {
+        "type": "String",
+        "placeholders": {}
+    },
     "logoutServerNotReached": "Выход на этом устройстве выполнен. Сервер недоступен, поэтому сеанс на нём мог остаться активным.",
     "sessionExpiredSignInAgain": "Сеанс истёк. Войдите снова, чтобы продолжить.",
     "userSettingsLanguageUnreviewedBadge": "Не проверен",

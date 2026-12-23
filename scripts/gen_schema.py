@@ -423,6 +423,7 @@ DRIVER_ONLY_SCENARIOS = {"empty-account-rows", "hub-find-project-narrow", "hub-f
                          "offline-send", "cancel-upload",
                          "account-switch-account", "account-switch-add",
                          "account-switch-logout", "url-preview-dismiss",
+                         "settings-account-switch",
                          "story-view", "story-delete", "story-compose",
                          "story-compose-video"}
 
