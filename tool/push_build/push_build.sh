@@ -2449,6 +2449,38 @@ hub_fixture_step() { # dir
   printf 'HUBFIXTURE %s step=- %s log=%s\n' "$v" "$last" "$hd" > "$dir/hubfixture.line"
 }
 
+# START_SCRIPT_TESTS_STEP
+# purpose: Run every script and tool test of the tree under test (scripts/run_script_tests.sh)
+#   and write one SCRIPTTESTS row to <branch dir>/scripttests.line; the log is
+#   <branch dir>/scripttests/run.log.
+# intent: These tests read lib/, schema/ and the scripts themselves, and nothing else runs the
+#   whole set: acceptance runs only the tests a changed script names, so a test broken by a
+#   change elsewhere stayed red on the trunk unseen. A red file fails the run and the row names
+#   it. `off` when disabled (PB_SCRIPT_TESTS=0) or the tree has no runner, never a false green.
+# context: Runs after the platform stages, next to hub_fixture_step, in the tree the run built.
+#   Proxy variables and the run's core store are not passed on. PB_SCRIPT_TESTS_TIMEOUT bounds
+#   the whole set (default 1800 s, above the runner's own 900 s per file, so a hung file is
+#   named by the runner).
+# END_SCRIPT_TESTS_STEP
+script_tests_step() { # dir
+  local dir="$1" log="$1/scripttests/run.log" rc=0 sum red v last
+  local budget="${PB_SCRIPT_TESTS_TIMEOUT:-1800}"
+  rm -f "$dir/scripttests.line"
+  [ "${PB_SCRIPT_TESTS:-1}" = 1 ] || { printf 'SCRIPTTESTS off step=- disabled (PB_SCRIPT_TESTS=0)\n' > "$dir/scripttests.line"; return 0; }
+  [ -f "$WT/scripts/run_script_tests.sh" ] || { printf 'SCRIPTTESTS off step=- no runner in this tree\n' > "$dir/scripttests.line"; return 0; }
+  mkdir -p "${log%/*}"
+  ( cd "$WT" && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+      -u BARECHAT_CORE_STORE timeout "$budget" bash scripts/run_script_tests.sh ) > "$log" 2>&1 < /dev/null; rc=$?
+  sum="$(grep '^script-tests: ' "$log" | tail -n 1)"
+  red="$(sed -n 's/^RED \([^ ]*\) rc=.*/\1/p' "$log" | paste -sd, - | cutc 300)"
+  case $rc in
+    0) v=OK; last="${sum:-runner exit 0, no summary}" ;;
+    124) v=FAIL; last="timed out after ${budget}s${red:+ red=$red}" ;;
+    *) v=FAIL; last="${sum:-runner exit $rc, no summary}${red:+ red=$red}" ;;
+  esac
+  printf 'SCRIPTTESTS %s step=- %s log=%s\n' "$v" "$last" "$log" > "$dir/scripttests.line"
+}
+
 # START_VERDICT3
 # purpose: One verdict per sha with three platform rows, in <branch dir>/verdict3 and one hub NOTE.
 # intent: Rows ANDROID, LINUX, WINDOWS, each with its reason (failed step, rc, the platform's own
@@ -2459,7 +2491,7 @@ hub_fixture_step() { # dir
 #   scenario covered, an Android step the guest's system restarted under) makes an otherwise green run YELLOW.
 # END_VERDICT3
 verdict3() { # sha dir task android_verdict rc failed_step
-  local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h hf="" hf_file="HUBFIXTURE off"
+  local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h hf="" hf_file="HUBFIXTURE off" sc="" sc_file="SCRIPTTESTS off"
   a="ANDROID $av step=${ast:--} rc=$arc"
   # a step that failed while the guest's own system restarted checked nothing of the app
   local fw=""
@@ -2472,13 +2504,14 @@ verdict3() { # sha dir task android_verdict rc failed_step
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
   if [ -f "$dir/hubfixture.line" ]; then hf="$(cat "$dir/hubfixture.line")"; hf_file="$hf"; fi
+  if [ -f "$dir/scripttests.line" ]; then sc="$(cat "$dir/scripttests.line")"; sc_file="$sc"; fi
   # a skipped scenario step: the row names it, the run below is green only if it is covered
   local ska skl skw
   ska="$(scn_skips "$dir/scenario.log")"; skl="$(scn_skips "$dir/linux/run.out")"; skw="$(scn_skips "$dir/windows/scenario.log")"
   [ -z "$ska" ] || a="$a skipped=$ska"
   [ -z "$skl" ] || l="$l skipped=$skl"
   [ -z "$skw" ] || w="$w skipped=$skw"
-  printf '%s\n%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" "$hf_file" > "$dir/verdict3"
+  printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" "$hf_file" "$sc_file" > "$dir/verdict3"
   # The run status: OK only when every platform is OK. A FAIL fails the run; an `off` platform
   # that is required (required_set) fails it with step off/disabled. RUN_ST names platform and step.
   RUN_V=OK; RUN_ST=""; local busy=""
@@ -2524,11 +2557,14 @@ verdict3() { # sha dir task android_verdict rc failed_step
   case "$hf" in
     "HUBFIXTURE FAIL"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}hubfixture:fail" ;;
   esac
+  case "$sc" in
+    "SCRIPTTESTS FAIL"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}scripttests:fail" ;;
+  esac
   # Something was not checked (busy screen, silent stand, uncovered skip): YELLOW - not green, not
   # red (nothing broke); a FAIL elsewhere keeps the run FAIL. already_done retries it once.
   if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi
-  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}${hf:+ | ${hf%% step*}}"
-  VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s%s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3" "${hf:+| $hf}")"
+  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}${hf:+ | ${hf%% step*}}${sc:+ | ${sc%% step*}}"
+  VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s%s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3" "${hf:+| $hf}${sc:+ | $sc}")"
 }
 
 # Publish a finished run as the "last verdict" ($STATE/$WATCH_BASE): a hard-link copy of the run directory with
@@ -2673,6 +2709,7 @@ process() { # sha branch
   # The platform stages have finished (they ran in parallel with Android above); the journal row and the hub line carry the status of all three.
   headless_step "$dir"
   hub_fixture_step "$dir"
+  script_tests_step "$dir"
   stand_watch_stop
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
   # the step result for the pins: a step the system restarted under proves nothing about the app, but

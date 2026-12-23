@@ -76,9 +76,9 @@ row4() { sed -n 4p "$V" | cut -d' ' -f1,2; }
 tickres() { grep -E " (OK|FAIL|YELLOW) master " "$S/tick.log" | tail -1 | cut -d" " -f2; }
 newm >/dev/null; bash "$SCRIPT"   # baseline tick
 
-# (a) gate exit 0: five rows, the fourth is HEADLESS OK with the gate's last line
+# (a) gate exit 0: six rows, the fourth is HEADLESS OK with the gate's last line
 reset; newm >/dev/null; bash "$SCRIPT"
-chk "a: five rows" "$(wc -l < "$V")" 5
+chk "a: six rows" "$(wc -l < "$V")" 6
 chk "a: fourth row" "$(row4)" "HEADLESS OK"
 chk "a: last gate line in the row" "$(sed -n 4p "$V" | grep -c 'HEADLESS GATE: OK app=ok')" 1
 chk "a: gate ran once" "$(wc -l < "$T/gate_called")" 1
@@ -112,14 +112,14 @@ unset PB_HEADLESS_TIMEOUT
 reset; export PB_HEADLESS=0; newm >/dev/null; bash "$SCRIPT"
 chk "c: row off" "$(row4)" "HEADLESS off"
 chk "c: gate never called" "$(ls "$T/gate_called" 2>/dev/null | wc -l)" 0
-chk "c: five rows" "$(wc -l < "$V")" 5
+chk "c: six rows" "$(wc -l < "$V")" 6
 chk "c: off fails the run" "$(tickres)" "FAIL"
 unset PB_HEADLESS
 
 # (d) no headless.line (no stub, the build tree has no gate script): HEADLESS off
 reset; unset PB_HEADLESS_CMD; newm >/dev/null; bash "$SCRIPT"
 chk "d: row off" "$(row4)" "HEADLESS off"
-chk "d: five rows" "$(wc -l < "$V")" 5
+chk "d: six rows" "$(wc -l < "$V")" 6
 chk "d: gate never called" "$(ls "$T/gate_called" 2>/dev/null | wc -l)" 0
 rm -f "$S/master/headless.line"; chk "d: line removed" "$(ls "$S/master/headless.line" 2>/dev/null | wc -l)" 0
 
