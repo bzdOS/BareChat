@@ -8,13 +8,14 @@
 #   change of the core or of its C dependencies could break the Mac build and be
 #   seen only on the Mac.
 # What it proves: the static library (the form the apps link) compiles for
-#   aarch64-apple-darwin and aarch64-apple-ios with the features of Cargo.toml,
+#   x86_64-apple-darwin (Intel Macs), aarch64-apple-darwin and
+#   aarch64-apple-ios with the features of Cargo.toml,
 #   C and assembly dependencies included, and the core object carries the
 #   LC_LINKER_OPTION commands for zlib and iconv. It does NOT link an
 #   application: that needs Apple's SDK.
 # Needs: zig (C compiler and libc headers), clang, llvm-ar and llvm-otool, and
-#   `rustup target add aarch64-apple-darwin aarch64-apple-ios` for the pinned
-#   toolchain. APPLE_CHECK_LLVM names the llvm bin directory.
+#   `rustup target add x86_64-apple-darwin aarch64-apple-darwin
+#   aarch64-apple-ios` for the pinned toolchain. APPLE_CHECK_LLVM names the llvm bin directory.
 # Usage: scripts/check_apple_core.sh [rust-target ...]; CARGO_TARGET_DIR is
 #   honoured (default native/barechat_core/target-apple).
 # Exit: 0 all targets pass, 1 a target fails, 2 the machine lacks a tool.
@@ -25,7 +26,7 @@ MANIFEST="$ROOT/native/barechat_core/Cargo.toml"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/native/barechat_core/target-apple}"
 PROFILE="${BARECHAT_CORE_PROFILE:-check-fast}"
 TARGETS=("$@")
-[ "${#TARGETS[@]}" -gt 0 ] || TARGETS=(aarch64-apple-darwin aarch64-apple-ios)
+[ "${#TARGETS[@]}" -gt 0 ] || TARGETS=(x86_64-apple-darwin aarch64-apple-darwin aarch64-apple-ios)
 
 lack() { echo "apple-core: $1" >&2; exit 2; }
 LLVM="${APPLE_CHECK_LLVM:-$(ls -d /usr/lib/llvm-*/bin 2>/dev/null | sort -V | tail -n 1)}"
@@ -95,6 +96,7 @@ rc=0
 for t in "${TARGETS[@]}"; do
   u="${t//-/_}"
   case "$t" in
+    x86_64-apple-darwin) wrapper "$WORK/cc-$t" "\"$ZIG\" cc -target x86_64-macos.$MACOSX_DEPLOYMENT_TARGET" ;;
     aarch64-apple-darwin) wrapper "$WORK/cc-$t" "\"$ZIG\" cc -target aarch64-macos.$MACOSX_DEPLOYMENT_TARGET" ;;
     aarch64-apple-ios) wrapper "$WORK/cc-$t" "\"$LLVM/clang\" --target=arm64-apple-ios$IPHONEOS_DEPLOYMENT_TARGET -nostdlibinc -isystem \"$HEADERS\" -isystem \"$WORK/ios-include\"" ;;
     *) echo "apple-core: no C compiler set up for $t" >&2; rc=1; continue ;;
