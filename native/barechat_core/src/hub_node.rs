@@ -105,10 +105,11 @@ pub fn call(tool: &str, args_json: &str) -> Result<String, String> {
     node()?.call(tool, args_json)
 }
 
-/// purpose: connect the hub of a fleet node from its invitation and load it; the
-///   invitation carries keys and is never logged.
-pub fn join(invite_json: &str) -> Result<String, String> {
-    node()?.join(invite_json)
+/// purpose: connect the hub kept in a git repository and load it. The record is
+///   {"url","node"} for a local path, {"url","host_key","node","key"} over ssh;
+///   it carries the device key and is never logged.
+pub fn join(record: &str) -> Result<String, String> {
+    node()?.join(record)
 }
 
 /// purpose: synchronise with the configured nodes.
@@ -161,8 +162,8 @@ pub extern "C" fn barechat_hub_call(tool: *const c_char, args_json: *const c_cha
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_hub_join(invite_json: *const c_char) -> *mut c_char {
-    reply(arg(invite_json).and_then(join))
+pub extern "C" fn barechat_hub_join(record: *const c_char) -> *mut c_char {
+    reply(arg(record).and_then(join))
 }
 
 #[unsafe(no_mangle)]

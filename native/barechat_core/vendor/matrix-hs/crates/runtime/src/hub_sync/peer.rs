@@ -14,9 +14,11 @@
 //         it as it arrives. Neither side holds the pack in memory. Addresses come from the invite's carrier table
 //         (contract d'); a pre-shared obfs key, when the run has one, is handed
 //         over separately and only changes the link the same address is dialled
-//         on.
+//         on. A carrier of kind "direct" is not a zenoh link but the exchange
+//         over plain TCP (hub_sync::direct), where a device is admitted before
+//         the node takes more than one record from it.
 // DEPENDENCIES: zenoh, mrgd_core::{carriers, zenoh_session, node_auth},
-//          crate::{git_sync, hub_invite, hub_sync::channel}, sha2
+//          crate::{git_sync, hub_invite, hub_sync::{channel, direct}}, sha2
 // PUBLIC_API: serve, serve_command, Server, join, fetch and push (through
 //          git_sync for mrgd-node:// remotes), progress, traffic, unsent,
 //          verdict
@@ -36,6 +38,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::channel::{self, Channel, Hello};
+use super::direct;
 use crate::git_sync::{self, NODE_SCHEME};
 use crate::hub_invite::{self, Invite, Refusal};
 
@@ -60,6 +63,11 @@ const PACK_LIMITS: &str = "[pack]\n\tdeltaCacheSize = 8m\n\twindowMemory = 8m\n"
 const PACK_WINDOW: usize = 4 << 20;
 const PACK_MAPPED: usize = 16 << 20;
 const MAX_PUSH: usize = 64 << 20;
+// Over "direct", where a stranger reaches the port: the most a handshake is, the
+// node's answer to it, and a part of a reply.
+const MAX_HELLO: usize = 1024;
+const MAX_GREETING: usize = 4096;
+const MAX_PART: usize = CHUNK + (64 << 10);
 // Handshakes waiting for their request.
 const MAX_PENDING: usize = 64;
 const PENDING_SECS: u64 = 60;
@@ -274,11 +282,20 @@ struct Served {
 
 /// A running hub server; dropping it closes the links.
 pub struct Server {
+    _link: Link,
+}
+
+enum Link {
+    Carrier { _open: Carrier },
+    Direct { _open: direct::Listener },
+}
+
+struct Carrier {
     runtime: Option<tokio::runtime::Runtime>,
     session: zenoh::Session,
 }
 
-impl Drop for Server {
+impl Drop for Carrier {
     fn drop(&mut self) {
         if let Some(runtime) = self.runtime.take() {
             off_runtime(|| {
@@ -323,6 +340,17 @@ pub fn serve(
         pending: Mutex::new(HashMap::new()),
         building: Mutex::new(()),
     });
+    if kind == direct::KIND {
+        let open = direct::Listener::open(addr, move |peer| {
+            if let Some(line) = serve_direct(&served, peer) {
+                mrgd_core::wall_eprintln!("[mrgd] hub peer: {line}");
+            }
+        })?;
+        hub_invite::record_listening(state, kind, addr).map_err(|r| r.explain().to_string())?;
+        return Ok(Server {
+            _link: Link::Direct { _open: open },
+        });
+    }
     off_runtime(|| {
         let (runtime, session) = session(&[entry], server_id)?;
         let queryable = runtime
@@ -335,15 +363,19 @@ pub fn serve(
                 tokio::spawn(answer(served, query));
             }
         });
-        Ok(Server {
+        let open = Carrier {
             runtime: Some(runtime),
             session,
+        };
+        Ok(Server {
+            _link: Link::Carrier { _open: open },
         })
     })
 }
 
 const SERVE_USAGE: &str = "usage:
-  hub-serve --state DIR --node ID --hub REPO --mailbox DIR --addr HOST:PORT [--kind stub]";
+  hub-serve --state DIR --node ID --hub REPO --mailbox DIR --addr HOST:PORT [--kind stub|direct]
+  (stub, the default, is loopback only; direct listens on the one ip:port given)";
 
 // serve_command:start
 //   purpose: The node command over serve ("matrix-hs hub-serve ...").
@@ -418,12 +450,13 @@ async fn answer(served: Arc<Served>, query: zenoh::query::Query) {
 }
 
 // greet:start
-//   purpose: Open a channel and keep it for the one request that follows.
+//   purpose: Open a channel for one request.
 //   input:  server, the device's handshake message
-//   output: the reply: channel name, handshake message, sealed proof
-//   sideEffects: remembers the channel; the oldest waiting one gives way
+//   output: the channel, its name, and the reply: name, handshake message,
+//           sealed proof
+//   sideEffects: none
 // greet:end
-fn greet(served: &Served, message: &[u8]) -> Result<Vec<u8>, String> {
+fn greet(served: &Served, message: &[u8]) -> Result<(Channel, String, Vec<u8>), String> {
     let (channel, mut answer, proof) = channel::accept(message, &served.signer)?;
     let session = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 16]>());
     let envelope = Envelope {
@@ -433,6 +466,17 @@ fn greet(served: &Served, message: &[u8]) -> Result<Vec<u8>, String> {
         ..Envelope::default()
     };
     answer.extend_from_slice(&proof);
+    Ok((channel, session, frame(&envelope, &answer)))
+}
+
+// remember:start
+//   purpose: Keep a channel until its request comes: on a carrier the two
+//            arrive as separate queries.
+//   input:  server, channel name, channel
+//   output: none
+//   sideEffects: the oldest waiting one gives way
+// remember:end
+fn remember(served: &Served, session: String, channel: Channel) {
     let mut pending = served.pending.lock().unwrap_or_else(|e| e.into_inner());
     pending.retain(|_, (since, _)| since.elapsed().as_secs() < PENDING_SECS);
     if pending.len() >= MAX_PENDING {
@@ -445,7 +489,6 @@ fn greet(served: &Served, message: &[u8]) -> Result<Vec<u8>, String> {
         }
     }
     pending.insert(session, (Instant::now(), channel));
-    Ok(frame(&envelope, &answer))
 }
 
 // What a reply carries after its head.
@@ -464,13 +507,12 @@ impl Read for Body {
 }
 
 // respond:start
-//   purpose: Answer one message: a handshake, or the sealed request of a channel
-//            opened before. Whatever a request earns, a refusal too, goes back
-//            sealed, part by part.
+//   purpose: Answer one message of a carrier: a handshake, or the sealed request
+//            of a channel opened before.
 //   input:  server, message, where each reply part goes
 //   output: Ok, or an error when there is no channel to seal it or the pack
 //           cannot be read any more
-//   sideEffects: as greet and handle; a channel is used once
+//   sideEffects: as greet and reply; a channel is used once
 // respond:end
 fn respond(
     served: &Served,
@@ -480,7 +522,9 @@ fn respond(
     let (envelope, body): (Envelope, &[u8]) = unframe(message)?;
     understood(envelope.version)?;
     if envelope.step == "hello" {
-        return emit(greet(served, body)?);
+        let (channel, session, answer) = greet(served, body)?;
+        remember(served, session, channel);
+        return emit(answer);
     }
     let waiting = served
         .pending
@@ -491,20 +535,58 @@ fn respond(
         return Err("no channel for this request".to_string());
     };
     let request = channel.open(body)?;
-    let (mut head, mut data) = match handle(served, channel.binding(), &request) {
+    let refused = reply(served, &mut channel, &request, &mut |out| match out {
+        Out::Admitted(_) => Ok(()),
+        Out::Part(part) => emit(part),
+    })?;
+    if let Some(reason) = refused {
+        mrgd_core::wall_eprintln!("[mrgd] hub peer: refused: {reason}");
+    }
+    Ok(())
+}
+
+/// What serving a request hands to its link as it goes.
+enum Out<'a> {
+    /// The device is let in; what it asked for is still to be made.
+    Admitted(&'a str),
+    Part(Vec<u8>),
+}
+
+// reply:start
+//   purpose: Serve an opened request. Whatever it earns, a refusal too, goes
+//            back sealed, part by part.
+//   input:  server, its channel, the request, where the admission and each reply
+//           part go
+//   output: the refusal sent, if it was one; an error when the pack cannot be
+//           read any more or nobody takes the parts
+//   sideEffects: as admit and handle
+// reply:end
+fn reply(
+    served: &Served,
+    channel: &mut Channel,
+    request: &[u8],
+    out: &mut dyn FnMut(Out) -> Result<(), String>,
+) -> Result<Option<String>, String> {
+    let outcome = unframe::<Request>(request).and_then(|(request, data)| {
+        let node = admit(served, channel.binding(), &request, data)?;
+        // Before the pack is made: a first load takes long.
+        out(Out::Admitted(&node))?;
+        handle(served, &node, &request, data)
+    });
+    let (mut head, mut data) = match outcome {
         Ok(reply) => reply,
         Err(reason) => {
-            mrgd_core::wall_eprintln!("[mrgd] hub peer: refused: {reason}");
             let refused = Reply {
                 kind: "refused".into(),
-                reason,
+                reason: reason.clone(),
                 ..Reply::default()
             };
-            return emit(channel.seal(&frame(&refused, &[]))?);
+            out(Out::Part(channel.seal(&frame(&refused, &[]))?))?;
+            return Ok(Some(reason));
         }
     };
     head.kind = "head".into();
-    emit(channel.seal(&frame(&head, &[]))?)?;
+    out(Out::Part(channel.seal(&frame(&head, &[]))?))?;
     let mut chunk = vec![0u8; CHUNK];
     for seq in 0.. {
         let n = data.read(&mut chunk).map_err(|e| format!("pack: {e}"))?;
@@ -516,13 +598,98 @@ fn respond(
             seq,
             ..Reply::default()
         };
-        emit(channel.seal(&frame(&part, &chunk[..n]))?)?;
+        out(Out::Part(channel.seal(&frame(&part, &chunk[..n]))?))?;
     }
     let end = Reply {
         kind: "end".into(),
         ..Reply::default()
     };
-    emit(channel.seal(&frame(&end, &[]))?)
+    out(Out::Part(channel.seal(&frame(&end, &[]))?))?;
+    Ok(None)
+}
+
+// serve_direct:start
+//   purpose: One exchange over "direct". The handshake and the first record of
+//            the request are all a connection may send before its device is
+//            known to be served; only then is the rest of a request taken.
+//   input:  server, connection
+//   output: a line for the log when a device of the trust list was refused or its
+//           exchange failed; nothing for anyone else
+//   sideEffects: as greet and reply; network
+// serve_direct:end
+fn serve_direct(served: &Served, mut peer: direct::Peer) -> Option<String> {
+    let mut who: Option<String> = None;
+    let mut exchange = || -> Result<(), String> {
+        let gone = |e: std::io::Error| format!("direct: {e}");
+        let malformed = || "hub peer: malformed message".to_string();
+        let mut message = Vec::new();
+        let length = peer.expect(MAX_HELLO).map_err(gone)?;
+        peer.take(length, &mut message).map_err(gone)?;
+        let (envelope, body): (Envelope, &[u8]) = unframe(&message)?;
+        if let Err(why) = understood(envelope.version) {
+            return peer.refuse(&why).map_err(gone);
+        }
+        let (mut channel, _, answer) = greet(served, body)?;
+        peer.part(&answer).map_err(gone)?;
+
+        // A request is its envelope in the clear and the sealed records.
+        let length = peer
+            .expect(MAX_HELLO + MAX_PUSH + (1 << 20))
+            .map_err(gone)?;
+        let mut header = Vec::new();
+        peer.take(length.min(4), &mut header).map_err(gone)?;
+        let header = <[u8; 4]>::try_from(header.as_slice())
+            .map(u32::from_be_bytes)
+            .map_err(|_| malformed())? as usize;
+        if header > MAX_HELLO || header > length - 4 {
+            return Err(malformed());
+        }
+        peer.take(header, &mut Vec::new()).map_err(gone)?;
+        let mut left = length - 4 - header;
+        let mut record = Vec::new();
+        let first = left.min(channel::RECORD);
+        peer.take(first, &mut record).map_err(gone)?;
+        left -= first;
+        let mut request = channel.open(&record)?;
+        let (known, served_already) = served_device(served, channel.binding(), &request);
+        who = known;
+        match served_already {
+            Ok(()) => peer.admitted(),
+            // More than one record: only a device already served sends that much.
+            Err(why) if left > 0 => {
+                // Read past, not kept: closing on unread bytes would lose the
+                // answer on the way. The deadline still holds.
+                peer.discard(left).map_err(gone)?;
+                let refused = Reply {
+                    kind: "refused".into(),
+                    reason: why.clone(),
+                    ..Reply::default()
+                };
+                let sealed = channel.seal(&frame(&refused, &[]))?;
+                peer.part(&sealed).map_err(gone)?;
+                return Err(why);
+            }
+            // A join is admitted by its code, in reply.
+            Err(_) => {}
+        }
+        if left > 0 {
+            let mut rest = Vec::new();
+            peer.take(left, &mut rest).map_err(gone)?;
+            request.extend_from_slice(&channel.open(&rest)?);
+        }
+        let refused = reply(served, &mut channel, &request, &mut |out| match out {
+            Out::Admitted(node) => {
+                who = Some(node.to_string());
+                peer.admitted();
+                Ok(())
+            }
+            Out::Part(part) => peer.part(&part).map_err(gone),
+        })?;
+        refused.map_or(Ok(()), Err)
+    };
+    // A stranger earns no line: it could fill the log with them.
+    let reason = exchange().err()?;
+    who.map(|node| format!("device {node}: {reason}"))
 }
 
 // first_load:start
@@ -581,14 +748,14 @@ fn first_load(served: &Served, branch: &str) -> Result<(git_sync::Pack, std::fs:
     Ok((pack, file))
 }
 
-// admit:start
-//   purpose: Decide whether a request comes from an admitted device and is meant
-//            for this node, on this channel.
-//   input:  server, the channel's binding, request, payload
-//   output: the device's node id, or why not (a short code for invite refusals)
-//   sideEffects: a join spends the invite's code
-// admit:end
-fn admit(served: &Served, binding: &str, request: &Request, data: &[u8]) -> Result<String, String> {
+// authentic:start
+//   purpose: Whether a request is signed by the key it names and meant for this
+//            node, on this channel.
+//   input:  server, the channel's binding, request
+//   output: the device's node id, or why not
+//   sideEffects: none
+// authentic:end
+fn authentic<'a>(served: &Served, binding: &str, request: &'a Request) -> Result<&'a str, String> {
     let refused = |why: &str| Err(why.to_string());
     let mut unsigned = request.clone();
     unsigned.sig = String::new();
@@ -603,12 +770,50 @@ fn admit(served: &Served, binding: &str, request: &Request, data: &[u8]) -> Resu
     if request.channel != binding {
         return refused("the request was made for another exchange");
     }
-    if request.data_sha256 != URL_SAFE_NO_PAD.encode(Sha256::digest(data)) {
-        return refused("payload does not match the signature");
-    }
     let node = request.node_id.as_str();
     if !valid_node_id(node) {
         return refused(Refusal::Malformed.code());
+    }
+    Ok(node)
+}
+
+// served_device:start
+//   purpose: Whether the start of a request comes from a device already served,
+//            before the rest of it is taken.
+//   input:  server, the channel's binding, the opened start of the request
+//   output: (the device id, if the signature holds and the trust list has the
+//           key, revoked or not; Ok, or why it is not served)
+//   sideEffects: none
+// served_device:end
+fn served_device(
+    served: &Served,
+    binding: &str,
+    start: &[u8],
+) -> (Option<String>, Result<(), String>) {
+    let signed = unframe::<Request>(start).and_then(|(request, _)| {
+        let node = authentic(served, binding, &request)?.to_string();
+        Ok((node, request.pubkey))
+    });
+    let (node, pubkey) = match signed {
+        Ok(signed) => signed,
+        Err(why) => return (None, Err(why)),
+    };
+    let standing = hub_invite::admits(&served.state, &node, &pubkey);
+    let known = matches!(standing, Ok(()) | Err(Refusal::Revoked)).then_some(node);
+    (known, standing.map_err(|refusal| refusal.code().to_string()))
+}
+
+// admit:start
+//   purpose: Decide whether a request comes from an admitted device and is meant
+//            for this node, on this channel.
+//   input:  server, the channel's binding, request, payload
+//   output: the device's node id, or why not (a short code for invite refusals)
+//   sideEffects: a join spends the invite's code
+// admit:end
+fn admit(served: &Served, binding: &str, request: &Request, data: &[u8]) -> Result<String, String> {
+    let node = authentic(served, binding, request)?;
+    if request.data_sha256 != URL_SAFE_NO_PAD.encode(Sha256::digest(data)) {
+        return Err("payload does not match the signature".to_string());
     }
     // A join repeated after a cut link is already admitted and spends nothing.
     match hub_invite::admits(&served.state, node, &request.pubkey) {
@@ -617,7 +822,7 @@ fn admit(served: &Served, binding: &str, request: &Request, data: &[u8]) -> Resu
             hub_invite::redeem(&served.state, &request.code, node, &request.pubkey)
                 .map_err(|r| r.to_string())?;
         }
-        Err(refusal) => return refused(refusal.code()),
+        Err(refusal) => return Err(refusal.code().to_string()),
     }
     Ok(node.to_string())
 }
@@ -628,13 +833,16 @@ fn parse_oid(text: &str) -> Result<Oid, String> {
 
 // handle:start
 //   purpose: Serve one admitted request.
-//   input:  server, the channel's binding, the opened request
+//   input:  server, the device it was admitted as, request, payload
 //   output: (reply head, pack to send)
 //   sideEffects: "push" writes into the mailbox; "fetch" only reads the hub
 // handle:end
-fn handle(served: &Served, binding: &str, message: &[u8]) -> Result<(Reply, Body), String> {
-    let (request, data): (Request, &[u8]) = unframe(message)?;
-    let node = admit(served, binding, &request, data)?;
+fn handle(
+    served: &Served,
+    node: &str,
+    request: &Request,
+    data: &[u8],
+) -> Result<(Reply, Body), String> {
     let mut head = Reply::default();
     let mut out = Body::Bytes(Default::default());
     match request.op.as_str() {
@@ -735,6 +943,156 @@ fn keep_verdict(hub_dir: &Path, verdict: Option<&Verdict>) -> Result<(), String>
     written.map_err(|e| format!("{}: {e}", file.display()))
 }
 
+// The parts of one reply as they come in, whatever link brings them.
+struct Incoming<'a> {
+    channel: Channel,
+    parts: &'a std::sync::mpsc::SyncSender<Vec<u8>>,
+    hub_dir: &'a Path,
+    head: Option<Reply>,
+    taken: u64,
+    next: u64,
+}
+
+impl<'a> Incoming<'a> {
+    fn new(
+        channel: Channel,
+        parts: &'a std::sync::mpsc::SyncSender<Vec<u8>>,
+        hub_dir: &'a Path,
+    ) -> Self {
+        Self {
+            channel,
+            parts,
+            hub_dir,
+            head: None,
+            taken: 0,
+            next: 0,
+        }
+    }
+
+    // take:start
+    //   purpose: Take one sealed part of the answer.
+    //   input:  the part
+    //   output: the reply head once the answer is complete
+    //   sideEffects: passes the pack on; updates progress and the stored verdict
+    // take:end
+    fn take(&mut self, bytes: &[u8]) -> Result<Option<Reply>, String> {
+        let opened = self.channel.open(bytes)?;
+        let (part, chunk): (Reply, &[u8]) = unframe(&opened)?;
+        match part.kind.as_str() {
+            "head" => self.head = Some(part),
+            "data" if part.seq == self.next => {
+                self.next += 1;
+                self.parts
+                    .send(chunk.to_vec())
+                    .map_err(|_| "hub peer: the pack could not be stored".to_string())?;
+                self.taken += chunk.len() as u64;
+                if let Some(head) = &self.head {
+                    PROGRESS
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(self.hub_dir.to_path_buf(), (self.taken, head.total));
+                }
+            }
+            "end" => {
+                let head = self.head.take().ok_or("hub peer: reply without a head")?;
+                if self.taken != head.total {
+                    return Err("hub peer: the transfer was cut short".to_string());
+                }
+                keep_verdict(self.hub_dir, head.verdict.as_ref())?;
+                return Ok(Some(head));
+            }
+            "refused" => return Err(said(&part.reason)),
+            _ => return Err("hub peer: replies out of order".to_string()),
+        }
+        Ok(None)
+    }
+}
+
+// The request of a channel just opened: signed for it, sealed, in its envelope.
+fn sealed_request(
+    node: &Joined,
+    request: &mut Request,
+    channel: &mut Channel,
+    session: String,
+    data: &[u8],
+) -> Result<Vec<u8>, String> {
+    request.channel = channel.binding().to_string();
+    let bytes = serde_json::to_vec(&request).map_err(|e| e.to_string())?;
+    request.sig = sign(&node.signer, &bytes);
+    let envelope = Envelope {
+        version: VERSION,
+        step: "request".into(),
+        session,
+        ..Envelope::default()
+    };
+    Ok(frame(&envelope, &channel.seal(&frame(&*request, data))?))
+}
+
+fn hello_message() -> Result<(Hello, Vec<u8>), String> {
+    let (hello, message) = Hello::new()?;
+    let envelope = Envelope {
+        version: VERSION,
+        step: "hello".into(),
+        ..Envelope::default()
+    };
+    Ok((hello, frame(&envelope, &message)))
+}
+
+// The node's answer to a hello, checked against the key of the invite.
+fn greeted(hello: Hello, bytes: &[u8], node_pub: &str) -> Result<(Channel, String), String> {
+    let (envelope, body): (Envelope, &[u8]) = unframe(bytes)?;
+    node_version(envelope.version)?;
+    let (answer, proof) = body
+        .split_at_checked(envelope.handshake)
+        .ok_or("hub peer: malformed message")?;
+    Ok((hello.finish(answer, proof, node_pub)?, envelope.session))
+}
+
+// direct_exchange:start
+//   purpose: exchange over "direct": one connection, a handshake, the request,
+//            the parts of the answer.
+//   input:  joined node, the node's address, request, payload, where the pack's
+//           parts go, hub dir, counters
+//   output: the reply head
+//   sideEffects: network
+// direct_exchange:end
+#[allow(clippy::too_many_arguments)]
+fn direct_exchange(
+    node: &Joined,
+    addr: &str,
+    request: &mut Request,
+    data: &[u8],
+    parts: &std::sync::mpsc::SyncSender<Vec<u8>>,
+    hub_dir: &Path,
+    sent: &mut u64,
+    received: &mut u64,
+) -> Result<Reply, String> {
+    let silent = || format!("hub peer: node {} does not answer", node.invite.node_id);
+    let mut stream = direct::connect(addr, QUERY_TIMEOUT)?;
+    let (hello, message) = hello_message()?;
+    *sent += message.len() as u64;
+    direct::send(&mut stream, &message).map_err(|_| silent())?;
+    let answer = direct::receive(&mut stream, MAX_GREETING)
+        .ok_or_else(silent)?
+        .map_err(|why| greeting_said(&why))?;
+    *received += answer.len() as u64;
+    let (mut channel, session) = greeted(hello, &answer, &node.invite.pub_)?;
+    let message = sealed_request(node, request, &mut channel, session, data)?;
+    *sent += message.len() as u64;
+    // A node that refuses a long request answers before it has read it all.
+    let written = direct::send(&mut stream, &message);
+    let mut incoming = Incoming::new(channel, parts, hub_dir);
+    while let Some(part) = direct::receive(&mut stream, MAX_PART) {
+        let bytes = part.map_err(|why| said(&why))?;
+        *received += bytes.len() as u64;
+        if let Some(head) = incoming.take(&bytes)? {
+            return Ok(head);
+        }
+    }
+    written.map_err(|e| format!("hub peer: send: {e}"))?;
+    Err("hub peer: the transfer was cut short".to_string())
+}
+
 // greeting:start
 //   purpose: Open a channel to the invited node.
 //   input:  session, key expression, node's public key, counters
@@ -748,15 +1106,9 @@ async fn greeting(
     sent: &mut u64,
     received: &mut u64,
 ) -> Result<Option<(Channel, String)>, String> {
-    let (hello, message) = Hello::new()?;
-    let envelope = Envelope {
-        version: VERSION,
-        step: "hello".into(),
-        ..Envelope::default()
-    };
+    let (hello, message) = hello_message()?;
     // The queryable's declaration reaches a fresh link a moment after the link
     // itself: ask again while nobody answers at all.
-    let message = frame(&envelope, &message);
     for _ in 0..20 {
         *sent += message.len() as u64;
         let replies = session
@@ -769,13 +1121,7 @@ async fn greeting(
             let sample = reply.result().map_err(greeting_refused)?;
             let bytes = sample.payload().to_bytes();
             *received += bytes.len() as u64;
-            let (envelope, body): (Envelope, &[u8]) = unframe(&bytes)?;
-            node_version(envelope.version)?;
-            let (answer, proof) = body
-                .split_at_checked(envelope.handshake)
-                .ok_or("hub peer: malformed message")?;
-            let channel = hello.finish(answer, proof, node_pub)?;
-            return Ok(Some((channel, envelope.session)));
+            return greeted(hello, &bytes, node_pub).map(Some);
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
@@ -876,6 +1222,19 @@ fn exchange(
     let (request, sent_so_far, received_so_far) = (&mut request, &mut sent, &mut received);
     let answer = std::thread::scope(|scope| {
         let link = scope.spawn(move || -> Result<Reply, String> {
+            let carriers = &node.invite.carriers;
+            if let Some(to) = carriers.iter().find(|c| c.kind == direct::KIND) {
+                return direct_exchange(
+                    node,
+                    &to.addr,
+                    request,
+                    data,
+                    &parts,
+                    hub_dir,
+                    sent_so_far,
+                    received_so_far,
+                );
+            }
             let (runtime, session) = session(&node.invite.carriers, &node.node_id)?;
             let result = runtime.block_on(async {
                 let greeted = greeting(
@@ -891,16 +1250,7 @@ fn exchange(
                         node.invite.node_id
                     ));
                 };
-                request.channel = channel.binding().to_string();
-                let bytes = serde_json::to_vec(&request).map_err(|e| e.to_string())?;
-                request.sig = sign(&node.signer, &bytes);
-                let envelope = Envelope {
-                    version: VERSION,
-                    step: "request".into(),
-                    session: name,
-                    ..Envelope::default()
-                };
-                let message = frame(&envelope, &channel.seal(&frame(&request, data))?);
+                let message = sealed_request(node, request, &mut channel, name, data)?;
                 *sent_so_far += message.len() as u64;
                 // The default handler would take in hundreds of parts while the
                 // indexer is behind; a short one makes the link wait instead.
@@ -912,40 +1262,13 @@ fn exchange(
                     .timeout(QUERY_TIMEOUT)
                     .await
                     .map_err(|e| format!("hub peer: query: {e}"))?;
-                let mut head: Option<Reply> = None;
-                let mut taken = 0u64;
-                let mut next = 0;
+                let mut incoming = Incoming::new(channel, &parts, hub_dir);
                 while let Ok(reply) = replies.recv_async().await {
                     let sample = reply.result().map_err(refusal)?;
                     let bytes = sample.payload().to_bytes();
                     *received_so_far += bytes.len() as u64;
-                    let opened = channel.open(&bytes)?;
-                    let (part, chunk): (Reply, &[u8]) = unframe(&opened)?;
-                    match part.kind.as_str() {
-                        "head" => head = Some(part),
-                        "data" if part.seq == next => {
-                            next += 1;
-                            parts.send(chunk.to_vec()).map_err(|_| {
-                                "hub peer: the pack could not be stored".to_string()
-                            })?;
-                            taken += chunk.len() as u64;
-                            if let Some(head) = &head {
-                                PROGRESS
-                                    .lock()
-                                    .unwrap_or_else(|e| e.into_inner())
-                                    .insert(hub_dir.to_path_buf(), (taken, head.total));
-                            }
-                        }
-                        "end" => {
-                            let head = head.ok_or("hub peer: reply without a head")?;
-                            if taken != head.total {
-                                return Err("hub peer: the transfer was cut short".to_string());
-                            }
-                            keep_verdict(hub_dir, head.verdict.as_ref())?;
-                            return Ok(head);
-                        }
-                        "refused" => return Err(said(&part.reason)),
-                        _ => return Err("hub peer: replies out of order".to_string()),
+                    if let Some(head) = incoming.take(&bytes)? {
+                        return Ok(head);
                     }
                 }
                 Err("hub peer: the transfer was cut short".to_string())
@@ -1284,5 +1607,100 @@ mod tests {
             node_version(VERSION + 1).unwrap_err(),
             "hub peer: refused: the app is older than the hub: update the app"
         );
+    }
+
+    // A node on "direct" with its hub and an invite; the lines it would log are
+    // kept.
+    #[allow(clippy::type_complexity)]
+    fn direct_node(
+        name: &str,
+    ) -> (PathBuf, Arc<Served>, direct::Listener, String, Arc<Mutex<Vec<String>>>) {
+        let root = std::env::temp_dir().join(format!("hub-peer-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (hub, mailbox, state) = (
+            root.join("hub"),
+            root.join("mailbox.git"),
+            root.join("state"),
+        );
+        let mut options = git2::RepositoryInitOptions::new();
+        let repo = git2::Repository::init_opts(&hub, options.initial_head("main")).unwrap();
+        let mut tree = repo.treebuilder(None).unwrap();
+        tree.insert("home.md", repo.blob(b"# Fleet home\n").unwrap(), 0o100644)
+            .unwrap();
+        let tree = repo.find_tree(tree.write().unwrap()).unwrap();
+        let who = git2::Signature::now("fleet", "fleet@local").unwrap();
+        repo.commit(Some("HEAD"), &who, &who, "fleet", &tree, &[])
+            .unwrap();
+        git_sync::init_mailbox(&mailbox, &hub).unwrap();
+        let served = Arc::new(Served {
+            signer: signer(&state, "node1").unwrap(),
+            state: state.clone(),
+            hub,
+            mailbox,
+            node_id: "node1".into(),
+            pending: Mutex::new(HashMap::new()),
+            building: Mutex::new(()),
+        });
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let addr = format!("127.0.0.1:{port}");
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let (node, kept) = (served.clone(), lines.clone());
+        let listener = direct::Listener::open(&addr, move |peer| {
+            kept.lock().unwrap().extend(serve_direct(&node, peer));
+        })
+        .unwrap();
+        let invite = hub_invite::issue(&state, "node1", "direct", &addr, "fleet", 600).unwrap();
+        (root, served, listener, invite, lines)
+    }
+
+    // A device that joins by its code keeps its place through the first load,
+    // however many strangers arrive meanwhile.
+    #[test]
+    fn a_joining_device_does_not_give_way_to_waiting_strangers() {
+        let (root, served, listener, invite, _) = direct_node("crowd");
+        let packing = served.building.lock().unwrap();
+        let (device, text) = (root.join("device"), invite.clone());
+        let joining = std::thread::spawn(move || join(&device, "bc-test0008", &text));
+        let admitted = || {
+            std::fs::read_dir(&served.state).unwrap().flatten().any(|e| {
+                std::fs::read_to_string(e.path()).is_ok_and(|t| t.contains("bc-test0008"))
+            })
+        };
+        let started = Instant::now();
+        while !admitted() {
+            assert!(started.elapsed().as_secs() < 30, "the join never came");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        listener.crowd(1000);
+        drop(packing);
+        joining.join().unwrap().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_refusal_is_logged_for_a_known_device_only() {
+        let (root, served, _listener, invite, lines) = direct_node("lines");
+        let logged = || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::mem::take(&mut *lines.lock().unwrap())
+        };
+        let mut forged: serde_json::Value = serde_json::from_str(&invite).unwrap();
+        forged["code"] = "made-up".into();
+        join(&root.join("stranger"), "bc-test0009", &forged.to_string()).unwrap_err();
+        assert_eq!(logged(), Vec::<String>::new());
+        let device = root.join("device");
+        join(&device, "bc-test0010", &invite).unwrap();
+        assert_eq!(logged(), Vec::<String>::new());
+        hub_invite::revoke(&served.state, "node1", "bc-test0010").unwrap();
+        super::super::HubSync::new(&device).sync().ok();
+        let lines = logged();
+        let revoked = format!("device bc-test0010: {}", Refusal::Revoked.code());
+        assert!(lines.contains(&revoked), "{lines:?}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

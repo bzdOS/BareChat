@@ -186,3 +186,10 @@ def test_cross_config_non_na_divergence_stays_red(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "FAIL: tree-k1.txt != tree-k4.txt" in out
     assert "fleet-hub.space" in out
+
+
+def test_k2_must_show_the_synced_face(tmp_path):
+    # K2 takes the hub through a repository: a view that never exchanged is red.
+    sync = "fleet-hub.sync"
+    path = write(tmp_path, "tree-k2.txt", f"{sync}|offline\n")
+    assert V.matrix_check("k2", path) != 0

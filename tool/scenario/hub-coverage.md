@@ -2,7 +2,7 @@
 
 What this is: the hub scenarios generated from `schema/barechat.xml`
 (`tool/scenario/generated/*.hub.g.tsv`) set against the device
-configurations (K1, K3, K4) and the hub use cases (C1-C5) of the hub design.
+configurations (K1-K4) and the hub use cases (C1-C5) of the hub design.
 Measured 2026-12-20 on branch `task/hub-kcoverage`, trunk `7eec2e5fef7a`.
 
 ## The scenario set
@@ -18,11 +18,15 @@ the schema enters every configuration on its own
 | config | topology | sync face | scenarios run | N/A |
 | --- | --- | --- | --- | --- |
 | K1 | hub in the app, connected to the fleet | synced | all 12 | - |
+| K2 | hub taken from a git repository, checked in a second clone | synced | all 12 | - |
 | K3 | hub in the app, no server | offline | all 12 | - |
 | K4 | hub in the app, connection appears mid-run | offline -> synced | all 12 | - |
 
 The hub lives inside the app core: the fixtures seed it through the console's
-`hub-local` commands, no external hub program is involved. The sync face is the
+`hub-local` commands, no external hub program is involved. K2 joins the
+device with `hub-local join` given the repository's address: a local path, or,
+with `K2_DEVICE_GATE=<device-gate.sh>`, ssh to an sshd of the fixture's own
+behind the hub's device gate. The sync face is the
 design matrix's (`verify_kconfig.SYNC_BY_CONFIG`), checked against each
 fixture's own declaration (`test_the_k_matrix_is_the_fixtures_own_declaration`).
 
@@ -35,20 +39,20 @@ and the block below is checked against that output, so the table cannot drift
 from the code it describes:
 
 <!-- hub-matrix:start -->
-| scenario | K1 | K3 | K4 |
-| --- | --- | --- | --- |
-| `agent_task_visible` | run | run | run |
-| `connect_midrun` | run | run | run |
-| `hub_catalog_view` | run | run | run |
-| `hub_silent_setup` | run | run | run |
-| `reaction_decision` | run | run | run |
-| `reaction_decision_read` | run | run | run |
-| `role_reply` | run | run | run |
-| `role_reply_read` | run | run | run |
-| `sync_status` | run | run | run |
-| `task_card_read` | run | run | run |
-| `task_card_status` | run | run | run |
-| `thread_details` | run | run | run |
+| scenario | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| `agent_task_visible` | run | run | run | run |
+| `connect_midrun` | run | run | run | run |
+| `hub_catalog_view` | run | run | run | run |
+| `hub_silent_setup` | run | run | run | run |
+| `reaction_decision` | run | run | run | run |
+| `reaction_decision_read` | run | run | run | run |
+| `role_reply` | run | run | run | run |
+| `role_reply_read` | run | run | run | run |
+| `sync_status` | run | run | run | run |
+| `task_card_read` | run | run | run | run |
+| `task_card_status` | run | run | run | run |
+| `thread_details` | run | run | run | run |
 <!-- hub-matrix:end -->
 
 12 scenarios x 3 configurations = 36 cells, all run.

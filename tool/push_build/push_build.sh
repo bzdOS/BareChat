@@ -2398,7 +2398,7 @@ hub_fixture_step() { # dir
   fi
   console_for_sha "$hd"
   if [ -z "${PB_HUBFIXTURE_CMD:-}" ]; then mkdir -p "$hd/artifacts"; fi
-  for config in k1 k3 k4; do
+  for config in k1 k2 k3 k4; do
     if [ -n "${PB_HUBFIXTURE_CMD:-}" ]; then
       ( cd "$WT" && bash -c "$PB_HUBFIXTURE_CMD" "$config" ) > "$hd/$config.log" 2>&1
     else
@@ -2413,7 +2413,7 @@ hub_fixture_step() { # dir
       break
     fi
     # Keep each fixture's two artefacts until all configs ran: verify_kconfig compares
-    # K1/K3/K4 with its own parsers after the fixtures tore their temp hubs down.
+    # K1-K4 with its own parsers after the fixtures tore their temp hubs down.
     if [ -z "${PB_HUBFIXTURE_CMD:-}" ]; then
       tree="$(grep -m1 '^tree: ' "$hd/$config.log" | cut -d' ' -f2)"
       if [ -z "$tree" ] || [ ! -f "$tree" ] || [ ! -f "${tree%/*}/hub-$config.tsv" ]; then
@@ -2440,7 +2440,7 @@ hub_fixture_step() { # dir
     fi
   fi
   if [ "$ok" = 1 ] && [ "$n" -ge 9 ]; then
-    v=OK; last="verify_kconfig=OK scenarios=$n configs=k1,k3,k4"
+    v=OK; last="verify_kconfig=OK scenarios=$n configs=k1,k2,k3,k4"
   else
     v=FAIL
     if [ "$ok" = 1 ] && [ "$n" -lt 9 ]; then last="only $n of 9 hub scenario tables ran"; fi

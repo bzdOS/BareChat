@@ -637,9 +637,10 @@ fn cmd_hub_view() -> Result<(), String> {
 // purpose: the hub inside the app, driven from the console through the same core the
 //   app calls: rooms, view, call, join, sync, status over a hub in BC_HUB_DIR (made when
 //   empty). Offline by design: no BARECHAT_HS, no login, no external program.
-// input: env BC_HUB_DIR; args <rooms|view <room-id>|call <tool> <args-json>|join <-|@FILE>|sync|status>.
+// input: env BC_HUB_DIR; args <rooms|view <room-id>|call <tool> <args-json>|join <-|@FILE>|sync|status>; the join record is
+//   {"url","node"} or {"url","host_key","node","key"}.
 // output: one JSON line {ok:true, op:"hub-local-<verb>", result}.
-// sideEffects: reads and writes the hub directory; sync talks to the configured nodes.
+// sideEffects: reads and writes the hub directory; join and sync talk to the hub's repository.
 fn cmd_hub_local(args: &[String]) -> Result<(), String> {
     use barechat_core::hub_node;
     let dir = std::env::var("BC_HUB_DIR")
@@ -652,10 +653,10 @@ fn cmd_hub_local(args: &[String]) -> Result<(), String> {
         "view" => hub_node::view(arg(1, "room-id")?),
         "call" => hub_node::call(arg(1, "tool")?, arg(2, "args-json")?),
         "join" => {
-            // The invitation carries keys: stdin or a file, never the command line.
-            let source = arg(1, "invite (- or @FILE)")?;
+            // The record carries the device key: stdin or a file, never the command line.
+            let source = arg(1, "connection record (- or @FILE)")?;
             if source != "-" && !source.starts_with('@') {
-                return Err("the invitation is read from - (stdin) or @FILE".to_string());
+                return Err("the connection record is read from - (stdin) or @FILE".to_string());
             }
             hub_node::join(&resolve_secret(source, &mut std::io::stdin().lock())?)
         }

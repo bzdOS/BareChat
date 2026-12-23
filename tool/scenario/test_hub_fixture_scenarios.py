@@ -98,12 +98,15 @@ def test_connect_without_a_hook_changes_nothing(tmp_path, monkeypatch):
 
 def declared_sync(config):
     """The sync face(s) a fixture declares: HUB_FIXTURE_SYNC (absent = offline), plus
-    the post-connect face when the fixture names a connect hook."""
+    the post-connect face when the fixture names a connect hook. A fixture with its
+    own exchange step shows what that exchange answered: it must be synced."""
     with open(os.path.join(FIXTURES, "%s.sh" % config), encoding="utf-8") as fh:
         text = fh.read()
     m = re.search(r"^HUB_FIXTURE_SYNC=([^#\n]*)", text, re.M)
     face = m.group(1).strip().strip('"') if m else ""
     faces = [face or "offline"]
+    if re.search(r"^hub_fixture_exchange\(\)", text, re.M):
+        faces = ["synced"]
     if "HUB_CONNECT_CMD" in text:
         faces.append("synced")
     return tuple(faces)
