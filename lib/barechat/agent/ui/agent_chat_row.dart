@@ -7,6 +7,7 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart'
     show BCPalette;
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
+import 'package:barechat/barechat/ui/widgets/chat_row_styles.dart';
 import 'package:flutter/material.dart';
 
 /// A line of the chat list that is the agent's: drawn like the row of a room
@@ -51,7 +52,6 @@ class AgentChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = BCPalette.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     final compact = AppState().boolOf(SettingKeys.compactMode);
     return Semantics(
       button: true,
@@ -86,7 +86,7 @@ class AgentChatRow extends StatelessWidget {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyLarge,
+                              style: chatRowTitleStyle(),
                             ),
                           ),
                           if (updatedAt > 0)
@@ -95,9 +95,7 @@ class AgentChatRow extends StatelessWidget {
                                 updatedAt,
                                 Localizations.localeOf(context),
                               ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: muted,
-                              ),
+                              style: chatRowTimeStyle(theme),
                             ),
                         ],
                       ),
@@ -107,9 +105,7 @@ class AgentChatRow extends StatelessWidget {
                           preview,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: muted,
-                          ),
+                          style: chatRowPreviewStyle(theme),
                         ),
                       ],
                     ],

@@ -14,6 +14,7 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
+import 'package:barechat/barechat/ui/widgets/chat_row_styles.dart';
 import 'package:barechat/config/themes.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds, ChatlistKeys;
 import 'package:barechat/l10n/l10n.dart';
@@ -370,22 +371,16 @@ class BCChatListItem extends StatelessWidget {
                                           ),
                                           key: ChatlistKeys.roomName,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontWeight: hasUnread
-                                                ? FontWeight.w600
-                                                : FontWeight.normal,
-                                            fontSize: 16,
+                                          style: chatRowTitleStyle(
+                                            unread: hasUnread,
                                           ),
                                         )
                                       : Text(
                                           displayName,
                                           key: ChatlistKeys.roomName,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontWeight: hasUnread
-                                                ? FontWeight.w600
-                                                : FontWeight.normal,
-                                            fontSize: 16,
+                                          style: chatRowTitleStyle(
+                                            unread: hasUnread,
                                           ),
                                         ),
                                 )),
@@ -745,10 +740,7 @@ class BCChatListItem extends StatelessWidget {
                                     lastEvent.originServerTs,
                                     Localizations.localeOf(context),
                                   ),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
+                                  style: chatRowTimeStyle(theme),
                                 ),
                               ),
                           ],
@@ -858,10 +850,7 @@ class BCChatListItem extends StatelessWidget {
                                   key: ChatlistKeys.roomPreview,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
+                                  style: chatRowPreviewStyle(theme),
                                 ),
                                 ),
                               ),
