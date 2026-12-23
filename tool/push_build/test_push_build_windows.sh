@@ -292,7 +292,7 @@ rreset; : > "$T/par_on"; newc lib/c.dart >/dev/null
 bash "$SCRIPT"
 chk "parallel: both ran" "$(nb "$T/llog" run):$(nb "$T/winlog" scenario)" 1:1
 chk "parallel: the two lanes overlap" "$(overlap)" yes
-chk "parallel: combined verdict has its rows in the usual order (hubfixture last)" "$(v3 | cut -d' ' -f1 | tr '\n' ' ')" "ANDROID LINUX WINDOWS HEADLESS HUBFIXTURE "
+chk "parallel: combined verdict has its rows in the usual order (script tests last)" "$(v3 | cut -d' ' -f1 | tr '\n' ' ')" "ANDROID LINUX WINDOWS HEADLESS HUBFIXTURE SCRIPTTESTS "
 # one fails: the other still reports and the combined line carries both
 rreset; echo 1 > "$T/lrc"; newc lib/d.dart >/dev/null; bash "$SCRIPT"
 chk "parallel: linux red, windows green: rows" "$(v3 | sed -n 2p | cut -d' ' -f1,2):$(v3 | sed -n 3p | cut -d' ' -f1,2)" "LINUX FAIL:WINDOWS OK"
