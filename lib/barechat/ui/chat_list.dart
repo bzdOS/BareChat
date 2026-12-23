@@ -298,12 +298,33 @@ abstract class BCChatListState extends State<BCChatList>
     });
   }
 
+  /// Armed for [dataMaxWait] after rows changed place: until it fires, room
+  /// data alone does not reorder the list again, whatever asked for a build.
+  /// The reader's own choices apply at once.
+  Timer? _orderHold;
+  bool _heldUpdate = false;
+  String? _choices;
+
+  void _releaseOrderHold() {
+    _orderHold = null;
+    if (!_heldUpdate || !mounted) return;
+    _heldUpdate = false;
+    setState(() => _coreStale = true);
+  }
+
   /// Asks the core for the list under the current choices and takes the answer.
   void _recomputeCore() {
     _coreStale = false;
     _coreReadSinceNotify = true;
-    final list = rooms;
     final cfg = jsonEncode(_coreConfig());
+    final choices = '$cfg|${_backend.userId}';
+    if (_orderHold != null && choices == _choices) {
+      _heldUpdate = true;
+      return;
+    }
+    _choices = choices;
+    _heldUpdate = false;
+    final list = rooms;
     _coreKey = _coreInputKey(cfg);
     Map<String, dynamic>? answer;
     final live = _accountCore;
@@ -327,10 +348,40 @@ abstract class BCChatListState extends State<BCChatList>
     _core = answer == null ? ChatListState.empty : ChatListState.fromJson(answer);
     final byId = {for (final r in list) r.id: r};
     _rowById = {for (final v in _core.all) v.id: v};
+    final before = _shown;
     _shown = [
       for (final v in _core.all)
         if (byId[v.id] != null) byId[v.id]!,
     ];
+    final moved = movedRows(
+      [for (final r in before) r.id],
+      [for (final r in _shown) r.id],
+    );
+    if (moved > 0) {
+      PerfTrace.event('chatlist-row-reorder', n: moved);
+      _orderHold?.cancel();
+      _orderHold = Timer(dataMaxWait, _releaseOrderHold);
+    }
+  }
+
+  /// purpose: Count the rows that changed place between two shown orders.
+  /// input: room ids in display order, before and after.
+  /// output: how many of the rooms present in both stand in another position
+  ///   among those common rooms; a room that only appeared or left moves none.
+  /// sideEffects: none.
+  static int movedRows(List<String> before, List<String> after) {
+    final kept = after.toSet();
+    final old = [
+      for (final id in before)
+        if (kept.contains(id)) id,
+    ];
+    final common = old.toSet();
+    var i = 0;
+    var moved = 0;
+    for (final id in after) {
+      if (common.contains(id) && old[i++] != id) moved++;
+    }
+    return moved;
   }
 
   /// Marks the core state stale when the rooms, the user's choices or the
@@ -1277,6 +1328,7 @@ class BCChatListController extends BCChatListState
     _app.removeListener(_onAppState);
     _data.cancel();
     _coreRetry?.cancel();
+    _orderHold?.cancel();
     _searchDebounce?.cancel();
     _roomHighlightTimer?.cancel();
     scrollController.dispose();
@@ -1354,6 +1406,7 @@ class BCChatListController extends BCChatListState
     final sig = _roomsSignature();
     if (_initialLoading || _syncError != null || sig != _lastRoomsSig) {
       _lastRoomsSig = sig;
+      _traceScrollJump();
       setState(() {
         _initialLoading = false;
         _syncError = null;
@@ -1370,6 +1423,25 @@ class BCChatListController extends BCChatListState
     // is the only in-app substitute for the "app open" case, and why it
     // must show the sender's name.
     unawaited(_showBannerIfCoreSays());
+  }
+
+  /// purpose: A data update must not move the list under the reader: trace it
+  ///   when the frame that shows the update leaves another scroll offset.
+  /// input: none, called before the update is applied.
+  /// output: none.
+  /// sideEffects: a count-only trace line after the next frame when the offset
+  ///   moved without the reader scrolling.
+  void _traceScrollJump() {
+    if (!scrollController.hasClients) return;
+    final from = scrollController.offset;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scrollController.hasClients) return;
+      final position = scrollController.position;
+      final by = (position.pixels - from).abs().round();
+      if (by > 0 && !position.isScrollingNotifier.value) {
+        PerfTrace.event('chatlist-scroll-jump', n: by);
+      }
+    });
   }
 
   /// REQ-PUSH-002: asks the core whether this update of the list gets the

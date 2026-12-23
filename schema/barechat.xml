@@ -443,6 +443,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="invite-join" action="invite-join-membership" platforms="console"/>
   </scenario>
 
+  <!-- chat-list-burst: a peer sends into the rooms in turn at the given rate (messages per minute
+       over all rooms). On the console the list the core gives afterwards is checked (every room once,
+       its last message, newest first; tool/scenario/burst_core.py). The same step value is the
+       stream of the timed run against the running app (tool/scenario/chat_burst_load.py), which
+       holds the frame, silence, reorder and scroll limits. -->
+  <scenario id="chat-list-burst">
+    <step id="burst" action="chat-burst" value="rooms=14 per-minute=450 seconds=8" platforms="console"/>
+  </scenario>
+
   <scenario id="edit-own">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless" />

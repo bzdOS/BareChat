@@ -200,7 +200,7 @@ def test_no_register(stand):
                                               "sync", "react", "redact", "create-room", "invite", "join",
                                               "send-file", "fetch-media", "ignore", "unignore", "leave",
                                               "forget", "room-info", "edit", "thread", "hub-view", "hub-local",
-                                              "offline-send", "saved-file-sha"))
+                                              "offline-send", "saved-file-sha", "burst", "chat-list"))
     for verb in ("register", "logout", "anything-else"):
         with pytest.raises(RuntimeError, match="not allowed"):
             drv._call(verb)

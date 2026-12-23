@@ -271,6 +271,59 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
     Ok(())
 }
 
+// START_CMD_BURST
+// purpose: a stream of messages from one peer, for the chat list load check: one signed-in
+//   session sends into the given rooms in turn at a fixed rate (a `send` per message would sign
+//   in anew each time and never reach hundreds a minute).
+// input: the stand, the sender's credentials, messages per minute over all rooms, how long, rooms.
+// output: one JSON line {ok, op, sent, failed, seconds, per_minute, rooms:{<room id>: sent},
+//   last:{<room id>: last body sent}}; ok is false when any send failed.
+// sideEffects: rate x seconds / 60 messages on the homeserver.
+async fn cmd_burst(hs: &str, user: &str, pass: &str, device_id: Option<&str>, per_minute: u64, seconds: u64, room_ids: &[&str]) -> Result<(), String> {
+    if per_minute == 0 || seconds == 0 || room_ids.is_empty() {
+        return Err("burst needs a rate, a duration and at least one room".to_string());
+    }
+    let client = authed_client(hs, user, pass, device_id).await?;
+    first_sync(&client).await?;
+    let mut rooms = Vec::new();
+    for id in room_ids {
+        let rid = RoomId::parse(*id).map_err(|e| e.to_string())?;
+        rooms.push(client.get_room(&rid).ok_or_else(|| format!("room not found locally: {id}"))?);
+    }
+    let total = per_minute * seconds / 60;
+    let gap = Duration::from_secs_f64(60.0 / per_minute as f64);
+    let start = tokio::time::Instant::now();
+    let count = rooms.len() as u64;
+    // One lane per room, so a slow send delays its own room and not the rate of the others.
+    let lanes = rooms.iter().enumerate().map(|(i, room)| async move {
+        let (mut sent, mut failed, mut last) = (0u64, 0u64, String::new());
+        let mut n = i as u64;
+        while n < total {
+            tokio::time::sleep_until(start + gap.mul_f64(n as f64)).await;
+            let body = format!("burst message {n}");
+            match room.send(RoomMessageEventContent::text_plain(&body)).await {
+                Ok(_) => {
+                    sent += 1;
+                    last = body;
+                }
+                Err(_) => failed += 1,
+            }
+            n += count;
+        }
+        (room.room_id().to_string(), sent, failed, last)
+    });
+    let done = futures_util::future::join_all(lanes).await;
+    let took = start.elapsed().as_secs_f64().max(seconds as f64);
+    let sent: u64 = done.iter().map(|d| d.1).sum();
+    let failed: u64 = done.iter().map(|d| d.2).sum();
+    let per_room: serde_json::Map<String, serde_json::Value> = done.iter().map(|d| (d.0.clone(), d.1.into())).collect();
+    let last: serde_json::Map<String, serde_json::Value> = done.iter().map(|d| (d.0.clone(), d.3.clone().into())).collect();
+    out(&serde_json::json!({"ok": failed == 0, "op": "burst", "sent": sent, "failed": failed, "seconds": took,
+        "per_minute": sent as f64 * 60.0 / took, "rooms": per_room, "last": last}));
+    Ok(())
+}
+// END_CMD_BURST
+
 async fn cmd_send_reply(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, reply_to: &str, body: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     first_sync(&client).await?;
@@ -1084,7 +1137,7 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|burst|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
@@ -1096,6 +1149,7 @@ fn usage() -> ! {
     eprintln!("  offline-send <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--wait SECS]: saves a file and prints event_id, kind, name, size, sha256; exit 0 even without confirmed-delivery (default wait 0)");
     eprintln!("  saved-file-sha <user> <pass> <path>: reads a file and prints its sha256 hash; exit 0");
     eprintln!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
+    eprintln!("  burst <user> <pass> <per-minute> <seconds> <room-id>...: a paced stream of messages into the rooms in turn from one session; prints sent, failed and the last body per room");
     eprintln!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
     eprintln!("  timeline <user> <pass> <room-id> [limit]: events carry redacted and reactions [{{key,count}}]");
     eprintln!("  ignore | unignore <user> <pass> <user-id>: change the account's ignored-user list; prints the resulting ids");
@@ -1106,7 +1160,7 @@ fn usage() -> ! {
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|burst|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     println!("  hub-local: the hub inside the app in BC_HUB_DIR (made when empty): rooms | view <room> | call <tool> <args-json> | join <-|@FILE> | sync | status | serve (these, one per stdin line, on one open hub); no BARECHAT_HS, no login");
@@ -1944,6 +1998,12 @@ async fn real_main() {
             cmd_create_room(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-name"), encrypt).await
         }
         "send" => cmd_send(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "body")).await,
+        "burst" => {
+            let per_minute: u64 = get(2, "per-minute").parse().unwrap_or(0);
+            let seconds: u64 = get(3, "seconds").parse().unwrap_or(0);
+            let ids: Vec<&str> = pos.get(4..).unwrap_or_default().to_vec();
+            cmd_burst(&hs, get(0, "user"), get(1, "pass"), device_id, per_minute, seconds, &ids).await
+        }
         "send-reply" => cmd_send_reply(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "reply-to-event-id"), get(4, "body")).await,
         "react" => cmd_react(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), get(4, "key")).await,
         "send-file" => {

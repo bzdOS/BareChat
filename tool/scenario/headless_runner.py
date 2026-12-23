@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import join_state_core as J  # noqa: E402
 import invite_join_core as IJ  # noqa: E402
 import unread_restart_core as UR  # noqa: E402
+import burst_core as BU  # noqa: E402
 import peer_core as _pc  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
@@ -340,7 +341,7 @@ CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "send-as-b", "
                            "react", "redact", "create-room", "invite", "join", "send-file",
                            "fetch-media", "ignore", "unignore", "leave", "forget", "room-info",
                            "edit", "thread", "hub-view", "hub-local", "offline-send",
-                           "saved-file-sha"))
+                           "saved-file-sha", "burst", "chat-list"))
 CONSOLE_TIMEOUT = 180  # same bound as tool/android_scenario/peer.py
 OFFLINE_FEED_BUDGET = 60  # seconds an offline-send may take to show up in the room feed
 OFFLINE_SEND_WAIT = 30  # seconds the console offline-send waits for its own confirmation
@@ -451,6 +452,9 @@ class ConsoleDriver(Driver):
       tap login.sign-in             `login`
       seed (runner, before the tsv) A `create-room`s a plain room, invites B, B `join`s and
                                     sends the stub message; the room-row tap opens it
+      chat-burst                    B makes the rooms of the step value, A joins them, B
+                                    `burst`s; A's `chat-list` shows each room, its last
+                                    message, newest first (burst_core.py)
       invite-join-membership        B `create-room`s, invites A, A `join`s; core rows and the
                                     server's joined members must then agree (invite_join_core)
       tap chatlist.room-row         `rooms`, then `open-room` on the seeded room
@@ -1312,6 +1316,40 @@ class ConsoleDriver(Driver):
                 return rows if isinstance(rows, list) else []
 
             IJ.check_join_membership(_read_joined, _read_rows, a_id, room)
+            return True
+        elif action == "chat-burst":
+            # B makes the rooms and invites A, then sends the stream from one signed-in session;
+            # the list A's core gives afterwards must hold every room, its last message, newest first.
+            if not self.b_suffix:
+                raise RuntimeError("chat-burst: no WL_USER_B: the stream has no sender")
+            plan = BU.parse_plan(row.get("value"))
+            a_id = (self._call("login").get("session") or {}).get("user_id")
+            if not a_id:
+                raise RuntimeError("chat-burst: login A: no user_id in the session")
+            rooms = []
+            for n in range(plan["rooms"]):
+                room = self._call("create-room", "burst room %02d" % (n + 1), user=self.b_suffix).get("room_id")
+                if not room:
+                    raise RuntimeError("chat-burst: create-room: no room_id in the answer")
+                self._call("invite", room, a_id, user=self.b_suffix)
+                self._call("join", room, user=self.suffix)
+                rooms.append(room)
+            sent = self._call("burst", str(plan["per_minute"]), str(plan["seconds"]), *rooms, user=self.b_suffix)
+            last = sent.get("last") or {}
+            if len(last) != len(rooms) or not all(last.values()):
+                raise RuntimeError("chat-burst: the stream did not reach every room: %s" % sent.get("rooms"))
+
+            def _problems():
+                return BU.check_list(self._call("chat-list").get("state"), last)
+
+            deadline = time.monotonic() + FEED_BUDGET
+            found = _problems()
+            while found and time.monotonic() < deadline:
+                time.sleep(FEED_POLL)
+                found = _problems()
+            if found:
+                self.why = "; ".join(found[:4])
+                return False
             return True
         elif action == "unread-before-restart":
             # Console twin of the GUI unread_before_restart -> restart -> e2ee_preview_after_restart
