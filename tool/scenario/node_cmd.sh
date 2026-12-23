@@ -10,6 +10,8 @@
 #   green scenario) as spare_node.sh run.
 # input: node_cmd.sh run <sha>; push and pull as in spare_node.sh. Env: SPARE_SSH, SPARE_STORE, SPARE_SRC_ROOT,
 #   SPARE_RUNS, SPARE_MODE (lite|full), WL_MEDIA WL_MEDIA_LARGE WL_AGENT (0|1, forwarded), FR_ENV_FILE.
+#   run keeps the remote command's stdin open and silent (SPARE_WATCH_STDIN=1): it ends only when this script or its
+#   ssh dies, and node_run.sh then stops the run on the node. SPARE_SSH must forward stdin (push already pipes through it).
 # output: run prints the node's GATE= line on stdout and the node's whole output on stderr.
 # context: spare_node.sh lives in tool/linux (frozen, being removed); push and pull move here when it goes.
 # END_NODE_CMD
@@ -23,7 +25,7 @@ RUN_SWITCHES="WL_MEDIA WL_MEDIA_LARGE WL_AGENT"
 die() { echo "node_cmd.sh: $*" >&2; exit 1; }
 
 cmd_run() {
-  local sha="${1:-}" full s8 rc last out sw fwd=""
+  local sha="${1:-}" full s8 rc last out sw fwd="" pipe hold rd
   [[ "$sha" =~ ^[0-9a-f]{7,40}$ ]] || die "run: <sha> must be a hex commit id"
   case "${SPARE_MODE:-}" in ""|lite|full) ;; *) die "run: SPARE_MODE must be lite or full" ;; esac
   [ -n "$SSH" ] || die "SPARE_SSH is not set (the ssh command that reaches the spare node)"
@@ -35,8 +37,13 @@ cmd_run() {
   s8="${full:0:8}"
   $SSH "test -d '$STORE/$s8' || { echo 'node_cmd.sh: run: $s8 is not pushed' >&2; exit 3; }" || die "run: $s8 is not on the node (push first)"
   out="$(mktemp "${TMPDIR:-/tmp}/node-run.XXXXXX")"
-  $SSH "SPARE_STORE='$STORE' SPARE_SRC_ROOT='$SRC_ROOT' SPARE_RUNS='$RUNS' ${SPARE_MODE:+SPARE_MODE='$SPARE_MODE'}$fwd ${FR_ENV_FILE:+FR_ENV_FILE='$FR_ENV_FILE'} bash '$SRC_ROOT/wl-scn-src-$s8/tool/scenario/node_run.sh' $s8" > "$out" 2>&1
+  # a pipe nobody writes to, held open by this shell: its far end on the node sees EOF only when this side is gone
+  # (a killed ssh does not end the remote command by itself)
+  pipe="$out.stdin"; mkfifo "$pipe" || die "run: cannot make $pipe"
+  exec {hold}<>"$pipe" {rd}<"$pipe"; rm -f "$pipe"
+  $SSH "SPARE_WATCH_STDIN=1 SPARE_STORE='$STORE' SPARE_SRC_ROOT='$SRC_ROOT' SPARE_RUNS='$RUNS' ${SPARE_MODE:+SPARE_MODE='$SPARE_MODE'}$fwd ${FR_ENV_FILE:+FR_ENV_FILE='$FR_ENV_FILE'} bash '$SRC_ROOT/wl-scn-src-$s8/tool/scenario/node_run.sh' $s8" <&"$rd" {hold}>&- > "$out" 2>&1
   rc=$?
+  exec {hold}>&- {rd}<&-
   cat "$out" >&2
   last="$(grep '^GATE=' "$out" | tail -1)"
   rm -f "$out"

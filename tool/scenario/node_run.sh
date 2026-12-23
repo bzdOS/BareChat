@@ -18,6 +18,9 @@
 #   every FR_SAMPLE seconds and is stopped on any exit. On a green scenario the build name is written to GREEN
 #   in the store, which spare_node.sh's retention keeps. After the run only the newest SPARE_KEEP_RUNS (5) run
 #   directories stay in $RUNS: the one just ended always, plus runs named in SPARE_PIN_FILE.
+#   With SPARE_WATCH_STDIN=1 (node_cmd.sh run sets it) the end of stdin means the caller is gone (its run was
+#   superseded or killed): the run stops its step units, ends and removes its own server, freeing the run lock.
+#   Without this the run went on to its end on the node, under the next run's feet.
 # context: Usage: bash node_run.sh <sha8>, from the scenario sources the push shipped to the node
 #   ($SPARE_SRC_ROOT/wl-scn-src-<sha8>/tool/scenario/), started by node_cmd.sh run.
 #   Full mode (default; what push_build passes) defaults WL_GATES=1 and WL_R_N=20 when unset or empty.
@@ -53,6 +56,26 @@ if [ -n "$t" ] && [ "$t" -gt "$max_temp" ]; then echo "node_run: package tempera
 mkdir -p "$RUNS"
 exec 9>"$RUNS/.run.lock"
 flock -n 9 || { echo "node_run: another run is active on the node ($RUNS/.run.lock held); not starting" >&2; exit 2; }
+here="$(cd "$(dirname "$0")" && pwd)"
+# START_CALLER_WATCH
+# purpose: Stop this run when its caller is gone: stdin at EOF. The watcher sends TERM to this script and stops the
+#   step units (run-wl-scn-<pid>-<n>) until the script has ended; the TERM takes effect when the step's systemd-run
+#   returns, and the EXIT trap then removes the run's server.
+# sideEffects: one background subshell (builtin read only; it does not hold the run lock).
+# END_CALLER_WATCH
+unit_prefix="run-wl-scn-$$"; steps=0; watch=""
+if [ "${SPARE_WATCH_STDIN:-}" = 1 ]; then
+  trap : PIPE   # the caller's end of stdout is gone too: a failed write must not end the script before its cleanup
+  trap 'exit 143' TERM INT HUP
+  exec 3<&0
+  ( while read -r -u 3 _; do :; done
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+    kill -TERM $$
+    while kill -0 $$ 2>/dev/null; do ${FR_SYSTEMCTL:-systemctl} --user stop "$unit_prefix-*.service"; sleep 1; done
+  ) 9>&- >/dev/null 2>&1 &
+  watch=$!
+  exec 3<&-
+fi
 scn="$SRC_ROOT/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
 [ -f "$scn" ] && [ -d "$STORE/$s8" ] || { echo "node_run: build or scenario sources of $s8 missing (push first)" >&2; exit 2; }
 mkdir -p "$RUNS"
@@ -64,7 +87,6 @@ if [ -n "${WL_CONSOLE_BIN:-}" ]; then
   echo "node_run: console $WL_CONSOLE_BIN sha256=$(sha256sum "$WL_CONSOLE_BIN" 2>/dev/null | cut -c1-12)" >&2
 fi
 export WL_BUNDLE="$STORE/$s8" WL_OUT="$RUNS" WL_EXPECT_BUILD="$s8"
-here="$(cd "$(dirname "$0")" && pwd)"
 # purpose: make sure the shared test matrix server answers. It runs as its own service (run-barechat-hs), not in a
 #   step's unit: it is shared by all runs, and a step's unit takes everything left in it down when the step ends.
 #   The service runs the server through $WL_HS_DIR/start.sh and ends when that server ends, so the node's
@@ -158,7 +180,7 @@ else
   hs_ensure || echo "node_run: the shared test server does not answer before the run; the scenario starts it" >&2
 fi
 log="$(mktemp)"; sampler=""
-cleanup() { [ -z "$sampler" ] || kill "$sampler" 2>/dev/null; rm -f "$log"; fresh_down; }
+cleanup() { [ -z "$watch" ] || kill "$watch" 2>/dev/null; [ -z "$sampler" ] || kill "$sampler" 2>/dev/null; rm -f "$log"; fresh_down; }
 trap cleanup EXIT
 sampler_file="$RUNS/.sampler-$s8.tsv"; : > "$sampler_file"
 ( while :; do
@@ -167,7 +189,7 @@ sampler_file="$RUNS/.sampler-$s8.tsv"; : > "$sampler_file"
   done ) 9>&- &
 sampler=$!
 # each session of a step gets an accessibility bus of its own: inside a user unit the stock one cannot start its registry (a11y_bus.sh)
-scoped() { bash "$here/run_unit.sh" --mem 6G --nice 19 -- bash "$here/a11y_bus.sh" bash "$@" 9>&- 2>&1 | tee -a "$log"; }
+scoped() { steps=$((steps+1)); bash "$here/run_unit.sh" --unit "$unit_prefix-$steps" --mem 6G --nice 19 -- bash "$here/a11y_bus.sh" bash "$@" 9>&- 2>&1 | tee -a "$log"; }
 if [ "$mode" = lite ]; then
   # lite: the plain GUI scenario once (no WL_GATES, so no second app and no repeats), console check, showcase dry run
   lite="$(dirname "$scn")/wl_lite_checks.sh"

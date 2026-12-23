@@ -17,13 +17,21 @@
 #   line went red; handle numbers were near 895 000, far beyond the 512 the
 #   in-process reclaim looks back. Restarting the service drops every handle
 #   at once; the guest itself is never rebooted.
+#   Before that it ends the guest process trees of host processes that are
+#   gone: a superseded or timed-out stage kills only its host python, the
+#   guest command (build, scenario helper) runs on and shares the guest with
+#   the next run. A guest command of guest_agent.guest_ps carries its host
+#   pid in its script name (run<pid>_<n>_<hex>.w.ps1); a live host pid is
+#   left alone.
 # input:
 #   BC_GUEST_DOMAIN: env, required (guest_agent.py)
 #   GAR_WAIT: env, optional - seconds to wait for the new agent (default 120)
 # output:
-#   stdout: one line `OK guest_agent_restart: pid A -> B in Ns` or
+#   stdout: `ORPHANS guest_agent_restart: ...` when orphans were found or the
+#     search failed (never changes the exit code); then one line `OK guest_agent_restart: pid A -> B in Ns` or
 #     `FAIL guest_agent_restart: <reason>`; exit 0 / 1
 # sideEffects:
+#   - taskkill /T /F of orphaned guest process trees
 #   - guest-exec of a detached PowerShell that runs Restart-Service QEMU-GA
 # preconditions:
 #   - the caller holds the windows-guest lane: nothing else talks to the agent
@@ -32,6 +40,7 @@
 # usedBy: [tool/push_build/push_build.sh windows_step]
 # END_GUEST_AGENT_RESTART_MODULE
 import os
+import re
 import sys
 import time
 
@@ -52,6 +61,52 @@ PID_PS = ("(Get-CimInstance Win32_Service -Filter \"Name='%s'\").ProcessId"
 # needed a reboot each time).
 KILL_PS = "Stop-Process -Name qemu-ga -Force"
 FAILURE_PS = "sc.exe qfailure %s" % SERVICE
+# the script name of a guest_agent.guest_ps command; group 1 = its host pid
+SCRIPT_RE = r"run(\d+)_\d+_[0-9a-f]{8}\.w\.ps1"
+LIST_PS = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine "
+           "-match '%s' } | ForEach-Object { '{0} {1}' -f $_.ProcessId, "
+           "$_.CommandLine }" % SCRIPT_RE)
+
+
+# CONTRACT: host pid -> True while a process with it exists on the host
+def host_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+# START_STOP_ORPHANS
+# purpose: End the guest process trees whose host process is gone, while the
+#   agent that started them and their parents still live (taskkill /T walks
+#   the parent ids).
+# output: text about what was ended or why the search failed; "" when there is
+#   nothing to end. Never raises.
+# tags: [io]
+def stop_orphans(agent=None, alive=host_alive):
+    try:
+        rc, out = G.run_encoded_ps(LIST_PS, POWERSHELL, 60, agent_fn=agent)
+        if rc != 0:
+            return "process list failed rc=%s" % rc
+        pids = []
+        for line in (out or "").splitlines():
+            head = line.split(None, 1)
+            found = re.search(SCRIPT_RE, line)
+            if found and head[0].isdigit() and not alive(int(found.group(1))):
+                pids.append(int(head[0]))
+        if not pids:
+            return ""
+        kill = "taskkill.exe /T /F " + " ".join("/PID %d" % p for p in pids)
+        # rc is not judged: a child listed here is already gone with its parent
+        G.run_encoded_ps(kill, POWERSHELL, 60, agent_fn=agent)
+        return "ended the trees of %d guest process(es) left by dead host runs: %s" % (
+            len(pids), " ".join(str(p) for p in pids))
+    except Exception as exc:
+        return "orphan search failed: %s" % exc
+# END_STOP_ORPHANS
 
 
 # CONTRACT: -> agent PowerShell -> service process id (int) | None when the
@@ -112,6 +167,9 @@ def main():
         wait = int(os.environ.get("GAR_WAIT", "120"))
     except ValueError:
         wait = 120
+    orphans = stop_orphans()
+    if orphans:
+        print("ORPHANS guest_agent_restart: %s" % " ".join(orphans.split())[:300])
     ok, text = restart_agent(wait=wait)
     print("%s guest_agent_restart: %s" % ("OK" if ok else "FAIL",
                                           " ".join(text.split())[:200]))

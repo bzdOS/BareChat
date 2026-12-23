@@ -9,6 +9,7 @@
 #   (English and Russian sc output); OK needs a new service process id, an answer of the
 #   old agent is not taken for the new one; a process id that never changes is FAIL with
 #   the old id; no process id before the restart is FAIL and nothing is ended.
+#   stop_orphans ends only the trees whose host pid is dead, never raises, and main runs it.
 # context: Usage: python3 tool/push_build/test_guest_agent_restart.py; one summary line.
 # END_TEST_GUEST_AGENT_RESTART
 import os
@@ -101,6 +102,43 @@ chk("no pid before: FAIL", ok, False)
 chk("no pid before: nothing ended", calls, ["pid"])
 
 chk("restart check: English and Russian", (M.has_restart_action(FAILURE_EN), M.has_restart_action(FAILURE_RU), M.has_restart_action(FAILURE_NONE)), (True, True, False))
+
+# orphaned guest trees: 100/101 belong to a dead host run, 200 to a live one, 300 is somebody else's
+CMD = "cmd.exe /c powershell -File E:\\tmp\\run%d_3_0123abcd.w.ps1 > x.out 2>&1"
+LISTING = "100 %s\r\n101 %s\r\n200 %s\r\n300 notepad.exe\r\n" % (CMD % 11, CMD % 11, CMD % 22)
+killed = []
+
+
+def guest_procs(listing):
+    def run_ps(script, powershell, timeout, agent_fn=None, **kw):
+        if script == M.LIST_PS:
+            if listing is None:
+                raise M.G.GuestError("guest agent is not connected")
+            return 0, listing
+        killed.append(script)
+        return 0, ""
+    M.G.run_encoded_ps = run_ps
+
+
+guest_procs(LISTING)
+text = M.stop_orphans(alive=lambda pid: pid == 22)
+chk("orphans: only the dead run's trees are ended", killed, ["taskkill.exe /T /F /PID 100 /PID 101"])
+chk("orphans: reported", "100 101" in text, True)
+del killed[:]
+chk("orphans: a live run is left alone", (M.stop_orphans(alive=lambda pid: True), killed), ("", []))
+guest_procs(None)
+chk("orphans: a failed search is text, not a raise", "orphan search failed" in M.stop_orphans(), True)
+chk("host_alive: this process", M.host_alive(os.getpid()), True)
+child = os.fork()
+if child == 0:
+    os._exit(0)
+os.waitpid(child, 0)
+chk("host_alive: a reaped child", M.host_alive(child), False)
+order = []
+M.stop_orphans = lambda *a, **k: order.append("orphans") or ""
+M.restart_agent = lambda *a, **k: order.append("restart") or (True, "x")
+M.main()
+chk("main: orphans are ended before the agent is restarted", order, ["orphans", "restart"])
 
 if fails:
     print("TEST: FAIL %d of %d: %s" % (len(fails), total, ", ".join(fails)))
