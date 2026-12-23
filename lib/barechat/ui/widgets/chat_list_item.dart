@@ -358,7 +358,7 @@ class BCChatListItem extends StatelessWidget {
                                 // twice. Only the name text is dropped from the
                                 // tree — badges, timestamp and everything else in
                                 // the row keep their own semantics.
-                                child: ExcludeSemantics(
+                                child: withContainerSemanticsId(ChatlistIds.roomName, ExcludeSemantics(
                                   child:
                                       highlight != null && highlight!.isNotEmpty
                                       ? Text.rich(
@@ -388,7 +388,7 @@ class BCChatListItem extends StatelessWidget {
                                             fontSize: 16,
                                           ),
                                         ),
-                                ),
+                                )),
                               )),
                             ),
                             if (disambiguator != null)

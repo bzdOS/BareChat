@@ -678,7 +678,6 @@ abstract final class FleetHubIds {
   static const agentStep = 'fleet-hub.agent-step';
   static const hubBoard = 'fleet-hub.hub-board';
   static const hubTaskButton = 'fleet-hub.hub-task-button';
-  static const createScreen = 'fleet-hub.create-screen';
 }
 
 abstract final class FleetHubKeys {

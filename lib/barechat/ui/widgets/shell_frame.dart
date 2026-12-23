@@ -25,6 +25,7 @@ import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:go_router/go_router.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AppShellIds, AppShellKeys;
+import 'package:barechat/barechat/ui/utils.dart' show withContainerSemanticsId;
 import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
 import 'package:barechat/barechat/ui/widgets/shell_nav.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
@@ -239,6 +240,9 @@ class _ShellFrameState extends State<ShellFrame> {
         ],
       );
     }
-    return ColoredBox(key: AppShellKeys.root, color: p.bg, child: body);
+    return withContainerSemanticsId(
+      AppShellIds.root,
+      ColoredBox(key: AppShellKeys.root, color: p.bg, child: body),
+    );
   }
 }

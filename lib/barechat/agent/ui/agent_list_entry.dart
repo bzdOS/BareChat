@@ -13,7 +13,7 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AgentListEntryIds, AgentListEntryKeys;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:barechat/barechat/ui/utils.dart' show withSemanticsId;
+import 'package:barechat/barechat/ui/utils.dart' show withContainerSemanticsId, withSemanticsId;
 
 enum _RowAction { rename, delete }
 
@@ -138,18 +138,18 @@ class _AgentListEntryState extends State<AgentListEntry> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
+            withSemanticsId(AgentListEntryIds.agentListRename, ListTile(
               key: AgentListEntryKeys.agentListRename,
               leading: const Icon(Icons.edit_outlined),
               title: Text(l10n.agentRenameChat),
               onTap: () => Navigator.of(ctx).pop(_RowAction.rename),
-            ),
-            ListTile(
+            )),
+            withSemanticsId(AgentListEntryIds.agentListDelete, ListTile(
               key: AgentListEntryKeys.agentListDelete,
               leading: const Icon(Icons.delete_outline),
               title: Text(l10n.delete),
               onTap: () => Navigator.of(ctx).pop(_RowAction.delete),
-            ),
+            )),
           ],
         ),
       ),
@@ -185,11 +185,11 @@ class _AgentListEntryState extends State<AgentListEntry> {
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(l10n.cancel),
           ),
-          TextButton(
+          withSemanticsId(AgentListEntryIds.agentListDeleteConfirm, TextButton(
             key: AgentListEntryKeys.agentListDeleteConfirm,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(l10n.delete),
-          ),
+          )),
         ],
       ),
     );
@@ -207,14 +207,14 @@ class _AgentListEntryState extends State<AgentListEntry> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AgentChatRow(
+          withSemanticsId(AgentListEntryIds.agentListEntrySetup, AgentChatRow(
             key: AgentListEntryKeys.agentListEntrySetup,
             title: l10n.agentName,
             preview: l10n.agentListEntryPrompt,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => AgentSettingsPage(store: _store)),
             ),
-          ),
+          )),
         ],
       );
     }
@@ -258,13 +258,13 @@ class _AgentListEntryState extends State<AgentListEntry> {
             ),
           ),
         if (query.isEmpty)
-          AgentChatRow(
+          withSemanticsId(AgentListEntryIds.agentListNewChat, AgentChatRow(
             key: AgentListEntryKeys.agentListNewChat,
             title: l10n.agentNewChat,
             icon: Icons.add_comment_outlined,
             accent: true,
             onTap: () => _open(null),
-          ),
+          )),
       ],
     );
   }
@@ -296,24 +296,24 @@ class _RenameDialogState extends State<_RenameDialog> {
     final l10n = L10n.of(context);
     return AlertDialog(
       title: Text(l10n.agentRenameChatTitle),
-      content: TextField(
+      content: withContainerSemanticsId(AgentListEntryIds.agentListRenameField, TextField(
         key: AgentListEntryKeys.agentListRenameField,
         controller: _controller,
         autofocus: true,
         maxLength: AgentConversation.titleMax,
         decoration: InputDecoration(hintText: l10n.agentRenameChatHint),
         onSubmitted: (v) => Navigator.of(context).pop(v),
-      ),
+      )),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),
         ),
-        TextButton(
+        withSemanticsId(AgentListEntryIds.agentListRenameConfirm, TextButton(
           key: AgentListEntryKeys.agentListRenameConfirm,
           onPressed: () => Navigator.of(context).pop(_controller.text),
           child: Text(l10n.save),
-        ),
+        )),
       ],
     );
   }

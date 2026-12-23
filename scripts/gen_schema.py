@@ -381,7 +381,10 @@ void main() {
 
 # Scenarios run only by the generic widget test (test/barechat/schema_scenarios_test.dart), which
 # reads their step tables: no generated Dart test for them, but their steps are still checked here.
-DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reaction", "restart",
+DRIVER_ONLY_SCENARIOS = {"agent-outward-confirm", "agent-chat-manage", "agent-setup", "shell-wide",
+                         "new-group", "access-token", "backup-lost-key", "login-wide",
+                         "peer-edit-history",
+                         "open-room", "send-message", "receive-message", "reaction", "restart",
                          "exit-guard", "switch-account",
                          "delete-own", "send-file", "send-image", "receive-file", "receive-image",
                          "receive-video", "receive-voice", "receive-sticker",

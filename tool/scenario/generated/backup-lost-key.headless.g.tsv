@@ -1,0 +1,10 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+ask-reset	tap-text	-	-	historyBackupResetButton	-	-	-	yes
+refuse	tap	dialog.cancel	-	-	-	-	-	yes
+expect-backup-kept	expect-backend-call	-	-	-	-	count:resetHistoryBackup=0	-	yes
+ask-again	tap-text	-	-	historyBackupResetButton	-	-	-	yes
+agree	tap	dialog.confirm	-	-	-	-	-	yes
+expect-reset	expect-backend-call	-	-	-	-	count:resetHistoryBackup=1	-	yes
+close-key	tap	dialog.recovery-close	-	-	-	-	-	yes
+expect-closed	expect-absent	dialog.recovery-close	-	-	-	-	-	yes

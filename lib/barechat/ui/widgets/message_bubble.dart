@@ -2887,7 +2887,7 @@ class BCMessageBubble extends StatelessWidget {
           if (!isImage && linkPreviewsOn)
             for (final pair in previewPairs)
               if (pair.og != null)
-                Stack(
+                withContainerSemanticsId(ChatIds.urlPreviewStack, Stack(
                   key: ChatKeys.urlPreviewStack(pair.url),
                   children: [
                     BCUrlPreview(
@@ -2914,7 +2914,7 @@ class BCMessageBubble extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
+                )),
           // Previews off: one muted "Show preview · domain" row for the first
           // link, which reveals that single link on demand.
           if (!isImage && !linkPreviewsOn && previewUrl != null)

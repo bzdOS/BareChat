@@ -1,7 +1,9 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
-step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
-open-room	tap	chatlist.room-row	-	-	-	-	-	yes
-receive-link	backend-emit	-	-	-	-	https://example.org/page	-	yes
-expect-preview	expect-present	url-preview.preview	-	-	-	-	-	yes
-swipe-away	swipe	url-preview.preview	-	-	-	-	-	yes
-expect-dismissed	expect-absent	url-preview.preview	-	-	-	-	-	yes
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired	param
+open-room	tap	chatlist.room-row	-	-	-	-	-	yes	-
+receive-link	backend-emit	-	-	-	-	https://example.org/page	-	yes	-
+expect-preview	expect-present	url-preview.preview	-	-	-	-	-	yes	-
+expect-preview-stack	expect-present	chat.url-preview-stack	-	-	-	-	key	yes	https://example.org/page
+swipe-away	swipe	url-preview.preview	-	-	-	-	-	yes	-
+expect-dismissed	expect-absent	url-preview.preview	-	-	-	-	-	yes	-
+expect-stack-state	expect-present	chat.url-preview-stack	-	-	-	-	key	yes	https://example.org/page

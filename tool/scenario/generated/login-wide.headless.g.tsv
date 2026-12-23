@@ -1,0 +1,12 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-column	expect-present	login.wide-form	-	-	-	-	-	yes
+enter-plain-server	enter-text	login.homeserver	-	-	-	http://example.org	-	yes
+expect-warning	expect-present	login.connection-warning	-	-	-	-	-	yes
+enter-secure-server	enter-text	login.homeserver	-	-	-	https://example.org	-	yes
+expect-warning-gone	expect-absent	login.connection-warning	-	-	-	-	-	yes
+expect-secure-note	expect-present	login.connection-note	-	-	-	-	-	yes
+enter-username	enter-text	login.username	-	-	-	alice	-	yes
+enter-password	enter-text	login.password	-	-	-	wrong	-	yes
+sign-in	tap	login.sign-in	-	-	-	-	-	yes
+expect-refusal	expect-present	login.error	-	-	-	-	-	yes

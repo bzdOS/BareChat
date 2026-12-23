@@ -1,0 +1,11 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+ask-token	tap-text	-	-	loginAccessTokenLabel	-	-	-	yes
+refuse	tap	dialog.cancel	-	-	-	-	-	yes
+expect-not-read	expect-backend-call	-	-	-	-	count:getAccessToken=0	-	yes
+ask-again	tap-text	-	-	loginAccessTokenLabel	-	-	-	yes
+agree	tap	dialog.confirm	-	-	-	-	-	yes
+expect-read-once	expect-backend-call	-	-	-	-	count:getAccessToken=1	-	yes
+expect-masked	expect-absent	-	-	-	-	syt_scripted_access_token_value	-	yes
+close-token	tap	dialog.close	-	-	-	-	-	yes
+expect-closed	expect-absent	dialog.close	-	-	-	-	-	yes

@@ -24,6 +24,10 @@ expect-app-shell-chat-pane-absent	expect-absent	app-shell.chat-pane	-	-	-	-	-	ye
 expect-app-shell-chat-pane-empty-absent	expect-absent	app-shell.chat-pane-empty	-	-	-	-	-	yes
 continue-without-account	tap	login.continue-without-account	-	-	-	-	-	yes
 expect-hub-row	expect-present	hub-overview.entry	-	-	-	-	-	yes
+expect-tab-bar	expect-present	app-shell.tab-bar	-	-	-	-	-	yes
+open-add-account	tap	local-home.local-add-account	-	-	-	-	-	yes
+expect-add-account-note	expect-text	login.add-account-note	-	loginLocalChatsStayNote	-	-	-	yes
+leave-add-account	tap	login.add-account-close	-	-	-	-	-	yes
 expect-add-account-row	expect-present	local-home.local-add-account	-	-	-	-	-	yes
 expect-local-search	expect-present	local-home.local-search	-	-	-	-	-	yes
 open-local-directory	tap	app-shell.tab-directory	-	-	-	-	-	yes
@@ -42,3 +46,5 @@ enter-question	enter-text	agent-chat.agent-input	-	-	-	what is the time	-	yes
 send-question	tap	agent-chat.agent-send	-	-	-	-	-	yes
 expect-answer	expect-text	agent-chat.agent-reply	-	-	-	answer from claude-sonnet-5-5	-	yes
 expect-core-asked-once	expect-backend-call	-	-	-	-	count:agent-model:claude-sonnet-5-5=1	-	yes
+leave-agent-chat	tap	agent-chat.agent-back	-	-	-	-	-	yes
+expect-list-again	expect-present	local-home.local-search	-	-	-	-	-	yes

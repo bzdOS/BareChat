@@ -1,0 +1,4 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-setup	tap	agent-list-entry.agent-list-entry-setup	-	-	-	-	-	yes
+expect-provider-settings	expect-present	agent-settings.agent-provider-select	-	-	-	-	-	yes

@@ -356,7 +356,6 @@ pub mod fleet_hub {
     pub const AGENT_STEP: &str = "fleet-hub.agent-step";
     pub const HUB_BOARD: &str = "fleet-hub.hub-board";
     pub const HUB_TASK_BUTTON: &str = "fleet-hub.hub-task-button";
-    pub const CREATE_SCREEN: &str = "fleet-hub.create-screen";
 }
 
 pub mod app_shell {

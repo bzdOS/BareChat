@@ -549,6 +549,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-app-shell-chat-pane-empty-absent" action="expect-absent" semantics-id="app-shell.chat-pane-empty" platforms="headless" />
     <step id="continue-without-account" action="tap" semantics-id="login.continue-without-account" platforms="headless" />
     <step id="expect-hub-row" action="expect-present" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-tab-bar" action="expect-present" semantics-id="app-shell.tab-bar" platforms="headless" />
+    <step id="open-add-account" action="tap" semantics-id="local-home.local-add-account" platforms="headless" />
+    <step id="expect-add-account-note" action="expect-text" semantics-id="login.add-account-note" l10n-key="loginLocalChatsStayNote" platforms="headless" />
+    <step id="leave-add-account" action="tap" semantics-id="login.add-account-close" platforms="headless" />
     <step id="expect-add-account-row" action="expect-present" semantics-id="local-home.local-add-account" platforms="headless" />
     <step id="expect-local-search" action="expect-present" semantics-id="local-home.local-search" platforms="headless" />
     <step id="open-local-directory" action="tap" semantics-id="app-shell.tab-directory" platforms="headless" />
@@ -567,18 +571,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
     <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless" />
     <step id="expect-core-asked-once" action="expect-backend-call" value="count:agent-model:claude-sonnet-5-5=1" platforms="headless" />
+    <step id="leave-agent-chat" action="tap" semantics-id="agent-chat.agent-back" platforms="headless" />
+    <step id="expect-list-again" action="expect-present" semantics-id="local-home.local-search" platforms="headless" />
   </scenario>
 
   <scenario id="agent-conversation-kept">
     <step id="expect-no-conversation-row-yet" action="expect-absent" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
     <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
+    <step id="expect-empty-chat" action="expect-present" semantics-id="agent-chat.agent-empty-chat" platforms="headless" />
     <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="plan my week" platforms="headless" />
     <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
     <step id="expect-answer" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from claude-sonnet-5-5" platforms="headless" />
     <step id="restart" action="restart-app" platforms="headless" />
     <step id="expect-one-conversation-row" action="expect-count" semantics-id="agent-list-entry.agent-list-chat" value="1" platforms="headless" />
     <step id="expect-row-title" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="AI agent: plan my week" platforms="headless" />
-    <step id="expect-new-chat-row" action="expect-absent" semantics-id="agent-list-entry.agent-list-new-chat" platforms="headless" />
+    <step id="expect-new-chat-row" action="expect-present" semantics-id="agent-list-entry.agent-list-new-chat" platforms="headless" />
     <step id="expect-row-preview" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="answer from claude-sonnet-5-5" platforms="headless" />
     <step id="open-kept-conversation" action="tap" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
     <step id="expect-kept-question" action="expect-text" value="plan my week" platforms="headless" />
@@ -610,6 +617,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-no-login-screen" action="expect-absent" semantics-id="login.sign-in" platforms="headless" />
     <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="expect-room-name" action="expect-text" semantics-id="chatlist.room-row" value="Room" platforms="headless" />
+    <step id="expect-name-node" action="expect-present" semantics-id="chatlist.room-name" platforms="headless" />
   </scenario>
 
   <scenario id="room-settings-presence">
@@ -1425,7 +1433,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-step" kind="list" semantics-id="fleet-hub.agent-step" />
     <widget id="hub-board" kind="list" semantics-id="fleet-hub.hub-board" />
     <widget id="hub-task-button" kind="button" semantics-id="fleet-hub.hub-task-button" />
-    <widget id="create-screen" kind="button" semantics-id="fleet-hub.create-screen" />
   </screen>
 
   
@@ -1502,7 +1509,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <scenario id="hub_silent_setup">
     <step id="expect-space" action="expect-present" semantics-id="fleet-hub.space" platforms="hub" />
     <step id="expect-room" action="expect-present" semantics-id="fleet-hub.project-room" platforms="hub" />
-    <step id="expect-no-create-screen" action="expect-absent" semantics-id="fleet-hub.create-screen" platforms="hub" />
   </scenario>
   <scenario id="sync_status">
     <step id="expect-sync-field" action="expect-present" semantics-id="fleet-hub.sync" platforms="hub" />
@@ -1544,12 +1550,161 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </scenario>
 
   <!-- The link preview under a message is swiped away. -->
+  <!-- The model may only send after the user agrees: a declined card sends nothing, an accepted one sends once; the answer goes to the hub as a task. -->
+  <scenario id="agent-outward-confirm">
+    <step id="expect-no-messages" action="expect-present" semantics-id="agent-chat.agent-empty-chat" platforms="headless" />
+    <step id="enter-request" action="enter-text" semantics-id="agent-chat.agent-input" value="send a note to Room" platforms="headless" />
+    <step id="send-request" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="expect-card" action="expect-present" semantics-id="agent-chat.agent-confirm-card" platforms="headless" />
+    <step id="expect-card-text" action="expect-text" semantics-id="agent-chat.agent-confirm-text" value="see you" platforms="headless" />
+    <step id="expect-busy" action="expect-present" semantics-id="agent-chat.agent-typing" platforms="headless" />
+    <step id="decline" action="tap" semantics-id="agent-chat.agent-confirm-decline" platforms="headless" />
+    <step id="expect-nothing-sent" action="expect-backend-call" value="count:send:=0" platforms="headless" />
+    <step id="expect-card-gone" action="expect-absent" semantics-id="agent-chat.agent-confirm-card" platforms="headless" />
+    <step id="expect-idle" action="expect-absent" semantics-id="agent-chat.agent-typing" platforms="headless" />
+    <step id="expect-declined-row" action="expect-count" semantics-id="agent-chat.agent-tool-row" value="1" platforms="headless" />
+    <step id="enter-request-again" action="enter-text" semantics-id="agent-chat.agent-input" value="send it again" platforms="headless" />
+    <step id="send-request-again" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="accept" action="tap" semantics-id="agent-chat.agent-confirm-send" platforms="headless" />
+    <step id="expect-sent-once" action="expect-backend-call" value="count:send:see you=1" platforms="headless" />
+    <step id="expect-sent-row" action="expect-count" semantics-id="agent-chat.agent-tool-row" value="2" platforms="headless" />
+    <step id="enter-refused" action="enter-text" semantics-id="agent-chat.agent-input" value="fail now" platforms="headless" />
+    <step id="send-refused" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="expect-error" action="expect-present" semantics-id="agent-chat.agent-error" platforms="headless" />
+    <step id="make-task" action="tap" semantics-id="agent-chat.agent-hub-task" value="nth:0" platforms="headless" />
+    <step id="expect-task-added" action="expect-backend-call" value="hub_task_add:understood" platforms="headless" />
+    <step id="open-overview" action="tap" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
+    <step id="expect-hub-tasks" action="expect-text" semantics-id="hub-overview.column-open" value="Open one" platforms="headless" />
+  </scenario>
+
+  <!-- A conversation with the agent is renamed and deleted from its row; cancelling keeps it. -->
+  <scenario id="agent-chat-manage">
+    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
+    <step id="enter-question" action="enter-text" semantics-id="agent-chat.agent-input" value="plan my week" platforms="headless" />
+    <step id="send-question" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="restart" action="restart-app" platforms="headless" />
+    <step id="open-row-menu" action="long-press" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
+    <step id="choose-rename" action="tap" semantics-id="agent-list-entry.agent-list-rename" platforms="headless" />
+    <step id="expect-name-field" action="expect-present" semantics-id="agent-list-entry.agent-list-rename-field" platforms="headless" />
+    <step id="enter-name" action="enter-text" semantics-id="agent-list-entry.agent-list-rename-field" value="trip" platforms="headless" />
+    <step id="save-name" action="tap" semantics-id="agent-list-entry.agent-list-rename-confirm" platforms="headless" />
+    <step id="expect-new-name" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="AI agent: trip" platforms="headless" />
+    <step id="restart-renamed" action="restart-app" platforms="headless" />
+    <step id="expect-name-kept" action="expect-text" semantics-id="agent-list-entry.agent-list-chat" value="AI agent: trip" platforms="headless" />
+    <step id="open-menu-to-keep" action="long-press" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
+    <step id="choose-delete-to-keep" action="tap" semantics-id="agent-list-entry.agent-list-delete" platforms="headless" />
+    <step id="keep" action="tap-text" l10n-key="cancel" platforms="headless" />
+    <step id="expect-still-there" action="expect-count" semantics-id="agent-list-entry.agent-list-chat" value="1" platforms="headless" />
+    <step id="open-another" action="tap" semantics-id="agent-list-entry.agent-list-new-chat" platforms="headless" />
+    <step id="expect-another-empty" action="expect-present" semantics-id="agent-chat.agent-empty-chat" platforms="headless" />
+    <step id="back-to-list" action="restart-app" platforms="headless" />
+    <step id="open-menu-to-delete" action="long-press" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
+    <step id="choose-delete" action="tap" semantics-id="agent-list-entry.agent-list-delete" platforms="headless" />
+    <step id="confirm-delete" action="tap" semantics-id="agent-list-entry.agent-list-delete-confirm" platforms="headless" />
+    <step id="expect-deleted" action="expect-count" semantics-id="agent-list-entry.agent-list-chat" value="0" platforms="headless" />
+    <step id="expect-entry-back" action="expect-present" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
+  </scenario>
+
+  <!-- Without a provider key the agent row leads to the settings where one is entered. -->
+  <scenario id="agent-setup">
+    <step id="open-setup" action="tap" semantics-id="agent-list-entry.agent-list-entry-setup" platforms="headless" />
+    <step id="expect-provider-settings" action="expect-present" semantics-id="agent-settings.agent-provider-select" platforms="headless" />
+  </scenario>
+
+  <!-- A wide window: the rail switches sections, a room opens in the pane beside the list. -->
+  <scenario id="shell-wide">
+    <step id="expect-shell" action="expect-present" semantics-id="app-shell.root" platforms="headless" />
+    <step id="expect-rail" action="expect-present" semantics-id="app-shell.rail" platforms="headless" />
+    <step id="expect-no-tab-bar" action="expect-absent" semantics-id="app-shell.tab-bar" platforms="headless" />
+    <step id="expect-pane" action="expect-present" semantics-id="app-shell.chat-pane" platforms="headless" />
+    <step id="expect-nothing-open" action="expect-present" semantics-id="app-shell.chat-pane-empty" platforms="headless" />
+    <step id="open-directory" action="tap" semantics-id="app-shell.rail-directory" platforms="headless" />
+    <step id="expect-chats-left" action="expect-absent" semantics-id="app-shell.chat-pane" platforms="headless" />
+    <step id="open-settings" action="tap" semantics-id="app-shell.rail-settings" platforms="headless" />
+    <step id="expect-settings" action="expect-present" semantics-id="user-settings.app-settings" platforms="headless" />
+    <step id="open-chats" action="tap" semantics-id="app-shell.rail-chats" platforms="headless" />
+    <step id="expect-chats-back" action="expect-present" semantics-id="app-shell.chat-pane-empty" platforms="headless" />
+    <step id="open-own-profile" action="tap" semantics-id="app-shell.rail-avatar" platforms="headless" />
+    <step id="expect-profile-settings" action="expect-present" semantics-id="user-settings.app-settings" platforms="headless" />
+    <step id="return-to-chats" action="tap" semantics-id="app-shell.rail-chats" platforms="headless" />
+    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-pane-filled" action="expect-absent" semantics-id="app-shell.chat-pane-empty" platforms="headless" />
+    <step id="expect-composer" action="expect-present" semantics-id="chat.chat-composer-field" platforms="headless" />
+    <step id="rail-new-chat" action="tap" semantics-id="app-shell.rail-new-chat" platforms="headless" />
+    <step id="expect-new-chat-menu" action="expect-present" semantics-id="chatlist.menu-new-group" platforms="headless" />
+  </scenario>
+
+  <!-- A new group is encrypted unless switched off; cancel creates nothing. -->
+  <scenario id="new-group">
+    <step id="open-menu-first" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless" />
+    <step id="choose-group-first" action="tap" semantics-id="chatlist.menu-new-group" platforms="headless" />
+    <step id="expect-encrypt-switch" action="expect-present" semantics-id="dialog.new-group-encrypt-switch" platforms="headless" />
+    <step id="cancel-group" action="tap-text" l10n-key="cancel" platforms="headless" />
+    <step id="expect-dialog-gone" action="expect-absent" semantics-id="dialog.new-group-encrypt-switch" platforms="headless" />
+    <step id="expect-nothing-created" action="expect-backend-call" value="count:createRoom:=0" platforms="headless" />
+    <step id="open-menu-second" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless" />
+    <step id="choose-group-second" action="tap" semantics-id="chatlist.menu-new-group" platforms="headless" />
+    <step id="switch-encryption-off" action="tap" semantics-id="dialog.new-group-encrypt-switch" platforms="headless" />
+    <step id="create-group" action="tap-text" l10n-key="create" platforms="headless" />
+    <step id="expect-unencrypted" action="expect-backend-call" value="createRoom: encrypt=false" platforms="headless" />
+  </scenario>
+
+  <!-- The access token is read only after a confirmation; the dialog that shows it masked closes. -->
+  <scenario id="access-token">
+    <step id="ask-token" action="tap-text" l10n-key="loginAccessTokenLabel" platforms="headless" />
+    <step id="refuse" action="tap" semantics-id="dialog.cancel" platforms="headless" />
+    <step id="expect-not-read" action="expect-backend-call" value="count:getAccessToken=0" platforms="headless" />
+    <step id="ask-again" action="tap-text" l10n-key="loginAccessTokenLabel" platforms="headless" />
+    <step id="agree" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-read-once" action="expect-backend-call" value="count:getAccessToken=1" platforms="headless" />
+    <step id="expect-masked" action="expect-absent" value="syt_scripted_access_token_value" platforms="headless" />
+    <step id="close-token" action="tap" semantics-id="dialog.close" platforms="headless" />
+    <step id="expect-closed" action="expect-absent" semantics-id="dialog.close" platforms="headless" />
+  </scenario>
+
+  <!-- A lost recovery key: cancel keeps the backup; after a confirmation the new key is shown once. -->
+  <scenario id="backup-lost-key">
+    <step id="ask-reset" action="tap-text" l10n-key="historyBackupResetButton" platforms="headless" />
+    <step id="refuse" action="tap" semantics-id="dialog.cancel" platforms="headless" />
+    <step id="expect-backup-kept" action="expect-backend-call" value="count:resetHistoryBackup=0" platforms="headless" />
+    <step id="ask-again" action="tap-text" l10n-key="historyBackupResetButton" platforms="headless" />
+    <step id="agree" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-reset" action="expect-backend-call" value="count:resetHistoryBackup=1" platforms="headless" />
+    <step id="close-key" action="tap" semantics-id="dialog.recovery-close" platforms="headless" />
+    <step id="expect-closed" action="expect-absent" semantics-id="dialog.recovery-close" platforms="headless" />
+  </scenario>
+
+  <!-- A wide window keeps the sign-in form in a column; a plain-http server is warned about. -->
+  <scenario id="login-wide">
+    <step id="expect-column" action="expect-present" semantics-id="login.wide-form" platforms="headless" />
+    <step id="enter-plain-server" action="enter-text" semantics-id="login.homeserver" value="http://example.org" platforms="headless" />
+    <step id="expect-warning" action="expect-present" semantics-id="login.connection-warning" platforms="headless" />
+    <step id="enter-secure-server" action="enter-text" semantics-id="login.homeserver" value="https://example.org" platforms="headless" />
+    <step id="expect-warning-gone" action="expect-absent" semantics-id="login.connection-warning" platforms="headless" />
+    <step id="expect-secure-note" action="expect-present" semantics-id="login.connection-note" platforms="headless" />
+    <step id="enter-username" action="enter-text" semantics-id="login.username" value="alice" platforms="headless" />
+    <step id="enter-password" action="enter-text" semantics-id="login.password" value="wrong" platforms="headless" />
+    <step id="sign-in" action="tap" semantics-id="login.sign-in" platforms="headless" />
+    <step id="expect-refusal" action="expect-present" semantics-id="login.error" platforms="headless" />
+  </scenario>
+
+  <!-- The other side's edit keeps the original readable in the history. -->
+  <scenario id="peer-edit-history">
+    <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="peer-edits" action="backend-emit" value="control:peer-edit:$e0 corrected" platforms="headless" />
+    <step id="open-history" action="tap" semantics-id="chat.x-edit-history-open" by="key" platforms="headless" />
+    <step id="expect-original" action="expect-text" semantics-id="chat.x-edit-version" value="body number 0" by="key" param="0" platforms="headless" />
+    <step id="expect-correction" action="expect-text" semantics-id="chat.x-edit-version" value="corrected" by="key" param="1" platforms="headless" />
+  </scenario>
+
   <scenario id="url-preview-dismiss">
     <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="receive-link" action="backend-emit" value="https://example.org/page" platforms="headless" />
     <step id="expect-preview" action="expect-present" semantics-id="url-preview.preview" platforms="headless" />
+    <step id="expect-preview-stack" action="expect-present" semantics-id="chat.url-preview-stack" by="key" param="https://example.org/page" platforms="headless" />
     <step id="swipe-away" action="swipe" semantics-id="url-preview.preview" platforms="headless" />
     <step id="expect-dismissed" action="expect-absent" semantics-id="url-preview.preview" platforms="headless" />
+    <step id="expect-stack-state" action="expect-present" semantics-id="chat.url-preview-stack" by="key" param="https://example.org/page" platforms="headless" />
   </scenario>
 
   <!-- The ring of another author opens the viewer; a tap marks the story seen and shows the next one. -->

@@ -2,13 +2,14 @@
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 expect-no-conversation-row-yet	expect-absent	agent-list-entry.agent-list-chat	-	-	-	-	-	yes
 open-agent-chat	tap	agent-list-entry.agent-list-entry	-	-	-	-	-	yes
+expect-empty-chat	expect-present	agent-chat.agent-empty-chat	-	-	-	-	-	yes
 enter-question	enter-text	agent-chat.agent-input	-	-	-	plan my week	-	yes
 send-question	tap	agent-chat.agent-send	-	-	-	-	-	yes
 expect-answer	expect-text	agent-chat.agent-reply	-	-	-	answer from claude-sonnet-5-5	-	yes
 restart	restart-app	-	-	-	-	-	-	yes
 expect-one-conversation-row	expect-count	agent-list-entry.agent-list-chat	-	-	-	1	-	yes
 expect-row-title	expect-text	agent-list-entry.agent-list-chat	-	-	-	AI agent: plan my week	-	yes
-expect-new-chat-row	expect-absent	agent-list-entry.agent-list-new-chat	-	-	-	-	-	yes
+expect-new-chat-row	expect-present	agent-list-entry.agent-list-new-chat	-	-	-	-	-	yes
 expect-row-preview	expect-text	agent-list-entry.agent-list-chat	-	-	-	answer from claude-sonnet-5-5	-	yes
 open-kept-conversation	tap	agent-list-entry.agent-list-chat	-	-	-	-	-	yes
 expect-kept-question	expect-text	-	-	-	-	plan my week	-	yes

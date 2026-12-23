@@ -1,0 +1,13 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-menu-first	tap	chatlist.popup-room-options	-	-	-	-	key	yes
+choose-group-first	tap	chatlist.menu-new-group	-	-	-	-	-	yes
+expect-encrypt-switch	expect-present	dialog.new-group-encrypt-switch	-	-	-	-	-	yes
+cancel-group	tap-text	-	-	cancel	-	-	-	yes
+expect-dialog-gone	expect-absent	dialog.new-group-encrypt-switch	-	-	-	-	-	yes
+expect-nothing-created	expect-backend-call	-	-	-	-	count:createRoom:=0	-	yes
+open-menu-second	tap	chatlist.popup-room-options	-	-	-	-	key	yes
+choose-group-second	tap	chatlist.menu-new-group	-	-	-	-	-	yes
+switch-encryption-off	tap	dialog.new-group-encrypt-switch	-	-	-	-	-	yes
+create-group	tap-text	-	-	create	-	-	-	yes
+expect-unencrypted	expect-backend-call	-	-	-	-	createRoom: encrypt=false	-	yes

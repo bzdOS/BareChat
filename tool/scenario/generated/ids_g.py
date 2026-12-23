@@ -326,7 +326,6 @@ SEMANTICS_IDS = {
         'agent-step': 'fleet-hub.agent-step',
         'hub-board': 'fleet-hub.hub-board',
         'hub-task-button': 'fleet-hub.hub-task-button',
-        'create-screen': 'fleet-hub.create-screen',
     },
     'app-shell': {
         'root': 'app-shell.root',

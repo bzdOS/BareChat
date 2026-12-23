@@ -3,3 +3,4 @@ step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 expect-no-login-screen	expect-absent	login.sign-in	-	-	-	-	-	yes
 expect-room-row	expect-present	chatlist.room-row	-	-	-	-	-	yes
 expect-room-name	expect-text	chatlist.room-row	-	-	-	Room	-	yes
+expect-name-node	expect-present	chatlist.room-name	-	-	-	-	-	yes

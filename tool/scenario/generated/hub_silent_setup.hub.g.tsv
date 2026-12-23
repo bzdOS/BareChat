@@ -2,4 +2,3 @@
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 expect-space	expect-present	fleet-hub.space	-	-	-	-	-	yes
 expect-room	expect-present	fleet-hub.project-room	-	-	-	-	-	yes
-expect-no-create-screen	expect-absent	fleet-hub.create-screen	-	-	-	-	-	yes

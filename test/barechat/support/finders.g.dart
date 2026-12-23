@@ -929,8 +929,6 @@ abstract final class FleetHubFinders {
       find.bySemanticsIdentifier(FleetHubIds.hubBoard);
   static Finder get hubTaskButton =>
       find.bySemanticsIdentifier(FleetHubIds.hubTaskButton);
-  static Finder get createScreen =>
-      find.bySemanticsIdentifier(FleetHubIds.createScreen);
 }
 
 abstract final class AppShellFinders {

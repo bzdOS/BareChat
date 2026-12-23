@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired	param
+open-room	tap	chatlist.room-row	-	-	-	-	-	yes	-
+peer-edits	backend-emit	-	-	-	-	control:peer-edit:$e0 corrected	-	yes	-
+open-history	tap	chat.x-edit-history-open	-	-	-	-	key	yes	-
+expect-original	expect-text	chat.x-edit-version	-	-	-	body number 0	key	yes	0
+expect-correction	expect-text	chat.x-edit-version	-	-	-	corrected	key	yes	1

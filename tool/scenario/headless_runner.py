@@ -54,7 +54,6 @@ HUB_TASK_THREAD = FLEET_HUB["task-thread"]
 HUB_AGENT_STEP = FLEET_HUB["agent-step"]
 HUB_BOARD = FLEET_HUB["hub-board"]
 HUB_TASK_BUTTON = FLEET_HUB["hub-task-button"]
-HUB_CREATE_SCREEN = FLEET_HUB["create-screen"]
 HUB_PREFIX = "fleet-hub."
 HUB_ENTRY = _IDS["hub-overview"]["entry"]
 

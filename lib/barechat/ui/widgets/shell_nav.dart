@@ -163,7 +163,7 @@ class ShellRail extends StatelessWidget {
           ),
           child: SafeArea(
             right: false,
-            child: Column(
+            child: withContainerSemanticsId(AppShellIds.rail, Column(
               key: AppShellKeys.rail,
               children: [
                 const SizedBox(height: 8),
@@ -194,7 +194,7 @@ class ShellRail extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-            ),
+            )),
           ),
         ),
       ),
@@ -330,7 +330,7 @@ class ShellTabBar extends StatelessWidget {
         ),
         child: SafeArea(
           top: false,
-          child: Row(
+          child: withContainerSemanticsId(AppShellIds.tabBar, Row(
             key: AppShellKeys.tabBar,
             children: [
               item(ShellTab.chats, AppShellIds.tabChats, AppShellKeys.tabChats),
@@ -345,7 +345,7 @@ class ShellTabBar extends StatelessWidget {
                 AppShellKeys.tabSettings,
               ),
             ],
-          ),
+          )),
         ),
       ),
     );

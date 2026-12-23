@@ -27,6 +27,9 @@ import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
+import 'package:barechat/barechat/agent/domain/agent_tools.dart';
+import 'package:barechat/barechat/domain/history_backup_capable.dart';
+import 'package:barechat/barechat/ui/devices_page.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -297,6 +300,33 @@ class _ChatBackend implements MatrixBackend {
           originServerTs: _t0 + 500000,
           status: BCEventStatus.sending,
         ));
+        _incoming.add('__sync__');
+      } else if (cmd.startsWith('peer-edit:')) {
+        // the other side edits one of its messages: `peer-edit:<id> <text>`
+        final rest = cmd.substring('peer-edit:'.length);
+        final i = rest.indexOf(' ');
+        final text = rest.substring(i + 1);
+        final ev = BCEvent(
+          '\$peeredit${_edits.length + 1}',
+          senderId: '@zara:localhost',
+          senderName: 'Zara',
+          body: '* $text',
+          messageType: 'm.text',
+          eventType: 'm.room.message',
+          originServerTs: _t0 + 450000,
+          status: BCEventStatus.sent,
+          content: {
+            'msgtype': 'm.text',
+            'body': '* $text',
+            'm.new_content': {'msgtype': 'm.text', 'body': text},
+            'm.relates_to': {
+              'rel_type': 'm.replace',
+              'event_id': rest.substring(0, i),
+            },
+          },
+        );
+        _edits.add(ev);
+        _reflected.add(ev);
         _incoming.add('__sync__');
       } else if (cmd == 'clear-pending-upload') {
         _pendingUploadEventId = null;
@@ -1794,8 +1824,13 @@ Fixture _spacesSidebarPresenceFixture() {
 /// [router] the app starts from that route table (the real one: a start with
 /// no session shows the sign-in form, and "continue without an account" opens
 /// the shell the agent's rows are in).
-Fixture _agentFixture({Widget Function()? home, GoRouter Function()? router}) {
-  final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
+Fixture _agentFixture({
+  Widget Function()? home,
+  GoRouter Function()? router,
+  bool key = true,
+}) {
+  final secure = _MemSecure();
+  if (key) secure.m['agent_api_key_v1'] = 'sk-test-fake';
   final calls = <String>[];
   final backend = _AgentCoreBackend(calls);
   final savedStore = AgentStore.instance;
@@ -1859,7 +1894,231 @@ Future<void> _driveUntil(WidgetTester tester, bool Function() done) async {
   await tester.pump(const Duration(milliseconds: 120));
 }
 
+/// The model behind the outward-tool scenario: a question with "send" asks to
+/// send a message to the room, "fail" is refused by the provider, the tool's
+/// result and anything else get a plain answer.
+MockClient _outwardModel() => MockClient((req) async {
+      final messages =
+          (jsonDecode(req.body) as Map<String, dynamic>)['messages'] as List;
+      final last = (messages.last as Map<String, dynamic>)['content'];
+      final asked = last is String
+          ? last
+          : [for (final b in last as List) (b as Map)['text']].join();
+      if (asked.contains('fail')) return http.Response('{}', 500);
+      final block = asked.contains('send')
+          ? {
+              'type': 'tool_use',
+              'id': 'tool-${messages.length}',
+              'name': 'send_message_to_contact',
+              'input': {'room_id': '!r:localhost', 'text': 'see you'},
+            }
+          : {'type': 'text', 'text': 'understood'};
+      return http.Response(jsonEncode({'content': [block]}), 200);
+    });
+
+/// A hubd tool of the scripted hub: records its call, answers [reply].
+class _HubTool extends AgentTool {
+  _HubTool(this.name, this.calls, this.reply);
+  @override
+  final String name;
+  final List<String> calls;
+  final String reply;
+  @override
+  String get description => '';
+  @override
+  Map<String, dynamic> get inputSchema => const {};
+  @override
+  Future<String> run(Map<String, dynamic> args) async {
+    calls.add('$name:${args['title'] ?? ''}');
+    return reply;
+  }
+}
+
+/// The agent chat of a signed-in account with a room and a hub: the model asks
+/// to send a message there, the user answers on the confirm card.
+Fixture _agentOutwardFixture() {
+  final backend = _WakingChatBackend(signedIn: true);
+  final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
+  final hub = <AgentTool>[
+    _HubTool('hub_task_add', backend.calls, '{"ok":true,"id":"created"}'),
+  ];
+  // the hub page reads the core: one task is already there
+  final core = FakeHub()
+    ..tasks.add(
+        {'id': 't1', 'title': 'Open one', 'project': 'home', 'closed': false});
+  final saved = HubCore.instance;
+  return Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    HubCore.instance = core.core();
+    BareChatBackend.injectTestBackend(backend);
+    await BareChatBackend().startSync();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: AgentChatView(
+          client: AgentClient(fakeCore(_outwardModel())),
+          store: AgentStore(secure: secure),
+          extraTools: () async => hub,
+        ),
+      ),
+    );
+    await pumpFrames(tester);
+  }, pumpFrames, calls: () => backend.calls, finish: () {
+    HubCore.instance = saved;
+    BareChatBackend().stopSync();
+    backend.dispose();
+  });
+}
+
+/// The signed-in chat list on a window of [size]; a new group is recorded with
+/// its encryption choice.
+class _ShellBackend extends _WakingChatBackend {
+  _ShellBackend() : super(signedIn: true);
+
+  @override
+  Future<String> getOwnDisplayName() async => 'Me';
+
+  @override
+  Future<String> getOwnAvatarUrl() async => '';
+
+  @override
+  Future<String?> createRoom({
+    String? name,
+    String? topic,
+    bool? isDm = false,
+    List<String>? inviteUserIds,
+    bool? encrypt,
+  }) async {
+    calls.add('createRoom:$name encrypt=$encrypt');
+    return '!new:localhost';
+  }
+}
+
+Fixture _shellFixture(Size size) {
+  final backend = _ShellBackend();
+  return Fixture((tester) async {
+    _bigView(tester, size);
+    BareChatBackend.injectTestBackend(backend);
+    await BareChatBackend().startSync();
+    await _pumpRouter(
+      tester,
+      GoRouter(
+        initialLocation: '/bc/rooms',
+        routes: [
+          GoRoute(
+            path: '/bc/rooms',
+            builder: (context, state) => const BCChatList(),
+          ),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+  }, pumpFrames, calls: () => backend.calls, finish: () {
+    BareChatBackend().stopSync();
+    backend.dispose();
+  });
+}
+
+/// The devices page of a signed-in account; reading the access token is
+/// recorded.
+class _TokenBackend extends _WakingChatBackend {
+  _TokenBackend() : super(signedIn: true);
+
+  @override
+  String? get userId => '@me:localhost';
+
+  @override
+  Future<List<BCDevice>> getDevices(String userId) async =>
+      [BCDevice(deviceId: 'THISDEVICE', displayName: 'This one', isVerified: true)];
+
+  @override
+  Future<List<Map<String, dynamic>>> verificationIncoming() async => [];
+
+  @override
+  Future<String?> getAccessToken() async {
+    calls.add('getAccessToken');
+    return 'syt_scripted_access_token_value';
+  }
+}
+
+Fixture _accessTokenFixture() {
+  final backend = _TokenBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 6000));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCDevicesPage(),
+      ),
+    );
+    await pumpFrames(tester);
+  }, pumpFrames, calls: () => backend.calls, finish: backend.dispose);
+}
+
+/// The recover-backup page of an account whose recovery key nobody holds.
+class _LostKeyBackend extends _BackupBackend implements HistoryBackupCapable {
+  @override
+  Future<Map<String, dynamic>> ensureHistoryBackup() async =>
+      {'state': 'needs_recovery_key'};
+
+  @override
+  Future<Map<String, dynamic>> resetHistoryBackup() async {
+    calls.add('resetHistoryBackup');
+    return {'state': 'created', 'recovery_key': 'EsTx scripted new key'};
+  }
+}
+
+Fixture _lostKeyFixture() {
+  final backend = _LostKeyBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 12000));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCBackupPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, calls: () => backend.calls, finish: backend.dispose);
+}
+
+/// The sign-in form on a wide window: a wrong password is refused.
+Fixture _wideLoginFixture() {
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1400, 1000));
+    final mock = MockMatrixBackend();
+    when(() => mock.discoverHomeserver(any()))
+        .thenAnswer((_) async => 'https://example.org');
+    when(() => mock.login(any(), any(), any())).thenAnswer(
+      (_) async => throw Exception('403 Forbidden: M_FORBIDDEN wrong password'),
+    );
+    BareChatBackend.injectTestBackend(mock);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCLogin(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, pumpFrames);
+}
+
 final Map<String, Fixture> fixtures = {
+  'agent-outward-confirm': _agentOutwardFixture(),
+  'agent-chat-manage': _agentFixture(),
+  'agent-setup': _agentFixture(key: false),
+  'shell-wide': _shellFixture(const Size(1400, 4000)),
+  'new-group': _shellFixture(const Size(800, 1600)),
+  'access-token': _accessTokenFixture(),
+  'backup-lost-key': _lostKeyFixture(),
+  'login-wide': _wideLoginFixture(),
+  'peer-edit-history': _chatListToRoomFixture(canEmit: true),
   // wrong password: the sign-in call is refused by the stub backend
   'login': Fixture((tester) async {
     _bigView(tester, const Size(400, 1400));
@@ -2464,6 +2723,73 @@ void main() {
       .where((f) => f.path.endsWith('.headless.g.tsv'))
       .toList()
     ..sort((a, b) => a.path.compareTo(b.path));
+
+  // A step that names an identifier nobody produces proves nothing:
+  // `expect-absent` passes whatever the screen shows, and a stand step only
+  // turns red when the stand runs. The app attaches the identifiers in lib/; a
+  // "hub" step reads the rows of the core's hub catalog, or is an action the
+  // console driver performs itself on a tap.
+  test('every widget a step names is produced by the app or the core', () {
+    String camel(String s) => s.replaceAllMapped(
+        RegExp(r'-(\w)'), (m) => m.group(1)!.toUpperCase());
+    final schema = File('schema/barechat.xml').readAsStringSync();
+    final names = <String, (String, String)>{};
+    for (final screen in RegExp(r'<screen id="([^"]+)"[^>]*>(.*?)</screen>',
+            dotAll: true)
+        .allMatches(schema)) {
+      for (final w in RegExp(r'<widget id="([^"]+)"[^>]*?semantics-id="([^"]+)"')
+          .allMatches(screen[2]!)) {
+        names[w[2]!] = (camel('-${screen[1]}'), camel(w[1]!));
+      }
+    }
+    final app = [
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            !f.path.contains('/generated/'))
+          f.readAsStringSync(),
+    ].join();
+    final catalog =
+        File('native/barechat_core/src/hub_catalog.rs').readAsStringSync();
+    final rows = {
+      for (final m in RegExp(r'(?:push\(|\()fleet_hub::([A-Z_]+)\b')
+          .allMatches(catalog))
+        'fleet-hub.${m[1]!.toLowerCase().replaceAll('_', '-')}',
+    };
+    final driver =
+        File('tool/scenario/headless_runner.py').readAsStringSync();
+    final actions = {
+      for (final m in RegExp(r'^(HUB_\w+) = FLEET_HUB\["([^"]+)"\]',
+              multiLine: true)
+          .allMatches(driver))
+        if (driver.contains('sid == ${m[1]}')) 'fleet-hub.${m[2]}',
+    };
+    bool attached(String id, bool byKey) {
+      final (screen, widget) = names[id]!;
+      final constant = byKey
+          ? '${screen}Keys\\s*\\.\\s*$widget(ByKey)?\\b'
+          : '${screen}Ids\\s*\\.\\s*$widget\\b';
+      return RegExp(constant).hasMatch(app) || (!byKey && app.contains(id));
+    }
+
+    final unproduced = <String>{};
+    var seen = 0;
+    for (final step in RegExp(r'<step [^>]*/>').allMatches(schema)) {
+      String? attr(String n) => RegExp(' $n="([^"]*)"').firstMatch(step[0]!)?[1];
+      final id = attr('semantics-id');
+      if (id == null) continue;
+      seen++;
+      for (final platform in attr('platforms')!.split(' ')) {
+        final ok = platform == 'hub' && id.startsWith('fleet-hub.')
+            ? rows.contains(id) ||
+                (attr('action') == 'tap' && actions.contains(id))
+            : attached(id, attr('by') == 'key');
+        if (!ok) unproduced.add('$platform $id');
+      }
+    }
+    expect(seen, isNot(0));
+    expect(unproduced, isEmpty);
+  });
 
   test('the generated headless step tables exist', () {
     expect(files, isNotEmpty);

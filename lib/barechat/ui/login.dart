@@ -2625,12 +2625,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 448),
-                        child: Column(
+                        child: withContainerSemanticsId(LoginIds.wideForm, Column(
                           key: LoginKeys.wideForm,
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: fields,
-                        ),
+                        )),
                       ),
                     ),
                   );

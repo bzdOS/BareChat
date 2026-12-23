@@ -1,0 +1,26 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-agent-chat	tap	agent-list-entry.agent-list-entry	-	-	-	-	-	yes
+enter-question	enter-text	agent-chat.agent-input	-	-	-	plan my week	-	yes
+send-question	tap	agent-chat.agent-send	-	-	-	-	-	yes
+restart	restart-app	-	-	-	-	-	-	yes
+open-row-menu	long-press	agent-list-entry.agent-list-chat	-	-	-	-	-	yes
+choose-rename	tap	agent-list-entry.agent-list-rename	-	-	-	-	-	yes
+expect-name-field	expect-present	agent-list-entry.agent-list-rename-field	-	-	-	-	-	yes
+enter-name	enter-text	agent-list-entry.agent-list-rename-field	-	-	-	trip	-	yes
+save-name	tap	agent-list-entry.agent-list-rename-confirm	-	-	-	-	-	yes
+expect-new-name	expect-text	agent-list-entry.agent-list-chat	-	-	-	AI agent: trip	-	yes
+restart-renamed	restart-app	-	-	-	-	-	-	yes
+expect-name-kept	expect-text	agent-list-entry.agent-list-chat	-	-	-	AI agent: trip	-	yes
+open-menu-to-keep	long-press	agent-list-entry.agent-list-chat	-	-	-	-	-	yes
+choose-delete-to-keep	tap	agent-list-entry.agent-list-delete	-	-	-	-	-	yes
+keep	tap-text	-	-	cancel	-	-	-	yes
+expect-still-there	expect-count	agent-list-entry.agent-list-chat	-	-	-	1	-	yes
+open-another	tap	agent-list-entry.agent-list-new-chat	-	-	-	-	-	yes
+expect-another-empty	expect-present	agent-chat.agent-empty-chat	-	-	-	-	-	yes
+back-to-list	restart-app	-	-	-	-	-	-	yes
+open-menu-to-delete	long-press	agent-list-entry.agent-list-chat	-	-	-	-	-	yes
+choose-delete	tap	agent-list-entry.agent-list-delete	-	-	-	-	-	yes
+confirm-delete	tap	agent-list-entry.agent-list-delete-confirm	-	-	-	-	-	yes
+expect-deleted	expect-count	agent-list-entry.agent-list-chat	-	-	-	0	-	yes
+expect-entry-back	expect-present	agent-list-entry.agent-list-entry	-	-	-	-	-	yes
