@@ -1845,7 +1845,7 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
       # intent: run dir carries BASE.txt naming the sha it serves, same as a fresh publish
       [ -f "$dir/SHA" ] && cat "$dir/SHA" > "$dir/BASE.txt"
       # END_ANDROID_REUSE
-      : > "$dir/cores.done"
+      : > "$dir/cores.done"; : > "$dir/android.built"
       echo "STAGE android REUSED build of ${REUSE_android:0:12} (tool/ only changed) apk_sha256=$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)"
       phase_scenario "$dir"
       return $?
@@ -1862,6 +1862,7 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
     grep -E '^STAGE|^core ' "$dir/build.log" 2>/dev/null
     cat "$dir/slot.out"
   fi
+  : > "$dir/android.built"   # the tail lane may use the tree's flutter from here
   [ "$rc" = 0 ] || return "$rc"
   pkg_built android "$sha" "$dir"
   phase_scenario "$dir"
@@ -2128,6 +2129,7 @@ linux_step() { # sha branch dir task
   if [ "$grc" = 0 ] && [ -z "$reused" ]; then
     pkg_built linux "$sha" "${PB_LINUX_BUNDLE:-$dir/linux-bundle}"
   fi
+  : > "$dir/linux.built"   # built (or not) and copied out: the tail lane may start
 # ── ПИН ПРОВАЛИВШЕГОСЯ ПРОГОНА (24.11) ───────────────────────────────
 # Вердикт ссылался на table=/var/tmp/wl-runs/scn-…/steps.tsv, а ротация
 # (SPARE_KEEP_RUNS=5) уже снесла каталог: причину FAIL негде прочитать.
@@ -2488,7 +2490,7 @@ windows_step() { # sha branch dir task
 # START_HEADLESS_STEP
 # purpose: Run the headless gate (scripts/headless_gate.sh, no display, no OCR) for the sha just judged
 #   and write one row to <branch dir>/headless.line. Logs go to <branch dir>/headless/.
-# intent: Informational fourth row; it never changes the run verdict. Runs after the platform stages,
+# intent: Informational fourth row; it never changes the run verdict. Runs in tail_lane beside the platform stages,
 #   so it never overlaps the stand scenarios. `off` when it could not run (PB_HEADLESS=0, gate script
 #   missing, exit 2); FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 5400 s).
 #   The budget follows the measured parts plus a quarter: on 20.12 the core lib suite (810
@@ -2542,7 +2544,7 @@ headless_step() { # dir
 #   .hub.g.tsv tables executed, fails the build: a green row is proof the scenarios ran.
 #   After them one_store.sh checks that the data is kept once: the hub's text only in the
 #   hub folder, a room's only outside it; it starts a homeserver of its own.
-# context: Runs after the platform stages, next to headless_step. console_for_sha supplies this
+# context: Runs in tail_lane beside the platform stages, next to headless_step. console_for_sha supplies this
 #   run's own console (PB_CONSOLE_FROM_SHA=0 keeps the old fixed one); every fixture creates and
 #   removes only its own temp hub directory - no shared stand, no permanent account. Only
 #   one_store.sh needs a homeserver binary, and without one it fails, never passes.
@@ -2634,7 +2636,7 @@ hub_fixture_step() { # dir
 #   whole set: acceptance runs only the tests a changed script names, so a test broken by a
 #   change elsewhere stayed red on the trunk unseen. A red file fails the run and the row names
 #   it. `off` when disabled (PB_SCRIPT_TESTS=0) or the tree has no runner, never a false green.
-# context: Runs after the platform stages, next to hub_fixture_step, in the tree the run built.
+# context: Runs in tail_lane beside the platform stages, next to hub_fixture_step, in the tree the run built.
 #   Proxy variables and the run's core store are not passed on. PB_SCRIPT_TESTS_TIMEOUT bounds
 #   the whole set (default 1800 s, above the runner's own 900 s per file, so a hung file is
 #   named by the runner).
@@ -2792,6 +2794,38 @@ publish_run() { # sha rundir
   return 0
 }
 
+# START_TAIL_LANE
+# purpose: headless, hub fixtures and script tests run beside the platform stages, not after them.
+# intent: none of them needs the device, the spare node or the guest, and after the platforms they cost
+#   11-18 min of every run (23.12). They start when this run's Android and Linux builds are over (marks
+#   <dir>/android.built and <dir>/linux.built, or the stage process is gone), so no `flutter test` of the
+#   tree meets its flutter build or an output still being copied out; the gate still holds flutter_lock.
+#   A red part is said at once; the verdict waits for every part. A superseded or killed run ends this
+#   lane's process tree with the other stages.
+tail_built() { # dir android_pid linux_pid
+  { [ -e "$1/android.built" ] || ! kill -0 "$2" 2>/dev/null; } \
+    && { [ -e "$1/linux.built" ] || [ -z "$3" ] || ! kill -0 "$3" 2>/dev/null; }
+}
+tail_lane() { # dir sha branch task android_pid linux_pid
+  local dir="$1" sha="$2" br="$3" task="$4" part name row nap_ms=0
+  while ! tail_built "$dir" "$5" "$6"; do
+    [ ! -e "$dir/superseded" ] || return 0
+    if [ -n "${PB_POLL:-}" ]; then sleep "$PB_POLL" 9>&-; else poll_nap 1000; fi
+  done
+  for part in headless:headless_step hubfixture:hub_fixture_step scripttests:script_tests_step; do
+    [ ! -e "$dir/superseded" ] || return 0
+    name="${part%:*}"
+    "${part#*:}" "$dir"
+    row="$(head -1 "$dir/$name.line" 2>/dev/null)"
+    case "$row" in
+      "${name^^} FAIL "*)
+        say "RED $br ${sha:0:12}: ${row:0:300}"
+        printf 'NOTE: #%s push_build %s %s %s (the other stages of the run go on)\n' "$task" "$br" "${sha:0:12}" "${row:0:300}" | hub_say ;;
+    esac
+  done
+}
+# END_TAIL_LANE
+
 process() { # sha branch
   local sha="$1" br="$2" dir run t0 rc why used task msg
   dir="$STATE/run-${sha:0:12}"; run="$dir"   # this run's own directory; $STATE/master is only the published copy
@@ -2822,7 +2856,7 @@ process() { # sha branch
   # once, the two desktop stages as soon as it has the cores in the store ($run/cores.done), or
   # when it ends without them. Each stage keeps its own log and verdict line; the run waits for
   # all three and one failing stage never stops the others.
-  local ppid lpid wpid rp p ppid_waited="" desktop_skip=""
+  local ppid lpid wpid tpid="" rp p ppid_waited="" desktop_skip=""
   RUN_SHA="$sha"; RUN_DIR="$run"
   for rp in android linux windows; do   # tool/-only change since a platform's last build: reuse it
     printf -v "REUSE_$rp" '%s' "$(reuse_sha "$rp" "$sha" "$dir")"
@@ -2831,7 +2865,7 @@ process() { # sha branch
   [ -z "${PB_PIPELINE_CMD:-}" ] || REUSE_android=""   # a stubbed pipeline builds nothing here
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
-  trap 'kill_tree "$ppid" $lpid $wpid >/dev/null 2>&1; win_reclaim_stale "$run/windows/lane.log" >/dev/null 2>&1; kill $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
+  trap 'kill_tree "$ppid" $lpid $wpid $tpid >/dev/null 2>&1; win_reclaim_stale "$run/windows/lane.log" >/dev/null 2>&1; kill $STAND_WATCH_PID 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
   local nap_ms=0
   while [ ! -e "$run/cores.done" ] && [ ! -e "$run/superseded" ] && kill -0 "$ppid" 2>/dev/null; do
     if [ -n "${PB_POLL:-}" ]; then sleep "$PB_POLL" 9>&-; else poll_nap 1000; fi
@@ -2852,24 +2886,28 @@ process() { # sha branch
   if [ ! -e "$run/superseded" ] && [ -z "$desktop_skip" ]; then
     linux_step "$sha" "$br" "$run" "$task" "$dir" & lpid=$!
     windows_step "$sha" "$br" "$run" "$task" "$dir" & wpid=$!
+    tail_lane "$dir" "$sha" "$br" "$task" "$ppid" "$lpid" > "$run/tail.log" 2>&1 & tpid=$!
     # wait for the stages, but notice a superseded mark of any of them at once and stop the others
     nap_ms=0
     while [ ! -e "$run/superseded" ]; do
-      p=""; for rp in "$ppid" $lpid $wpid; do kill -0 "$rp" 2>/dev/null && p=1; done
+      p=""; for rp in "$ppid" $lpid $wpid $tpid; do kill -0 "$rp" 2>/dev/null && p=1; done
       [ -n "$p" ] || break
       # short: this loop sits on the run's normal end path and must not add whole seconds
       if [ -n "${PB_SUPERSEDE_POLL:-}" ]; then sleep "$PB_SUPERSEDE_POLL" 9>&-; else poll_nap 200; fi
     done
+  elif [ ! -e "$run/superseded" ] && [ "${rc:-0}" != 75 ]; then
+    # the run failed before the cores: no desktop stage, the three tree checks still report
+    tail_lane "$dir" "$sha" "$br" "$task" "$ppid" "" > "$run/tail.log" 2>&1 & tpid=$!
   fi
   if [ -e "$run/superseded" ]; then
     local stip; stip="$(head -1 "$run/superseded" 2>/dev/null)"
     # the whole tree of every stage is ended and waited for before anything of the next run touches the build tree
-    if ! kill_tree "$ppid" $lpid $wpid; then
+    if ! kill_tree "$ppid" $lpid $wpid $tpid; then
       say "DEFER $br ${sha:0:12}: superseded run's processes are still alive after ${PB_KILL_WAIT:-30}s, the next run waits (build tree stays untouched)"
       trap - TERM INT HUP; stand_watch_stop
       return 0
     fi
-    wait "$ppid" 2>/dev/null; [ -z "$lpid" ] || wait "$lpid" 2>/dev/null; [ -z "$wpid" ] || wait "$wpid" 2>/dev/null
+    wait "$ppid" 2>/dev/null; [ -z "$lpid" ] || wait "$lpid" 2>/dev/null; [ -z "$wpid" ] || wait "$wpid" 2>/dev/null; [ -z "$tpid" ] || wait "$tpid" 2>/dev/null
     rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}
     win_reclaim_stale "$run/windows/lane.log"
     trap - TERM INT HUP
@@ -2882,16 +2920,17 @@ process() { # sha branch
   fi
   [ -n "$ppid_waited" ] || { wait "$ppid"; rc=$?; }
   [ -z "$lpid" ] || wait "$lpid"; [ -z "$wpid" ] || wait "$wpid"
+  if [ -n "$tpid" ]; then
+    [ "$rc" != 75 ] || kill_tree "$tpid" >/dev/null 2>&1   # the run is discarded below
+    wait "$tpid" 2>/dev/null
+  fi
   rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}   # the stages are done with the cores
   trap - TERM INT HUP
   if [ "$rc" = 75 ]; then rm -rf "$run"; say "DEFER $br ${sha:0:12}: heavy step could not start (rc 75)"; return 0; fi
   local v=OK; [ "$rc" = 0 ] || v=FAIL
   local st=-; [ "$v" = OK ] || st="$(failed_step "$run")"
   local dl; dl="$(step_delays "$run")"
-  # The platform stages have finished (they ran in parallel with Android above); the journal row and the hub line carry the status of all three.
-  headless_step "$dir"
-  hub_fixture_step "$dir"
-  script_tests_step "$dir"
+  # Every stage and the tail lane have finished; the journal row and the hub line carry the status of all of them.
   stand_watch_stop
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
   # the step result for the pins: a step the system restarted under proves nothing about the app, but
