@@ -56,6 +56,22 @@ TEMPLATE = os.path.join(ROOT, 'lib/l10n/intl_en.arb')
 # (or more) keys that are allowed to share text, with the reason a human
 # checked and decided to keep them separate.
 ALLOWED = {
+    frozenset({'hubOpenTasks', 'hubStatusOpen', 'open'}):
+        "hubOpenTasks heads the board column (plural, ru 'Открытые'), hubStatusOpen is one task's state (ru 'Открыта'), open is the verb on a button (ru 'Открыть'). Three grammatical forms; the Russian already differs.",
+    frozenset({'blocked', 'hubStatusBlocked'}):
+        "blocked is the neuter state of a blocked contact (ru 'Заблокировано'), hubStatusBlocked agrees with the feminine hub task (ru 'Заблокирована').",
+    frozenset({'done', 'hubStatusDone'}):
+        "done is the button that finishes editing (ru 'Готово'), hubStatusDone is the state of a task (ru 'Сделана').",
+    frozenset({'hubClosedTasks', 'hubStatusClosed'}):
+        "hubClosedTasks heads the board column (plural, ru 'Закрытые'), hubStatusClosed is one task's state (ru 'Закрыта').",
+    frozenset({'hubOffline', 'presenceOffline'}):
+        "hubOffline says this device has no connection to the hub (ru 'Нет связи'), presenceOffline says a person is not online (ru 'Не в сети').",
+    frozenset({'agentEffortLow', 'hubPriorityLow'}):
+        "agentEffortLow agrees with the reasoning effort (es masculine 'Bajo'), hubPriorityLow with the task priority, feminine in es/it/pt (es 'Baja'), so one shared key would be ungrammatical there.",
+    frozenset({'agentEffortMedium', 'hubPriorityMed'}):
+        "agentEffortMedium agrees with the reasoning effort (es masculine 'Medio'), hubPriorityMed with the task priority, feminine in es/it/pt (es 'Media'), so one shared key would be ungrammatical there.",
+    frozenset({'agentEffortHigh', 'hubPriorityHigh'}):
+        "agentEffortHigh agrees with the reasoning effort (es masculine 'Alto'), hubPriorityHigh with the task priority, feminine in es/it/pt (es 'Alta'), so one shared key would be ungrammatical there.",
     frozenset({'chatViewUnmuteItem', 'messageAudioUnmute'}):
         "chatViewUnmuteItem is the room menu item that turns room "
         "NOTIFICATIONS back on (ru 'Включить уведомления'). "

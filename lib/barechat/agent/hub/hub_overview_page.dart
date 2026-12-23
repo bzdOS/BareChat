@@ -423,8 +423,8 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     if (_sync.refusal != null) return l10n.hubStateRefused;
     if (_loading) return l10n.hubLoading;
     final state = switch (_sync.state) {
-      'synced' => l10n.hubSynced,
-      'syncing' => l10n.hubSyncing,
+      'synced' => l10n.callScreenConnected,
+      'syncing' => l10n.chatListSyncingTooltip,
       _ => l10n.hubOffline,
     };
     return _sync.unsent ? '$state · ${l10n.hubUnsent}' : state;

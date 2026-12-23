@@ -3414,8 +3414,6 @@
   "hubInvite": "Код подключения",
   "hubConnect": "Подключить хаб флота",
   "hubOffline": "Нет связи",
-  "hubSynced": "Подключено",
-  "hubSyncing": "Синхронизация",
   "hubLoading": "Загрузка",
   "hubLoadConnecting": "Соединение с репозиторием хаба…",
   "hubLoadReceived": "Получено {mb} МБ",

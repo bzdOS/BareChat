@@ -5061,8 +5061,6 @@
   "hubInvite": "Connection code",
   "hubConnect": "Connect the fleet hub",
   "hubOffline": "Offline",
-  "hubSynced": "Connected",
-  "hubSyncing": "Syncing",
   "hubLoading": "Loading",
   "hubLoadConnecting": "Connecting to the hub repository…",
   "hubLoadReceived": "Received {mb} MB",
