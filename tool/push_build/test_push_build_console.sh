@@ -102,6 +102,8 @@ printf 'mkdir -p "$3"; echo apk > "$3/app-x86_64-release.apk"\n' > "$T/abuild.sh
 newm tool/android_scenario/scenario.py "$T/scenario.py" >/dev/null
 unset PB_PIPELINE_CMD; export PB_LINUX=0 PB_ANDROID_BUILD_CMD="bash $T/abuild.sh" SCN_REC="$T/scn_rec"
 export PB_DEVICE=emu PB_DEVICE_LOCK="$T/dev.lock" PB_HOMESERVER=http://stand.invalid PB_SLOT_NAME=s ANDROID_HOME=x FLUTTER_ROOT=x
+# the run checks the device's screen before the scenario: this adb names the expected one
+printf '#!/bin/sh\ncase "$*" in *"shell wm size"*) echo "Physical size: 400x898" ;; *"shell wm density"*) echo "Physical density: 156" ;; esac\n' > "$T/adb.sh"; chmod +x "$T/adb.sh"; export PB_ADB="$T/adb.sh"
 export PB_STAND_ACCOUNTS_FILE="$T/stand.acc"; : > "$PB_STAND_ACCOUNTS_FILE"
 unset BC_CONSOLE_BIN PB_CONSOLE_FROM_SHA; rm -f "$T/cbuild_fail" "$T/scn_rec"; n0="$(cnt)"
 newm native/barechat_core/e.rs >/dev/null; bash "$SCRIPT"

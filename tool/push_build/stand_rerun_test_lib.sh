@@ -43,6 +43,8 @@ echo "\$l"
 EOS
 export PB_REQUIRED_PLATFORMS=android PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
 export PB_DEVICE=dev PB_DEVICE_LOCK="$T/dev.lock" PB_HOMESERVER=http://hs.example PB_CONSOLE_BIN=x PB_SLOT_NAME=s ANDROID_HOME=x FLUTTER_ROOT=x
+# the run checks the device's screen before the scenario: this adb names the expected one
+printf '#!/bin/sh\ncase "$*" in *"shell wm size"*) echo "Physical size: 400x898" ;; *"shell wm density"*) echo "Physical density: 156" ;; esac\n' > "$T/adb.sh"; chmod +x "$T/adb.sh"; export PB_ADB="$T/adb.sh"
 export PB_ANDROID_BUILD_CMD="bash $T/abuild.sh" PB_SCENARIO_CMD="bash $T/ascn.sh" PB_LINUX=0 PB_WINDOWS=0
 export PB_STAND_WATCH_SEC=1 PB_STAND_WATCH_CMD="sh $T/watch.sh" PB_STAND_RERUN_MAX=2 PB_STAND_UP_SEC=0 PB_PIN_FILE="$T/pins"
 unset PB_PIPELINE_CMD PB_WIN_HOMESERVER || true

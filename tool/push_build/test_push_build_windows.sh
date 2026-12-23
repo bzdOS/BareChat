@@ -8,7 +8,9 @@
 #   guest agent restart runs after the ping, the prune after it and before the build; the stand
 #   accounts file and homeserver; a silent guest gives a BUSY line step=guest and nothing else
 #   touched; a failed agent restart, build, scenario, exit guard or prune is a FAIL line with its
-#   step; a red Android pipeline does not stop the Windows line.
+#   step; a red Android pipeline does not stop the Windows line; a guest screen that is not the
+#   expected one is a FAIL step=screen line and the scenario is not run (the step with a stub, the
+#   screen function itself with a stand-in for guest_input).
 # context: Usage: tool/push_build/test_push_build_windows.sh [script]   (defaults to the
 #   push_build.sh next to this file; a falsification passes a mutated copy). One summary line.
 #   Shared setup: windows_test_lib.sh.
@@ -131,5 +133,43 @@ reset; echo 1 > "$T/android_rc"; M6="$(newm)"
 bash "$SCRIPT"
 chk "android red: verdict FAIL" "$(verdict "$M6")" FAIL
 chk "android red: Windows ran" "$(winlog)" "ping agent retention wipe build scenario guard "
+
+# the guest screen before the scenario (PB_WIN_SCREEN_CMD): a screen that cannot be brought to the
+# expected one is a named red step, not a scenario run on it
+printf 'echo screen >> "%s/winlog"\nif [ -f "%s/screen_bad" ]; then echo "стенд: экран не тот: 1024x768 dpi 96 (нужно 1280x720 dpi 96), set=-2"; exit 1; fi\necho "screen before=1280x720 set=no now=1280x720 dpi=96"\n' "$T" "$T" > "$T/screen.sh"
+export PB_WIN_SCREEN_CMD="bash $T/screen.sh"
+reset; rm -f "$T/screen_bad"; newm >/dev/null; bash "$SCRIPT"
+chk "screen ok: after the build, before the scenario" "$(winlog)" "ping agent retention wipe build screen scenario guard "
+chk "screen ok: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
+reset; : > "$T/screen_bad"; newm >/dev/null; bash "$SCRIPT"
+chk "wrong screen: scenario and guard not run" "$(winlog)" "ping agent retention wipe build screen "
+chk "wrong screen: FAIL step=screen" "$(wline)" "WINDOWS FAIL step=screen prune=ok"
+chk "wrong screen: reason" "$(grep -c 'стенд: экран не тот: 1024x768' "$S/master/windows.line")" 1
+unset PB_WIN_SCREEN_CMD
+
+# the screen function itself, with a stand-in guest_input that records the script and answers $T/scr_report
+W="$T/fnwt"; mkdir -p "$W/tool/windows"
+cat > "$W/tool/windows/guest_input.py" <<PYEOF
+def run_session1_text(script):
+    open('$T/scr_ps', 'w').write(script)
+    answer = open('$T/scr_report', encoding='utf-8').read()
+    if answer.startswith('raise '):
+        raise RuntimeError(answer[6:])
+    return 0, answer
+PYEOF
+screen_fn() { # report -> "<rc> <last line>"
+  local out rc
+  printf '%s\n' "$1" > "$T/scr_report"; rm -f "$T/scr_ps"
+  out="$(cd "$W" && WIN_SCREEN_SIZE=1280x720 WIN_SCREEN_DPI=96 bash -c "$(sed -n '/^win_screen_ensure() {/,/^PY$/p' "$SCRIPT")
+}; win_screen_ensure")"; rc=$?
+  printf '%s %s' "$rc" "$(printf '%s\n' "$out" | tail -1)"
+}
+chk "screen fn: already right" "$(screen_fn 'screen before=1280x720 set=no now=1280x720 dpi=96')" "0 screen before=1280x720 set=no now=1280x720 dpi=96"
+chk "screen fn: the guest script asks for the expected size" "$(grep -c '\[Scr\]::Set(1280, 720)' "$T/scr_ps")" 1
+chk "screen fn: another size set back" "$(screen_fn 'screen before=1024x768 set=0 now=1280x720 dpi=96')" "0 screen before=1024x768 set=0 now=1280x720 dpi=96"
+chk "screen fn: the set did not take" "$(screen_fn 'screen before=1024x768 set=-2 now=1024x768 dpi=96')" "1 стенд: экран не тот: 1024x768 dpi 96 (нужно 1280x720 dpi 96), set=-2"
+chk "screen fn: another scale" "$(screen_fn 'screen before=1280x720 set=no now=1280x720 dpi=144')" "1 стенд: экран не тот: 1280x720 dpi 144 (нужно 1280x720 dpi 96), set=no"
+chk "screen fn: no screen line" "$(screen_fn 'Add-Type : error')" "1 стенд: экран не тот: ? dpi ? (нужно 1280x720 dpi 96), set=?"
+chk "screen fn: the guest call failed, its words kept for win_silent" "$(screen_fn 'raise qemu-agent-command: Guest agent is not responding')" "1 стенд: экран не тот: не прочитан: qemu-agent-command: Guest agent is not responding"
 
 finish

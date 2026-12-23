@@ -163,6 +163,10 @@ TASK_PREFIX="${PB_TASK_PREFIX:-}"
 DEVICE_LOCK="${PB_DEVICE_LOCK:-}"
 LOCK_WAIT="${PB_LOCK_WAIT:-3600}"
 DEVICE="${PB_DEVICE:-}"; HOMESERVER="${PB_HOMESERVER:-}"; CONSOLE_BIN="${PB_CONSOLE_BIN:-}"
+# The screens the stand scenarios were measured on. The run brings the stand to them and refuses a screen it
+# cannot bring there: a scenario run on another screen reports missing buttons of a healthy app.
+ANDROID_SCREEN_SIZE="${PB_ANDROID_SCREEN_SIZE:-400x898}"; ANDROID_SCREEN_DENSITY="${PB_ANDROID_SCREEN_DENSITY:-156}"
+WIN_SCREEN_SIZE="${PB_WIN_SCREEN_SIZE:-1280x720}"; WIN_SCREEN_DPI="${PB_WIN_SCREEN_DPI:-96}"
 # REQ-AUTH-032 second stand: the different-server leg needs its own server and account, named here
 # the same way as the primary pair; neither address nor credential is stored in the tree.
 HOMESERVER_B="${PB_HOMESERVER_B:-}"; USER_B="${PB_USER_B:-}"
@@ -483,6 +487,74 @@ sys.exit(1)
 PY
 }
 # END_WIN_DISK_SWEEP_GUEST
+
+# START_WIN_SCREEN_ENSURE
+# purpose: Bring the screen of the guest's user session to WIN_SCREEN_SIZE before the scenario and refuse
+#   the step when it is not that size at WIN_SCREEN_DPI.
+# intent: The scenario's click bounds were measured on a 1280x720 screen at 100 % scale; a guest that came
+#   up from a reboot with another mode makes a healthy app look broken. The agent's session 0 has no
+#   screen, so the script runs in the user session (guest_input.run_session1_text). The resolution can
+#   be set from there; the scale cannot without a new logon, so a wrong DPI is only refused. Quoted
+#   heredoc: the shell expands nothing in the Python/PowerShell text.
+# input: runs in the build tree; BC_GUEST_DOMAIN. PB_WIN_SCREEN_CMD replaces it (test seam).
+# output: rc 0 with "screen before=WxH set=<no|rc> now=WxH dpi=N"; rc 1 with one line "стенд: экран не тот: ...".
+# sideEffects: [a user-session task in the guest; ChangeDisplaySettings when the size differs]
+# tags: [io]
+# END_WIN_SCREEN_ENSURE
+win_screen_ensure() {
+  PYTHONIOENCODING=utf-8 python3 - "$WIN_SCREEN_SIZE" "$WIN_SCREEN_DPI" <<'PY'
+import sys
+sys.path.insert(0, 'tool/windows')
+import guest_input as I
+size, dpi = sys.argv[1], sys.argv[2]
+width, height = (int(v) for v in size.split('x'))
+ps = r'''Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class Scr {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct DEVMODE {
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+    public ushort dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra; public uint dmFields;
+    public int dmPositionX, dmPositionY; public uint dmDisplayOrientation, dmDisplayFixedOutput;
+    public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+    public ushort dmLogPixels; public uint dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+    public uint dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+  }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int mode, ref DEVMODE dm);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref DEVMODE dm, int flags);
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+  [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
+  public static string Size() { return GetSystemMetrics(0) + "x" + GetSystemMetrics(1); }
+  public static int Set(uint w, uint h) {
+    var dm = new DEVMODE();
+    dm.dmSize = (ushort)Marshal.SizeOf(typeof(DEVMODE));
+    if (!EnumDisplaySettingsW(null, -1, ref dm)) return -100;
+    dm.dmPelsWidth = w; dm.dmPelsHeight = h; dm.dmFields = 0x80000 | 0x100000;
+    return ChangeDisplaySettingsW(ref dm, 0);
+  }
+}
+"@
+$before = [Scr]::Size()
+$set = 'no'
+if ($before -ne '@W@x@H@') { $set = [Scr]::Set(@W@, @H@); Start-Sleep -Seconds 2 }
+'screen before=' + $before + ' set=' + $set + ' now=' + [Scr]::Size() + ' dpi=' + [Scr]::GetDpiForSystem()'''
+try:
+    _, report = I.run_session1_text(ps.replace('@W@', str(width)).replace('@H@', str(height)))
+except Exception as exc:
+    print('стенд: экран не тот: не прочитан: %s' % ' '.join(str(exc).split())[:300])
+    sys.exit(1)
+line = next((ln.strip() for ln in report.splitlines() if ln.startswith('screen ')), '')
+got = dict(part.split('=', 1) for part in line.split()[1:] if '=' in part)
+if got.get('now') != size or got.get('dpi') != dpi:
+    if not got:
+        print(report[-2000:])   # no screen line at all: keep what the guest said instead
+    print('стенд: экран не тот: %s dpi %s (нужно %s dpi %s), set=%s'
+          % (got.get('now', '?'), got.get('dpi', '?'), size, dpi, got.get('set', '?')))
+    sys.exit(1)
+print(line)
+PY
+}
 
 win_reclaim_stale() { # [logfile]
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
@@ -1474,31 +1546,46 @@ device_fixtures_drop() {
   return 0
 }
 
-# START_DEVICE_DISPLAY_RESET
-# purpose: Put the device's screen back to its own size and density before the scenario. The scenario's
-#   steps were measured on the phone screen of the device (400x898); a size forced from outside the run
-#   (13.12 evening: `wm size` override 1280x800 left on the stand) turns the message menu into a short
-#   landscape sheet whose lower items (Delete) are off its visible part, and delete_message_both_sides
-#   went red on every run with no change in the app.
+# START_DEVICE_DISPLAY_ENSURE
+# purpose: Bring the device's screen to the size and density the scenario was measured on
+#   (ANDROID_SCREEN_SIZE, ANDROID_SCREEN_DENSITY) and refuse the step when it cannot.
+# intent: Neither a leftover override (13.12: `wm size` 1280x800 hid Delete below the message menu) nor the
+#   device's own values are right by themselves: a rebuilt stand image gives density 240 and the stand sets
+#   156 as an override, which a plain `wm density reset` removed, turning 23 steps red on a healthy app.
+#   So: physical equals expected -> the override is removed; physical differs -> the override is the
+#   expected value; then both are read again.
 # input: DEVICE; PB_ADB replaces adb (test seam). No DEVICE: nothing to do.
-# output: one "STAGE scenario display reset" line when something was forced; never fails the run.
-# sideEffects: [adb shell wm size reset / wm density reset on $DEVICE, only when an override is set]
+# output: rc 0 with one "STAGE scenario display set" line when something was changed; rc 1 with one
+#   "STAGE screen FAIL: стенд: экран не тот" line when the screen is not the expected one (an adb that
+#   does not answer included).
+# sideEffects: [adb shell wm size / wm density (reads, reset or set) on $DEVICE]
 # tags: [io]
-# END_DEVICE_DISPLAY_RESET
-device_display_reset() {
-  local adb="${PB_ADB:-adb}" size dens was="" now
+# END_DEVICE_DISPLAY_ENSURE
+device_wm() { # size|density -> "<physical> <override>", "?" / "-" when the device did not name it
+  timeout 30 ${PB_ADB:-adb} -s "$DEVICE" shell wm "$1" 2>/dev/null | tr -d '\r' \
+    | awk '/^Physical /{p=$NF} /^Override /{o=$NF} END{print (p ? p : "?"), (o ? o : "-")}'
+}
+device_display_ensure() {
+  local adb="${PB_ADB:-adb}" what want phys over was got new changed="" bad=""
   [ -n "$DEVICE" ] || return 0
-  size="$(timeout 30 $adb -s "$DEVICE" shell wm size 2>/dev/null | tr -d '\r')"
-  dens="$(timeout 30 $adb -s "$DEVICE" shell wm density 2>/dev/null | tr -d '\r')"
-  case "$size" in *"Override size:"*)
-    was="size ${size##*Override size: }"; timeout 30 $adb -s "$DEVICE" shell wm size reset >/dev/null 2>&1 ;;
-  esac
-  case "$dens" in *"Override density:"*)
-    was="${was:+$was, }density ${dens##*Override density: }"; timeout 30 $adb -s "$DEVICE" shell wm density reset >/dev/null 2>&1 ;;
-  esac
-  [ -n "$was" ] || return 0
-  now="$(timeout 30 $adb -s "$DEVICE" shell wm size 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
-  echo "STAGE scenario display reset: forced $was; now ${now% }"
+  for what in size density; do
+    case "$what" in size) want="$ANDROID_SCREEN_SIZE" ;; *) want="$ANDROID_SCREEN_DENSITY" ;; esac
+    read -r phys over <<< "$(device_wm "$what")"
+    was="$over"; [ "$over" != - ] || was="$phys"
+    new=""
+    if [ "$phys" = "$want" ]; then [ "$over" = - ] || new=reset
+    elif [ "$over" != "$want" ]; then new="$want"
+    fi
+    if [ -n "$new" ]; then
+      timeout 30 $adb -s "$DEVICE" shell wm "$what" "$new" >/dev/null 2>&1
+      read -r phys over <<< "$(device_wm "$what")"
+    fi
+    got="$over"; [ "$over" != - ] || got="$phys"
+    [ "$got" = "$want" ] || bad="${bad:+$bad, }$what $got (нужно $want)"
+    [ -z "$new" ] || changed="${changed:+$changed, }$what $was -> $got"
+  done
+  if [ -n "$bad" ]; then echo "STAGE screen FAIL: стенд: экран не тот: $bad"; return 1; fi
+  [ -z "$changed" ] || echo "STAGE scenario display set: $changed"
   return 0
 }
 
@@ -1654,12 +1741,16 @@ phase_scenario() {
       echo "STAGE scenario FAIL: device busy: lock $DEVICE_LOCK still held after ${LOCK_WAIT}s"; return 75
     fi
   fi
-  device_display_reset   # under the device lock, before the scenario sees the screen
-  device_screen_reset    # wake/unlock/collapse: a locked shade from a past run must not cover the app
-  framework_watch_start "$dir"
-  phase_scenario_body "$dir"; rc=$?
-  framework_watch_stop
-  device_fixtures_drop "$dir"   # still under the device lock: no other run's scenario is on the device
+  if device_display_ensure; then   # under the device lock, before the scenario sees the screen
+    device_screen_reset    # wake/unlock/collapse: a locked shade from a past run must not cover the app
+    framework_watch_start "$dir"
+    phase_scenario_body "$dir"; rc=$?
+    framework_watch_stop
+    device_fixtures_drop "$dir"   # still under the device lock: no other run's scenario is on the device
+  else
+    rm -f "$dir/scenario.log"   # an earlier attempt's log must not name the failed step of this one
+    rc=88
+  fi
   android_lane_teardown
   lane_release android-device
   return "$rc"
@@ -2129,7 +2220,7 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   verdict, the journal or the Linux line; the function always returns 0.
 # context: BC_GUEST_DOMAIN must be in the environment (see guest_agent.py), else step=guest.
 #   PB_WIN_HOMESERVER: homeserver URL as the guest reaches it (STAND_HOMESERVER of the Windows scenario).
-#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_PUBSEED_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD, PB_WIN_EXIT_GUARD_CMD (each runs in the build tree),
+#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_PUBSEED_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCREEN_CMD, PB_WIN_SCENARIO_CMD, PB_WIN_EXIT_GUARD_CMD (each runs in the build tree),
 #   PB_WIN_TIMEOUT (build seconds, default 6000). Logs in <branch dir>/windows/, line in windows.line.
 #   STAND-SLOW: on a failed sign-in (step=login/login_a) PB_WIN_HOMESERVER is probed from this
 #   host (/_matrix/client/versions x3, no proxy); the measurement rides in the line and any slow
@@ -2247,6 +2338,12 @@ windows_step() { # sha branch dir task
       fi
     fi
     last="$(tail -1 "$wd/build.log" 2>/dev/null | tr -d '\n\t' | cutc 160)"
+  fi
+  # the guest's screen before the scenario sees it, after the build: the guest may have rebooted meanwhile
+  if [ -z "$step" ] && { [ -n "${PB_WIN_SCREEN_CMD:-}" ] || [ -n "${BC_GUEST_DOMAIN:-}" ]; }; then
+    if ! ( cd "$WT" && ${PB_WIN_SCREEN_CMD:-win_screen_ensure} ) > "$wd/screen.log" 2>&1; then
+      step=screen; reason="$(tail -1 "$wd/screen.log" | tr -d '\n\t' | cutc 300)"
+    fi
   fi
   scn=none
   if [ -z "$step" ]; then

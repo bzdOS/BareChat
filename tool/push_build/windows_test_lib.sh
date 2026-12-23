@@ -46,6 +46,7 @@ printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_REQUIRED_PLATFORMS=android   # these checks look at the Windows step alone; the run status is in test_push_build_gate3.sh
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
 export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_AGENT_RESTART_CMD="bash $T/agent.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_WIPE_CMD="bash $T/wipe.sh" PB_WIN_BUNDLE_CHECK_CMD="bash $T/bundle.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh" PB_WIN_EXIT_GUARD_CMD="bash $T/winguard.sh"
+export PB_WIN_SCREEN_CMD=true   # the guest screen check: passes unless a test sets its own stub
 J="$S/journal.tsv"
 # the Android row of the run's verdict3 (the journal status now covers all platforms)
 verdict() { sed -n 1p "$S/master/verdict3" | cut -d' ' -f2; }
@@ -72,6 +73,8 @@ newc() {
 }
 unset PB_PIPELINE_CMD; export PB_LINUX=1 PB_WINDOWS=1
 export PB_DEVICE=dev PB_DEVICE_LOCK="$T/dev.lock" PB_HOMESERVER=http://hs.example PB_CONSOLE_BIN=x PB_SLOT_NAME=s ANDROID_HOME=x FLUTTER_ROOT=x PB_WIN_HOMESERVER=http://hs.example
+# the run checks the device's screen before the scenario: this adb names the expected one
+printf '#!/bin/sh\ncase "$*" in *"shell wm size"*) echo "Physical size: 400x898" ;; *"shell wm density"*) echo "Physical density: 156" ;; esac\n' > "$T/adb.sh"; chmod +x "$T/adb.sh"; export PB_ADB="$T/adb.sh"
 mkdir -p "$T/bundle"; export PB_LINUX_BUNDLE="$T/bundle"
 printf 'echo abuild >> "%s/alog"\necho apk > "$3/app-x86_64-release.apk"\necho apk > "$3/app-arm64-v8a-release.apk"\n' "$T" > "$T/abuild.sh"
 printf 'echo ascn >> "%s/alog"\n' "$T" > "$T/ascn.sh"

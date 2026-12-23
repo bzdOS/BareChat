@@ -142,7 +142,7 @@ chk "reuse gate: green lint does not rebuild" "$(grep -c 'SLOT BUILD CALLED' "$R
 chk "fixtures drop: one rm on the device" "$(grep -c '^rm$' "$T/adb5.log" 2>/dev/null)" 1
 chk "fixtures drop: the device is the run's" "$(grep -B3 '^rm$' "$T/adb5.log" | head -2 | tr '\n' ' ')" "-s x "
 chk "display: an unforced screen is left alone" "$(grep -c '^reset$' "$T/adb5.log")" 0
-chk "display: and the run says nothing about it" "$(grep -c '^STAGE scenario display reset' "$R5")" 0
+chk "display: and the run says nothing about it" "$(grep -c '^STAGE scenario display set' "$R5")" 0
 chk "fixtures drop: exactly the pushed names, quoted" "$(grep -c "^'/sdcard/Download/send-1-media-large.bin'$\|^'/sdcard/Download/send-1-отчёт тест.pdf'$" "$T/adb5.log")" 2
 chk "fixtures drop: nothing else is removed" "$(grep -c '^./sdcard/' "$T/adb5.log")" 2
 chk "fixtures drop: the run says so" "$(grep -c '^STAGE scenario fixtures dropped 2 from /sdcard/Download (rc 0)$' "$R5")" 1
@@ -156,8 +156,8 @@ run5
 R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
 chk "display: the forced size is reset before the scenario" "$(awk '/^reset$/{r=NR} END{print r?"y":"n"}' "$T/adb5.log"):$([ -e "$T/adb5.forced" ] && echo n || echo y)" y:y
 chk "display: the forced density is reset too" "$([ -e "$T/adb5.forced.d" ] && echo n || echo y)" y
-chk "display: the run names what was forced and what it is now" "$(grep -c '^STAGE scenario display reset: forced size 1280x800, density 160; now Physical size: 400x898$' "$R5")" 1
-chk "display: the reset comes before the scenario" "$(awk '/^STAGE scenario display reset/{a=NR} /PHASE_SCENARIO CALLED/{b=NR} END{print (a && b && a < b) ? "y" : "n"}' "$R5")" y
+chk "display: the run names what was forced and what it is now" "$(grep -c '^STAGE scenario display set: size 1280x800 -> 400x898, density 160 -> 156$' "$R5")" 1
+chk "display: the reset comes before the scenario" "$(awk '/^STAGE scenario display set/{a=NR} /PHASE_SCENARIO CALLED/{b=NR} END{print (a && b && a < b) ? "y" : "n"}' "$R5")" y
 # the reuse source disappears after the run was planned (13.12: a concurrent run's PRUNE removed it and
 # the master run copied no APK): the run builds instead of running the scenario on a missing APK.
 # The tree's own selectors lint runs inside the reuse branch before the copy, so it removes the source.

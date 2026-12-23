@@ -372,6 +372,8 @@ unset PB_SLOTS; export PB_PIPELINE_CMD="bash $T/pipe.sh"
 # ================= c: lanes never overlap ======================================================
 unset PB_PIPELINE_CMD
 export PB_WINDOWS=1 PB_DEVICE=dev PB_DEVICE_LOCK="$T/dev.lock" PB_HOMESERVER=http://hs.example PB_CONSOLE_BIN=x PB_SLOT_NAME=s ANDROID_HOME=x FLUTTER_ROOT=x PB_WIN_HOMESERVER=http://hs.example
+# the run checks the device's screen before the scenario: this adb names the expected one
+printf '#!/bin/sh\ncase "$*" in *"shell wm size"*) echo "Physical size: 400x898" ;; *"shell wm density"*) echo "Physical density: 156" ;; esac\n' > "$T/adb.sh"; chmod +x "$T/adb.sh"; export PB_ADB="$T/adb.sh"
 printf 'x\n' > "$T/stand.acc"; export STAND_ACCOUNTS_FILE="$T/stand.acc"
 # each stage takes a mkdir lock of its own while it runs: a second one at the same time is a violation
 # The stub does not sleep for a fixed time: it blocks on a gate file until the test has SEEN the other run
