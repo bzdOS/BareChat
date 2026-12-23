@@ -68,6 +68,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/room_writes.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -234,6 +236,7 @@ void main() {
         await tester.tap(unmuteItem);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
+        await settleRoomWrites(tester);
         expect(AppState().isMuted(_roomId), isFalse);
       },
     );
@@ -270,6 +273,7 @@ void main() {
         await tester.tap(clearItem);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
+        await settleRoomWrites(tester);
         expect(AppState().unreadRooms.contains(_roomId), isFalse);
       },
     );

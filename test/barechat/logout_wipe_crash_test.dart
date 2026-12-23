@@ -117,7 +117,9 @@ void main() {
       backend.storeKeys = StoreKeyService(
         storage: const FlutterSecureStorage(),
       );
-      await backend.init(dbPath: dbPath);
+      // A store on disk is opened and wiped on background isolates, which the
+      // test's fake clock never answers.
+      await tester.runAsync(() => backend.init(dbPath: dbPath));
       expect(backend.isInitialized, isTrue, reason: 'the session never opened');
 
       // Watch what the app says while it wipes: a swallowed storage failure
@@ -134,7 +136,7 @@ void main() {
       // The step under test. Before the fix this threw PlatformException
       // (Libsecret, No such interface org.freedesktop.secrets) out of the
       // secure-storage delete and left _backend null for the rest of the run.
-      await backend.wipeStore();
+      await tester.runAsync(backend.wipeStore);
       debugPrint = realPrint;
 
       // The refusal was reported rather than passed off as a clean wipe.

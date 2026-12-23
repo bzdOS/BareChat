@@ -19,6 +19,10 @@ class RoomWriteQueue {
   @visibleForTesting
   Future<void> Function(String lane)? holdForTest;
 
+  /// Test seam: no write is queued or running.
+  @visibleForTesting
+  bool get isIdle => _tails.isEmpty;
+
   /// The lane of a core call: its room id (the first argument), null for a
   /// call that is not about one room.
   static String? laneOf(List<Object?> args) {

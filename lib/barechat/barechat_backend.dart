@@ -420,8 +420,9 @@ class BareChatBackend extends ChangeNotifier {
     try {
       final opening = _backend!;
       // Opening the store and restoring the session takes seconds on a slow
-      // machine or network: on a background isolate, never on the UI one.
-      if (opening is RustSdkBackend && !_testMode) {
+      // machine or network: on a background isolate, never on the UI one. An
+      // ephemeral client has no store to open and nothing to restore.
+      if (opening is RustSdkBackend && !_testMode && restoring) {
         await opening.initOffUi(dbPath: dbPath, storeKey: storeKey);
       } else {
         await opening.init(dbPath: dbPath, storeKey: storeKey);
