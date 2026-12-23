@@ -558,8 +558,8 @@ def main(argv=None):
         if (a.bad and not report["phases"]["bad"]["done"].get("rooms opened")) or not run.events:
             print("SOAK NOT MEASURED")
             return 2
-        print("SOAK FAIL: native calls over 200 ms: %s" % json.dumps(over) if over else
-              "SOAK PASS: no native call over 200 ms on the UI isolate")
+        print("SOAK FAIL: native calls over 200 ms without the processor wait: %s" % json.dumps(over) if over else
+              "SOAK PASS: no native call over 200 ms on the UI isolate, processor wait not counted")
         return 1 if over else 0
     finally:
         quiet.set()

@@ -43,16 +43,34 @@ def parse(lines):
             yield e
 
 
+def own_ms(event):
+    """The call's time less what it stood waiting for a processor (waitMs, counted by the app)."""
+    return event.get("ms", 0) - event.get("waitMs", 0)
+
+
 # START_BLOCKED
-# purpose: Native calls that held the UI isolate. input: events. output: {call: longest ms} for calls over
-#   BLOCKED_MS, from the watchdog's lines (written while the call runs) and the finished calls' own lines.
+# purpose: The native calls that held the UI isolate over BLOCKED_MS, a wait for a processor not counted: that is
+#   the machine's load, not the call.
+# input: events in time order. output: {call: worst ms of the call's own time}. A finished call (ffi_slow)
+#   replaces the watchdog's reports about it (ffi_blocked); a call that never returned is taken whole.
 # END_BLOCKED
 def blocked(events):
-    out = {}
+    out, running = {}, {}
+
+    def count(call, ms):
+        if ms > BLOCKED_MS:
+            out[call] = max(out.get(call, 0), ms)
+
     for e in events:
-        if e["k"] in ("ffi_blocked", "ffi_slow") and e.get("ms", 0) > BLOCKED_MS:
+        if e["k"] == "ffi_blocked":
             call = str(e.get("call", "?"))
-            out[call] = max(out.get(call, 0), e["ms"])
+            running[call] = max(running.get(call, 0), e.get("ms", 0))
+        elif e["k"] == "ffi_slow":
+            call = str(e.get("call", "?"))
+            running.pop(call, None)
+            count(call, own_ms(e))
+    for call, ms in running.items():
+        count(call, ms)
     return out
 
 
@@ -69,10 +87,14 @@ def blocked_times(events, samples, epoch_us):
         end = int(datetime.datetime.fromisoformat(e["t"]).timestamp() * 1e6 + epoch_us)
         got = thread_times(samples, end - e["ms"] * 1000, end).get("ui")
         run, wait = got if got else (None, None)
-        out.append({"call": e.get("call"), "ms": e["ms"], "net": e.get("phase"), "during": e.get("during"),
+        # The app's own count of the wait is exact for the call; the samples only interpolate it.
+        wait = e.get("waitMs", wait)
+        out.append({"call": e.get("call"), "ms": e["ms"], "msWithoutProcessorWait": None if wait is None else
+                    round(e["ms"] - wait), "net": e.get("phase"), "during": e.get("during"),
                     "uiRunMs": None if run is None else round(run),
                     "uiWaitProcessorMs": None if wait is None else round(wait),
-                    "uiAsleepMs": None if run is None else round(max(0.0, e["ms"] - run - wait))})
+                    "uiAsleepMs": None if run is None or wait is None else
+                    round(max(0.0, e["ms"] - run - wait))})
     return out
 
 

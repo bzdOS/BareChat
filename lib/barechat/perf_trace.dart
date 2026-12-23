@@ -133,8 +133,28 @@ class PerfTrace {
   static String _nameOf(int id) =>
       id > 0 && id < _names.length ? _names[id] : (id == _overflow ? 'other' : '#$id');
 
+  // START_PROCESSOR_WAIT
+  // purpose: How long the calling thread has stood in the processor queue, ns,
+  //   so a slow call can say how much of its time the machine kept from it.
+  // output: the kernel's counter for this thread; null where there is none.
+  // END_PROCESSOR_WAIT
+  static final File? _schedstat = Platform.isLinux || Platform.isAndroid
+      ? File('/proc/thread-self/schedstat')
+      : null;
+  static int? _waitAtEnter;
+
+  static int? _processorWaitNs() {
+    try {
+      final fields = _schedstat?.readAsStringSync().split(' ');
+      return fields == null ? null : int.tryParse(fields[1]);
+    } on Object {
+      return null;
+    }
+  }
+
   @pragma('vm:prefer-inline')
   static int _enter(int id) {
+    _waitAtEnter = _processorWaitNs();
     final t = Timeline.now;
     _slot[0] = id;
     _slot[1] = t;
@@ -150,7 +170,15 @@ class PerfTrace {
     if (d > _max[id]) _max[id] = d;
     if (d >= slowFfiMicros) {
       _slowSinceBeat = true;
-      _emit(<String, Object?>{'k': 'ffi_slow', 'call': _nameOf(id), 'ms': d ~/ 1000});
+      final before = _waitAtEnter;
+      final after = before == null ? null : _processorWaitNs();
+      _emit(<String, Object?>{
+        'k': 'ffi_slow',
+        'call': _nameOf(id),
+        'ms': d ~/ 1000,
+        if (before != null && after != null)
+          'waitMs': (after - before) ~/ 1000000,
+      });
     }
   }
 

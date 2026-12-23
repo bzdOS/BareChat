@@ -86,6 +86,11 @@ class Soak(unittest.TestCase):
             json.dumps({"k": "ffi_slow", "call": "b", "ms": 60}), json.dumps({"k": "ffi_blocked", "call": "c", "ms": 251})]))
         self.assertEqual(perf_frames.blocked(events), {"a": 1900, "c": 251})
 
+    def test_a_wait_for_a_processor_is_not_the_call(self):
+        events = [{"k": "ffi_blocked", "call": "a", "ms": 300}, {"k": "ffi_slow", "call": "a", "ms": 320, "waitMs": 200},
+                  {"k": "ffi_slow", "call": "b", "ms": 420, "waitMs": 100}]
+        self.assertEqual(perf_frames.blocked(events), {"b": 320})
+
     def test_a_blocked_call_says_whether_the_thread_ran_waited_or_slept(self):
         stamp = "2026-01-01T00:00:01.000000"
         end = int(datetime.datetime.fromisoformat(stamp).timestamp() * 1e6)
