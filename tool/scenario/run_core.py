@@ -24,6 +24,10 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Steps that END with the scenario room on screen: the openers, and the steps that are not room steps
+# but read the chat last. A passed room step ends there by contract (it works in the open room).
+ENDS_IN_ROOM = ("chat_open", "open_encrypted_chat", "open_room", "restart_history", "agent_return",
+                "recv_after_restore", "send_after_restore", "e2ee_reaction_withdraw")
 
 # -- the step table -------------------------------------------------------------------------------
 # A plan is {step name: entry}. An entry (all keys but needs and dirty are optional):
@@ -90,8 +94,9 @@ def run_steps(steps, plan, call, skip, reset=None, recover=None, reset_needs=(),
     last_bad = ""      # last step that failed or was skipped since a reset
     unsettled = False  # such a step exists: the screen is not known
     room_ready = False # a room-open step passed or a reset re-opened the room
-    # env seam (push_build / manual): force a room reset before every room-requiring step
-    # so a lost-room state cannot reach the step body ("not in room" fail-fast via reset).
+    # env seam (push_build / manual): a room-requiring step is reset to the room first when a passed
+    # step may have left it ("not in room" fail-fast via reset). Not after a step that ends there: a
+    # reset is a relaunch of the app, ~22 s on Windows, and 24 of them per green run were 9 minutes.
     force_room_precheck = os.environ.get("SCENARIO_ROOM_PRECHECK", "") == "1"
     sched = {n for n, _ in steps} if ignore_unscheduled else None   # None: a need never scheduled counts as unmet
 
@@ -150,10 +155,10 @@ def run_steps(steps, plan, call, skip, reset=None, recover=None, reset_needs=(),
         if ok:
             status[name] = "ok"
             out.done += 1
-            if name in ("chat_open", "open_encrypted_chat", "open_room"):
+            if name in ENDS_IN_ROOM:
                 room_ready = True
-            elif ent.get("room") and force_room_precheck:
-                # forced precheck mode: do not trust the room to survive a room-step
+            elif not ent.get("room") and ent.get("dirty", False):
+                # it drove the app somewhere else (settings, a restart): the room is not known
                 room_ready = False
             continue
         status[name] = "fail"

@@ -98,6 +98,32 @@ def test_room_step_resets_first_when_an_earlier_step_left_the_screen_unknown():
     _, calls, _, resets = drive(["a", "r"], plan, fails={"a"})
     assert calls == ["a", "r"] and resets == [("a", [])]
 # -- the steps.tsv format ---------------------------------------------------------------------------
+def _resets(monkeypatch, names, plan):
+    monkeypatch.setenv("SCENARIO_ROOM_PRECHECK", "1")
+    log = []
+    steps = [(n, lambda n=n: log.append(n)) for n in names]
+
+    def call(name, fn):
+        fn()
+        return True, ""
+    R.run_steps(steps, plan, call, lambda n, r: None, reset=lambda after, passed: log.append("reset"))
+    return log
+
+
+def test_forced_precheck_does_not_relaunch_between_passed_room_steps(monkeypatch):
+    plan = {n: R.entry(room=True) for n in ("media_a", "media_b", "media_c")}
+    plan.update({n: R.entry() for n in ("chat_open", "recv_after_restore", "e2ee_reaction_withdraw")})
+    names = ["chat_open", "media_a", "recv_after_restore", "media_b", "e2ee_reaction_withdraw", "media_c"]
+    assert _resets(monkeypatch, names, plan) == names
+
+
+def test_forced_precheck_resets_after_a_passed_step_that_left_the_room(monkeypatch):
+    plan = {"chat_open": R.entry(), "settings": R.entry(), "b_join": R.entry(dirty=False),
+            "media_a": R.entry(room=True), "media_b": R.entry(room=True)}
+    got = _resets(monkeypatch, ["chat_open", "settings", "b_join", "media_a", "media_b"], plan)
+    assert got == ["chat_open", "settings", "b_join", "reset", "media_a", "media_b"]
+
+
 def test_windows_table_text_is_the_format_autobuild_pulls():
     text = R.table_text("windows", [("login", "OK", "f.png", "12", "-"), ("a", "FAIL", "-", "", "bad\tthing\nhere")])
     assert text == ("step\tresult\tframe\tms\treason\n"
