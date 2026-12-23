@@ -282,6 +282,21 @@ abstract class BCChatListState extends State<BCChatList>
   /// between a notification and its coalesced apply already took the answer.
   bool _coreReadSinceNotify = false;
 
+  /// Armed while the core answered "busy" (a sync worker holds its model).
+  Timer? _coreRetry;
+
+  /// How soon a busy core is asked again.
+  static const Duration _coreRetryDelay = Duration(milliseconds: 250);
+
+  /// purpose: Ask the core again after a "busy" answer: the list drawn then
+  ///   came from the room list, and no backend notification need follow.
+  void _retryCoreLater() {
+    _coreRetry ??= Timer(_coreRetryDelay, () {
+      _coreRetry = null;
+      if (mounted) setState(() => _coreStale = true);
+    });
+  }
+
   /// Asks the core for the list under the current choices and takes the answer.
   void _recomputeCore() {
     _coreStale = false;
@@ -296,6 +311,7 @@ abstract class BCChatListState extends State<BCChatList>
         answer = live.chatListStateNow(cfg);
       } catch (e) {
         debugPrint('BCChatList: core chat list unavailable, computing from the room list: $e');
+        if (e is CoreError && e.message.endsWith('busy')) _retryCoreLater();
       }
     }
     try {
@@ -1259,6 +1275,7 @@ class BCChatListController extends BCChatListState
     _syncErrSub?.cancel();
     _app.removeListener(_onAppState);
     _data.cancel();
+    _coreRetry?.cancel();
     _searchDebounce?.cancel();
     _roomHighlightTimer?.cancel();
     scrollController.dispose();

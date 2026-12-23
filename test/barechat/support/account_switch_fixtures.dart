@@ -30,6 +30,9 @@ class SwitchCore implements RustSdkBackend {
   String bobDbPath = '';
   int getRoomsCalls = 0;
   int stateCalls = 0;
+
+  /// The next answers of [chatListStateNow] that are "busy".
+  int busyAnswers = 0;
   Duration previewDelay = Duration.zero;
   BCSyncResult? nextPoll;
   void Function()? wake;
@@ -113,6 +116,10 @@ class SwitchCore implements RustSdkBackend {
   @override
   Map<String, dynamic> chatListStateNow(String configJson) {
     stateCalls++;
+    if (busyAnswers > 0) {
+      busyAnswers--;
+      throw const CoreError('chat_list_state failed: busy');
+    }
     final rooms = _account;
     return {
       'ok': true,
