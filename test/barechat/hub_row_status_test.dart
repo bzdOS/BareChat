@@ -12,7 +12,6 @@ import 'dart:async';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
-import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/l10n/l10n_en.dart';
@@ -20,11 +19,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../mocks/fake_hub_core.dart';
+import 'support/finders.g.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final en = L10nEn();
-  Finder state() => find.bySemanticsIdentifier(HubOverviewIds.rowState);
   late HubCore saved;
   late FakeHub hub;
   late HubCore core;
@@ -47,17 +46,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  void says(String text) => expect(
-    find.descendant(of: state(), matching: find.text(text)),
-    findsOneWidget,
-  );
+  void says(WidgetTester tester, String text) =>
+      expect(tester.getSemantics(HubOverviewFinders.rowState).label, text);
 
   testWidgets('a hub not read, or of this device alone, shows no state', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
     await pump(tester);
-    expect(state(), findsNothing);
+    expect(HubOverviewFinders.rowState, findsNothing);
     expect(
       hub.calls,
       isEmpty,
@@ -66,7 +63,7 @@ void main() {
     hub.state = {'state': 'offline', 'joined': false, 'at': null};
     await core.status();
     await tester.pumpAndSettle();
-    expect(state(), findsNothing);
+    expect(HubOverviewFinders.rowState, findsNothing);
     handle.dispose();
   });
 
@@ -77,7 +74,7 @@ void main() {
     hub.state = {'state': 'offline', 'joined': true, 'at': null};
     await core.status();
     await pump(tester);
-    says(en.hubOffline);
+    says(tester, en.hubOffline);
 
     final held = Completer<void>();
     hub.holds['barechat_hub_sync'] = held;
@@ -86,14 +83,17 @@ void main() {
     final sync = core.sync();
     await tester.pump();
     await tester.pump();
-    says(en.chatListSyncingTooltip);
+    says(tester, en.chatListSyncingTooltip);
 
     held.complete();
     await sync;
     final asked = hub.count('barechat_hub_status');
     await core.status();
     await tester.pumpAndSettle();
-    says(en.hubUpdatedAt(formatTimestamp(at * 1000, const Locale('en'))));
+    says(
+      tester,
+      en.hubUpdatedAt(formatTimestamp(at * 1000, const Locale('en'))),
+    );
     expect(hub.count('barechat_hub_status'), asked + 1);
     handle.dispose();
   });
@@ -103,7 +103,7 @@ void main() {
     hub.state = {'state': 'joining', 'joined': false, 'at': null};
     await core.status();
     await pump(tester);
-    says(en.chatListSyncingTooltip);
+    says(tester, en.chatListSyncingTooltip);
     for (final kind in const ['refused', 'revoked']) {
       hub.state = {
         'state': 'synced',
@@ -113,7 +113,7 @@ void main() {
       };
       await core.status();
       await tester.pumpAndSettle();
-      says(en.hubOffline);
+      says(tester, en.hubOffline);
     }
     handle.dispose();
   });
