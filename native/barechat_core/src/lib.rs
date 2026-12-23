@@ -289,6 +289,8 @@ mod tests_member_counts;
 #[cfg(test)]
 mod tests_room_row_evidence;
 #[cfg(test)]
+mod tests_cold_start_room_list;
+#[cfg(test)]
 mod tests_member_count_after_join;
 #[cfg(test)]
 mod tests_room_open_requests;

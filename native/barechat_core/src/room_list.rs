@@ -69,9 +69,9 @@ pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_ch
         Some(client) => {
             let joined = client.joined_rooms();
             let rooms: Vec<serde_json::Value> = bc.rt.block_on(async {
-                // Bounded parallelism, list order kept: a space asks the server
-                // for its children, which must not queue behind every other room.
-                let mut out = map_bounded(&joined, ROOM_LIST_CONCURRENCY, |r| room_to_json_async(&bc.account, client, r)).await;
+                // Bounded parallelism, list order kept. The list is what the
+                // device has saved: no row waits for the server.
+                let mut out = map_bounded(&joined, ROOM_LIST_CONCURRENCY, |r| room_row_from_store(&bc.account, client, r)).await;
                 for (j, r) in out.iter_mut().zip(&joined) {
                     seed_unread(&bc.unread, r.room_id().as_str(), j);
                 }
@@ -80,6 +80,13 @@ pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_ch
             // The snapshot seeds the core's chat list (unknown rooms only).
             bc.account.feed_chat_list(client.user_id().map(|u| u.as_str()), &rooms, true);
             crate::chat_list_hydrate::spawn_hydration(bc.rt.handle(), bc.account.clone(), client.clone());
+            // What the server says about a space's children follows the list.
+            let _rt = bc.rt.enter();
+            for (row, room) in rooms.iter().zip(&joined) {
+                if row["is_space"] == true {
+                    crate::sync_loop::spawn_row_refresh(bc.account.clone(), client.clone(), room.clone(), bc.sync.clone(), bc.unread.clone());
+                }
+            }
             to_c_string(&serde_json::to_string(&rooms).unwrap_or_default())
         }
         None => to_c_string("[]"),

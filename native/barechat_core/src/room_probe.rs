@@ -412,6 +412,18 @@ async fn room_create_ts(room: &Room) -> Option<u64> {
 /// `room_to_json` plus the (async) `space_children` list for space rooms —
 /// populates the previously-dead `BCRoom.spaceChildren` Dart field.
 pub(crate) async fn room_to_json_async(state: &Arc<AccountState>, client: &Client, room: &Room) -> serde_json::Value {
+    let mut json = room_row_from_store(state, client, room).await;
+    if json["is_space"] == true {
+        if let Some(children) = space_children_ids(client, room).await {
+            json["space_children"] = serde_json::json!(children);
+        }
+    }
+    json
+}
+
+/// purpose: The same row from what is on disk, waiting for no server: what a
+///   cold start shows while the network is slow or gone.
+pub(crate) async fn room_row_from_store(state: &Arc<AccountState>, client: &Client, room: &Room) -> serde_json::Value {
     let mut json = room_to_json(room);
     // Time/preview/counts the SDK's single accessors leave empty although the
     // sync carried other evidence (encrypted-only history, no summary): every
@@ -427,7 +439,7 @@ pub(crate) async fn room_to_json_async(state: &Arc<AccountState>, client: &Clien
     let is_space = room_is_space_nonblocking(state, client, room);
     json["is_space"] = serde_json::json!(is_space);
     if is_space {
-        json["space_children"] = serde_json::json!(space_children_ids(client, room).await);
+        json["space_children"] = serde_json::json!(stored_space_children_ids(room).await);
     }
     // REQ-ROOM-030/REQ-FIND-009: see `is_room_archived`'s doc comment for why
     // this can't be computed in the sync `room_to_json` above.

@@ -638,10 +638,14 @@ mod preview_ignored_tests {
 /// from the server directly. Events with empty `content` (a removed
 /// relation) are already filtered out.
 pub(crate) async fn fetch_space_child_events(client: &Client, space_id: &RoomId) -> Vec<serde_json::Value> {
+    try_fetch_space_child_events(client, space_id).await.unwrap_or_default()
+}
+
+async fn try_fetch_space_child_events(client: &Client, space_id: &RoomId) -> Option<Vec<serde_json::Value>> {
     let req = ruma::api::client::state::get_state_events::v3::Request::new(space_id.to_owned());
     let events = match client.send(req).await {
         Ok(resp) => resp.room_state,
-        Err(_) => return Vec::new(),
+        Err(_) => return None,
     };
     let mut out = Vec::new();
     for ev in &events {
@@ -651,7 +655,34 @@ pub(crate) async fn fetch_space_child_events(client: &Client, space_id: &RoomId)
         if !has_content { continue; }
         out.push(v);
     }
-    out
+    Some(out)
+}
+
+/// The room ids a space lists as children in the stored state: no network.
+/// The store can lag behind the server (see [`fetch_space_child_events`]), so
+/// a caller that shows this first refreshes it in the background.
+pub(crate) async fn stored_space_children_ids(room: &Room) -> Vec<String> {
+    use matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState;
+    let kind = matrix_sdk::ruma::events::StateEventType::SpaceChild;
+    let stored = room.get_state_events(kind).await.unwrap_or_default();
+    let events = stored.iter().filter_map(|ev| {
+        let raw = match ev {
+            RawAnySyncOrStrippedState::Sync(r) => r.json().get(),
+            RawAnySyncOrStrippedState::Stripped(r) => r.json().get(),
+        };
+        serde_json::from_str::<serde_json::Value>(raw).ok()
+    });
+    child_ids(events)
+}
+
+/// The state keys of the `m.space.child` events that still carry content (an
+/// empty one is a removed relation).
+fn child_ids(events: impl Iterator<Item = serde_json::Value>) -> Vec<String> {
+    events
+        .filter(|v| v.get("content").and_then(|c| c.as_object()).is_some_and(|o| !o.is_empty()))
+        .filter_map(|v| v.get("state_key").and_then(|s| s.as_str()).map(str::to_owned))
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 /// The room ids a space currently lists as children via `m.space.child`.
@@ -660,12 +691,10 @@ pub(crate) async fn fetch_space_child_events(client: &Client, space_id: &RoomId)
 /// `room.is_space()` itself — see that check's own doc comment for why a
 /// bare `room.is_space()` gate here would silently hide every space's
 /// children against the real target homeserver.
-pub(crate) async fn space_children_ids(client: &Client, room: &Room) -> Vec<String> {
-    fetch_space_child_events(client, room.room_id()).await.iter()
-        .filter_map(|v| v.get("state_key").and_then(|s| s.as_str()))
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_owned())
-        .collect()
+/// `None` when the server did not answer: the caller keeps what it had.
+pub(crate) async fn space_children_ids(client: &Client, room: &Room) -> Option<Vec<String>> {
+    let events = try_fetch_space_child_events(client, room.room_id()).await?;
+    Some(child_ids(events.into_iter()))
 }
 
 /// REQ-ROOM-044: the custom state-event marker (empty state key, non-empty

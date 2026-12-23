@@ -91,32 +91,59 @@ pub(crate) fn spawn_member_recount(
         }.await;
         MEMBER_RECOUNT_INFLIGHT.lock().unwrap_or_else(|p| p.into_inner()).remove(&key);
         let Some(room) = fetched else { return };
-        let mut row = room_to_json_async(&account, &client, &room).await;
-        row["membership"] = serde_json::json!("join");
-        if let Some(flag) = room_encrypted_nonblocking(&account, &client, &room) {
-            row["is_encrypted"] = serde_json::json!(flag);
-        }
-        if let Some(u) = &unread {
-            let self_id = client.user_id().map(|u| u.to_string()).unwrap_or_default();
-            finish_unread(u, room_id.as_str(), &mut row, &[], &self_id, true);
-        }
-        let rows = vec![row];
-        account.feed_chat_list(client.user_id().map(|u| u.as_str()), &rows, false);
-        if let Some(state) = state {
-            let mut st = state.lock().unwrap_or_else(|p| p.into_inner());
-            let p = serde_json::json!({
-                "next_batch": st.next_batch.clone().unwrap_or_default(),
-                "rooms": rows,
-            }).to_string();
-            st.result = Some(match st.result.take() {
-                Some(old) => merge_sync_payload(&old, &p),
-                None => p,
-            });
-            let wp = st.wake_port;
-            drop(st);
-            post_dart_signal(wp);
-        }
+        push_room_row(&account, &client, &room, state, unread).await;
     }))
+}
+
+/// purpose: Rebuild one joined room's row, asking the server what the row needs
+///   from it, and hand it over the same way; the cold-start list, which shows
+///   only what is saved, is completed by this.
+pub(crate) fn spawn_row_refresh(
+    account: Arc<AccountState>,
+    client: Client,
+    room: Room,
+    state: Arc<Mutex<SyncState>>,
+    unread: Arc<Mutex<UnreadStore>>,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        push_room_row(&account, &client, &room, Some(state), Some(unread)).await;
+    })
+}
+
+/// purpose: Build one joined room's row and give it to the core's chat list
+///   and, when `state` is given, to the slot `barechat_sync_poll` drains.
+async fn push_room_row(
+    account: &Arc<AccountState>,
+    client: &Client,
+    room: &Room,
+    state: Option<Arc<Mutex<SyncState>>>,
+    unread: Option<Arc<Mutex<UnreadStore>>>,
+) {
+    let mut row = room_to_json_async(account, client, room).await;
+    row["membership"] = serde_json::json!("join");
+    if let Some(flag) = room_encrypted_nonblocking(account, client, room) {
+        row["is_encrypted"] = serde_json::json!(flag);
+    }
+    if let Some(u) = &unread {
+        let self_id = client.user_id().map(|u| u.to_string()).unwrap_or_default();
+        finish_unread(u, room.room_id().as_str(), &mut row, &[], &self_id, true);
+    }
+    let rows = vec![row];
+    account.feed_chat_list(client.user_id().map(|u| u.as_str()), &rows, false);
+    if let Some(state) = state {
+        let mut st = state.lock().unwrap_or_else(|p| p.into_inner());
+        let p = serde_json::json!({
+            "next_batch": st.next_batch.clone().unwrap_or_default(),
+            "rooms": rows,
+        }).to_string();
+        st.result = Some(match st.result.take() {
+            Some(old) => merge_sync_payload(&old, &p),
+            None => p,
+        });
+        let wp = st.wake_port;
+        drop(st);
+        post_dart_signal(wp);
+    }
 }
 
 // ──────────────── sync ────────────────
