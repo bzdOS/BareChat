@@ -56,6 +56,7 @@ HUB_BOARD = FLEET_HUB["hub-board"]
 HUB_TASK_BUTTON = FLEET_HUB["hub-task-button"]
 HUB_CREATE_SCREEN = FLEET_HUB["create-screen"]
 HUB_PREFIX = "fleet-hub."
+HUB_ENTRY = _IDS["hub-overview"]["entry"]
 
 ROOM_PREVIEW = _IDS["chatlist"]["room-preview"]
 MESSAGE_BUBBLE = _IDS["chat"]["message-bubble"]
@@ -264,8 +265,8 @@ def _tap_confirm(drv):
 
 
 def _tap_room_row(drv):
-    # opening a room replaces the chat list with the chat screen
-    for sid in [k for k in drv.el if k.startswith("chatlist.")]:
+    # opening a room replaces the chat list (and its hub row) with the chat screen
+    for sid in [k for k in drv.el if k.startswith("chatlist.") or k == HUB_ENTRY]:
         del drv.el[sid]
     drv.el[MESSAGE_LIST] = {"rect": (0, 0, 400, 600)}
     drv.el[MESSAGE_BUBBLE] = {"text": drv.stub_message, "texts": [drv.stub_message, *STUB_OLDER],
@@ -304,6 +305,7 @@ def default_model(screen="chats"):
             _IDS["chatlist"]["room-row"]: {"text": "Room"},
             _IDS["chatlist"]["room-name"]: {},
             _IDS["chatlist"]["popup-room-options"]: {},
+            HUB_ENTRY: {},
         })
     else:
         el.update({
@@ -330,7 +332,7 @@ def model_for(rows):
                   if r.get("semantics-id") and r.get("action") != "expect-absent"), "") or ""
     if first.startswith("login."):
         return default_model("login")
-    return default_model("chatlist" if first == _IDS["chatlist"]["room-row"] else "chats")
+    return default_model("chatlist" if first in (_IDS["chatlist"]["room-row"], HUB_ENTRY) else "chats")
 
 
 # Verbs the console driver may run. `register` is deliberately absent: a run

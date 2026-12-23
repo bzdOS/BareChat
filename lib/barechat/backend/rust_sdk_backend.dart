@@ -3256,7 +3256,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         failure: 'DeleteStory failed', coreDetail: true);
   }
 
-
   // START_HUB_CORE_CALL
   /// purpose: one `barechat_hub_*` export with its string arguments, on a
   ///   short-lived isolate (the calls block on disk and network); answers the
@@ -3292,6 +3291,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     }
   }
   // END_HUB_CORE_CALL
+
 
   Future<void> destroy() async {
     if (!_available || _destroyed) return;

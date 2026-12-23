@@ -73,7 +73,8 @@ class HeadlessRunner(unittest.TestCase):
         d = hr.model_for(rows)  # chat-list start, chosen from the full scenario
         rows = [r for r in rows if r["step"] != "tap-room-row"]
         res = hr.run_scenario(d, rows)
-        self.assertEqual([r[1] for r in res], [hr.FAIL, hr.FAIL])
+        # the hub row is on the chat list before any tap; the opened room is not
+        self.assertEqual([r[1] for r in res], [hr.PASS, hr.FAIL, hr.FAIL])
 
     def test_open_room_wrong_message_fails(self):
         rows = hr.load(os.path.join(GEN, "open-room.headless.g.tsv"))
