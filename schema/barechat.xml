@@ -1525,6 +1525,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-cut" action="expect-text" semantics-id="hub-overview.error-line" value="The load was cut off: no connection to the hub repository" platforms="headless" />
     <step id="open-details" action="tap" semantics-id="hub-overview.error-details" platforms="headless" />
     <step id="expect-core-words" action="expect-text" semantics-id="hub-overview.error-details-text" value="the connection was lost" platforms="headless" />
+    <step id="copy-core-words" action="tap" semantics-id="hub-overview.error-details-copy" platforms="headless" />
     <step id="close-details" action="tap" semantics-id="hub-overview.error-details-close" platforms="headless" />
     <step id="expect-wait" action="expect-present" semantics-id="hub-overview.load-line" platforms="headless" />
     <step id="expect-no-connect" action="expect-absent" semantics-id="hub-overview.hint-connect" platforms="headless" />
@@ -1677,6 +1678,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-task-added" action="expect-backend-call" value="hub_task_add:understood" platforms="headless" />
     <step id="open-overview" action="tap" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
     <step id="expect-hub-tasks" action="expect-text" semantics-id="hub-overview.column-open" value="Open one" platforms="headless" />
+  </scenario>
+
+  <!-- A hub task the core refused: the chat says why in its own words, the core's words are behind a button. -->
+  <scenario id="agent-hub-task-refused">
+    <step id="enter-request" action="enter-text" semantics-id="agent-chat.agent-input" value="hello" platforms="headless" />
+    <step id="send-request" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="make-task" action="tap" semantics-id="agent-chat.agent-hub-task" value="nth:0" platforms="headless" />
+    <step id="expect-reason" action="expect-text" semantics-id="agent-chat.agent-hub-task-error" value="Hub task failed: no connection to the hub repository" platforms="headless" />
+    <step id="open-details" action="tap" semantics-id="agent-chat.agent-hub-task-details" platforms="headless" />
+    <step id="expect-core-words" action="expect-text" semantics-id="hub-overview.error-details-text" value="hub down" platforms="headless" />
+    <step id="close-details" action="tap" semantics-id="hub-overview.error-details-close" platforms="headless" />
   </scenario>
 
   <!-- A conversation with the agent is renamed and deleted from its row; cancelling keeps it. -->

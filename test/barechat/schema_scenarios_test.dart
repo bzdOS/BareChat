@@ -1943,7 +1943,8 @@ MockClient _outwardModel() => MockClient((req) async {
 
 /// A hubd tool of the scripted hub: records its call, answers [reply].
 class _HubTool extends AgentTool {
-  _HubTool(this.name, this.calls, this.reply);
+  _HubTool(this.name, this.calls, this.reply, {this.refusal});
+  final HubError? refusal;
   @override
   final String name;
   final List<String> calls;
@@ -1960,17 +1961,23 @@ class _HubTool extends AgentTool {
   @override
   Future<String> run(Map<String, dynamic> args) async {
     calls.add('$name:${args['title'] ?? ''}');
+    if (refusal case final cause?) throw HubToolError(cause);
     return reply;
   }
 }
 
 /// The agent chat of a signed-in account with a room and a hub: the model asks
 /// to send a message there, the user answers on the confirm card.
-Fixture _agentOutwardFixture() {
+Fixture _agentOutwardFixture({HubError? hubRefusal}) {
   final backend = _WakingChatBackend(signedIn: true);
   final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
   final hub = <AgentTool>[
-    _HubTool('hub_task_add', backend.calls, '{"ok":true,"id":"created"}'),
+    _HubTool(
+      'hub_task_add',
+      backend.calls,
+      '{"ok":true,"id":"created"}',
+      refusal: hubRefusal,
+    ),
   ];
   // the hub page reads the core: one task is already there
   final core = FakeHub()
@@ -2141,6 +2148,9 @@ Fixture _wideLoginFixture() {
 
 final Map<String, Fixture> fixtures = {
   'agent-outward-confirm': _agentOutwardFixture(),
+  'agent-hub-task-refused': _agentOutwardFixture(
+    hubRefusal: const HubError('hub down', kind: 'offline'),
+  ),
   'agent-chat-manage': _agentFixture(),
   'agent-setup': _agentFixture(key: false),
   'shell-wide': _shellFixture(const Size(1400, 4000)),
