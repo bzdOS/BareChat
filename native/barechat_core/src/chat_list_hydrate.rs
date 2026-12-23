@@ -18,7 +18,7 @@
 //!   The pure parts (derive the mute set) take plain data and are tested
 //!   without a server.
 
-use crate::chat_list::ChatListModel;
+use crate::chat_list::{ChatListModel, LatestEvent, pick_preview};
 use crate::client_types::AccountState;
 use matrix_sdk::Client;
 use std::collections::HashSet;
@@ -112,7 +112,11 @@ async fn hydrate_pass(account: &AccountState, client: &Client) {
         for (id, r) in filled {
             match r {
                 Ok(b) => {
-                    lock_model(account).apply_backfill(&id, b.time, b.members);
+                    let mut m = lock_model(account);
+                    if let Some(ev) = b.preview {
+                        m.set_latest_event(&id, ev);
+                    }
+                    m.apply_backfill(&id, b.time, b.members);
                 }
                 // The read failed (offline): a later tick may try again.
                 Err(()) => {
@@ -196,6 +200,9 @@ async fn read_local_sender_name(client: &Client, room_id: &str, sender: &str) ->
 
 /// What the server read found for one evidence-less room.
 pub(crate) struct Backfill {
+    /// The newest previewable event the backfill page found (an undecryptable
+    /// one included); `None` when the room has nothing to preview.
+    pub preview: Option<LatestEvent>,
     /// Time of the newest event of ANY kind (undecryptable included); 0 = none.
     pub time: i64,
     /// Joined members once loaded; 0 = unknown.
@@ -220,10 +227,11 @@ async fn backfill_room(client: &Client, room_id: &str) -> Result<Backfill, ()> {
     let jsons: Vec<serde_json::Value> =
         events.iter().filter_map(crate::room_json::timeline_event_to_json).collect();
     let time = crate::room_json::row_latest_from_cached(&jsons).map_or(0, |(t, _)| t as i64);
+    let preview = pick_preview(&jsons);
     let members = room
         .members_no_sync(RoomMemberships::JOIN)
         .await
         .map(|m| m.len() as u32)
         .unwrap_or(0);
-    Ok(Backfill { time, members })
+    Ok(Backfill { preview, time, members })
 }
