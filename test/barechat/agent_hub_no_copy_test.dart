@@ -124,6 +124,7 @@ void main() {
       ..tasks.add({'id': 't1', 'title': '$_mark old', 'project': 'home', 'closed': false});
     final core = HubCore(
       directory: () async => '/app-data/hub',
+      keys: hub.keys,
       invoke: (symbol, args) async =>
           symbol == 'barechat_hub_call' && args[0] == 'task_set'
           ? jsonEncode({'error': 'cannot retitle $_mark old'})
