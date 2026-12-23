@@ -16,10 +16,14 @@
 #   finding is counted. Model: tool/check_selectors.py.
 # sideEffects: --write-baseline rewrites the baseline file.
 import argparse
+import atexit
+import functools
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,8 +38,23 @@ def key_of(f):
     return (f["file"], f["function"], f["class"], f["needle"])
 
 
+# purpose: The lint as a kernel file, compiled once per process.
+# intent: `dart run` rebuilds the package's native build hooks and compiles the script on every call
+#   (about 10 s here against 0.2 s for the kernel), and the tests call the lint a dozen times.
+@functools.lru_cache(maxsize=None)
+def lint_kernel():
+    d = tempfile.mkdtemp(prefix="ui_logic_lint.")
+    atexit.register(shutil.rmtree, d, ignore_errors=True)
+    out = os.path.join(d, "lint.dill")
+    p = subprocess.run(["dart", "compile", "kernel", LINT, "-o", out], cwd=REPO, capture_output=True, text=True,
+                       timeout=600)
+    if p.returncode != 0:
+        raise RuntimeError("ui_logic_lint.dart did not compile (rc %d): %s" % (p.returncode, (p.stderr or p.stdout)[-2000:]))
+    return out
+
+
 def run_lint(root):
-    p = subprocess.run(["dart", "run", LINT, "--root", root], cwd=REPO, capture_output=True, text=True,
+    p = subprocess.run(["dart", lint_kernel(), "--root", root], cwd=REPO, capture_output=True, text=True,
                        timeout=600)
     if p.returncode != 0:
         raise RuntimeError("ui_logic_lint.dart exited %d: %s" % (p.returncode, (p.stderr or p.stdout)[-2000:]))
