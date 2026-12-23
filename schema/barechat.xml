@@ -652,6 +652,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <scenario id="chatlist-presence">
     <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-row-highlight" action="expect-present" semantics-id="chatlist.bc-chat-list-item-highlight-container" by="key" platforms="headless" />
     <step id="expect-room-disambiguator" action="expect-present" semantics-id="chatlist.chat-list-item-disambiguator" platforms="headless" />
     <step id="expect-search-field" action="expect-present" semantics-id="chatlist.search-field" platforms="headless" />
     <step id="expect-more-filters" action="expect-present" semantics-id="chatlist.more-filters" platforms="headless" />
@@ -870,7 +871,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless console" />
     <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless console" />
     <step id="expect-staged-name" action="expect-text" value="отчёт 2026.pdf" platforms="headless console" />
+    <step id="hold-upload" action="backend-emit" value="control:hang-upload" platforms="headless" />
     <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless console" />
+    <step id="expect-uploading" action="expect-present" semantics-id="chat.uploading-indicator" by="key" platforms="headless" />
+    <step id="release-upload" action="backend-emit" value="control:unhang-upload" platforms="headless" />
+    <step id="expect-uploading-gone" action="expect-absent" semantics-id="chat.uploading-indicator" by="key" platforms="headless" />
     <step id="expect-backend-got-file" action="expect-backend-call" value="sendMedia:отчёт 2026.pdf|1069|1e133dfe1576993e2992b99bc81dd616bb77ae6efc8b354c6228c9fb67d5b5cc" platforms="headless console" />
     <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless console" />
     <step id="expect-sent-file-bubble" action="expect-text" semantics-id="chat.message-bubble" value="отчёт 2026.pdf" platforms="headless" />

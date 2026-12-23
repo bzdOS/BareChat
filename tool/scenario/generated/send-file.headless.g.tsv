@@ -6,7 +6,11 @@ tap-attach	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
 tap-files-tile	tap-text	-	-	files	-	-	-	yes
 tap-browse-files	tap-text	-	-	-	-	Browse files…	-	yes
 expect-staged-name	expect-text	-	-	-	-	отчёт 2026.pdf	-	yes
+hold-upload	backend-emit	-	-	-	-	control:hang-upload	-	yes
 tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+expect-uploading	expect-present	chat.uploading-indicator	-	-	-	-	key	yes
+release-upload	backend-emit	-	-	-	-	control:unhang-upload	-	yes
+expect-uploading-gone	expect-absent	chat.uploading-indicator	-	-	-	-	key	yes
 expect-backend-got-file	expect-backend-call	-	-	-	-	sendMedia:отчёт 2026.pdf|1069|1e133dfe1576993e2992b99bc81dd616bb77ae6efc8b354c6228c9fb67d5b5cc	-	yes
 expect-one-upload	expect-backend-call	-	-	-	-	count:sendMedia:=1	-	yes
 expect-sent-file-bubble	expect-text	chat.message-bubble	-	-	-	отчёт 2026.pdf	-	yes
