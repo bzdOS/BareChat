@@ -15,6 +15,7 @@ CHECKS=(
   check_arb_integrity.py check_l10n_orphan_keys.py check_l10n_review_status.py
   check_l10n_term_consistency.py check_l10n_coverage.py check_l10n_english_echo.py
   check_requirements_index.py check_preview_single_path.py
+  test_check_preview_single_path.py
   test_gen_schema.py test_check_schema_xsd.py test_gen_scenario.py
   check_no_double_free.py test_check_no_double_free.py check_arb_duplicates.py
   ../tool/check_selectors.py ../tool/test_check_selectors.py
