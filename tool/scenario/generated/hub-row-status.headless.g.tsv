@@ -1,0 +1,5 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-row-offline	expect-text	hub-overview.row-state	-	hubOffline	-	-	-	yes
+exchange	wait-sync	-	-	-	-	-	-	yes
+expect-row-updated	expect-text	hub-overview.row-state	-	-	-	Synced 1/2	-	yes
