@@ -153,6 +153,7 @@ dependencies:
   # effect compiles out of release builds.
   accessibility_tools: ^2.8.0
 dev_dependencies:
+  flutter_local_notifications_platform_interface: ^12.2.0
   # Used directly by sync tests that advance time with fakeAsync.
   fake_async: ^1.3.3
   flutter_lints: ^6.0.0

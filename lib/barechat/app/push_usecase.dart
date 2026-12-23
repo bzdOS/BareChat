@@ -11,6 +11,7 @@ import 'dart:io';
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:barechat/barechat/app/account_store_path.dart';
+import 'package:barechat/barechat/app/shown_notifications.dart';
 //
 // Пуш без Google:
 //   UnifiedPush (unifiedpush пакет + ntfy из F-Droid).
@@ -747,6 +748,7 @@ class PushUseCase {
   }) async {
     try {
       final l10n = await loadNotificationL10n();
+      await noteNotificationShown(id);
       await _notifPlugin.show(
         id: id,
         title: title,
@@ -768,7 +770,12 @@ class PushUseCase {
   }
 
   void cancelRoomNotification(String roomId) {
-    _notifPlugin.cancel(id: roomId.hashCode);
+    unawaited(
+      cancelShownNotification(
+        roomId.hashCode,
+        () => _notifPlugin.cancel(id: roomId.hashCode),
+      ),
+    );
   }
 
   void cancelAll() {

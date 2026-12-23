@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/shown_notifications.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/chat_list_core_input.dart';
 import 'package:barechat/barechat/domain/chat_list_event_sink.dart';
@@ -1619,6 +1620,7 @@ class SyncUseCase {
       personIcon: avatarBytes,
     );
     try {
+      await noteNotificationShown(room.id.hashCode);
       await _notifPlugin?.show(
         id: room.id.hashCode,
         title: title,
@@ -1738,13 +1740,17 @@ class SyncUseCase {
   Future<void> _refreshGroupSummary() async {
     try {
       if (!shouldShowGroupSummary) {
-        await _notifPlugin?.cancel(id: _groupSummaryId);
+        await cancelShownNotification(
+          _groupSummaryId,
+          () async => _notifPlugin?.cancel(id: _groupSummaryId),
+        );
         return;
       }
       final summaryLines = groupSummaryLines;
       final roomCount = _roomsWithPending.length;
       final l10n = await loadNotificationL10n();
       final summary = l10n.notificationGroupSummary(roomCount);
+      await noteNotificationShown(_groupSummaryId);
       await _notifPlugin?.show(
         id: _groupSummaryId,
         title: 'BareChat',
@@ -1822,7 +1828,12 @@ class SyncUseCase {
 
   /// purpose: Cancel notification for a specific room.
   void cancelRoomNotification(String roomId) {
-    _notifPlugin?.cancel(id: roomId.hashCode);
+    unawaited(
+      cancelShownNotification(
+        roomId.hashCode,
+        () async => _notifPlugin?.cancel(id: roomId.hashCode),
+      ),
+    );
     _pendingMessages.remove(roomId);
     unawaited(_refreshGroupSummary());
     _updateBadge();
