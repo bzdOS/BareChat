@@ -137,6 +137,15 @@ use base64::prelude::{BASE64_STANDARD, Engine as _};
 // shared imports and every sibling item through `use super::*`, and this file
 // re-exports each module glob so item paths (`crate::name`, `barechat_core::name`)
 // are what they were when everything lived in this one file.
+// START_APPLE_LINK
+// Why: on Apple the core is linked as a static .a, which carries none of the
+// `rustc-link-lib` lines of its dependencies. libgit2 needs zlib and iconv, so
+// the core names them itself: each directive becomes an LC_LINKER_OPTION load
+// command in the object, and the app's linker reads it from the archive.
+#[cfg(target_vendor = "apple")]
+core::arch::global_asm!(".linker_option \"-lz\"", ".linker_option \"-liconv\"");
+// END_APPLE_LINK
+
 mod e2ee_guard;
 mod hybrid_seed;
 mod hybrid_sig;
