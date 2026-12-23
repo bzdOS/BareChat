@@ -6,6 +6,7 @@
 /// purpose: The user settings screen: profile, account, security, privacy
 ///   and story visibility entries for the signed-in account.
 // END_USER_SETTINGS
+import 'package:barechat/barechat/app/sign_out.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
@@ -19,7 +20,6 @@ import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
-import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/features/locale_names.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -681,20 +681,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
       cancelLabel: l10n.cancel,
       destructive: true,
     );
-    if (!confirm) return;
-    // REQ-AUTH-006: the account is removed from the app (not just its
-    // server-side session ended) — captured before logout() clears
-    // _backend.userId.
-    final userId = _backend.userId;
-    // REQ-AUTH-XXX (relogin-after-logout): wipe this device's on-disk
-    // matrix-sdk store + at-rest-encryption key BEFORE the AccountManager
-    // forgets the path, so the next login on this install starts clean
-    // instead of "expected @u1 got @u2" from matrix-rust-sdk — see the
-    // matching `_logout` in chat_list.dart.
-    await _backend.wipeStore();
-    await _backend.logout();
-    PerfTrace.authEvent('logout_done', param: 'user');
-    if (userId != null) await AccountManager().removeAccountByUserId(userId);
+    if (!confirm || !mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final ended = await signOutAccount('user');
+    if (!ended) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.logoutServerNotReached)),
+      );
+    }
     if (!mounted) return;
     context.go('/bc/login');
   }

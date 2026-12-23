@@ -614,6 +614,25 @@ class BareChatBackend extends ChangeNotifier {
     await _auth!.logout();
   }
 
+  // START_SIGN_OUT
+  // purpose: The one way an account leaves this device: end the session on the
+  //   server, then close the client, erase its store and forget the store key.
+  // intent: the server is asked first, while there is still a session to ask
+  //   with; the device is cleaned whatever the server answers.
+  // output: false when the server did not confirm that the session ended.
+  // END_SIGN_OUT
+  Future<bool> signOut() async {
+    var ended = true;
+    try {
+      await logout();
+    } catch (e) {
+      ended = false;
+      debugPrint('signOut: the session was not ended on the server ($e)');
+    }
+    await wipeStore();
+    return ended;
+  }
+
   Future<void> changePassword(String oldPassword, String newPassword) =>
       _auth!.changePassword(oldPassword, newPassword);
 

@@ -252,8 +252,16 @@
     _check();
     // The server half waits on the network: off the UI isolate. What is left
     // for barechat_logout is closing the client.
-    await _i32OffUi('barechat_logout_remote', const []);
-    _logout(_handle);
+    // With nobody logged in there is no session to end and nothing to wait for.
+    final r = isLoggedIn
+        ? await _i32OffUi('barechat_logout_remote', const [])
+        : const ['-1'];
+    // Disposed while the server was asked: the client is closed already, and
+    // barechat_logout_remote forgot the persisted session.
+    if (_handle != nullptr) _logout(_handle);
+    if (r[0] == '1') {
+      throw _coreError('Logout: the server did not end the session');
+    }
   }
 
   // START_ROOM_SERVER_WRITES

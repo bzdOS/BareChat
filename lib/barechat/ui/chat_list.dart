@@ -6,6 +6,7 @@ import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/app/sign_out.dart';
 import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
 import 'package:barechat/barechat/ui/local_location.dart' show localHomeRoute;
 import 'package:barechat/barechat/ui/room_location.dart';
@@ -2157,22 +2158,20 @@ class BCChatListController extends BCChatListState
       destructive: true,
     );
     if (!confirm) return;
-    // REQ-AUTH-006: the account is removed from the app (not just its
-    // server-side session ended) — captured before logout() clears
-    // _backend.userId.
-    final userId = _backend.userId;
-    // REQ-AUTH-XXX (relogin-after-logout): also wipe this device's
-    // matrix-sdk on-disk store and its at-rest-encryption key BEFORE the
-    // AccountManager forgets the path, so the next login on this install
-    // (whether the same account or a different one) starts with a clean
-    // store instead of "expected @u1 got @u2" from matrix-rust-sdk. Safe
-    // even if the user signs back into the same account (it just makes
-    // the device re-sync from scratch, the same shape `am force-stop`
-    // on the previous tester run produced).
-    await _backend.wipeStore();
-    await _backend.logout();
-    PerfTrace.authEvent('logout_done', param: 'user');
-    if (userId != null) await AccountManager().removeAccountByUserId(userId);
+    await _signOut('user');
+  }
+
+  /// Leaves the account and shows the sign-in screen, saying so when the
+  /// server could not be told.
+  Future<void> _signOut(String cause) async {
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final ended = await signOutAccount(cause);
+    if (!ended) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.logoutServerNotReached)),
+      );
+    }
     if (!mounted) return;
     context.go('/bc/login');
   }
@@ -2187,13 +2186,7 @@ class BCChatListController extends BCChatListState
       destructive: true,
     );
     if (!confirm) return;
-    final userId = _backend.userId;
-    await _backend.wipeStore();
-    await _backend.logout();
-    PerfTrace.authEvent('logout_done', param: 'other-devices');
-    if (userId != null) await AccountManager().removeAccountByUserId(userId);
-    if (!mounted) return;
-    context.go('/bc/login');
+    await _signOut('other-devices');
   }
 
   /// Renders the filtered rooms with a "New activity" divider inserted before

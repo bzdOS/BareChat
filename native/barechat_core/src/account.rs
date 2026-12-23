@@ -680,25 +680,48 @@ pub extern "C" fn barechat_list_custom_profile_fields(
 
 // ──────────────── session ────────────────
 
+// START_END_SESSION_ON_SERVER
+/// purpose: Ask the server to end this session, for no longer than
+///   [`LOGOUT_SERVER_DEADLINE`].
+/// output: true when the token is dead: the server ended it now, or says it
+///   does not know it (ended before). false when the server did not confirm.
+// END_END_SESSION_ON_SERVER
+async fn end_session_on_server(client: matrix_sdk::Client) -> bool {
+    let answer = tokio::time::timeout(LOGOUT_SERVER_DEADLINE, client.matrix_auth().logout()).await;
+    match answer {
+        Ok(Ok(_)) => true,
+        Ok(Err(e)) => matches!(
+            e.client_api_error_kind(),
+            Some(matrix_sdk::ruma::api::error::ErrorKind::UnknownToken(_))
+        ),
+        Err(_) => false,
+    }
+}
+
+/// How long a logout waits for the server before it finishes on this device only.
+const LOGOUT_SERVER_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
+
 // START_BARECHAT_LOGOUT_REMOTE
 /// purpose: The server half of a logout, the part that waits on the network,
 ///   so a caller can run it off its UI thread; [barechat_logout] then only
 ///   closes the client.
 /// input: `handle`.
-/// output: 0 when the server was asked (whatever it answered, as logout
-///   ignores it), -1 with nobody logged in.
-/// sideEffects: ends the session on the server.
+/// output: 0 when the server ended the session, 1 when it did not confirm
+///   (unreachable, slow, an error), -1 with nobody logged in.
+/// sideEffects: ends the session on the server; forgets the persisted session
+///   whatever the answer, so the logout holds even if the client is closed
+///   before [barechat_logout] is called.
 // END_BARECHAT_LOGOUT_REMOTE
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_logout_remote(handle: *const BareChatClient) -> i32 {
     let bc = handle_ref!(handle, -1);
     let Some(client) = bc.client.clone() else { return -1 };
-    bc.rt.block_on(async move {
-        let _ = client.matrix_auth().logout().await;
-        drop(client);
-    });
+    let ended = bc.rt.block_on(end_session_on_server(client));
+    if let Some(dp) = &bc.db_path {
+        let _ = std::fs::remove_file(session_file(dp));
+    }
     bc.account.remote_logout_done.store(true, std::sync::atomic::Ordering::SeqCst);
-    0
+    if ended { 0 } else { 1 }
 }
 
 #[unsafe(no_mangle)]
@@ -713,9 +736,10 @@ pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
         let asked = bc.account.remote_logout_done.swap(false, std::sync::atomic::Ordering::SeqCst);
         bc.rt.block_on(async move {
             if !asked {
-                let _ = client.matrix_auth().logout().await;
+                end_session_on_server(client).await;
+            } else {
+                drop(client);
             }
-            drop(client);
         });
         // Forget the persisted session too — otherwise the next barechat_init
         // would try to restore this now-logged-out (invalid) session.

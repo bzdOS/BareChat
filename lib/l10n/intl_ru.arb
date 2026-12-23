@@ -3173,6 +3173,7 @@
     "deleteStoryTitle": "Удалить историю?",
     "deleteStoryTooltip": "Удалить историю",
     "sessionEndedSignIn": "Сеанс завершён. Войдите снова.",
+    "logoutServerNotReached": "Выход на этом устройстве выполнен. Сервер недоступен, поэтому сеанс на нём мог остаться активным.",
     "sessionExpiredSignInAgain": "Сеанс истёк. Войдите снова, чтобы продолжить.",
     "userSettingsLanguageUnreviewedBadge": "Не проверен",
     "userSettingsLanguageUnreviewedTooltip": "Этот перевод выполнен переводческим агентом и ещё не проверен носителем языка",

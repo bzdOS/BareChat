@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/app/sign_out.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
@@ -404,14 +405,8 @@ void main(List<String> args) async {
   // opens for that account with its id and server prefilled.
   routeOnSessionEnd(
     signal: BareChatBackend().onSessionEnded,
-    endSession: () async {
-      final bc = BareChatBackend();
-      final userId = bc.userId;
-      await bc.wipeStore();
-      await bc.logout();
-      PerfTrace.authEvent('logout_done', param: '401');
-      if (userId != null) await AccountManager().removeAccountByUserId(userId);
-    },
+    // The server ended this session itself: nothing to tell the user about it.
+    endSession: () async => signOutAccount('401'),
     goToSignInKeepAccount: (end) {
       AccountManager().beginReauth(BareChatBackend().userId);
       PerfTrace.authEvent('signin_shown');
