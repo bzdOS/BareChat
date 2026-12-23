@@ -12,6 +12,7 @@
 //   string is freed with `barechat_free_string`. Calls block on disk (sync on the
 //   network): the app makes them off the UI thread.
 // invariant: at most one node is open; no call holds the lock while it runs.
+//   The storage key is held in memory only and is part of no answer or log.
 // END_AI_HEADER
 
 use std::os::raw::c_char;
@@ -24,6 +25,7 @@ use serde_json::{json, Value};
 
 struct Open {
     dir: PathBuf,
+    store_key: Option<[u8; 32]>,
     node: Arc<HubNode>,
 }
 
@@ -67,14 +69,19 @@ fn node_name(dir: &Path) -> Result<String, String> {
 
 // START_HUB_NODE_OPEN
 /// purpose: open the hub in `dir`, making it when there is none; the same
-///   directory again keeps the node already open.
-pub fn open(dir: &Path) -> Result<String, String> {
+///   directory and key again keeps the node already open. `store_key` seals the
+///   device key of a repository connection; without one it is kept as given and
+///   the status says "key_storage": "plain".
+pub fn open(dir: &Path, store_key: Option<[u8; 32]>) -> Result<String, String> {
     let mut hub = lock();
     let node = node_name(dir)?;
-    if hub.as_ref().is_none_or(|open| open.dir != dir) {
+    if hub.as_ref().is_none_or(|open| open.dir != dir || open.store_key != store_key) {
+        // Released first: a hub directory has one writer.
+        *hub = None;
         *hub = Some(Open {
             dir: dir.to_owned(),
-            node: Arc::new(HubNode::open(dir, &node)?),
+            store_key,
+            node: Arc::new(HubNode::open_with_store_key(dir, &node, store_key)?),
         });
     }
     Ok(json!({ "node": node }).to_string())
@@ -148,9 +155,26 @@ fn arg<'a>(ptr: *const c_char) -> Result<&'a str, String> {
     unsafe { try_cstr(ptr) }.map_err(|_| "bad string argument".to_owned())
 }
 
+// START_HUB_NODE_STORE_KEY
+/// purpose: the key as `barechat_init` takes it, base64 of 32 bytes; null or
+///   empty when the platform has no secure storage. Anything else is refused, so
+///   a damaged key never turns into storage in the open.
+fn store_key(ptr: *const c_char) -> Result<Option<[u8; 32]>, String> {
+    if ptr.is_null() {
+        return Ok(None);
+    }
+    match arg(ptr)? {
+        "" => Ok(None),
+        text => crate::client_build::decode_store_key(text)
+            .map(Some)
+            .ok_or_else(|| "the storage key is not 32 bytes of base64".to_owned()),
+    }
+}
+// END_HUB_NODE_STORE_KEY
+
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_hub_open(dir: *const c_char) -> *mut c_char {
-    reply(arg(dir).and_then(|dir| open(Path::new(dir))))
+pub extern "C" fn barechat_hub_open(dir: *const c_char, key: *const c_char) -> *mut c_char {
+    reply(arg(dir).and_then(|dir| open(Path::new(dir), store_key(key)?)))
 }
 
 #[unsafe(no_mangle)]

@@ -647,7 +647,8 @@ fn cmd_hub_local(args: &[String]) -> Result<(), String> {
         .map_err(|_| "BC_HUB_DIR is not set (the hub folder)".to_string())?;
     let arg = |n: usize, what: &str| args.get(n).map(String::as_str).ok_or(format!("missing {what}"));
     let verb = arg(0, "hub-local verb")?;
-    hub_node::open(std::path::Path::new(&dir))?;
+    // The console has no secure storage.
+    hub_node::open(std::path::Path::new(&dir), None)?;
     let answer = match verb {
         "rooms" => hub_node::rooms(),
         "view" => hub_node::view(arg(1, "room-id")?),
