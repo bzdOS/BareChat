@@ -910,6 +910,30 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.hintConnect);
   static Finder get closedToggle =>
       find.bySemanticsIdentifier(HubOverviewIds.closedToggle);
+  static Finder get errorLine =>
+      find.bySemanticsIdentifier(HubOverviewIds.errorLine);
+  static Finder get emptyHint =>
+      find.bySemanticsIdentifier(HubOverviewIds.emptyHint);
+  static Finder get codeError =>
+      find.bySemanticsIdentifier(HubOverviewIds.codeError);
+  static Finder get projectHead =>
+      find.bySemanticsIdentifier(HubOverviewIds.projectHead);
+  static Finder get cardStatus =>
+      find.bySemanticsIdentifier(HubOverviewIds.cardStatus);
+  static Finder cardStatusByKey(String taskId) =>
+      find.byKey(HubOverviewKeys.cardStatus(taskId));
+  static Finder get cardPriority =>
+      find.bySemanticsIdentifier(HubOverviewIds.cardPriority);
+  static Finder cardPriorityByKey(String taskId) =>
+      find.byKey(HubOverviewKeys.cardPriority(taskId));
+  static Finder get cardAssignee =>
+      find.bySemanticsIdentifier(HubOverviewIds.cardAssignee);
+  static Finder cardAssigneeByKey(String taskId) =>
+      find.byKey(HubOverviewKeys.cardAssignee(taskId));
+  static Finder get cardUpdated =>
+      find.bySemanticsIdentifier(HubOverviewIds.cardUpdated);
+  static Finder cardUpdatedByKey(String taskId) =>
+      find.byKey(HubOverviewKeys.cardUpdated(taskId));
 }
 
 abstract final class FleetHubFinders {
@@ -1187,4 +1211,8 @@ final Map<String, ValueKey<String> Function(String)> keyFactoriesBySemanticsId =
   AgentSettingsIds.agentProviderActive: AgentSettingsKeys.agentProviderActive,
   AgentSettingsIds.agentAccessRoom: AgentSettingsKeys.agentAccessRoom,
   AgentSettingsIds.agentAccessRevoke: AgentSettingsKeys.agentAccessRevoke,
+  HubOverviewIds.cardStatus: HubOverviewKeys.cardStatus,
+  HubOverviewIds.cardPriority: HubOverviewKeys.cardPriority,
+  HubOverviewIds.cardAssignee: HubOverviewKeys.cardAssignee,
+  HubOverviewIds.cardUpdated: HubOverviewKeys.cardUpdated,
 };

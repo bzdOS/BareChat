@@ -8,6 +8,7 @@
 /// usedBy: [hub_widget_library.dart, rfw host]
 /// END_HUB_WIDGETS
 
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:flutter/material.dart';
 
@@ -162,43 +163,59 @@ class HubTaskCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (statusText case final text? when text.isNotEmpty)
-                  _HubTag(
-                    text,
-                    _toneColor(p, switch (status) {
-                      'in_progress' => 'blue',
-                      'blocked' => 'red',
-                      'done' || 'closed' => 'acc',
-                      _ => 'slate',
-                    }),
+                  _field(
+                    HubOverviewIds.cardStatus,
+                    HubOverviewKeys.cardStatus(id),
+                    _HubTag(
+                      text,
+                      _toneColor(p, switch (status) {
+                        'in_progress' => 'blue',
+                        'blocked' => 'red',
+                        'done' || 'closed' => 'acc',
+                        _ => 'slate',
+                      }),
+                    ),
                   ),
                 if (priorityText case final text? when text.isNotEmpty)
-                  _HubTag(
-                    text,
-                    _toneColor(p, switch (priority) {
-                      'high' => 'red',
-                      'med' => 'amber',
-                      _ => 'slate',
-                    }),
+                  _field(
+                    HubOverviewIds.cardPriority,
+                    HubOverviewKeys.cardPriority(id),
+                    _HubTag(
+                      text,
+                      _toneColor(p, switch (priority) {
+                        'high' => 'red',
+                        'med' => 'amber',
+                        _ => 'slate',
+                      }),
+                    ),
                   ),
                 if (assignee case final who? when who.isNotEmpty)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.person_outline, size: 14, color: p.ink2),
-                      const SizedBox(width: 3),
-                      Flexible(
-                        child: Text(
-                          who,
-                          style: BCTokens.chip.copyWith(color: p.ink2),
-                          overflow: TextOverflow.ellipsis,
+                  _field(
+                    HubOverviewIds.cardAssignee,
+                    HubOverviewKeys.cardAssignee(id),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.person_outline, size: 14, color: p.ink2),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            who,
+                            style: BCTokens.chip.copyWith(color: p.ink2),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 if (dep != null && dep!.isNotEmpty)
                   Icon(Icons.link, size: 14, color: p.ink3),
                 if (updated case final when_? when when_.isNotEmpty)
-                  Text(when_, style: meta),
+                  _field(
+                    HubOverviewIds.cardUpdated,
+                    HubOverviewKeys.cardUpdated(id),
+                    Text(when_, style: meta),
+                  ),
                 Text(id, style: meta),
               ],
             ),
@@ -208,6 +225,12 @@ class HubTaskCard extends StatelessWidget {
     );
   }
 }
+
+/// purpose: a card's field under its schema id and the task's key.
+Widget _field(String identifier, Key key, Widget child) => KeyedSubtree(
+  key: key,
+  child: Semantics(identifier: identifier, container: true, child: child),
+);
 
 /// A word on the tint of its colour.
 class _HubTag extends StatelessWidget {
@@ -271,7 +294,10 @@ class HubStatusChip extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: c.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(BCTokens.radiusChip),
@@ -326,13 +352,17 @@ class HubJournalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = _palette(context);
-    final c = _toneColor(p, tone ?? switch (kind) {
-      'решение' => 'violet',
-      'факт' => 'blue',
-      'урок' => 'amber',
-      'сделано' => 'acc',
-      _ => 'slate',
-    });
+    final c = _toneColor(
+      p,
+      tone ??
+          switch (kind) {
+            'решение' => 'violet',
+            'факт' => 'blue',
+            'урок' => 'amber',
+            'сделано' => 'acc',
+            _ => 'slate',
+          },
+    );
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -351,11 +381,19 @@ class HubJournalRow extends StatelessWidget {
               width: 72,
               child: Text(kind, style: BCTokens.chip.copyWith(color: c)),
             ),
-            Expanded(child: Text(text, style: BCTokens.bodySmall.copyWith(color: p.ink))),
+            Expanded(
+              child: Text(
+                text,
+                style: BCTokens.bodySmall.copyWith(color: p.ink),
+              ),
+            ),
             if (time != null && time!.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 8),
-                child: Text(time!, style: BCTokens.meta.copyWith(color: p.ink3)),
+                child: Text(
+                  time!,
+                  style: BCTokens.meta.copyWith(color: p.ink3),
+                ),
               ),
           ],
         ),
@@ -399,7 +437,11 @@ class HubPresencePill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+            ),
             const SizedBox(width: 6),
             Text(name, style: BCTokens.chip.copyWith(color: p.ink)),
             const SizedBox(width: 4),
@@ -531,7 +573,12 @@ class HubLawsCard extends StatelessWidget {
 }
 
 class HubMetricSpark extends StatelessWidget {
-  const HubMetricSpark({super.key, required this.values, this.label, this.tone});
+  const HubMetricSpark({
+    super.key,
+    required this.values,
+    this.label,
+    this.tone,
+  });
 
   final List<double> values;
   final String? label;
@@ -558,7 +605,9 @@ class HubMetricSpark extends StatelessWidget {
           SizedBox(
             height: 36,
             width: 120,
-            child: CustomPaint(painter: _SparkPainter(values: values, color: c)),
+            child: CustomPaint(
+              painter: _SparkPainter(values: values, color: c),
+            ),
           ),
         ],
       ),
@@ -577,7 +626,9 @@ class _SparkPainter extends CustomPainter {
     final maxV = values.reduce((a, b) => a > b ? a : b);
     final minV = values.reduce((a, b) => a < b ? a : b);
     final span = (maxV - minV).abs() < 0.0001 ? 1.0 : (maxV - minV);
-    final dx = values.length == 1 ? size.width : size.width / (values.length - 1);
+    final dx = values.length == 1
+        ? size.width
+        : size.width / (values.length - 1);
     final path = Path();
     for (var i = 0; i < values.length; i++) {
       final x = dx * i;
@@ -602,7 +653,11 @@ class _SparkPainter extends CustomPainter {
 }
 
 class HubTaskStepper extends StatelessWidget {
-  const HubTaskStepper({super.key, required this.steps, required this.currentIndex});
+  const HubTaskStepper({
+    super.key,
+    required this.steps,
+    required this.currentIndex,
+  });
 
   final List<String> steps;
   final int currentIndex;
@@ -621,7 +676,11 @@ class HubTaskStepper extends StatelessWidget {
             palette: p,
           ),
           if (i < steps.length - 1)
-            Container(width: 18, height: 2, color: i < currentIndex ? p.acc : p.bd2),
+            Container(
+              width: 18,
+              height: 2,
+              color: i < currentIndex ? p.acc : p.bd2,
+            ),
         ],
       ],
     );
@@ -661,7 +720,9 @@ class _StepDot extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           label,
-          style: BCTokens.chip.copyWith(color: current ? palette.ink : palette.ink3),
+          style: BCTokens.chip.copyWith(
+            color: current ? palette.ink : palette.ink3,
+          ),
         ),
       ],
     );
@@ -693,29 +754,41 @@ class HubRowWrap extends StatelessWidget {
   final double gap;
   @override
   Widget build(BuildContext context) {
-    return Wrap(spacing: gap, runSpacing: gap, crossAxisAlignment: WrapCrossAlignment.center, children: children);
+    return Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: children,
+    );
   }
 }
 
 class HubGrid extends StatelessWidget {
-  const HubGrid({super.key, required this.children, this.columns = 2, this.gap = 8});
+  const HubGrid({
+    super.key,
+    required this.children,
+    this.columns = 2,
+    this.gap = 8,
+  });
   final List<Widget> children;
   final int columns;
   final double gap;
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final cols = columns < 1 ? 1 : columns;
-      final totalGap = gap * (cols - 1);
-      final w = constraints.maxWidth.isFinite
-          ? (constraints.maxWidth - totalGap) / cols
-          : 160.0;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [for (final c in children) SizedBox(width: w, child: c)],
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = columns < 1 ? 1 : columns;
+        final totalGap = gap * (cols - 1);
+        final w = constraints.maxWidth.isFinite
+            ? (constraints.maxWidth - totalGap) / cols
+            : 160.0;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [for (final c in children) SizedBox(width: w, child: c)],
+        );
+      },
+    );
   }
 }
 

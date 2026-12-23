@@ -668,6 +668,25 @@ abstract final class HubOverviewIds {
   static const link = 'hub-overview.link';
   static const hintConnect = 'hub-overview.hint-connect';
   static const closedToggle = 'hub-overview.closed-toggle';
+  static const errorLine = 'hub-overview.error-line';
+  static const emptyHint = 'hub-overview.empty-hint';
+  static const codeError = 'hub-overview.code-error';
+  static const projectHead = 'hub-overview.project-head';
+  static const cardStatus = 'hub-overview.card-status';
+  static const cardPriority = 'hub-overview.card-priority';
+  static const cardAssignee = 'hub-overview.card-assignee';
+  static const cardUpdated = 'hub-overview.card-updated';
+}
+
+abstract final class HubOverviewKeys {
+  static ValueKey<String> cardStatus(String taskId) =>
+      ValueKey<String>('hub-card-status-$taskId');
+  static ValueKey<String> cardPriority(String taskId) =>
+      ValueKey<String>('hub-card-priority-$taskId');
+  static ValueKey<String> cardAssignee(String taskId) =>
+      ValueKey<String>('hub-card-assignee-$taskId');
+  static ValueKey<String> cardUpdated(String taskId) =>
+      ValueKey<String>('hub-card-updated-$taskId');
 }
 
 abstract final class FleetHubIds {

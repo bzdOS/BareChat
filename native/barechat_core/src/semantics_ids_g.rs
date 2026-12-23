@@ -346,6 +346,14 @@ pub mod hub_overview {
     pub const LINK: &str = "hub-overview.link";
     pub const HINT_CONNECT: &str = "hub-overview.hint-connect";
     pub const CLOSED_TOGGLE: &str = "hub-overview.closed-toggle";
+    pub const ERROR_LINE: &str = "hub-overview.error-line";
+    pub const EMPTY_HINT: &str = "hub-overview.empty-hint";
+    pub const CODE_ERROR: &str = "hub-overview.code-error";
+    pub const PROJECT_HEAD: &str = "hub-overview.project-head";
+    pub const CARD_STATUS: &str = "hub-overview.card-status";
+    pub const CARD_PRIORITY: &str = "hub-overview.card-priority";
+    pub const CARD_ASSIGNEE: &str = "hub-overview.card-assignee";
+    pub const CARD_UPDATED: &str = "hub-overview.card-updated";
 }
 
 pub mod fleet_hub {

@@ -1,13 +1,19 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
-step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
-open-hub	tap	hub-overview.entry	-	-	-	-	-	yes
-expect-project	expect-present	hub-overview.project	-	-	-	-	-	yes
-type-title	enter-text	hub-overview.new-task	-	-	-	write the report	-	yes
-add-task	tap	hub-overview.add-task	-	-	-	-	-	yes
-expect-open	expect-text	hub-overview.column-open	-	-	-	write the report	-	yes
-expect-none-closed	expect-absent	hub-overview.column-closed	-	-	-	-	-	yes
-open-card	tap	hub-overview.column-open	-	-	-	write the report	-	yes
-close-task	tap	hub-overview.task-status	-	-	-	Closed	-	yes
-show-closed	tap	hub-overview.closed-toggle	-	-	-	-	-	yes
-expect-closed	expect-text	hub-overview.column-closed	-	-	-	write the report	-	yes
-expect-none-open	expect-absent	hub-overview.column-open	-	-	-	-	-	yes
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired	param
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes	-
+expect-project	expect-present	hub-overview.project	-	-	-	-	-	yes	-
+expect-project-head	expect-text	hub-overview.project-head	-	hubHomeProject	-	-	-	yes	-
+expect-empty	expect-text	hub-overview.empty-hint	-	hubEmptyHint	-	-	-	yes	-
+type-title	enter-text	hub-overview.new-task	-	-	-	write the report	-	yes	-
+add-task	tap	hub-overview.add-task	-	-	-	-	-	yes	-
+expect-open	expect-text	hub-overview.column-open	-	-	-	write the report	-	yes	-
+expect-status	expect-text	hub-overview.card-status	-	hubStatusInProgress	-	-	key	yes	t1
+expect-priority	expect-text	hub-overview.card-priority	-	hubPriorityHigh	-	-	key	yes	t1
+expect-assignee	expect-text	hub-overview.card-assignee	-	-	-	writer	key	yes	t1
+expect-updated	expect-present	hub-overview.card-updated	-	-	-	-	key	yes	t1
+expect-none-closed	expect-absent	hub-overview.column-closed	-	-	-	-	-	yes	-
+open-card	tap	hub-overview.column-open	-	-	-	write the report	-	yes	-
+close-task	tap	hub-overview.task-status	-	-	-	Closed	-	yes	-
+show-closed	tap	hub-overview.closed-toggle	-	-	-	-	-	yes	-
+expect-closed	expect-text	hub-overview.column-closed	-	-	-	write the report	-	yes	-
+expect-none-open	expect-absent	hub-overview.column-open	-	-	-	-	-	yes	-

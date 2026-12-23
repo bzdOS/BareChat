@@ -394,58 +394,72 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) {
-        void submit() {
-          if (_invite.text.trim().isEmpty) return;
-          if (readConnectCode(_invite.text) == null) {
-            setDialog(() => broken = true);
-          } else {
-            Navigator.of(context).pop(true);
+          void submit() {
+            if (_invite.text.trim().isEmpty) return;
+            if (readConnectCode(_invite.text) == null) {
+              setDialog(() => broken = true);
+            } else {
+              Navigator.of(context).pop(true);
+            }
           }
-        }
 
-        return AlertDialog(
-          title: Text(l10n.hubConnectTitle),
-          content: ask
-              ? Semantics(
-                  identifier: HubOverviewIds.invite,
-                  child: TextField(
-                    controller: _invite,
-                    autofocus: true,
-                    // The code holds a key: not suggested, learned or
-                    // shown.
-                    obscureText: true,
-                    enableSuggestions: false,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      hintText: l10n.hubInvite,
-                      errorText: broken ? l10n.hubCodeBroken : null,
-                      errorMaxLines: 3,
+          return AlertDialog(
+            title: Text(l10n.hubConnectTitle),
+            content: ask
+                ? Semantics(
+                    identifier: HubOverviewIds.invite,
+                    child: TextField(
+                      controller: _invite,
+                      autofocus: true,
+                      // The code holds a key: not suggested, learned or
+                      // shown.
+                      obscureText: true,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        hintText: l10n.hubInvite,
+                        error: broken
+                            ? Semantics(
+                                identifier: HubOverviewIds.codeError,
+                                container: true,
+                                child: Text(
+                                  l10n.hubCodeBroken,
+                                  maxLines: 3,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.error,
+                                      ),
+                                ),
+                              )
+                            : null,
+                      ),
+                      onChanged: (_) {
+                        if (broken) setDialog(() => broken = false);
+                      },
+                      onSubmitted: (_) => submit(),
                     ),
-                    onChanged: (_) {
-                      if (broken) setDialog(() => broken = false);
-                    },
-                    onSubmitted: (_) => submit(),
-                  ),
-                )
-              : Text(_stateText(l10n)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                ask ? material.cancelButtonLabel : material.closeButtonLabel,
-              ),
-            ),
-            if (ask)
-              Semantics(
-                identifier: HubOverviewIds.connect,
-                button: true,
-                child: FilledButton(
-                  onPressed: submit,
-                  child: Text(l10n.hubConnect),
+                  )
+                : Text(_stateText(l10n)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(
+                  ask ? material.cancelButtonLabel : material.closeButtonLabel,
                 ),
               ),
-          ],
-        );
+              if (ask)
+                Semantics(
+                  identifier: HubOverviewIds.connect,
+                  button: true,
+                  child: FilledButton(
+                    onPressed: submit,
+                    child: Text(l10n.hubConnect),
+                  ),
+                ),
+            ],
+          );
         },
       ),
     );
@@ -484,10 +498,14 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.hubEmptyHint,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+          Semantics(
+            identifier: HubOverviewIds.emptyHint,
+            container: true,
+            child: Text(
+              l10n.hubEmptyHint,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           Semantics(
@@ -521,11 +539,15 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _name(room),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge,
+          Semantics(
+            identifier: HubOverviewIds.projectHead,
+            container: true,
+            child: Text(
+              _name(room),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleLarge,
+            ),
           ),
           if (facts.isNotEmpty)
             Text(
@@ -624,11 +646,15 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           if (_sync.refusal case final why?) l10n.hubRefused(why),
           if (error != null) l10n.agentHubLoadError(error),
         ])
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-            child: Text(
-              line,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Semantics(
+            identifier: HubOverviewIds.errorLine,
+            container: true,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+              child: Text(
+                line,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
           ),
       ],

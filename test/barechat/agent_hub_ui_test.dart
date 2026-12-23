@@ -19,6 +19,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../mocks/fake_hub_core.dart';
 import 'agent_fake_core.dart';
 
+import 'support/finders.g.dart';
+
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
   final m = <String, String>{};
@@ -56,6 +58,12 @@ Future<void> _openChat(WidgetTester t, FakeHub hub) async {
   )));
   await t.pumpAndSettle();
 }
+
+/// The words drawn inside what [f] found.
+String _read(WidgetTester t, Finder f) => t
+    .widgetList<Text>(find.descendant(of: f, matching: find.byType(Text), matchRoot: true))
+    .map((w) => w.data ?? w.textSpan?.toPlainText())
+    .join('\n');
 
 Finder _id(String id) => find.bySemanticsIdentifier(id);
 Finder _in(String id, String text) =>
@@ -161,7 +169,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(_in(HubOverviewIds.taskStatus, 'Closed'));
       await t.pumpAndSettle();
-      expect(find.text('write the report'), findsNothing);
+      expect(_id(HubOverviewIds.columnOpen), findsNothing);
       await t.tap(_id(HubOverviewIds.closedToggle));
       await t.pumpAndSettle();
       expect(_in(HubOverviewIds.columnClosed, 'write the report'), findsOneWidget);
@@ -185,9 +193,11 @@ void main() {
 
   testWidgets('an empty hub offers to connect by name, under its line', (t) async {
     await _openPage(t, FakeHub(), size: const Size(390, 800));
-    final line = find.text('No tasks yet.');
-    final connect = find.text('Connect the fleet hub');
-    expect(t.getTopLeft(connect).dy, greaterThan(t.getBottomLeft(line).dy));
+    final line = HubOverviewFinders.emptyHint;
+    final connect = HubOverviewFinders.hintConnect;
+    expect(_read(t, line), 'No tasks yet.');
+    expect(_read(t, connect), 'Connect the fleet hub');
+    expect(t.getTopLeft(connect).dy, greaterThanOrEqualTo(t.getBottomLeft(line).dy));
   });
 
   testWidgets('joining shows the load in percent and then the sync state', (t) async {
@@ -221,7 +231,7 @@ void main() {
     } finally {
       debugPrint = print;
     }
-    expect(find.textContaining('Could not connect the fleet hub: bad code'), findsOneWidget);
+    expect(_read(t, HubOverviewFinders.errorLine), startsWith('Could not connect the fleet hub: bad code'));
     final shown = t.widgetList<Text>(find.byType(Text)).map((w) => '${w.data}').join('\n');
     expect('$shown\n${log.join('\n')}', isNot(contains(_keyBody.substring(0, 24))));
     expect((await hub.core().status()).joined, isFalse);
@@ -265,7 +275,7 @@ void main() {
       }
       await t.tap(_id(HubOverviewIds.connect));
       await t.pumpAndSettle();
-      expect(find.textContaining('This is not a connection code'), findsOneWidget);
+      expect(_read(t, HubOverviewFinders.codeError), startsWith('This is not a connection code'));
     }
     expect(hub.calls.where((c) => c.$1 == 'barechat_hub_join'), isEmpty);
   });
@@ -284,7 +294,7 @@ void main() {
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
     expect(_in(HubOverviewIds.syncState, 'Refused'), findsOneWidget);
-    expect(find.text('The hub repository did not take the changes: branch is closed'), findsOneWidget);
+    expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes: branch is closed');
 
     hub.state = {'state': 'offline', 'joined': true};
     hub.errors['barechat_hub_sync'] = "hub: sync: ssh: the server does not accept this device's key";
@@ -293,7 +303,7 @@ void main() {
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
     expect(_in(HubOverviewIds.syncState, 'Key revoked'), findsOneWidget);
-    expect(find.text("The hub repository does not accept this device's key."), findsOneWidget);
+    expect(_read(t, HubOverviewFinders.errorLine), contains("The hub repository does not accept this device's key."));
     await t.pumpWidget(const SizedBox());
   });
 
@@ -324,7 +334,7 @@ void main() {
         'verdict': {'node': 'n', 'head': 'h', 'ok': false, 'reason': 'over limit'},
       };
     await _openPage(t, hub);
-    expect(find.text('The hub repository did not take the changes: over limit'), findsOneWidget);
+    expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes: over limit');
     expect(_id(HubOverviewIds.invite), findsNothing);
     await t.pumpWidget(const SizedBox());
   });

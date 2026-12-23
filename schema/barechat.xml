@@ -1421,6 +1421,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="link" kind="button" semantics-id="hub-overview.link" />
     <widget id="hint-connect" kind="button" semantics-id="hub-overview.hint-connect" />
     <widget id="closed-toggle" kind="button" semantics-id="hub-overview.closed-toggle" />
+    <widget id="error-line" kind="text" semantics-id="hub-overview.error-line" />
+    <widget id="empty-hint" kind="text" semantics-id="hub-overview.empty-hint" />
+    <widget id="code-error" kind="text" semantics-id="hub-overview.code-error" />
+    <widget id="project-head" kind="text" semantics-id="hub-overview.project-head" />
+    <widget id="card-status" kind="text" semantics-id="hub-overview.card-status" key="hub-card-status-" param="taskId" />
+    <widget id="card-priority" kind="text" semantics-id="hub-overview.card-priority" key="hub-card-priority-" param="taskId" />
+    <widget id="card-assignee" kind="text" semantics-id="hub-overview.card-assignee" key="hub-card-assignee-" param="taskId" />
+    <widget id="card-updated" kind="text" semantics-id="hub-overview.card-updated" key="hub-card-updated-" param="taskId" />
   </screen>
 
   
@@ -1444,9 +1452,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <scenario id="hub-local-tasks">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-project" action="expect-present" semantics-id="hub-overview.project" platforms="headless" />
+    <step id="expect-project-head" action="expect-text" semantics-id="hub-overview.project-head" l10n-key="hubHomeProject" platforms="headless" />
+    <step id="expect-empty" action="expect-text" semantics-id="hub-overview.empty-hint" l10n-key="hubEmptyHint" platforms="headless" />
     <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
     <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
     <step id="expect-open" action="expect-text" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
+    <step id="expect-status" action="expect-text" semantics-id="hub-overview.card-status" by="key" param="t1" l10n-key="hubStatusInProgress" platforms="headless" />
+    <step id="expect-priority" action="expect-text" semantics-id="hub-overview.card-priority" by="key" param="t1" l10n-key="hubPriorityHigh" platforms="headless" />
+    <step id="expect-assignee" action="expect-text" semantics-id="hub-overview.card-assignee" by="key" param="t1" value="writer" platforms="headless" />
+    <step id="expect-updated" action="expect-present" semantics-id="hub-overview.card-updated" by="key" param="t1" platforms="headless" />
     <step id="expect-none-closed" action="expect-absent" semantics-id="hub-overview.column-closed" platforms="headless" />
     <step id="open-card" action="tap" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
     <step id="close-task" action="tap" semantics-id="hub-overview.task-status" value="Closed" platforms="headless" />
@@ -1461,6 +1475,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-hint" action="expect-present" semantics-id="hub-overview.hint-connect" platforms="headless" />
     <step id="open-connection" action="tap" semantics-id="hub-overview.link" platforms="headless" />
+    <step id="type-broken" action="enter-text" semantics-id="hub-overview.invite" value="not a code" platforms="headless" />
+    <step id="connect-broken" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
+    <step id="expect-code-error" action="expect-text" semantics-id="hub-overview.code-error" l10n-key="hubCodeBroken" platforms="headless" />
+    <step id="type-refused" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
+    <step id="connect-refused" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
+    <step id="expect-join-error" action="expect-text" semantics-id="hub-overview.error-line" value="Could not connect the fleet hub: bad code" platforms="headless" />
+    <step id="reopen-connection" action="tap" semantics-id="hub-overview.link" platforms="headless" />
     <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
     <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
     <step id="expect-synced" action="expect-text" semantics-id="hub-overview.sync-state" value="Connected" platforms="headless" />

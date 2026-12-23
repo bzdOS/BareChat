@@ -37,6 +37,12 @@ class FakeHub {
   /// Holds `barechat_hub_view` open until completed.
   Completer<void>? viewing;
 
+  /// What the plugin's card carries beside its id and title.
+  Map<String, Object?> cardFields = const {};
+
+  /// The first join answers this error, the next one goes through.
+  String? joinFailsOnce;
+
   HubCore core() =>
       HubCore(invoke: invoke, directory: () async => '/app-data/hub');
 
@@ -47,7 +53,11 @@ class FakeHub {
     await holds[symbol]?.future;
     if (symbol == 'barechat_hub_join') await joining?.future;
     if (symbol == 'barechat_hub_view') await viewing?.future;
-    final error = errors[symbol];
+    var error = errors[symbol];
+    if (symbol == 'barechat_hub_join' && joinFailsOnce != null) {
+      error = joinFailsOnce;
+      joinFailsOnce = null;
+    }
     if (error != null) return jsonEncode({'error': error});
     return jsonEncode({'ok': _answer(symbol, args)});
   }
@@ -104,7 +114,7 @@ class FakeHub {
     List<Object> column(bool closed) => [
       for (final t in tasks)
         if (t['closed'] == closed && roomId == '!hub-${t['project']}:hubd')
-          {'id': t['id'], 'title': t['title']},
+          {'id': t['id'], 'title': t['title'], ...cardFields},
     ];
     return {
       'data': {'view': 'HubWhole'},

@@ -2244,10 +2244,20 @@ final Map<String, Fixture> fixtures = {
   // presence: the spaces rail with one space row, ids only
   'spaces-sidebar': _spacesSidebarPresenceFixture(),
   // the hub without an account: add a task, close it
-  'hub-local-tasks': _hubLocalFixture(),
+  'hub-local-tasks': _hubLocalFixture(
+    () => FakeHub()
+      ..cardFields = const {
+        'status': 'in_progress',
+        'priority': 'high',
+        'assignee': 'writer',
+        'updated': 86400,
+      },
+  ),
   // the hub without an account: connect a fleet hub by its invitation
   'hub-connect': _hubLocalFixture(
-    () => FakeHub()..stateAfterJoin = {'state': 'synced', 'joined': true},
+    () => FakeHub()
+      ..joinFailsOnce = 'bad code'
+      ..stateAfterJoin = {'state': 'synced', 'joined': true},
   ),
   // presence: the agent MCP page from its default state, connected to a
   // scripted in-memory server: the tool list, the arguments dialog and the

@@ -21,6 +21,14 @@ import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../barechat/support/finders.g.dart';
+
+/// The words drawn inside what [f] found.
+String _read(WidgetTester t, Finder f) => t
+    .widgetList<Text>(find.descendant(of: f, matching: find.byType(Text), matchRoot: true))
+    .map((w) => w.data ?? w.textSpan?.toPlainText())
+    .join('\n');
+
 Future<void> _open(WidgetTester t, List<int> package) async {
   t.view.physicalSize = const Size(800, 4000);
   t.view.devicePixelRatio = 1;
@@ -118,11 +126,11 @@ void main() {
       ),
     );
     expect(find.byType(HubTaskCard), findsNothing);
-    expect(find.text('Closed · 1'), findsOneWidget);
+    expect(_read(t, HubOverviewFinders.closedToggle), 'Closed · 1');
     await t.tap(find.bySemanticsIdentifier(HubOverviewIds.closedToggle));
     await t.pumpAndSettle();
-    expect(find.text('Blocked'), findsOneWidget);
-    expect(find.text('High'), findsOneWidget);
+    expect(_read(t, HubOverviewFinders.cardStatusByKey('t1')), 'Blocked');
+    expect(_read(t, HubOverviewFinders.cardPriorityByKey('t1')), 'High');
     expect(t.widget<HubTaskCard>(find.byType(HubTaskCard)).updated, isNotEmpty);
     await t.tap(find.bySemanticsIdentifier(HubOverviewIds.closedToggle));
     await t.pumpAndSettle();
