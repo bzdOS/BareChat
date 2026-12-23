@@ -480,10 +480,10 @@ mod sync_truncation_ffi_tests {
     /// A homeserver that answers `/members` and the ignored-user account data
     /// only after `delay`, and `/sync` at once: the room-open reads on a slow
     /// network.
-    async fn serve_mock_slow_room_reads(listener: TcpListener, sync_body: Arc<str>, delay: std::time::Duration) {
+    async fn serve_mock_slow_room_reads(listener: TcpListener, sync_body: Arc<str>, gate: Arc<tokio::sync::Semaphore>) {
         loop {
             let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
-            let sync_body = sync_body.clone();
+            let (sync_body, gate) = (sync_body.clone(), gate.clone());
             tokio::spawn(async move {
                 let mut buf = vec![0u8; 8192];
                 let mut pending = String::new();
@@ -513,7 +513,7 @@ mod sync_truncation_ffi_tests {
                     } else if path.ends_with("/versions") {
                         "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_owned()
                     } else if path.contains("/members") {
-                        tokio::time::sleep(delay).await;
+                        drop(gate.acquire().await);
                         serde_json::json!({"chunk": [
                             {
                                 "content": {"membership":"join","displayname":"Alice"},
@@ -535,7 +535,7 @@ mod sync_truncation_ffi_tests {
                             }
                         ]}).to_string()
                     } else if path.contains("m.ignored_user_list") {
-                        tokio::time::sleep(delay).await;
+                        drop(gate.acquire().await);
                         r#"{"ignored_users":{"@bob:localhost":{}}}"#.to_owned()
                     } else {
                         "{}".to_owned()
@@ -576,10 +576,15 @@ mod sync_truncation_ffi_tests {
     async fn room_open_reads_start_returns_before_slow_server_answers() {
         init_logging();
         let room_id_str = "!slowread:localhost";
-        let delay = std::time::Duration::from_secs(3);
+        // The server holds its member list (and its ignored-user list) until the
+        // gate is closed below: "waits for the server" is an order of events, not
+        // a duration measured on a loaded machine.
+        let gate = Arc::new(tokio::sync::Semaphore::new(0));
+        // Bound of the steps that only keep a broken run from hanging.
+        let hang = std::time::Duration::from_secs(120);
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
         let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
-        let server = tokio::spawn(serve_mock_slow_room_reads(listener, truncation_sync_body(room_id_str), delay));
+        let server = tokio::spawn(serve_mock_slow_room_reads(listener, truncation_sync_body(room_id_str), gate.clone()));
         let store = temp_store_dir("slow-room-reads");
         let handle_addr = init_handle_at(&store, &hs_url).await;
         assert!(handle_addr != 0, "barechat_init must succeed");
@@ -589,28 +594,43 @@ mod sync_truncation_ffi_tests {
         }).await.unwrap();
 
         let room_c = CString::new(room_id_str).unwrap();
-        let quick = std::time::Duration::from_millis(500);
-
         // Local member read: no request, answers long before the delay.
         let op_local = CString::new("members_local:test").unwrap();
-        let t0 = std::time::Instant::now();
         let rc = barechat_get_members_start(handle_addr as *mut BareChatClient, room_c.as_ptr(), 1, op_local.as_ptr());
         assert_eq!(rc, 0);
-        assert!(t0.elapsed() < quick, "members start parked the caller for {:?}", t0.elapsed());
-        let (local, took) = poll_job_text(handle_addr, &op_local, std::time::Duration::from_secs(2)).await;
-        assert!(took < delay / 2, "local member read took {took:?}, it must not wait for the server");
+        let (local, _) = poll_job_text(handle_addr, &op_local, hang).await;
         let local_v: serde_json::Value = serde_json::from_str(&local).unwrap_or_else(|e| panic!("local members {local:?}: {e}"));
         let ids: Vec<&str> = local_v.as_array().expect("array").iter().filter_map(|m| m["user_id"].as_str()).collect();
         assert!(ids.contains(&"@alice:localhost"), "local members: {local}");
 
         // Full member read.
         let op_full = CString::new("members_full:test").unwrap();
-        let t0 = std::time::Instant::now();
+        // The start call returns while the server holds the list, so it did not
+        // park its caller; the job stays pending for as long as it is held.
         let rc = barechat_get_members_start(handle_addr as *mut BareChatClient, room_c.as_ptr(), 0, op_full.as_ptr());
         assert_eq!(rc, 0);
-        assert!(t0.elapsed() < quick, "members start parked the caller for {:?}", t0.elapsed());
-        let (full, took) = poll_job_text(handle_addr, &op_full, std::time::Duration::from_secs(20)).await;
-        assert!(took >= delay / 2, "full read arrived in {took:?}: it did not wait for the server");
+        let (early, _) = poll_job_text(handle_addr, &op_full, std::time::Duration::from_millis(200)).await;
+        assert_eq!(early, "", "full read answered while the server held the list");
+
+        // Ignored users. REQ-ROOM-047: the sync above delivered no
+        // `m.ignored_user_list`, and a synced store with none means nobody is
+        // ignored: both reads answer from the store while the server (whose own
+        // copy of the list is not asked) is still held.
+        let op_ign = CString::new("ignored:test").unwrap();
+        let rc = barechat_get_ignored_users_start(handle_addr as *mut BareChatClient, op_ign.as_ptr());
+        assert_eq!(rc, 0);
+        let (ign, _) = poll_job_text(handle_addr, &op_ign, hang).await;
+        assert_eq!(ign, "[]");
+        let blocked_out = tokio::time::timeout(hang, tokio::task::spawn_blocking(move || {
+            let ptr = barechat_get_ignored_users(handle_addr as *mut BareChatClient);
+            let s = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string();
+            unsafe { barechat_free_string(ptr) };
+            s
+        })).await.expect("blocking ignored read waited for the server").unwrap();
+        assert_eq!(blocked_out, ign);
+
+        gate.close();
+        let (full, _) = poll_job_text(handle_addr, &op_full, hang).await;
         let full_v: serde_json::Value = serde_json::from_str(&full).unwrap_or_else(|e| panic!("members {full:?}: {e}"));
         let full_ids: Vec<&str> = full_v.as_array().expect("array").iter().filter_map(|m| m["user_id"].as_str()).collect();
         assert!(full_ids.contains(&"@bob:localhost"), "full members must include the server's list: {full}");
@@ -627,29 +647,6 @@ mod sync_truncation_ffi_tests {
         a.sort_by_key(|v| v["user_id"].to_string());
         b.sort_by_key(|v| v["user_id"].to_string());
         assert_eq!(a, b, "start/poll must return the same members as the blocking call");
-
-        // Ignored users.
-        let op_ign = CString::new("ignored:test").unwrap();
-        let t0 = std::time::Instant::now();
-        let rc = barechat_get_ignored_users_start(handle_addr as *mut BareChatClient, op_ign.as_ptr());
-        assert_eq!(rc, 0);
-        assert!(t0.elapsed() < quick, "ignored start parked the caller for {:?}", t0.elapsed());
-        let (ign, took) = poll_job_text(handle_addr, &op_ign, std::time::Duration::from_secs(20)).await;
-        // REQ-ROOM-047: the sync above delivered no `m.ignored_user_list`, and a
-        // synced store with none means nobody is ignored: the read answers from
-        // the store at once and never waits for the slow server (whose own copy
-        // of the list is not asked).
-        assert!(took < delay / 2, "ignored read took {took:?}: it must not wait for the server");
-        assert_eq!(ign, "[]");
-        let t1 = std::time::Instant::now();
-        let (blocked_for, blocked_out) = tokio::task::spawn_blocking(move || {
-            let ptr = barechat_get_ignored_users(handle_addr as *mut BareChatClient);
-            let s = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string();
-            unsafe { barechat_free_string(ptr) };
-            (t1.elapsed(), s)
-        }).await.unwrap();
-        assert!(blocked_for < delay / 2, "blocking ignored read took {blocked_for:?}");
-        assert_eq!(blocked_out, ign);
 
         let _ = tokio::task::spawn_blocking(move || { barechat_destroy(handle_addr as *mut BareChatClient); }).await;
         let _ = std::fs::remove_dir_all(&store);

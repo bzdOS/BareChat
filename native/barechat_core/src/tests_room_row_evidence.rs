@@ -249,13 +249,74 @@ mod room_row_evidence_tests {
                         else if path.contains("/messages") { hits.lock().unwrap().push("messages".into()); messages.clone() }
                         else if path.contains("/members") { hits.lock().unwrap().push("members".into()); members.clone() }
                         else { "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_owned() };
+                    // An empty `/messages` body is a server that refuses the page.
+                    let (status, out) = if path.contains("/messages") && out.is_empty() {
+                        ("403 Forbidden", r#"{"errcode":"M_FORBIDDEN","error":"refused"}"#.to_owned())
+                    } else {
+                        ("200 OK", out)
+                    };
                     let resp = format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
                         out.len(), out);
                     if socket.write_all(resp.as_bytes()).await.is_err() { return; }
                 }
             });
         }
+    }
+
+    /// The page read failed while the member list loaded: nothing is taken from
+    /// the local cache (it holds the sync's tail, which may be behind), and the
+    /// room is asked again on a later tick.
+    #[tokio::test]
+    async fn unread_server_page_chooses_no_preview_and_is_retried() {
+        let hits = Arc::new(Mutex::new(Vec::new()));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let sync = body_with(state_no_members(), nosummary(), vec![encrypted(1, TS_LAST)], true);
+        let server = tokio::spawn(serve_full(listener, sync, String::new(), members_body(), hits.clone()));
+        let dir = std::env::temp_dir().join(format!("bc_row_nopage_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let client = Client::builder().homeserver_url(&url).sqlite_store(&dir, None).handle_refresh_tokens().build().await.unwrap();
+        client.restore_session(MatrixSession {
+            meta: matrix_sdk::SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: "TKNOPAGE".into() },
+            tokens: matrix_sdk::SessionTokens { access_token: "tok_tk".into(), refresh_token: None },
+        }).await.unwrap();
+        let ec = client.event_cache().expect("event cache");
+        let _ = ec.subscribe_to_room_generic_updates();
+        client.sync_once(SyncSettings::default().timeout(Duration::from_secs(2))).await.expect("sync");
+        // Precondition: the local cache does hold a previewable event.
+        let room = client.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+        let (cache, _handles) = ec.room(room.room_id()).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(60), async {
+            while cache.events().await.unwrap().is_empty() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }).await.expect("the sync's event did not reach the cache");
+
+        let got = crate::chat_list_hydrate::backfill_room(&client, ROOM).await.expect("members were read");
+        assert!(!got.page_read);
+        assert!(got.preview.is_none(), "no preview without a server page");
+        assert_eq!(got.time, 0);
+        assert_eq!(got.members, 3);
+        assert!(hits.lock().unwrap().iter().any(|h| h == "messages"), "the page was asked for");
+
+        // The same through the hydration task: the next tick asks again.
+        let acc = Arc::new(AccountState::default());
+        acc.feed_chat_list(Some("@alice:localhost"), &[serde_json::json!({"id": ROOM, "membership": "join"})], false);
+        let asked = || hits.lock().unwrap().iter().filter(|h| *h == "messages").count();
+        for tick in 0..2 {
+            let before = asked();
+            crate::chat_list_hydrate::spawn_hydration(&tokio::runtime::Handle::current(), acc.clone(), client.clone());
+            tokio::time::timeout(Duration::from_secs(60), async {
+                while acc.hydrate_gate.is_running() {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            }).await.expect("hydration did not finish");
+            assert!(asked() > before, "tick {tick} asked for the page");
+        }
+        server.abort();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The production path of a fresh sign-in: the first sync tick as the sync

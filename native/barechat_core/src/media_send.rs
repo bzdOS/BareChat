@@ -466,7 +466,7 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
         let preparing = first.then(|| PreparingMedia::register(&room_id, &fname, txn_id.clone()));
         // The idle bound of the wait starts only after the guard: its device
         // refresh (own bounds) is setup, not a send standing still.
-        let (pre_send, budget, setup_took) = media_wait_begin(wait, setup_pause, pre_send_guard(state, &room)).await;
+        let (pre_send, mut budget, setup_took) = media_wait_begin(wait, setup_pause, pre_send_guard(state, &room)).await;
         let pre_send = pre_send?;
         if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
         // The SDK disables the whole send queue on a recoverable send error (a
@@ -533,6 +533,10 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
         };
         *queued = true;
         drop(preparing);
+        // The queue has the request: the idle bound counts from here. The queue
+        // wake and a video note upload above wait on the network before that and
+        // are setup, not a send standing still.
+        budget.touch(tokio::time::Instant::now());
 
         tracing::info!("send_trace: kind=media txn={} queued wake sent", txn_id);
 

@@ -173,8 +173,14 @@ mod multi_account_two_servers_tests {
     }
 
     /// Polls the sync state JSON until it contains `needle`, up to `secs`.
-    async fn wait_state(addr: usize, needle: &str, secs: u64, tag: &str) -> String {
-        let end = std::time::Instant::now() + Duration::from_secs(secs);
+    /// Bound of every wait here: none of them is about speed, it only keeps a
+    /// broken run from hanging. A recovery waits out the sync loop's backoff step
+    /// (up to 60 s; 20 s after three failures), so a 25 s bound was missed on a
+    /// loaded machine with the loop working.
+    const HANG_GUARD: Duration = Duration::from_secs(120);
+
+    async fn wait_state(addr: usize, needle: &str, tag: &str) -> String {
+        let end = std::time::Instant::now() + HANG_GUARD;
         loop {
             let st = state(addr).await;
             if st.contains(needle) { return st; }
@@ -214,13 +220,16 @@ mod multi_account_two_servers_tests {
         }).await.unwrap()
     }
 
-    /// Polls the handle's timeline until it contains `needle` (15 s at most).
+    /// Polls the handle's timeline until it contains `needle`.
     async fn wait_for(addr: usize, room: &'static str, needle: &str, tag: &str) -> String {
+        let end = std::time::Instant::now() + HANG_GUARD;
         let mut last = String::new();
-        for i in 0..60 {
+        let mut i = 0;
+        while std::time::Instant::now() < end {
             last = timeline(addr, room, format!("tl:{tag}{i}")).await;
             if last.contains(needle) { return last; }
             tokio::time::sleep(Duration::from_millis(250)).await;
+            i += 1;
         }
         panic!("{needle} never reached its handle ({tag}); last timeline: {last}");
     }
@@ -338,12 +347,12 @@ mod multi_account_two_servers_tests {
         let (hb, sb, st_b) = account(&b, "DEVB").await;
         wait_for(ha, a.room, "from-a", "a1").await;
         wait_for(hb, b.room, "from-b", "b1").await;
-        wait_state(hb, "\"synced\"", 10, "b initially").await;
+        wait_state(hb, "\"synced\"", "b initially").await;
 
         // B's /sync starts answering 400 M_UNKNOWN; A's mock stays healthy.
         b.fail_sync.store(true, Ordering::SeqCst);
         b.queue("b-2");
-        let stb = wait_state(hb, "\"failing\"", 20, "b failing").await;
+        let stb = wait_state(hb, "\"failing\"", "b failing").await;
         assert!(!stb.contains("\"phase\":\"synced\""), "B must not report synced while failing: {stb}");
         a.queue("a-2");
         let tl_a = wait_for(ha, a.room, "a-2", "a2").await;
@@ -357,7 +366,7 @@ mod multi_account_two_servers_tests {
         // B's server recovers: the same handle (no re-init) receives b-2 and reports synced again.
         b.fail_sync.store(false, Ordering::SeqCst);
         let tl_b = {
-            let end = std::time::Instant::now() + Duration::from_secs(25);
+            let end = std::time::Instant::now() + HANG_GUARD;
             loop {
                 let t = timeline(hb, b.room, "tl:b-rec".into()).await;
                 if t.contains("b-2") { break t; }
@@ -366,7 +375,7 @@ mod multi_account_two_servers_tests {
             }
         };
         assert!(!tl_b.contains("a-2"), "{tl_b}");
-        wait_state(hb, "\"phase\":\"synced\"", 15, "b recovered").await;
+        wait_state(hb, "\"phase\":\"synced\"", "b recovered").await;
 
         for h in [ha, hb] { destroy(h).await; }
         sa.abort(); sb.abort();

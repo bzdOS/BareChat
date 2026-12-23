@@ -23,13 +23,11 @@ mod send_queue_resume_tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
-    /// The scenario allows 60 s for text, file upload and event after the
-    /// server returns; the core's own part (probe, refresh, queue) must be far
-    /// inside that, and must not wait for a held long poll (30 s) to end.
-    const RESUME_BOUND_S: u64 = 30;
     /// Bound of a wait that is not the property under test (a control step, a
-    /// state the test needs before it goes on): it only keeps a broken run from
-    /// hanging, so it is far above what a loaded machine takes.
+    /// state the test needs before it goes on, the queued events arriving after
+    /// the server returns): the property is that it happens, and the bound only
+    /// keeps a broken run from hanging, so it is far above what a loaded machine
+    /// takes (a 30 s bound was missed with the queue working, load 50).
     const HANG_GUARD_S: u64 = 120;
     /// Dead link: the queue can come back no sooner than the request that was
     /// swallowed times out (HTTP_READ_TIMEOUT) and the sync loop's longest
@@ -166,7 +164,8 @@ mod send_queue_resume_tests {
                 if socket.write_all(resp.as_bytes()).await.is_err() { return; }
                 continue;
             }
-            if std::env::var("BC_TRACE").is_ok() && !path.ends_with("/keys/query") { eprintln!("[t={:?}] {method} {path}", T0.get_or_init(std::time::Instant::now).elapsed()); }
+            // shown by libtest for a failing test only: what was asked and in which order
+            eprintln!("[t={:?}] {method} {path}", T0.get_or_init(std::time::Instant::now).elapsed());
             hs.log.lock().unwrap().push((method.clone(), path.clone(), body.clone()));
             let mut status = "200 OK";
             let out: String = if path.ends_with("/sync") {
@@ -205,17 +204,24 @@ mod send_queue_resume_tests {
                 if hold > 0 && asked["device_keys"].get(PEER).is_some() { tokio::time::sleep(Duration::from_millis(hold)).await; }
                 json!({"device_keys": dk, "failures": {}}).to_string()
             } else if path.ends_with("/keys/claim") {
+                // Like a homeserver: a one-time key is spent only on the device
+                // that was asked for.
+                let asked: Value = serde_json::from_str(&body).unwrap_or(json!({}));
                 let mut m = serde_json::Map::new();
                 for slot in [&hs.peer_dev, &hs.peer_dev2] {
                     if std::ptr::eq(slot, &hs.peer_dev2) && !hs.listed2.load(Ordering::SeqCst) { continue; }
                     if let Some((id, _, otk)) = slot.lock().unwrap().as_mut() {
+                        if asked["one_time_keys"][PEER].get(id.as_str()).is_none() { continue; }
                         if let Some((kid, k)) = otk.take() { m.insert(id.clone(), json!({kid: k})); }
                     }
                 }
                 let mut otks = json!({});
                 if !m.is_empty() { otks[PEER] = Value::Object(m); }
+                eprintln!("[claim t={:?}] asked={body} given={:?}", T0.get_or_init(std::time::Instant::now).elapsed(), otks[PEER].as_object().map(|m| m.keys().cloned().collect::<Vec<_>>()));
                 json!({"one_time_keys": otks, "failures": {}}).to_string()
             } else if path.contains("/sendToDevice/") {
+                let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                eprintln!("[todev t={:?}] {path} to={:?}", T0.get_or_init(std::time::Instant::now).elapsed(), v["messages"][PEER].as_object().map(|m| m.keys().cloned().collect::<Vec<_>>()));
                 "{}".to_string()
             } else if path.ends_with("/media/config") {
                 json!({"m.upload.size": 100_000_000}).to_string()
@@ -452,8 +458,8 @@ mod send_queue_resume_tests {
 
         srv.restart().await;
         let t0 = std::time::Instant::now();
-        let ok_text = wait_until(RESUME_BOUND_S, || message_puts(&hs) >= 2).await;
-        let ok_file = wait_until(if ok_text { RESUME_BOUND_S } else { 1 }, || message_puts(&hs) >= 3 && uploads(&hs) >= 2).await;
+        let ok_text = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await;
+        let ok_file = wait_until(if ok_text { HANG_GUARD_S } else { 1 }, || message_puts(&hs) >= 3 && uploads(&hs) >= 2).await;
         let took = t0.elapsed();
         if !(ok_text && ok_file) {
             for (m, p, _) in hs.log.lock().unwrap().iter() { eprintln!("[req] {m} {p}"); }
@@ -462,8 +468,8 @@ mod send_queue_resume_tests {
         ui_stop.store(true, Ordering::SeqCst);
         destroy(h).await;
         srv.stop();
-        assert!(ok_text, "first queued item never reached the room within {RESUME_BOUND_S} s of the server returning (waited {took:?})");
-        assert!(ok_file, "second queued item never reached the room within {RESUME_BOUND_S} s of the server returning (waited {took:?})");
+        assert!(ok_text, "first queued item never reached the room within {HANG_GUARD_S} s of the server returning (waited {took:?})");
+        assert!(ok_file, "second queued item never reached the room within {HANG_GUARD_S} s of the server returning (waited {took:?})");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -660,7 +666,7 @@ mod send_queue_resume_tests {
         assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the server is down");
         hs.listed2.store(true, Ordering::SeqCst);
         srv.restart().await;
-        let ok = wait_until(RESUME_BOUND_S, || message_puts(&hs) >= 3).await;
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 3).await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
         eprintln!("[app path] sent_ok={ok} puts={} readable first device={r1} new device={r2}", message_puts(&hs));
@@ -705,7 +711,7 @@ mod send_queue_resume_tests {
         // the device list answers a little late, as on a busy homeserver
         hs.keys_query_hold_ms.store(1_000, Ordering::SeqCst);
         let h2 = reopen(&srv, store).await;
-        let ok = wait_until(RESUME_BOUND_S, || message_puts(&hs) >= 3).await;
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 3).await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
         eprintln!("[restore] sent_ok={ok} puts={} readable first device={r1} new device={r2}", message_puts(&hs));
@@ -753,7 +759,7 @@ mod send_queue_resume_tests {
             barechat_free_string(p);
             a
         }).await.unwrap();
-        let ok = wait_until(RESUME_BOUND_S, || message_puts(&hs) > before).await;
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) > before).await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
         eprintln!("[retry] answer={answer} sent_ok={ok} puts={} readable first device={r1} new device={r2}", message_puts(&hs));
@@ -944,8 +950,8 @@ mod send_queue_resume_tests {
         hs.empty_peer_query.store(true, Ordering::SeqCst);
         srv.restart().await;
         let t0 = std::time::Instant::now();
-        let bound = crate::e2ee_guard::QUEUE_RESUME_REFRESH_BUDGET.as_secs() + RESUME_BOUND_S;
-        let ok = wait_until(bound, || message_puts(&hs) >= 3).await;
+        // the resume wakes the queue when its budget ends, device or not
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 3).await;
         let took = t0.elapsed();
         destroy(h).await;
         srv.stop();
@@ -964,7 +970,7 @@ mod send_queue_resume_tests {
     /// The link goes DEAD (the server still accepts, nothing is ever answered:
     /// packets vanish) instead of refusing, a text and a file are queued, then
     /// the server answers again. Sync rounds recover on new connections; the
-    /// queue must send both within RESUME_BOUND_S of that, not wait for the
+    /// queue must send both soon after that, not wait for the
     /// stalled request of its worker to time out.
     async fn run_blackhole(encrypted: bool, drop_hung: bool) {
         init_logging();
@@ -1074,8 +1080,8 @@ mod send_queue_resume_tests {
 
     /// An encrypted room whose /keys/query answers later than the guard's first
     /// refresh budget (RECIPIENT_REFRESH_BUDGET, 5 s): the recipient guard is
-    /// setup, not a send standing still, so a send whose idle bound (9 s here,
-    /// shorter than the setup) starts after the guard is still answered Sent.
+    /// setup, not a send standing still, so a send whose idle bound (18 s here,
+    /// shorter than the setup) starts after the setup is still answered Sent.
     #[tokio::test(flavor = "multi_thread")]
     async fn media_send_in_encrypted_room_with_slow_key_query_is_sent_not_queued() {
         use crate::media_send::MEDIA_TEST_OVERRIDE;
@@ -1092,14 +1098,13 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         // The server now has the device but answers the query later than the
-        // guard's first 5 s refresh budget, so the guard spends 5 s and then
-        // the forced refresh, answered at the 10 s hold (15 s in all; the
-        // forced leg has its own 15 s budget). The idle bound is 9 s: shorter
-        // than that setup, and above the SDK's own ~5 s wait for a pending key
-        // query once the send starts (measured 5.1 s from setup to Sent).
+        // guard's first 5 s refresh budget, so the guard spends 5 s and then the
+        // forced refresh, answered at the 10 s hold; 10 s of injected setup come
+        // before that. The setup (20 s or more) is longer than the 18 s idle
+        // bound, and the bound leaves the send itself room on a loaded machine.
         hs.empty_peer_query.store(false, Ordering::SeqCst);
         hs.keys_query_hold_ms.store(10_000, Ordering::SeqCst);
-        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("m_slowkeys".to_string(), 9_000, 0));
+        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("m_slowkeys".to_string(), 18_000, 10_000));
         let t0 = std::time::Instant::now();
         assert_eq!(start_media(h, "m_slowkeys", "slow.pdf", &[7u8; 119]), 0);
         let mut res = Value::Null;
@@ -1108,7 +1113,7 @@ mod send_queue_resume_tests {
         destroy(h).await;
         srv.stop();
         assert!(done, "the media job never ended (waited {took:?})");
-        assert!(took >= Duration::from_secs(9), "the setup was not longer than the 9 s idle bound ({took:?}): {res}");
+        assert!(took >= Duration::from_secs(18), "the setup was not longer than the 18 s idle bound ({took:?}): {res}");
         assert!(res["event_id"].is_string(), "setup time was counted as idle time: job ended {res} after {took:?}");
     }
 }

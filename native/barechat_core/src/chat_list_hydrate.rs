@@ -117,6 +117,11 @@ async fn hydrate_pass(account: &AccountState, client: &Client) {
                         m.set_latest_event(&id, ev);
                     }
                     m.apply_backfill(&id, b.time, b.members);
+                    drop(m);
+                    // No page was read: ask again on a later tick.
+                    if !b.page_read {
+                        account.hydrate_gate.backfilled.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+                    }
                 }
                 // The read failed (offline): a later tick may try again.
                 Err(()) => {
@@ -207,12 +212,16 @@ pub(crate) struct Backfill {
     pub time: i64,
     /// Joined members once loaded; 0 = unknown.
     pub members: u32,
+    /// Whether the back-pagination page was read. Without it `preview` and
+    /// `time` are empty: the local cache may be older than the room's latest
+    /// event.
+    pub page_read: bool,
 }
 
 /// One back-pagination page of the room's timeline (the newest events, an
 /// undecryptable one included) and the member list, then what the local cache
 /// and store hold. `Err` only when no read could reach the server.
-async fn backfill_room(client: &Client, room_id: &str) -> Result<Backfill, ()> {
+pub(crate) async fn backfill_room(client: &Client, room_id: &str) -> Result<Backfill, ()> {
     use matrix_sdk::RoomMemberships;
     let rid = ruma::RoomId::parse(room_id).map_err(|_| ())?;
     let room = client.get_room(&rid).ok_or(())?;
@@ -223,9 +232,13 @@ async fn backfill_room(client: &Client, room_id: &str) -> Result<Backfill, ()> {
     if paged.is_err() && !members_ok {
         return Err(());
     }
-    let events = cache.events().await.map_err(|_| ())?;
-    let jsons: Vec<serde_json::Value> =
-        events.iter().filter_map(crate::room_json::timeline_event_to_json).collect();
+    let page_read = paged.is_ok();
+    let jsons: Vec<serde_json::Value> = if page_read {
+        let events = cache.events().await.map_err(|_| ())?;
+        events.iter().filter_map(crate::room_json::timeline_event_to_json).collect()
+    } else {
+        Vec::new()
+    };
     let time = crate::room_json::row_latest_from_cached(&jsons).map_or(0, |(t, _)| t as i64);
     let preview = pick_preview(&jsons);
     let members = room
@@ -233,5 +246,5 @@ async fn backfill_room(client: &Client, room_id: &str) -> Result<Backfill, ()> {
         .await
         .map(|m| m.len() as u32)
         .unwrap_or(0);
-    Ok(Backfill { preview, time, members })
+    Ok(Backfill { preview, time, members, page_read })
 }
