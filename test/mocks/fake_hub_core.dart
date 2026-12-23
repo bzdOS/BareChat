@@ -89,6 +89,10 @@ class FakeHub {
 
   final keys = FakeStoreKeys();
 
+  /// A core that takes the storage key and leaves the device key in the open.
+  bool ignoresKey = false;
+  bool _keyed = false;
+
   HubCore core({String directory = '/app-data/hub', bool noKeyring = false}) =>
       HubCore(
         invoke: invoke,
@@ -117,6 +121,7 @@ class FakeHub {
   Object? _answer(String symbol, List<String> args) {
     switch (symbol) {
       case 'barechat_hub_open':
+        _keyed = args[1].isNotEmpty;
         return {'node': 'bc-fake'};
       case 'barechat_hub_close':
         return <String, Object?>{};
@@ -135,6 +140,7 @@ class FakeHub {
       case 'barechat_hub_call':
         return _call(args[0], jsonDecode(args[1]) as Map<String, dynamic>);
       case 'barechat_hub_status':
+        return _status();
       case 'barechat_hub_sync':
         return state;
       case 'barechat_hub_join':
@@ -142,6 +148,14 @@ class FakeHub {
     }
     throw StateError('unknown export $symbol');
   }
+
+  /// [state] as the core says it: a joined hub also tells how its device key
+  /// lies, unless the test has said so itself.
+  Map<String, Object?> _status() => {
+    if (state['joined'] == true && _keyed)
+      'key_storage': ignoresKey ? 'plain' : 'sealed',
+    ...state,
+  };
 
   Object _call(String action, Map<String, dynamic> args) {
     switch (action) {

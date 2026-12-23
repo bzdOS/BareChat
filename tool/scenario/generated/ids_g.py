@@ -157,6 +157,7 @@ SEMANTICS_IDS = {
         'details': 'startup-error.details',
         'retry': 'startup-error.retry',
         'reset': 'startup-error.reset',
+        'reset-unsent': 'startup-error.reset-unsent',
     },
     'dialog': {
         'confirm': 'dialog.confirm',

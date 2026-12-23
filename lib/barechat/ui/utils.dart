@@ -1480,12 +1480,19 @@ Future<bool> confirmDialog(
   String confirmLabel = 'OK',
   String? cancelLabel,
   bool destructive = false,
+  Widget? note,
 }) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: Text(message),
+      content: note == null
+          ? Text(message)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Text(message), const SizedBox(height: 8), note],
+            ),
       actions: [
         Semantics(
           identifier: DialogIds.cancel,

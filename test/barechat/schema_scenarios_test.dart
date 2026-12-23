@@ -2314,6 +2314,19 @@ final Map<String, Fixture> fixtures = {
     );
     await tester.pumpAndSettle();
   }, _settle),
+  // the full reset asks and names the hub's unsent changes
+  'startup-error-reset-unsent': Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    await tester.pumpWidget(
+      StartupErrorApp(
+        error: 'boom',
+        onRetry: () {},
+        onReset: () async {},
+        hubUnsent: () async => true,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle),
   // presence: the start-up error screen with its cause line and both ways out
   'startup-error-presence': Fixture((tester) async {
     _bigView(tester, const Size(800, 1600));

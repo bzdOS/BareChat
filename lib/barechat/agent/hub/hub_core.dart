@@ -35,6 +35,13 @@ class HubError implements Exception {
   String toString() => message;
 }
 
+/// The hub's device key lies in the open although the core was given a key to
+/// seal it with.
+class HubKeyNotSealed extends HubError {
+  const HubKeyNotSealed()
+    : super('the hub did not seal the device key; the connection is not usable');
+}
+
 /// The secure storage did not give the hub's key. Nothing on disk changed: a
 /// connection stays, and the next use asks again.
 class HubKeyUnavailable extends HubError {
@@ -117,6 +124,8 @@ class HubCore {
 
   /// How long the secure storage is waited for.
   final Duration keyBudget;
+  /// The open hub was given a storage key.
+  bool _sealing = false;
   Future<void>? _opening;
 
   /// Open tasks of the whole hub as last read; null until the rooms were.
@@ -182,11 +191,28 @@ class HubCore {
 
   /// The core takes an empty [key] as "there is no secure storage".
   Future<void> _openWith(String dir, String key) async {
+    _sealing = false;
     try {
       await _ask('barechat_hub_open', [dir, key]);
     } on HubError catch (e) {
       if (key.isEmpty) rethrow;
       throw HubError(e.message.replaceAll(key, '…'));
+    }
+    _sealing = key.isNotEmpty;
+    await _checkSealed();
+  }
+
+  /// A core that was given a key and keeps the device key in the open is an
+  /// error, never a working connection. A hub that has not joined holds no
+  /// device key yet, so there is nothing to ask of it.
+  Future<void> _checkSealed() async {
+    if (!_sealing) return;
+    final status = await _ask('barechat_hub_status');
+    if (status is Map &&
+        status['joined'] == true &&
+        status['key_storage'] != 'sealed') {
+      AgentLog.error('HubCore', 'hub_key_not_sealed');
+      throw const HubKeyNotSealed();
     }
   }
 
@@ -306,6 +332,7 @@ class HubCore {
     } on HubError catch (e) {
       throw HubError(scrubInvite(e.message, invite));
     }
+    await _checkSealed();
   }
 
   static String scrubInvite(String text, String invite) {

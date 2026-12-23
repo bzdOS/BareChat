@@ -9,6 +9,7 @@
 // intent: the library is the one the app's own loader finds, so a missing or
 //   stale core fails here; only `BARECHAT_ALLOW_NO_CORE=1` skips, by name.
 // END_AI_HEADER
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
@@ -73,8 +74,42 @@ void main() {
       view = await core.view((await core.rooms()).single.id);
       expect(_titles(view, 'closed'), isEmpty);
     },
-    skip: Platform.environment['BARECHAT_ALLOW_NO_CORE'] == '1'
-        ? 'BARECHAT_ALLOW_NO_CORE=1: the hub core was not exercised'
-        : false,
+    skip: _skip,
   );
+
+  // The core writes the device key before it reaches for the repository, so a
+  // port nobody listens on is enough to see how the key lies on disk.
+  test('the device key on disk cannot be read without the storage key', () async {
+    SharedPreferences.setMockInitialValues({});
+    final dir = Directory.systemTemp.createTempSync('hub-real-key');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final made = await Process.run('ssh-keygen', [
+      '-q', '-t', 'ed25519', '-N', '', '-C', '', '-f', '${dir.path}/pair', //
+    ]);
+    expect(made.exitCode, 0, reason: '${made.stderr}');
+    final private = File('${dir.path}/pair').readAsStringSync();
+    final record = jsonEncode({
+      'url': 'ssh://git@127.0.0.1:1/hub.git',
+      'host_key': File('${dir.path}/pair.pub').readAsStringSync().trim(),
+      'node': 'bc-abcd1234',
+      'key': private,
+    });
+    File('${dir.path}/pair').deleteSync();
+
+    Future<String> hubDir() async => '${dir.path}/hub';
+    final core = HubCore(directory: hubDir);
+    await core.rooms();
+    await expectLater(core.join(record), throwsA(isA<HubError>()));
+
+    final kept = File('${dir.path}/hub/.git/mrgd-remote/key').readAsBytesSync();
+    expect(latin1.decode(kept), startsWith('mrgd-sealed-key-1\n'));
+    final body = private.split('\n')[1];
+    for (final file in Directory('${dir.path}/hub').listSync(recursive: true).whereType<File>()) {
+      expect(latin1.decode(file.readAsBytesSync()), isNot(contains(body)), reason: file.path);
+    }
+  }, skip: _skip);
 }
+
+final Object _skip = Platform.environment['BARECHAT_ALLOW_NO_CORE'] == '1'
+    ? 'BARECHAT_ALLOW_NO_CORE=1: the hub core was not exercised'
+    : false;

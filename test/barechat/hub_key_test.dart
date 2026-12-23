@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/fake_hub_core.dart';
 import '../mocks/mock_matrix_backend.dart';
+import 'support/finders.g.dart';
 
 const _dir = '/app-data/hub';
 const _sealed = {'state': 'offline', 'joined': true, 'key_storage': 'sealed'};
@@ -117,6 +118,28 @@ void main() {
         throwsA(isA<HubKeyUnavailable>()),
       );
       expect(hub.count('barechat_hub_rooms'), 0);
+    });
+
+    test('a joined hub whose key the core left in the open is refused', () async {
+      final hub = FakeHub()
+        ..ignoresKey = true
+        ..state = {'state': 'synced', 'joined': true};
+      await expectLater(hub.core().rooms(), throwsA(isA<HubKeyNotSealed>()));
+      expect(hub.count('barechat_hub_rooms'), 0);
+    });
+
+    test('a core that says nothing about the key of a joined hub is refused', () async {
+      final hub = FakeHub()..state = {'joined': true, 'key_storage': null};
+      await expectLater(hub.core().rooms(), throwsA(isA<HubKeyNotSealed>()));
+    });
+
+    test('a join that leaves the key in the open is not a success', () async {
+      final hub = FakeHub()
+        ..ignoresKey = true
+        ..stateAfterJoin = {'state': 'synced', 'joined': true};
+      final core = hub.core();
+      await core.rooms();
+      await expectLater(core.join('code'), throwsA(isA<HubKeyNotSealed>()));
     });
 
     test(
@@ -232,13 +255,10 @@ void main() {
       );
       await t.pumpWidget(screen!);
       await t.pumpAndSettle();
-      await t.tap(find.bySemanticsIdentifier(StartupErrorIds.reset));
+      await t.tap(StartupErrorFinders.reset);
       await t.pumpAndSettle();
-      final l10n = L10n.of(
-        t.element(find.bySemanticsIdentifier(DialogIds.confirm)),
-      );
       expect(
-        find.textContaining(l10n.startupResetHubUnsent),
+        StartupErrorFinders.resetUnsent,
         unsent ? findsOneWidget : findsNothing,
       );
     });
@@ -257,7 +277,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(
-      find.bySemanticsIdentifier(HubOverviewIds.keyUnavailable),
+      HubOverviewFinders.keyUnavailable,
       findsOneWidget,
     );
     expect(hub.keys.made, 0);

@@ -117,9 +117,13 @@ extension on StartupErrorApp {
     final ok = await confirmDialog(
       context,
       title: l10n.startupResetConfirmTitle,
-      message: unsent
-          ? '${l10n.startupResetConfirmMessage}\n${l10n.startupResetHubUnsent}'
-          : l10n.startupResetConfirmMessage,
+      message: l10n.startupResetConfirmMessage,
+      note: unsent
+          ? withSemanticsId(
+              StartupErrorIds.resetUnsent,
+              Text(l10n.startupResetHubUnsent),
+            )
+          : null,
       confirmLabel: l10n.reset,
       cancelLabel: l10n.cancel,
       destructive: true,

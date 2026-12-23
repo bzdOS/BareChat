@@ -170,6 +170,7 @@ pub mod startup_error {
     pub const DETAILS: &str = "startup-error.details";
     pub const RETRY: &str = "startup-error.retry";
     pub const RESET: &str = "startup-error.reset";
+    pub const RESET_UNSENT: &str = "startup-error.reset-unsent";
 }
 
 pub mod dialog {

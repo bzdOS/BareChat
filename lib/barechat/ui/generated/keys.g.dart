@@ -291,6 +291,7 @@ abstract final class StartupErrorIds {
   static const details = 'startup-error.details';
   static const retry = 'startup-error.retry';
   static const reset = 'startup-error.reset';
+  static const resetUnsent = 'startup-error.reset-unsent';
 }
 
 abstract final class StartupErrorKeys {

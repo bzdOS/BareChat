@@ -422,6 +422,8 @@ abstract final class StartupErrorFinders {
   static Finder get retryByKey => find.byKey(StartupErrorKeys.retry);
   static Finder get reset => find.bySemanticsIdentifier(StartupErrorIds.reset);
   static Finder get resetByKey => find.byKey(StartupErrorKeys.reset);
+  static Finder get resetUnsent =>
+      find.bySemanticsIdentifier(StartupErrorIds.resetUnsent);
 }
 
 abstract final class DialogFinders {

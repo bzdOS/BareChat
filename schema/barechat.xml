@@ -169,6 +169,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="details" kind="text" semantics-id="startup-error.details" key="startup_error_details" />
     <widget id="retry" kind="button" semantics-id="startup-error.retry" key="startup_error_retry_button" l10n-key="retry" />
     <widget id="reset" kind="button" semantics-id="startup-error.reset" key="startup_error_reset_button" l10n-key="startupResetButton" />
+    <widget id="reset-unsent" kind="text" semantics-id="startup-error.reset-unsent" l10n-key="startupResetHubUnsent" />
   </screen>
 
   <screen id="dialog">
@@ -855,6 +856,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <!-- Presence of the start-up error screen: the title and the cause line,
        plus the retry and the reset way out when one is offered. All four are
        in the default state of the screen, so no state has to be opened first. -->
+  <scenario id="startup-error-reset-unsent">
+    <step id="ask-reset" action="tap" semantics-id="startup-error.reset" platforms="headless" />
+    <step id="expect-unsent" action="expect-text" semantics-id="startup-error.reset-unsent" l10n-key="startupResetHubUnsent" platforms="headless" />
+  </scenario>
+
   <scenario id="startup-error-presence">
     <step id="expect-title" action="expect-present" semantics-id="startup-error.title" platforms="headless" />
     <step id="expect-details" action="expect-present" semantics-id="startup-error.details" platforms="headless" />

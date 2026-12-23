@@ -1,0 +1,4 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+ask-reset	tap	startup-error.reset	-	-	-	-	-	yes
+expect-unsent	expect-text	startup-error.reset-unsent	-	startupResetHubUnsent	-	-	-	yes
