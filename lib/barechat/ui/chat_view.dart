@@ -10,6 +10,7 @@
 /// controller. Failures the controller reports without a bubble (a failed edit
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -5702,7 +5703,7 @@ class BCChatViewController extends BCChatViewState
                   case 'voice_call':
                     _confirmAndStartCall(video: false);
                   case 'unmute':
-                    AppState().setMuted(widget.roomId, false);
+                    storeChoice(context, () => AppState().setMuted(widget.roomId, false));
                     if (mounted) setState(() {});
                   case 'clear_unread':
                     AppState().toggleUnread(widget.roomId);
@@ -5789,10 +5790,10 @@ class BCChatViewController extends BCChatViewState
                   case 'user_settings':
                     context.push('/bc/settings');
                   case 'mute':
-                    AppState().setMuted(
+                    storeChoice(context, () => AppState().setMuted(
                       widget.roomId,
                       !AppState().isMuted(widget.roomId),
-                    );
+                    ));
                   case 'mentions_only':
                     final app = AppState();
                     // T0.2 seam-1 fix: was toggling a global, never-declared
@@ -5803,7 +5804,7 @@ class BCChatViewController extends BCChatViewState
                     // that actually filters notifications) never looked at
                     // that global key, so nothing changed.
                     final next = !app.isMentionsOnly(widget.roomId);
-                    app.setMentionsOnly(widget.roomId, next);
+                    storeChoice(context, () => app.setMentionsOnly(widget.roomId, next));
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -6562,10 +6563,10 @@ class BCChatViewController extends BCChatViewState
               break;
             case LogicalKeyboardKey.keyM:
               if (shiftPressed) {
-                AppState().setMuted(
+                storeChoice(context, () => AppState().setMuted(
                   widget.roomId,
                   !AppState().isMuted(widget.roomId),
-                );
+                ));
                 return KeyEventResult.handled;
               }
               if (HardwareKeyboard.instance.isAltPressed) {

@@ -8,6 +8,7 @@
 // END_MEDIA_SETTINGS
 
 /// Media settings: auto-display images (#1747), sticker size (#2491), GIF autoplay
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show MediaSettingsIds, MediaSettingsKeys;
@@ -153,7 +154,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                 value: _app.doubleOf(SettingKeys.fontSize),
                 min: 11,
                 max: 22,
-                onChanged: (v) => _app.setDouble(SettingKeys.fontSize, v),
+                onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.fontSize, v)),
                 divisions: 11,
               )),
             ),
@@ -164,7 +165,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: withSemanticsId(MediaSettingsIds.autoLoadImages, SwitchListTile(
               title: Text(l10n.autoLoadImages),
               value: _app.boolOf(SettingKeys.autoImages),
-              onChanged: (v) => _app.setBool(SettingKeys.autoImages, v),
+              onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.autoImages, v)),
               secondary: const Icon(Icons.image),
             )),
           ),
@@ -224,14 +225,14 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             title: Text(l10n.showLinkPreviews),
             subtitle: Text(l10n.showLinkPreviewsDescription),
             value: _app.boolOf(SettingKeys.linkPreviews),
-            onChanged: (v) => _app.setBool(SettingKeys.linkPreviews, v),
+            onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.linkPreviews, v)),
             secondary: const Icon(Icons.link),
           )),
           withSemanticsId(MediaSettingsIds.showCaptions, SwitchListTile(
             title: Text(l10n.showImageCaptions),
             subtitle: Text(l10n.showImageCaptionsDescription),
             value: _app.boolOf(SettingKeys.showCaptions),
-            onChanged: (v) => _app.setBool(SettingKeys.showCaptions, v),
+            onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.showCaptions, v)),
             secondary: const Icon(Icons.subtitles),
           )),
           ListTile(
@@ -243,7 +244,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                 value: _app.doubleOf(SettingKeys.stickerSize),
                 min: 50,
                 max: 150,
-                onChanged: (v) => _app.setDouble(SettingKeys.stickerSize, v),
+                onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.stickerSize, v)),
                 divisions: 10,
               )),
             ),
@@ -260,7 +261,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                     : _app.doubleOf(SettingKeys.previewLines),
                 min: 1,
                 max: 15,
-                onChanged: (v) => _app.setDouble(SettingKeys.previewLines, v),
+                onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.previewLines, v)),
                 divisions: 14,
               )),
             ),
@@ -279,7 +280,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                     : _app.doubleOf(SettingKeys.bubbleRadius),
                 min: 4,
                 max: 20,
-                onChanged: (v) => _app.setDouble(SettingKeys.bubbleRadius, v),
+                onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.bubbleRadius, v)),
                 divisions: 8,
               )),
             ),

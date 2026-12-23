@@ -59,6 +59,8 @@
 // mouse/touch-only `onLongPress` (where present) is correctly NOT reachable
 // via keyboard activation (matching message_bubble.dart's already-documented
 // `InkWell` activation limitation).
+import 'dart:async';
+
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
@@ -213,7 +215,9 @@ void main() {
         // before the first pump is overwritten by the (login-less, hence
         // empty) server answer. The server is the source of truth for the
         // flag now, so mute the room after that initial sync has landed.
-        await tester.runAsync(() => AppState().setMuted(_roomId, true));
+        // Not awaited: there is no server here, and a refused write would put
+        // the flag back. It shows at once, which is what the menu reads.
+        unawaited(AppState().setMuted(_roomId, true));
         await tester.pump();
 
         await openRoomOptionsByKeyboard(tester);

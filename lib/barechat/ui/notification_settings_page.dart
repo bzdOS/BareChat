@@ -8,6 +8,7 @@
 /// UnifiedPush provider carries notifications (#2250/#2268/#2851/#3212/#3231).
 /// Complements the per-room override in room_settings.dart.
 // END_NOTIFICATION_SETTINGS
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/app_state.dart';
@@ -88,10 +89,20 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
         ),
       ),
     );
-    if (choice == null || choice == _currentDistributor) return;
-    await _app.push.chooseDistributor(choice);
-    if (!mounted) return;
+    if (!mounted || choice == null || choice == _currentDistributor) return;
+    final was = _currentDistributor;
     setState(() => _currentDistributor = choice);
+    final chosen = await storeChoice(
+      context,
+      () async {
+        await _app.push.chooseDistributor(choice);
+        return true;
+      },
+      revert: () {
+        if (mounted) setState(() => _currentDistributor = was);
+      },
+    );
+    if (!chosen || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(L10n.of(context).usingProviderForPush(choice))),
     );
@@ -113,7 +124,7 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
                 'bool' => SwitchListTile(
                   title: Text(settingLabel(l10n, row)),
                   value: _app.boolOf(row.key),
-                  onChanged: (v) => _app.setBool(row.key, v),
+                  onChanged: (v) => storeChoice(context, () => _app.setBool(row.key, v)),
                   secondary: Icon(bcIcon(row.icon)),
                 ),
                 _ => ListTile(
@@ -125,7 +136,7 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
                     max: row.max,
                     divisions: row.divisions > 0 ? row.divisions : null,
                     label: '${_app.doubleOf(row.key).round()}s',
-                    onChanged: (v) => _app.setDouble(row.key, v),
+                    onChanged: (v) => storeChoice(context, () => _app.setDouble(row.key, v)),
                   ),
                 ),
               },
@@ -167,7 +178,9 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
                 ),
               ],
               onChanged: (v) {
-                if (v != null) _app.setNotificationSound(v);
+                if (v != null) {
+                  storeChoice(context, () => _app.setNotificationSound(v));
+                }
               },
             ),
           ),

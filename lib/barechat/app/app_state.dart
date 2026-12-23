@@ -135,11 +135,42 @@ class AppState extends ChangeNotifier {
   /// UI locale override (e.g. 'ru', 'en'); empty = follow system.
   String _locale = '';
   String get locale => _locale;
-  Future<void> setLocale(String value) async {
-    _locale = value;
+  Future<bool> setLocale(String value) => _keep(
+    value,
+    () => _locale,
+    (v) => _locale = v,
+    (p) => p.setString(PrefKeys.appLocale, value),
+  );
+
+  // START_KEEP_CHOICE
+  /// purpose: Every stored choice goes this way: listeners see [next] at once,
+  ///   the disk follows.
+  /// output: false when the disk refused; the previous value is back then,
+  ///   unless a newer choice has replaced this one.
+  Future<bool> _keep<T>(
+    T next,
+    T Function() read,
+    void Function(T) apply,
+    Future<bool> Function(SharedPreferences) write,
+  ) async {
+    final previous = read();
+    apply(next);
     notifyListeners();
-    (await SharedPreferences.getInstance()).setString(PrefKeys.appLocale, value);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (await write(prefs)) return true;
+      // The plugin's cache already holds the refused value: read the disk.
+      await prefs.reload();
+    } catch (e) {
+      debugPrint('preference write failed: $e');
+    }
+    if (read() == next) {
+      apply(previous);
+      notifyListeners();
+    }
+    return false;
   }
+  // END_KEEP_CHOICE
 
   /// Custom chat wallpaper image path (REQ-MEDIA-012, FC #783/#282) — null
   /// means "no wallpaper, use the plain chat-background color/tint below".
@@ -149,40 +180,37 @@ class AppState extends ChangeNotifier {
   /// only persists *which path* to load, mirroring [_locale]'s pattern.
   String? _wallpaperPath;
   String? get wallpaperPath => _wallpaperPath;
-  Future<void> setWallpaperPath(String? value) async {
-    _wallpaperPath = value;
-    notifyListeners();
-    final p = await SharedPreferences.getInstance();
-    if (value == null) {
-      await p.remove(PrefKeys.wallpaperPath);
-    } else {
-      await p.setString(PrefKeys.wallpaperPath, value);
-    }
-  }
+  Future<bool> setWallpaperPath(String? value) => _keep(
+    value,
+    () => _wallpaperPath,
+    (v) => _wallpaperPath = v,
+    (p) => value == null
+        ? p.remove(PrefKeys.wallpaperPath)
+        : p.setString(PrefKeys.wallpaperPath, value),
+  );
 
   /// App lock (PIN on launch/resume) — REQ-MISC-002, REQ-PLAT-017/018.
   /// The toggle lives here like [_locale]; the PIN itself never does — it's
   /// only ever in secure storage (see AppLockUseCase).
   bool _appLockEnabled = false;
   bool get appLockEnabled => _appLockEnabled;
-  Future<void> setAppLockEnabled(bool value) async {
-    _appLockEnabled = value;
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setBool('app_lock_enabled', value);
-  }
+  Future<bool> setAppLockEnabled(bool value) => _keep(
+    value,
+    () => _appLockEnabled,
+    (v) => _appLockEnabled = v,
+    (p) => p.setBool('app_lock_enabled', value),
+  );
 
   /// Whether biometric unlock is offered as an alternative to the PIN,
   /// gated behind [appLockEnabled] (REQ-PLAT-018).
   bool _appLockBiometricEnabled = false;
   bool get appLockBiometricEnabled => _appLockBiometricEnabled;
-  Future<void> setAppLockBiometricEnabled(bool value) async {
-    _appLockBiometricEnabled = value;
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setBool(
-      'app_lock_biometric_enabled',
-      value,
-    );
-  }
+  Future<bool> setAppLockBiometricEnabled(bool value) => _keep(
+    value,
+    () => _appLockBiometricEnabled,
+    (v) => _appLockBiometricEnabled = v,
+    (p) => p.setBool('app_lock_biometric_enabled', value),
+  );
 
   /// Muted rooms (roomId → muted). A cache of the server push-rule mode (the
   /// only source of truth, see [setMuted]); never persisted locally.
@@ -197,23 +225,22 @@ class AppState extends ChangeNotifier {
   /// empty/absent = inherit [notificationSound] (#1930).
   final Map<String, String> _roomSound = {};
   String roomSound(String roomId) => _roomSound[roomId] ?? '';
-  Future<void> setRoomSound(String roomId, String sound) async {
-    _roomSound[roomId] = sound;
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setString('sound_$roomId', sound);
-  }
+  Future<bool> setRoomSound(String roomId, String sound) => _keep(
+    sound,
+    () => roomSound(roomId),
+    (v) => _roomSound[roomId] = v,
+    (p) => p.setString('sound_$roomId', sound),
+  );
 
   /// App-wide default notification sound: 'default' or 'silent' (#1556/#1636).
   String _notificationSound = 'default';
   String get notificationSound => _notificationSound;
-  Future<void> setNotificationSound(String value) async {
-    _notificationSound = value;
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setString(
-      'notification_sound',
-      value,
-    );
-  }
+  Future<bool> setNotificationSound(String value) => _keep(
+    value,
+    () => _notificationSound,
+    (v) => _notificationSound = v,
+    (p) => p.setString('notification_sound', value),
+  );
 
   /// The user chose "Continue without an account" on the sign-in form: with no
   /// Matrix session the next start opens the chat shell (the agent's chats,
@@ -608,51 +635,64 @@ class AppState extends ChangeNotifier {
   }
 
   // ── setters ─────────────────────────────────────────────────────
-  Future<void> setBool(String key, bool v) async {
-    _bools[key] = v;
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setBool(key, v);
-  }
+  Future<bool> setBool(String key, bool v) => _keep(
+    v,
+    () => boolOf(key),
+    (x) => _bools[key] = x,
+    (p) => p.setBool(key, v),
+  );
 
-  Future<void> setDouble(String key, double v) async {
-    _doubles[key] = v;
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setDouble(key, v);
-  }
+  Future<bool> setDouble(String key, double v) => _keep(
+    v,
+    () => doubleOf(key),
+    (x) => _doubles[key] = x,
+    (p) => p.setDouble(key, v),
+  );
 
   /// Setter for a generated `type="string"` setting (REQ-CALL-003) — see
   /// [stringOf]. Named distinctly from [SharedPreferences.setString] (which
   /// this calls into) only in the sense that it also updates the in-memory
   /// cache and notifies listeners, mirroring [setBool]/[setDouble].
-  Future<void> setString(String key, String v) async {
-    _settingStrings[key] = v;
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setString(key, v);
-  }
+  Future<bool> setString(String key, String v) => _keep(
+    v,
+    () => stringOf(key),
+    (x) => _settingStrings[key] = x,
+    (p) => p.setString(key, v),
+  );
 
   /// Mute/unmute a room. The server push rule is the only source of truth:
   /// the in-memory flags are a cache that changes at once so the UI answers
   /// instantly, the rule is written right after.
-  Future<void> setMuted(String roomId, bool muted) =>
+  Future<bool> setMuted(String roomId, bool muted) =>
       _setMode(roomId, muted ? 'mute' : null);
 
   /// Set "mentions only" notifications for a room (server push rule).
-  Future<void> setMentionsOnly(String roomId, bool enabled) =>
+  Future<bool> setMentionsOnly(String roomId, bool enabled) =>
       _setMode(roomId, enabled ? 'mentions' : null);
 
   /// Apply [mode] (`'mute'`, `'mentions'` or null for the default) to the
-  /// in-memory flags and write it to the server. When the write fails the
-  /// room is marked stale, so the next [refreshMuted] reads the flags back
-  /// from the server instead of keeping a choice the server never got.
-  Future<void> _setMode(String roomId, String? mode) async {
-    _modeGeneration[roomId] = (_modeGeneration[roomId] ?? 0) + 1;
+  /// in-memory flags and write it to the server. A refused write puts the
+  /// previous mode back (unless a newer choice has replaced this one) and
+  /// marks the room stale, so the next [refreshMuted] reads the server.
+  Future<bool> _setMode(String roomId, String? mode) async {
+    final previous = isMuted(roomId)
+        ? 'mute'
+        : isMentionsOnly(roomId)
+        ? 'mentions'
+        : null;
+    final generation = (_modeGeneration[roomId] ?? 0) + 1;
+    _modeGeneration[roomId] = generation;
     _applyModeFlags(roomId, mode);
     final ok = await _syncNotificationMode(roomId, mode);
     if (ok) {
       _notificationModeLoaded.add(roomId);
     } else {
       _notificationModeLoaded.remove(roomId);
+      if (_modeGeneration[roomId] == generation) {
+        _applyModeFlags(roomId, previous);
+      }
     }
+    return ok;
   }
 
   void _applyModeFlags(String roomId, String? mode) {

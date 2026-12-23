@@ -5,6 +5,7 @@
 // START_THEME_SETTINGS
 /// purpose: Theme selection — OLED dark, light, system, custom accent.
 // END_THEME_SETTINGS
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -129,39 +130,91 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
   }
 
   Future<void> _setMode(ThemeMode m) async {
-    await ThemeController.of(context).setThemeMode(m);
+    final was = _mode;
     setState(() => _mode = m);
-    widget.onChanged?.call(m);
+    final stored = await storeChoice(
+      context,
+      () => ThemeController.of(context).setThemeMode(m),
+      revert: () {
+        if (mounted) setState(() => _mode = was);
+      },
+    );
+    if (stored) widget.onChanged?.call(m);
   }
 
-  Future<void> _setOled(bool v) async {
-    await AppState().setBool(SettingKeys.oledMode, v);
+  Future<void> _setOled(bool v) {
+    final was = _oled;
     setState(() => _oled = v);
+    return storeChoice(
+      context,
+      () => AppState().setBool(SettingKeys.oledMode, v),
+      revert: () {
+        if (mounted) setState(() => _oled = was);
+      },
+    );
   }
 
-  Future<void> _setCompact(bool v) async {
-    await AppState().setBool(SettingKeys.compactMode, v);
+  Future<void> _setCompact(bool v) {
+    final was = _compact;
     setState(() => _compact = v);
+    return storeChoice(
+      context,
+      () => AppState().setBool(SettingKeys.compactMode, v),
+      revert: () {
+        if (mounted) setState(() => _compact = was);
+      },
+    );
   }
 
-  Future<void> _setReduceAnimations(bool v) async {
-    await AppState().setBool(SettingKeys.reduceAnimations, v);
+  Future<void> _setReduceAnimations(bool v) {
+    final was = _reduceAnimations;
     setState(() => _reduceAnimations = v);
+    return storeChoice(
+      context,
+      () => AppState().setBool(SettingKeys.reduceAnimations, v),
+      revert: () {
+        if (mounted) setState(() => _reduceAnimations = was);
+      },
+    );
   }
 
-  Future<void> _setFontSize(double v) async {
-    await AppState().setDouble(SettingKeys.fontSize, v);
+  Future<void> _setFontSize(double v) {
+    final was = _fontSize;
     setState(() => _fontSize = v);
+    return storeChoice(
+      context,
+      () => AppState().setDouble(SettingKeys.fontSize, v),
+      revert: () {
+        if (mounted) setState(() => _fontSize = was);
+      },
+    );
   }
 
-  Future<void> _setAccent(Color? color) async {
-    await ThemeController.of(context).setPrimaryColor(color);
+  Future<void> _setAccent(Color? color) {
+    final was = _accent;
     setState(() => _accent = color);
+    return storeChoice(
+      context,
+      () => ThemeController.of(context).setPrimaryColor(color),
+      revert: () {
+        if (mounted) setState(() => _accent = was);
+      },
+    );
   }
 
-  Future<void> _setChatBackground(int value) async {
-    await AppState().setDouble(SettingKeys.chatBackground, value.toDouble());
+  Future<void> _setChatBackground(int value) {
+    final was = _chatBackground;
     setState(() => _chatBackground = value);
+    return storeChoice(
+      context,
+      () => AppState().setDouble(
+        SettingKeys.chatBackground,
+        value.toDouble(),
+      ),
+      revert: () {
+        if (mounted) setState(() => _chatBackground = was);
+      },
+    );
   }
 
   /// REQ-THEME-025: snapshot the current theme settings to a JSON file,

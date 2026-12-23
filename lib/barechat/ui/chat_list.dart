@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -551,7 +552,7 @@ mixin RoomActions on BCChatListState {
               ),
               onTap: () {
                 Navigator.pop(ctx);
-                _app.setMuted(room.id, !room.isMuted);
+                storeChoice(context, () => _app.setMuted(room.id, !room.isMuted));
               },
             ),
             ListTile(
@@ -566,7 +567,7 @@ mixin RoomActions on BCChatListState {
                 value: _app.isMentionsOnly(room.id),
                 onChanged: (v) {
                   Navigator.pop(ctx);
-                  _app.setMentionsOnly(room.id, v ?? false);
+                  storeChoice(context, () => _app.setMentionsOnly(room.id, v ?? false));
                 },
               ),
             ),

@@ -76,29 +76,32 @@ class ThemeController extends State<ThemeBuilder> {
     });
   }
 
-  Future<void> setThemeMode(ThemeMode newThemeMode) async {
+  Future<bool> setThemeMode(ThemeMode newThemeMode) async {
+    final previous = _themeMode;
+    setState(() => _themeMode = newThemeMode);
     final preferences = _sharedPreferences ??=
         await SharedPreferences.getInstance();
-    await preferences.setString(widget.themeModeSettingsKey, newThemeMode.name);
-    setState(() {
-      _themeMode = newThemeMode;
-    });
+    final stored = await preferences.setString(
+      widget.themeModeSettingsKey,
+      newThemeMode.name,
+    );
+    if (!stored && mounted) setState(() => _themeMode = previous);
+    return stored;
   }
 
-  Future<void> setPrimaryColor(Color? newPrimaryColor) async {
+  Future<bool> setPrimaryColor(Color? newPrimaryColor) async {
+    final previous = _primaryColor;
+    setState(() => _primaryColor = newPrimaryColor);
     final preferences = _sharedPreferences ??=
         await SharedPreferences.getInstance();
-    if (newPrimaryColor == null) {
-      await preferences.remove(widget.primaryColorSettingsKey);
-    } else {
-      await preferences.setInt(
-        widget.primaryColorSettingsKey,
-        newPrimaryColor.hexValue,
-      );
-    }
-    setState(() {
-      _primaryColor = newPrimaryColor;
-    });
+    final stored = newPrimaryColor == null
+        ? await preferences.remove(widget.primaryColorSettingsKey)
+        : await preferences.setInt(
+            widget.primaryColorSettingsKey,
+            newPrimaryColor.hexValue,
+          );
+    if (!stored && mounted) setState(() => _primaryColor = previous);
+    return stored;
   }
 
   @override

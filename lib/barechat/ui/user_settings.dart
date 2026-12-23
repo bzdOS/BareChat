@@ -6,6 +6,7 @@
 /// purpose: The user settings screen: profile, account, security, privacy
 ///   and story visibility entries for the signed-in account.
 // END_USER_SETTINGS
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
 import 'dart:io';
@@ -96,6 +97,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
   void initState() {
     super.initState();
     _nameCtrl.addListener(_onNameChanged);
+    // The preference rows show what AppState holds, also after it puts a
+    // refused choice back.
+    AppState().addListener(_onAppState);
     _syncSub = _backend.onSync.listen((r) {
       // Local re-emissions carry an empty nextBatch; only a server sync counts.
       if (mounted && r.nextBatch.isNotEmpty) {
@@ -113,8 +117,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
     if (mounted) setState(() => _biometricAvailable = available);
   }
 
+  void _onAppState() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    AppState().removeListener(_onAppState);
     _syncSub?.cancel();
     _nameCtrl.removeListener(_onNameChanged);
     _nameCtrl.dispose();
@@ -956,7 +965,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
     if (enable) {
       final saved = await context.push<bool>('/bc/settings/applock/setup');
       if (saved == true) {
-        await AppState().setAppLockEnabled(true);
+        if (!mounted) return;
+        await storeChoice(context, () => AppState().setAppLockEnabled(true));
       }
     } else {
       final confirm = await confirmDialog(
@@ -968,7 +978,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
         destructive: true,
       );
       if (!confirm) return;
-      await AppState().setAppLockEnabled(false);
+      if (!mounted) return;
+      // The PIN stays while the lock could not be turned off.
+      if (!await storeChoice(
+        context,
+        () => AppState().setAppLockEnabled(false),
+      )) {
+        return;
+      }
       await AppState().setAppLockBiometricEnabled(false);
       try {
         await _appLock.clearPin();
@@ -1987,23 +2004,30 @@ class BCUserSettingsState extends State<BCUserSettings> {
                             for (final l in L10n.supportedLocales)
                               DropdownMenuItem(
                                 value: l.toString(),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        localeNativeName(l),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    LocaleReviewBadge(locale: l),
-                                  ],
+                                // Scaled down rather than overflowing: the
+                                // name and its badge do not fit 140 dp for
+                                // every language and font.
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(localeNativeName(l)),
+                                      LocaleReviewBadge(locale: l),
+                                    ],
+                                  ),
                                 ),
                               ),
                           ],
                           onChanged: (v) {
                             if (v != null)
-                              AppState().setLocale(v == 'system' ? '' : v);
+                              storeChoice(
+                                context,
+                                () => AppState().setLocale(
+                                  v == 'system' ? '' : v,
+                                ),
+                              );
                           },
                         );
                         // Beside the title the picker may only take what the
@@ -2065,8 +2089,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
                               l10n.userSettingsUseFingerprintSubtitle,
                             ),
                             value: AppState().appLockBiometricEnabled,
-                            onChanged: (v) =>
-                                AppState().setAppLockBiometricEnabled(v),
+                            onChanged: (v) => storeChoice(
+                              context,
+                              () => AppState().setAppLockBiometricEnabled(v),
+                            ),
                           ),
                         ListTile(
                           leading: const Icon(Icons.pin_outlined),

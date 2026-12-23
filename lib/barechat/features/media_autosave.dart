@@ -75,13 +75,14 @@ class MediaAutoSave {
 
   /// Turning it on records the moment, so only media that arrives after it is
   /// saved and a room's old history is never back-filled.
-  Future<void> setEnabled(String roomId, bool on) async {
+  Future<bool> setEnabled(String roomId, bool on) async {
     final p = await _prefs();
-    if (on) {
-      await p.setInt(enabledKey(roomId), _nowMs());
-    } else {
-      await p.remove(enabledKey(roomId));
-    }
+    final stored = on
+        ? await p.setInt(enabledKey(roomId), _nowMs())
+        : await p.remove(enabledKey(roomId));
+    // The plugin's cache already holds the refused value: read the disk.
+    if (!stored) await p.reload();
+    return stored;
   }
 
   /// The room switch: turning it on first asks the sink for gallery access
@@ -91,7 +92,9 @@ class MediaAutoSave {
     if (s is AutoSaveAccess && !await (s as AutoSaveAccess).requestAccess()) {
       return false;
     }
-    await setEnabled(roomId, true);
+    if (!await setEnabled(roomId, true)) {
+      throw StateError('auto-save flag was not stored');
+    }
     return true;
   }
 

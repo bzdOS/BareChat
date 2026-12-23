@@ -9,6 +9,7 @@
 /// App settings hub — addresses 30+ FC issues in one place.
 /// All values live in AppState (single source of truth).
 /// Rows are generated from requirements/settings.xml (see kSettings).
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AppSettingsIds, AppSettingsKeys;
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
@@ -106,7 +107,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                 'bool' => SwitchListTile(
                   title: Text(settingLabel(l10n, row)),
                   value: _app.boolOf(row.key),
-                  onChanged: (v) => _app.setBool(row.key, v),
+                  onChanged: (v) => storeChoice(context, () => _app.setBool(row.key, v)),
                   secondary: Icon(bcIcon(row.icon)),
                 ),
                 'string' => withSemanticsId(AppSettingsIds.stringRow, ListTile(
@@ -132,7 +133,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                       max: row.max,
                       divisions: row.divisions > 0 ? row.divisions : null,
                       label: _app.doubleOf(row.key).round().toString(),
-                      onChanged: (v) => _app.setDouble(row.key, v),
+                      onChanged: (v) => storeChoice(context, () => _app.setDouble(row.key, v)),
                     ),
                   ),
                 ),

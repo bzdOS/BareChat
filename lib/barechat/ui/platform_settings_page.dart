@@ -5,6 +5,7 @@
 // START_PLATFORM_SETTINGS
 /// purpose: Desktop platform settings — cursor blink, window appearance.
 // END_PLATFORM_SETTINGS
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
 import 'package:barechat/barechat/features/window_theme.dart';
@@ -82,7 +83,7 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
             title: Text(l10n.oledDarkMode),
             subtitle: Text(l10n.oledDarkModeDescription),
             value: _app.boolOf(SettingKeys.oledMode),
-            onChanged: (v) => _app.setBool(SettingKeys.oledMode, v),
+            onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.oledMode, v)),
             secondary: const Icon(Icons.dark_mode),
           ),
           const Divider(),
@@ -105,7 +106,12 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
               ],
               onChanged: (v) {
                 if (v == null) return;
-                _app.setString(SettingKeys.windowTheme, v);
+                final was = _app.stringOf(SettingKeys.windowTheme);
+                storeChoice(
+                  context,
+                  () => _app.setString(SettingKeys.windowTheme, v),
+                  revert: () => WindowTheme.apply(was),
+                );
                 WindowTheme.apply(v);
               },
             ),
@@ -119,7 +125,11 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
             // AutoHideTitlebar.apply's doc for exactly what "applies" means).
             value: _app.boolOf(SettingKeys.autoHideTitlebar),
             onChanged: (v) {
-              _app.setBool(SettingKeys.autoHideTitlebar, v);
+              storeChoice(
+                context,
+                () => _app.setBool(SettingKeys.autoHideTitlebar, v),
+                revert: () => AutoHideTitlebar.apply(!v),
+              );
               AutoHideTitlebar.apply(v);
             },
             secondary: const Icon(Icons.fullscreen),

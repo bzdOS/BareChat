@@ -6,6 +6,7 @@
 // purpose: Room settings screen — name/topic/avatar/members/encryption/permissions.
 // END_ROOM_SETTINGS
 
+import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -185,6 +186,10 @@ class BCRoomSettingsState extends State<BCRoomSettings>
   final _memberSearchCtrl = TextEditingController();
   bool _loading = true;
   bool _saving = false;
+
+  /// What the auto-save switch shows: the stored flag, and from the moment of
+  /// a tap what the tap asked for.
+  bool _autoSave = false;
   String? _name;
   String? _topic;
   String? _avatarUrl;
@@ -200,6 +205,9 @@ class BCRoomSettingsState extends State<BCRoomSettings>
   void initState() {
     super.initState();
     _load();
+    unawaited(_loadAutoSave());
+    // A refused choice is put back by the model: redraw when it does.
+    AppState().addListener(_onAppState);
     // Auto-close this page if we're kicked, banned, or otherwise stop being
     // a member of the room while it's open, rather than leaving it open on
     // a room we're no longer in. The backend already notifies on every
@@ -211,6 +219,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
 
   @override
   void dispose() {
+    AppState().removeListener(_onAppState);
     _backend.removeListener(_checkStillMember);
     _nameCtrl.dispose();
     _topicCtrl.dispose();
@@ -341,6 +350,62 @@ class BCRoomSettingsState extends State<BCRoomSettings>
   /// Only when no local record exists does the spinner wait for `getRoom`.
   /// A `getRoom` failure after a local seed is only logged. The member list
   /// is loaded separately by [_loadMembers].
+  void _onAppState() {
+    if (mounted) setState(() {});
+  }
+
+  // START_ROOM_SWITCHES
+  Future<void> _loadAutoSave() async {
+    final on = await _backend.mediaAutoSave.isEnabled(widget.roomId);
+    if (mounted) setState(() => _autoSave = on);
+  }
+
+  /// purpose: The switch moves with the finger; a refused gallery access or a
+  ///   refused write turns it back.
+  Future<void> _setAutoSave(bool on) async {
+    setState(() => _autoSave = on);
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    var refused = false;
+    final stored = await storeChoice(
+      context,
+      () async {
+        if (!on) {
+          return _backend.mediaAutoSave.setEnabled(widget.roomId, false);
+        }
+        refused = !await _backend.mediaAutoSave.enableWithAccess(widget.roomId);
+        return true;
+      },
+      revert: () {
+        if (mounted) setState(() => _autoSave = !on);
+      },
+    );
+    if (!stored) return;
+    if (refused) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.roomSettingsAutoSaveNoAccess)),
+      );
+    }
+    // What is on disk is what the switch says now.
+    await _loadAutoSave();
+  }
+
+  /// purpose: The direct chat mark waits for the server, the switch does not.
+  Future<void> _setDirect(bool direct) {
+    setState(() => _isDirect = direct);
+    return storeChoice(
+      context,
+      () async {
+        await _backend.setIsDirect(widget.roomId, direct);
+        return true;
+      },
+      revert: () {
+        if (mounted) setState(() => _isDirect = !direct);
+      },
+    );
+  }
+  // END_ROOM_SWITCHES
+
   Future<void> _load() async {
     final local = _backend.rooms
         .where((r) => r.id == widget.roomId)
@@ -1602,15 +1667,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   title: Text(l10n.chatViewDirectMessage),
                   subtitle: Text(l10n.roomSettingsMarkAsOneToOneChat),
                   value: _isDirect,
-                  onChanged: (v) async {
-                    try {
-                      await _backend.setIsDirect(widget.roomId, v);
-                      if (mounted) setState(() => _isDirect = v);
-                    } catch (e) {
-                      if (mounted)
-                        showError(e, label: l10n.roomSettingsFailedToUpdate);
-                    }
-                  },
+                  onChanged: _setDirect,
                 )),
                 const SizedBox(height: 8),
                 Padding(
@@ -1629,43 +1686,28 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   subtitle: Text(l10n.roomSettingsNotifyOnlyWhenMentioned),
                   value: AppState().isMentionsOnly(widget.roomId),
                   onChanged: (v) {
-                    AppState().setMentionsOnly(widget.roomId, v);
-                    setState(() {});
+                    storeChoice(
+                      context,
+                      () => AppState().setMentionsOnly(widget.roomId, v),
+                    );
                   },
                 )),
-                FutureBuilder<bool>(
-                  future: _backend.mediaAutoSave.isEnabled(widget.roomId),
-                  builder: (context, snap) => withSemanticsId(RoomSettingsIds.autoSaveMedia, SwitchListTile(
-                    key: RoomSettingsKeys.autoSaveMedia,
-                    title: Text(l10n.roomSettingsAutoSaveMedia),
-                    subtitle: Text(l10n.roomSettingsAutoSaveMediaSubtitle),
-                    value: snap.data ?? false,
-                    onChanged: (v) async {
-                      if (v) {
-                        final ok = await _backend.mediaAutoSave
-                            .enableWithAccess(widget.roomId);
-                        if (!ok && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(l10n.roomSettingsAutoSaveNoAccess),
-                            ),
-                          );
-                        }
-                      } else {
-                        await _backend.mediaAutoSave
-                            .setEnabled(widget.roomId, false);
-                      }
-                      if (mounted) setState(() {});
-                    },
-                  )),
-                ),
+                withSemanticsId(RoomSettingsIds.autoSaveMedia, SwitchListTile(
+                  key: RoomSettingsKeys.autoSaveMedia,
+                  title: Text(l10n.roomSettingsAutoSaveMedia),
+                  subtitle: Text(l10n.roomSettingsAutoSaveMediaSubtitle),
+                  value: _autoSave,
+                  onChanged: _setAutoSave,
+                )),
                 withSemanticsId(RoomSettingsIds.muted, SwitchListTile(
                   title: Text(l10n.roomSettingsNotificationsMuted),
                   subtitle: Text(l10n.roomSettingsSilenceNotificationsForRoom),
                   value: AppState().isMuted(widget.roomId),
                   onChanged: (v) {
-                    AppState().setMuted(widget.roomId, v);
-                    setState(() {});
+                    storeChoice(
+                      context,
+                      () => AppState().setMuted(widget.roomId, v),
+                    );
                   },
                 )),
                 ListTile(
@@ -1700,10 +1742,10 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     ],
                     onChanged: (v) {
                       if (v == null) return;
-                      AppState().setRoomSound(
+                      storeChoice(context, () => AppState().setRoomSound(
                         widget.roomId,
                         v == 'inherit' ? '' : v,
-                      );
+                      ));
                       setState(() {});
                     },
                   ),

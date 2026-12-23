@@ -345,9 +345,11 @@ class _AgentChatViewState extends State<AgentChatView> {
       note: note,
       effort: _client.effort,
       onEffort: (e) {
+        final was = _client.effort;
         setState(() => _client.effort = e);
         _store.saveEffort(e).then((ok) {
           if (!ok && mounted) {
+            if (_client.effort == e) setState(() => _client.effort = was);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(L10n.of(context).agentSelectionSaveFailed)),
             );

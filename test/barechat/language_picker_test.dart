@@ -155,7 +155,14 @@ void main() {
 
         await tester.tap(find.byType(DropdownButton<String>));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('System').last);
+        // The menu opens at the chosen language; System is the first entry.
+        final system = find.text('System');
+        await tester.dragUntilVisible(
+          system,
+          find.byType(ListView).last,
+          const Offset(0, 300),
+        );
+        await tester.tap(system.last);
         await tester.pumpAndSettle();
 
         expect(AppState().locale, '');

@@ -128,7 +128,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
 
   /// Saves the default selection (used by chats that have no choice of their
   /// own); a refused write is shown, never dropped.
-  Future<void> _persist() async {
+  Future<bool> _persist() async {
     final l10n = L10n.of(context);
     final ok = await _store.saveSelection(
       _provider,
@@ -136,16 +136,24 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
       _baseController.text,
     );
     if (!ok && mounted) _showError(l10n.agentSelectionSaveFailed);
+    return ok;
   }
 
   Future<void> _pickProvider(AgentProvider? p) async {
     if (p == null || p == _provider) return;
+    final was = _provider;
+    final wasModel = _modelController.text;
     setState(() {
       _provider = p;
       _modelController.text = p.defaultModel ?? '';
       _loadError = null;
     });
-    await _persist();
+    if (!await _persist() && mounted && _provider == p) {
+      setState(() {
+        _provider = was;
+        _modelController.text = wasModel;
+      });
+    }
   }
 
   Future<void> _loadModels() async {
@@ -482,10 +490,14 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
                 ],
                 onChanged: (e) async {
                   if (e == null) return;
+                  final was = _effort;
                   setState(() => _effort = e);
                   final l10n = L10n.of(context);
                   final ok = await _store.saveEffort(e);
-                  if (!ok && mounted) _showError(l10n.agentSelectionSaveFailed);
+                  if (!ok && mounted) {
+                    if (_effort == e) setState(() => _effort = was);
+                    _showError(l10n.agentSelectionSaveFailed);
+                  }
                 },
               ),
             ),
