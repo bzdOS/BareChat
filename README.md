@@ -148,7 +148,9 @@ arguments. The server is an ordinary process running with your user's rights.
 **Task hub.** The app carries a task hub inside its core, on every platform, with
 no account and no other program: the *Hub* row in the chat list and on the login
 screen, or the hub button in the agent chat, opens the projects and their tasks.
-An invitation from a fleet's node, typed on that page, connects its working hub.
+A fleet's working hub comes from a plain git repository over ssh: paste the
+connection code (the JSON you get when a key is issued for this device) on that
+page, in one paste. The device writes only to its own branch.
 The agent reads it without asking; adding or changing a task and writing a report
 ask first.
 

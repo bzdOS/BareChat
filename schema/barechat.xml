@@ -1455,15 +1455,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-none-open" action="expect-absent" semantics-id="hub-overview.column-open" platforms="headless" />
   </scenario>
 
-  <!-- Connecting a fleet hub without an account: the invitation is entered and
-       connected, the state is shown and the invitation field leaves. -->
+  <!-- Connecting a fleet hub without an account: the connection code is pasted and
+       connected, the state is shown and the code field leaves. -->
   <scenario id="hub-connect">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-hint" action="expect-present" semantics-id="hub-overview.hint-connect" platforms="headless" />
     <step id="open-connection" action="tap" semantics-id="hub-overview.link" platforms="headless" />
-    <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="stand-in-invitation" platforms="headless" />
+    <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
     <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
-    <step id="expect-synced" action="expect-text" semantics-id="hub-overview.sync-state" value="Synced" platforms="headless" />
+    <step id="expect-synced" action="expect-text" semantics-id="hub-overview.sync-state" value="Connected" platforms="headless" />
     <step id="expect-no-invite" action="expect-absent" semantics-id="hub-overview.invite" platforms="headless" />
   </scenario>
 

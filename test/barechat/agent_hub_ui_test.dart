@@ -72,7 +72,19 @@ Future<void> _openPage(WidgetTester t, FakeHub hub, {Size size = const Size(1000
 Future<void> _type(WidgetTester t, String id, String text) =>
     t.enterText(find.descendant(of: _id(id), matching: find.byType(TextField)), text);
 
-/// The invitation is asked behind the header's connection button.
+/// A connection code of a local repository, and one of an ssh address whose
+/// key is made up: the right shape, no real key.
+const _code = '{"url":"/fleet/hub.git","node":"bc-test0001"}';
+final _keyBody = base64.encode([...latin1.encode('openssh-key-v1'), 0, ...List.filled(120, 7)]);
+final _hostKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${'A' * 43}';
+final _sshCode = jsonEncode({
+  'url': 'ssh://hub@node.example:22/hub.git',
+  'host_key': _hostKey,
+  'node': 'bc-test0001',
+  'key': '-----BEGIN OPENSSH PRIVATE KEY-----\n$_keyBody\n-----END OPENSSH PRIVATE KEY-----\n',
+});
+
+/// The code is asked behind the header's connection button.
 Future<void> _invite(WidgetTester t, String text) async {
   await t.tap(_id(HubOverviewIds.link));
   await t.pumpAndSettle();
@@ -182,21 +194,21 @@ void main() {
     final hub = FakeHub()..joining = Completer<void>();
     await _openPage(t, hub);
     hub.state = {'state': 'syncing', 'done': 3, 'total': 12};
-    await _invite(t, 'invite-text');
+    await _invite(t, _code);
     await t.tap(_id(HubOverviewIds.connect));
     await t.pump(const Duration(milliseconds: 600));
     expect(_in(HubOverviewIds.syncState, 'Loading 25%'), findsOneWidget);
     hub.state = {'state': 'synced', 'joined': true, 'at': 1};
     hub.joining!.complete();
     await t.pumpAndSettle();
-    expect(hub.calls.firstWhere((c) => c.$1 == 'barechat_hub_join').$2, ['invite-text']);
-    expect(_in(HubOverviewIds.syncState, 'Synced'), findsOneWidget);
+    expect(hub.calls.firstWhere((c) => c.$1 == 'barechat_hub_join').$2, [_code]);
+    expect(_in(HubOverviewIds.syncState, 'Connected'), findsOneWidget);
     expect(_id(HubOverviewIds.invite), findsNothing);
   });
 
   testWidgets('a failed join keeps the invitation out of the screen and the log', (t) async {
-    const invite = '{"key":"s3cret-key-value","addr":"node.example:1"}';
-    final hub = FakeHub()..errors['barechat_hub_join'] = 'bad invite s3cret-key-value in $invite';
+    final invite = _sshCode;
+    final hub = FakeHub()..errors['barechat_hub_join'] = 'bad code $_keyBody in $invite';
     final log = <String>[];
     final print = debugPrint;
     debugPrint = (String? m, {int? wrapWidth}) => log.add('$m');
@@ -209,10 +221,80 @@ void main() {
     } finally {
       debugPrint = print;
     }
-    expect(find.textContaining('Could not connect the fleet hub: bad invite'), findsOneWidget);
+    expect(find.textContaining('Could not connect the fleet hub: bad code'), findsOneWidget);
     final shown = t.widgetList<Text>(find.byType(Text)).map((w) => '${w.data}').join('\n');
-    expect('$shown\n${log.join('\n')}', isNot(contains('s3cret')));
+    expect('$shown\n${log.join('\n')}', isNot(contains(_keyBody.substring(0, 24))));
     expect((await hub.core().status()).joined, isFalse);
+  });
+
+  testWidgets('a code wrapped by a messenger is put back together', (t) async {
+    final hub = FakeHub();
+    await _openPage(t, hub);
+    final wrapped = StringBuffer('  \n');
+    for (var i = 0; i < _sshCode.length; i += 37) {
+      wrapped.write(_sshCode.substring(i, i + 37 < _sshCode.length ? i + 37 : _sshCode.length));
+      wrapped.write('\r\n   ');
+    }
+    await _invite(t, '$wrapped');
+    await t.tap(_id(HubOverviewIds.connect));
+    await t.pumpAndSettle();
+    final sent = jsonDecode(hub.calls.firstWhere((c) => c.$1 == 'barechat_hub_join').$2.single) as Map;
+    expect(sent['url'], 'ssh://hub@node.example:22/hub.git');
+    expect(sent['host_key'], _hostKey);
+    expect((sent['key'] as String).replaceAll('\n', ''), '-----BEGIN OPENSSH PRIVATE KEY-----$_keyBody-----END OPENSSH PRIVATE KEY-----');
+    // the field is empty once connected
+    await t.tap(_id(HubOverviewIds.link));
+    await t.pumpAndSettle();
+    final field = find.descendant(of: _id(HubOverviewIds.invite), matching: find.byType(TextField));
+    expect(t.widget<TextField>(field).controller!.text, isEmpty);
+  });
+
+  testWidgets('a broken code is said so and nothing is connected', (t) async {
+    final hub = FakeHub();
+    await _openPage(t, hub);
+    for (final broken in [
+      'invite-text',
+      _sshCode.substring(0, _sshCode.length - 20),
+      _sshCode.replaceFirst('bc-test0001', 'me'),
+      _sshCode.replaceFirst('END OPENSSH', 'END'),
+    ]) {
+      if (find.byType(AlertDialog).evaluate().isEmpty) {
+        await _invite(t, broken);
+      } else {
+        await _type(t, HubOverviewIds.invite, broken);
+      }
+      await t.tap(_id(HubOverviewIds.connect));
+      await t.pumpAndSettle();
+      expect(find.textContaining('This is not a connection code'), findsOneWidget);
+    }
+    expect(hub.calls.where((c) => c.$1 == 'barechat_hub_join'), isEmpty);
+  });
+
+  testWidgets('every state of a joined hub has its word', (t) async {
+    final hub = FakeHub()..state = {'state': 'synced', 'joined': true, 'at': 1};
+    await _openPage(t, hub);
+    expect(_in(HubOverviewIds.syncState, 'Connected'), findsOneWidget);
+
+    hub.state = {
+      'state': 'synced',
+      'joined': true,
+      'at': 2,
+      'verdict': {'node': 'n', 'head': 'h', 'ok': false, 'reason': 'branch is closed'},
+    };
+    await t.pump(const Duration(seconds: 31));
+    await t.pumpAndSettle();
+    expect(_in(HubOverviewIds.syncState, 'Refused'), findsOneWidget);
+    expect(find.text('The hub repository did not take the changes: branch is closed'), findsOneWidget);
+
+    hub.state = {'state': 'offline', 'joined': true};
+    hub.errors['barechat_hub_sync'] = "hub: sync: ssh: the server does not accept this device's key";
+    await t.pump(const Duration(seconds: 31));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 31));
+    await t.pumpAndSettle();
+    expect(_in(HubOverviewIds.syncState, 'Key revoked'), findsOneWidget);
+    expect(find.text("The hub repository does not accept this device's key."), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('a change of a joined hub that did not reach it is said so', (t) async {
@@ -229,7 +311,7 @@ void main() {
     hub.state = {'state': 'synced', 'joined': true, 'at': 2};
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
-    expect(_in(HubOverviewIds.syncState, 'Synced'), findsOneWidget);
+    expect(_in(HubOverviewIds.syncState, 'Connected'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 
@@ -242,7 +324,7 @@ void main() {
         'verdict': {'node': 'n', 'head': 'h', 'ok': false, 'reason': 'over limit'},
       };
     await _openPage(t, hub);
-    expect(find.text('The fleet hub refused the changes: over limit'), findsOneWidget);
+    expect(find.text('The hub repository did not take the changes: over limit'), findsOneWidget);
     expect(_id(HubOverviewIds.invite), findsNothing);
     await t.pumpWidget(const SizedBox());
   });

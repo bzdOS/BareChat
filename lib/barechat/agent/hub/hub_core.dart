@@ -57,6 +57,9 @@ class HubSyncState {
 
   /// Why the fleet node refused the changes; null while it takes them.
   final String? refusal;
+
+  /// The repository no longer takes this device's key.
+  final bool revoked;
   const HubSyncState(
     this.state, {
     this.done,
@@ -64,6 +67,7 @@ class HubSyncState {
     this.joined = false,
     this.unsent = false,
     this.refusal,
+    this.revoked = false,
   });
 
   int? get percent {
@@ -96,6 +100,14 @@ class HubCore {
 
   static Future<String> _appHubDirectory() async =>
       '${(await getApplicationSupportDirectory()).path}/hub';
+
+  /// What the core's error says of a key the repository turned down; the status
+  /// has no field for it.
+  static bool keyRefused(String error) =>
+      error.contains("does not accept this device's key");
+
+  /// The last round's finding, until a round goes through.
+  bool _revoked = false;
 
   // START_HUB_CORE_ASK
   /// purpose: one export, its envelope opened.
@@ -183,9 +195,9 @@ class HubCore {
   // END_HUB_CORE_CALL_ACTION
 
   // START_HUB_CORE_JOIN
-  /// purpose: connect a fleet hub from its invitation and load it; [status]
+  /// purpose: connect a fleet hub by its connection code and load it; [status]
   ///   answers the progress meanwhile.
-  /// intent: the invitation holds keys, so it is cut out of the core's error.
+  /// intent: the code holds a key, so it is cut out of the core's error.
   Future<void> join(String invite) async {
     await _ensureOpen();
     try {
@@ -201,6 +213,10 @@ class HubCore {
       if (v is Map) v.values.forEach(collect);
       if (v is List) v.forEach(collect);
       if (v is String && v.length >= 6) secrets.add(v);
+      // a key is quoted by the line too
+      if (v is String && v.contains('\n')) {
+        secrets.addAll(v.split('\n').where((l) => l.length >= 16));
+      }
     }
 
     try {
@@ -230,7 +246,11 @@ class HubCore {
       do {
         _changed = false;
         await _ask('barechat_hub_sync');
+        _revoked = false;
       } while (_changed);
+    } on HubError catch (e) {
+      _revoked = keyRefused(e.message);
+      rethrow;
     } finally {
       _syncing = null;
     }
@@ -262,6 +282,7 @@ class HubCore {
       total: (map['total'] as num?)?.toInt(),
       joined: map['joined'] == true,
       unsent: unsent == true || (unsent is num && unsent > 0),
+      revoked: _revoked,
       refusal: verdict is Map && verdict['ok'] == false
           ? '${verdict['reason'] ?? verdict['node'] ?? ''}'
           : null,

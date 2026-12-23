@@ -13,6 +13,7 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/agent/hub/hub_connect_code.dart';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
@@ -224,10 +225,10 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   // END_HUB_PAGE_STATUS
 
   // START_HUB_PAGE_JOIN
-  /// purpose: join from the typed invitation, showing the load in percent.
+  /// purpose: join by the pasted connection code, showing the load in percent.
   Future<void> _join() async {
-    final invite = _invite.text.trim();
-    if (invite.isEmpty || _joining) return;
+    final code = readConnectCode(_invite.text);
+    if (code == null || _joining) return;
     setState(() {
       _joining = true;
       _joinError = null;
@@ -250,7 +251,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     });
     String? failure;
     try {
-      await _core.join(invite);
+      await _core.join(code);
     } on HubError catch (e) {
       failure = e.message;
     }
@@ -335,6 +336,8 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       : r.name;
 
   String _stateText(L10n l10n) {
+    if (_sync.revoked) return l10n.hubKeyRevoked;
+    if (_sync.refusal != null) return l10n.hubStateRefused;
     final percent = _sync.percent;
     final state = switch (_sync.state) {
       'synced' => l10n.hubSynced,
@@ -386,11 +389,18 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     final l10n = L10n.of(context);
     final material = MaterialLocalizations.of(context);
     final ask = _joined != true && !_joining;
+    var broken = false;
     final connect = await showDialog<bool>(
       context: context,
-      builder: (context) {
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) {
         void submit() {
-          if (_invite.text.trim().isNotEmpty) Navigator.of(context).pop(true);
+          if (_invite.text.trim().isEmpty) return;
+          if (readConnectCode(_invite.text) == null) {
+            setDialog(() => broken = true);
+          } else {
+            Navigator.of(context).pop(true);
+          }
         }
 
         return AlertDialog(
@@ -401,12 +411,19 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                   child: TextField(
                     controller: _invite,
                     autofocus: true,
-                    // The invitation holds keys: not suggested, learned or
+                    // The code holds a key: not suggested, learned or
                     // shown.
                     obscureText: true,
                     enableSuggestions: false,
                     autocorrect: false,
-                    decoration: InputDecoration(hintText: l10n.hubInvite),
+                    decoration: InputDecoration(
+                      hintText: l10n.hubInvite,
+                      errorText: broken ? l10n.hubCodeBroken : null,
+                      errorMaxLines: 3,
+                    ),
+                    onChanged: (_) {
+                      if (broken) setDialog(() => broken = false);
+                    },
                     onSubmitted: (_) => submit(),
                   ),
                 )
@@ -429,7 +446,8 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
               ),
           ],
         );
-      },
+        },
+      ),
     );
     if (!mounted) return;
     if (connect == true) {
@@ -478,7 +496,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             child: TextButton.icon(
               onPressed: _openConnection,
               icon: const Icon(Icons.link, size: 18),
-              label: Text(l10n.hubEmptyConnect),
+              label: Text(l10n.hubConnect),
             ),
           ),
         ],
@@ -598,7 +616,11 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             value: percent == null ? null : percent / 100,
           ),
         for (final line in [
-          if (_joinError case final why?) l10n.hubJoinFailed(why),
+          if (_joinError case final why?)
+            HubCore.keyRefused(why)
+                ? l10n.hubKeyRevokedLine
+                : l10n.hubJoinFailed(why),
+          if (_sync.revoked) l10n.hubKeyRevokedLine,
           if (_sync.refusal case final why?) l10n.hubRefused(why),
           if (error != null) l10n.agentHubLoadError(error),
         ])
