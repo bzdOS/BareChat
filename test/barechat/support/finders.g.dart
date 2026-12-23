@@ -591,6 +591,8 @@ abstract final class AgentChatFinders {
   static Finder get agentHubTask =>
       find.bySemanticsIdentifier(AgentChatIds.agentHubTask);
   static Finder get agentHubTaskByKey => find.byKey(AgentChatKeys.agentHubTask);
+  static Finder get agentHubTaskError =>
+      find.bySemanticsIdentifier(AgentChatIds.agentHubTaskError);
   static Finder get agentHubTaskDetails =>
       find.bySemanticsIdentifier(AgentChatIds.agentHubTaskDetails);
   static Finder get agentHubOverview =>

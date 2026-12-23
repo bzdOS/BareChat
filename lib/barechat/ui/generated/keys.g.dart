@@ -405,6 +405,7 @@ abstract final class AgentChatIds {
   static const agentModelUse = 'agent-chat.agent-model-use';
   static const agentEffortSelect = 'agent-chat.agent-effort-select';
   static const agentHubTask = 'agent-chat.agent-hub-task';
+  static const agentHubTaskError = 'agent-chat.agent-hub-task-error';
   static const agentHubTaskDetails = 'agent-chat.agent-hub-task-details';
   static const agentHubOverview = 'agent-chat.agent-hub-overview';
   static const agentTyping = 'agent-chat.agent-typing';

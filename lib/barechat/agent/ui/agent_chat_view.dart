@@ -144,7 +144,9 @@ class _AgentChatViewState extends State<AgentChatView> {
         ? Text(msg)
         : Row(
             children: [
-              Expanded(child: Text(msg)),
+              Expanded(
+                child: withSemanticsId(AgentChatIds.agentHubTaskError, Text(msg)),
+              ),
               withSemanticsId(
                 AgentChatIds.agentHubTaskDetails,
                 TextButton(

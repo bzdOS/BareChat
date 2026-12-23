@@ -215,6 +215,7 @@ SEMANTICS_IDS = {
         'agent-model-use': 'agent-chat.agent-model-use',
         'agent-effort-select': 'agent-chat.agent-effort-select',
         'agent-hub-task': 'agent-chat.agent-hub-task',
+        'agent-hub-task-error': 'agent-chat.agent-hub-task-error',
         'agent-hub-task-details': 'agent-chat.agent-hub-task-details',
         'agent-hub-overview': 'agent-chat.agent-hub-overview',
         'agent-typing': 'agent-chat.agent-typing',

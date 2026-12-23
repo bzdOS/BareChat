@@ -1311,6 +1311,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-model-use" kind="button" semantics-id="agent-chat.agent-model-use" key="agent_model_use" />
     <widget id="agent-effort-select" kind="button" semantics-id="agent-chat.agent-effort-select" key="agent_effort_select" />
     <widget id="agent-hub-task" kind="button" semantics-id="agent-chat.agent-hub-task" key="agent_hub_task" />
+    <widget id="agent-hub-task-error" kind="text" semantics-id="agent-chat.agent-hub-task-error" />
     <widget id="agent-hub-task-details" kind="button" semantics-id="agent-chat.agent-hub-task-details" />
     <widget id="agent-hub-overview" kind="button" semantics-id="agent-chat.agent-hub-overview" key="agent_hub_overview" />
     <widget id="agent-typing" kind="text" semantics-id="agent-chat.agent-typing" key="agent_typing" />

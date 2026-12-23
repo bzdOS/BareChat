@@ -235,6 +235,7 @@ pub mod agent_chat {
     pub const AGENT_MODEL_USE: &str = "agent-chat.agent-model-use";
     pub const AGENT_EFFORT_SELECT: &str = "agent-chat.agent-effort-select";
     pub const AGENT_HUB_TASK: &str = "agent-chat.agent-hub-task";
+    pub const AGENT_HUB_TASK_ERROR: &str = "agent-chat.agent-hub-task-error";
     pub const AGENT_HUB_TASK_DETAILS: &str = "agent-chat.agent-hub-task-details";
     pub const AGENT_HUB_OVERVIEW: &str = "agent-chat.agent-hub-overview";
     pub const AGENT_TYPING: &str = "agent-chat.agent-typing";

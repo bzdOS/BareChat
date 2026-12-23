@@ -68,6 +68,9 @@ String _read(WidgetTester t, Finder f) => t
 
 Finder _id(String id) => find.bySemanticsIdentifier(id);
 
+/// The strings of the language the screen with [f] is shown in.
+L10n _l10n(WidgetTester t, Finder f) => L10n.of(t.element(f));
+
 /// The core's words in the open details window.
 String? _details(WidgetTester t) => t
     .widget<SelectableText>(find.descendant(of: HubOverviewFinders.errorDetailsText, matching: find.byType(SelectableText)))
@@ -125,8 +128,9 @@ void main() {
     await _openChat(t, hub);
     await t.tap(find.byKey(const ValueKey('agent_hub_task')));
     await t.pumpAndSettle();
-    expect(find.textContaining('hub down'), findsNothing);
-    expect(find.text('Hub task failed: another error, see the details'), findsOneWidget);
+    final notice = _id(AgentChatIds.agentHubTaskError);
+    final l10n = _l10n(t, notice);
+    expect(_read(t, notice), l10n.agentHubTaskFailed(l10n.hubFailOther));
     await t.tap(_id(AgentChatIds.agentHubTaskDetails));
     await t.pumpAndSettle();
     expect(_details(t), 'hub down');
@@ -298,20 +302,20 @@ void main() {
       return null;
     });
     addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    for (final (kind, phrase) in const [
-      ('offline', 'no connection to the hub repository'),
-      ('silent', 'the server does not answer'),
-      ('address', 'the address is wrong'),
-      ('refused', 'the repository refused'),
-      ('server-key', "the server's key is not the expected one"),
-      ('no-space', 'no space left on the disk'),
-      ('key-locked', 'the key storage is closed or the key does not fit'),
-      ('joined', 'a hub is already connected, or this one has a history of its own'),
-      ('record', 'the connection code cannot be read'),
-      ('busy', 'an exchange is already running'),
-      ('read-only', 'the hub can only be read'),
-      ('local', 'another error, see the details'),
-      ('new to the app', 'another error, see the details'),
+    for (final (kind, phrase) in <(String, String Function(L10n))>[
+      ('offline', (l) => l.hubFailNoLink),
+      ('silent', (l) => l.hubFailSilent),
+      ('address', (l) => l.hubFailAddress),
+      ('refused', (l) => l.hubFailRefused),
+      ('server-key', (l) => l.hubFailServerKey),
+      ('no-space', (l) => l.hubFailNoSpace),
+      ('key-locked', (l) => l.hubFailKeyLocked),
+      ('joined', (l) => l.hubFailJoined),
+      ('record', (l) => l.hubFailRecord),
+      ('busy', (l) => l.hubFailBusy),
+      ('read-only', (l) => l.hubFailReadOnly),
+      ('local', (l) => l.hubFailOther),
+      ('new to the app', (l) => l.hubFailOther),
     ]) {
       await t.pumpWidget(const SizedBox());
       final unreached = FakeHub()
@@ -321,8 +325,10 @@ void main() {
           'verdict': {'ok': false, 'kind': kind, 'reason': 'core words of $kind'},
         };
       await _openPage(t, unreached);
-      expect(_read(t, HubOverviewFinders.errorLine), 'Could not connect the fleet hub: $phrase');
-      expect(find.textContaining('core words'), findsNothing);
+      final l10n = _l10n(t, HubOverviewFinders.errorLine);
+      final line = _read(t, HubOverviewFinders.errorLine);
+      expect(line, l10n.hubJoinFailed(phrase(l10n)));
+      expect(line, isNot(contains('core words')));
       expect(HubOverviewFinders.loadLine, findsNothing);
       expect(HubOverviewFinders.loadRetry, findsNothing);
     }
@@ -467,8 +473,13 @@ void main() {
   testWidgets('a hub that cannot open says why', (t) async {
     final hub = FakeHub()..errors['barechat_hub_open'] = 'disk full';
     await _openPage(t, hub);
-    expect(find.text('Could not load: another error, see the details'), findsOneWidget);
-    expect(find.textContaining('disk full'), findsNothing);
+    final l10n = _l10n(t, HubOverviewFinders.errorLine);
+    final line = _read(t, HubOverviewFinders.errorLine);
+    expect(line, l10n.agentHubLoadError(l10n.hubFailOther));
+    expect(line, isNot(contains('disk full')));
+    await t.tap(_id(HubOverviewIds.errorDetails));
+    await t.pumpAndSettle();
+    expect(_details(t), 'disk full');
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
