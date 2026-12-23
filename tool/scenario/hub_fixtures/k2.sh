@@ -10,8 +10,8 @@
 #   SECOND clone, and hub-k2.tsv is read from that clone, so an agreeing tree and
 #   tsv prove that two hubs converged, not that one folder was read.
 #   After that run, two devices of one hub go through a week without the
-#   network, an unconnected edit of one task, clocks an hour apart
-#   (k2_two_devices).
+#   network, an unconnected edit of one task, clocks an hour apart and a full
+#   disk (k2_two_devices).
 # intent: no server, port or invitation: the repository is the whole exchange,
 #   and here it is a local path, or ssh behind the hub's device gate
 #   (K2_DEVICE_GATE=<device-gate.sh>: an sshd of the fixture's own on 127.0.0.1,
@@ -178,8 +178,9 @@ hub_fixture_exchange() {
 
 # START_K2_LIFE
 # purpose: what two devices of one hub go through: a week without the network,
-#   both editing one task unconnected, clocks an hour apart.
-#   Each runs the real console; only the clock is changed from outside.
+#   both editing one task unconnected, clocks an hour apart, a full disk.
+#   Each runs the real console; only the clock and the size limit are changed
+#   from outside.
 # input: a console binary and a C compiler (the moved clock); the devices reach
 #   the repository by its path.
 # output: one "k2 two devices: <case>: OK|FAIL" line per case; exit 1 when any
@@ -288,7 +289,7 @@ k2_verdict() {  # <case>
 # The hub both devices join: its tasks were made more than a week ago.
 k2_life_setup() {
   local answer device node
-  K2_LIFE="$HUB_FIXTURE_DIR/life"
+  K2_LIFE="$HUB_FIXTURE_DIR/${1:-life}"
   K2_REPO="$K2_LIFE/hub.git"
   mkdir -p "$K2_LIFE/seed/hub" "$K2_LIFE/a" "$K2_LIFE/b"
   k2_clock
@@ -379,6 +380,152 @@ k2_case_clock_ahead() {
   k2_verdict "clock an hour ahead"
 }
 
+# A console run that the disk cannot take: the size limit of its process cuts
+# every write past it, as a full disk does (part of the bytes land, the rest is
+# refused).
+k2_full_disk() {  # <limit, KiB> <command>...
+  local limit="$1"
+  shift
+  ( trap '' XFSZ; ulimit -f "$limit"; "$@" )
+}
+
+# A call of device a's that does not fit must answer that it failed.
+k2_refused_call() {  # <limit> <tool> <key> <value>...
+  local limit="$1"
+  shift
+  if k2_full_disk "$limit" k2_call a 0 "$@" >/dev/null 2>&1; then
+    echo "k2 two devices: full disk: $1 did not fit and was reported as done" >&2
+    K2_CASE_OK=0
+  fi
+}
+
+# So must a sync of device a's.
+k2_refused_sync() {  # <limit>
+  local answer
+  answer="$(k2_full_disk "$1" k2_on a 0 sync 2>/dev/null)" || return 0
+  if [ "$(k2_result state "$answer")" = "synced" ] && [ "$(k2_result verdict.ok "$answer")" = "true" ]; then
+    echo "k2 two devices: full disk: a sync that could not write its files answered synced" >&2
+    K2_CASE_OK=0
+  fi
+}
+
+# Every line of every log under a directory is one whole record.
+k2_whole_records() {  # <dir>
+  python3 -c 'import glob, json, os, sys
+broken = []
+for path in sorted(glob.glob(os.path.join(sys.argv[1], "*.jsonl"))):
+    for number, line in enumerate(open(path, errors="replace"), 1):
+        try:
+            json.loads(line)
+        except ValueError:
+            broken.append("%s:%d" % (os.path.relpath(path, sys.argv[2]), number))
+if broken:
+    sys.exit("k2 two devices: full disk: not a whole record: " + ", ".join(broken))' \
+    "$1" "$K2_LIFE" || K2_CASE_OK=0
+}
+
+# Room again: with nothing repaired by hand the devices and the hub agree.
+k2_repaired() {
+  k2_converge a b
+  k2_same "full disk"
+  k2_whole_records "$K2_LIFE/a/hub"
+  k2_whole_records "$K2_LIFE/b/hub"
+  k2_whole_records "$K2_LIFE/merge"
+  git -C "$K2_LIFE/a/hub" -c safe.directory='*' fsck --full >/dev/null || K2_CASE_OK=0
+}
+
+# The disk fills in the middle of one line of a task log.
+k2_case_full_disk_line() {
+  local id long log
+  long="$(printf 'x%.0s' $(seq 1 1500))"
+  id="$(k2_add a 0 "disk task")"
+  k2_converge a b
+  log="$K2_LIFE/a/hub/tasks.$K2_A.events.jsonl"
+  k2_refused_call $(($(wc -c < "$log") / 1024 + 1)) task_set id "$id" title "$long"
+  k2_expect "full disk" a "disk task|-|open"
+  # Room again: the next write is kept.
+  k2_call a 0 task_set id "$id" priority high >/dev/null
+  k2_expect "full disk" a "disk task|high|open"
+  # A sync with no room at all fails and loses nothing.
+  k2_refused_sync 0
+  k2_repaired
+  k2_both "full disk" "disk task|high|open"
+}
+
+# No room for the card of a new project, which is written whole.
+k2_case_full_disk_card() {
+  local card
+  card="$K2_LIFE/a/hub/projects/fresh.md"
+  k2_refused_call 0 task_add title "card task" project fresh
+  k2_call a 0 task_add title "card task" project fresh >/dev/null
+  if [ "$(cat "$card")" != "# Fresh" ]; then
+    echo "k2 two devices: full disk: the project card holds '$(cat "$card")' after room was freed" >&2
+    K2_CASE_OK=0
+  fi
+  k2_repaired
+  k2_both "full disk" "card task|-|open"
+}
+
+# No room to rewrite a record that is replaced whole: the one before it stays.
+k2_case_full_disk_rewrite() {
+  k2_call a 0 presence status "written before" >/dev/null
+  k2_refused_call 0 presence status "did not fit"
+  if ! k2_call a 0 presence | grep -qF "written before"; then
+    echo "k2 two devices: full disk: the presence row written before is gone" >&2
+    K2_CASE_OK=0
+  fi
+}
+
+# The disk fills while what b sent is being received: random text, so that the
+# pack is larger than the room.
+k2_case_full_disk_pack() {
+  local n
+  for n in 1 2 3 4; do
+    k2_add b 0 "pack $n $(head -c 9000 /dev/urandom | base64 -w0)" >/dev/null
+  done
+  k2_sync b
+  k2_hub_merge "$K2_LIFE/merge"
+  k2_refused_sync 16
+  k2_repaired
+}
+
+# The disk fills while what was received is being written into the files: text
+# that packs small, so that only the file is larger than the room.
+k2_case_full_disk_checkout() {
+  local n long
+  long="$(printf 'x%.0s' $(seq 1 30000))"
+  for n in 1 2 3; do
+    k2_add b 0 "checkout $n $long" >/dev/null
+  done
+  k2_sync b
+  k2_hub_merge "$K2_LIFE/merge"
+  k2_refused_sync 16
+  k2_repaired
+  if ! cmp -s "$K2_LIFE/b/hub/tasks.$K2_B.events.jsonl" "$K2_LIFE/merge/tasks.$K2_B.events.jsonl"; then
+    echo "k2 two devices: full disk: the hub's copy of b's task log is not the one b wrote" >&2
+    K2_CASE_OK=0
+  fi
+}
+
+# Each full-disk case has a hub of its own, so that what one leaves behind does
+# not reach the next.
+k2_full_disk_cases() {
+  local case
+  for case in line card rewrite pack checkout; do
+    if (
+      k2_life_setup "disk-$case"
+      K2_CASE_OK=1
+      "k2_case_full_disk_$case"
+      [ "$K2_CASE_OK" = 1 ]
+    ); then
+      echo "k2 two devices: full disk, $case: OK"
+    else
+      echo "k2 two devices: full disk, $case: FAIL"
+      K2_FAILED=1
+    fi
+  done
+}
+
 k2_two_devices() {
   K2_CASE_OK=1
   K2_FAILED=0
@@ -387,6 +534,7 @@ k2_two_devices() {
   k2_case_both_edit
   k2_case_clock_behind
   k2_case_clock_ahead
+  k2_full_disk_cases
   [ "$K2_FAILED" = 0 ]
 }
 # END_K2_LIFE
