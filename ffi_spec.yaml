@@ -99,6 +99,9 @@ functions:
     params:
       - {name: handle, type: pointer}
     ret: string
+  - name: barechat_logout_remote
+    params: [{name: handle, type: pointer}]
+    ret: i32
   - name: barechat_logout
     params: [{name: handle, type: pointer}]
     ret: i32

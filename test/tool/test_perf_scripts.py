@@ -4,12 +4,18 @@
 # START_AI_HEADER
 # purpose: The performance run: the verdict over a trace, the loopback-only seeding, the order of switches.
 # END_AI_HEADER
+import datetime
 import json
 import os
+import socket
 import sys
+import threading
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tool", "scenario"))
+import bad_net  # noqa: E402
+import perf_frames  # noqa: E402
 import perf_switch  # noqa: E402
 import perf_verdict  # noqa: E402
 import seed_rooms  # noqa: E402
@@ -70,6 +76,72 @@ class Switches(unittest.TestCase):
         got = perf_switch.run_switches(app, 3, quiet=0)
         self.assertEqual([i for n, i in app.taps if n == perf_switch.ACCOUNT_ROW], [0, 1, 0])
         self.assertEqual(len(got), 6)
+
+
+class Soak(unittest.TestCase):
+    def test_native_calls_over_200_ms_are_blocked(self):
+        events = list(perf_frames.parse([
+            "not json", json.dumps({"k": "ffi_blocked", "call": "a", "ms": 200}),
+            json.dumps({"k": "ffi_blocked", "call": "a", "ms": 1000}), json.dumps({"k": "ffi_slow", "call": "a", "ms": 1900}),
+            json.dumps({"k": "ffi_slow", "call": "b", "ms": 60}), json.dumps({"k": "ffi_blocked", "call": "c", "ms": 251})]))
+        self.assertEqual(perf_frames.blocked(events), {"a": 1900, "c": 251})
+
+    def test_a_blocked_call_says_whether_the_thread_ran_waited_or_slept(self):
+        stamp = "2026-01-01T00:00:01.000000"
+        end = int(datetime.datetime.fromisoformat(stamp).timestamp() * 1e6)
+        samples = [(end - 300000, {"ui": (0, 0)}), (end, {"ui": (30e6, 60e6)})]
+        event = {"k": "ffi_slow", "call": "x", "ms": 300, "t": stamp, "phase": "bad"}
+        got = perf_frames.blocked_times([event], samples, 0)[0]
+        self.assertEqual((got["uiRunMs"], got["uiWaitProcessorMs"], got["uiAsleepMs"]), (30, 60, 210))
+
+    def test_thread_times_and_cause_of_a_waiting_frame(self):
+        samples = [(0, {"ui": (0, 0)}), (100000, {"ui": (10e6, 60e6)}), (200000, {"ui": (20e6, 120e6)})]
+        times = perf_frames.thread_times(samples, 50000, 150000)
+        self.assertEqual(times, {"ui": (10.0, 60.0)})
+        self.assertEqual(perf_frames.thread_times(samples, 50000, 250000), {})
+        frame = {"totalMs": 100, "buildMs": 80, "rasterMs": 10, "waitMs": 5, "queueMs": 5}
+        stack = [("RenderParagraph.performLayout", "/x/libapp.so"), ("ChatList.build", "/x/libapp.so")]
+        got = perf_frames.explain(frame, times, [(1, stack)], {"ChatList"}, 1, 2)
+        self.assertEqual(got["cause"], "build+layout+paint (UI thread); ui thread waiting for a processor; "
+                         "layout (text included) under our ChatList.build")
+
+    def test_perf_script_samples_fall_into_their_windows(self):
+        lines = ["  7 1.000100:", "\t  abc RenderView.paint (/x/libapp.so)", "",
+                 "  8 2.500000:", "\t  abc f (/x/libc.so)"]
+        got = perf_frames.perf_samples(lines, [(1000000, 1100000), (1000050, 1000200), (3000000, 3100000)])
+        self.assertEqual([len(w) for w in got], [1, 1, 0])
+        self.assertEqual(got[0][0], (7, [("RenderView.paint", "/x/libapp.so")]))
+
+    def test_the_bad_network_delays_and_the_good_one_does_not(self):
+        echo = socket.create_server(("127.0.0.1", 0))
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = echo.accept()
+                except OSError:
+                    return
+                conn.sendall(conn.recv(100))
+                conn.close()
+
+        threading.Thread(target=serve, daemon=True).start()
+        net = bad_net.BadNet(echo.getsockname()[1], low=0.3, high=0.4, drop=0.0)
+        net.start()
+
+        def ask():
+            start = time.monotonic()
+            with socket.create_connection(("127.0.0.1", net.port), timeout=10) as c:
+                c.sendall(b"ping")
+                self.assertEqual(c.recv(100), b"ping")
+            return time.monotonic() - start
+
+        try:
+            self.assertLess(ask(), 0.25)
+            net.bad = True
+            self.assertGreaterEqual(ask(), 0.55)
+        finally:
+            net.stop()
+            echo.close()
 
 
 if __name__ == "__main__":

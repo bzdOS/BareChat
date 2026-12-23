@@ -47,6 +47,9 @@ fn run_destroy_with_client_clone_in_notification_settings() {
     // destroy's; a death before it is the harness's own and proves nothing.
     println!("SETUP_OK");
     barechat_destroy(Box::into_raw(Box::new(bc)));
+    // The client is closed on the teardown thread: an abort there must still
+    // happen before this child reports success.
+    crate::store::wait_teardown(None);
     println!("DESTROY_RETURNED");
     let _ = std::fs::remove_dir_all(&dir);
 }

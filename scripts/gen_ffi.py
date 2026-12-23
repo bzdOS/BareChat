@@ -150,6 +150,13 @@ def _auto_exclude(cfg: GenConfig) -> set:
         # Writes that wait on the server (room tags, mute, power level, avatars,
         # cross-signing, verification, account deactivation): overrides on the
         # template that run the call off the UI isolate.
+        # Room writes and the logout's server half: same rule.
+        f'{p}logout_remote', f'{p}refresh_access_token',
+        f'{p}clear_message_cache', f'{p}discard_room_key',
+        f'{p}set_is_direct', f'{p}set_room_archived',
+        f'{p}send_poll_response', f'{p}send_call_event',
+        f'{p}send_beacon_update', f'{p}start_location_beacon',
+        f'{p}stop_location_beacon',
         f'{p}set_room_notification_mode',
         f'{p}unmute_room',
         f'{p}set_room_favourite',
@@ -414,6 +421,17 @@ def _lookup_only(fn, cfg):
                           # a background isolate (_xIsolate), so a UI-isolate
                           # field would only invite calling it there again.
                           f'{cfg.prefix}get_event',
+                          f'{cfg.prefix}logout_remote',
+                          f'{cfg.prefix}refresh_access_token',
+                          f'{cfg.prefix}clear_message_cache',
+                          f'{cfg.prefix}discard_room_key',
+                          f'{cfg.prefix}set_is_direct',
+                          f'{cfg.prefix}set_room_archived',
+                          f'{cfg.prefix}send_poll_response',
+                          f'{cfg.prefix}send_call_event',
+                          f'{cfg.prefix}send_beacon_update',
+                          f'{cfg.prefix}start_location_beacon',
+                          f'{cfg.prefix}stop_location_beacon',
                           # Evaluates the push rules and may fetch the event:
                           # called through _stringArgsIsolate.
                           f'{cfg.prefix}event_notify_actions',

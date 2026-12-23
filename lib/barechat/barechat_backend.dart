@@ -418,7 +418,14 @@ class BareChatBackend extends ChangeNotifier {
     }
     diagTrace('B2 store key resolved (null=${storeKey == null}), calling native init');
     try {
-      await _backend!.init(dbPath: dbPath, storeKey: storeKey);
+      final opening = _backend!;
+      // Opening the store and restoring the session takes seconds on a slow
+      // machine or network: on a background isolate, never on the UI one.
+      if (opening is RustSdkBackend && !_testMode) {
+        await opening.initOffUi(dbPath: dbPath, storeKey: storeKey);
+      } else {
+        await opening.init(dbPath: dbPath, storeKey: storeKey);
+      }
     } catch (e) {
       if (restoring) restoreLog(restoreStoreOpenFailedLine(dbPath, e));
       rethrow;

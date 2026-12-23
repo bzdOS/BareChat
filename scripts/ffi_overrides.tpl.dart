@@ -249,8 +249,135 @@
   @override
   Future<void> logout() async {
     _check();
+    // The server half waits on the network: off the UI isolate. What is left
+    // for barechat_logout is closing the client.
+    await _i32OffUi('barechat_logout_remote', const []);
     _logout(_handle);
   }
+
+  // START_ROOM_SERVER_WRITES
+  // purpose: Core calls that wait on the server (or the store) inside
+  //   block_on. On a bad network each held the UI isolate for the whole round
+  //   trip, so they run on a background isolate under the dispose guard.
+  Future<void> _checkedOffUi(
+      String symbol, List<Object> args, String failure) async {
+    _check();
+    final r = await _i32OffUi(symbol, args);
+    if (r[0] != '0') throw _coreError(_isolateError(failure, r[1]));
+  }
+
+  /// A send that answers `{"event_id":...}`, off the UI isolate. A
+  /// [RustSdkBackend.withLookup] stand-in for [symbol] is a closure over its
+  /// caller's state and cannot be carried to another isolate: it answers here.
+  Future<String?> _eventIdOffUi(String symbol, List<String> args) async {
+    _check();
+    final address = _handle.address;
+    final fake = _fakeLookup?.call(symbol);
+    return _eventIdOf(fake != null
+        ? _fakedStringCall(fake, args)
+        : await _guardedOffIsolate(
+            () => _stringArgsIsolate(symbol, address, args)));
+  }
+
+  static String? _eventIdOf(String json) =>
+      (decodeCoreJson(json) as Map<String, dynamic>)['event_id']?.toString();
+
+  String _fakedStringCall(Function fake, List<String> args) {
+    final ptrs = [for (final a in args) a.toNativeUtf8(allocator: malloc)];
+    try {
+      final out = Function.apply(fake, [_handle, ...ptrs]) as Pointer<Utf8>;
+      if (out == nullptr) return '';
+      final s = out.toDartString();
+      _freeString(out);
+      return s;
+    } finally {
+      ptrs.forEach(malloc.free);
+    }
+  }
+
+  @override
+  Future<void> refreshAccessToken() => _checkedOffUi(
+      'barechat_refresh_access_token', const [], 'Refresh access token');
+
+  @override
+  Future<void> clearMessageCache(String roomId) => _checkedOffUi(
+      'barechat_clear_message_cache', [roomId], 'ClearMessageCache');
+
+  @override
+  Future<void> discardRoomKey(String roomId) => _checkedOffUi(
+      'barechat_discard_room_key', [roomId], 'DiscardRoomKey');
+
+  @override
+  Future<void> setIsDirect(String roomId, int isDirect) => _checkedOffUi(
+      'barechat_set_is_direct', [roomId, isDirect], 'SetIsDirect');
+
+  @override
+  Future<void> setRoomArchived(String roomId, bool isArchived) =>
+      _checkedOffUi('barechat_set_room_archived',
+          [roomId, isArchived ? 1 : 0], 'SetRoomArchived');
+
+  @override
+  Future<void> sendPollResponse(
+          String roomId, String pollEventId, List<String> answerIds) =>
+      _checkedOffUi('barechat_send_poll_response',
+          [roomId, pollEventId, jsonEncode(answerIds)], 'Send poll response');
+
+  @override
+  Future<String?> sendCallEvent(
+          String roomId, String eventType, String contentJson) =>
+      _eventIdOffUi(
+          'barechat_send_call_event', [roomId, eventType, contentJson]);
+
+  @override
+  Future<String?> sendBeaconUpdate(
+          String roomId, String beaconInfoEventId, String geoUri) =>
+      _eventIdOffUi('barechat_send_beacon_update',
+          [roomId, beaconInfoEventId, geoUri]);
+
+  @override
+  Future<String?> stopLocationBeacon(String roomId) =>
+      _eventIdOffUi('barechat_stop_location_beacon', [roomId]);
+
+  @override
+  Future<String?> startLocationBeacon(
+      String roomId, String description, int timeoutMs) async {
+    _check();
+    final address = _handle.address;
+    return _eventIdOf(await _guardedOffIsolate(() =>
+        _startBeaconIsolate(address, roomId, description, timeoutMs)));
+  }
+
+  static Future<String> _startBeaconIsolate(
+          int address, String roomId, String description, int timeoutMs) =>
+      Isolate.run(() =>
+          _startBeaconInIsolate(address, roomId, description, timeoutMs));
+
+  static String _startBeaconInIsolate(
+      int handleAddress, String roomId, String description, int timeoutMs) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final start = lib.lookupFunction<
+        Pointer<Utf8> Function(
+            Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32),
+        Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>,
+            int)>('barechat_start_location_beacon');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final room = roomId.toNativeUtf8(allocator: malloc);
+    final text = description.toNativeUtf8(allocator: malloc);
+    try {
+      final out = start(
+          Pointer<Void>.fromAddress(handleAddress), room, text, timeoutMs);
+      if (out == nullptr) return '';
+      final s = out.toDartString();
+      freeString(out);
+      return s;
+    } finally {
+      malloc.free(room);
+      malloc.free(text);
+    }
+  }
+  // END_ROOM_SERVER_WRITES
 
   @override
   Future<String> getOwnDisplayName() async {
@@ -715,6 +842,12 @@
         case 'ss':
           rc = lib.lookupFunction<_RenameDeviceC, _RenameDeviceDart>(symbol)(
               handle, ptrs[0], ptrs[1]);
+        case 'sss':
+          rc = lib.lookupFunction<
+              Int32 Function(
+                  Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>),
+              int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>,
+                  Pointer<Utf8>)>(symbol)(handle, ptrs[0], ptrs[1], ptrs[2]);
         case 'ssss':
           rc = lib.lookupFunction<_ConfirmPasswordResetC,
               _ConfirmPasswordResetDart>(symbol)(

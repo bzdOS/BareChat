@@ -85,6 +85,17 @@ void main() {
     'setPowerLevel': () => backend.setPowerLevel('!r:s', '@a:s', 50),
     'verificationCancel': () => backend.verificationCancel(),
     'sendTypedEvent': () => backend.sendTypedEvent('!r:s', 'm.sticker', '{"body":"s","url":"mxc://s/x"}'),
+    'refreshAccessToken': () => backend.refreshAccessToken(),
+    'clearMessageCache': () => backend.clearMessageCache('!r:s'),
+    'discardRoomKey': () => backend.discardRoomKey('!r:s'),
+    'setIsDirect': () => backend.setIsDirect('!r:s', 1),
+    'setRoomArchived': () => backend.setRoomArchived('!r:s', true),
+    'sendPollResponse': () => backend.sendPollResponse('!r:s', r'$e', ['a']),
+    'sendCallEvent': () =>
+        backend.sendCallEvent('!r:s', 'm.call.hangup', '{}'),
+    'sendBeaconUpdate': () => backend.sendBeaconUpdate('!r:s', r'$e', 'geo:0,0'),
+    'startLocationBeacon': () => backend.startLocationBeacon('!r:s', 'd', 1000),
+    'stopLocationBeacon': () => backend.stopLocationBeacon('!r:s'),
     'deactivateAccount': () => backend.deactivateAccount('pw'),
   };
 

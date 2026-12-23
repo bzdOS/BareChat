@@ -67,6 +67,7 @@ pub extern "C" fn barechat_wipe_store(db_path: *const c_char) -> i32 {
     if path.is_empty() {
         return 1;
     }
+    wait_teardown(Some(path));
     let dir = Path::new(path);
     if dir.is_dir() {
         // Walk top-level only: matrix-sdk only writes into the immediate
@@ -129,6 +130,9 @@ pub extern "C" fn barechat_init(
     store_key: *const c_char,
 ) -> *mut BareChatClient {
     init_logging();
+    if !db_path.is_null() {
+        wait_teardown(Some(unsafe { cstr(db_path) }));
+    }
     let rt = Runtime::new().expect("tokio runtime");
     let mut path_opt: Option<String> = None;
     let store_key = if store_key.is_null() {
@@ -264,6 +268,44 @@ pub extern "C" fn barechat_init(
     raw
 }
 
+// START_STORE_TEARDOWN
+/// One handle's teardown still running: the store it holds open, and the
+/// flag its thread raises when everything is closed.
+type Teardown = (Option<String>, Arc<(Mutex<bool>, std::sync::Condvar)>);
+static TEARDOWNS: Mutex<Vec<Teardown>> = Mutex::new(Vec::new());
+
+/// purpose: Closes a destroyed handle's client and runtime on a thread of its
+///   own: the caller is the UI isolate, and dropping them waits for the pool
+///   and for blocking tasks.
+/// input: `db_path` of the store being closed; `close` does the closing.
+/// sideEffects: registers the teardown so [wait_teardown] can wait for it.
+fn spawn_teardown(db_path: Option<String>, close: impl FnOnce() + Send + 'static) {
+    let done = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+    TEARDOWNS.lock().unwrap_or_else(|p| p.into_inner()).push((db_path, done.clone()));
+    std::thread::spawn(move || {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(close));
+        *done.0.lock().unwrap_or_else(|p| p.into_inner()) = true;
+        done.1.notify_all();
+        TEARDOWNS.lock().unwrap_or_else(|p| p.into_inner()).retain(|(_, d)| !Arc::ptr_eq(d, &done));
+    });
+}
+
+/// purpose: Waits until no teardown still holds the store at `path` (every
+///   store when `None`), so it is never opened or wiped under a closing client.
+pub(crate) fn wait_teardown(path: Option<&str>) {
+    let waiting: Vec<_> = TEARDOWNS.lock().unwrap_or_else(|p| p.into_inner()).iter()
+        .filter(|(p, _)| path.is_none() || p.as_deref() == path)
+        .map(|(_, d)| d.clone())
+        .collect();
+    for d in waiting {
+        let mut closed = d.0.lock().unwrap_or_else(|p| p.into_inner());
+        while !*closed {
+            closed = d.1.wait(closed).unwrap_or_else(|p| p.into_inner());
+        }
+    }
+}
+// END_STORE_TEARDOWN
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
     if handle.is_null() { return; }
@@ -314,16 +356,20 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
         let verification_state = bc.verification.lock().ok().map(|mut v| {
             (std::mem::take(&mut v.incoming), v.flow.take())
         });
-        bc.rt.block_on(async move {
-            drop(crypto_flusher);
-            drop(notification_settings);
-            drop(auth_client);
-            drop(verification_state);
-            drop(client);
+        let owned = handle as usize;
+        spawn_teardown(bc.db_path.clone(), move || {
+            // Safe: destroyed flag guarantees one teardown per handle, and
+            // after destroy this is the sole owning pointer.
+            let bc = unsafe { Box::from_raw(owned as *mut BareChatClient) };
+            bc.rt.block_on(async move {
+                drop(crypto_flusher);
+                drop(notification_settings);
+                drop(auth_client);
+                drop(verification_state);
+                drop(client);
+            });
+            drop(bc);
         });
-        // Free the owning Box. Safe: destroyed flag guarantees this runs
-        // at most once, and handle is the sole owning pointer.
-        unsafe { drop(Box::from_raw(handle)); }
     }));
 }
 

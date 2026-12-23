@@ -680,6 +680,27 @@ pub extern "C" fn barechat_list_custom_profile_fields(
 
 // ──────────────── session ────────────────
 
+// START_BARECHAT_LOGOUT_REMOTE
+/// purpose: The server half of a logout, the part that waits on the network,
+///   so a caller can run it off its UI thread; [barechat_logout] then only
+///   closes the client.
+/// input: `handle`.
+/// output: 0 when the server was asked (whatever it answered, as logout
+///   ignores it), -1 with nobody logged in.
+/// sideEffects: ends the session on the server.
+// END_BARECHAT_LOGOUT_REMOTE
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_logout_remote(handle: *const BareChatClient) -> i32 {
+    let bc = handle_ref!(handle, -1);
+    let Some(client) = bc.client.clone() else { return -1 };
+    bc.rt.block_on(async move {
+        let _ = client.matrix_auth().logout().await;
+        drop(client);
+    });
+    bc.account.remote_logout_done.store(true, std::sync::atomic::Ordering::SeqCst);
+    0
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
     let bc = handle_mut!(handle, -1);
@@ -689,8 +710,11 @@ pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
         // Drop the Client inside block_on (not after it returns) so its
         // sqlite/crypto store connections are torn down with the tokio
         // reactor still active — see the comment in barechat_destroy.
+        let asked = bc.account.remote_logout_done.swap(false, std::sync::atomic::Ordering::SeqCst);
         bc.rt.block_on(async move {
-            let _ = client.matrix_auth().logout().await;
+            if !asked {
+                let _ = client.matrix_auth().logout().await;
+            }
             drop(client);
         });
         // Forget the persisted session too — otherwise the next barechat_init

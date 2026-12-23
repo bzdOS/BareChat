@@ -93,6 +93,8 @@ pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_ch
 /// input: `config_json`: a ChatListConfig (every key optional; empty = default).
 /// output: `{"ok":true,"rev":N,"state":{...}}` or `{"ok":false,"error":"..."}`.
 /// sideEffects: none (reads the model and the system clock).
+/// Never waits for the model: locked (a sync worker is feeding it) -> the last
+/// answer for this config, else `{"ok":false,"error":"busy"}`.
 // END_BARECHAT_CHAT_LIST_STATE
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_chat_list_state(handle: *const BareChatClient, config_json: *const c_char) -> *mut c_char {
@@ -102,8 +104,23 @@ pub extern "C" fn barechat_chat_list_state(handle: *const BareChatClient, config
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
-    let m = bc.account.chat_list.lock().unwrap_or_else(|e| e.into_inner());
-    to_c_string(&crate::chat_list::chat_list_state_json(&m, &cfg, now_ms))
+    let m = match bc.account.chat_list.try_lock() {
+        Ok(m) => Some(m),
+        Err(std::sync::TryLockError::Poisoned(p)) => Some(p.into_inner()),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    };
+    let mut last = bc.account.chat_list_last.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(m) = m else {
+        return match last.as_ref() {
+            Some((c, json)) if *c == cfg => to_c_string(json),
+            _ => err_json("busy"),
+        };
+    };
+    let json = crate::chat_list::chat_list_state_json(&m, &cfg, now_ms);
+    drop(m);
+    let out = to_c_string(&json);
+    *last = Some((cfg, json));
+    out
 }
 
 // START_BARECHAT_CHAT_LIST_LATEST_EVENT
@@ -127,7 +144,19 @@ pub extern "C" fn barechat_chat_list_latest_event(
     let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
     let ev_json = ffi_core::cstr_arg!(bc, event_json);
     let Ok(ev) = serde_json::from_str::<crate::chat_list::LatestEvent>(ev_json) else { return 0 };
-    bc.account.chat_list.lock().unwrap_or_else(|e| e.into_inner()).set_latest_event(&rid, ev);
+    // UI-isolate write: a locked model takes it from a worker instead.
+    let mut m = match bc.account.chat_list.try_lock() {
+        Ok(m) => m,
+        Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
+        Err(std::sync::TryLockError::WouldBlock) => {
+            let account = bc.account.clone();
+            bc.rt.spawn_blocking(move || {
+                account.chat_list.lock().unwrap_or_else(|e| e.into_inner()).set_latest_event(&rid, ev);
+            });
+            return 0;
+        }
+    };
+    m.set_latest_event(&rid, ev);
     0
 }
 

@@ -73,6 +73,9 @@ typedef _RegisterDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>
 typedef _AuthPollC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _AuthPollDart = Pointer<Utf8> Function(Pointer<Void>);
 
+typedef _LogoutRemoteC = Int32 Function(Pointer<Void>);
+typedef _LogoutRemoteDart = int Function(Pointer<Void>);
+
 typedef _LogoutC = Int32 Function(Pointer<Void>);
 typedef _LogoutDart = int Function(Pointer<Void>);
 
@@ -625,9 +628,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _SendMessageStartDart _sendMessageStart;
   late final _SendMessageTokenStartDart _sendMessageTokenStart;
   late final _SendEventStartDart _sendEventStart;
-  late final _SendCallEventDart _sendCallEvent;
   late final _SendReactionStartDart _sendReactionStart;
-  late final _RefreshAccessTokenDart _refreshAccessToken;
   late final _LeaveRoomStartDart _leaveRoomStart;
   late final _KickUserStartDart _kickUserStart;
   late final _BanUserStartDart _banUserStart;
@@ -638,7 +639,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _SearchUserDirectoryDart _searchUserDirectory;
   late final _GetMessagesStartDart _getMessagesStart;
   late final _GetCachedMessagesDart _getCachedMessages;
-  late final _ClearMessageCacheDart _clearMessageCache;
   late final _RedactStartDart _redactStart;
   late final _CreateRoomDart _createRoom;
   late final _CreateSpaceDart _createSpace;
@@ -654,16 +654,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _VerificationIncomingDart _verificationIncoming;
   late final _GetStateEventStartDart _getStateEventStart;
   late final _SendStateEventStartDart _sendStateEventStart;
-  late final _StartLocationBeaconDart _startLocationBeacon;
-  late final _SendBeaconUpdateDart _sendBeaconUpdate;
-  late final _StopLocationBeaconDart _stopLocationBeacon;
   late final _ResolveMentionsDart _resolveMentions;
   late final _ErrorKindDart _errorKind;
   late final _GetIgnoredUsersStartDart _getIgnoredUsersStart;
   late final _GetAccessTokenDart _getAccessToken;
   late final _ExportSessionDart _exportSession;
   late final _ImportSessionDart _importSession;
-  late final _SendPollResponseDart _sendPollResponse;
   late final _LoginWithTokenDart _loginWithToken;
   late final _LoginWithAccessTokenDart _loginWithAccessToken;
   late final _DiscoverHomeserverDart _discoverHomeserver;
@@ -672,11 +668,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _RegisterWithAuthDart _registerWithAuth;
   late final _RequestRegistrationTokenEmailDart _requestRegistrationTokenEmail;
   late final _RequestRegistrationTokenMsisdnDart _requestRegistrationTokenMsisdn;
-  late final _SetIsDirectDart _setIsDirect;
-  late final _DiscardRoomKeyDart _discardRoomKey;
   late final _ForgetStartDart _forgetStart;
   late final _SetUnreadFlagStartDart _setUnreadFlagStart;
-  late final _SetRoomArchivedDart _setRoomArchived;
   late final _MediaCacheSizeDart _mediaCacheSize;
   late final _ClearMediaCacheDart _clearMediaCache;
   late final _ArchiveSentMediaDart _archiveSentMedia;
@@ -751,6 +744,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _login = PerfTrace.w4('login', _native<_LoginDart>('barechat_login', () => _lib!.lookupFunction<_LoginC, _LoginDart>('barechat_login')));
     _register = PerfTrace.w4('register', _native<_RegisterDart>('barechat_register', () => _lib!.lookupFunction<_RegisterC, _RegisterDart>('barechat_register')));
     _authPoll = PerfTrace.w1('auth_poll', _native<_AuthPollDart>('barechat_auth_poll', () => _lib!.lookupFunction<_AuthPollC, _AuthPollDart>('barechat_auth_poll')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_LogoutRemoteC, _LogoutRemoteDart>('barechat_logout_remote');
     _logout = PerfTrace.w1('logout', _native<_LogoutDart>('barechat_logout', () => _lib!.lookupFunction<_LogoutC, _LogoutDart>('barechat_logout')));
     _isLoggedIn = PerfTrace.w1('is_logged_in', _native<_IsLoggedInDart>('barechat_is_logged_in', () => _lib!.lookupFunction<_IsLoggedInC, _IsLoggedInDart>('barechat_is_logged_in')));
     _userId = PerfTrace.w1('user_id', _native<_UserIdDart>('barechat_user_id', () => _lib!.lookupFunction<_UserIdC, _UserIdDart>('barechat_user_id')));
@@ -772,7 +768,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _sendMessageStart = PerfTrace.w4('send_message_start', _native<_SendMessageStartDart>('barechat_send_message_start', () => _lib!.lookupFunction<_SendMessageStartC, _SendMessageStartDart>('barechat_send_message_start')));
     _sendMessageTokenStart = PerfTrace.w5('send_message_token_start', _native<_SendMessageTokenStartDart>('barechat_send_message_token_start', () => _lib!.lookupFunction<_SendMessageTokenStartC, _SendMessageTokenStartDart>('barechat_send_message_token_start')));
     _sendEventStart = PerfTrace.w6('send_event_start', _native<_SendEventStartDart>('barechat_send_event_start', () => _lib!.lookupFunction<_SendEventStartC, _SendEventStartDart>('barechat_send_event_start')));
-    _sendCallEvent = PerfTrace.w4('send_call_event', _native<_SendCallEventDart>('barechat_send_call_event', () => _lib!.lookupFunction<_SendCallEventC, _SendCallEventDart>('barechat_send_call_event')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_SendCallEventC, _SendCallEventDart>('barechat_send_call_event');
     _sendReactionStart = PerfTrace.w5('send_reaction_start', _native<_SendReactionStartDart>('barechat_send_reaction_start', () => _lib!.lookupFunction<_SendReactionStartC, _SendReactionStartDart>('barechat_send_reaction_start')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
@@ -795,7 +793,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_DeactivateAccountWithAuthC, _DeactivateAccountWithAuthDart>('barechat_deactivate_account_with_auth');
-    _refreshAccessToken = PerfTrace.w1('refresh_access_token', _native<_RefreshAccessTokenDart>('barechat_refresh_access_token', () => _lib!.lookupFunction<_RefreshAccessTokenC, _RefreshAccessTokenDart>('barechat_refresh_access_token')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_RefreshAccessTokenC, _RefreshAccessTokenDart>('barechat_refresh_access_token');
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_SetOwnAvatarC, _SetOwnAvatarDart>('barechat_set_own_avatar');
@@ -872,7 +872,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _searchUserDirectory = PerfTrace.w4('search_user_directory', _native<_SearchUserDirectoryDart>('barechat_search_user_directory', () => _lib!.lookupFunction<_SearchUserDirectoryC, _SearchUserDirectoryDart>('barechat_search_user_directory')));
     _getMessagesStart = PerfTrace.w5('get_messages_start', _native<_GetMessagesStartDart>('barechat_get_messages_start', () => _lib!.lookupFunction<_GetMessagesStartC, _GetMessagesStartDart>('barechat_get_messages_start')));
     _getCachedMessages = PerfTrace.w4('get_cached_messages', _native<_GetCachedMessagesDart>('barechat_get_cached_messages', () => _lib!.lookupFunction<_GetCachedMessagesC, _GetCachedMessagesDart>('barechat_get_cached_messages')));
-    _clearMessageCache = PerfTrace.w2('clear_message_cache', _native<_ClearMessageCacheDart>('barechat_clear_message_cache', () => _lib!.lookupFunction<_ClearMessageCacheC, _ClearMessageCacheDart>('barechat_clear_message_cache')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_ClearMessageCacheC, _ClearMessageCacheDart>('barechat_clear_message_cache');
     _redactStart = PerfTrace.w5('redact_start', _native<_RedactStartDart>('barechat_redact_start', () => _lib!.lookupFunction<_RedactStartC, _RedactStartDart>('barechat_redact_start')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
@@ -957,9 +959,15 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_GetUserImagePackC, _GetUserImagePackDart>('barechat_get_user_image_pack');
     _sendStateEventStart = PerfTrace.w6('send_state_event_start', _native<_SendStateEventStartDart>('barechat_send_state_event_start', () => _lib!.lookupFunction<_SendStateEventStartC, _SendStateEventStartDart>('barechat_send_state_event_start')));
-    _startLocationBeacon = PerfTrace.w4('start_location_beacon', _native<_StartLocationBeaconDart>('barechat_start_location_beacon', () => _lib!.lookupFunction<_StartLocationBeaconC, _StartLocationBeaconDart>('barechat_start_location_beacon')));
-    _sendBeaconUpdate = PerfTrace.w4('send_beacon_update', _native<_SendBeaconUpdateDart>('barechat_send_beacon_update', () => _lib!.lookupFunction<_SendBeaconUpdateC, _SendBeaconUpdateDart>('barechat_send_beacon_update')));
-    _stopLocationBeacon = PerfTrace.w2('stop_location_beacon', _native<_StopLocationBeaconDart>('barechat_stop_location_beacon', () => _lib!.lookupFunction<_StopLocationBeaconC, _StopLocationBeaconDart>('barechat_stop_location_beacon')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_StartLocationBeaconC, _StartLocationBeaconDart>('barechat_start_location_beacon');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_SendBeaconUpdateC, _SendBeaconUpdateDart>('barechat_send_beacon_update');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_StopLocationBeaconC, _StopLocationBeaconDart>('barechat_stop_location_beacon');
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_GetReceiptsC, _GetReceiptsDart>('barechat_get_receipts');
@@ -999,7 +1007,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _getAccessToken = PerfTrace.w1('get_access_token', _native<_GetAccessTokenDart>('barechat_get_access_token', () => _lib!.lookupFunction<_GetAccessTokenC, _GetAccessTokenDart>('barechat_get_access_token')));
     _exportSession = PerfTrace.w2('export_session', _native<_ExportSessionDart>('barechat_export_session', () => _lib!.lookupFunction<_ExportSessionC, _ExportSessionDart>('barechat_export_session')));
     _importSession = PerfTrace.w4('import_session', _native<_ImportSessionDart>('barechat_import_session', () => _lib!.lookupFunction<_ImportSessionC, _ImportSessionDart>('barechat_import_session')));
-    _sendPollResponse = PerfTrace.w4('send_poll_response', _native<_SendPollResponseDart>('barechat_send_poll_response', () => _lib!.lookupFunction<_SendPollResponseC, _SendPollResponseDart>('barechat_send_poll_response')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_SendPollResponseC, _SendPollResponseDart>('barechat_send_poll_response');
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_SetUserPowerLevelC, _SetUserPowerLevelDart>('barechat_set_user_power_level');
@@ -1029,8 +1039,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_SubmitVerificationTokenC, _SubmitVerificationTokenDart>('barechat_submit_verification_token');
-    _setIsDirect = PerfTrace.w3('set_is_direct', _native<_SetIsDirectDart>('barechat_set_is_direct', () => _lib!.lookupFunction<_SetIsDirectC, _SetIsDirectDart>('barechat_set_is_direct')));
-    _discardRoomKey = PerfTrace.w2('discard_room_key', _native<_DiscardRoomKeyDart>('barechat_discard_room_key', () => _lib!.lookupFunction<_DiscardRoomKeyC, _DiscardRoomKeyDart>('barechat_discard_room_key')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_SetIsDirectC, _SetIsDirectDart>('barechat_set_is_direct');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_DiscardRoomKeyC, _DiscardRoomKeyDart>('barechat_discard_room_key');
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_EnableEncryptionC, _EnableEncryptionDart>('barechat_enable_encryption');
@@ -1060,7 +1074,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_SetRoomLowPriorityC, _SetRoomLowPriorityDart>('barechat_set_room_low_priority');
-    _setRoomArchived = PerfTrace.w3('set_room_archived', _native<_SetRoomArchivedDart>('barechat_set_room_archived', () => _lib!.lookupFunction<_SetRoomArchivedC, _SetRoomArchivedDart>('barechat_set_room_archived')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_SetRoomArchivedC, _SetRoomArchivedDart>('barechat_set_room_archived');
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_SearchMessagesC, _SearchMessagesDart>('barechat_search_messages');
@@ -1524,8 +1540,135 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   @override
   Future<void> logout() async {
     _check();
+    // The server half waits on the network: off the UI isolate. What is left
+    // for barechat_logout is closing the client.
+    await _i32OffUi('barechat_logout_remote', const []);
     _logout(_handle);
   }
+
+  // START_ROOM_SERVER_WRITES
+  // purpose: Core calls that wait on the server (or the store) inside
+  //   block_on. On a bad network each held the UI isolate for the whole round
+  //   trip, so they run on a background isolate under the dispose guard.
+  Future<void> _checkedOffUi(
+      String symbol, List<Object> args, String failure) async {
+    _check();
+    final r = await _i32OffUi(symbol, args);
+    if (r[0] != '0') throw _coreError(_isolateError(failure, r[1]));
+  }
+
+  /// A send that answers `{"event_id":...}`, off the UI isolate. A
+  /// [RustSdkBackend.withLookup] stand-in for [symbol] is a closure over its
+  /// caller's state and cannot be carried to another isolate: it answers here.
+  Future<String?> _eventIdOffUi(String symbol, List<String> args) async {
+    _check();
+    final address = _handle.address;
+    final fake = _fakeLookup?.call(symbol);
+    return _eventIdOf(fake != null
+        ? _fakedStringCall(fake, args)
+        : await _guardedOffIsolate(
+            () => _stringArgsIsolate(symbol, address, args)));
+  }
+
+  static String? _eventIdOf(String json) =>
+      (decodeCoreJson(json) as Map<String, dynamic>)['event_id']?.toString();
+
+  String _fakedStringCall(Function fake, List<String> args) {
+    final ptrs = [for (final a in args) a.toNativeUtf8(allocator: malloc)];
+    try {
+      final out = Function.apply(fake, [_handle, ...ptrs]) as Pointer<Utf8>;
+      if (out == nullptr) return '';
+      final s = out.toDartString();
+      _freeString(out);
+      return s;
+    } finally {
+      ptrs.forEach(malloc.free);
+    }
+  }
+
+  @override
+  Future<void> refreshAccessToken() => _checkedOffUi(
+      'barechat_refresh_access_token', const [], 'Refresh access token');
+
+  @override
+  Future<void> clearMessageCache(String roomId) => _checkedOffUi(
+      'barechat_clear_message_cache', [roomId], 'ClearMessageCache');
+
+  @override
+  Future<void> discardRoomKey(String roomId) => _checkedOffUi(
+      'barechat_discard_room_key', [roomId], 'DiscardRoomKey');
+
+  @override
+  Future<void> setIsDirect(String roomId, int isDirect) => _checkedOffUi(
+      'barechat_set_is_direct', [roomId, isDirect], 'SetIsDirect');
+
+  @override
+  Future<void> setRoomArchived(String roomId, bool isArchived) =>
+      _checkedOffUi('barechat_set_room_archived',
+          [roomId, isArchived ? 1 : 0], 'SetRoomArchived');
+
+  @override
+  Future<void> sendPollResponse(
+          String roomId, String pollEventId, List<String> answerIds) =>
+      _checkedOffUi('barechat_send_poll_response',
+          [roomId, pollEventId, jsonEncode(answerIds)], 'Send poll response');
+
+  @override
+  Future<String?> sendCallEvent(
+          String roomId, String eventType, String contentJson) =>
+      _eventIdOffUi(
+          'barechat_send_call_event', [roomId, eventType, contentJson]);
+
+  @override
+  Future<String?> sendBeaconUpdate(
+          String roomId, String beaconInfoEventId, String geoUri) =>
+      _eventIdOffUi('barechat_send_beacon_update',
+          [roomId, beaconInfoEventId, geoUri]);
+
+  @override
+  Future<String?> stopLocationBeacon(String roomId) =>
+      _eventIdOffUi('barechat_stop_location_beacon', [roomId]);
+
+  @override
+  Future<String?> startLocationBeacon(
+      String roomId, String description, int timeoutMs) async {
+    _check();
+    final address = _handle.address;
+    return _eventIdOf(await _guardedOffIsolate(() =>
+        _startBeaconIsolate(address, roomId, description, timeoutMs)));
+  }
+
+  static Future<String> _startBeaconIsolate(
+          int address, String roomId, String description, int timeoutMs) =>
+      Isolate.run(() =>
+          _startBeaconInIsolate(address, roomId, description, timeoutMs));
+
+  static String _startBeaconInIsolate(
+      int handleAddress, String roomId, String description, int timeoutMs) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final start = lib.lookupFunction<
+        Pointer<Utf8> Function(
+            Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32),
+        Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>,
+            int)>('barechat_start_location_beacon');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final room = roomId.toNativeUtf8(allocator: malloc);
+    final text = description.toNativeUtf8(allocator: malloc);
+    try {
+      final out = start(
+          Pointer<Void>.fromAddress(handleAddress), room, text, timeoutMs);
+      if (out == nullptr) return '';
+      final s = out.toDartString();
+      freeString(out);
+      return s;
+    } finally {
+      malloc.free(room);
+      malloc.free(text);
+    }
+  }
+  // END_ROOM_SERVER_WRITES
 
   @override
   Future<String> getOwnDisplayName() async {
@@ -1990,6 +2133,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         case 'ss':
           rc = lib.lookupFunction<_RenameDeviceC, _RenameDeviceDart>(symbol)(
               handle, ptrs[0], ptrs[1]);
+        case 'sss':
+          rc = lib.lookupFunction<
+              Int32 Function(
+                  Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>),
+              int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>,
+                  Pointer<Utf8>)>(symbol)(handle, ptrs[0], ptrs[1], ptrs[2]);
         case 'ssss':
           rc = lib.lookupFunction<_ConfirmPasswordResetC,
               _ConfirmPasswordResetDart>(symbol)(
@@ -3461,31 +3610,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   @override
-  Future<String?> sendCallEvent(String roomId, String eventType, String contentJson) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    final _eventType = _toUtf8(eventType);
-    final _contentJson = _toUtf8(contentJson);
-    try {
-      final ptr = _sendCallEvent(_handle, _roomId, _eventType, _contentJson);
-      final json = _fromUtf8(ptr);
-      final data = decodeCoreJson(json) as Map<String, dynamic>;
-      return data['event_id']?.toString();
-    } finally {
-      malloc.free(_roomId);
-      malloc.free(_eventType);
-      malloc.free(_contentJson);
-    }
-  }
-
-  @override
-  Future<void> refreshAccessToken() async {
-    _check();
-    final result = _refreshAccessToken(_handle);
-    if (result != 0) throw _coreError(_lastFfiError('Refresh access token'));
-  }
-
-  @override
   Future<void> leaveRoom(String roomId) async {
     _check();
     final jobOp = _jobSlotId('leave_room');
@@ -3542,18 +3666,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   @override
-  Future<void> clearMessageCache(String roomId) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    try {
-      final result = _clearMessageCache(_handle, _roomId);
-      if (result != 0) throw _coreError(_lastFfiError('ClearMessageCache'));
-    } finally {
-      malloc.free(_roomId);
-    }
-  }
-
-  @override
   Future<int> pruneMediaCache({int maxAgeSecs = 0, int maxTotalMb = 0}) async {
     if (!_available || _handle == nullptr) return 0;
     return _pruneMediaCache(_handle, maxAgeSecs, maxTotalMb);
@@ -3567,54 +3679,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final data = jsonDecode(json);
     if (data is List) return data.cast<Map<String, dynamic>>();
     return const [];
-  }
-
-  @override
-  Future<String?> startLocationBeacon(String roomId, String description, int timeoutMs) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    final _description = _toUtf8(description);
-    try {
-      final ptr = _startLocationBeacon(_handle, _roomId, _description, timeoutMs);
-      final json = _fromUtf8(ptr);
-      final data = decodeCoreJson(json) as Map<String, dynamic>;
-      return data['event_id']?.toString();
-    } finally {
-      malloc.free(_roomId);
-      malloc.free(_description);
-    }
-  }
-
-  @override
-  Future<String?> sendBeaconUpdate(String roomId, String beaconInfoEventId, String geoUri) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    final _beaconInfoEventId = _toUtf8(beaconInfoEventId);
-    final _geoUri = _toUtf8(geoUri);
-    try {
-      final ptr = _sendBeaconUpdate(_handle, _roomId, _beaconInfoEventId, _geoUri);
-      final json = _fromUtf8(ptr);
-      final data = decodeCoreJson(json) as Map<String, dynamic>;
-      return data['event_id']?.toString();
-    } finally {
-      malloc.free(_roomId);
-      malloc.free(_beaconInfoEventId);
-      malloc.free(_geoUri);
-    }
-  }
-
-  @override
-  Future<String?> stopLocationBeacon(String roomId) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    try {
-      final ptr = _stopLocationBeacon(_handle, _roomId);
-      final json = _fromUtf8(ptr);
-      final data = decodeCoreJson(json) as Map<String, dynamic>;
-      return data['event_id']?.toString();
-    } finally {
-      malloc.free(_roomId);
-    }
   }
 
   @override
@@ -3635,46 +3699,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       return json;
     } finally {
       malloc.free(_passphrase);
-    }
-  }
-
-  @override
-  Future<void> sendPollResponse(String roomId, String pollEventId, List<String> answerIds) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    final _pollEventId = _toUtf8(pollEventId);
-    final _answerIds = _toUtf8(jsonEncode(answerIds));
-    try {
-      final result = _sendPollResponse(_handle, _roomId, _pollEventId, _answerIds);
-      if (result != 0) throw Exception('Send poll response failed');
-    } finally {
-      malloc.free(_roomId);
-      malloc.free(_pollEventId);
-      malloc.free(_answerIds);
-    }
-  }
-
-  @override
-  Future<void> setIsDirect(String roomId, int isDirect) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    try {
-      final result = _setIsDirect(_handle, _roomId, isDirect);
-      if (result != 0) throw _coreError(_lastFfiError('SetIsDirect'));
-    } finally {
-      malloc.free(_roomId);
-    }
-  }
-
-  @override
-  Future<void> discardRoomKey(String roomId) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    try {
-      final result = _discardRoomKey(_handle, _roomId);
-      if (result != 0) throw _coreError(_lastFfiError('DiscardRoomKey'));
-    } finally {
-      malloc.free(_roomId);
     }
   }
 
@@ -3708,18 +3732,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       malloc.free(_jobOp);
     }
     await _awaitJob(jobOp, action: 'SetUnreadFlag');
-  }
-
-  @override
-  Future<void> setRoomArchived(String roomId, bool isArchived) async {
-    _check();
-    final _roomId = _toUtf8(roomId);
-    try {
-      final result = _setRoomArchived(_handle, _roomId, isArchived ? 1 : 0);
-      if (result != 0) throw _coreError(_lastFfiError('SetRoomArchived'));
-    } finally {
-      malloc.free(_roomId);
-    }
   }
 
   @override

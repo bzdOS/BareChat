@@ -162,6 +162,11 @@ pub struct AccountState {
     /// The chat list this account shows: fed by every sync tick and by
     /// `barechat_get_rooms`, read by `barechat_chat_list_state`.
     pub(crate) chat_list: Mutex<crate::chat_list::ChatListModel>,
+    /// The last answer of `barechat_chat_list_state` as (config, JSON), for a
+    /// read that finds the model locked.
+    pub(crate) chat_list_last: Mutex<Option<(String, String)>>,
+    /// `barechat_logout_remote` already told the server.
+    pub(crate) remote_logout_done: std::sync::atomic::AtomicBool,
     /// Previous unread counts and last signal time of the in-app banner
     /// decision (chat_list_banner.rs).
     pub(crate) chat_banner: Mutex<crate::chat_list_banner::BannerState>,

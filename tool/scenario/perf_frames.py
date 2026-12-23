@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_AI_HEADER
+# purpose: Judge a long performance run: how long the UI isolate stood inside native calls, and for every frame
+#   over 100 ms what took it (which phase; whether the thread ran, waited for a processor or slept; which code the
+#   samples of that stretch were in).
+# intent: A count of slow frames says nothing on a loaded machine without a GPU; each one has to be named.
+# context: Frames come from the app's `frame_slow` lines (startUs on the monotonic clock), threads from samples of
+#   /proc/PID/task/TID/schedstat and code from `perf script` of a recording on the same clock. Used by perf_soak.py.
+# PUBLIC_API: blocked(events), blocked_times(events, samples, epoch_us), stalled(events), slow_frames(events), thread_times(samples, start, end),
+#   app_symbols(lines), perf_samples(lines, windows, app), classify(stack, ours), explain(frame, times, stacks, ours)
+# END_AI_HEADER
+"""Analysis of a soak run's trace, thread samples and perf samples."""
+import bisect
+import collections
+import datetime
+import json
+import re
+
+FRAME_MS = 100
+BLOCKED_MS = 200
+
+# What a sample was doing, by the first rule that matches anywhere in its stack; order matters.
+_RULES = (
+    ("inspect server of the measurement", re.compile(r"DevInspect|_dumpSemantics")),
+    ("garbage collection", re.compile(r"Scavenge|GCMarker|GCSweep|GCCompact|Heap::Collect|MarkingVisitor")),
+    ("semantics tree", re.compile(r"[Ss]emantics")),
+    ("layout (text included)", re.compile(r"performLayout|flushLayout|TextPainter|Paragraph|computeDryLayout|getDryLayout")),
+    ("widget build", re.compile(r"buildScope|performRebuild|inflateWidget|updateChild")),
+    ("painting widgets", re.compile(r"flushPaint|paintChild|\.paint\b|_paint\b|flushCompositingBits|compositeFrame")),
+)
+_GL = re.compile(r"swrast|llvmpipe|lavapipe|gallium|libLLVM|_dri\.so|libGLX_mesa|libEGL_mesa")
+
+
+def parse(lines):
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and "k" in e:
+            yield e
+
+
+# START_BLOCKED
+# purpose: Native calls that held the UI isolate. input: events. output: {call: longest ms} for calls over
+#   BLOCKED_MS, from the watchdog's lines (written while the call runs) and the finished calls' own lines.
+# END_BLOCKED
+def blocked(events):
+    out = {}
+    for e in events:
+        if e["k"] in ("ffi_blocked", "ffi_slow") and e.get("ms", 0) > BLOCKED_MS:
+            call = str(e.get("call", "?"))
+            out[call] = max(out.get(call, 0), e["ms"])
+    return out
+
+
+# START_BLOCKED_TIMES
+# purpose: Say what the UI thread did during every native call over BLOCKED_MS: ran, waited for a processor or
+#   slept (a lock, disk or network). input: events; samples as for thread_times; epoch_us — monotonic us minus
+#   wall-clock us. output: one dict per finished call; run/wait/asleep are None when the samples miss its window.
+# END_BLOCKED_TIMES
+def blocked_times(events, samples, epoch_us):
+    out = []
+    for e in events:
+        if e["k"] != "ffi_slow" or e.get("ms", 0) <= BLOCKED_MS:
+            continue
+        end = int(datetime.datetime.fromisoformat(e["t"]).timestamp() * 1e6 + epoch_us)
+        got = thread_times(samples, end - e["ms"] * 1000, end).get("ui")
+        run, wait = got if got else (None, None)
+        out.append({"call": e.get("call"), "ms": e["ms"], "net": e.get("phase"), "during": e.get("during"),
+                    "uiRunMs": None if run is None else round(run),
+                    "uiWaitProcessorMs": None if wait is None else round(wait),
+                    "uiAsleepMs": None if run is None else round(max(0.0, e["ms"] - run - wait))})
+    return out
+
+
+def stalled(events):
+    """Longest silence of the UI isolate outside native calls, ms, from the watchdog; 0 when there was none."""
+    return max((e.get("ms", 0) for e in events if e["k"] in ("ui_stalled", "loop_late")), default=0)
+
+
+def slow_frames(events):
+    return [e for e in events if e["k"] == "frame_slow" and e.get("totalMs", 0) > FRAME_MS and "startUs" in e]
+
+
+# START_THREAD_TIMES
+# purpose: Time each thread group ran and waited for a processor inside a window.
+# input: samples — list of (time_us, {group: (run_ns, wait_ns)}) in time order, cumulative counters; the window in
+#   us. output: {group: (run_ms, wait_ms)}, interpolated between the samples around the window's ends; {} when
+#   the samples do not cover it.
+# END_THREAD_TIMES
+def thread_times(samples, start, end):
+    times = [s[0] for s in samples]
+    if not samples or start < times[0] or end > times[-1]:
+        return {}
+
+    def at(t):
+        i = bisect.bisect_left(times, t)
+        if times[i] == t or i == 0:
+            return samples[i][1]
+        (t0, a), (t1, b) = samples[i - 1], samples[i]
+        f = (t - t0) / (t1 - t0)
+        return {g: (a.get(g, v)[0] + (v[0] - a.get(g, v)[0]) * f, a.get(g, v)[1] + (v[1] - a.get(g, v)[1]) * f)
+                for g, v in b.items()}
+
+    lo, hi = at(start), at(end)
+    # Threads come and go: a group whose counter fell lost a thread, not time.
+    return {g: (max(0.0, v[0] - lo.get(g, v)[0]) / 1e6, max(0.0, v[1] - lo.get(g, v)[1]) / 1e6)
+            for g, v in hi.items()}
+
+
+# START_APP_SYMBOLS
+# purpose: Name addresses of the stripped Dart library from the symbol file of the same build.
+# input: `nm -n` lines of app.linux-x64.symbols. output: offset -> symbol name, or None before the first one.
+# END_APP_SYMBOLS
+def app_symbols(lines):
+    starts, names = [], []
+    for line in lines:
+        parts = line.rstrip("\n").split(" ", 2)
+        if len(parts) == 3 and parts[1] in ("t", "T") and parts[0]:
+            starts.append(int(parts[0], 16))
+            names.append(parts[2])
+
+    def name(offset):
+        i = bisect.bisect_right(starts, offset) - 1
+        return names[i] if i >= 0 else None
+
+    return name
+
+
+# START_PERF_SAMPLES
+# purpose: Pick from `perf script -F tid,time,ip,sym,dso,dsoff` output the samples that fall into any window.
+# input: lines; windows — sorted, possibly overlapping (start_us, end_us); app — app_symbols() or None. output:
+#   one list per window of (tid, [(symbol, dso), ...] leaf first).
+# END_PERF_SAMPLES
+def perf_samples(lines, windows, app=None):
+    out = [[] for _ in windows]
+    starts = [w[0] for w in windows]
+    longest = max((w[1] - w[0] for w in windows), default=0)
+    head = re.compile(r"^\s*(\d+)\s+(\d+)\.(\d+):")
+    frame = re.compile(r"^\s+[0-9a-f]+ (.*) \(([^()]*?)(?:\+0x([0-9a-f]+))?\)\s*$")
+    hits, tid, stack = [], 0, []
+
+    def flush():
+        for i in hits:
+            out[i].append((tid, stack))
+
+    for line in lines:
+        m = head.match(line)
+        if m:
+            flush()
+            tid, stack = int(m.group(1)), []
+            t = int(m.group(2)) * 1000000 + int(m.group(3)[:6].ljust(6, "0"))
+            hits = []
+            i = bisect.bisect_right(starts, t) - 1
+            while i >= 0 and t - starts[i] <= longest:
+                if t <= windows[i][1]:
+                    hits.append(i)
+                i -= 1
+            continue
+        if hits:
+            f = frame.match(line)
+            if f:
+                symbol, dso, offset = f.groups()
+                if app and offset and dso.endswith("/libapp.so"):
+                    symbol = app(int(offset, 16)) or symbol
+                stack.append((symbol, dso))
+    flush()
+    return out
+
+
+# START_CLASSIFY
+# purpose: Name what one sample was doing. input: stack leaf first; ours — class names of this app.
+# output: a short label.
+# END_CLASSIFY
+def classify(stack, ours):
+    if not stack:
+        return "unknown"
+    for label, rule in _RULES[:2]:
+        if any(rule.search(s) for s, _ in stack):
+            return label
+    if any(_GL.search(d) for _, d in stack[:4]):
+        return "GL drawing on the processor (no GPU)"
+    if any("libbarechat_core" in d for _, d in stack[:8]):
+        return "our code: Rust core"
+    mine = None
+    for s, d in stack:
+        if "libapp.so" in d:
+            cls = re.split(r"[.]", s.replace("new ", ""), maxsplit=1)[0]
+            if cls in ours:
+                mine = s
+                break
+    for label, rule in _RULES[2:]:
+        if any(rule.search(s) for s, _ in stack):
+            return label + (" under our %s" % mine if mine else "")
+    if mine:
+        return "our code: %s" % mine
+    leaf, dso = stack[0]
+    if "kernel" in dso:
+        return "kernel"
+    return "%s" % dso.rsplit("/", 1)[-1]
+
+
+# START_EXPLAIN
+# purpose: Say what one slow frame was spent on.
+# input: frame — its trace line; times — thread_times of its window; stacks — its perf samples; ui, raster — tids.
+# output: dict: phase (the longest), ms per phase, cpu per thread group, top labels per group, cause (one line).
+# END_EXPLAIN
+def explain(frame, times, stacks, ours, ui, raster):
+    phases = {"waiting before build": frame.get("waitMs", 0), "build+layout+paint (UI thread)": frame.get("buildMs", 0),
+              "waiting for the raster thread": frame.get("queueMs", 0), "raster": frame.get("rasterMs", 0)}
+    phase = max(phases, key=phases.get)
+    group = "raster" if phase == "raster" else "ui"
+    labels = collections.defaultdict(collections.Counter)
+    for tid, stack in stacks:
+        labels["ui" if tid == ui else "raster" if tid == raster else "other"][classify(stack, ours)] += 1
+    total = max(1, frame.get("totalMs", 1))
+    run, wait = times.get(group, (0.0, 0.0))
+    others = times.get("other", (0.0, 0.0))
+    if not times:
+        state = "thread not sampled"
+    elif wait >= run and wait >= 0.3 * total:
+        state = "waiting for a processor"
+    elif run >= 0.5 * total:
+        state = "running"
+    elif group == "raster" and others[0] + others[1] >= 0.5 * total:
+        state = "waiting for GL worker threads"
+    else:
+        state = "running %d%%, waiting for a processor %d%%, asleep the rest" % (100 * run / total, 100 * wait / total)
+    pick = labels.get(group) or (labels.get("other") if group == "raster" else None)
+    what = pick.most_common(1)[0][0] if pick else "no samples"
+    return {
+        "totalMs": frame.get("totalMs"), "phase": phase, "phases": phases,
+        "cpu": {g: {"runMs": round(v[0]), "waitMs": round(v[1])} for g, v in times.items()},
+        "labels": {g: c.most_common(4) for g, c in labels.items()},
+        "cause": "%s; %s thread %s; %s" % (phase, group, state, what),
+    }

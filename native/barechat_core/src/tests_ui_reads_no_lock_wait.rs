@@ -102,5 +102,35 @@ mod ui_reads_no_lock_wait_tests {
         j.join().unwrap();
         barechat_destroy(h);
     }
+
+    #[test]
+    fn chat_list_state_answers_last_value_while_model_is_locked() {
+        let h = barechat_init(std::ptr::null(), std::ptr::null());
+        let bc = unsafe { &*h };
+        let cfg = std::ffi::CString::new("{}").unwrap();
+        let read = || {
+            let t = Instant::now();
+            let p = crate::room_list::barechat_chat_list_state(h, cfg.as_ptr());
+            let took = t.elapsed();
+            let s = unsafe { std::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned();
+            barechat_free_string(p);
+            (s, took)
+        };
+        let account = bc.account.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (free, _) = read();
+        let j = std::thread::spawn(move || {
+            let _g = account.chat_list.lock().unwrap();
+            tx.send(()).unwrap();
+            std::thread::sleep(Duration::from_secs(2));
+        });
+        rx.recv().unwrap();
+        let (busy, took) = read();
+        assert!(took < BOUND, "chat_list_state waited {took:?} for the model lock");
+        assert_eq!(busy, free);
+        j.join().unwrap();
+        barechat_destroy(h);
+    }
+
 }
 // END_UI_READS_NO_LOCK_WAIT_TESTS

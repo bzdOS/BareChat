@@ -58,6 +58,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show FramePhase;
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -682,6 +683,16 @@ class PerfTrace {
           'totalMs': tot ~/ 1000,
           'buildMs': b ~/ 1000,
           'rasterMs': r ~/ 1000,
+          // What is neither build nor raster: the vsync signal reaching the
+          // UI thread late, and the built frame waiting for the raster thread.
+          'waitMs': t.vsyncOverhead.inMicroseconds ~/ 1000,
+          'queueMs':
+              (t.timestampInMicroseconds(FramePhase.rasterStart) -
+                  t.timestampInMicroseconds(FramePhase.buildFinish)) ~/
+              1000,
+          // Monotonic clock: the engine reports frames in batches, so the
+          // line's own time is not the frame's.
+          'startUs': t.timestampInMicroseconds(FramePhase.vsyncStart),
         });
       }
       if (tot > 1000000) {
