@@ -22,6 +22,9 @@ class FakeHub {
   final open = <String, int>{};
   Map<String, Object?> state = {'state': 'offline', 'at': null};
 
+  /// Holds an export of this name open until completed.
+  final holds = <String, Completer<void>>{};
+
   /// The error of one export instead of its answer.
   final errors = <String, String>{};
 
@@ -41,6 +44,7 @@ class FakeHub {
 
   Future<String> invoke(String symbol, List<String> args) async {
     calls.add((symbol, args));
+    await holds[symbol]?.future;
     if (symbol == 'barechat_hub_join') await joining?.future;
     if (symbol == 'barechat_hub_view') await viewing?.future;
     final error = errors[symbol];

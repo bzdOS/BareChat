@@ -1988,7 +1988,7 @@ final Map<String, Fixture> fixtures = {
   'hub-local-tasks': _hubLocalFixture(),
   // the hub without an account: connect a fleet hub by its invitation
   'hub-connect': _hubLocalFixture(
-    () => FakeHub()..stateAfterJoin = {'state': 'synced', 'unsent': false},
+    () => FakeHub()..stateAfterJoin = {'state': 'synced', 'joined': true},
   ),
   // presence: the agent MCP page from its default state, connected to a
   // scripted in-memory server: the tool list, the arguments dialog and the

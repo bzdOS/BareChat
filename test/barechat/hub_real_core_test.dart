@@ -1,21 +1,19 @@
-// The hub page's calls on the real core library: a new hub in an empty
-// directory, a task added and closed, the view in the shape the board draws.
-import 'dart:ffi';
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_AI_HEADER
+// module: test/barechat/hub_real_core_test
+// purpose: The hub page's calls on the real core library: a new hub in an empty
+//   directory, a task added and closed, the view in the shape the board draws.
+// intent: the library is the one the app's own loader finds, so a missing or
+//   stale core fails here; only `BARECHAT_ALLOW_NO_CORE=1` skips, by name.
+// END_AI_HEADER
 import 'dart:io';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-bool get _coreHasHub {
-  for (final profile in const ['debug', 'release']) {
-    final path = 'native/barechat_core/target/$profile/libbarechat_core.so';
-    if (File(path).existsSync()) {
-      return DynamicLibrary.open(path).providesSymbol('barechat_hub_open');
-    }
-  }
-  return false;
-}
 
 List<String> _titles(Map<String, dynamic> view, String column) => [
   for (final widget in (view['widgets'] as List).whereType<Map>())
@@ -64,6 +62,8 @@ void main() {
       );
       expect((await core.status()).joined, isFalse);
     },
-    skip: _coreHasHub ? false : 'no core library with the hub was built',
+    skip: Platform.environment['BARECHAT_ALLOW_NO_CORE'] == '1'
+        ? 'BARECHAT_ALLOW_NO_CORE=1: the hub core was not exercised'
+        : false,
   );
 }

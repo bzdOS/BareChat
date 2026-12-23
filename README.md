@@ -85,8 +85,8 @@ messages of one chat; search your messages; and send a text into an existing
 room for you. The last two need a signed-in Matrix account; without one the
 agent still works (the login screen has a button to it) but sees only its own
 conversations. Several conversations are kept, each with its own provider and
-model, and an agent reply can be turned into a task for a local hub (desktop,
-below).
+model, and an agent reply can be turned into a task for the hub inside the app
+(below).
 
 **Providers and models.** Anthropic (the Messages API; the offered models are a
 fixed list, default `claude-sonnet-5-5`), OpenRouter, OpenCode Zen, OpenCode Go,
@@ -146,15 +146,17 @@ its tools and call one by hand; every call asks for confirmation with the exact
 arguments. The server is an ordinary process running with your user's rights.
 
 **Task hub.** The app carries a task hub inside its core, on every platform, with
-no account and no other program: the hub button in the agent chat opens the
-projects and their tasks. The agent reads it without asking; adding or changing a
-task and writing a report ask first.
+no account and no other program: the *Hub* row in the chat list and on the login
+screen, or the hub button in the agent chat, opens the projects and their tasks.
+An invitation from a fleet's node, typed on that page, connects its working hub.
+The agent reads it without asking; adding or changing a task and writing a report
+ask first.
 
 **Turning it off.** The agent does nothing until you save a key. Remove the key
 in *AI agents / API key* and no request can be made. *Delete* on a conversation
 removes it from the device; the room access list in the same settings screen can
 be emptied one chat at a time. The agent is part of the app on every platform it is built for;
-MCP and the hub integration exist on desktop only.
+MCP exists on desktop only.
 
 ## Platform support
 

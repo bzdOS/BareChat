@@ -161,7 +161,7 @@ void main() {
     await t.tap(_id(HubOverviewIds.connect));
     await t.pump(const Duration(milliseconds: 600));
     expect(_in(HubOverviewIds.syncState, 'Loading 25%'), findsOneWidget);
-    hub.state = {'state': 'synced', 'at': 1, 'unsent': false};
+    hub.state = {'state': 'synced', 'joined': true, 'at': 1};
     hub.joining!.complete();
     await t.pumpAndSettle();
     expect(hub.calls.firstWhere((c) => c.$1 == 'barechat_hub_join').$2, ['invite-text']);
@@ -192,7 +192,7 @@ void main() {
 
   testWidgets('a change of a joined hub that did not reach it is said so', (t) async {
     final hub = FakeHub()
-      ..state = {'state': 'offline', 'unsent': true}
+      ..state = {'state': 'offline', 'joined': true, 'unsent': true}
       ..errors['barechat_hub_sync'] = 'no route';
     await _openPage(t, hub);
     await _type(t, HubOverviewIds.newTask, 'offline work');
@@ -201,7 +201,7 @@ void main() {
     expect(_in(HubOverviewIds.syncState, 'Offline · changes not sent'), findsOneWidget);
 
     hub.errors.clear();
-    hub.state = {'state': 'synced', 'at': 2, 'unsent': false};
+    hub.state = {'state': 'synced', 'joined': true, 'at': 2};
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
     expect(_in(HubOverviewIds.syncState, 'Synced'), findsOneWidget);
@@ -212,6 +212,7 @@ void main() {
     final hub = FakeHub()
       ..state = {
         'state': 'offline',
+        'joined': true,
         'unsent': true,
         'verdict': {'node': 'n', 'head': 'h', 'ok': false, 'reason': 'over limit'},
       };
@@ -233,4 +234,33 @@ void main() {
     expect(find.textContaining('disk full'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  testWidgets('a slow link holds one sync, however many periods pass', (t) async {
+    final hub = FakeHub()..state = {'state': 'synced', 'joined': true};
+    final held = hub.holds['barechat_hub_sync'] = Completer<void>();
+    final core = hub.core();
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: HubOverviewPage(core: core, syncEvery: const Duration(seconds: 1)),
+      ),
+    );
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(hub.count('barechat_hub_sync'), 1);
+
+    // A write meanwhile waits and is sent by one more round after this one.
+    await core.call('task_add', {'title': 'x', 'project': 'home'});
+    await t.pump();
+    expect(hub.count('barechat_hub_sync'), 1);
+    hub.holds.remove('barechat_hub_sync');
+    held.complete();
+    await t.pump();
+    await t.pump();
+    expect(hub.count('barechat_hub_sync'), 2);
+    await t.pumpWidget(const SizedBox());
+  });
+
 }

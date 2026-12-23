@@ -5,8 +5,11 @@
 // START_AI_HEADER
 // module: test/barechat/hub_many_projects_test
 // purpose: The hub page over a fleet-sized hub (80 projects, 300 tasks): the
-//   side list builds only what it shows, a tap marks the project at once, the
-//   screen is never empty while a view is read, and the frames are timed.
+//   side list and the board build only what they show, a scroll step builds
+//   only what comes into sight and reads nothing, a tap marks the project at
+//   once and the screen is never empty while its view is read.
+// intent: counted, not timed: a clock says how loaded the machine is. The
+//   frame times are only printed.
 // END_AI_HEADER
 import 'dart:async';
 
@@ -16,6 +19,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rfw/rfw.dart';
 
 import '../mocks/fake_hub_core.dart';
 
@@ -61,11 +65,27 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.byType(ListTile).evaluate().length, lessThan(30));
+    // Of 80 projects and 120 cards only those in sight and the list's margin.
+    final rows = find.byType(ListTile, skipOffstage: false).evaluate().length;
+    final cards = find
+        .byType(RemoteWidget, skipOffstage: false)
+        .evaluate()
+        .length;
+    // ignore: avoid_print
+    print('built: $rows rows of 80, $cards cards of 120');
+    expect(rows, inInclusiveRange(1, 29));
+    expect(cards, inInclusiveRange(1, 29));
     expect(_tile(t, 'Project 0').selected, isTrue);
 
     // Scrolling the board and the side list.
     final frames = <int>[];
+    final reads = hub.calls.length;
+    var built = 0;
+    var worst = 0;
+    debugOnRebuildDirtyWidget = (e, _) {
+      if (e.widget is RemoteWidget || e.widget is ListTile) built++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
     for (final target in [
       find.byType(HubViewBoard),
       find.widgetWithText(ListTile, 'Project 5'),
@@ -73,32 +93,39 @@ void main() {
       final drag = await t.startGesture(t.getCenter(target));
       for (var i = 0; i < 30; i++) {
         await drag.moveBy(const Offset(0, -40));
+        built = 0;
         frames.add(await _timedPump(t));
+        worst = built > worst ? built : worst;
       }
       await drag.up();
       await t.pumpAndSettle();
     }
+    debugOnRebuildDirtyWidget = null;
+    // A step of 40 px brings in at most a row or a card or two.
+    // ignore: avoid_print
+    print('rows and cards built per scroll step: at most $worst');
+    expect(worst, inInclusiveRange(1, 3));
+    expect(hub.calls.length, reads, reason: 'scrolling reads nothing');
     frames.sort();
     final median = frames[frames.length ~/ 2];
     final p95 = frames[frames.length * 95 ~/ 100];
     printOnFailure('frames $frames');
     // ignore: avoid_print
     print('scroll frame us: median $median p95 $p95 max ${frames.last}');
-    // With a screen reader's tree on, the debug engine is too near the frame to
-    // hold a limit on.
-    if (!semantics) expect(median, lessThan(16000));
 
     // A tap while the core is still reading the view.
     final next = find.byType(ListTile).at(3);
     final name = (t.widget<ListTile>(next).title! as Text).data!;
     hub.viewing = Completer<void>();
     final rooms = hub.count('barechat_hub_rooms');
+    final views = hub.count('barechat_hub_view');
     await t.tap(next);
     final marked = await _timedPump(t);
     expect(_tile(t, name).selected, isTrue);
     expect(find.byType(HubViewBoard), findsOneWidget, reason: 'never empty');
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(hub.count('barechat_hub_rooms'), rooms, reason: 'one view is read');
+    expect(hub.count('barechat_hub_rooms'), rooms);
+    expect(hub.count('barechat_hub_view'), views + 1, reason: 'one view is read');
 
     final watch = Stopwatch()..start();
     hub.viewing!.complete();

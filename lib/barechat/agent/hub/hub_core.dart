@@ -83,6 +83,10 @@ class HubCore {
   final Future<String> Function() _directory;
   Future<void>? _opening;
 
+  /// The one sync in flight; [_changed] asks it for one more round.
+  Future<void>? _syncing;
+  bool _changed = false;
+
   static Future<String> _appHubDirectory() async =>
       '${(await getApplicationSupportDirectory()).path}/hub';
 
@@ -152,7 +156,10 @@ class HubCore {
 
   Future<void> _syncIfJoined() async {
     try {
-      if ((await status()).joined) await sync();
+      if (!(await status()).joined) return;
+      // A round already running may have left before this write.
+      _changed = true;
+      await sync();
     } on HubError catch (e) {
       AgentLog.error('HubCore', 'hub_sync_failed', cause: e);
     }
@@ -197,9 +204,20 @@ class HubCore {
 
   // START_HUB_CORE_SYNC
   /// purpose: synchronise with the fleet; [status] tells what came of it.
-  Future<void> sync() async {
-    await _ensureOpen();
-    await _ask('barechat_hub_sync');
+  /// intent: one call to the core at a time: on a slow link a second one would
+  ///   only queue another isolate. A caller meanwhile waits for the running one.
+  Future<void> sync() => _syncing ??= _rounds();
+
+  Future<void> _rounds() async {
+    try {
+      await _ensureOpen();
+      do {
+        _changed = false;
+        await _ask('barechat_hub_sync');
+      } while (_changed);
+    } finally {
+      _syncing = null;
+    }
   }
 
   /// [sync] for callers that only need the state to catch up.
@@ -215,22 +233,18 @@ class HubCore {
   // START_HUB_CORE_STATUS
   /// purpose: the core's sync state, the one record of what the hub is joined
   ///   to and what it has not sent.
-  /// intent: an answer without `joined` comes from a joined hub when it speaks
-  ///   of unsent changes or of the node's verdict.
+  /// intent: the core always says `joined`; an answer without it is not joined.
   Future<HubSyncState> status() async {
     await _ensureOpen();
     final s = await _ask('barechat_hub_status');
     final map = s is Map ? s : const {};
-    final joined = map['joined'];
     final unsent = map['unsent'];
     final verdict = map['verdict'];
     return HubSyncState(
       '${map['state'] ?? 'offline'}',
       done: (map['done'] as num?)?.toInt(),
       total: (map['total'] as num?)?.toInt(),
-      joined: joined is bool
-          ? joined
-          : map.containsKey('unsent') || map.containsKey('verdict'),
+      joined: map['joined'] == true,
       unsent: unsent == true || (unsent is num && unsent > 0),
       refusal: verdict is Map && verdict['ok'] == false
           ? '${verdict['reason'] ?? verdict['node'] ?? ''}'

@@ -65,6 +65,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   /// Null until the core has said.
   bool? _joined;
   bool _joining = false;
+
+  /// A periodic step still waiting for the core; the next tick is dropped.
+  bool _ticking = false;
   String? _error;
 
   /// Why the last join failed; stays until the next attempt.
@@ -162,9 +165,14 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   }
 
   Future<void> _syncNow() async {
-    if (_joining) return;
-    await _core.trySync();
-    if (mounted) await _reload();
+    if (_joining || _ticking) return;
+    _ticking = true;
+    try {
+      await _core.trySync();
+      if (mounted) await _reload();
+    } finally {
+      _ticking = false;
+    }
   }
 
   Future<void> _addTask() async {
@@ -223,14 +231,19 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       _joinError = null;
       _sync = const HubSyncState('syncing');
     });
+    var asking = false;
     _progressTimer = Timer.periodic(const Duration(milliseconds: 500), (
       _,
     ) async {
+      if (asking) return;
+      asking = true;
       try {
         final s = await _core.status();
         if (mounted && _joining) setState(() => _sync = s);
       } on HubError {
         // The join itself reports a failure.
+      } finally {
+        asking = false;
       }
     });
     String? failure;
