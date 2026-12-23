@@ -282,6 +282,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless" />
   </scenario>
 
+
+  <scenario id="empty-account-rows">
+    <step id="expect-hub-row" action="expect-present" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="open-agent-setup" action="tap" semantics-id="agent-list-entry.agent-list-entry-setup" platforms="headless" />
+    <step id="expect-agent-settings" action="expect-present" semantics-id="agent-settings.agent-provider-select" platforms="headless" />
+    <step id="start-again" action="restart-app" platforms="headless" />
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-hub-page" action="expect-present" semantics-id="hub-overview.project" platforms="headless" />
+  </scenario>
+
   
   <scenario id="hub-row-status">
     <step id="expect-row-offline" action="expect-text" semantics-id="hub-overview.row-state" l10n-key="hubOffline" platforms="headless" />

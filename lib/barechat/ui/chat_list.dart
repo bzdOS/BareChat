@@ -2182,6 +2182,37 @@ class BCChatListController extends BCChatListState
   /// Renders the filtered rooms with a "New activity" divider inserted before
   /// the first room with unread content that follows a read room.
   ///
+  // START_CHAT_LIST_OWN_ROWS
+  /// The rows that are not rooms: the on-device agent (without a key it
+  /// prompts to add one) and the hub. They are there whether or not the
+  /// account has any room, so every body of the list puts them on top. Only
+  /// in the plain list: any search text or a filter other than "all" hides
+  /// them, so they neither push the matching rooms down nor take clicks meant
+  /// for them.
+  List<Widget> _ownRows() =>
+      _filter == BCChatFilter.all && _searchQuery.isEmpty
+          ? const [AgentListEntry(), HubListRow()]
+          : const [];
+
+  /// The own rows above a body that has no rooms to show yet: the first sync
+  /// still running, or a sync that failed.
+  Widget _belowOwnRows(Widget body) {
+    final own = _ownRows();
+    if (own.isEmpty) return body;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: CustomScrollView(
+          slivers: [
+            SliverList.list(children: own),
+            SliverFillRemaining(hasScrollBody: false, child: body),
+          ],
+        ),
+      ),
+    );
+  }
+  // END_CHAT_LIST_OWN_ROWS
+
   /// REQ-THEME-006: in the unfiltered/"all" list (no search, no manual
   /// drag order), favourite rooms are already sorted to the front by
   /// `_filteredRooms`'s own comparator (the `all` + empty-search branch
@@ -2189,15 +2220,7 @@ class BCChatListController extends BCChatListState
   /// run with a collapsible "Favourites" header — collapsing it hides just
   /// those rooms while the rest of the list keeps rendering normally below.
   List<Widget> _chatListItems() {
-    // On-device agent contact (not a Matrix room); without a key it shows a prompt to add one.
-    // Only in the plain list: any search text or a filter other than "all" hides it, so it
-    // neither pushes the matching rooms down nor takes clicks meant for them.
-    final items = <Widget>[
-      if (_filter == BCChatFilter.all && _searchQuery.isEmpty) ...const [
-        AgentListEntry(),
-        HubListRow(),
-      ],
-    ];
+    final items = <Widget>[..._ownRows()];
     // Over every known room, not the filtered ones, so a tag does not come
     // and go as the search text or the filter changes.
     final disambiguators = roomDisambiguators(rooms);
@@ -2462,6 +2485,7 @@ class BCChatListController extends BCChatListState
         );
       }
       return [
+        SliverList.list(children: _ownRows()),
         SliverToBoxAdapter(
           // REQ-ROOM-018: `* 0.6` can be shorter than this content's
           // intrinsic height on landscape/short-height screens (verified via
@@ -2480,7 +2504,10 @@ class BCChatListController extends BCChatListState
         ),
       ];
     }
-    if (_manualOrder) return [_reorderableList()];
+    // The own rows are not part of the order the user drags.
+    if (_manualOrder) {
+      return [SliverList.list(children: _ownRows()), _reorderableList()];
+    }
     return [
       SliverList.builder(
         itemCount: listItems.length,
@@ -3053,7 +3080,7 @@ class BCChatListController extends BCChatListState
         body: SafeArea(
           top: false,
           child: _syncError != null
-              ? Center(
+              ? _belowOwnRows(Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -3083,9 +3110,9 @@ class BCChatListController extends BCChatListState
                       ),
                     ],
                   ),
-                )
+                ))
               : _initialLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? _belowOwnRows(const Center(child: CircularProgressIndicator()))
               // REQ-PLAT-039: cap the room list's own width and center it on a
               // wide/unfolded screen, mirroring chat_view.dart's identical
               // `Center(child: ConstrainedBox(constraints: BoxConstraints(

@@ -381,7 +381,7 @@ void main() {
 
 # Scenarios run only by the generic widget test (test/barechat/schema_scenarios_test.dart), which
 # reads their step tables: no generated Dart test for them, but their steps are still checked here.
-DRIVER_ONLY_SCENARIOS = {"hub-find-project-narrow", "hub-find-project-wide",
+DRIVER_ONLY_SCENARIOS = {"empty-account-rows", "hub-find-project-narrow", "hub-find-project-wide",
                          "agent-outward-confirm", "agent-hub-task-refused", "agent-chat-manage", "agent-setup", "shell-wide",
                          "new-group", "access-token", "backup-lost-key", "login-wide",
                          "peer-edit-history",

@@ -1,0 +1,8 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-hub-row	expect-present	hub-overview.entry	-	-	-	-	-	yes
+open-agent-setup	tap	agent-list-entry.agent-list-entry-setup	-	-	-	-	-	yes
+expect-agent-settings	expect-present	agent-settings.agent-provider-select	-	-	-	-	-	yes
+start-again	restart-app	-	-	-	-	-	-	yes
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes
+expect-hub-page	expect-present	hub-overview.project	-	-	-	-	-	yes

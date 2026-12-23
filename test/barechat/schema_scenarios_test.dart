@@ -1885,6 +1885,43 @@ Fixture _spacesSidebarPresenceFixture() {
 /// [router] the app starts from that route table (the real one: a start with
 /// no session shows the sign-in form, and "continue without an account" opens
 /// the shell the agent's rows are in).
+/// An account with no rooms: the empty list, an agent without a key and a hub
+/// that lives on the device.
+Fixture _emptyAccountFixture() {
+  final savedAgent = AgentStore.instance;
+  final savedHub = HubCore.instance;
+  Future<void> start(WidgetTester tester) async {
+    AgentStore.instance = AgentStore(secure: _MemSecure());
+    HubCore.instance = FakeHub().core();
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCChatList(rooms: [], isLoggedIn: true),
+      ),
+    );
+    await _settle(tester);
+  }
+
+  return Fixture(
+    (tester) async {
+      _bigView(tester, const Size(800, 1600));
+      BareChatBackend.injectTestBackend(MockMatrixBackend());
+      await start(tester);
+    },
+    _settle,
+    finish: () {
+      AgentStore.instance = savedAgent;
+      HubCore.instance = savedHub;
+    },
+    restart: (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await start(tester);
+    },
+  );
+}
+
 Fixture _agentFixture({
   Widget Function()? home,
   GoRouter Function()? router,
@@ -2296,6 +2333,7 @@ final Map<String, Fixture> fixtures = {
   'agent-conversation-kept': _agentFixture(),
   // no account: the real start-up shows the sign-in form; its "continue without an
   // account" button opens the shell with the agent's rows
+  'empty-account-rows': _emptyAccountFixture(),
   'agent-without-login': _agentFixture(
     router: () => GoRouter(routes: AppRoutes.routes),
   ),
