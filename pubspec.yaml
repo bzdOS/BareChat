@@ -141,6 +141,8 @@ dependencies:
   record: ^7.1.1
   rfw: ^2.0.0
   shared_preferences: ^2.5.5
+  # The store contract, implemented by app/desktop_prefs_store.dart.
+  shared_preferences_platform_interface: ^2.4.2
   super_clipboard: ^0.9.1
   unifiedpush: ^6.2.0
   url_launcher: ^6.3.2

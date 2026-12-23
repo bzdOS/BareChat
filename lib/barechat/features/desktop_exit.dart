@@ -24,6 +24,7 @@ import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/desktop_prefs_store.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -96,6 +97,12 @@ class DesktopExitController {
       BareChatBackend().dispose();
     } catch (e) {
       debugPrint('[BareChat] desktop exit teardown failed: $e');
+    } finally {
+      // Preferences are written off this isolate: wait for what is queued.
+      await DesktopPrefsStore.settle().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {},
+      );
     }
   }
 }

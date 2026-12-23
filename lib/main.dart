@@ -22,6 +22,7 @@ import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/desktop_prefs_store.dart';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/app/local_data_reset.dart';
 import 'package:barechat/barechat/features/session_end_router.dart';
@@ -155,6 +156,8 @@ void main(List<String> args) async {
   // this is a no-op and the stock binding is created below.
   SemanticsTrace.installBindingIfEnabled();
   WidgetsFlutterBinding.ensureInitialized();
+  // Before the first preferences read (see desktop_prefs_store.dart).
+  DesktopPrefsStore.install();
   // The desktop exit-lifecycle hook (see desktop_exit.dart): registered as
   // early as the binding exists, so a window closed during start-up is torn
   // down like one closed later. No-op off desktop.
