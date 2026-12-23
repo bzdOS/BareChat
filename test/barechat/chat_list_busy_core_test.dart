@@ -11,6 +11,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/account_switch_fixtures.dart';
+import 'support/finders.g.dart';
+
+/// The one room row on screen is Alice's: found by its schema identifier, named by what it says.
+void expectAliceRow(WidgetTester tester) {
+  expect(ChatlistFinders.roomRow, findsOneWidget);
+  expect(
+    tester.getSemantics(ChatlistFinders.roomRow).label,
+    contains('Alice room'),
+  );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -45,15 +55,15 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('Alice room'), findsOneWidget);
+    expectAliceRow(tester);
 
     // A new search is a new config: the core has no cached answer for it.
     core.busyAnswers = 3;
     final before = core.stateCalls;
-    await tester.enterText(find.byType(TextField).first, 'Alice');
+    await tester.enterText(ChatlistFinders.searchField, 'Alice');
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Alice room'), findsOneWidget);
+      expectAliceRow(tester);
     }
     expect(core.busyAnswers, 0, reason: 'asked again until it answered');
     expect(core.stateCalls, before + 4);
