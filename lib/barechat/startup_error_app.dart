@@ -10,13 +10,16 @@ import 'package:flutter/material.dart';
 // START_STARTUP_ERROR_APP
 // purpose: full-screen start-up failure with Retry and, when [onReset] is given, a confirmed "sign out and reset local data" way out.
 // intent: say what actually failed; a store-key failure is not a network failure.
-// input: onRetry, onReset (wipes local data; null hides the button), storeKeyUnavailable (selects the localized key message), storeKeyCause (short platform cause shown under it), error (the failure's own message, shown under the generic title), locale (test override).
+// input: onRetry, onReset (wipes local data; null hides the button), hubUnsent (adds a line to the question when the hub has unsent changes), storeKeyUnavailable (selects the localized key message), storeKeyCause (short platform cause shown under it), error (the failure's own message, shown under the generic title), locale (test override).
 // output: widget.
 // sideEffects: [onReset] runs only after the user confirms the dialog.
 // contract: the cause line is a plain Text (a label in accessibility, so a UIA Name) made selectable by a SelectionArea around the body; never the editable-text widget, which is exposed as a text field whose text is not the Name.
 class StartupErrorApp extends StatelessWidget {
   final VoidCallback onRetry;
   final Future<void> Function()? onReset;
+
+  /// Whether the hub holds changes a reset would lose; asked before confirming.
+  final Future<bool> Function()? hubUnsent;
   final bool storeKeyUnavailable;
   final String? error;
   final String? storeKeyCause;
@@ -25,6 +28,7 @@ class StartupErrorApp extends StatelessWidget {
     super.key,
     required this.onRetry,
     this.onReset,
+    this.hubUnsent,
     this.storeKeyUnavailable = false,
     this.error,
     this.storeKeyCause,
@@ -108,10 +112,14 @@ extension on StartupErrorApp {
   Future<void> _confirmAndReset(BuildContext context) async {
     final l10n = L10n.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final unsent = await hubUnsent?.call() ?? false;
+    if (!context.mounted) return;
     final ok = await confirmDialog(
       context,
       title: l10n.startupResetConfirmTitle,
-      message: l10n.startupResetConfirmMessage,
+      message: unsent
+          ? '${l10n.startupResetConfirmMessage}\n${l10n.startupResetHubUnsent}'
+          : l10n.startupResetConfirmMessage,
       confirmLabel: l10n.reset,
       cancelLabel: l10n.cancel,
       destructive: true,

@@ -73,7 +73,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
 
   /// A periodic step still waiting for the core; the next tick is dropped.
   bool _ticking = false;
-  String? _error;
+  HubError? _error;
 
   /// Why the last join failed; stays until the next attempt.
   String? _joinError;
@@ -143,7 +143,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       if (mounted && _error != null) setState(() => _error = null);
       return true;
     } on HubError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e);
       return false;
     }
   }
@@ -210,6 +210,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   Future<void> _join() async {
     final code = readConnectCode(_invite.text);
     if (code == null || _joining) return;
+    final l10n = L10n.of(context);
     setState(() {
       _joining = true;
       _joinError = null;
@@ -234,7 +235,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     try {
       await _core.join(code);
     } on HubError catch (e) {
-      failure = e.message;
+      failure = e is HubKeyUnavailable ? l10n.hubKeyUnavailable : e.message;
     }
     _progressTimer?.cancel();
     if (!mounted) return;
@@ -655,23 +656,33 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                 : l10n.hubJoinFailed(why),
           if (_sync.revoked) l10n.hubKeyRevokedLine,
           if (_sync.refusal case final why?) l10n.hubRefused(why),
-          if (error != null) l10n.agentHubLoadError(error),
+          if (error != null && error is! HubKeyUnavailable)
+            l10n.agentHubLoadError(error.message),
         ])
-          Semantics(
-            identifier: HubOverviewIds.errorLine,
-            container: true,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-              child: Text(
-                line,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
+          _failureLine(context, HubOverviewIds.errorLine, line),
+        if (error is HubKeyUnavailable)
+          _failureLine(
+            context,
+            HubOverviewIds.keyUnavailable,
+            l10n.hubKeyUnavailable,
           ),
       ],
     );
   }
   // END_HUB_PAGE_SYNC_LINE
+
+  Widget _failureLine(BuildContext context, String id, String line) =>
+      Semantics(
+        identifier: id,
+        container: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+          child: Text(
+            line,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      );
 
   Widget _newTaskRow(L10n l10n) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 8, 6, 0),

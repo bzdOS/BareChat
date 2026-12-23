@@ -13,7 +13,6 @@
 import 'dart:async';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
@@ -308,13 +307,10 @@ class BareChatBackend extends ChangeNotifier {
       try {
         // Same budget as the fresh-store path: a credential store that never
         // answers must end in a named reason, not in the generic 90 s ceiling.
-        existing = await _storeKeys.existingKeyFor(dbPath).timeout(storeKeyTimeout);
-      } on TimeoutException catch (e) {
-        restoreLog(restoreStoreKeyUnavailableLine(dbPath, e));
-        throw StoreKeyUnavailableException(e, timedOut: true);
-      } catch (e) {
-        restoreLog(restoreStoreKeyUnavailableLine(dbPath, e));
-        throw StoreKeyUnavailableException(e, timedOut: false);
+        existing = await _storeKeys.existing(dbPath, budget: storeKeyTimeout);
+      } on StoreKeyUnavailableException catch (e) {
+        restoreLog(restoreStoreKeyUnavailableLine(dbPath, e.cause ?? e));
+        rethrow;
       }
       if (existing == null) {
         restoreLog(restoreStoreKeyAbsentLine(dbPath));
@@ -329,13 +325,11 @@ class BareChatBackend extends ChangeNotifier {
 
     // Fresh store. Only a Linux session with no keyring at all may fall back
     // to an unencrypted store; a slow or failing keystore never may.
-    final noLinuxSessionBus = Platform.isLinux &&
-        (Platform.environment['DBUS_SESSION_BUS_ADDRESS']?.isEmpty ?? true);
     try {
       return await _obtainStoreKey(dbPath);
     } on StoreKeyUnavailableException catch (e) {
       restoreLog(restoreStoreKeyUnavailableLine(dbPath, e.cause ?? e));
-      if (noLinuxSessionBus && !e.timedOut) {
+      if (linuxWithoutSessionBus && !e.timedOut) {
         debugPrint(
           'BareChat: no DBUS session bus on Linux and secure storage is '
           'unavailable (${e.cause.runtimeType}); creating the store UNENCRYPTED.',
@@ -346,40 +340,23 @@ class BareChatBackend extends ChangeNotifier {
     }
   }
 
-  // START_OBTAIN_STORE_KEY
-  /// purpose: get the key for a new store within the [storeKeyTimeout] budget.
-  /// intent: wait on the main isolate and never kill an in-flight platform
-  /// call. A lookup still pending after a timeout is remembered per path and
-  /// JOINED by the next attempt, so a late first attempt can never write a
-  /// second key after a retry created the store with another one.
-  /// input: dbPath. output: base64 key.
-  /// sideEffects: secure-storage read and write; throws
-  /// [StoreKeyUnavailableException] on timeout or failure.
-  // END_OBTAIN_STORE_KEY
+  /// The key for a new store, within the [storeKeyTimeout] budget.
   Future<String> _obtainStoreKey(String dbPath) async {
     final b = _backend;
     final rand = b is RustSdkBackend ? b.randomBytesBase64 : null;
-    final pending = _pendingStoreKeys[dbPath] ??= _storeKeys
-        .keyFor(dbPath, randomB64: rand)
-        .whenComplete(() {
-      // Block body on purpose: returning remove()'s future would make
-      // whenComplete wait on itself.
-      _pendingStoreKeys.remove(dbPath);
-    });
     try {
-      final k = await pending.timeout(storeKeyTimeout);
+      final k = await _storeKeys.obtain(
+        dbPath,
+        randomB64: rand,
+        budget: storeKeyTimeout,
+      );
       diagTrace('B1c keychain key obtained');
       return k;
-    } on TimeoutException catch (e) {
-      diagTrace('B1c keychain TIMEOUT $e');
-      throw StoreKeyUnavailableException(e, timedOut: true);
-    } catch (e) {
-      diagTrace('B1c keychain ERROR $e');
-      throw StoreKeyUnavailableException(e, timedOut: false);
+    } on StoreKeyUnavailableException catch (e) {
+      diagTrace('B1c keychain ${e.timedOut ? 'TIMEOUT' : 'ERROR'} ${e.cause}');
+      rethrow;
     }
   }
-
-  final Map<String, Future<String>> _pendingStoreKeys = <String, Future<String>>{};
 
   /// Overridable so tests can supply a fake secure storage without reaching
   /// for a platform channel that does not exist in the test sandbox.

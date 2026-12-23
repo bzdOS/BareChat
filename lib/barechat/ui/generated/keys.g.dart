@@ -668,6 +668,7 @@ abstract final class HubOverviewIds {
   static const invite = 'hub-overview.invite';
   static const connect = 'hub-overview.connect';
   static const syncState = 'hub-overview.sync-state';
+  static const keyUnavailable = 'hub-overview.key-unavailable';
   static const entry = 'hub-overview.entry';
   static const link = 'hub-overview.link';
   static const hintConnect = 'hub-overview.hint-connect';

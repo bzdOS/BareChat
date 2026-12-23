@@ -403,7 +403,7 @@ DRIVER_ONLY_SCENARIOS = {"hub-find-project-narrow", "hub-find-project-wide",
                           "agent-settings-keys", "agent-settings-access",
                           "backup-hybrid", "chatlist-sections",
                           "user-settings-loading", "room-settings-encryption",
-                          "hub-local-tasks", "hub-connect",
+                          "hub-local-tasks", "hub-connect", "hub-key-unavailable",
                          # wave 1 of the media place: the same tables run on the
                          # console driver against the real core
                          "receive-archive", "receive-nonlatin", "receive-image-exif",

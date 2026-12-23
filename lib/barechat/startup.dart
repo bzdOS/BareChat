@@ -72,16 +72,23 @@ Widget startupErrorFor(
   Object error,
   VoidCallback onRetry, {
   Future<void> Function()? onReset,
+  Future<bool> Function()? hubUnsent,
 }) {
   if (error is StoreKeyUnavailableException) {
     return StartupErrorApp(
       onRetry: onRetry,
       onReset: onReset,
+      hubUnsent: hubUnsent,
       storeKeyUnavailable: true,
       storeKeyCause: storeKeyCauseText(error),
     );
   }
-  return StartupErrorApp(onRetry: onRetry, onReset: onReset, error: error.toString());
+  return StartupErrorApp(
+    onRetry: onRetry,
+    onReset: onReset,
+    hubUnsent: hubUnsent,
+    error: error.toString(),
+  );
 }
 
 /// purpose: Run start-up [steps] in order; on any exception return the error
@@ -90,6 +97,7 @@ Future<Widget?> runStartupSteps(
   List<Future<void> Function()> steps,
   VoidCallback onRetry, {
   Future<void> Function()? onReset,
+  Future<bool> Function()? hubUnsent,
 }) async {
   try {
     for (final step in steps) {
@@ -97,7 +105,7 @@ Future<Widget?> runStartupSteps(
     }
   } catch (e) {
     restoreLog(restoreStartupStepFailedLine(e));
-    return startupErrorFor(e, onRetry, onReset: onReset);
+    return startupErrorFor(e, onRetry, onReset: onReset, hubUnsent: hubUnsent);
   }
   return null;
 }

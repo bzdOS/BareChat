@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/app/local_data_reset.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/startup.dart';
@@ -12,12 +13,17 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../mocks/fake_hub_core.dart';
+
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 120));
   }
 }
+
+HubCore _hub(Directory dir) =>
+    FakeHub().core(directory: '${dir.path}/support/hub');
 
 void main() {
   testWidgets('a failed step offers Retry and a reset; reset asks first', (tester) async {
@@ -116,7 +122,7 @@ void main() {
         PrefKeys.themeMode: 'dark',
       });
       final prefs = await SharedPreferences.getInstance();
-      await resetLocalData(docsDir: dir.path, prefs: prefs);
+      await resetLocalData(docsDir: dir.path, prefs: prefs, hub: _hub(dir));
       expect(Directory('${dir.path}/barechat.db').existsSync(), isFalse);
       expect(Directory('${dir.path}/barechat_new_1.db').existsSync(), isFalse);
       expect(File('${dir.path}/barechat_77.db').existsSync(), isFalse);
@@ -129,7 +135,11 @@ void main() {
     test('a missing data directory is not an error', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
-      await resetLocalData(docsDir: '${dir.path}/nope', prefs: prefs);
+      await resetLocalData(
+        docsDir: '${dir.path}/nope',
+        prefs: prefs,
+        hub: _hub(dir),
+      );
     });
   });
 }

@@ -27,8 +27,10 @@
 library;
 
 import 'package:barechat/barechat/app/secure_storage.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -40,6 +42,12 @@ const int kStoreKeyBytes = 32;
 /// Default budget for obtaining a store key; the first Android keystore use
 /// on a fresh install can take most of it.
 const Duration kStoreKeyBudget = Duration(seconds: 60);
+
+/// A Linux session with no keyring service to ask: the one case in which data
+/// with no key yet may be created unencrypted.
+bool get linuxWithoutSessionBus =>
+    Platform.isLinux &&
+    (Platform.environment['DBUS_SESSION_BUS_ADDRESS']?.isEmpty ?? true);
 
 // START_STORE_KEY_UNAVAILABLE
 // purpose: signal that no at-rest key could be obtained, so no store was created.
@@ -72,6 +80,46 @@ class StoreKeyService {
 
   final FlutterSecureStorage _storage;
   final String Function(int n)? _randomB64;
+  final Map<String, Future<String>> _pending = <String, Future<String>>{};
+
+  // START_OBTAIN_STORE_KEY
+  /// purpose: [keyFor] within [budget].
+  /// intent: never kill an in-flight platform call. A lookup still pending after
+  /// a timeout is remembered per path and JOINED by the next attempt, so a late
+  /// first attempt can never write a second key after a retry created the data
+  /// with another one.
+  /// input: dbPath, randomB64, budget. output: base64 key.
+  /// sideEffects: secure-storage read and write; throws
+  /// [StoreKeyUnavailableException] on timeout or failure.
+  Future<String> obtain(
+    String dbPath, {
+    String Function(int n)? randomB64,
+    Duration budget = kStoreKeyBudget,
+  }) => _within(
+    _pending[dbPath] ??= keyFor(dbPath, randomB64: randomB64).whenComplete(() {
+      // Block body on purpose: returning remove()'s future would make
+      // whenComplete wait on itself.
+      _pending.remove(dbPath);
+    }),
+    budget,
+  );
+  // END_OBTAIN_STORE_KEY
+
+  /// [existingKeyFor] within [budget]; fails as [obtain] does.
+  Future<String?> existing(
+    String dbPath, {
+    Duration budget = kStoreKeyBudget,
+  }) => _within(existingKeyFor(dbPath), budget);
+
+  static Future<T> _within<T>(Future<T> call, Duration budget) async {
+    try {
+      return await call.timeout(budget);
+    } on TimeoutException catch (e) {
+      throw StoreKeyUnavailableException(e, timedOut: true);
+    } catch (e) {
+      throw StoreKeyUnavailableException(e, timedOut: false);
+    }
+  }
 
   /// purpose: Secure-storage key name for [dbPath] as it was before the iOS
   /// container prefix was normalised. Kept only to find keys written by older
@@ -144,29 +192,17 @@ class StoreKeyService {
     await _storage.delete(key: legacySecureStorageKeyFor(dbPath));
   }
 
-  /// Random bytes from the core CSPRNG (REQ-E2EE-014, thin shell: no
   /// Random bytes from the core CSPRNG (REQ-E2EE-014, thin shell). The
-  /// platform secure storage stays in Dart.
+  /// platform secure storage stays in Dart. A test may pass its own generator;
+  /// there is no other source of key bytes.
   static String _generateKey({String Function(int n)? randomB64}) {
-    final b64 = (randomB64 ?? _fallbackRandomB64)(kStoreKeyBytes);
+    final b64 = (randomB64 ?? RustSdkBackend.coreRandomBytesBase64)(
+      kStoreKeyBytes,
+    );
     final bytes = base64.decode(b64);
     if (bytes.length != kStoreKeyBytes) {
       throw StateError('core random bytes: expected $kStoreKeyBytes, got ${bytes.length}');
     }
     return base64.encode(Uint8List.fromList(bytes));
-  }
-
-  // Fallback for unit tests that construct the service without a backend.
-  // Production callers pass the core generator (REQ-E2EE-014).
-  static String _fallbackRandomB64(int n) {
-    final bytes = Uint8List(n);
-    var x = DateTime.now().microsecondsSinceEpoch ^ n;
-    for (var i = 0; i < n; i++) {
-      x ^= (x << 13);
-      x ^= (x >> 7);
-      x ^= (x << 17);
-      bytes[i] = (x & 0xff);
-    }
-    return base64.encode(bytes);
   }
 }

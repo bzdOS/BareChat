@@ -317,6 +317,7 @@ SEMANTICS_IDS = {
         'invite': 'hub-overview.invite',
         'connect': 'hub-overview.connect',
         'sync-state': 'hub-overview.sync-state',
+        'key-unavailable': 'hub-overview.key-unavailable',
         'entry': 'hub-overview.entry',
         'link': 'hub-overview.link',
         'hint-connect': 'hub-overview.hint-connect',

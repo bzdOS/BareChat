@@ -12,6 +12,7 @@
 import 'dart:io';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,6 +26,7 @@ List<String> _titles(Map<String, dynamic> view, String column) => [
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   test(
     'a new hub takes a task, closes it and says why it cannot join',
@@ -61,6 +63,15 @@ void main() {
         ),
       );
       expect((await core.status()).joined, isFalse);
+
+      // The full reset: the core lets go, the files are gone, and the next use
+      // starts an empty hub.
+      expect(await core.unsentIfOpen(), isFalse);
+      await core.forgetLocal();
+      expect(Directory('${dir.path}/hub').existsSync(), isFalse);
+      expect(File('${dir.path}/hub.node').existsSync(), isFalse);
+      view = await core.view((await core.rooms()).single.id);
+      expect(_titles(view, 'closed'), isEmpty);
     },
     skip: Platform.environment['BARECHAT_ALLOW_NO_CORE'] == '1'
         ? 'BARECHAT_ALLOW_NO_CORE=1: the hub core was not exercised'

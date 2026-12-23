@@ -2259,6 +2259,12 @@ final Map<String, Fixture> fixtures = {
   'story-compose-video': _storiesFixture(),
   // presence: the spaces rail with one space row, ids only
   'spaces-sidebar': _spacesSidebarPresenceFixture(),
+  // the hub's key is lost to the secure storage: the page says so
+  'hub-key-unavailable': _hubLocalFixture(
+    () => FakeHub()
+      ..keys.error = StateError('locked')
+      ..state = {'state': 'offline', 'joined': true, 'key_storage': 'sealed'},
+  ),
   // the hub without an account: add a task, close it
   'hub-local-tasks': _hubLocalFixture(
     () => FakeHub()

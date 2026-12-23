@@ -1421,6 +1421,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="invite" kind="text-field" semantics-id="hub-overview.invite" />
     <widget id="connect" kind="button" semantics-id="hub-overview.connect" />
     <widget id="sync-state" kind="text" semantics-id="hub-overview.sync-state" />
+    <widget id="key-unavailable" kind="text" semantics-id="hub-overview.key-unavailable" />
     <widget id="entry" kind="button" semantics-id="hub-overview.entry" />
     <widget id="link" kind="button" semantics-id="hub-overview.link" />
     <widget id="hint-connect" kind="button" semantics-id="hub-overview.hint-connect" />
@@ -1453,6 +1454,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   
   <!-- The hub without an account: a task is added, is among the open ones, is
        closed and is among the closed ones. -->
+  <scenario id="hub-key-unavailable">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-key-unavailable" action="expect-present" semantics-id="hub-overview.key-unavailable" platforms="headless" />
+  </scenario>
+
   <scenario id="hub-local-tasks">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-project" action="expect-present" semantics-id="hub-overview.project" platforms="headless" />

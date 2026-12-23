@@ -110,7 +110,7 @@ void main() {
     await t.pumpAndSettle();
     expect(hub.tasks.single['title'], 'Do the thing');
     expect(hub.calls.first.$1, 'barechat_hub_open');
-    expect(hub.calls.first.$2, ['/app-data/hub']);
+    expect(hub.calls.first.$2, ['/app-data/hub', kFakeHubKey]);
     expect(find.textContaining('t1'), findsOneWidget);
   });
 

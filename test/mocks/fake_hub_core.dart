@@ -11,6 +11,50 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
+import 'package:barechat/barechat/app/store_key_service.dart';
+
+/// 32 bytes of base64, the shape the core takes.
+const kFakeHubKey = 'AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=';
+
+/// The secure storage in memory; [error] makes every call fail, [hang] never
+/// answers.
+class FakeStoreKeys extends StoreKeyService {
+  final stored = <String, String>{'/app-data/hub': kFakeHubKey};
+  Object? error;
+  bool hang = false;
+
+  /// Keys made so far.
+  int made = 0;
+
+  Future<void> _ask() async {
+    if (hang) await Completer<void>().future;
+    if (error case final e?) throw e;
+  }
+
+  @override
+  Future<String?> existingKeyFor(String dbPath) async {
+    await _ask();
+    return stored[dbPath];
+  }
+
+  @override
+  Future<String> keyFor(
+    String dbPath, {
+    String Function(int n)? randomB64,
+  }) async {
+    await _ask();
+    return stored.putIfAbsent(dbPath, () {
+      made++;
+      return kFakeHubKey;
+    });
+  }
+
+  @override
+  Future<void> forget(String dbPath) async {
+    await _ask();
+    stored.remove(dbPath);
+  }
+}
 
 class FakeHub {
   /// Every export called, with its arguments.
@@ -43,8 +87,16 @@ class FakeHub {
   /// The first join answers this error, the next one goes through.
   String? joinFailsOnce;
 
-  HubCore core() =>
-      HubCore(invoke: invoke, directory: () async => '/app-data/hub');
+  final keys = FakeStoreKeys();
+
+  HubCore core({String directory = '/app-data/hub', bool noKeyring = false}) =>
+      HubCore(
+        invoke: invoke,
+        directory: () async => directory,
+        keys: keys,
+        noKeyring: () => noKeyring,
+        keyBudget: const Duration(seconds: 1),
+      );
 
   int count(String symbol) => calls.where((c) => c.$1 == symbol).length;
 
@@ -66,6 +118,8 @@ class FakeHub {
     switch (symbol) {
       case 'barechat_hub_open':
         return {'node': 'bc-fake'};
+      case 'barechat_hub_close':
+        return <String, Object?>{};
       case 'barechat_hub_rooms':
         return [
           for (final p in projects.entries)

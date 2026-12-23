@@ -1981,6 +1981,22 @@
         failure: 'DeleteStory failed', coreDetail: true);
   }
 
+  /// [randomBytesBase64] for callers that have no client: the core's generator
+  /// needs no handle.
+  static String coreRandomBytesBase64(int n) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final ptr = lib.lookupFunction<_RandomBytesBase64C, _RandomBytesBase64Dart>(
+      'barechat_random_bytes_base64',
+    )(n);
+    if (ptr == nullptr) return '';
+    final out = ptr.toDartString();
+    lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string')(
+      ptr,
+    );
+    return out;
+  }
+
   // START_HUB_CORE_CALL
   /// purpose: one `barechat_hub_*` export with its string arguments, on a
   ///   short-lived isolate (the calls block on disk and network); answers the

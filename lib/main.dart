@@ -21,6 +21,7 @@ import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/app/local_data_reset.dart';
 import 'package:barechat/barechat/features/session_end_router.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -303,8 +304,9 @@ void main(List<String> args) async {
       timeout: appInitStepTimeout,
     ),
     () => startupStep(() async => AccountManager().load(docsDir: docs)),
-  ], () => main(const []), onReset: docs == null ? null : () async {
-    await resetLocalData(docsDir: docs, prefs: prefs);
+  ], () => main(const []), hubUnsent: () => HubCore.instance.unsentIfOpen(),
+      onReset: docs == null ? null : () async {
+    await resetLocalData(docsDir: docs, prefs: prefs, hub: HubCore.instance);
     main(const []);
   });
   if (initError != null) {

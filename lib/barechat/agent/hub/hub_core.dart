@@ -7,15 +7,20 @@
 // purpose: The app side of the hub inside the core: opens it in the app's own
 //   data on first use and carries rooms, view, actions, join, sync and status.
 // intent: no account, server address or external program. The same calls serve
-//   the hub page and the agent's tools on every platform.
+//   the hub page and the agent's tools on every platform. The core seals the
+//   hub's device key with a key kept in the secure storage under the hub
+//   directory: one per app, no account.
 // contract: every core export answers `{"ok": value}` or `{"error": text}`; an
-//   error becomes [HubError]. An invitation never reaches a log or an error.
+//   error becomes [HubError]. An invitation or the storage key never reaches a
+//   log or an error.
 // END_AI_HEADER
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
+import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:path_provider/path_provider.dart';
@@ -28,6 +33,16 @@ class HubError implements Exception {
   const HubError(this.message);
   @override
   String toString() => message;
+}
+
+/// The secure storage did not give the hub's key. Nothing on disk changed: a
+/// connection stays, and the next use asks again.
+class HubKeyUnavailable extends HubError {
+  const HubKeyUnavailable()
+    : super(
+        'the hub key is unavailable from secure storage; the hub connection '
+        'is kept',
+      );
 }
 
 /// One project room of the hub; [open] tasks in it when the core counts them.
@@ -78,9 +93,16 @@ class HubSyncState {
 }
 
 class HubCore {
-  HubCore({HubInvoke? invoke, Future<String> Function()? directory})
-    : _invoke = invoke ?? RustSdkBackend.hubCall,
-      _directory = directory ?? _appHubDirectory;
+  HubCore({
+    HubInvoke? invoke,
+    Future<String> Function()? directory,
+    StoreKeyService? keys,
+    bool Function()? noKeyring,
+    this.keyBudget = kStoreKeyBudget,
+  }) : _invoke = invoke ?? RustSdkBackend.hubCall,
+       _directory = directory ?? _appHubDirectory,
+       _givenKeys = keys,
+       _noKeyring = noKeyring ?? (() => linuxWithoutSessionBus);
 
   /// The one hub of the process; a test puts its own here.
   static HubCore instance = HubCore();
@@ -89,6 +111,12 @@ class HubCore {
 
   final HubInvoke _invoke;
   final Future<String> Function() _directory;
+  final StoreKeyService? _givenKeys;
+  late final StoreKeyService _keys = _givenKeys ?? StoreKeyService();
+  final bool Function() _noKeyring;
+
+  /// How long the secure storage is waited for.
+  final Duration keyBudget;
   Future<void>? _opening;
 
   /// Open tasks of the whole hub as last read; null until the rooms were.
@@ -130,15 +158,96 @@ class HubCore {
   /// purpose: open (or make) the hub on first use; a failed open is tried again.
   Future<void> _ensureOpen() => _opening ??= _open();
 
+  /// intent: a key is made only for a hub whose device key is not sealed yet; a
+  ///   new one could never open a sealed key. Without secure storage the hub
+  ///   does what the message store does: it is not opened, except unencrypted on
+  ///   a Linux session that has no keyring at all.
   Future<void> _open() async {
     try {
-      await _ask('barechat_hub_open', [await _directory()]);
+      final dir = await _directory();
+      try {
+        var key = await _keys.existing(dir, budget: keyBudget);
+        if (key == null) {
+          if (await _sealed(dir)) {
+            AgentLog.error('HubCore', 'hub_key_unavailable', cause: 'absent');
+            throw const HubKeyUnavailable();
+          }
+          key = await _keys.obtain(dir, budget: keyBudget);
+        }
+        await _openWith(dir, key);
+      } on StoreKeyUnavailableException catch (e) {
+        AgentLog.error('HubCore', 'hub_key_unavailable', cause: e);
+        if (!_noKeyring() || e.timedOut || await _sealed(dir)) {
+          throw const HubKeyUnavailable();
+        }
+        AgentLog.error('HubCore', 'hub_key_stored_unencrypted', cause: e);
+      }
     } catch (_) {
       _opening = null;
       rethrow;
     }
   }
+
+  /// The core takes an empty [key] as "there is no secure storage".
+  Future<void> _openWith(String dir, String key) async {
+    try {
+      await _ask('barechat_hub_open', [dir, key]);
+    } on HubError catch (e) {
+      if (key.isEmpty) rethrow;
+      throw HubError(e.message.replaceAll(key, '…'));
+    }
+  }
+
+  /// Whether the hub's device key is sealed. Opening without a key changes
+  /// nothing on disk, and the core opens again once it gets one.
+  Future<bool> _sealed(String dir) async {
+    await _openWith(dir, '');
+    final status = await _ask('barechat_hub_status');
+    return status is Map && status['key_storage'] == 'sealed';
+  }
   // END_HUB_CORE_OPEN
+
+  // START_HUB_CORE_FORGET
+  /// purpose: remove the hub from this device: the core lets go of it, then its
+  ///   directory, the node name beside it and its key are removed.
+  /// intent: for the full reset of local data only; signing out of an account
+  ///   keeps all of it. A core or a secure storage that fails here does not
+  ///   stop a reset; a directory that cannot be deleted does.
+  /// sideEffects: closes the hub, deletes files and the secure-storage entry.
+  Future<void> forgetLocal() async {
+    final dir = await _directory();
+    try {
+      await _ask('barechat_hub_close').timeout(const Duration(seconds: 5));
+    } catch (e) {
+      AgentLog.error('HubCore', 'hub_close_failed', cause: e.runtimeType);
+    }
+    _opening = null;
+    final hub = Directory(dir);
+    if (hub.existsSync()) await hub.delete(recursive: true);
+    final node = File('$dir.node');
+    if (node.existsSync()) await node.delete();
+    try {
+      await _keys.forget(dir).timeout(keyBudget);
+    } catch (e) {
+      AgentLog.error('HubCore', 'hub_key_not_dropped', cause: e.runtimeType);
+    }
+  }
+  // END_HUB_CORE_FORGET
+
+  /// Whether an open hub holds changes not yet sent. The hub is not opened for
+  /// the question, and a core slow to answer counts as "no".
+  Future<bool> unsentIfOpen() async {
+    try {
+      final status = await _ask(
+        'barechat_hub_status',
+      ).timeout(const Duration(seconds: 1));
+      return status is Map && _unsent(status['unsent']);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool _unsent(Object? v) => v == true || (v is num && v > 0);
 
   Future<List<HubRoom>> rooms() async {
     await _ensureOpen();
@@ -274,19 +383,19 @@ class HubCore {
     await _ensureOpen();
     final s = await _ask('barechat_hub_status');
     final map = s is Map ? s : const {};
-    final unsent = map['unsent'];
     final verdict = map['verdict'];
     return HubSyncState(
       '${map['state'] ?? 'offline'}',
       done: (map['done'] as num?)?.toInt(),
       total: (map['total'] as num?)?.toInt(),
       joined: map['joined'] == true,
-      unsent: unsent == true || (unsent is num && unsent > 0),
+      unsent: _unsent(map['unsent']),
       revoked: _revoked,
       refusal: verdict is Map && verdict['ok'] == false
           ? '${verdict['reason'] ?? verdict['node'] ?? ''}'
           : null,
     );
   }
+
   // END_HUB_CORE_STATUS
 }
