@@ -99,6 +99,20 @@ class Soak(unittest.TestCase):
         got = perf_frames.blocked_times([event], samples, 0)[0]
         self.assertEqual((got["uiRunMs"], got["uiWaitProcessorMs"], got["uiAsleepMs"]), (30, 60, 210))
 
+    def test_a_silence_is_own_work_only_when_the_thread_ran(self):
+        events = [{"k": "loop_late", "t": "2026-01-01T00:00:01", "ms": 1000, "phase": "bad"}]
+        event, start, end = perf_frames.silences(events, 0)[0]
+        self.assertEqual(end - start, 1000000)
+        ran = perf_frames.explain_silence(event, {"ui": (700.0, 100.0)}, [[("work", "libapp.so")]], set())
+        self.assertEqual((ran["kind"], ran["uiAsleepMs"], ran["stack"]), ("own work", 200, ["work"]))
+        waited = perf_frames.explain_silence(event, {"ui": (50.0, 900.0)}, [], set())
+        self.assertEqual(waited["kind"], "waiting for a processor")
+        self.assertEqual(perf_frames.explain_silence(event, {"ui": (50.0, 10.0)}, [], set())["kind"], "asleep")
+
+    def test_a_kernel_sample_is_named_kernel_whatever_the_file(self):
+        for dso in ("[kernel.kallsyms]", "/tmp/perf/kcore"):
+            self.assertEqual(perf_frames.classify([("memset", dso)], set()), "kernel")
+
     def test_thread_times_and_cause_of_a_waiting_frame(self):
         samples = [(0, {"ui": (0, 0)}), (100000, {"ui": (10e6, 60e6)}), (200000, {"ui": (20e6, 120e6)})]
         times = perf_frames.thread_times(samples, 50000, 150000)

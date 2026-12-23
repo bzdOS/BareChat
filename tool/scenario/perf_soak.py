@@ -430,14 +430,20 @@ def our_classes(tree):
 
 
 # START_ATTRIBUTE
-# purpose: Name the cause of every slow frame of the run, from the thread samples and the perf recordings.
-# input: run; perf — the perf binary or None. output: list of explain() results with phase of the run.
+# purpose: Name the cause of every slow frame and every silence of the UI isolate, from the thread samples and the
+#   perf recordings.
+# input: run; perf — the perf binary or None. output: (explain() results with phase of the run,
+#   explain_silence() results).
 # END_ATTRIBUTE
 def attribute(run, perf, symbols):
     frames = sorted((e for e in perf_frames.slow_frames(run.events) if e["phase"] != "setup"),
                     key=lambda f: f["startUs"])
-    windows = [(f["startUs"], f["startUs"] + f["totalMs"] * 1000) for f in frames]
-    stacks = [[] for _ in frames]
+    quiet = [q for q in perf_frames.silences(run.events, time.monotonic() * 1e6 - time.time() * 1e6)
+             if q[0]["phase"] != "setup"]
+    spans = [(f["startUs"], f["startUs"] + f["totalMs"] * 1000) for f in frames] + [(a, b) for _, a, b in quiet]
+    order = sorted(range(len(spans)), key=spans.__getitem__)
+    windows = [spans[i] for i in order]
+    stacks = [[] for _ in spans]
     if perf:
         app = None
         if symbols and os.path.isfile(symbols):
@@ -451,18 +457,21 @@ def attribute(run, perf, symbols):
             proc = subprocess.Popen([perf, "script", "-i", data, "-F", "tid,time,ip,sym,dso,dsoff"],
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
             for i, got in enumerate(perf_frames.perf_samples(proc.stdout, windows, app)):
-                stacks[i].extend(got)
+                stacks[order[i]].extend(got)
             proc.wait()
     ours = our_classes(os.path.join(HERE, "..", ".."))
     ui = {t for t, (kind, _) in run.threads.items() if kind == "ui"}
     raster = {t for t, (kind, _) in run.threads.items() if kind == "raster"}
     out = []
-    for frame, window, got in zip(frames, windows, stacks):
+    for frame, window, got in zip(frames, spans, stacks):
         got = [("ui" if t in ui else "raster" if t in raster else t, s) for t, s in got]
         e = perf_frames.explain(frame, perf_frames.thread_times(run.samples, *window), got, ours, "ui", "raster")
         e.update(net=frame["phase"], during=frame.get("during"), launch=frame["launch"])
         out.append(e)
-    return out
+    silent = [perf_frames.explain_silence(q, perf_frames.thread_times(run.samples, a, b),
+                                          [s for t, s in got if t in ui], ours)
+              for (q, a, b), got in zip(quiet, stacks[len(frames):])]
+    return out, silent
 
 
 def chatter(hs, tokens, rooms, stop):
@@ -537,14 +546,14 @@ def main(argv=None):
             # Before the attribution: a run cut short there keeps what it measured.
             with open(os.path.join(work, "events.jsonl"), "w") as f:
                 f.writelines(json.dumps(e) + "\n" for e in run.events)
-            frames = attribute(run, a.perf, a.symbols)
+            frames, silent = attribute(run, a.perf, a.symbols)
             report = {"phases": {p: run.summary(p) for p in ("setup", "good", "bad")},
                       "rooms opened distinct": len(run.opened), "network": net.stats, "launches": run.launches,
                       "slow frame causes": {p: collections.Counter(
                           f["cause"] for f in frames if f["net"] == p).most_common() for p in ("good", "bad")},
                       "ffi over 200 ms, ui thread": perf_frames.blocked_times(
                           run.events, run.samples, time.monotonic() * 1e6 - time.time() * 1e6),
-                      "ui thread not scheduled over 1 s": run.idle, "slow frames": frames}
+                      "ui thread not scheduled over 1 s": run.idle, "slow frames": frames, "silences": silent}
             with open(os.path.join(work, "report.json"), "w") as f:
                 json.dump(report, f, ensure_ascii=False, indent=1)
         over = perf_frames.blocked([e for e in run.events if e.get("phase") in ("good", "bad")])
@@ -553,6 +562,9 @@ def main(argv=None):
         for name in ("good", "bad"):
             for cause, n in report["slow frame causes"][name]:
                 print("%s frames>100ms x%d: %s" % (name, n, cause))
+        for kind, n in collections.Counter(q["kind"] for q in report["silences"]).most_common():
+            print("ui silent >200ms, %s: x%d, longest %d ms" % (
+                kind, n, max(q["ms"] for q in report["silences"] if q["kind"] == kind)))
         print("network: %s" % json.dumps(net.stats))
         print("report: %s/report.json" % work)
         if (a.bad and not report["phases"]["bad"]["done"].get("rooms opened")) or not run.events:

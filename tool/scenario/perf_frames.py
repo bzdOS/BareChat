@@ -8,7 +8,8 @@
 # intent: A count of slow frames says nothing on a loaded machine without a GPU; each one has to be named.
 # context: Frames come from the app's `frame_slow` lines (startUs on the monotonic clock), threads from samples of
 #   /proc/PID/task/TID/schedstat and code from `perf script` of a recording on the same clock. Used by perf_soak.py.
-# PUBLIC_API: blocked(events), blocked_times(events, samples, epoch_us), stalled(events), slow_frames(events), thread_times(samples, start, end),
+# PUBLIC_API: blocked(events), blocked_times(events, samples, epoch_us), stalled(events), slow_frames(events), silences(events, epoch_us),
+#   explain_silence(event, times, stacks, ours), thread_times(samples, start, end),
 #   app_symbols(lines), perf_samples(lines, windows, app), classify(stack, ours), explain(frame, times, stacks, ours)
 # END_AI_HEADER
 """Analysis of a soak run's trace, thread samples and perf samples."""
@@ -105,6 +106,42 @@ def stalled(events):
 
 def slow_frames(events):
     return [e for e in events if e["k"] == "frame_slow" and e.get("totalMs", 0) > FRAME_MS and "startUs" in e]
+
+
+# START_SILENCES
+# purpose: The stretches the UI isolate did not turn over (the watchdog's `loop_late`, written when it is over).
+# input: events; epoch_us — monotonic us minus wall-clock us. output: (event, start_us, end_us) over BLOCKED_MS.
+# END_SILENCES
+def silences(events, epoch_us):
+    out = []
+    for e in events:
+        if e["k"] == "loop_late" and e.get("ms", 0) > BLOCKED_MS:
+            end = int(datetime.datetime.fromisoformat(e["t"]).timestamp() * 1e6 + epoch_us)
+            out.append((e, end - e["ms"] * 1000, end))
+    return out
+
+
+# START_EXPLAIN_SILENCE
+# purpose: Tell a silence the app is to blame for (its own work) from one the machine caused.
+# input: event; times — thread_times of its window; stacks — UI thread stacks sampled in it; ours as for classify.
+# output: dict: ms, run/wait/asleep of the UI thread, kind, and for own work the labels and the commonest stack.
+# END_EXPLAIN_SILENCE
+def explain_silence(event, times, stacks, ours):
+    got = times.get("ui")
+    out = {"t": event.get("t"), "ms": event["ms"], "during": event.get("during"), "net": event.get("phase")}
+    if not got:
+        return dict(out, kind="thread not sampled")
+    run, wait = got
+    asleep = max(0.0, event["ms"] - run - wait)
+    out.update(uiRunMs=round(run), uiWaitProcessorMs=round(wait), uiAsleepMs=round(asleep))
+    if run < BLOCKED_MS:
+        return dict(out, kind="waiting for a processor" if wait >= asleep else "asleep")
+    out["kind"] = "own work"
+    out["labels"] = collections.Counter(classify(s, ours) for s in stacks).most_common(4)
+    if stacks:
+        top = collections.Counter(tuple(f[0] for f in s[:12]) for s in stacks).most_common(1)[0][0]
+        out["stack"] = list(top)
+    return out
 
 
 # START_THREAD_TIMES
@@ -220,7 +257,8 @@ def classify(stack, ours):
     if mine:
         return "our code: %s" % mine
     leaf, dso = stack[0]
-    if "kernel" in dso:
+    # root perf names kernel code either "[kernel.kallsyms]" or ".../kcore".
+    if "kernel" in dso or dso.endswith("kcore"):
         return "kernel"
     return "%s" % dso.rsplit("/", 1)[-1]
 
