@@ -92,7 +92,9 @@ pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_ch
 ///   rows the sync ticks and `barechat_get_rooms` fed the core's model.
 /// input: `config_json`: a ChatListConfig (every key optional; empty = default).
 /// output: `{"ok":true,"rev":N,"state":{...}}` or `{"ok":false,"error":"..."}`.
-/// sideEffects: none (reads the model and the system clock).
+/// sideEffects: remembers the answer; the list is built again only when the
+///   model's `rev` or the config changed, or the clock moved by
+///   [`crate::chat_list::LastAnswer::MAX_AGE_MS`].
 /// Never waits for the model: locked (a sync worker is feeding it) -> the last
 /// answer for this config, else `{"ok":false,"error":"busy"}`.
 // END_BARECHAT_CHAT_LIST_STATE
@@ -109,17 +111,26 @@ pub extern "C" fn barechat_chat_list_state(handle: *const BareChatClient, config
         Err(std::sync::TryLockError::Poisoned(p)) => Some(p.into_inner()),
         Err(std::sync::TryLockError::WouldBlock) => None,
     };
-    let mut last = bc.account.chat_list_last.lock().unwrap_or_else(|p| p.into_inner());
+    let last = || bc.account.chat_list_last.lock().unwrap_or_else(|p| p.into_inner());
+    // Copying the answer out happens with no lock held.
+    let kept = |holds: &dyn Fn(&crate::chat_list::LastAnswer) -> bool| {
+        last().as_ref().filter(|a| holds(a)).map(|a| a.json.clone())
+    };
     let Some(m) = m else {
-        return match last.as_ref() {
-            Some((c, json)) if *c == cfg => to_c_string(json),
-            _ => err_json("busy"),
+        return match kept(&|a| a.cfg == cfg) {
+            Some(json) => to_c_string(&json),
+            None => err_json("busy"),
         };
     };
-    let json = crate::chat_list::chat_list_state_json(&m, &cfg, now_ms);
+    let rev = m.rev;
+    if let Some(json) = kept(&|a| a.holds(&cfg, rev, now_ms)) {
+        drop(m);
+        return to_c_string(&json);
+    }
+    let json: std::sync::Arc<str> = crate::chat_list::chat_list_state_json(&m, &cfg, now_ms).into();
     drop(m);
     let out = to_c_string(&json);
-    *last = Some((cfg, json));
+    *last() = Some(crate::chat_list::LastAnswer { cfg, rev, at_ms: now_ms, json });
     out
 }
 

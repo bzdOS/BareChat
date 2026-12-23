@@ -164,7 +164,7 @@ pub struct AccountState {
     pub(crate) chat_list: Mutex<crate::chat_list::ChatListModel>,
     /// The last answer of `barechat_chat_list_state` as (config, JSON), for a
     /// read that finds the model locked.
-    pub(crate) chat_list_last: Mutex<Option<(String, String)>>,
+    pub(crate) chat_list_last: Mutex<Option<crate::chat_list::LastAnswer>>,
     /// `barechat_logout_remote` already told the server.
     pub(crate) remote_logout_done: std::sync::atomic::AtomicBool,
     /// Previous unread counts and last signal time of the in-app banner

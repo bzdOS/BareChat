@@ -1803,6 +1803,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
 
   static Future<String> _syncStateIsolate(int address) =>
       Isolate.run(() => _readStringIsolate('barechat_sync_state', address));
+  String? _chatListJson;
+  Map<String, dynamic>? _chatListAnswer;
+
   /// purpose: [chatListState], answered at once: the core's chat list for this
   ///   account, read straight from its model (a memory read under a short lock,
   ///   no network). The chat list screen draws from it and needs the answer
@@ -1813,7 +1816,13 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final cfg = _toUtf8(configJson);
     try {
       final ptr = _chatListState(_handle, cfg);
-      return decodeCoreJson(_fromUtf8(ptr), what: 'chat_list_state') as Map<String, dynamic>;
+      final json = _fromUtf8(ptr);
+      // The core hands out the same answer until its list changes: decoding it
+      // again is work on the UI isolate for nothing.
+      if (json == _chatListJson) return _chatListAnswer!;
+      final answer = decodeCoreJson(json, what: 'chat_list_state') as Map<String, dynamic>;
+      _chatListJson = json;
+      return _chatListAnswer = answer;
     } finally {
       malloc.free(cfg);
     }

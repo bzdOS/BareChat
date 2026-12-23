@@ -132,5 +132,27 @@ mod ui_reads_no_lock_wait_tests {
         barechat_destroy(h);
     }
 
+    #[test]
+    fn chat_list_state_is_built_again_only_when_rev_or_config_changed() {
+        let h = barechat_init(std::ptr::null(), std::ptr::null());
+        let bc = unsafe { &*h };
+        let read = |cfg: &str| {
+            let cfg = std::ffi::CString::new(cfg).unwrap();
+            let p = crate::room_list::barechat_chat_list_state(h, cfg.as_ptr());
+            let s = unsafe { std::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned();
+            barechat_free_string(p);
+            s
+        };
+        read("{}");
+        // Mark the kept answer: seeing the mark means nothing was built.
+        bc.account.chat_list_last.lock().unwrap().as_mut().unwrap().json = "kept".into();
+        assert_eq!(read("{}"), "kept");
+        bc.account.chat_list.lock().unwrap().rev += 1;
+        assert!(read("{}").contains("\"ok\":true"));
+        bc.account.chat_list_last.lock().unwrap().as_mut().unwrap().json = "kept".into();
+        assert!(read(r#"{"inactive_days":7}"#).contains("\"ok\":true"));
+        barechat_destroy(h);
+    }
+
 }
 // END_UI_READS_NO_LOCK_WAIT_TESTS

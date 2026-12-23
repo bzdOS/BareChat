@@ -1304,6 +1304,28 @@ pub fn feed_rows(model: &mut ChatListModel, rows: &[serde_json::Value], full: bo
     skipped
 }
 
+// START_LAST_ANSWER
+/// purpose: The last chat-list answer of an account, handed out again while it
+///   still holds: the same config, the same model `rev`, and young enough for
+///   the parts that move with the clock (the inactive and archive thresholds,
+///   counted in days).
+// END_LAST_ANSWER
+pub struct LastAnswer {
+    pub cfg: String,
+    pub rev: u64,
+    pub at_ms: i64,
+    pub json: std::sync::Arc<str>,
+}
+
+impl LastAnswer {
+    /// How far the clock may move before an unchanged model is read again.
+    pub const MAX_AGE_MS: i64 = 60_000;
+
+    pub fn holds(&self, cfg: &str, rev: u64, now_ms: i64) -> bool {
+        self.cfg == cfg && self.rev == rev && (0..Self::MAX_AGE_MS).contains(&(now_ms - self.at_ms))
+    }
+}
+
 // START_CHAT_LIST_STATE_JSON
 /// purpose: The model's state as the JSON the FFI and the console return.
 ///   `cfg_json` is a [`ChatListConfig`] (every key optional; an empty string
