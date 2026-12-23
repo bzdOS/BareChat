@@ -379,16 +379,18 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-          child: Semantics(
-            identifier: HubOverviewIds.syncState,
-            child: Text(
-              _sync.unsent ? '$state · ${l10n.hubUnsent}' : state,
-              style: Theme.of(context).textTheme.bodySmall,
+        // a hub of this device alone has no link to speak of
+        if (_joined == true || _joining)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: Semantics(
+              identifier: HubOverviewIds.syncState,
+              child: Text(
+                _sync.unsent ? '$state · ${l10n.hubUnsent}' : state,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
           ),
-        ),
         if (_joining)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),

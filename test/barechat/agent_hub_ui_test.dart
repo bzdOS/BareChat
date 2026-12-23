@@ -130,7 +130,7 @@ void main() {
       final hub = FakeHub()..projects['other'] = 'Other';
       await _openPage(t, hub, size: size);
       expect(_id(HubOverviewIds.project), findsNWidgets(2));
-      expect(_in(HubOverviewIds.syncState, 'Offline'), findsOneWidget);
+      expect(_id(HubOverviewIds.syncState), findsNothing);
 
       await _type(t, HubOverviewIds.newTask, 'write the report');
       await t.tap(_id(HubOverviewIds.addTask));
