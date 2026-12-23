@@ -197,6 +197,23 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a plugin that takes over after the page opened is drawn before the next exchange', (t) async {
+    final hub = FakeHub()..state = {'state': 'synced', 'joined': true, 'plugin': {'from': 'app', 'version': '1'}};
+    await _openPage(t, hub);
+    expect(_id(HubOverviewIds.metric), findsNothing);
+    final exchanges = hub.count('barechat_hub_sync');
+
+    hub.packageWidgets = [
+      {'type': 'MetricSpark', 'role': 'metric', 'data': {'values': [1, 3, 2], 'label': 'package'}},
+    ];
+    hub.state = {'state': 'synced', 'joined': true, 'plugin': {'from': 'hub', 'version': '2'}};
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
+    expect(_id(HubOverviewIds.metric), findsOneWidget);
+    expect(hub.count('barechat_hub_sync'), exchanges);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('one project needs no chooser on a phone, two get one', (t) async {
     await _openPage(t, FakeHub(), size: const Size(390, 800));
     expect(find.byType(ChoiceChip), findsNothing);

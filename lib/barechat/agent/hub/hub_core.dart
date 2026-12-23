@@ -82,6 +82,10 @@ class HubSyncState {
 
   /// The repository no longer takes this device's key.
   final bool revoked;
+
+  /// Which hub plugin draws the views, `"<from> <version>"`; a change means the
+  /// views already read are another plugin's.
+  final String plugin;
   const HubSyncState(
     this.state, {
     this.done,
@@ -90,6 +94,7 @@ class HubSyncState {
     this.unsent = false,
     this.refusal,
     this.revoked = false,
+    this.plugin = '',
   });
 
   int? get percent {
@@ -402,6 +407,7 @@ class HubCore {
     final map = s is Map ? s : const {};
     final verdict = map['verdict'] is Map ? map['verdict'] as Map : const {};
     final kind = verdict['kind'];
+    final plugin = map['plugin'] is Map ? map['plugin'] as Map : const {};
     // a verdict without a kind that turned the changes down is a refusal
     final refused =
         kind == 'refused' || (kind == null && verdict['ok'] == false);
@@ -412,6 +418,7 @@ class HubCore {
       joined: map['joined'] == true,
       unsent: _unsent(map['unsent']),
       revoked: kind == 'revoked',
+      plugin: '${plugin['from'] ?? ''} ${plugin['version'] ?? ''}',
       refusal: refused
           ? '${verdict['reason'] ?? verdict['node'] ?? ''}'
           : null,

@@ -382,7 +382,6 @@ LocalWidgetLibrary createHubWidgetLibrary() {
       );
     },
     'GraphView': (BuildContext context, DataSource source) {
-      final nodes = _stringList(source, ['nodes']);
       final edges = _stringList(source, ['edges']);
       return HubColumn(
         children: [

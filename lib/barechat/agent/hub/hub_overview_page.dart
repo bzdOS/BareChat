@@ -25,6 +25,12 @@ import 'package:flutter/material.dart';
 /// Identity the app writes under in the hub.
 const hubAppAgent = 'barechat-app';
 
+/// After the hub is opened the core loads the plugin the hub carries on a
+/// thread of its own; this is how often and how long the page asks whether it
+/// has taken over.
+const _pluginAsk = Duration(milliseconds: 500);
+const _pluginAsks = 20;
+
 /// From this width the projects are a side list instead of a strip.
 const double _sideListFrom = 720;
 
@@ -79,6 +85,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   String? _joinError;
   Timer? _syncTimer;
   Timer? _progressTimer;
+  Timer? _pluginTimer;
 
   @override
   void initState() {
@@ -90,6 +97,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   void dispose() {
     _syncTimer?.cancel();
     _progressTimer?.cancel();
+    _pluginTimer?.cancel();
     _title.dispose();
     _invite.dispose();
     super.dispose();
@@ -97,8 +105,34 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
 
   Future<void> _start() async {
     await _reload();
-    if (mounted && _joined == true) await _syncNow();
+    if (!mounted || _joined != true) return;
+    // Only an exchange brings a plugin: a hub that never joined carries none.
+    if (_error == null) _watchPlugin();
+    await _syncNow();
   }
+
+  // START_HUB_PAGE_PLUGIN
+  /// purpose: draw again when the plugin loaded after the hub was opened takes
+  ///   over, without waiting for an exchange with the fleet to end.
+  void _watchPlugin() {
+    var left = _pluginAsks;
+    var asking = false;
+    _pluginTimer = Timer.periodic(_pluginAsk, (timer) async {
+      if (asking) return;
+      asking = true;
+      if (--left <= 0) timer.cancel();
+      await _guard(() async {
+        final sync = await _core.status();
+        if (!mounted || sync.plugin == _sync.plugin) return;
+        timer.cancel();
+        setState(() => _sync = sync);
+        _views.clear();
+        if (_room case final room?) await _readView(room);
+      });
+      asking = false;
+    });
+  }
+  // END_HUB_PAGE_PLUGIN
 
   /// A joined hub is synchronised while the page is open.
   void _keepSynced() {
