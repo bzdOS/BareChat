@@ -147,6 +147,9 @@ void main() {
   tearDown(() async {
     backend.dispose();
     await server.close(force: true);
+    // The core closes the store on its own thread: a delete that starts
+    // earlier walks a directory whose files are still going away.
+    await RustSdkBackend.storeClosed(dir.path);
     if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
 

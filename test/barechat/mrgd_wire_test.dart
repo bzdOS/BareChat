@@ -98,6 +98,8 @@ void main() {
       addTearDown(() async {
         alice.dispose();
         bob.dispose();
+        await RustSdkBackend.storeClosed(dirA.path);
+        await RustSdkBackend.storeClosed(dirB.path);
         await dirA.delete(recursive: true);
         await dirB.delete(recursive: true);
       });
