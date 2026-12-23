@@ -116,6 +116,37 @@ mod tests {
         false
     }
 
+    // CONTRACT: Subscribe both nodes to `rooms` and return once each knows the
+    // other's subscriptions. A put made before that is lost, and unchanged
+    // content is never published again. The token is declared after them on the
+    // same link, so a peer that sees it has had them.
+    async fn wait_for_subscriptions(states: [&Arc<AppState>; 2], rooms: &[String]) {
+        let cluster = |i: usize| states[i].cluster.as_ref().expect("cluster");
+        let mut tokens = Vec::new();
+        for i in 0..2 {
+            for room in rooms {
+                cluster(i).sink_for(room).await.expect("subscribe");
+            }
+            let key = format!("test-ready/{}/{}", std::process::id(), states[i].server_name);
+            let session = cluster(i).session();
+            let token = session.liveliness().declare_token(&key).await;
+            tokens.push((key, token.expect("token")));
+        }
+        for (i, (key, _)) in tokens.iter().enumerate() {
+            let session = cluster(1 - i).session();
+            let mut seen = false;
+            for _ in 0..80 {
+                let replies = session.liveliness().get(key).await.expect("get");
+                if replies.recv_async().await.is_ok() {
+                    seen = true;
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+            assert!(seen, "a node's subscriptions must reach its peer");
+        }
+    }
+
     // test:hub_replic_journals_cards_converge:start
     //   purpose: The full loop — node-a ingests its own journal + task log +
     //            a card edit, they arrive on node-b's disk; bob-side card
@@ -191,13 +222,14 @@ mod tests {
             "both nodes must see a mesh peer before writes are issued"
         );
 
-        // Warm-up: keep writing the marker card until it reaches node-b.
-        // Zenoh delivers a put only to peers whose subscription is declared at
-        // publication time — the first write can race node-b's still-declaring
-        // subscriber, so retrying writes IS the correct pattern here too.
+        // Warm-up: keep writing the marker until it reaches node-b. A put
+        // reaches only the subscriptions declared when it is published, and the
+        // replicator never publishes unchanged content again - so every try
+        // writes something new.
         let mut warm = false;
-        for _ in 0..30 {
-            std::fs::write(dir_a.join("sections.json"), r#"{"next":"warm"}"#).unwrap();
+        for i in 0..30 {
+            let marker = format!(r#"{{"next":"warm {i}"}}"#);
+            std::fs::write(dir_a.join("sections.json"), marker).unwrap();
             if wait_for(|| {
                 std::fs::read_to_string(dir_b.join("sections.json"))
                     .map(|s| s.contains("warm"))
@@ -956,23 +988,29 @@ mod tests {
         );
 
         // Warm-up: the base card must reach the peer before the concurrent
-        // edits, or each side starts from a different base.
-        let base = card_text("base digest", "base facts");
+        // edits, or each side starts from a different base. The link is proven
+        // first with a card whose text changes on every try: unchanged content
+        // is never published again, so a base lost on the way stays lost.
         let mut warm = false;
-        for _ in 0..30 {
-            std::fs::write(dir_a.join("projects/demo.md"), &base).unwrap();
-            if wait_for(|| {
-                std::fs::read_to_string(dir_b.join("projects/demo.md"))
-                    .map(|s| s.contains("base facts"))
-                    .unwrap_or(false)
-            })
-            .await
-            {
+        for i in 0..30 {
+            std::fs::write(dir_a.join("projects/warm.md"), format!("# warm {i}\n")).unwrap();
+            if wait_for(|| dir_b.join("projects/warm.md").exists()).await {
                 warm = true;
                 break;
             }
         }
         assert!(warm, "warm-up card must reach node-b");
+        let base = card_text("base digest", "base facts");
+        std::fs::write(dir_a.join("projects/demo.md"), &base).unwrap();
+        assert!(
+            wait_for(|| {
+                std::fs::read_to_string(dir_b.join("projects/demo.md"))
+                    .map(|s| s.contains("base facts"))
+                    .unwrap_or(false)
+            })
+            .await,
+            "the base card must reach node-b"
+        );
 
         // Concurrent edits: A changes only Digest, B changes only Facts.
         let a_text = card_text("digest from A", "base facts");
@@ -1052,6 +1090,10 @@ mod tests {
             std::fs::create_dir_all(dir.join(".mxstate")).unwrap();
             std::fs::create_dir_all(dir.join("projects")).unwrap();
         }
+        // The blind writes below are published once each: both nodes must be
+        // listening by then, or an edit is lost and there is no conflict.
+        let rooms = [hub_room_id(), project_room_id("demo")];
+        wait_for_subscriptions([&state_a, &state_b], &rooms).await;
         for (state, dir, node) in [
             (state_a.clone(), dir_a.clone(), "poola"),
             (state_b.clone(), dir_b.clone(), "beta"),
