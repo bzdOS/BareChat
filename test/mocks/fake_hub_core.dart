@@ -73,7 +73,7 @@ class FakeHub {
               'id': '!hub-${p.key}:hubd',
               'slug': p.key,
               'name': p.value,
-              'open': ?open[p.key],
+              'open': ?(open[p.key] ?? _overCap(p.key)),
             },
         ];
       case 'barechat_hub_view':
@@ -110,12 +110,28 @@ class FakeHub {
     return <String, Object?>{};
   }
 
+  /// The most open cards the core puts into one view.
+  static const openCap = 100;
+
+  /// The room's open count when the view cannot hold them all: the core always
+  /// counts, the stand-in says it where it matters.
+  int? _overCap(String slug) {
+    final n = tasks
+        .where((t) => t['project'] == slug && t['closed'] == false)
+        .length;
+    return n > openCap ? n : null;
+  }
+
   Object _view(String roomId) {
-    List<Object> column(bool closed) => [
-      for (final t in tasks)
-        if (t['closed'] == closed && roomId == '!hub-${t['project']}:hubd')
-          {'id': t['id'], 'title': t['title'], ...cardFields},
-    ];
+    List<Object> column(bool closed) {
+      final cards = [
+        for (final t in tasks)
+          if (t['closed'] == closed && roomId == '!hub-${t['project']}:hubd')
+            {'id': t['id'], 'title': t['title'], ...cardFields},
+      ];
+      return closed ? cards : cards.take(openCap).toList();
+    }
+
     return {
       'data': {'view': 'HubWhole'},
       'widgets': [

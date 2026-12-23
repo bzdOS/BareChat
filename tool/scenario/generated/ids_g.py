@@ -305,6 +305,10 @@ SEMANTICS_IDS = {
     },
     'hub-overview': {
         'project': 'hub-overview.project',
+        'project-current': 'hub-overview.project-current',
+        'project-filter': 'hub-overview.project-filter',
+        'no-project': 'hub-overview.no-project',
+        'more-open': 'hub-overview.more-open',
         'new-task': 'hub-overview.new-task',
         'add-task': 'hub-overview.add-task',
         'column-open': 'hub-overview.column-open',

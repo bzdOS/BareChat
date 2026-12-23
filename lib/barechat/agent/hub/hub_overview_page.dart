@@ -15,6 +15,7 @@ import 'dart:async';
 
 import 'package:barechat/barechat/agent/hub/hub_connect_code.dart';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
+import 'package:barechat/barechat/agent/hub/hub_project_list.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
@@ -27,9 +28,12 @@ const hubAppAgent = 'barechat-app';
 /// From this width the projects are a side list instead of a strip.
 const double _sideListFrom = 720;
 
-/// Height of a side list row: fixed, so the list finds a row without building
-/// the ones before it.
-const double _projectExtent = 48;
+/// More projects than this: a narrow screen shows one line that opens the list
+/// instead of a strip of chips.
+const _stripUpTo = 6;
+
+/// More projects than this: the side list has a filter.
+const _plainListUpTo = 12;
 
 class HubOverviewPage extends StatefulWidget {
   final HubCore? core;
@@ -50,8 +54,6 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   late final HubCore _core = widget.core ?? HubCore.instance;
   final TextEditingController _title = TextEditingController();
   final TextEditingController _invite = TextEditingController();
-
-  final ScrollController _projects = ScrollController();
 
   List<HubRoom> _rooms = const [];
   HubRoom? _room;
@@ -89,7 +91,6 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     _syncTimer?.cancel();
     _progressTimer?.cancel();
     _title.dispose();
-    _projects.dispose();
     _invite.dispose();
     super.dispose();
   }
@@ -120,7 +121,6 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       if (!_joining) _joined = sync.joined;
     });
     if (_joined == true) _keepSynced();
-    _showChosen();
     if (room != null) await _readView(room);
   });
 
@@ -135,25 +135,6 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     });
   }
   // END_HUB_PAGE_RELOAD
-
-  // START_HUB_PAGE_SHOW_CHOSEN
-  /// purpose: the chosen project is in sight in the side list, also when the
-  ///   core's order moved it.
-  void _showChosen() {
-    final at = _rooms.indexWhere((r) => r.id == _room?.id);
-    if (at < 0) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_projects.hasClients) return;
-      final view = _projects.position;
-      final top = at * _projectExtent;
-      if (top >= view.pixels &&
-          top + _projectExtent <= view.pixels + view.viewportDimension) {
-        return;
-      }
-      _projects.jumpTo(top.clamp(0, view.maxScrollExtent).toDouble());
-    });
-  }
-  // END_HUB_PAGE_SHOW_CHOSEN
 
   /// Runs a hub step; its failure is the line under the sync state.
   Future<bool> _guard(Future<void> Function() step) async {
@@ -301,8 +282,14 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _syncLine(context),
-              if (!wide && _rooms.length > 1) _projectStrip(),
-              if (_room case final room?) _projectHead(context, room),
+              if (!wide && _rooms.length > 1 && _rooms.length <= _stripUpTo)
+                _projectStrip(),
+              if (_room case final room?)
+                _projectHead(
+                  context,
+                  room,
+                  pick: !wide && _rooms.length > _stripUpTo,
+                ),
               _newTaskRow(l10n),
               if (_empty) _emptyHint(context),
               Expanded(child: _board()),
@@ -312,7 +299,16 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: 240, child: _projectList()),
+              SizedBox(
+                width: 240,
+                child: HubProjectList(
+                  rooms: _rooms,
+                  chosen: _room?.id,
+                  name: _name,
+                  onChoose: _choose,
+                  filter: _rooms.length > _plainListUpTo,
+                ),
+              ),
               const VerticalDivider(width: 1),
               Expanded(
                 child: Align(
@@ -523,8 +519,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   }
   // END_HUB_PAGE_EMPTY
 
-  /// purpose: which project is below: its name, open tasks and last movement.
-  Widget _projectHead(BuildContext context, HubRoom room) {
+  /// purpose: which project is below: its name, open tasks and last movement;
+  ///   with [pick] the whole line opens the list of projects.
+  Widget _projectHead(BuildContext context, HubRoom room, {bool pick = false}) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     final facts = [
@@ -534,20 +531,28 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           formatTimestamp(at * 1000, Localizations.localeOf(context)),
         ),
     ].join(' · ');
-    return Padding(
+    final head = Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            identifier: HubOverviewIds.projectHead,
-            container: true,
-            child: Text(
-              _name(room),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Semantics(
+                  identifier: HubOverviewIds.projectHead,
+                  container: true,
+                  child: Text(
+                    _name(room),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
+              ),
+              if (pick) const Icon(Icons.arrow_drop_down),
+            ],
           ),
           if (facts.isNotEmpty)
             Text(
@@ -559,36 +564,42 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
         ],
       ),
     );
+    if (!pick) return head;
+    return Semantics(
+      identifier: HubOverviewIds.projectCurrent,
+      button: true,
+      container: true,
+      explicitChildNodes: true,
+      child: InkWell(onTap: _pickProject, child: head),
+    );
   }
 
-  Widget _projectList() => ListView.builder(
-    controller: _projects,
-    itemExtent: _projectExtent,
-    itemCount: _rooms.length,
-    itemBuilder: (context, i) {
-      final r = _rooms[i];
-      final theme = Theme.of(context);
-      final quiet = r.open == 0 && r.id != _room?.id;
-      return Semantics(
-        identifier: HubOverviewIds.project,
-        child: ListTile(
-          dense: true,
-          title: Text(
-            _name(r),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: quiet
-                ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
-                : null,
-          ),
-          trailing: (r.open ?? 0) == 0 ? null : Text('${r.open}'),
-          selected: r.id == _room?.id,
-          selectedTileColor: theme.colorScheme.primaryContainer,
-          onTap: () => _choose(r),
+  // START_HUB_PAGE_PICK
+  /// purpose: the narrow screen's list of projects, over the page.
+  Future<void> _pickProject() async {
+    final room = await showModalBottomSheet<HubRoom>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-      );
-    },
-  );
+        child: FractionallySizedBox(
+          heightFactor: 0.85,
+          child: HubProjectList(
+            rooms: _rooms,
+            chosen: _room?.id,
+            name: _name,
+            filter: true,
+            onChoose: (r) => Navigator.of(context).pop(r),
+          ),
+        ),
+      ),
+    );
+    if (room != null && mounted) _choose(room);
+  }
+  // END_HUB_PAGE_PICK
 
   Widget _board() {
     final view = _view;

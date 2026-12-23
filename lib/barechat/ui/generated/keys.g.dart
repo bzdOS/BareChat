@@ -656,6 +656,10 @@ abstract final class AdaptiveShellKeys {
 
 abstract final class HubOverviewIds {
   static const project = 'hub-overview.project';
+  static const projectCurrent = 'hub-overview.project-current';
+  static const projectFilter = 'hub-overview.project-filter';
+  static const noProject = 'hub-overview.no-project';
+  static const moreOpen = 'hub-overview.more-open';
   static const newTask = 'hub-overview.new-task';
   static const addTask = 'hub-overview.add-task';
   static const columnOpen = 'hub-overview.column-open';

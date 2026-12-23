@@ -1,0 +1,10 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes
+open-list	tap	hub-overview.project-current	-	-	-	-	-	yes
+type-nothing	enter-text	hub-overview.project-filter	-	-	-	zzz	-	yes
+expect-no-project	expect-text	hub-overview.no-project	-	hubNoProject	-	-	-	yes
+type-name	enter-text	hub-overview.project-filter	-	-	-	BILL	-	yes
+choose	tap	hub-overview.project	-	-	-	Billing	-	yes
+expect-head	expect-text	hub-overview.project-head	-	-	-	Billing	-	yes
+expect-list-gone	expect-absent	hub-overview.project-filter	-	-	-	-	-	yes

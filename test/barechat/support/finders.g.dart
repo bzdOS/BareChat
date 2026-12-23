@@ -889,6 +889,14 @@ abstract final class AdaptiveShellFinders {
 abstract final class HubOverviewFinders {
   static Finder get project =>
       find.bySemanticsIdentifier(HubOverviewIds.project);
+  static Finder get projectCurrent =>
+      find.bySemanticsIdentifier(HubOverviewIds.projectCurrent);
+  static Finder get projectFilter =>
+      find.bySemanticsIdentifier(HubOverviewIds.projectFilter);
+  static Finder get noProject =>
+      find.bySemanticsIdentifier(HubOverviewIds.noProject);
+  static Finder get moreOpen =>
+      find.bySemanticsIdentifier(HubOverviewIds.moreOpen);
   static Finder get newTask =>
       find.bySemanticsIdentifier(HubOverviewIds.newTask);
   static Finder get addTask =>

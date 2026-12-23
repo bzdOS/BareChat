@@ -940,11 +940,14 @@ Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
 
 /// The sign-in screen with the hub inside the core answered in memory: the hub
 /// opens from it with no account, agent or model key.
-Fixture _hubLocalFixture([FakeHub Function() core = FakeHub.new]) {
+Fixture _hubLocalFixture([
+  FakeHub Function() core = FakeHub.new,
+  Size size = const Size(800, 1600),
+]) {
   final saved = HubCore.instance;
   return Fixture(
     (tester) async {
-      _bigView(tester, const Size(800, 1600));
+      _bigView(tester, size);
       HubCore.instance = core().core();
       BareChatBackend.injectTestBackend(MockMatrixBackend());
       await tester.pumpWidget(
@@ -959,6 +962,19 @@ Fixture _hubLocalFixture([FakeHub Function() core = FakeHub.new]) {
     _settle,
     finish: () => HubCore.instance = saved,
   );
+}
+
+/// Fourteen projects, the first with more open tasks than one view holds.
+FakeHub _manyProjects() {
+  final hub = FakeHub()..projects.clear();
+  for (var i = 0; i < 13; i++) {
+    hub.projects['p$i'] = 'Project $i';
+  }
+  hub.projects['billing'] = 'Billing';
+  for (var i = 0; i < 101; i++) {
+    hub.tasks.add({'id': 't$i', 'title': 'task $i', 'project': 'p0', 'closed': false});
+  }
+  return hub;
 }
 
 Fixture _logoutFixture() {
@@ -2259,6 +2275,12 @@ final Map<String, Fixture> fixtures = {
       ..joinFailsOnce = 'bad code'
       ..stateAfterJoin = {'state': 'synced', 'joined': true},
   ),
+  // the hub with many projects: find one by name, on a narrow screen and a wide
+  'hub-find-project-narrow': _hubLocalFixture(
+    _manyProjects,
+    const Size(400, 800),
+  ),
+  'hub-find-project-wide': _hubLocalFixture(_manyProjects, const Size(1000, 16000)),
   // presence: the agent MCP page from its default state, connected to a
   // scripted in-memory server: the tool list, the arguments dialog and the
   // confirmation dialog; the server's first call fails (the error line), the

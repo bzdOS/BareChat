@@ -334,6 +334,10 @@ pub mod adaptive_shell {
 
 pub mod hub_overview {
     pub const PROJECT: &str = "hub-overview.project";
+    pub const PROJECT_CURRENT: &str = "hub-overview.project-current";
+    pub const PROJECT_FILTER: &str = "hub-overview.project-filter";
+    pub const NO_PROJECT: &str = "hub-overview.no-project";
+    pub const MORE_OPEN: &str = "hub-overview.more-open";
     pub const NEW_TASK: &str = "hub-overview.new-task";
     pub const ADD_TASK: &str = "hub-overview.add-task";
     pub const COLUMN_OPEN: &str = "hub-overview.column-open";

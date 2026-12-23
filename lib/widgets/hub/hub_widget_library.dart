@@ -168,6 +168,15 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
     );
   }
   final l10n = Localizations.of<L10n>(context, L10n);
+  final shown = source.v<int>(['shown']);
+  if (shown != null) {
+    final total = source.v<int>(['count']) ?? shown;
+    return Semantics(
+      identifier: HubOverviewIds.moreOpen,
+      container: true,
+      child: Text(l10n?.hubShownOf(shown, total) ?? '$shown / $total'),
+    );
+  }
   final columns = <Widget>[];
   for (final (column, id, label) in <(String, String, String?)>[
     ('open', HubOverviewIds.columnOpen, l10n?.hubOpenTasks),
@@ -205,8 +214,7 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
 
 /// Unix seconds as local `dd.MM HH:mm`.
 String? _stamp(DataSource source, List<Object> key) {
-  final seconds =
-      source.v<double>(key) ?? source.v<int>(key)?.toDouble();
+  final seconds = source.v<double>(key) ?? source.v<int>(key)?.toDouble();
   if (seconds == null) return null;
   final t = DateTime.fromMillisecondsSinceEpoch((seconds * 1000).round());
   String two(int n) => '$n'.padLeft(2, '0');
@@ -263,7 +271,9 @@ LocalWidgetLibrary createHubWidgetLibrary() {
     'PresenceStrip': (BuildContext context, DataSource source) {
       return HubPresenceStrip(
         people: _mapList(source, ['people']),
-        onSelect: source.handler<void Function(String)>(['onSelect'], (HandlerTrigger trigger) {
+        onSelect: source.handler<void Function(String)>(['onSelect'], (
+          HandlerTrigger trigger,
+        ) {
           return (String name) => trigger(<String, Object>{'name': name});
         }),
       );
@@ -312,26 +322,38 @@ LocalWidgetLibrary createHubWidgetLibrary() {
     // Containers
     'HubColumn': (BuildContext context, DataSource source) {
       return HubColumn(
-        gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
+        gap:
+            (source.v<double>(['gap']) ??
+            source.v<int>(['gap'])?.toDouble() ??
+            8.0),
         children: source.childList(['children']),
       );
     },
     'HubRow': (BuildContext context, DataSource source) {
       return HubRowWrap(
-        gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
+        gap:
+            (source.v<double>(['gap']) ??
+            source.v<int>(['gap'])?.toDouble() ??
+            8.0),
         children: source.childList(['children']),
       );
     },
     'HubGrid': (BuildContext context, DataSource source) {
       return HubGrid(
         columns: source.v<int>(['columns']) ?? 2,
-        gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
+        gap:
+            (source.v<double>(['gap']) ??
+            source.v<int>(['gap'])?.toDouble() ??
+            8.0),
         children: source.childList(['children']),
       );
     },
     'HubList': (BuildContext context, DataSource source) {
       return HubList(
-        gap: (source.v<double>(['gap']) ?? source.v<int>(['gap'])?.toDouble() ?? 8.0),
+        gap:
+            (source.v<double>(['gap']) ??
+            source.v<int>(['gap'])?.toDouble() ??
+            8.0),
         children: source.childList(['children']),
       );
     },
@@ -342,12 +364,16 @@ LocalWidgetLibrary createHubWidgetLibrary() {
       return HubColumn(
         children: [
           // Header with title and count
-          HubRowWrap(children: [
-            Text(title),
-            Text('($count)'),
-          ]),
+          HubRowWrap(children: [Text(title), Text('($count)')]),
           // Task items
-          ...tasks.map((taskId) => HubTaskCard(id: taskId, title: '', priority: 'normal', onOpen: () {})),
+          ...tasks.map(
+            (taskId) => HubTaskCard(
+              id: taskId,
+              title: '',
+              priority: 'normal',
+              onOpen: () {},
+            ),
+          ),
         ],
       );
     },
@@ -358,10 +384,12 @@ LocalWidgetLibrary createHubWidgetLibrary() {
         children: [
           // Simple graph rendering - nodes and edges
           for (final edge in edges)
-            HubRowWrap(children: [
-              Text(edge.split(',').first),
-              Text(edge.split(',').skip(1).take(2).join(', ')),
-            ]),
+            HubRowWrap(
+              children: [
+                Text(edge.split(',').first),
+                Text(edge.split(',').skip(1).take(2).join(', ')),
+              ],
+            ),
         ],
       );
     },

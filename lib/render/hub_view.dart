@@ -87,6 +87,16 @@ Iterable<Object?> _oneCardEach(
         }),
       );
     }
+    // the core cut the column: say so under its last card
+    if (count > items.length) {
+      out.add(
+        one({
+          'columns': {column: const <Object?>[]},
+          'count': count,
+          'shown': items.length,
+        }),
+      );
+    }
   }
   return out;
 }
@@ -112,7 +122,8 @@ List<ConstructorCall> _calls(
     final args = <String, Object?>{
       if (data is Map) ...(_withoutNulls(data) as Map<String, Object?>),
     };
-    if (args['children'] is List) args['children'] = _calls(args['children'], closedShown, openCount);
+    if (args['children'] is List)
+      args['children'] = _calls(args['children'], closedShown, openCount);
     if (type == 'TaskCard' || type == 'kanbanCard') {
       args['onOpen'] = const EventHandler('task', <String, Object?>{});
       if (args['collapsed'] case final bool collapsed) {
@@ -205,10 +216,13 @@ class _HubViewBoardState extends State<HubViewBoard> {
     _count = calls.length;
     _runtime.update(
       _viewName,
-      RemoteWidgetLibrary(const <Import>[Import(_widgetsName)], [
-        for (var i = 0; i < calls.length; i++)
-          WidgetDeclaration('w$i', null, calls[i]),
-      ]),
+      RemoteWidgetLibrary(
+        const <Import>[Import(_widgetsName)],
+        [
+          for (var i = 0; i < calls.length; i++)
+            WidgetDeclaration('w$i', null, calls[i]),
+        ],
+      ),
     );
   }
   // END_HUB_VIEW_LOAD

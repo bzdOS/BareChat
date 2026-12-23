@@ -1409,6 +1409,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <!-- The hub page: the hub inside the core, no account needed. -->
   <screen id="hub-overview">
     <widget id="project" kind="list" semantics-id="hub-overview.project" />
+    <widget id="project-current" kind="button" semantics-id="hub-overview.project-current" />
+    <widget id="project-filter" kind="text-field" semantics-id="hub-overview.project-filter" />
+    <widget id="no-project" kind="text" semantics-id="hub-overview.no-project" />
+    <widget id="more-open" kind="text" semantics-id="hub-overview.more-open" />
     <widget id="new-task" kind="text-field" semantics-id="hub-overview.new-task" />
     <widget id="add-task" kind="button" semantics-id="hub-overview.add-task" />
     <widget id="column-open" kind="list" semantics-id="hub-overview.column-open" />
@@ -1486,6 +1490,30 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
     <step id="expect-synced" action="expect-text" semantics-id="hub-overview.sync-state" value="Connected" platforms="headless" />
     <step id="expect-no-invite" action="expect-absent" semantics-id="hub-overview.invite" platforms="headless" />
+  </scenario>
+
+  <!-- A fleet-sized hub on a narrow screen: the project's line opens the list,
+       the filter finds a project by its name, the tap chooses it. -->
+  <scenario id="hub-find-project-narrow">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="open-list" action="tap" semantics-id="hub-overview.project-current" platforms="headless" />
+    <step id="type-nothing" action="enter-text" semantics-id="hub-overview.project-filter" value="zzz" platforms="headless" />
+    <step id="expect-no-project" action="expect-text" semantics-id="hub-overview.no-project" l10n-key="hubNoProject" platforms="headless" />
+    <step id="type-name" action="enter-text" semantics-id="hub-overview.project-filter" value="BILL" platforms="headless" />
+    <step id="choose" action="tap" semantics-id="hub-overview.project" value="Billing" platforms="headless" />
+    <step id="expect-head" action="expect-text" semantics-id="hub-overview.project-head" value="Billing" platforms="headless" />
+    <step id="expect-list-gone" action="expect-absent" semantics-id="hub-overview.project-filter" platforms="headless" />
+  </scenario>
+
+  <!-- The same hub on a wide screen: the filter stands above the side list; a
+       column the core cut says how many of its tasks are shown. -->
+  <scenario id="hub-find-project-wide">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-more" action="expect-text" semantics-id="hub-overview.more-open" value="Shown 100 of 101" platforms="headless" />
+    <step id="type-name" action="enter-text" semantics-id="hub-overview.project-filter" value="bill" platforms="headless" />
+    <step id="choose" action="tap" semantics-id="hub-overview.project" value="Billing" platforms="headless" />
+    <step id="expect-head" action="expect-text" semantics-id="hub-overview.project-head" value="Billing" platforms="headless" />
+    <step id="expect-all-shown" action="expect-absent" semantics-id="hub-overview.more-open" platforms="headless" />
   </scenario>
 
   <scenario id="hub_catalog_view">
