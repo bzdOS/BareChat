@@ -24,6 +24,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'agent_fake_core.dart';
+import 'pump_until.dart';
 
 const _family = '!family:x';
 
@@ -116,8 +117,7 @@ void main() {
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       // Not pumpAndSettle: while the agent waits for the answer the typing
       // indicator animates for ever.
-      await t.pump(const Duration(milliseconds: 100));
-      await t.pump(const Duration(milliseconds: 100));
+      await pumpUntil(t, () => t.any(find.byKey(AgentChatKeys.agentConfirmCard)));
     }
 
     // A test that leaves the question open leaves the agent waiting for ever.

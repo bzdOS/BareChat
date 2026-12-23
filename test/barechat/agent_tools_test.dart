@@ -15,6 +15,7 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatKeys;
 
 import 'agent_reminders_fakes.dart';
 import 'agent_fake_core.dart';
+import 'pump_until.dart';
 
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
@@ -277,8 +278,7 @@ void main() {
     await t.enterText(find.byKey(AgentChatKeys.agentInput), 'tell them');
     await t.pump(); // Send follows the field: it is enabled by the frame after typing
     await t.tap(find.byKey(AgentChatKeys.agentSend));
-    await t.pump(const Duration(milliseconds: 100));
-    expect(find.byKey(AgentChatKeys.agentConfirmCard), findsOneWidget);
+    await pumpUntil(t, () => t.any(find.byKey(AgentChatKeys.agentConfirmCard)));
     expect(find.textContaining('Family'), findsOneWidget);
     expect(find.text('running late'), findsOneWidget);
     expect(e.sent, isEmpty);

@@ -29,6 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/fake_hub_core.dart';
 import 'agent_fake_core.dart';
+import 'pump_until.dart';
 import 'support/finders.g.dart';
 
 const _mark = 'ZZ-HUB-MARK';
@@ -151,7 +152,8 @@ void main() {
     await t.pump();
     await t.tap(find.byKey(AgentChatKeys.agentSend));
     for (var confirm = 0; confirm < 2; confirm++) {
-      await t.pump(const Duration(milliseconds: 100));
+      await t.pump();
+      await pumpUntil(t, () => t.any(find.byKey(AgentChatKeys.agentConfirmSend)));
       await t.tap(find.byKey(AgentChatKeys.agentConfirmSend));
     }
     await t.pumpAndSettle();
