@@ -1567,6 +1567,62 @@ android_lane_teardown() {
   return 0
 }
 
+# START_FRAMEWORK_WATCH
+# purpose: Record which Android framework the scenario is talking to, so a step that failed because
+#   the guest's own system restarted under it is not read as a failure of the app.
+# intent: The identity is the system's own, not text of a log: the pid of system_server and
+#   sys.system_server.start_count, which the framework raises on every start (an empty pid is the
+#   moment between two of them). Each row also holds how many step lines the scenario log had
+#   before and after the read, so a change can be put against the steps running between two samples. A device that does not
+#   answer adds no row: silence alone proves no restart.
+# input: dir (run directory); DEVICE; PB_ADB replaces adb (test seam); PB_FW_POLL seconds (3).
+#   No DEVICE: nothing to do.
+# output: rows "<time> TAB <lines before> TAB <lines after> TAB <pid>:<start count>" in <dir>/framework-watch.tsv.
+# sideEffects: [adb shell reads on $DEVICE, a background poller until framework_watch_stop]
+# tags: [io]
+# END_FRAMEWORK_WATCH
+framework_sample() { # dir
+  local id before after
+  before="$(grep -cE '^(OK|FAIL|SKIP) ' "$1/scenario.log" 2>/dev/null)"
+  id="$(timeout "${PB_FW_TIMEOUT:-10}" ${PB_ADB:-adb} -s "$DEVICE" shell 'echo "framework=$(pidof system_server):$(getprop sys.system_server.start_count)"' 2>/dev/null)" || return 0
+  id="$(printf '%s\n' "$id" | tr -d '\r' | sed -n 's/^framework=//p' | tail -1)"
+  [ -n "$id" ] || return 0
+  after="$(grep -cE '^(OK|FAIL|SKIP) ' "$1/scenario.log" 2>/dev/null)"
+  printf '%s\t%s\t%s\t%s\n' "$(now)" "${before:-0}" "${after:-0}" "$id" >> "$1/framework-watch.tsv"
+}
+framework_watch_start() { # dir
+  FW_WATCH_PID=""; FW_WATCH_DIR="$1"
+  [ -n "$DEVICE" ] || return 0
+  framework_sample "$1"
+  ( while :; do sleep "${PB_FW_POLL:-3}" 9>&-; framework_sample "$1"; done ) 9>&- >/dev/null 2>&1 &
+  FW_WATCH_PID=$!
+}
+framework_watch_stop() {
+  [ -n "${FW_WATCH_PID:-}" ] || return 0
+  kill "$FW_WATCH_PID" 2>/dev/null; wait "$FW_WATCH_PID" 2>/dev/null
+  FW_WATCH_PID=""
+  framework_sample "$FW_WATCH_DIR"   # a restart inside the last step is seen only now
+}
+# START_FRAMEWORK_RESTARTED
+# purpose: rc 0 when the system restarted while the first failed step of the scenario was running;
+#   prints what changed.
+# intent: Only the first FAIL counts: what fails after it follows from it or is judged by the
+#   repeat run. A change seen between two samples covers the steps running from the earlier one to
+#   the later one. A crash of the app leaves the framework as it was and stays a failure.
+# input: dir (run directory) with scenario.log and framework-watch.tsv.
+# output: "system_server <pid>:<start count> -> <pid>:<start count>"; rc 1 = no such restart.
+# END_FRAMEWORK_RESTARTED
+framework_restarted() { # dir
+  local k
+  [ -f "$1/scenario.log" ] && [ -f "$1/framework-watch.tsv" ] || return 1
+  k="$(grep -E '^(OK|FAIL|SKIP) ' "$1/scenario.log" | grep -n -m1 '^FAIL ' | cut -d: -f1)"
+  [ -n "$k" ] || return 1
+  awk -F'\t' -v k="$k" '
+    NR > 1 && $4 != id && n + 1 <= k && k <= $3 + 1 { print "system_server " id " -> " $4; found = 1; exit }
+    { id = $4; n = $2 }
+    END { exit !found }' "$1/framework-watch.tsv"
+}
+
 phase_scenario() {
   local dir="$1" rc
   SCN_DEVICE_LOCK="$DEVICE_LOCK"
@@ -1584,7 +1640,9 @@ phase_scenario() {
   fi
   device_display_reset   # under the device lock, before the scenario sees the screen
   device_screen_reset    # wake/unlock/collapse: a locked shade from a past run must not cover the app
+  framework_watch_start "$dir"
   phase_scenario_body "$dir"; rc=$?
+  framework_watch_stop
   device_fixtures_drop "$dir"   # still under the device lock: no other run's scenario is on the device
   android_lane_teardown
   lane_release android-device
@@ -2398,11 +2456,16 @@ hub_fixture_step() { # dir
 #   missing platform cannot read as a pass. Reads only what the steps wrote. Sets the run status
 #   RUN_V/RUN_ST: a required platform (headless included) that failed, is off or ran only in part
 #   makes it FAIL. What was not checked (a busy or silent stand, a skipped step no shared headless
-#   scenario covered) makes an otherwise green run YELLOW.
+#   scenario covered, an Android step the guest's system restarted under) makes an otherwise green run YELLOW.
 # END_VERDICT3
 verdict3() { # sha dir task android_verdict rc failed_step
   local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h hf="" hf_file="HUBFIXTURE off"
   a="ANDROID $av step=${ast:--} rc=$arc"
+  # a step that failed while the guest's own system restarted checked nothing of the app
+  local fw=""
+  if [ "$av" != OK ] && fw="$(framework_restarted "$dir")"; then
+    av=BUSY; a="ANDROID BUSY step=${ast:--} rc=$arc system restarted: $fw"
+  fi
   # the pipeline runs in a subshell: a reuse that fell back to a build (source gone) is read from its log
   [ -z "${REUSE_android:-}" ] || ! grep -q '^STAGE android REUSED build' "$dir/run.log" 2>/dev/null || a="$a build=reused:${REUSE_android:0:12}"
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
@@ -2419,7 +2482,11 @@ verdict3() { # sha dir task android_verdict rc failed_step
   # The run status: OK only when every platform is OK. A FAIL fails the run; an `off` platform
   # that is required (required_set) fails it with step off/disabled. RUN_ST names platform and step.
   RUN_V=OK; RUN_ST=""; local busy=""
-  [ "$av" = OK ] || { RUN_V=FAIL; RUN_ST="android:${ast:--}"; }
+  case "$av" in
+    OK) ;;
+    BUSY) busy="android:system restarted" ;;
+    *) RUN_V=FAIL; RUN_ST="android:${ast:--}" ;;
+  esac
   local p line st state
   for p in linux windows; do
     if [ "$p" = linux ]; then line="$l"; else line="$w"; fi
@@ -2608,6 +2675,10 @@ process() { # sha branch
   hub_fixture_step "$dir"
   stand_watch_stop
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
+  # the step result for the pins: a step the system restarted under proves nothing about the app, but
+  # its evidence is the only record of why the system went down, so the run is still kept
+  local av="$v" kv="$RUN_V"
+  if grep -q '^ANDROID BUSY ' "$dir/verdict3" 2>/dev/null; then av=BUSY; kv=FAIL; fi
   local fv="$RUN_V" fst="$RUN_ST" fnote="" pubd="" jnote="rc=$rc" sdspan=""
   case "$fv" in OK) ;; YELLOW) fnote=" Not checked: $fst." ;; *) fnote=" Failed: $fst." ;; esac
   if [ "$fv" = FAIL ] && sdspan="$(stand_down_span "$dir/stand-watch.tsv")"; then
@@ -2618,14 +2689,14 @@ process() { # sha branch
   # the verdict replaces the published directory unless a newer sha was published already
   publish_run "$sha" "$dir" && pubd=1
   # pins name evidence directories by path: pin in the published copy when this run is it, else in its own dir
-  if [ -n "$pubd" ]; then scn_pin_step "$STATE/master" "$br" "$sha" "$v"; else scn_pin_step "$dir" "$br" "$sha" "$v"; fi
+  if [ -n "$pubd" ]; then scn_pin_step "$STATE/master" "$br" "$sha" "$av"; else scn_pin_step "$dir" "$br" "$sha" "$av"; fi
   printf '%s\n' "$VERDICT_NOTE" | hub_say
   local logd="$dir"; [ -z "$pubd" ] || logd="$STATE/master"
   # an Android-only failure keeps the plain step name in the journal (as before); others are platform:step
   local jst="$fst"; [ "$fst" != "android:${st:--}" ] || jst="$st"
   record "$sha" "$br" "$fv" "$((SECONDS - t0))" "$task" "$jnote" "${jst:--}" "$dl"
   echo 0 > "$STATE/superseded-streak"
-  pb_keep_failed_run "$fv" "$sha" "$dir" "$(bdir_of "$br")"
+  pb_keep_failed_run "$kv" "$sha" "$dir" "$(bdir_of "$br")"
   say "$fv $br ${sha:0:12} rc=$rc"
   printf 'NOTE: #%s push_build %s %s: %s (rc=%s, %ss).%s Log: %s (stages: %s)\n' "$task" "$br" "${sha:0:12}" "$fv" "$rc" "$((SECONDS - t0))" "$fnote" "$logd/run.log" "$(grep -E '^STAGE' "$dir/run.log" | tr '\n' ';' | cutc 400)" | hub_say
   if [ "$fv" = OK ]; then after_ok "$sha" "$br"; fi
