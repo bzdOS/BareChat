@@ -164,7 +164,7 @@ class Run:
                         with open(base + "comm") as f:
                             name = f.read().strip()
                         kind = "ui" if int(tid) == pid or name.endswith(".ui") else \
-                            "raster" if "raster" in name else "other"
+                            "raster" if name.endswith(".rast") or "raster" in name else "other"
                         kinds[tid] = (kind, name)
                         self.threads[int(tid)] = (kind, name)
                     with open(base + "schedstat") as f:
