@@ -1820,7 +1820,8 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
     # intent: reuse_sha saw the source APKs when the run was planned; a concurrent run's PRUNE or a
     #   new build of this line can remove them before this point (13.12: a master run copied no APK
     #   and its scenario failed on the missing file). A gone source makes this run build instead.
-    if prev="$(reuse_dir "$REUSE_android")"; then
+    if pkg_present android "$REUSE_android"; then
+      prev="$(pkg_dir android "$REUSE_android")"
       for apkf in "$prev"/app-*-release.apk; do
         [ -f "$apkf" ] || continue
         cp "$apkf" "$dir/${apkf##*/}" || { echo "STAGE android FAIL: cannot reuse ${apkf##*/}"; return 94; }
@@ -1857,26 +1858,58 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
     cat "$dir/slot.out"
   fi
   [ "$rc" = 0 ] || return "$rc"
-  printf '%s\n' "$sha" > "$STATE/built.android"
+  pkg_built android "$sha" "$dir"
   phase_scenario "$dir"
 }
 
 # ---- build reuse: a tool/-only change does not rebuild ---------------------------
-# rc 0 and the last built sha on stdout when every commit between the last build of the platform
-# ($STATE/built.<platform>, written after a real build) and $2 touches only tool/ and the platform's
-# artefact is still there (android: the APK in the last verdict directory $3); rc 1 otherwise (build as usual). No previous build, an unknown or
-# non-ancestor sha, or no changed path at all is a rebuild. PB_REUSE_BUILD=0 turns it off.
-# The directory holding the APKs of the build of sha $1: its own run directory, else the published one
-# when that is this sha (or has no SHA file: written by an older script). Prints nothing when none has them.
-reuse_dir() {
-  local d
-  for d in "$STATE/run-${1:0:12}" "$STATE/$WATCH_BASE"; do
-    [ "$d" != "$STATE/$WATCH_BASE" ] || { [ -z "$(cat "$d/SHA" 2>/dev/null)" ] || [ "$(cat "$d/SHA")" = "$1" ] || continue; }
-    if [ -f "$d/app-x86_64-release.apk" ] && [ -f "$d/app-arm64-v8a-release.apk" ]; then printf '%s' "$d"; return 0; fi
-  done
-  return 1
+# One rule for the three platforms. A real OK build saves its package (android: the APKs with their
+# .mode markers; linux: the bundle; windows: the release zip) into $STATE/built-pkg/<platform>/<sha12>
+# and only then records the sha in $STATE/built.<platform>. A run directory is not the source: the
+# re-run of a sha removes its own one and the retention removes old ones. A run that reuses a build
+# carries the package into its own directory; built.<platform> keeps naming the really built sha.
+pkg_dir() { printf '%s/built-pkg/%s/%s' "$STATE" "$1" "${2:0:12}"; }
+pkg_present() { # platform sha
+  local d; d="$(pkg_dir "$1" "$2")"
+  case "$1" in
+    android) [ -f "$d/app-x86_64-release.apk" ] && [ -f "$d/app-arm64-v8a-release.apk" ] ;;
+    linux) [ -n "$(ls -A "$d" 2>/dev/null)" ] ;;
+    windows) compgen -G "$d/*.zip" > /dev/null ;;
+  esac
 }
-reuse_sha() { # platform sha lastdir (lastdir is no longer used: the build's own run directory is looked up)
+# dst becomes a copy of the directory src, by hard links where the filesystem allows them
+pkg_clone() { # src dst
+  rm -rf "$2"; mkdir -p "$2" || return 1
+  cp -al "$1/." "$2/" 2>/dev/null && return 0
+  rm -rf "$2"; mkdir -p "$2" && cp -a "$1/." "$2/"
+}
+pkg_restore() { # platform sha dst
+  pkg_present "$1" "$2" && pkg_clone "$(pkg_dir "$1" "$2")" "$3"
+}
+pkg_save() { # platform sha source-dir ; rc 1 = no package there, nothing is recorded as built
+  local d tmp f old; d="$(pkg_dir "$1" "$2")"; tmp="${d%/*}/.new.$$.$1"
+  if [ "$1" = android ]; then
+    rm -rf "$tmp"; mkdir -p "$tmp" || return 1
+    for f in "$3"/app-*-release.apk "$3"/app-*-release.apk.mode; do
+      [ ! -f "$f" ] || cp -al "$f" "$tmp/" 2>/dev/null || cp -p "$f" "$tmp/" || { rm -rf "$tmp"; return 1; }
+    done
+  else
+    { [ -d "$3" ] && pkg_clone "$3" "$tmp"; } || { rm -rf "$tmp"; return 1; }
+  fi
+  rm -rf "$d"; mv -T "$tmp" "$d" && touch "$d" && pkg_present "$1" "$2" || { rm -rf "$tmp" "$d"; return 1; }
+  # the newest two stay: a run planned on the older one may still be going
+  for old in $(ls -dt "${d%/*}"/???????????? 2>/dev/null | tail -n +3); do rm -rf -- "$old"; done
+  return 0
+}
+pkg_built() { # platform sha source-dir
+  if pkg_save "$1" "$2" "$3"; then printf '%s\n' "$2" > "$STATE/built.$1"
+  else rm -f "$STATE/built.$1"; say "$1: no package of ${2:0:12} to keep, the next run builds again"; fi
+}
+# rc 0 and the last built sha on stdout when every commit between the last build of the platform
+# and $2 touches only tool/ and that build's package is kept; rc 1 otherwise (build as usual). No
+# previous build, an unknown or non-ancestor sha, or no changed path at all is a rebuild.
+# PB_REUSE_BUILD=0 turns it off.
+reuse_sha() { # platform sha
   local p="$1" sha="$2" b files
   [ "${PB_REUSE_BUILD:-1}" = 1 ] || return 1
   b="$(cat "$STATE/built.$p" 2>/dev/null)"; [ -n "$b" ] || return 1
@@ -1886,12 +1919,7 @@ reuse_sha() { # platform sha lastdir (lastdir is no longer used: the build's own
     [ -n "$files" ] || return 1
     ! printf '%s\n' "$files" | grep -qv '^tool/' || return 1
   fi
-  case "$p" in
-    android) [ -n "$(reuse_dir "$b")" ] || return 1 ;;
-    # the bundle lives in the tree of the slot that built it: another slot's tree has another one
-    linux) [ "$(cat "$STATE/built.linux.slot" 2>/dev/null || echo 1)" = "$SLOT_NUM" ] || return 1
-           [ -d "${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" ] || return 1 ;;
-  esac
+  pkg_present "$p" "$b" || return 1
   printf '%s' "$b"
 }
 
@@ -2060,14 +2088,18 @@ linux_step() { # sha branch dir task
   fed="${PB_SPARE_CMD:-bash $WT/tool/scenario/node_cmd.sh}"
   # the build runs inside tool/linux/guarded_build.sh: its exit 2 (canary, heat, no parent) and 4
   # (guarded processes changed) are step guard, 3 (the build itself failed) is step build
-  local grc reused=""
+  local grc reused="" bundle="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}"
+  # the reused bundle is carried into this run; a source gone since the run was planned is built
+  if [ -n "${REUSE_linux:-}" ] && [ -z "${PB_LINUX_BUNDLE:-}" ]; then
+    if pkg_restore linux "$REUSE_linux" "$dir/linux-bundle"; then bundle="$dir/linux-bundle"
+    else say "linux: reuse source of ${REUSE_linux:0:12} is gone: building"; REUSE_linux=""; fi
+  fi
   if [ -n "${REUSE_linux:-}" ]; then
     reused=" build=reused:${REUSE_linux:0:12}"; grc=0
     echo "build reused from ${REUSE_linux:0:12} (tool/ only changed)" > "$ld/build.log"
   else
     ( cd "$WT" && export BARECHAT_CORE_STORE="$CORE_STORE_DIR" && flutter_lock ${PB_LINUX_GUARD_CMD:-bash tool/linux/guarded_build.sh $PB_LINUX_GUARD_ARGS --} ${PB_LINUX_BUILD_CMD:-bash tool/linux/build.sh build} ) > "$ld/build.log" 2>&1
     grc=$?
-    [ "$grc" != 0 ] || { printf '%s\n' "$sha" > "$STATE/built.linux"; printf '%s\n' "$SLOT_NUM" > "$STATE/built.linux.slot"; }
   fi
   # The Windows scenario's side B joins as this same sha's Linux bundle. It reads
   # this run's own hardlink copy, published here the moment the bundle exists: the
@@ -2075,7 +2107,7 @@ linux_step() { # sha branch dir task
   # inherits no build/ at all), and the next run of the slot overwrites the tree
   # mid-scenario. Hardlinks duplicate nothing; PB_LINUX_BUNDLE callers pass their
   # own path to the Windows step directly and need no copy.
-  if [ "$grc" = 0 ] && [ -z "${PB_LINUX_BUNDLE:-}" ]; then
+  if [ "$grc" = 0 ] && [ -z "$reused" ] && [ -z "${PB_LINUX_BUNDLE:-}" ]; then
     rm -rf "$dir/linux-bundle"
     # A failed hardlink copy (fs.protected_hardlinks on files of another user)
     # leaves a half-made destination; the fallback starts from nothing and copies
@@ -2087,6 +2119,9 @@ linux_step() { # sha branch dir task
         say "linux: side-B bundle copy failed; the Windows scenario falls back to the slot tree"
       fi
     fi
+  fi
+  if [ "$grc" = 0 ] && [ -z "$reused" ]; then
+    pkg_built linux "$sha" "${PB_LINUX_BUNDLE:-$dir/linux-bundle}"
   fi
 # ── ПИН ПРОВАЛИВШЕГОСЯ ПРОГОНА (24.11) ───────────────────────────────
 # Вердикт ссылался на table=/var/tmp/wl-runs/scn-…/steps.tsv, а ротация
@@ -2120,7 +2155,7 @@ pb_pin_run() {  # $1 = имя прогона scn-…
   fi
   if [ "$grc" = 2 ] || [ "$grc" = 4 ]; then step=guard
   elif [ "$grc" != 0 ]; then step=build
-  elif ! ( cd "$WT" && SPARE_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" $fed push "$sha" ) > "$ld/push.log" 2>&1; then step=push
+  elif ! ( cd "$WT" && SPARE_BUNDLE="$bundle" $fed push "$sha" ) > "$ld/push.log" 2>&1; then step=push
   else
     while :; do
       ( cd "$WT" && SPARE_MODE="${PB_SPARE_MODE:-full}" $fed run "$sha" ) > "$ld/run.out" 2> "$ld/run.err"; rrc=$?
@@ -2292,6 +2327,10 @@ windows_step() { # sha branch dir task
       say "WINDOWS reuse of ${REUSE_windows:0:12} refused: bundle not in the guest ($(tail -1 "$wd/bundle.log" | tr -d '\n\t' | cutc 120))"
       REUSE_windows=""
     fi
+    if [ -n "${REUSE_windows:-}" ] && ! pkg_restore windows "$REUSE_windows" "$wd/release"; then
+      say "WINDOWS reuse of ${REUSE_windows:0:12} refused: its package is gone"
+      REUSE_windows=""
+    fi
     if [ -n "${REUSE_windows:-}" ]; then
       reused=" build=reused:${REUSE_windows:0:12}"
       echo "build reused from ${REUSE_windows:0:12} (tool/ only changed)" > "$wd/build.log"
@@ -2331,8 +2370,8 @@ windows_step() { # sha branch dir task
         ( cd "$WT" && ${PB_WIN_PUBSEED_CMD:-timeout 900 python3 ${PB_PUBSEED_HELPER:-${SELF%/*}/guest_pub_seed.py} --lock pubspec.lock} ) > "$wd/pubseed.log" 2>&1
         say "WINDOWS pubseed: $(tail -1 "$wd/pubseed.log" | tr -d '\n\t' | cutc 160)"
       fi
-      if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
-        printf '%s\n' "$sha" > "$STATE/built.windows"
+      if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" PB_WIN_OUT="$wd/release" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
+        pkg_built windows "$sha" "$wd/release"
       else
         step=build; reason="$(tail -1 "$wd/build.log" | tr -d '\n\t' | cutc 160)"
       fi

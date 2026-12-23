@@ -37,7 +37,7 @@ printf 'echo agent >> "%s/winlog"\nif [ -f "%s/agent_fail" ]; then echo "FAIL gu
 printf 'echo retention >> "%s/winlog"\n[ ! -f "%s/prune_fail" ]\n' "$T" "$T" > "$T/ret.sh"
 printf 'echo wipe >> "%s/winlog"\n[ ! -f "%s/wipe_fail" ]\n' "$T" "$T" > "$T/wipe.sh"
 printf 'echo bundle >> "%s/winlog"\nif [ -f "%s/bundle_gone" ]; then echo "missing: barechat.exe"; exit 1; fi\necho present\n' "$T" "$T" > "$T/bundle.sh"
-printf 'echo build >> "%s/winlog"\nif [ -f "%s/build_fail" ]; then echo "FAIL guest_release: build.ps1 exited 1"; exit 1; fi\necho "OK guest_release: sha=abc zip=z sha256=00"\n' "$T" "$T" > "$T/winbuild.sh"
+printf 'echo build >> "%s/winlog"\nif [ -f "%s/build_fail" ]; then echo "FAIL guest_release: build.ps1 exited 1"; exit 1; fi\nif [ -n "${PB_WIN_OUT:-}" ] && [ ! -f "%s/no_zip" ]; then mkdir -p "$PB_WIN_OUT"; echo zip > "$PB_WIN_OUT/barechat.zip"; fi\necho "OK guest_release: sha=abc zip=z sha256=00"\n' "$T" "$T" "$T" > "$T/winbuild.sh"
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in; content is never read by the stubs
 export STAND_ACCOUNTS_FILE="$T/stand.acc"
 printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn_hs"\nprintf "%%s" "$STAND_ACCOUNTS_FILE" > "%s/scn_acc"\nprintf "%%s" "$STAND_WIN_EXE_DIR" > "%s/scn_exe"\nprintf "%%s" "$STAND_LINUX_BUNDLE" > "%s/scn_bundle"\nm="$(cat "%s/scn_mode" 2>/dev/null || echo ok)"\ncase "$m" in ok) echo "OK sign-in"; echo "SCENARIO: OK steps=7/7"; exit 0;; silent) echo "SKIP media_send_voice reset failed after media_send_archive: guest_launch: virsh qemu-agent-command: error: Guest agent is not responding: Guest agent not available for now"; echo "SCENARIO: OK steps=5/7 skipped=1"; exit 0;; prepenv|loginenv) s=keep_awake; [ "$m" = prepenv ] || s=chat_open; echo "SCENARIO: FAIL step=$s env: Windows Settings window (SystemSettings) covers the guest session and could not be closed skipped=58 table=/x/scn/20261222T210121Z-3850535/steps.tsv"; exit 1;; fail) echo "SCENARIO: FAIL step=restart app did not return"; exit 1;; rcfail) echo "SCENARIO: OK steps=7/7"; exit 3;; none) echo "crashed"; exit 1;; esac\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" > "$T/winscn.sh"
@@ -75,7 +75,7 @@ unset PB_PIPELINE_CMD; export PB_LINUX=1 PB_WINDOWS=1
 export PB_DEVICE=dev PB_DEVICE_LOCK="$T/dev.lock" PB_HOMESERVER=http://hs.example PB_CONSOLE_BIN=x PB_SLOT_NAME=s ANDROID_HOME=x FLUTTER_ROOT=x PB_WIN_HOMESERVER=http://hs.example
 # the run checks the device's screen before the scenario: this adb names the expected one
 printf '#!/bin/sh\ncase "$*" in *"shell wm size"*) echo "Physical size: 400x898" ;; *"shell wm density"*) echo "Physical density: 156" ;; esac\n' > "$T/adb.sh"; chmod +x "$T/adb.sh"; export PB_ADB="$T/adb.sh"
-mkdir -p "$T/bundle"; export PB_LINUX_BUNDLE="$T/bundle"
+mkdir -p "$T/bundle"; echo bin > "$T/bundle/barechat"; export PB_LINUX_BUNDLE="$T/bundle"
 printf 'echo abuild >> "%s/alog"\necho apk > "$3/app-x86_64-release.apk"\necho apk > "$3/app-arm64-v8a-release.apk"\n' "$T" > "$T/abuild.sh"
 printf 'echo ascn >> "%s/alog"\n' "$T" > "$T/ascn.sh"
 printf 'echo lbuild >> "%s/llog"\n' "$T" > "$T/lbuild2.sh"

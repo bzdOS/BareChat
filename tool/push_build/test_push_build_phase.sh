@@ -126,8 +126,9 @@ EOS
 chmod +x "$T/adb5.sh"
 run5   # baseline: the tip is recorded, nothing is built
 B5="$(git -C "$C5" rev-parse refs/heads/master)"
-printf '%s\n' "$B5" > "$S5D/built.android"; mkdir -p "$S5D/run-${B5:0:12}"
-printf 'apk\n' > "$S5D/run-${B5:0:12}/app-x86_64-release.apk"; printf 'apk\n' > "$S5D/run-${B5:0:12}/app-arm64-v8a-release.apk"
+P5="$S5D/built-pkg/android/${B5:0:12}"   # the kept package of the last real build
+printf '%s\n' "$B5" > "$S5D/built.android"; mkdir -p "$P5"
+printf 'apk\n' > "$P5/app-x86_64-release.apk"; printf 'apk\n' > "$P5/app-arm64-v8a-release.apk"
 printf 'import sys\nprint("SEL last line rc=0")\nsys.exit(0)\n' > "$W5/tool/check_selectors.py"
 g5 add -A; g5 commit -q -m toolchange; g5 push -q "$C5" HEAD:refs/heads/master   # tool/-only: reuse applies
 run5
@@ -161,7 +162,7 @@ chk "display: the reset comes before the scenario" "$(awk '/^STAGE scenario disp
 # the reuse source disappears after the run was planned (13.12: a concurrent run's PRUNE removed it and
 # the master run copied no APK): the run builds instead of running the scenario on a missing APK.
 # The tree's own selectors lint runs inside the reuse branch before the copy, so it removes the source.
-printf 'import shutil, sys\nshutil.rmtree("%s/run-%s", ignore_errors=True)\nprint("SEL last line rc=0")\nsys.exit(0)\n' "$S5D" "${B5:0:12}" > "$W5/tool/check_selectors.py"
+printf 'import shutil, sys\nshutil.rmtree("%s", ignore_errors=True)\nprint("SEL last line rc=0")\nsys.exit(0)\n' "$P5" > "$W5/tool/check_selectors.py"
 printf '#!/bin/sh\necho "SLOT BUILD CALLED"\nprintf apk > "$3/app-x86_64-release.apk"; printf apk > "$3/app-arm64-v8a-release.apk"\nexit 0\n' > "$T/slotbuild5b.sh"; chmod +x "$T/slotbuild5b.sh"
 g5 add -A; g5 commit -q -m toolgone; g5 push -q "$C5" HEAD:refs/heads/master
 run5 PB_ANDROID_BUILD_CMD="$T/slotbuild5b.sh"

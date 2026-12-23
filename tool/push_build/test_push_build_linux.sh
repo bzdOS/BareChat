@@ -202,5 +202,23 @@ chk "yellow sha runs again on the next tick" "$(grep -c '^run ' "$T/fedlog")" 1
 chk "yellow sha rerun: now LINUX OK" "$(lv)" "LINUX OK step=-"
 rm -f "$T/busy_n"; unset PB_LINUX_BUSY_POLL
 
+# the reused bundle is carried into the run and pushed from there, whatever the build tree holds by then
+printf 'echo built >> "%s/lbuilds"\nmkdir -p build/linux/x64/release/bundle && echo bin > build/linux/x64/release/bundle/barechat\n' "$T" > "$T/lbuild.sh"
+printf 'echo "$SPARE_BUNDLE" > "%s/pushed"\n' "$T" > "$T/seen.sh"; sed -i "s#^  push) #  push) sh \"$T/seen.sh\"; #" "$T/fed.sh"
+toolc() { # a commit that adds one file under tool/
+  local p n b ix="$T/ix"
+  p="$(git -C "$C" rev-parse refs/heads/master)"; b="$(printf '%s' "$1" | git -C "$C" hash-object -w --stdin)"
+  rm -f "$ix"; GIT_INDEX_FILE="$ix" git -C "$C" read-tree "$p"; GIT_INDEX_FILE="$ix" git -C "$C" update-index --add --cacheinfo "100644,$b,tool/$1"
+  n="$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t git -C "$C" commit-tree "$(GIT_INDEX_FILE="$ix" git -C "$C" write-tree)" -p "$p" -m "tool $1")"
+  git -C "$C" update-ref refs/heads/master "$n"; printf '%s' "$n"
+}
+reset; M22="$(newm)"; bash "$SCRIPT"
+rm -rf "$T/wt/build"
+reset; M23="$(toolc a.sh)"; bash "$SCRIPT"
+chk "reuse: no second build" "$(wc -l < "$T/lbuilds")" 1
+chk "reuse: the bundle is in the run that reused it" "$([ -f "$S/run-${M23:0:12}/linux-bundle/barechat" ] && echo y || echo n)" y
+chk "reuse: pushed from the run directory" "$(cat "$T/pushed")" "$S/run-${M23:0:12}/linux-bundle"
+chk "reuse: line names the built sha" "$(grep -c "build=reused:${M22:0:12}" "$S/master/linux.line")" 1
+
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $fail of $total:$names"; exit 1

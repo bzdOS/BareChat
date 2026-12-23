@@ -73,6 +73,31 @@ chk "reuse: bundle gone from the guest: checked, wiped, built, not reused" "$(nb
 rreset; newc tool/bg2.sh >/dev/null; bash "$SCRIPT"
 chk "reuse: bundle present: checked and reused, no wipe, no build" "$(nb "$T/winlog" bundle):$(nb "$T/winlog" wipe):$(nb "$T/winlog" build):$(v3 | sed -n 3p | grep -c 'build=reused')" 1:0:0:1
 
+# the package travels with the reuse. z <sha>: the release zip in that sha's run directory
+z() { [ -f "$S/run-${1:0:12}/windows/release/barechat.zip" ] && echo y || echo n; }
+apks() { ls "$S/run-${1:0:12}"/app-*-release.apk 2>/dev/null | wc -l; }
+# two reuses in a row, the source's run directory gone (retention): the package and the source stay
+rreset; R2="$(newc lib/pk.dart)"; bash "$SCRIPT"
+rm -rf "$S/run-${R2:0:12}"
+rreset; C1="$(newc tool/pk1.sh)"; bash "$SCRIPT"
+rreset; C2="$(newc tool/pk2.sh)"; bash "$SCRIPT"
+chk "package: chain of two reuses carries the zip and the APKs" "$(z "$C1")$(z "$C2"):$(apks "$C2")" yy:2
+chk "package: chain names the really built sha" "$(v3 | grep -c "build=reused:${R2:0:12}")" 3
+chk "package: chain builds nothing" "$(nb "$T/alog" abuild):$(nb "$T/llog" lbuild):$(nb "$T/winlog" build)" 0:0:0
+# the same sha again (its run directory is removed at the start): the packages are still there
+rreset; R3="$(newc lib/pk3.dart)"; bash "$SCRIPT"
+rreset; awk -F'\t' -v s="$R3" '$2!=s' "$S/journal.tsv" > "$T/j" && cp "$T/j" "$S/journal.tsv"; bash "$SCRIPT"
+chk "package: re-run of the same sha reuses its own build and keeps the packages" \
+  "$(nb "$T/winlog" build):$(z "$R3"):$(apks "$R3"):$(v3 | grep -c "build=reused:${R3:0:12}")" 0:y:2:3
+# a source without its package is not reused
+rreset; rm -rf "$S/built-pkg/windows"; newc tool/pk4.sh >/dev/null; bash "$SCRIPT"
+chk "package: windows source without a package: windows builds, others reuse" \
+  "$(nb "$T/alog" abuild):$(nb "$T/llog" lbuild):$(nb "$T/winlog" build):$(v3 | sed -n 3p | grep -c 'build=reused')" 0:0:1:0
+rreset; : > "$T/no_zip"; newc lib/pk5.dart >/dev/null; bash "$SCRIPT"; rm -f "$T/no_zip"
+chk "package: a build that left no zip is not recorded" "$([ -f "$S/built.windows" ] && echo y || echo n)" n
+rreset; rm -rf "$S/built-pkg/android" "$S/built-pkg/linux"; newc tool/pk6.sh >/dev/null; bash "$SCRIPT"
+chk "package: android and linux sources without a package build" "$(nb "$T/alog" abuild):$(nb "$T/llog" lbuild)" 1:1
+
 # the default bundle check reaches the guest with the PowerShell text intact and passes its exit code
 BG="$T/bundleguest"; mkdir -p "$BG/tool/windows"
 printf 'import os\ndef guest_ps(script, timeout=1800):\n    open(\047%s\047, "w").write(script)\n    return int(os.environ.get("BG_RC", "0")), "x"\n' "$BG/ps.txt" > "$BG/tool/windows/guest_agent.py"
