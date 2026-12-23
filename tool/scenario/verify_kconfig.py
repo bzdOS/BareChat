@@ -19,6 +19,7 @@
 import argparse
 import os
 import sys
+from collections import Counter
 
 CONFIGS = ("k1", "k2", "k3", "k4")
 
@@ -92,15 +93,18 @@ def read_lines(path):
 def pair_diff(tree_text, hub_text):
     """Compare a tree artefact (pipe fields) with a hub artefact (tab fields).
 
-    Returns None when they agree row by row, else one reason line.
+    Returns None when they agree row by row, else one reason line naming the rows one side
+    has more often than the other, and by how much.
     """
     tree = [line.split("|", 1) for line in tree_text.splitlines()]
     hub = [line.split("\t", 1) for line in hub_text.splitlines()]
     if len(tree) != len(hub):
-        only_tree = [r for r in tree if r not in hub]
-        only_hub = [r for r in hub if r not in tree]
-        return ("line count differs tree=%d hub=%d; only tree %r; only hub %r"
-                % (len(tree), len(hub), only_tree[:3], only_hub[:3]))
+        # Counted, not looked up: a row held twice by one side is extra once.
+        have, want = Counter(map(tuple, tree)), Counter(map(tuple, hub))
+        only_tree = ["%r x%d" % item for item in (have - want).items()]
+        only_hub = ["%r x%d" % item for item in (want - have).items()]
+        return ("line count differs tree=%d hub=%d; extra in tree [%s]; extra in hub [%s]"
+                % (len(tree), len(hub), ", ".join(only_tree[:3]), ", ".join(only_hub[:3])))
     for i, (t, h) in enumerate(zip(tree, hub), start=1):
         if t != h:
             return "divergence at line %d: tree=%r hub=%r" % (i, t, h)

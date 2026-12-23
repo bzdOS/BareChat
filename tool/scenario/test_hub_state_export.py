@@ -141,7 +141,7 @@ def test_agreeing_producers_are_green_and_a_store_only_entry_is_red():
         out = K.pair_diff(
             "".join("%s|%s\n" % r for r in hub_rows),
             "".join("%s\t%s\n" % r for r in E.state_rows(d)))
-        assert "late" in out and "only hub" in out
+        assert "('fleet-hub.project-room', 'late') x1" in out.split("extra in hub")[1]
 
 
 # A record held twice by the store: the client view collapses it, the verdict must not.
@@ -180,7 +180,10 @@ def test_a_seeded_duplicate_reddens_the_verdict(capsys):
             write_pair(d, once, twice)
             capsys.readouterr()
             assert K.verify_config("k3", d) == 1, part
-            assert "red: line count differs" in capsys.readouterr().out, part
+            out = capsys.readouterr().out
+            named = "%r x1" % (row,)
+            assert "red: line count differs" in out, part
+            assert "extra in tree []" in out and named in out.split("extra in hub")[1], out
 
 
 # The tree side keeps what the view shows: a row the client shows twice reaches the verdict.
