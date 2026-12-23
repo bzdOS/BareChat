@@ -296,14 +296,34 @@ void main() {
     expect(_in(HubOverviewIds.syncState, 'Refused'), findsOneWidget);
     expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes: branch is closed');
 
-    hub.state = {'state': 'offline', 'joined': true};
-    hub.errors['barechat_hub_sync'] = "hub: sync: ssh: the server does not accept this device's key";
-    await t.pump(const Duration(seconds: 31));
-    await t.pumpAndSettle();
+    hub.state = {
+      'state': 'offline',
+      'joined': true,
+      'verdict': {'ok': false, 'kind': 'revoked'},
+    };
+    hub.errors['barechat_hub_sync'] = 'hub: sync: no';
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
     expect(_in(HubOverviewIds.syncState, 'Key revoked'), findsOneWidget);
     expect(_read(t, HubOverviewFinders.errorLine), contains("The hub repository does not accept this device's key."));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("the key is revoked when the core says so, not by an error's words", (t) async {
+    final hub = FakeHub()
+      ..state = {'state': 'offline', 'joined': true}
+      ..errors['barechat_hub_sync'] = "hub: sync: ssh: the server does not accept this device's key";
+    await _openPage(t, hub);
+    expect(_in(HubOverviewIds.syncState, 'Offline'), findsOneWidget);
+
+    hub.state = {
+      'state': 'synced',
+      'joined': true,
+      'verdict': {'ok': false, 'kind': 'offline'},
+    };
+    await t.pump(const Duration(seconds: 31));
+    await t.pumpAndSettle();
+    expect(_in(HubOverviewIds.syncState, 'Offline'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 

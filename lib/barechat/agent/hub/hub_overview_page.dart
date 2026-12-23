@@ -369,7 +369,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           icon: Icon(
             !linked
                 ? Icons.link
-                : _sync.refusal != null || _sync.state == 'offline'
+                : _sync.revoked ||
+                      _sync.refusal != null ||
+                      _sync.state == 'offline'
                 ? Icons.cloud_off_outlined
                 : _sync.state == 'syncing'
                 ? Icons.cloud_sync_outlined
@@ -650,10 +652,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             value: percent == null ? null : percent / 100,
           ),
         for (final line in [
-          if (_joinError case final why?)
-            HubCore.keyRefused(why)
-                ? l10n.hubKeyRevokedLine
-                : l10n.hubJoinFailed(why),
+          // a revoked key says why the join failed
+          if (_joinError case final why? when !_sync.revoked)
+            l10n.hubJoinFailed(why),
           if (_sync.revoked) l10n.hubKeyRevokedLine,
           if (_sync.refusal case final why?) l10n.hubRefused(why),
           if (error != null && error is! HubKeyUnavailable)

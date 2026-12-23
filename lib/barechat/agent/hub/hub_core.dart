@@ -129,14 +129,6 @@ class HubCore {
   static Future<String> _appHubDirectory() async =>
       '${(await getApplicationSupportDirectory()).path}/hub';
 
-  /// What the core's error says of a key the repository turned down; the status
-  /// has no field for it.
-  static bool keyRefused(String error) =>
-      error.contains("does not accept this device's key");
-
-  /// The last round's finding, until a round goes through.
-  bool _revoked = false;
-
   // START_HUB_CORE_ASK
   /// purpose: one export, its envelope opened.
   Future<Object?> _ask(String symbol, [List<String> args = const []]) async {
@@ -355,11 +347,7 @@ class HubCore {
       do {
         _changed = false;
         await _ask('barechat_hub_sync');
-        _revoked = false;
       } while (_changed);
-    } on HubError catch (e) {
-      _revoked = keyRefused(e.message);
-      rethrow;
     } finally {
       _syncing = null;
     }
@@ -377,21 +365,27 @@ class HubCore {
 
   // START_HUB_CORE_STATUS
   /// purpose: the core's sync state, the one record of what the hub is joined
-  ///   to and what it has not sent.
+  ///   to, what it has not sent and why the link does not work.
+  /// intent: `verdict.kind` (`revoked`, `refused`, `offline`) is the core's own
+  ///   finding; the words of an error are never read for it.
   /// intent: the core always says `joined`; an answer without it is not joined.
   Future<HubSyncState> status() async {
     await _ensureOpen();
     final s = await _ask('barechat_hub_status');
     final map = s is Map ? s : const {};
-    final verdict = map['verdict'];
+    final verdict = map['verdict'] is Map ? map['verdict'] as Map : const {};
+    final kind = verdict['kind'];
+    // a verdict without a kind that turned the changes down is a refusal
+    final refused =
+        kind == 'refused' || (kind == null && verdict['ok'] == false);
     return HubSyncState(
-      '${map['state'] ?? 'offline'}',
+      kind == 'offline' ? 'offline' : '${map['state'] ?? 'offline'}',
       done: (map['done'] as num?)?.toInt(),
       total: (map['total'] as num?)?.toInt(),
       joined: map['joined'] == true,
       unsent: _unsent(map['unsent']),
-      revoked: _revoked,
-      refusal: verdict is Map && verdict['ok'] == false
+      revoked: kind == 'revoked',
+      refusal: refused
           ? '${verdict['reason'] ?? verdict['node'] ?? ''}'
           : null,
     );
