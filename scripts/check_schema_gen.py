@@ -12,7 +12,8 @@
 # context: usage is check_schema_gen.py [--xml PATH] [--xsd PATH]
 #   [--committed PATH] [--committed-finders PATH] [--committed-steps-dir DIR] [--committed-headless-dir DIR]. Checks the headless widget tests too, and the
 #   generated Dart files and the scenario step tables (same names, same content). Prints "schema-gen: OK" or "schema-gen: FAIL ...";
-#   exit 0 on OK, 1 otherwise.
+#   exit 0 on OK, 1 otherwise. A compared file that git does not track is a FAIL;
+#   for files outside a git tree that part is skipped, with a line on stderr.
 # END_CHECK_SCHEMA_GEN
 
 import argparse
@@ -24,6 +25,36 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 GEN = os.path.join(HERE, "gen_schema.py")
+
+
+# START_UNTRACKED
+# purpose: A generated file that is only on the author's disk passes every
+#   content comparison there and is missing from any other checkout.
+# input: paths: list[str] — the compared files.
+# output: tuple[list[str], list[str]] — names git does not track, and names
+#   that are in no git tree at all.
+# sideEffects: runs git, reads only.
+# END_UNTRACKED
+def untracked(paths):
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
+    env["LC_ALL"] = "C"
+
+    def git(path, *args):
+        return subprocess.run(
+            ["git", "-C", os.path.dirname(os.path.abspath(path)), *args],
+            capture_output=True, text=True, env=env,
+        )
+
+    missing, outside = [], []
+    for path in paths:
+        name = os.path.basename(path)
+        tree = git(path, "rev-parse", "--is-inside-work-tree")
+        if tree.returncode != 0 and "not a git repository" in tree.stderr:
+            outside.append(name)
+        # any other failure of git counts against the file: it was not proven tracked
+        elif git(path, "ls-files", "--error-unmatch", "--", name).returncode != 0:
+            missing.append(name)
+    return missing, outside
 
 
 # START_MAIN
@@ -103,6 +134,7 @@ def main(argv):
             if generated != committed:
                 print("schema-gen: FAIL %s differs" % name)
                 return 1
+        compared = [committed_path for committed_path, _ in pairs]
         if headless_committed:
             gen_dir = os.path.join(tmp, "headless")
             gen_names = set(os.listdir(gen_dir)) if os.path.isdir(gen_dir) else set()
@@ -118,6 +150,7 @@ def main(argv):
                     if a.read() != b.read():
                         print("schema-gen: FAIL %s differs" % n)
                         return 1
+                compared.append(os.path.join(headless_committed, n))
         if steps_committed:
             gen_dir = os.path.join(tmp, "steps")
             gen_names = set(os.listdir(gen_dir)) if os.path.isdir(gen_dir) else set()
@@ -133,6 +166,14 @@ def main(argv):
                     if a.read() != b.read():
                         print("schema-gen: FAIL %s differs" % n)
                         return 1
+                compared.append(os.path.join(steps_committed, n))
+    missing, outside = untracked(compared)
+    if missing:
+        print("schema-gen: FAIL не добавлен в git: %s" % ", ".join(missing))
+        return 1
+    if outside:
+        print("schema-gen: not a git tree, tracked check skipped for: %s"
+              % ", ".join(outside), file=sys.stderr)
     print("schema-gen: OK")
     return 0
 

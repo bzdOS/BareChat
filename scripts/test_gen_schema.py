@@ -11,6 +11,7 @@
 # END_TEST_GEN_SCHEMA
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -315,6 +316,33 @@ class GenSchemaTest(unittest.TestCase):
             res = run(CHECK, "--committed-inspect", copy)
             self.assertEqual(res.returncode, 1)
             self.assertEqual(res.stdout.strip(), "schema-gen: FAIL inspect_endpoints.g.dart differs")
+
+    def test_check_fails_on_a_table_git_does_not_track(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tables = os.path.join(tmp, "generated")
+            shutil.copytree(os.path.join(ROOT, "tool", "scenario", "generated"), tables,
+                            ignore=shutil.ignore_patterns("__pycache__", "*.dart"))
+            left_out = sorted(n for n in os.listdir(tables) if n.endswith(".g.tsv"))[0]
+
+            def git(*args):
+                env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+                subprocess.run(["git", "-C", tmp, *args], check=True, capture_output=True, env=env)
+
+            res = run(CHECK, "--committed-steps-dir", tables)
+            self.assertEqual((res.returncode, res.stdout.strip()), (0, "schema-gen: OK"))
+            self.assertIn("not a git tree, tracked check skipped", res.stderr)
+
+            git("init", "-q")
+            git("add", "generated")
+            git("rm", "-q", "--cached", "generated/" + left_out)
+            res = run(CHECK, "--committed-steps-dir", tables)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("schema-gen: FAIL не добавлен в git: ", res.stdout)
+            self.assertIn(left_out, res.stdout)
+
+            git("add", "generated/" + left_out)
+            res = run(CHECK, "--committed-steps-dir", tables)
+            self.assertEqual((res.returncode, res.stdout.strip()), (0, "schema-gen: OK"))
 
 
 if __name__ == "__main__":
