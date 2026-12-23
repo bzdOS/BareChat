@@ -34,8 +34,11 @@ mod channel;
 mod direct;
 #[cfg(feature = "carrier")]
 pub mod peer;
+pub(crate) mod recover;
 #[cfg(feature = "hub-git")]
 pub(crate) mod remote;
+#[cfg(feature = "hub-git")]
+pub(crate) mod seal;
 #[cfg(feature = "hub-git")]
 mod ssh;
 #[cfg(any(feature = "carrier", feature = "hub-git"))]
@@ -113,6 +116,9 @@ pub struct HubSync {
     last_transport: Mutex<Option<String>>,
     /// Held by whoever writes the hub's files.
     files: Arc<Mutex<()>>,
+    /// What the application seals the device key with, see hub_sync::seal.
+    #[cfg(feature = "hub-git")]
+    pub(crate) store_key: Option<seal::StoreKey>,
 }
 
 // HubSync::new:start
@@ -136,14 +142,21 @@ impl HubSync {
     //   sideEffects: none on construction
     // HubSync::with_bare:end
     pub fn with_bare(hub_dir: impl Into<PathBuf>, bare_dir: Option<PathBuf>) -> Self {
+        let hub_dir = hub_dir.into();
+        #[cfg(feature = "hub-git")]
+        let left_failed = remote::unfinished(&hub_dir);
+        #[cfg(not(feature = "hub-git"))]
+        let left_failed = false;
         HubSync {
-            hub_dir: hub_dir.into(),
+            hub_dir,
             bare_dir,
             syncing: AtomicBool::new(false),
-            last_failed: AtomicBool::new(false),
+            last_failed: AtomicBool::new(left_failed),
             last_ok: Mutex::new(None),
             last_transport: Mutex::new(None),
             files: Arc::default(),
+            #[cfg(feature = "hub-git")]
+            store_key: None,
         }
     }
 
@@ -262,7 +275,7 @@ impl HubSync {
         let _in_flight = InFlight(&self.syncing);
         #[cfg(feature = "hub-git")]
         if remote::linked_node(&self.hub_dir).is_some() {
-            let done = remote::sync(&self.hub_dir, &self.files);
+            let done = remote::sync(&self.hub_dir, &self.files, self.store_key.as_ref());
             self.last_failed.store(done.is_err(), Ordering::Release);
             done?;
             if let Ok(mut slot) = self.last_ok.lock() {
@@ -344,7 +357,8 @@ impl HubSync {
             return Err("hub: a sync is already running".into());
         }
         let _in_flight = InFlight(&self.syncing);
-        let joined = remote::join(&self.hub_dir, &self.files, writer, record);
+        let key = self.store_key.as_ref();
+        let joined = remote::join(&self.hub_dir, &self.files, writer, key, record);
         self.last_failed.store(joined.is_err(), Ordering::Release);
         joined?;
         if let Ok(mut slot) = self.last_ok.lock() {

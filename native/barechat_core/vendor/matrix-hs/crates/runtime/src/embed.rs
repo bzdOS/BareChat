@@ -16,7 +16,6 @@ use crate::hub_view;
 use crate::scripting::{json_to_lua, lua_to_json, read_project_rooms, Scripting};
 use mlua::{Lua, Value as LuaValue};
 use serde_json::{json, Value};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -38,6 +37,9 @@ pub struct HubNode {
     node: Arc<RwLock<String>>,
     widget_set_version: String,
     writing: Arc<Mutex<()>>,
+    /// Held while this process is the hub's writer, see hub_sync::recover.
+    #[cfg(feature = "hub-git")]
+    _owner: Option<std::fs::File>,
 }
 
 impl HubNode {
@@ -49,6 +51,23 @@ impl HubNode {
     //   sideEffects: may create dir, dir/projects and the first project card
     // HubNode::open:end
     pub fn open(dir: &Path, node: &str) -> Result<HubNode, String> {
+        Self::open_with_store_key(dir, node, None)
+    }
+
+    // HubNode::open_with_store_key:start
+    //   purpose: `open`, with the 32 bytes the device key of a repository
+    //            connection is sealed with. None keeps the key as given, and the
+    //            status says "key_storage": "plain". A wrong one opens the hub;
+    //            sync says the key cannot be read and keeps the connection.
+    //   input:  hub directory, node name, storage key from secure storage
+    //   output: the node
+    //   sideEffects: as `open`; seals a key kept in the open
+    // HubNode::open_with_store_key:end
+    pub fn open_with_store_key(
+        dir: &Path,
+        node: &str,
+        store_key: Option<[u8; 32]>,
+    ) -> Result<HubNode, String> {
         if node.is_empty()
             || !node
                 .chars()
@@ -57,7 +76,11 @@ impl HubNode {
             return Err(format!("hub: bad node name {node:?}"));
         }
         let fail = |e: std::io::Error| format!("hub: {}: {e}", dir.display());
-        std::fs::create_dir_all(dir.join("projects")).map_err(fail)?;
+        crate::hub_write::create_dir_all(&dir.join("projects")).map_err(fail)?;
+        // Before anything reads or writes the repository.
+        #[cfg(feature = "hub-git")]
+        let owner =
+            crate::hub_sync::recover::own(dir, crate::hub_sync::remote::history_is_ours(dir))?;
         if read_project_rooms(dir).is_empty() {
             ensure_project(dir, FIRST_PROJECT).map_err(fail)?;
         }
@@ -73,7 +96,17 @@ impl HubNode {
             .globals()
             .get("hub_widget_set_version")
             .map_err(|e| format!("hub: plugin manifest: {e}"))?;
-        let sync = HubSync::new(dir);
+        #[cfg_attr(not(feature = "hub-git"), allow(unused_mut))]
+        let mut sync = HubSync::new(dir);
+        #[cfg(feature = "hub-git")]
+        {
+            sync.store_key = store_key;
+            if let Some(key) = &store_key {
+                crate::hub_sync::remote::seal_stored_key(dir, key);
+            }
+        }
+        #[cfg(not(feature = "hub-git"))]
+        let _ = store_key;
         Ok(HubNode {
             scripting,
             writing: sync.files(),
@@ -81,6 +114,8 @@ impl HubNode {
             dir: dir.to_path_buf(),
             node,
             widget_set_version,
+            #[cfg(feature = "hub-git")]
+            _owner: owner,
         })
     }
 
@@ -182,8 +217,11 @@ impl HubNode {
     /// `{"state":"offline"|"synced"|"syncing","at":<unix secs|null>,
     /// "joined":<taken from a fleet node>}`, and for a
     /// hub taken from a fleet node also "done"/"total" (a running load),
-    /// "unsent" and "verdict" (`{"node","head","ok","reason"}`, the hub side's
-    /// answer about this device's commits).
+    /// "unsent" and "verdict" (`{"node","head","ok","reason","kind"}`, what
+    /// became of this device's commits). "kind" is there when "ok" is false:
+    /// "revoked" (the key is not accepted), "refused" (the repository refused,
+    /// "reason" as it said) or "offline" (not reached, no room, network). It
+    /// stays across restarts until an exchange succeeds.
     pub fn status(&self) -> String {
         self.status_json(&self.sync.status())
     }
@@ -209,25 +247,27 @@ fn ensure_project(dir: &Path, slug: &str) -> std::io::Result<()> {
     if let Some(first) = name.get_mut(0..1) {
         first.make_ascii_uppercase();
     }
-    std::fs::write(card, format!("# {name}\n"))
+    crate::hub_write::write(&card, format!("# {name}\n"))
 }
 
 // CONTRACT: Append one JSON line with a single write, so a reader or a merge
 // never sees half of it from this process.
 fn append_line(path: &Path, row: &Value) -> std::io::Result<()> {
-    let mut file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)?;
-    file.write_all(format!("{row}\n").as_bytes())
+    crate::hub_write::append(path, format!("{row}\n")).map(|_| ())
 }
 
 // CONTRACT: Now in UTC as (year, month, day, hour, minute, second).
 fn utc_now() -> (i64, u64, u64, u64, u64, u64) {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    civil(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+    )
+}
+
+// CONTRACT: Unix seconds in UTC as (year, month, day, hour, minute, second).
+fn civil(secs: u64) -> (i64, u64, u64, u64, u64, u64) {
     let (days, rest) = ((secs / 86_400) as i64, secs % 86_400);
     // Civil date from days since 1970-01-01, counted from 0000-03-01.
     let z = days + 719_468;
@@ -244,8 +284,34 @@ fn utc_now() -> (i64, u64, u64, u64, u64, u64) {
 
 /// The hub's stamp form, "YYYY-MM-DD HH:MM".
 fn stamp() -> String {
-    let (y, mo, d, h, mi, _) = utc_now();
+    minute(utc_now())
+}
+
+fn minute((y, mo, d, h, mi, _): (i64, u64, u64, u64, u64, u64)) -> String {
     format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}")
+}
+
+// stamp_after:start
+//   purpose: The stamp of a change to a task this node has already read: one
+//            that the fold, here and on every node, puts after what was read,
+//            also within one minute and when the other clock is ahead.
+//   input:  the task's latest event, this node's name, the clock's stamp
+//   output: the clock's stamp, or the latest one, or the minute after it
+//   sideEffects: none
+// stamp_after:end
+fn stamp_after(last: &crate::hub_scan::Stamp, node: &str, now: String) -> String {
+    let ts: &str = &last.ts;
+    if now.as_str() > ts {
+        return now;
+    }
+    // The same minute goes by node name, then by line within one node's log.
+    if node > &*last.node || (node == &*last.node && node == &*last.family) {
+        return ts.to_string();
+    }
+    match crate::hub_scan::stamp_ms(ts) {
+        0 => now,
+        ms => minute(civil(ms / 1000 + 60)),
+    }
 }
 
 // CONTRACT: The next free id of this node, "<node>-<n>".
@@ -305,7 +371,16 @@ fn register_writes(lua: &Lua, dir: &Path, node: &Arc<RwLock<String>>) -> mlua::R
         let n = name(&n);
         let mut row = row_of(&ev)?;
         row.insert("node".into(), json!(n));
-        row.insert("ts".into(), json!(stamp()));
+        let folded = crate::hub_scan::tasks(&d);
+        let ts = match row
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|id| folded.tasks.get(id))
+        {
+            Some(task) => stamp_after(&task.last, &n, stamp()),
+            None => stamp(),
+        };
+        row.insert("ts".into(), json!(ts));
         let path = d.join(format!("tasks.{n}.events.jsonl"));
         append_line(&path, &Value::Object(row)).map_err(io)
     })?;
@@ -332,9 +407,9 @@ fn register_writes(lua: &Lua, dir: &Path, node: &Arc<RwLock<String>>) -> mlua::R
             "last_seen".into(),
             json!(format!("{y:04}-{mo:02}-{day:02}T{h:02}:{mi:02}:{s:02}Z")),
         );
-        std::fs::create_dir_all(d.join("presence")).map_err(io)?;
-        std::fs::write(
-            d.join("presence").join(file),
+        crate::hub_write::create_dir_all(&d.join("presence")).map_err(io)?;
+        crate::hub_write::write(
+            &d.join("presence").join(file),
             Value::Object(row).to_string(),
         )
         .map_err(io)
@@ -347,4 +422,33 @@ fn register_writes(lua: &Lua, dir: &Path, node: &Arc<RwLock<String>>) -> mlua::R
         None => Ok(LuaValue::Nil),
     })?;
     globals.set("hub_task_card", card)
+}
+
+#[cfg(test)]
+mod stamp_tests {
+    use super::stamp_after;
+    use crate::hub_scan::Stamp;
+    use serde_json::Value;
+
+    // The cases where the writing node sorts under its own name: the others
+    // are writes by origin, which only hubd makes.
+    #[test]
+    fn the_stamps_of_the_fixture() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/hub_fold.json")).unwrap();
+        for case in fixture["stamps"].as_array().unwrap() {
+            if case["node"] != case["log"] {
+                continue;
+            }
+            let part = |i: &str| case["last"][i].as_str().unwrap_or("").into();
+            let last = Stamp {
+                ts: part("ts"),
+                node: part("node"),
+                family: part("log"),
+            };
+            let text = |k: &str| case[k].as_str().unwrap();
+            let got = stamp_after(&last, text("node"), text("clock").to_string());
+            assert_eq!(got, text("ts"), "{}", text("name"));
+        }
+    }
 }
