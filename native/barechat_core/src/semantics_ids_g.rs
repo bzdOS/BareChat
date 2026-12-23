@@ -356,6 +356,7 @@ pub mod hub_overview {
     pub const LOAD_LINE: &str = "hub-overview.load-line";
     pub const LOAD_RETRY: &str = "hub-overview.load-retry";
     pub const ENTRY: &str = "hub-overview.entry";
+    pub const ROW_STATE: &str = "hub-overview.row-state";
     pub const LINK: &str = "hub-overview.link";
     pub const HINT_CONNECT: &str = "hub-overview.hint-connect";
     pub const CLOSED_TOGGLE: &str = "hub-overview.closed-toggle";

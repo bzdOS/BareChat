@@ -327,6 +327,7 @@ SEMANTICS_IDS = {
         'load-line': 'hub-overview.load-line',
         'load-retry': 'hub-overview.load-retry',
         'entry': 'hub-overview.entry',
+        'row-state': 'hub-overview.row-state',
         'link': 'hub-overview.link',
         'hint-connect': 'hub-overview.hint-connect',
         'closed-toggle': 'hub-overview.closed-toggle',

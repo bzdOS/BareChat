@@ -89,6 +89,9 @@ class HubSyncState {
   /// Unix seconds of the next attempt of a load; null while one runs.
   final int? retryAt;
 
+  /// Unix seconds of the last exchange that got through; null before one.
+  final int? at;
+
   /// Why the last exchange did not get through or was not taken, in the core's
   /// words; [kind] is the same as a field.
   final String? reason;
@@ -116,6 +119,7 @@ class HubSyncState {
     this.done,
     this.total,
     this.retryAt,
+    this.at,
     this.reason,
     this.kind,
     this.joined = false,
@@ -163,6 +167,7 @@ class HubCore {
 
   /// How long the secure storage is waited for.
   final Duration keyBudget;
+
   /// The failure of the status already written to the log.
   String? _journalled;
 
@@ -172,6 +177,12 @@ class HubCore {
 
   /// Open tasks of the whole hub as last read; null until the rooms were.
   final ValueNotifier<int?> openTasks = ValueNotifier(null);
+
+  /// The sync state as [status] last read it from the core; null until it did.
+  final ValueNotifier<HubSyncState?> link = ValueNotifier(null);
+
+  /// True while a [sync] of this process runs.
+  final ValueNotifier<bool> exchanging = ValueNotifier(false);
 
   /// The one sync in flight; [_changed] asks it for one more round.
   Future<void>? _syncing;
@@ -429,11 +440,13 @@ class HubCore {
   Future<void> _rounds() async {
     try {
       await _ensureOpen();
+      exchanging.value = true;
       do {
         _changed = false;
         await _ask('barechat_hub_sync');
       } while (_changed);
     } finally {
+      exchanging.value = false;
       _syncing = null;
     }
   }
@@ -475,7 +488,7 @@ class HubCore {
       journal('hub_exchange_failed', HubError(reason, kind: kind as String?));
     }
     _journalled = reason;
-    return HubSyncState(
+    return link.value = HubSyncState(
       // A cut load is still a load: its verdict says only why it waits.
       kind == 'offline' && state != 'joining' ? 'offline' : state,
       phase: map['phase'] as String?,
@@ -483,6 +496,7 @@ class HubCore {
       done: (map['done'] as num?)?.toInt(),
       total: (map['total'] as num?)?.toInt(),
       retryAt: (map['retry_at'] as num?)?.toInt(),
+      at: (map['at'] as num?)?.toInt(),
       reason: reason,
       // The pinned core calls a failed write of files "offline" too: while
       // unpacking, that word is not taken for a lost link.

@@ -22,6 +22,7 @@ class AgentChatRow extends StatelessWidget {
     required this.onTap,
     this.preview = '',
     this.updatedAt = 0,
+    this.trailing,
     this.icon = Icons.smart_toy_outlined,
     this.accent = false,
     this.selected = false,
@@ -36,6 +37,9 @@ class AgentChatRow extends StatelessWidget {
 
   /// Milliseconds since the epoch of the last message; 0 shows no time.
   final int updatedAt;
+
+  /// A short note on the title's line, after it.
+  final Widget? trailing;
 
   /// The avatar's picture.
   final IconData icon;
@@ -89,6 +93,7 @@ class AgentChatRow extends StatelessWidget {
                               style: chatRowTitleStyle(),
                             ),
                           ),
+                          ?trailing,
                           if (updatedAt > 0)
                             Text(
                               formatTimestamp(

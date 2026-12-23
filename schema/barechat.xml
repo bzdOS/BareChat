@@ -283,6 +283,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </scenario>
 
   
+  <scenario id="hub-row-status">
+    <step id="expect-row-offline" action="expect-text" semantics-id="hub-overview.row-state" l10n-key="hubOffline" platforms="headless" />
+    <step id="exchange" action="wait-sync" platforms="headless" />
+    <step id="expect-row-updated" action="expect-text" semantics-id="hub-overview.row-state" value="Synced 1/2" platforms="headless" />
+  </scenario>
+
   <scenario id="open-room">
     <step id="expect-hub-row" action="expect-present" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
@@ -1436,6 +1442,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="load-line" kind="text" semantics-id="hub-overview.load-line" />
     <widget id="load-retry" kind="button" semantics-id="hub-overview.load-retry" />
     <widget id="entry" kind="button" semantics-id="hub-overview.entry" />
+    <widget id="row-state" kind="text" semantics-id="hub-overview.row-state" />
     <widget id="link" kind="button" semantics-id="hub-overview.link" />
     <widget id="hint-connect" kind="button" semantics-id="hub-overview.hint-connect" />
     <widget id="closed-toggle" kind="button" semantics-id="hub-overview.closed-toggle" />

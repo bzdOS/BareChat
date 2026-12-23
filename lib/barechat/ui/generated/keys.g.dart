@@ -685,6 +685,7 @@ abstract final class HubOverviewIds {
   static const loadLine = 'hub-overview.load-line';
   static const loadRetry = 'hub-overview.load-retry';
   static const entry = 'hub-overview.entry';
+  static const rowState = 'hub-overview.row-state';
   static const link = 'hub-overview.link';
   static const hintConnect = 'hub-overview.hint-connect';
   static const closedToggle = 'hub-overview.closed-toggle';

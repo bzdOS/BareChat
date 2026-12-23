@@ -966,6 +966,49 @@ Fixture _hubLocalFixture([
   );
 }
 
+/// The chat list with a connected hub the app has read once: its line says no
+/// connection until the next exchange gets through.
+Fixture _hubRowFixture() {
+  final saved = HubCore.instance;
+  final hub = FakeHub()
+    ..state = {'state': 'offline', 'joined': true, 'at': null};
+  final core = hub.core();
+  return Fixture(
+    (tester) async {
+      _bigView(tester, const Size(800, 1600));
+      HubCore.instance = core;
+      BareChatBackend.injectTestBackend(MockMatrixBackend());
+      await core.status();
+      await _pumpRouter(
+        tester,
+        GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) =>
+                  BCChatList(
+                    rooms: [BCRoom('!r:localhost', name: 'Room')],
+                    isLoggedIn: true,
+                  ),
+            ),
+          ],
+        ),
+      );
+    },
+    _settle,
+    sync: (tester) async {
+      hub.stateAfterSync = {
+        'state': 'synced',
+        'joined': true,
+        'at': DateTime(2000, 1, 2).millisecondsSinceEpoch ~/ 1000,
+      };
+      await core.sync();
+      await core.status();
+    },
+    finish: () => HubCore.instance = saved,
+  );
+}
+
 /// Fourteen projects, the first with more open tasks than one view holds.
 FakeHub _manyProjects() {
   final hub = FakeHub()..projects.clear();
@@ -2189,6 +2232,7 @@ final Map<String, Fixture> fixtures = {
   'logout-devices': _logoutFixture(),
   'switch-account': _switchAccountFixture(),
   // the chat list opens a room on the stub backend, which serves three messages
+  'hub-row-status': _hubRowFixture(),
   'open-room': _chatListToRoomFixture(),
   'exit-guard': _chatListToRoomFixture(exitGuard: true),
   // the same screens; a text typed into the composer and sent shows up as a bubble

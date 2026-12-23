@@ -938,6 +938,8 @@ abstract final class HubOverviewFinders {
   static Finder get loadRetry =>
       find.bySemanticsIdentifier(HubOverviewIds.loadRetry);
   static Finder get entry => find.bySemanticsIdentifier(HubOverviewIds.entry);
+  static Finder get rowState =>
+      find.bySemanticsIdentifier(HubOverviewIds.rowState);
   static Finder get link => find.bySemanticsIdentifier(HubOverviewIds.link);
   static Finder get hintConnect =>
       find.bySemanticsIdentifier(HubOverviewIds.hintConnect);
