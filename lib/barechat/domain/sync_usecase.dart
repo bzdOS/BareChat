@@ -464,14 +464,40 @@ class SyncUseCase {
     }
   }
 
+  /// The shortest time between two writes of the known-latest cache.
+  static const Duration knownLatestWriteGap = Duration(seconds: 2);
+  Timer? _knownWriteGap;
+  bool _knownUnwritten = false;
+
   /// purpose: Persist [_knownLatestEvents] (REQ-PUSH-016) so the "already
   /// notified" cache survives a full app restart — awaited from [_poll]
-  /// after the emit whenever a room's entry changed, so the record is on disk
-  /// before the poll reports itself complete (rather than racing a
-  /// fire-and-forget write against the app being killed moments later).
-  /// Best-effort: a failed write just means the next restart might re-show
-  /// one notification, no worse than the bug this fix closes.
+  /// after the emit whenever a room's entry changed. The first change after a
+  /// quiet time is written at once; later ones inside [knownLatestWriteGap]
+  /// are written together when it ends, on [stop] and when the app leaves the
+  /// foreground. On desktop a preferences write rewrites the whole file on the
+  /// UI thread, so one per message stalls it under a busy stream.
   Future<void> _persistKnownLatestEvents() async {
+    if (_knownWriteGap != null) {
+      _knownUnwritten = true;
+      return;
+    }
+    _knownWriteGap = Timer(knownLatestWriteGap, () {
+      _knownWriteGap = null;
+      _flushKnownLatestEvents();
+    });
+    await _writeKnownLatestEvents();
+  }
+
+  /// purpose: Write the changes [_persistKnownLatestEvents] is still holding.
+  void _flushKnownLatestEvents() {
+    if (!_knownUnwritten) return;
+    _knownUnwritten = false;
+    unawaited(_persistKnownLatestEvents());
+  }
+
+  /// purpose: One write of [_knownLatestEvents]. Best-effort: a failed write
+  /// just means the next restart might re-show one notification.
+  Future<void> _writeKnownLatestEvents() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
@@ -554,7 +580,11 @@ class SyncUseCase {
   void _observeLifecycle() {
     if (_resumeObserver != null) return;
     try {
-      final observer = _ResumeObserver(resumeNow);
+      final observer = _ResumeObserver(resumeNow, () {
+        if (!_knownUnwritten) return;
+        _knownUnwritten = false;
+        unawaited(_writeKnownLatestEvents());
+      });
       WidgetsBinding.instance.addObserver(observer);
       _resumeObserver = observer;
     } catch (_) {
@@ -1209,6 +1239,12 @@ class SyncUseCase {
 
   /// purpose: Stop sync loop.
   void stop() {
+    _knownWriteGap?.cancel();
+    _knownWriteGap = null;
+    if (_knownUnwritten) {
+      _knownUnwritten = false;
+      unawaited(_writeKnownLatestEvents());
+    }
     _stopObservingLifecycle();
     _previewRetryTimer?.cancel();
     _previewRetryTimer = null;
@@ -1738,6 +1774,9 @@ class SyncUseCase {
   /// Cancelled once fewer than 2 rooms have pending lines — a single room's
   /// own notification is already expandable via [InboxStyleInformation].
   Future<void> _refreshGroupSummary() async {
+    // Only Android groups notifications under a summary; elsewhere it is one
+    // more notification for every message.
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       if (!shouldShowGroupSummary) {
         await cancelShownNotification(
@@ -1875,12 +1914,14 @@ class SyncUseCase {
 /// inactive/hidden steps Android passes through on the way back (paused ->
 /// hidden -> inactive -> resumed) and is cleared by the restart.
 class _ResumeObserver with WidgetsBindingObserver {
-  _ResumeObserver(this._onResumed);
+  _ResumeObserver(this._onResumed, this._onLeft);
   final void Function() _onResumed;
+  final void Function() _onLeft;
   bool _wasPaused = false;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _onLeft();
     if (state == AppLifecycleState.paused) {
       _wasPaused = true;
     } else if (state == AppLifecycleState.resumed) {
