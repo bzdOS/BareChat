@@ -64,12 +64,29 @@ class HubRoom {
   const HubRoom(this.id, this.slug, this.name, {this.open, this.at});
 }
 
-/// The sync state; [done] of [total] while a join loads the hub.
+/// The sync state; while a join loads the hub, how far it is.
 class HubSyncState {
-  /// `offline`, `synced` or `syncing`.
+  /// `offline`, `synced`, `syncing` or `joining`: a first load that is not
+  /// finished and that the core goes on with by itself, also after a restart.
   final String state;
+
+  /// What the running or the last attempt of a load was at: `connect`,
+  /// `download` or `unpack`.
+  final String? phase;
+
+  /// Bytes taken from the server; how many there are in all is not known.
+  final int? received;
+
+  /// Files written and in all while unpacking.
   final int? done;
   final int? total;
+
+  /// Unix seconds of the next attempt of a load; null while one runs.
+  final int? retryAt;
+
+  /// Why the last exchange did not get through or was not taken, in the core's
+  /// words, for a hub that has not joined.
+  final String? reason;
 
   /// The hub is connected to a fleet.
   final bool joined;
@@ -88,8 +105,12 @@ class HubSyncState {
   final String plugin;
   const HubSyncState(
     this.state, {
+    this.phase,
+    this.received,
     this.done,
     this.total,
+    this.retryAt,
+    this.reason,
     this.joined = false,
     this.unsent = false,
     this.refusal,
@@ -97,10 +118,16 @@ class HubSyncState {
     this.plugin = '',
   });
 
-  int? get percent {
+  bool get joining => state == 'joining';
+
+  /// A load between two attempts.
+  bool get waiting => joining && retryAt != null;
+
+  /// How much of the unpacking is done, from 0 to 1; null outside of it.
+  double? get unpacked {
     final d = done, t = total;
     if (d == null || t == null || t <= 0) return null;
-    return (d * 100 ~/ t).clamp(0, 100);
+    return (d / t).clamp(0, 1).toDouble();
   }
 }
 
@@ -213,7 +240,11 @@ class HubCore {
   Future<void> _checkSealed() async {
     if (!_sealing) return;
     final status = await _ask('barechat_hub_status');
-    if (status is Map &&
+    if (status is Map) _requireSealed(status);
+  }
+
+  void _requireSealed(Map<Object?, Object?> status) {
+    if (_sealing &&
         status['joined'] == true &&
         status['key_storage'] != 'sealed') {
       AgentLog.error('HubCore', 'hub_key_not_sealed');
@@ -401,25 +432,38 @@ class HubCore {
   /// intent: `verdict.kind` (`revoked`, `refused`, `offline`) is the core's own
   ///   finding; the words of an error are never read for it.
   /// intent: the core always says `joined`; an answer without it is not joined.
+  ///   A load that goes on by itself may join with no [join] call waiting, so
+  ///   the device key is checked here too.
   Future<HubSyncState> status() async {
     await _ensureOpen();
     final s = await _ask('barechat_hub_status');
     final map = s is Map ? s : const {};
+    _requireSealed(map);
+    final joined = map['joined'] == true;
     final verdict = map['verdict'] is Map ? map['verdict'] as Map : const {};
     final kind = verdict['kind'];
     final plugin = map['plugin'] is Map ? map['plugin'] as Map : const {};
     // a verdict without a kind that turned the changes down is a refusal
     final refused =
         kind == 'refused' || (kind == null && verdict['ok'] == false);
+    final state = '${map['state'] ?? 'offline'}';
     return HubSyncState(
-      kind == 'offline' ? 'offline' : '${map['state'] ?? 'offline'}',
+      // A cut load is still a load: its verdict says only why it waits.
+      kind == 'offline' && state != 'joining' ? 'offline' : state,
+      phase: map['phase'] as String?,
+      received: (map['received'] as num?)?.toInt(),
       done: (map['done'] as num?)?.toInt(),
       total: (map['total'] as num?)?.toInt(),
-      joined: map['joined'] == true,
+      retryAt: (map['retry_at'] as num?)?.toInt(),
+      reason: !joined && verdict['ok'] == false
+          ? verdict['reason'] as String?
+          : null,
+      joined: joined,
       unsent: _unsent(map['unsent']),
       revoked: kind == 'revoked',
       plugin: '${plugin['from'] ?? ''} ${plugin['version'] ?? ''}',
-      refusal: refused
+      // A load the repository turned down is told by [reason].
+      refusal: joined && refused
           ? '${verdict['reason'] ?? verdict['node'] ?? ''}'
           : null,
     );

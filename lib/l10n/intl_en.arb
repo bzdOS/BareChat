@@ -5063,15 +5063,17 @@
   "hubOffline": "Offline",
   "hubSynced": "Connected",
   "hubSyncing": "Syncing",
-  "hubLoadingPercent": "Loading {percent}%",
-  "@hubLoadingPercent": {
-    "type": "String",
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
+  "hubLoading": "Loading",
+  "hubLoadConnecting": "Connecting to the hub repository…",
+  "hubLoadReceived": "Received {mb} MB",
+  "hubLoadFiles": "Writing files: {done} of {total}",
+  "hubLoadCut": "The load was cut off: {reason}",
+  "hubLoadRetryIn": "Next attempt in {seconds} s",
+  "hubLoadRetry": "Retry now",
+  "@hubLoadReceived": {"type": "String", "placeholders": {"mb": {"type": "double", "format": "decimalPatternDigits", "optionalParameters": {"decimalDigits": 1}}}},
+  "@hubLoadFiles": {"type": "String", "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "@hubLoadCut": {"type": "String", "placeholders": {"reason": {"type": "String"}}},
+  "@hubLoadRetryIn": {"type": "String", "placeholders": {"seconds": {"type": "int"}}},
   "hubUnsent": "changes not sent",
   "hubRefused": "The hub repository did not take the changes: {reason}",
   "@hubRefused": {"type": "String", "placeholders": {"reason": {"type": "String"}}},

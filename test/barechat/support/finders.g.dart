@@ -929,6 +929,10 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.syncState);
   static Finder get keyUnavailable =>
       find.bySemanticsIdentifier(HubOverviewIds.keyUnavailable);
+  static Finder get loadLine =>
+      find.bySemanticsIdentifier(HubOverviewIds.loadLine);
+  static Finder get loadRetry =>
+      find.bySemanticsIdentifier(HubOverviewIds.loadRetry);
   static Finder get entry => find.bySemanticsIdentifier(HubOverviewIds.entry);
   static Finder get link => find.bySemanticsIdentifier(HubOverviewIds.link);
   static Finder get hintConnect =>

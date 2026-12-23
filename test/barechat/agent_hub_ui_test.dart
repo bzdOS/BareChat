@@ -231,14 +231,22 @@ void main() {
     expect(t.getTopLeft(connect).dy, greaterThanOrEqualTo(t.getBottomLeft(line).dy));
   });
 
-  testWidgets('joining shows the load in percent and then the sync state', (t) async {
+  testWidgets('joining shows what has come, the files and then the sync state', (t) async {
     final hub = FakeHub()..joining = Completer<void>();
     await _openPage(t, hub);
-    hub.state = {'state': 'syncing', 'done': 3, 'total': 12};
+    hub.state = {'state': 'joining', 'phase': 'download', 'received': 3 << 19};
     await _invite(t, _code);
     await t.tap(_id(HubOverviewIds.connect));
+    // the closing dialog covers the page until its animation is over
     await t.pump(const Duration(milliseconds: 600));
-    expect(_in(HubOverviewIds.syncState, 'Loading 25%'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 600));
+    expect(_in(HubOverviewIds.syncState, 'Loading'), findsOneWidget);
+    expect(_read(t, HubOverviewFinders.loadLine), 'Received 1.5 MB');
+    hub.state = {'state': 'joining', 'phase': 'unpack', 'received': 3 << 19, 'done': 3, 'total': 12};
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump();
+    expect(_read(t, HubOverviewFinders.loadLine), 'Writing files: 3 of 12');
+    expect(t.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.25);
     hub.state = {'state': 'synced', 'joined': true, 'at': 1};
     hub.joining!.complete();
     await t.pumpAndSettle();
@@ -266,6 +274,19 @@ void main() {
     final shown = t.widgetList<Text>(find.byType(Text)).map((w) => '${w.data}').join('\n');
     expect('$shown\n${log.join('\n')}', isNot(contains(_keyBody.substring(0, 24))));
     expect((await hub.core().status()).joined, isFalse);
+
+    // the repository never answered: the core's reason, no promise to go on
+    await t.pumpWidget(const SizedBox());
+    final unreached = FakeHub()
+      ..state = {
+        'state': 'offline',
+        'joined': false,
+        'verdict': {'ok': false, 'kind': 'offline', 'reason': 'no such host'},
+      };
+    await _openPage(t, unreached);
+    expect(_read(t, HubOverviewFinders.errorLine), 'Could not connect the fleet hub: no such host');
+    expect(HubOverviewFinders.loadLine, findsNothing);
+    expect(HubOverviewFinders.loadRetry, findsNothing);
   });
 
   testWidgets('a code wrapped by a messenger is put back together', (t) async {

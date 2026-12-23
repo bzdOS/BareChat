@@ -78,6 +78,9 @@ class FakeHub {
   /// The status a finished join leaves behind, when set.
   Map<String, dynamic>? stateAfterJoin;
 
+  /// What an asked sync leaves behind, as a new attempt of a cut load does.
+  Map<String, Object?>? stateAfterSync;
+
   /// Holds `barechat_hub_view` open until completed.
   Completer<void>? viewing;
 
@@ -146,7 +149,7 @@ class FakeHub {
       case 'barechat_hub_status':
         return _status();
       case 'barechat_hub_sync':
-        return state;
+        return state = stateAfterSync ?? state;
       case 'barechat_hub_join':
         return state = stateAfterJoin ?? state;
     }

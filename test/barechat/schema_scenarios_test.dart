@@ -944,6 +944,7 @@ Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
 Fixture _hubLocalFixture([
   FakeHub Function() core = FakeHub.new,
   Size size = const Size(800, 1600),
+  Future<void> Function(WidgetTester) settle = _settle,
 ]) {
   final saved = HubCore.instance;
   return Fixture(
@@ -960,7 +961,7 @@ Fixture _hubLocalFixture([
       );
       await tester.pumpAndSettle();
     },
-    _settle,
+    settle,
     finish: () => HubCore.instance = saved,
   );
 }
@@ -2297,6 +2298,34 @@ final Map<String, Fixture> fixtures = {
       ..packageWidgets = const [
         {'type': 'MetricSpark', 'role': 'metric', 'data': {'values': [1, 3, 2], 'label': 'package'}},
       ],
+  ),
+  // the app is opened while a first load waits for its next attempt
+  'hub-load-resumes': _hubLocalFixture(
+    () => FakeHub()
+      ..state = {
+        'state': 'joining',
+        'joined': false,
+        'attempt': 1,
+        'retry_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 300,
+        'phase': 'download',
+        'received': 5 << 20,
+        'verdict': {'ok': false, 'kind': 'offline', 'reason': 'the connection was lost'},
+      }
+      ..stateAfterSync = {
+        'state': 'joining',
+        'joined': false,
+        'attempt': 2,
+        'retry_at': null,
+        'phase': 'download',
+        'received': 12 << 20,
+      },
+    const Size(800, 1600),
+    // the bar of a running download never settles: a fixed run of frames
+    (tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    },
   ),
   // the hub with many projects: find one by name, on a narrow screen and a wide
   'hub-find-project-narrow': _hubLocalFixture(

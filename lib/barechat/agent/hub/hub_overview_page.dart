@@ -31,6 +31,9 @@ const hubAppAgent = 'barechat-app';
 const _pluginAsk = Duration(milliseconds: 500);
 const _pluginAsks = 20;
 
+/// How often a first load under way is asked about.
+const _loadAsk = Duration(milliseconds: 500);
+
 /// From this width the projects are a side list instead of a strip.
 const double _sideListFrom = 720;
 
@@ -84,8 +87,12 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   /// Why the last join failed; stays until the next attempt.
   String? _joinError;
   Timer? _syncTimer;
-  Timer? _progressTimer;
+  Timer? _loadTimer;
   Timer? _pluginTimer;
+
+  /// The hub is being loaded for the first time: by the call of this page or by
+  /// the core on its own, between its attempts too.
+  bool get _loading => _joining || _sync.joining;
 
   @override
   void initState() {
@@ -96,7 +103,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   @override
   void dispose() {
     _syncTimer?.cancel();
-    _progressTimer?.cancel();
+    _loadTimer?.cancel();
     _pluginTimer?.cancel();
     _title.dispose();
     _invite.dispose();
@@ -115,6 +122,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   /// purpose: draw again when the plugin loaded after the hub was opened takes
   ///   over, without waiting for an exchange with the fleet to end.
   void _watchPlugin() {
+    _pluginTimer?.cancel();
     var left = _pluginAsks;
     var asking = false;
     _pluginTimer = Timer.periodic(_pluginAsk, (timer) async {
@@ -155,6 +163,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       if (!_joining) _joined = sync.joined;
     });
     if (_joined == true) _keepSynced();
+    if (_loading) _followLoad();
     if (room != null) await _readView(room);
   });
 
@@ -192,6 +201,51 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       _ticking = false;
     }
   }
+
+  // START_HUB_PAGE_FOLLOW_LOAD
+  /// purpose: ask how the first load goes until it is over, then draw what came.
+  /// intent: the load is the core's own: it goes on with no call of this page
+  ///   waiting, so its end is read from the status.
+  void _followLoad() {
+    if (_loadTimer != null) return;
+    var asking = false;
+    _loadTimer = Timer.periodic(_loadAsk, (_) async {
+      if (asking) return;
+      asking = true;
+      try {
+        final sync = await _core.status();
+        if (!mounted) return;
+        if (_joining || sync.joining) {
+          setState(() => _sync = sync);
+          return;
+        }
+        _stopFollowing();
+        if (sync.joined) {
+          _invite.clear();
+          _views.clear();
+        }
+        await _reload();
+        if (mounted && sync.joined) _watchPlugin();
+      } on HubError catch (e) {
+        // The join of this page reports its own failure.
+        if (mounted && !_joining) setState(() => _error = e);
+      } finally {
+        asking = false;
+      }
+    });
+  }
+
+  void _stopFollowing() {
+    _loadTimer?.cancel();
+    _loadTimer = null;
+  }
+
+  /// One attempt now instead of at its time.
+  Future<void> _retryLoad() async {
+    await _core.trySync();
+    if (mounted) await _reload();
+  }
+  // END_HUB_PAGE_FOLLOW_LOAD
 
   Future<void> _addTask() async {
     final title = _title.text.trim();
@@ -240,7 +294,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   // END_HUB_PAGE_STATUS
 
   // START_HUB_PAGE_JOIN
-  /// purpose: join by the pasted connection code, showing the load in percent.
+  /// purpose: join by the pasted connection code, showing how the load goes.
+  /// intent: a cut load is not a failed join: the core goes on with it, and the
+  ///   page shows the wait instead of the error.
   Future<void> _join() async {
     final code = readConnectCode(_invite.text);
     if (code == null || _joining) return;
@@ -248,30 +304,25 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     setState(() {
       _joining = true;
       _joinError = null;
-      _sync = const HubSyncState('syncing');
+      _sync = const HubSyncState('joining');
     });
-    var asking = false;
-    _progressTimer = Timer.periodic(const Duration(milliseconds: 500), (
-      _,
-    ) async {
-      if (asking) return;
-      asking = true;
-      try {
-        final s = await _core.status();
-        if (mounted && _joining) setState(() => _sync = s);
-      } on HubError {
-        // The join itself reports a failure.
-      } finally {
-        asking = false;
-      }
-    });
+    _followLoad();
     String? failure;
     try {
       await _core.join(code);
     } on HubError catch (e) {
       failure = e is HubKeyUnavailable ? l10n.hubKeyUnavailable : e.message;
     }
-    _progressTimer?.cancel();
+    _stopFollowing();
+    if (failure != null) {
+      try {
+        final sync = await _core.status();
+        // What the core keeps of the failure is shown from its status.
+        if (sync.joining || sync.reason != null) failure = null;
+      } on HubError {
+        // The failure of the join is the one to show.
+      }
+    }
     if (!mounted) return;
     setState(() {
       _joining = false;
@@ -369,11 +420,10 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   String _stateText(L10n l10n) {
     if (_sync.revoked) return l10n.hubKeyRevoked;
     if (_sync.refusal != null) return l10n.hubStateRefused;
-    final percent = _sync.percent;
+    if (_loading) return l10n.hubLoading;
     final state = switch (_sync.state) {
       'synced' => l10n.hubSynced,
-      'syncing' =>
-        percent == null ? l10n.hubSyncing : l10n.hubLoadingPercent(percent),
+      'syncing' => l10n.hubSyncing,
       _ => l10n.hubOffline,
     };
     return _sync.unsent ? '$state · ${l10n.hubUnsent}' : state;
@@ -386,7 +436,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     // a hub of this device alone has no link to speak of
-    final linked = _joined == true || _joining;
+    final linked = _joined == true || _loading;
     return [
       if (linked)
         Center(
@@ -405,9 +455,10 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                 ? Icons.link
                 : _sync.revoked ||
                       _sync.refusal != null ||
+                      _sync.waiting ||
                       _sync.state == 'offline'
                 ? Icons.cloud_off_outlined
-                : _sync.state == 'syncing'
+                : _loading || _sync.state == 'syncing'
                 ? Icons.cloud_sync_outlined
                 : Icons.cloud_done_outlined,
           ),
@@ -421,7 +472,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   Future<void> _openConnection() async {
     final l10n = L10n.of(context);
     final material = MaterialLocalizations.of(context);
-    final ask = _joined != true && !_joining;
+    final ask = _joined != true && !_loading;
     var broken = false;
     final connect = await showDialog<bool>(
       context: context,
@@ -511,7 +562,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   bool get _empty {
     final widgets = _view?['widgets'];
     return _joined == false &&
-        !_joining &&
+        !_loading &&
         _rooms.every((r) => (r.open ?? 0) == 0) &&
         widgets is List &&
         !widgets.any(_hasCards);
@@ -673,22 +724,26 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   }
 
   // START_HUB_PAGE_SYNC_LINE
-  /// purpose: the load percent and what went wrong.
+  /// purpose: how the first load goes and what went wrong.
+  /// intent: a load that waits says why it was cut and when it goes on; one that
+  ///   stopped (key revoked, repository refused or never answered) says why and
+  ///   promises nothing.
   Widget _syncLine(BuildContext context) {
     final l10n = L10n.of(context);
-    final percent = _sync.percent;
     final error = _error;
+    final reason = _sync.reason;
+    // why a join that does not go on by itself failed
+    final failed = _loading || _joined == true ? null : reason ?? _joinError;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_joining)
-          LinearProgressIndicator(
-            value: percent == null ? null : percent / 100,
-          ),
+        if (_loading && !_sync.waiting)
+          LinearProgressIndicator(value: _sync.unpacked),
         for (final line in [
           // a revoked key says why the join failed
-          if (_joinError case final why? when !_sync.revoked)
+          if (failed case final why? when !_sync.revoked)
             l10n.hubJoinFailed(why),
+          if (_sync.waiting && reason != null) l10n.hubLoadCut(reason),
           if (_sync.revoked) l10n.hubKeyRevokedLine,
           if (_sync.refusal case final why?) l10n.hubRefused(why),
           if (error != null && error is! HubKeyUnavailable)
@@ -701,8 +756,50 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             HubOverviewIds.keyUnavailable,
             l10n.hubKeyUnavailable,
           ),
+        if (_loading) ..._loadLines(context),
       ],
     );
+  }
+
+  List<Widget> _loadLines(BuildContext context) {
+    final l10n = L10n.of(context);
+    final String line;
+    if (_sync.retryAt case final at? when _sync.joining) {
+      final left = at - DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      line = l10n.hubLoadRetryIn(left < 0 ? 0 : left);
+    } else {
+      line = switch ((_sync.phase, _sync.done, _sync.total)) {
+        (_, final done?, final total?) => l10n.hubLoadFiles(done, total),
+        ('download', _, _) => l10n.hubLoadReceived(
+          (_sync.received ?? 0) / (1024 * 1024),
+        ),
+        ('unpack', _, _) => l10n.hubLoading,
+        _ => l10n.hubLoadConnecting,
+      };
+    }
+    return [
+      Semantics(
+        identifier: HubOverviewIds.loadLine,
+        container: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+          child: Text(line),
+        ),
+      ),
+      if (_sync.waiting)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            identifier: HubOverviewIds.loadRetry,
+            button: true,
+            child: TextButton.icon(
+              onPressed: _retryLoad,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(l10n.hubLoadRetry),
+            ),
+          ),
+        ),
+    ];
   }
   // END_HUB_PAGE_SYNC_LINE
 

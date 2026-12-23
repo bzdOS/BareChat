@@ -322,6 +322,8 @@ SEMANTICS_IDS = {
         'connect': 'hub-overview.connect',
         'sync-state': 'hub-overview.sync-state',
         'key-unavailable': 'hub-overview.key-unavailable',
+        'load-line': 'hub-overview.load-line',
+        'load-retry': 'hub-overview.load-retry',
         'entry': 'hub-overview.entry',
         'link': 'hub-overview.link',
         'hint-connect': 'hub-overview.hint-connect',

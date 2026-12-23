@@ -1431,6 +1431,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="connect" kind="button" semantics-id="hub-overview.connect" />
     <widget id="sync-state" kind="text" semantics-id="hub-overview.sync-state" />
     <widget id="key-unavailable" kind="text" semantics-id="hub-overview.key-unavailable" />
+    <widget id="load-line" kind="text" semantics-id="hub-overview.load-line" />
+    <widget id="load-retry" kind="button" semantics-id="hub-overview.load-retry" />
     <widget id="entry" kind="button" semantics-id="hub-overview.entry" />
     <widget id="link" kind="button" semantics-id="hub-overview.link" />
     <widget id="hint-connect" kind="button" semantics-id="hub-overview.hint-connect" />
@@ -1507,6 +1509,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-synced" action="expect-text" semantics-id="hub-overview.sync-state" value="Connected" platforms="headless" />
     <step id="expect-package-widget" action="expect-present" semantics-id="hub-overview.metric" platforms="headless" />
     <step id="expect-no-invite" action="expect-absent" semantics-id="hub-overview.invite" platforms="headless" />
+  </scenario>
+
+  <!-- A first load that was cut off, met on opening the app: it shows the reason
+       and the wait and not the connection code; an attempt made now shows how much
+       has come. -->
+  <scenario id="hub-load-resumes">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-cut" action="expect-text" semantics-id="hub-overview.error-line" value="The load was cut off: the connection was lost" platforms="headless" />
+    <step id="expect-wait" action="expect-present" semantics-id="hub-overview.load-line" platforms="headless" />
+    <step id="expect-no-connect" action="expect-absent" semantics-id="hub-overview.hint-connect" platforms="headless" />
+    <step id="retry" action="tap" semantics-id="hub-overview.load-retry" platforms="headless" />
+    <step id="expect-received" action="expect-text" semantics-id="hub-overview.load-line" value="Received 12.0 MB" platforms="headless" />
+    <step id="expect-no-retry" action="expect-absent" semantics-id="hub-overview.load-retry" platforms="headless" />
   </scenario>
 
   <!-- A fleet-sized hub on a narrow screen: the project's line opens the list,

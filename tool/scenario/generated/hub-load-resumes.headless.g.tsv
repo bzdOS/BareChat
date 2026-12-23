@@ -1,0 +1,9 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes
+expect-cut	expect-text	hub-overview.error-line	-	-	-	The load was cut off: the connection was lost	-	yes
+expect-wait	expect-present	hub-overview.load-line	-	-	-	-	-	yes
+expect-no-connect	expect-absent	hub-overview.hint-connect	-	-	-	-	-	yes
+retry	tap	hub-overview.load-retry	-	-	-	-	-	yes
+expect-received	expect-text	hub-overview.load-line	-	-	-	Received 12.0 MB	-	yes
+expect-no-retry	expect-absent	hub-overview.load-retry	-	-	-	-	-	yes
