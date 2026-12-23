@@ -19,7 +19,7 @@ use std::{
     num::NonZeroUsize,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -307,6 +307,10 @@ pub struct RequestObserver {
     /// An observer for the download half of the request (receiving the response
     /// body).
     pub recv: Option<SharedObservable<TransmissionProgress>>,
+    /// BareChat (VENDOR-PATCH.md): raised when any try of the request may have
+    /// been taken by the server although no answer says so. Only the last
+    /// try's error reaches the caller, so it cannot be read from that.
+    pub(crate) delivery_unknown: Option<Arc<AtomicBool>>,
 }
 
 /// Progress of sending or receiving a payload.

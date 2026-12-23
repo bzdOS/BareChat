@@ -135,7 +135,7 @@
 //! remembered and fixed up into the media event, just before sending it.
 
 use std::{
-    collections::{BTreeMap, HashMap, HashSet, VecDeque},
+    collections::{BTreeMap, HashMap, VecDeque},
     future::IntoFuture,
     str::FromStr as _,
     sync::{
@@ -926,8 +926,41 @@ impl RoomSendQueue {
                     Default::default()
                 };
 
-            match Self::handle_request(&room, queued_request, cancel_upload_rx, http_progress).await
+            // Marked before the first byte leaves: the app may be unloaded
+            // while the answer is still on its way.
+            let is_event = matches!(queued_request.kind, QueuedRequestKind::Event { .. });
+            let newly_marked = match queue.mark_maybe_delivered(&txn_id, is_event).await {
+                Ok(newly_marked) => newly_marked,
+                Err(err) => {
+                    warn!("unable to mark the request before sending it: {err}");
+                    queue.mark_as_not_being_sent(&txn_id).await;
+                    matrix_sdk_common::sleep::sleep(STORE_ERROR_BACKOFF).await;
+                    continue;
+                }
+            };
+            let delivery_unknown = Arc::new(AtomicBool::new(false));
+
+            let result = Self::handle_request(
+                &room,
+                queued_request,
+                cancel_upload_rx,
+                http_progress,
+                delivery_unknown.clone(),
+            )
+            .await;
+
+            // Take the mark back when the server cannot hold the event: it
+            // refused it, or this was the first attempt and no try of it got
+            // through.
+            if is_event
+                && let Err(err) = &result
+                && (is_refusal(err) || (newly_marked && !delivery_unknown.load(Ordering::SeqCst)))
+                && let Err(storage_error) = queue.unmark_maybe_delivered(&txn_id).await
             {
+                warn!("unable to unmark a request that was not delivered: {storage_error}");
+            }
+
+            match result {
                 Ok((Some(parent_key), encryption_info)) => match queue
                     .mark_as_sent(&txn_id, parent_key.clone())
                     .await
@@ -1197,13 +1230,6 @@ impl RoomSendQueue {
 
                     let is_recoverable = failure == SendFailure::WaitForReconnect;
 
-                    // The request may have reached the server and only its
-                    // answer was lost: from now on, deleting it means redacting
-                    // it, not forgetting it.
-                    if is_recoverable && may_have_been_delivered(&err) {
-                        queue.maybe_delivered.lock().insert(txn_id.clone());
-                    }
-
                     // Disable the queue for this room after any kind of error happened.
                     locally_enabled.store(false, Ordering::SeqCst);
 
@@ -1225,9 +1251,6 @@ impl RoomSendQueue {
                         // The retry budget of this request is spent; a manual
                         // unwedge starts it over.
                         retry_attempts = 0;
-                        // The server answered with a refusal: it holds nothing.
-                        queue.maybe_delivered.lock().remove(&txn_id);
-
                         // Mark the request as wedged, so it's not picked at any future point.
                         if let Err(storage_error) =
                             queue.mark_as_wedged(&txn_id, QueueWedgeError::from(&err)).await
@@ -1268,6 +1291,7 @@ impl RoomSendQueue {
         request: QueuedRequest,
         cancel_upload_rx: Option<oneshot::Receiver<()>>,
         progress: Option<SharedObservable<TransmissionProgress>>,
+        delivery_unknown: Arc<AtomicBool>,
     ) -> Result<(Option<SentRequestKey>, Option<EncryptionInfo>), crate::Error> {
         match request.kind {
             QueuedRequestKind::Event {
@@ -1283,7 +1307,8 @@ impl RoomSendQueue {
                 let future = room
                     .send_raw(&event_type, &event)
                     .with_transaction_id(&request.transaction_id)
-                    .with_request_config(RequestConfig::short_retry());
+                    .with_request_config(RequestConfig::short_retry())
+                    .with_delivery_unknown_flag(delivery_unknown);
 
                 #[cfg(feature = "unstable-msc4354")]
                 let future = match sticky_duration {
@@ -1518,18 +1543,73 @@ fn send_update(
     let _ = global_update_sender.send(SendQueueUpdate { room_id: room_id.to_owned(), update });
 }
 
-// START_MAY_HAVE_BEEN_DELIVERED
-/// Purpose: tell a lost answer from a request that never left.
-/// Intent: an HTTP-layer failure other than a failed connection leaves open
-/// whether the server stored the event; an API error response does not.
-fn may_have_been_delivered(err: &crate::Error) -> bool {
-    matches!(
-        err,
-        crate::Error::Http(http_err)
-            if matches!(&**http_err, crate::HttpError::Reqwest(e) if !e.is_connect())
-    )
+// START_MAYBE_DELIVERED
+/// purpose: keep, across restarts, which queued events of a room the server
+///   may hold although it never confirmed them. intent: one store value per
+///   room beside the queue itself; entries whose request is gone are dropped
+///   on every write. Callers hold the queue's store lock.
+fn maybe_delivered_key(room_id: &RoomId) -> Vec<u8> {
+    format!("barechat.send_queue.maybe_delivered.{room_id}").into_bytes()
 }
-// END_MAY_HAVE_BEEN_DELIVERED
+
+async fn load_maybe_delivered(
+    store: &DynStateStore,
+    room_id: &RoomId,
+) -> Result<Vec<OwnedTransactionId>, RoomSendQueueStorageError> {
+    let Some(bytes) = store.get_custom_value(&maybe_delivered_key(room_id)).await? else {
+        return Ok(Vec::new());
+    };
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+async fn is_maybe_delivered(
+    store: &DynStateStore,
+    room_id: &RoomId,
+    transaction_id: &TransactionId,
+) -> Result<bool, RoomSendQueueStorageError> {
+    Ok(load_maybe_delivered(store, room_id).await?.iter().any(|txn| txn == transaction_id))
+}
+
+/// Returns whether the entry was added by this call.
+async fn set_maybe_delivered(
+    store: &DynStateStore,
+    room_id: &RoomId,
+    transaction_id: &TransactionId,
+    marked: bool,
+) -> Result<bool, RoomSendQueueStorageError> {
+    let mut txns = load_maybe_delivered(store, room_id).await?;
+    let was_marked = txns.iter().any(|txn| txn == transaction_id);
+    if was_marked == marked {
+        return Ok(false);
+    }
+
+    let queued = store.load_send_queue_requests(room_id).await?;
+    txns.retain(|txn| queued.iter().any(|request| request.transaction_id == *txn));
+    if marked {
+        txns.push(transaction_id.to_owned());
+    } else {
+        txns.retain(|txn| txn != transaction_id);
+    }
+
+    let key = maybe_delivered_key(room_id);
+    if txns.is_empty() {
+        store.remove_custom_value(&key).await?;
+    } else {
+        store.set_custom_value(&key, serde_json::to_vec(&txns)?).await?;
+    }
+    Ok(marked)
+}
+
+/// Whether the server answered that it does not take this event. An expired
+/// login or a rate limit says nothing about an earlier try.
+fn is_refusal(err: &crate::Error) -> bool {
+    matches!(err, crate::Error::Http(http_err)
+        if http_err.as_client_api_error().is_some_and(|error| {
+            let status = error.status_code;
+            status.is_client_error() && !matches!(status.as_u16(), 401 | 429)
+        }))
+}
+// END_MAYBE_DELIVERED
 
 // START_CLASSIFY_SEND_FAILURE
 /// purpose: The one classification of a failed send, shared by the sending
@@ -1766,11 +1846,6 @@ struct QueueStorage {
     /// gallery, the vector needs to hold optional usize's.
     thumbnail_file_sizes: Arc<SyncMutex<HashMap<OwnedTransactionId, Vec<Option<usize>>>>>,
 
-    /// Queued requests whose send failed without an answer, so the server may
-    /// hold the event already. Deleting one saves a redaction and resends it
-    /// (same transaction id, so no second copy) to learn the event id.
-    /// In memory only: after a restart such a request is simply forgotten.
-    maybe_delivered: Arc<SyncMutex<HashSet<OwnedTransactionId>>>,
     /// Event ids of the latest requests the server confirmed, so a waiter can
     /// read the outcome as a state and does not depend on catching the
     /// `SentEvent` update.
@@ -1790,7 +1865,6 @@ impl QueueStorage {
             room_id: room,
             store: StoreLock { client, being_sent: Default::default() },
             thumbnail_file_sizes: Default::default(),
-            maybe_delivered: Default::default(),
             confirmed: Default::default(),
         }
     }
@@ -1951,6 +2025,32 @@ impl QueueStorage {
             .collect())
     }
 
+    /// Records, next to the queued event, that the server may hold it: from
+    /// then on deleting it means redacting it, not forgetting it. It stays
+    /// queued until a resend (same transaction id, so no second copy) returns
+    /// the event id. Returns whether the mark is new.
+    async fn mark_maybe_delivered(
+        &self,
+        transaction_id: &TransactionId,
+        is_event: bool,
+    ) -> Result<bool, RoomSendQueueStorageError> {
+        if !is_event {
+            return Ok(false);
+        }
+        let guard = self.store.lock().await;
+        set_maybe_delivered(guard.client()?.state_store(), &self.room_id, transaction_id, true).await
+    }
+
+    async fn unmark_maybe_delivered(
+        &self,
+        transaction_id: &TransactionId,
+    ) -> Result<(), RoomSendQueueStorageError> {
+        let guard = self.store.lock().await;
+        set_maybe_delivered(guard.client()?.state_store(), &self.room_id, transaction_id, false)
+            .await?;
+        Ok(())
+    }
+
     /// Marks a request pushed with [`Self::push`] and identified with the given
     /// transaction id as sent, by removing it from the local queue.
     async fn mark_as_sent(
@@ -1961,8 +2061,6 @@ impl QueueStorage {
         // Keep the lock until we're done touching the storage.
         let mut guard = self.store.lock().await;
         let was_being_sent = guard.being_sent.take();
-        self.maybe_delivered.lock().remove(transaction_id);
-
         let prev_txn = was_being_sent.as_ref().map(|info| info.transaction_id.as_ref());
         if prev_txn != Some(transaction_id) {
             error!(
@@ -1994,6 +2092,7 @@ impl QueueStorage {
         }
 
         self.thumbnail_file_sizes.lock().remove(transaction_id);
+        set_maybe_delivered(store, &self.room_id, transaction_id, false).await?;
 
         Ok(())
     }
@@ -2011,9 +2110,11 @@ impl QueueStorage {
     ) -> Result<bool, RoomSendQueueStorageError> {
         let guard = self.store.lock().await;
 
-        if guard.being_sent.as_ref().map(|info| info.transaction_id.as_ref())
-            == Some(transaction_id)
-            || self.maybe_delivered.lock().contains(transaction_id)
+        let being_sent = guard.being_sent.as_ref().map(|info| info.transaction_id.as_ref())
+            == Some(transaction_id);
+        if being_sent
+            || is_maybe_delivered(guard.client()?.state_store(), &self.room_id, transaction_id)
+                .await?
         {
             // Save the intent to redact the event.
             guard
@@ -2822,7 +2923,13 @@ impl QueueStorage {
                         warn!("error when sending a redact for {event_id}: {err}");
                         return Ok(false);
                     }
-                } else if self.maybe_delivered.lock().contains(&dependent_request.parent_transaction_id) {
+                } else if is_maybe_delivered(
+                    store,
+                    &self.room_id,
+                    &dependent_request.parent_transaction_id,
+                )
+                .await?
+                {
                     // The answer to the send was lost: keep the request, the
                     // redaction follows once a resend returns the event id.
                     return Ok(false);

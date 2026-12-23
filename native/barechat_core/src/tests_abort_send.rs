@@ -27,6 +27,11 @@ mod abort_pending_send_tests {
         release: tokio::sync::Notify,
         send_status: std::sync::atomic::AtomicU16,
         redacts: std::sync::Mutex<Vec<String>>,
+        /// `send_status == 1`: the server goes down on the next PUT. While
+        /// `dead`, connections opened earlier are closed unanswered too.
+        dead: std::sync::atomic::AtomicBool,
+        kill: tokio::sync::Notify,
+        down: tokio::sync::Notify,
     }
     fn ctl() -> Arc<Ctl> {
         Arc::new(Ctl {
@@ -34,6 +39,9 @@ mod abort_pending_send_tests {
             release: tokio::sync::Notify::new(),
             send_status: std::sync::atomic::AtomicU16::new(200),
             redacts: std::sync::Mutex::new(Vec::new()),
+            dead: std::sync::atomic::AtomicBool::new(false),
+            kill: tokio::sync::Notify::new(),
+            down: tokio::sync::Notify::new(),
         })
     }
 
@@ -60,7 +68,15 @@ mod abort_pending_send_tests {
     /// everything else an empty object.
     async fn serve(listener: TcpListener, puts: Puts, ctl: Arc<Ctl>) {
         loop {
-            let Ok((mut socket, _)) = listener.accept().await else { return };
+            let accepted = tokio::select! {
+                accepted = listener.accept() => accepted,
+                () = ctl.kill.notified() => {
+                    drop(listener);
+                    ctl.down.notify_one();
+                    return;
+                }
+            };
+            let Ok((mut socket, _)) = accepted else { return };
             let puts = puts.clone();
             let ctl = ctl.clone();
             tokio::spawn(async move {
@@ -85,6 +101,9 @@ mod abort_pending_send_tests {
                         }
                     }
                     pending.drain(..header_end + clen);
+                    if ctl.dead.load(std::sync::atomic::Ordering::SeqCst) {
+                        return;
+                    }
                     let mut it = headers.lines().next().unwrap_or("").split_whitespace();
                     let method = it.next().unwrap_or("").to_string();
                     let path = it.next().unwrap_or("").to_string();
@@ -101,7 +120,18 @@ mod abort_pending_send_tests {
                             // The request arrived; the answer never does.
                             return;
                         }
-                        if st == 200 {
+                        if st == 1 {
+                            // The request arrived; the answer never does, and
+                            // no retry can connect any more.
+                            ctl.dead.store(true, std::sync::atomic::Ordering::SeqCst);
+                            ctl.kill.notify_one();
+                            ctl.down.notified().await;
+                            return;
+                        }
+                        if st == 504 {
+                            status = "504 Gateway Timeout";
+                            "{}".to_string()
+                        } else if st == 200 {
                             "{\"event_id\":\"$confirmed:localhost\"}".to_string()
                         } else {
                             status = "500 Internal Server Error";
@@ -511,6 +541,195 @@ mod abort_pending_send_tests {
         assert!(!reds.is_empty(), "the message may be stored and was never redacted (puts={puts_n})");
         assert!(pending.is_empty(), "echo still pending: {pending:?}");
         assert_eq!(rows, 0, "outbox row survived");
+        teardown(addr, store, server).await;
+    }
+
+    /// The app is unloaded and started again on the same store.
+    async fn reopen(addr: usize, store: &str) -> usize {
+        let s = store.to_owned();
+        tokio::task::spawn_blocking(move || {
+            barechat_destroy(addr as *mut BareChatClient);
+            let db = CString::new(s).unwrap();
+            barechat_init(db.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap()
+    }
+
+    /// Right after a start the app's queue is not running yet: its first sync
+    /// round wakes it. Held off here so that a deletion comes first.
+    async fn after_start(c: &Client) -> Room {
+        c.send_queue().set_enabled(false).await;
+        c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room after start")
+    }
+
+    /// The same server, on the address the saved session points at.
+    async fn serve_again(hs: std::net::SocketAddr, puts: Puts, ctl: Arc<Ctl>) -> tokio::task::JoinHandle<()> {
+        let listener = TcpListener::bind(hs).await.expect("rebind");
+        ctl.dead.store(false, std::sync::atomic::Ordering::SeqCst);
+        tokio::spawn(serve(listener, puts, ctl))
+    }
+
+    /// What the app does with a message the queue took: no outbox row is left.
+    async fn queue_text(c: &Client, txn: &str) -> Room {
+        let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room after start");
+        let t: ruma_common::OwnedTransactionId = txn.to_string().into();
+        room.send_queue().send_raw_with_txn(text_content("delete-me"), "m.room.message".into(), Some(t))
+            .await.expect("queued");
+        room
+    }
+
+    async fn queued_len(c: &Client) -> usize {
+        let rid = RoomId::parse(ROOM).unwrap();
+        let store = c.state_store();
+        store.load_send_queue_requests(&rid).await.unwrap().len()
+            + store.load_dependent_queued_requests(&rid).await.unwrap().len()
+    }
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Cut {
+        /// The app is unloaded while the PUT is still unanswered.
+        InFlight,
+        /// The answer is lost; the message is deleted, then the app restarts.
+        LostThenDelete,
+        /// The answer is lost, the app restarts, then the message is deleted.
+        LostThenRestart,
+    }
+
+    // purpose: a message the server may hold is deleted around an app restart.
+    // intent: it must end redacted, never just forgotten. `lost` is how the
+    // answer is lost: 0 closed socket, 1 closed socket and the server gone
+    // for the retries, 504 a gateway that gave up.
+    async fn deleted_around_a_restart(tag: &str, txn: &'static str, cut: Cut, lost: u16) {
+        use std::sync::atomic::Ordering::SeqCst;
+        init_logging();
+        let (addr, store, server, puts, ctl) = setup_ctl(tag).await;
+        let (c, rt) = client_of(addr);
+        let hs: std::net::SocketAddr = c.homeserver().authority().parse().unwrap();
+        let (p2, ctl2) = (puts.clone(), ctl.clone());
+        tokio::task::spawn_blocking(move || {
+            rt.block_on(async {
+                ctl2.hold.store(true, SeqCst);
+                let room = queue_text(&c, txn).await;
+                assert!(within_hang_guard(|| !p2.lock().unwrap().is_empty()).await, "the PUT never reached the server");
+                if cut == Cut::InFlight {
+                    return;
+                }
+                ctl2.send_status.store(lost, SeqCst);
+                ctl2.hold.store(false, SeqCst);
+                ctl2.release.notify_waiters();
+                assert!(within_hang_guard(|| !room.send_queue().is_enabled()).await, "the queue never saw the lost answer");
+                if cut == Cut::LostThenDelete {
+                    abort_pending_send(&c, room.room_id(), txn).await.expect("abort");
+                }
+            })
+        }).await.unwrap();
+
+        // Restart; the server is back (or answers again) afterwards.
+        let addr = reopen(addr, &store).await;
+        ctl.hold.store(false, SeqCst);
+        ctl.send_status.store(200, SeqCst);
+        ctl.release.notify_waiters();
+        let server = if lost == 1 { serve_again(hs, puts.clone(), ctl.clone()).await } else { server };
+
+        let (c, rt) = client_of(addr);
+        let ctl2 = ctl.clone();
+        tokio::task::spawn_blocking(move || {
+            rt.block_on(async {
+                let room = after_start(&c).await;
+                if cut != Cut::LostThenDelete {
+                    abort_pending_send(&c, room.room_id(), txn).await.expect("abort");
+                }
+                room.send_queue().set_enabled(true);
+                let deadline = std::time::Instant::now() + Duration::from_secs(60);
+                loop {
+                    let queued = queued_len(&c).await;
+                    let redacted = !ctl2.redacts.lock().unwrap().is_empty();
+                    if redacted && queued == 0 { break; }
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "the stored message was forgotten: queued={queued} redacted={redacted}"
+                    );
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            })
+        }).await.unwrap();
+        teardown(addr, store, server).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn deleted_before_a_restart_is_still_redacted() {
+        deleted_around_a_restart("r1", "txn-restart-1", Cut::LostThenDelete, 0).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn deleted_after_a_restart_is_redacted() {
+        deleted_around_a_restart("r2", "txn-restart-2", Cut::LostThenRestart, 0).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn unloaded_mid_send_then_deleted_is_redacted() {
+        deleted_around_a_restart("r3", "txn-restart-3", Cut::InFlight, 0).await;
+    }
+
+    /// The retries of the same send cannot connect: the last error says
+    /// nothing about the first request, which the server took.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn lost_answer_followed_by_refused_retries_is_still_redacted() {
+        deleted_around_a_restart("r4", "txn-restart-4", Cut::LostThenRestart, 1).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn gateway_timeout_counts_as_a_lost_answer() {
+        deleted_around_a_restart("r5", "txn-restart-5", Cut::LostThenRestart, 504).await;
+    }
+
+    /// Control: a message that never reached the server (queue off, or every
+    /// attempt refused at connect) is deleted after a restart without one PUT.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn never_sent_then_deleted_after_a_restart_sends_nothing() {
+        init_logging();
+        let (addr, store, server, puts, ctl) = setup_ctl("r6").await;
+        let (c, _) = client_of(addr);
+        let hs: std::net::SocketAddr = c.homeserver().authority().parse().unwrap();
+        drop(c);
+        server.abort();
+        let _ = server.await;
+
+        // Started with the server down: no pooled connection to it exists.
+        let addr = reopen(addr, &store).await;
+        let (c, rt) = client_of(addr);
+        tokio::task::spawn_blocking(move || {
+            rt.block_on(async {
+                let room = after_start(&c).await;
+                queue_text(&c, "txn-never-offline").await;
+                // Attempted and refused at connect.
+                room.send_queue().set_enabled(true);
+                assert!(within_hang_guard(|| !room.send_queue().is_enabled()).await, "no attempt was made");
+                // Queued on the now stopped queue: never attempted.
+                queue_text(&c, "txn-never-off").await;
+            })
+        }).await.unwrap();
+
+        let addr = reopen(addr, &store).await;
+        let server = serve_again(hs, puts.clone(), ctl.clone()).await;
+        let (c, rt) = client_of(addr);
+        let p2 = puts.clone();
+        tokio::task::spawn_blocking(move || {
+            rt.block_on(async {
+                let room = after_start(&c).await;
+                for txn in ["txn-never-offline", "txn-never-off"] {
+                    let out = abort_pending_send(&c, room.room_id(), txn).await.expect("abort");
+                    assert_eq!(out, AbortOutcome::Aborted, "{txn}");
+                }
+                assert_eq!(queued_len(&c).await, 0, "a never sent message is still queued");
+                // A later message shows the queue ran.
+                queue_text(&c, "txn-after").await;
+                room.send_queue().set_enabled(true);
+                assert!(within_hang_guard(|| !p2.lock().unwrap().is_empty()).await, "the queue never ran");
+            })
+        }).await.unwrap();
+        let sent = puts.lock().unwrap().clone();
+        assert!(sent.len() == 1 && sent[0].ends_with("/txn-after"), "a deleted message was sent: {sent:?}");
+        assert!(ctl.redacts.lock().unwrap().is_empty(), "nothing to redact");
         teardown(addr, store, server).await;
     }
 

@@ -114,6 +114,16 @@ impl HttpClient {
 
             Ok(response)
         }
+        // purpose: whether one try leaves open that the server holds the
+        // request. intent: a failure after the connection was made, or a
+        // gateway that gave up on the server behind it.
+        fn answer_is_unknown(response: &HttpResult<http::Response<Bytes>>) -> bool {
+            match response {
+                Ok(response) => matches!(response.status().as_u16(), 502 | 504),
+                Err(HttpError::Reqwest(error)) => !error.is_connect(),
+                Err(_) => false,
+            }
+        }
         fn adjust_backoff(
             err: &HttpError,
             backon_suggested_timeout: Option<Duration>,
@@ -151,6 +161,7 @@ impl HttpClient {
         let send_request = || {
             let observer = observer.clone();
             async {
+                let delivery_unknown = observer.delivery_unknown.clone();
                 let response = send_request_inner(
                     &self.inner,
                     &request,
@@ -158,7 +169,13 @@ impl HttpClient {
                     &retry_count,
                     observer,
                 )
-                .await?;
+                .await;
+                if let Some(flag) = delivery_unknown
+                    && answer_is_unknown(&response)
+                {
+                    flag.store(true, Ordering::SeqCst);
+                }
+                let response = response?;
                 let (parts, body) = response.into_parts();
                 let response: http::Response<&[u8]> = http::Response::from_parts(parts, &body);
                 R::try_from_http_response(response).map_err(HttpError::from)

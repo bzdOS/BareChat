@@ -18,7 +18,11 @@
 
 #[cfg(feature = "experimental-encrypted-state-events")]
 use std::borrow::Borrow;
-use std::{future::IntoFuture, time::Duration};
+use std::{
+    future::IntoFuture,
+    sync::{Arc, atomic::AtomicBool},
+    time::Duration,
+};
 
 use eyeball::SharedObservable;
 use matrix_sdk_base::deserialized_responses::EncryptionInfo;
@@ -156,6 +160,7 @@ impl<'a> IntoFuture for SendMessageLikeEvent<'a> {
 /// Future returned by [`Room::send_raw`].
 #[allow(missing_debug_implementations)]
 pub struct SendRawMessageLikeEvent<'a> {
+    delivery_unknown: Option<Arc<AtomicBool>>,
     room: &'a Room,
     event_type: &'a str,
     content: Raw<AnyMessageLikeEventContent>,
@@ -174,6 +179,7 @@ impl<'a> SendRawMessageLikeEvent<'a> {
     ) -> Self {
         let content = content.into_raw_message_like_event_content();
         Self {
+            delivery_unknown: None,
             room,
             event_type,
             content,
@@ -224,6 +230,13 @@ impl<'a> SendRawMessageLikeEvent<'a> {
         self
     }
 
+    /// BareChat (VENDOR-PATCH.md): raise `flag` when a try of the send may
+    /// have reached the server although no answer says so.
+    pub(crate) fn with_delivery_unknown_flag(mut self, flag: Arc<AtomicBool>) -> Self {
+        self.delivery_unknown = Some(flag);
+        self
+    }
+
     /// Send the event as a delayed event ([MSC4140]) instead of sending it
     /// right away.
     ///
@@ -257,6 +270,7 @@ impl<'a> IntoFuture for SendRawMessageLikeEvent<'a> {
 
     fn into_future(self) -> Self::IntoFuture {
         let Self {
+            delivery_unknown,
             room,
             event_type,
             content,
@@ -280,7 +294,9 @@ impl<'a> IntoFuture for SendRawMessageLikeEvent<'a> {
             #[cfg(feature = "unstable-msc4354")]
             let request = assign!(request, { sticky_duration_ms: sticky_duration });
 
-            let response = room.client.send(request).with_request_config(request_config).await?;
+            let mut send = room.client.send(request).with_request_config(request_config);
+            send.observer.delivery_unknown = delivery_unknown;
+            let response = send.await?;
 
             Span::current().record("event_id", tracing::field::debug(&response.event_id));
             info!("Sent event in room");
@@ -324,6 +340,7 @@ impl<'a> IntoFuture for SendDelayedRawMessageLikeEvent<'a> {
         let Self {
             inner:
                 SendRawMessageLikeEvent {
+                    delivery_unknown: _,
                     room,
                     event_type,
                     content,
