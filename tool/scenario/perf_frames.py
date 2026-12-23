@@ -34,6 +34,7 @@ _RULES = (
     ("widget build", re.compile(r"buildScope|performRebuild|inflateWidget|updateChild")),
     ("painting widgets", re.compile(r"flushPaint|paintChild|\.paint\b|_paint\b|flushCompositingBits|compositeFrame")),
 )
+_NO_GPU = "GL drawing on the processor (no GPU)"
 _GL = re.compile(r"swrast|llvmpipe|lavapipe|gallium|libLLVM|_dri\.so|libGLX_mesa|libEGL_mesa")
 
 
@@ -244,7 +245,7 @@ def classify(stack, ours):
         if any(rule.search(s) for s, _ in stack):
             return label
     if any(_GL.search(d) for _, d in stack[:4]):
-        return "GL drawing on the processor (no GPU)"
+        return _NO_GPU
     if any("libbarechat_core" in d for _, d in stack[:8]):
         return "our code: Rust core"
     mine = None
@@ -264,6 +265,36 @@ def classify(stack, ours):
     if "kernel" in dso or dso.endswith("kcore"):
         return "kernel"
     return "%s" % dso.rsplit("/", 1)[-1]
+
+
+# START_VERDICT
+# purpose: The verdict of a run by the whole criterion: no native call over BLOCKED_MS and no frame over FRAME_MS
+#   outside the start, the wait for a processor not counted.
+# input: calls — blocked(); frames — explain() results outside the start. output: (lines to print, rc 0 or 1).
+#   A frame loses the processor wait of the thread of its longest phase, nothing when that thread was not sampled.
+#   Frames drawn by the processor for want of a GPU are a property of the stand: a line of their own, not the verdict.
+# END_VERDICT
+def verdict(calls, frames):
+    long, drawn = [], []
+    for f in frames:
+        group = "raster" if f["phase"] == "raster" else "ui"
+        own = f["totalMs"] - f["cpu"].get(group, {}).get("waitMs", 0)
+        if own > FRAME_MS:
+            software = group == "raster" and ("waiting for GL worker threads" in f["cause"] or _NO_GPU in f["cause"])
+            (drawn if software else long).append(own)
+    lines = ["frames over %d ms drawn by the processor (no GPU), not in the verdict: %d, longest %d ms" % (
+        FRAME_MS, len(drawn), max(drawn, default=0))]
+    failed = []
+    if calls:
+        failed.append("native calls over %d ms: %s" % (BLOCKED_MS, json.dumps(calls)))
+    if long:
+        failed.append("frames over %d ms: %d, longest %d ms" % (FRAME_MS, len(long), max(long)))
+    if failed:
+        lines.append("SOAK FAIL, processor wait not counted: " + "; ".join(failed))
+    else:
+        lines.append("SOAK PASS: no native call over %d ms and no frame over %d ms outside the start, "
+                     "processor wait not counted" % (BLOCKED_MS, FRAME_MS))
+    return lines, 1 if failed else 0
 
 
 # START_EXPLAIN

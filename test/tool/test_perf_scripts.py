@@ -131,6 +131,22 @@ class Soak(unittest.TestCase):
         self.assertEqual([len(w) for w in got], [1, 1, 0])
         self.assertEqual(got[0][0], (7, [("RenderView.paint", "/x/libapp.so")]))
 
+    def test_the_verdict_counts_long_frames_and_names_software_drawing(self):
+        def frame(total, phase, wait, state="running", what="painting widgets"):
+            group = "raster" if phase == "raster" else "ui"
+            return {"totalMs": total, "phase": phase, "cpu": {group: {"runMs": 0, "waitMs": wait}},
+                    "cause": "%s; %s thread %s; %s" % (phase, group, state, what)}
+
+        build = "build+layout+paint (UI thread)"
+        lines, rc = perf_frames.verdict({}, [frame(150, build, 0)])
+        self.assertEqual((rc, lines[-1].startswith("SOAK FAIL")), (1, True))
+        lines, rc = perf_frames.verdict({}, [
+            frame(150, build, 60), frame(300, "raster", 0, "waiting for GL worker threads"),
+            frame(120, "raster", 0, what="GL drawing on the processor (no GPU)")])
+        self.assertEqual(rc, 0)
+        self.assertIn("(no GPU), not in the verdict: 2, longest 300 ms", lines[0])
+        self.assertEqual(perf_frames.verdict({"sync": 250}, [])[1], 1)
+
     def test_the_bad_network_delays_and_the_good_one_does_not(self):
         echo = socket.create_server(("127.0.0.1", 0))
 

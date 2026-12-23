@@ -10,8 +10,9 @@
 #   to have the Dart code named). perf needs the right to watch the process (perf_event_paranoid); without it the
 #   frames keep their phase and processor account, only the code is not named. The app is started by
 #   tool/linux/stand_session.sh and driven by the schema's semantics ids through its inspect server. PASS is no
-#   native call over 200 ms on the UI isolate; frames over 100 ms are listed with their cause. Every process
-#   started here is stopped by its pid.
+#   native call over 200 ms on the UI isolate and no frame over 100 ms outside the start, the processor wait not
+#   counted; frames drawn by the processor for want of a GPU are counted on their own line. Every process started
+#   here is stopped by its pid.
 # PUBLIC_API: Run, main(argv)
 # END_AI_HEADER
 """Run: python3 tool/scenario/perf_soak.py   (builds the release app, seeds the account, measures for 70 min;
@@ -589,9 +590,9 @@ def main(argv=None):
         if (a.bad and not report["phases"]["bad"]["done"].get("rooms opened")) or not run.events:
             print("SOAK NOT MEASURED")
             return 2
-        print("SOAK FAIL: native calls over 200 ms without the processor wait: %s" % json.dumps(over) if over else
-              "SOAK PASS: no native call over 200 ms on the UI isolate, processor wait not counted")
-        return 1 if over else 0
+        lines, rc = perf_frames.verdict(over, report["slow frames"])
+        print("\n".join(lines))
+        return rc
     finally:
         quiet.set()
         run.stop_app()
