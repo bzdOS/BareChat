@@ -275,6 +275,9 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               withData: true,
             )
           : await FilePicker.platform.pickFiles(
+              // Windows: without an owner the dialog can drop behind the app, and
+              // its blocked isolate then keeps the process alive after exit.
+              lockParentWindow: true,
               type: FileType.custom,
               allowedExtensions: ['json'],
               withData: true,

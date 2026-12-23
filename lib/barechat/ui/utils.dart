@@ -1340,6 +1340,9 @@ Future<FilePickerResult?> pickFilesOrShowError(
       );
     } else {
       result = await FilePicker.platform.pickFiles(
+        // Windows: without an owner the dialog can drop behind the app, and
+        // its blocked isolate then keeps the process alive after exit.
+        lockParentWindow: true,
         dialogTitle: dialogTitle,
         type: type,
         allowedExtensions: allowedExtensions,
