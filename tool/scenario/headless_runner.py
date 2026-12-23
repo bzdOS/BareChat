@@ -18,7 +18,7 @@ The fleet-hub steps (`fleet-hub.*` semantics ids) are read at the client: the
 ConsoleDriver asks `bc_console hub-view` for the hub catalog at BC_HUB_DIR and
 records every row the scenario read; after the run those rows are written to
 tree-<K>.txt (config from --config or BC_HUB_CONFIG) for verify_kconfig.py.
-Usage: headless_runner.py [--driver model|console] [--config k1|k3|k4]
+Usage: headless_runner.py [--driver model|console] [--config k1|k2|k3|k4]
        [--allow-unwired] [--modelled] file.g.tsv...
 --modelled keeps only the tables of the scenarios the ModelDriver runs (MODEL_SCENARIOS).
 """
@@ -1610,10 +1610,19 @@ class ConsoleDriver(Driver):
         hub_dir = self._env.get("BC_HUB_DIR")
         if not hub_dir or os.path.basename(role) != role:
             raise RuntimeError("owner message: no fixture hub for role %r" % (role,))
+        # A queue file has one writer, named in it: this hub's own node name
+        # (`<hub dir>.node`, what the core writes its records under).
+        try:
+            with open(hub_dir.rstrip(os.sep) + ".node", encoding="utf-8") as fh:
+                node = fh.read().strip()
+        except OSError:
+            node = ""
+        if not node:
+            raise RuntimeError("owner message: the fixture hub has no node name")
         queues = os.path.join(hub_dir, "queues")
         os.makedirs(queues, exist_ok=True)
         stamp = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
-        with open(os.path.join(queues, "%s.fixture.queue.md" % role), "a", encoding="utf-8") as fh:
+        with open(os.path.join(queues, "%s.%s.queue.md" % (role, node)), "a", encoding="utf-8") as fh:
             fh.write("## %s from owner\n%s\n" % (stamp, text))
 
     def _hub_shown(self, sid):

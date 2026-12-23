@@ -2,23 +2,28 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # START_FIXTURE_COMMON
-# purpose: the shared body of the K1, K3 and K4 hub fixtures. One scenario set runs on
+# purpose: the shared body of the K1-K4 hub fixtures. One scenario set runs on
 #   every configuration: a thin k<N>.sh declares only the topology of its hub
 #   (where the catalog lives, whether a sync face exists) and calls
-#   hub_fixture_main; the seed, the runner call, the store export and the
-#   pairwise verdict live here once. The client (bc_console + core) writes
+#   hub_fixture_main (K2, whose hub has two sides, composes the same steps
+#   itself); the seed, the runner call, the store export and the
+#   pairwise verdict live here once. The seed is written under one node name and
+#   the client writes under another, the same two in every K: task ids carry the
+#   writer's name and the K verdict compares them. The client (bc_console + core) writes
 #   tree-<K>.txt from what it read; HUB_STATE_CMD exports hub-<K>.tsv from the
 #   store with its own parsers; verify_kconfig.py compares the two and the
 #   K1-K4 matrix (the sync face, the N/A scenarios) is applied by the verdict,
 #   never by a scenario.
-# input: sourced by a fixture after it sets HUB_FIXTURE_CONFIG (k1, k3, k4) and,
+# input: sourced by a fixture after it sets HUB_FIXTURE_CONFIG (k1-k4) and,
 #   optionally, HUB_FIXTURE_SYNC ("synced" when the topology has a bridge). Env
 #   contract: BC_HUB_DIR (optional override; default is a fresh mktemp under
 #   TMPDIR), BC_HUB_CONFIG, HUB_STATE_CMD, BC_CONSOLE_BIN, FIXTURE_PROJECT,
 #   FIXTURE_AGENT, SEED_TASK_TEXT, <K>_KEEP=1 to keep the dir,
 #   <K>_MUTATE_AFTER_VIEW=1 to prove the verdict is red when the catalog
 #   changes after the client observed it, <K>_CORRUPT_AFTER_VIEW=1 to prove the
-#   verdict is red and names the divergence when one hub artefact line is edited.
+#   verdict is red and names the divergence when one hub artefact line is edited,
+#   <K>_SKIP_SYNC=1 (a topology with an exchange) to prove the verdict is red
+#   when the client's writes never leave it.
 # output: artefacts tree-<K>.txt (client view, pipe-separated) and hub-<K>.tsv
 #   (store, tab-separated) inside the fixture's hub dir; the runner's step lines
 #   and the verdict.
@@ -29,6 +34,10 @@
 HUB_FIXTURE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 HUB_FIXTURE_SCENARIO_DIR="${HUB_FIXTURE_SCENARIO_DIR:-$HUB_FIXTURE_ROOT/tool/scenario}"
 HUB_FIXTURE_CONFIG="${HUB_FIXTURE_CONFIG:-}"
+# The node the seed is written by, and the device the client writes as (the name
+# form a fleet node's device inbox accepts).
+HUB_FIXTURE_SEED_NODE="bc-fixture"
+HUB_FIXTURE_CLIENT_NODE="bc-kfixture"
 
 # START_FIXTURE_COMMON_VALUES
 # contract:
@@ -76,8 +85,10 @@ hub_fixture_setup() {
   esac
   mkdir -p "$HUB_FIXTURE_DIR"
   : > "$HUB_FIXTURE_MARKER"
-  # One node name for every K: task ids carry it, and the K verdict compares them.
-  printf 'bc-fixture' > "$HUB_FIXTURE_DIR.node"
+  printf '%s' "$HUB_FIXTURE_SEED_NODE" > "$HUB_FIXTURE_DIR.node"
+  # The hub the store artefact is exported from; a topology with two sides
+  # names the far one.
+  HUB_FIXTURE_STORE_DIR="$HUB_FIXTURE_DIR"
 
   export BC_HUB_DIR="$HUB_FIXTURE_DIR"
   export BC_HUB_CONFIG="$HUB_FIXTURE_CONFIG"
@@ -133,6 +144,15 @@ hub_fixture_corrupt() {  # 0 when the caller asked for the edited-line negative
   [ "${!name:-0}" = "1" ]
 }
 
+hub_fixture_skip_sync() {  # 0 when the caller asked for the never-synced negative
+  local name="${HUB_FIXTURE_CONFIG^^}_SKIP_SYNC"
+  [ "${!name:-0}" = "1" ]
+}
+
+# What happens between the client's scenarios and the store export: nothing,
+# unless the topology has a far side to sync with (it redefines this).
+hub_fixture_exchange() { :; }
+
 # START_FIXTURE_COMMON_TEARDOWN
 # contract:
 #   input: the rc of the fixture run, captured before the trap is disarmed.
@@ -187,9 +207,9 @@ hub_fixture_seed() {
     kind decision text "approved: hub fixture decision" >/dev/null
   hub_fixture_call report project "$HUB_FIXTURE_PROJECT" agent "$HUB_FIXTURE_AGENT" \
     kind note text "$HUB_FIXTURE_NOTE_PREFIX for task #$baseline_id" >/dev/null
-  mkdir -p "$HUB_FIXTURE_DIR/queues"
+  mkdir -p "$BC_HUB_DIR/queues"
   printf '## %s from %s\n%s\n' "$(date -u '+%Y-%m-%d %H:%M')" "$HUB_FIXTURE_PROJECT" "$HUB_FIXTURE_QUEUE_TEXT" \
-    >> "$HUB_FIXTURE_DIR/queues/$HUB_FIXTURE_AGENT.fixture.queue.md"
+    >> "$BC_HUB_DIR/queues/$HUB_FIXTURE_AGENT.fixture.queue.md"
 }
 # END_FIXTURE_COMMON_SEED
 
@@ -294,10 +314,13 @@ hub_fixture_run() {
   python3 "$HUB_FIXTURE_SCENARIO_DIR/headless_runner.py" --driver console --config "$config" \
     "${scenario_tsvs[@]}"
 
+  hub_fixture_exchange
+
   # A catalog change AFTER the client's observation: the store export sees it, the
   # tree does not, so the verdict must be red (this is the independence proof).
   if hub_fixture_mutate; then
-    hub_fixture_call task_add title "hub late task" project late-project assignee late-role >/dev/null
+    BC_HUB_DIR="$HUB_FIXTURE_STORE_DIR" \
+      hub_fixture_call task_add title "hub late task" project late-project assignee late-role >/dev/null
   fi
 
   # The store side, exported independently of the client view. HUB_STATE_CMD is the
@@ -305,16 +328,17 @@ hub_fixture_run() {
   if [ -n "${HUB_STATE_CMD:-}" ]; then
     bash -c "$HUB_STATE_CMD" > "$hub_tsv"
   else
-    HUB_STATE_CMD="python3 $HUB_FIXTURE_SCENARIO_DIR/hub_state_export.py $HUB_FIXTURE_DIR"
-    python3 "$HUB_FIXTURE_SCENARIO_DIR/hub_state_export.py" "$HUB_FIXTURE_DIR" > "$hub_tsv"
+    HUB_STATE_CMD="python3 $HUB_FIXTURE_SCENARIO_DIR/hub_state_export.py $HUB_FIXTURE_STORE_DIR"
+    python3 "$HUB_FIXTURE_SCENARIO_DIR/hub_state_export.py" "$HUB_FIXTURE_STORE_DIR" > "$hub_tsv"
   fi
 
   local verdict=0
-  python3 "$HUB_FIXTURE_SCENARIO_DIR/verify_kconfig.py" "$config" || verdict=$?
+  BC_HUB_DIR="$HUB_FIXTURE_DIR" \
+    python3 "$HUB_FIXTURE_SCENARIO_DIR/verify_kconfig.py" "$config" || verdict=$?
 
-  if hub_fixture_mutate; then
+  if hub_fixture_mutate || hub_fixture_skip_sync; then
     if [ "$verdict" -eq 0 ]; then
-      echo "${config} negative: verify stayed green after the catalog changed - the producers are not independent" >&2
+      echo "${config} negative: verify stayed green after the catalog changed or with no sync - the producers are not independent" >&2
       exit 1
     fi
     echo "${config} negative: verify red as expected (rc=$verdict)"
@@ -338,6 +362,7 @@ hub_fixture_main() {
   hub_fixture_setup
   hub_fixture_require_console
   hub_fixture_seed
+  printf '%s' "$HUB_FIXTURE_CLIENT_NODE" > "$HUB_FIXTURE_DIR.node"
   hub_fixture_run
 }
 
