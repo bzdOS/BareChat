@@ -5088,7 +5088,7 @@
   "hubFailBusy": "an exchange is already running",
   "hubFailReadOnly": "the hub can only be read",
   "hubFailOther": "another error, see the details",
-  "hubDetails": "Details",
+  "hubDetails": "Show details",
   "hubRefused": "The hub repository did not take the changes.",
   "hubKeyUnavailable": "The hub key is unavailable from secure storage. The hub connection is kept; open the hub again once the storage is unlocked.",
   "hubJoinFailed": "Could not connect the fleet hub: {error}",
