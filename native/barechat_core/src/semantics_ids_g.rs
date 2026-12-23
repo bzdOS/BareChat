@@ -194,7 +194,6 @@ pub mod story_viewer {
     pub const STORY_PROGRESS_BAR: &str = "story-viewer.story-progress-bar";
     pub const STORY_DELETE_BUTTON: &str = "story-viewer.story-delete-button";
     pub const STORY_OVERLAY_TEXT: &str = "story-viewer.story-overlay-text";
-    pub const STORY_REPLY_AFFORDANCE: &str = "story-viewer.story-reply-affordance";
 }
 
 pub mod stories_bar {

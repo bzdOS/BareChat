@@ -178,7 +178,6 @@ SEMANTICS_IDS = {
         'story-progress-bar': 'story-viewer.story-progress-bar',
         'story-delete-button': 'story-viewer.story-delete-button',
         'story-overlay-text': 'story-viewer.story-overlay-text',
-        'story-reply-affordance': 'story-viewer.story-reply-affordance',
     },
     'stories-bar': {
         'story-avatar': 'stories-bar.story-avatar',

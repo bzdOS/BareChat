@@ -652,6 +652,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <scenario id="chatlist-presence">
     <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-room-tooltip" action="expect-present" semantics-id="chatlist.room-tooltip" by="key" param="!r:localhost" platforms="headless" />
     <step id="expect-row-highlight" action="expect-present" semantics-id="chatlist.bc-chat-list-item-highlight-container" by="key" platforms="headless" />
     <step id="expect-room-disambiguator" action="expect-present" semantics-id="chatlist.chat-list-item-disambiguator" platforms="headless" />
     <step id="expect-search-field" action="expect-present" semantics-id="chatlist.search-field" platforms="headless" />
@@ -1247,15 +1248,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <!-- The stories screens have no entry point in the app at present: the chat
        list does not build StoriesBar, which alone opens the composer and the
-       viewer. Their scenarios run on the widgets themselves; nothing passes
-       StoryViewerScreen.onReply, so story-reply-affordance is never built. -->
+       viewer. Their scenarios run on the widgets themselves. -->
   <screen id="story-viewer">
     <widget id="story-media" kind="image" semantics-id="story-viewer.story-media" key="story-media-" param="eventId" />
     <widget id="story-header" kind="list" semantics-id="story-viewer.story-header" key="story-header" />
     <widget id="story-progress-bar" kind="list" semantics-id="story-viewer.story-progress-bar" key="story-progress-bar" />
     <widget id="story-delete-button" kind="button" semantics-id="story-viewer.story-delete-button" key="story-delete-button" />
     <widget id="story-overlay-text" kind="text" semantics-id="story-viewer.story-overlay-text" key="story-overlay-text" />
-    <widget id="story-reply-affordance" kind="button" semantics-id="story-viewer.story-reply-affordance" key="story-reply-affordance" />
   </screen>
 
   <screen id="stories-bar">

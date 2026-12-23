@@ -473,10 +473,6 @@ abstract final class StoryViewerFinders {
       find.bySemanticsIdentifier(StoryViewerIds.storyOverlayText);
   static Finder get storyOverlayTextByKey =>
       find.byKey(StoryViewerKeys.storyOverlayText);
-  static Finder get storyReplyAffordance =>
-      find.bySemanticsIdentifier(StoryViewerIds.storyReplyAffordance);
-  static Finder get storyReplyAffordanceByKey =>
-      find.byKey(StoryViewerKeys.storyReplyAffordance);
 }
 
 abstract final class StoriesBarFinders {
@@ -1054,7 +1050,6 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   StoryViewerIds.storyProgressBar: StoryViewerKeys.storyProgressBar,
   StoryViewerIds.storyDeleteButton: StoryViewerKeys.storyDeleteButton,
   StoryViewerIds.storyOverlayText: StoryViewerKeys.storyOverlayText,
-  StoryViewerIds.storyReplyAffordance: StoryViewerKeys.storyReplyAffordance,
   StoriesBarIds.storyRing: StoriesBarKeys.storyRing,
   StoriesBarIds.addStorySlot: StoriesBarKeys.addStorySlot,
   SpacesSidebarIds.railResizeHandle: SpacesSidebarKeys.railResizeHandle,
@@ -1156,4 +1151,27 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AppShellIds.tabSettings: AppShellKeys.tabSettings,
   AppShellIds.chatPane: AppShellKeys.chatPane,
   AppShellIds.chatPaneEmpty: AppShellKeys.chatPaneEmpty,
+};
+
+final Map<String, ValueKey<String> Function(String)> keyFactoriesBySemanticsId = {
+  ChatlistIds.roomTooltip: ChatlistKeys.roomTooltip,
+  ChatIds.urlPreviewStack: ChatKeys.urlPreviewStack,
+  ChatIds.xEditVersion: (v) => ChatKeys.xEditVersion(int.parse(v)),
+  ChatIds.recentFilesItem: (v) => ChatKeys.recentFilesItem(int.parse(v)),
+  StoryViewerIds.storyMedia: StoryViewerKeys.storyMedia,
+  StoriesBarIds.storyAvatar: StoriesBarKeys.storyAvatar,
+  UrlPreviewIds.preview: UrlPreviewKeys.preview,
+  SpacesSidebarIds.row: SpacesSidebarKeys.row,
+  SpacesSidebarIds.toggle: SpacesSidebarKeys.toggle,
+  AgentChatIds.agentModelOption: AgentChatKeys.agentModelOption,
+  AgentMcpIds.mcpTool: AgentMcpKeys.mcpTool,
+  AgentListEntryIds.agentListChat: AgentListEntryKeys.agentListChat,
+  AgentSettingsIds.agentKeyInput: AgentSettingsKeys.agentKeyInput,
+  AgentSettingsIds.agentKeySave: AgentSettingsKeys.agentKeySave,
+  AgentSettingsIds.agentKeyMasked: AgentSettingsKeys.agentKeyMasked,
+  AgentSettingsIds.agentKeyRemove: AgentSettingsKeys.agentKeyRemove,
+  AgentSettingsIds.agentProviderRow: AgentSettingsKeys.agentProviderRow,
+  AgentSettingsIds.agentProviderActive: AgentSettingsKeys.agentProviderActive,
+  AgentSettingsIds.agentAccessRoom: AgentSettingsKeys.agentAccessRoom,
+  AgentSettingsIds.agentAccessRevoke: AgentSettingsKeys.agentAccessRevoke,
 };

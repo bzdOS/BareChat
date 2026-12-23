@@ -2166,7 +2166,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "replyToStory": "Ответить на историю",
     "report": "пожаловаться",
     "reportDesktopIssue": "Сообщить о проблеме с рабочим столом",
     "reportIssueDescription": "Опишите проблему",

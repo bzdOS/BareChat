@@ -103,6 +103,27 @@ class GenSchemaTest(unittest.TestCase):
         self.assertIn("static Finder rowByKey(String roomId) =>", ftext)
         self.assertIn("find.byKey(DemoPageKeys.row(roomId));", ftext)
 
+    def test_step_param_reaches_the_table_and_the_key_function(self):
+        row = '    <widget id="row" kind="list" semantics-id="demo.row" key="demo-row-" param="roomId"/>\n  </screen>'
+        step = '<step id="see" action="expect-present" semantics-id="demo.row" %s platforms="headless"/>'
+        xml = SMALL.replace("</screen>", row).replace(
+            "</barechat>", '  <scenario id="s">%s</scenario>\n</barechat>' % (step % 'by="key" param="!r"'))
+        sys.path.insert(0, os.path.dirname(os.path.abspath(GEN)))
+        import gen_schema
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "u.xml")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(xml)
+            table = gen_schema.generate_steps(path)["s.headless.g.tsv"].splitlines()
+            self.assertEqual(table[1].split("\t")[-1], "param")
+            self.assertEqual(table[2].split("\t")[-1], "!r")
+            self.assertIn("DemoPageIds.row: DemoPageKeys.row,", gen_schema.generate_finders(path))
+            for bad in ('by="key"', 'param="!r"'):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(xml.replace('by="key" param="!r"', bad))
+                with self.assertRaises(SystemExit):
+                    gen_schema.generate_steps(path)
+
     def test_param_type_is_used_in_signature_and_finder(self):
         row = '<widget id="row" kind="list" semantics-id="demo.row" key="demo-row-" param="%s" param-type="%s"/>'
         for ptype in ("int", "String?"):

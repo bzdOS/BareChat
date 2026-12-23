@@ -43,7 +43,7 @@
 // scope statement): message_bubble.dart's sender avatar, footer timestamp,
 // copy-message-ID icon, retry-on-error icon, spoiler-reveal toggle, and
 // "+N more" reactions chip (Wave 7); stories_bar.dart's add-your-story slot
-// and story_viewer.dart's reply affordance (Wave 9/keyboard-a11y-part4);
+// (Wave 9/keyboard-a11y-part4);
 // room_settings.dart's avatar-tap-to-change (an earlier pass); and
 // video_preview.dart's fullscreen chrome-toggle (Wave 9), which is where
 // this file finds a real, concrete, previously-undetected bug — see below.
@@ -53,7 +53,6 @@ import 'dart:ui' as ui;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/room_settings.dart';
-import 'package:barechat/barechat/ui/story_viewer.dart';
 import 'package:barechat/barechat/ui/video_preview.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/widgets/stories_bar.dart';
@@ -563,89 +562,6 @@ void main() {
         tester,
         boundaryKey: boundaryKey,
         target: find.bySemanticsLabel('Add your story'),
-      );
-    });
-  });
-
-  // covers: REQ-THEME-019
-  group('REQ-THEME-019/focus-visible: story viewer reply affordance', () {
-    Map<String, dynamic> fakeFile() => {
-      'url': 'mxc://localhost/abc123',
-      'key': {
-        'kty': 'oct',
-        'key_ops': ['encrypt', 'decrypt'],
-        'alg': 'A256CTR',
-        'k': 'x',
-        'ext': true,
-      },
-      'iv': 'x',
-      'hashes': {'sha256': 'x'},
-      'v': 'v2',
-    };
-
-    testWidgets('Tab-focusing "Reply to story" changes real pixels', (
-      tester,
-    ) async {
-      final theme = await _buildThemeIn(tester, Brightness.light);
-      final boundaryKey = GlobalKey();
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          theme: theme,
-          home: RepaintBoundary(
-            key: boundaryKey,
-            child: StoryViewerScreen(
-              authors: const [
-                StoryAuthor(
-                  roomId: '!r1:x',
-                  userId: '@a:x',
-                  displayName: 'Alice',
-                ),
-              ],
-              initialIndex: 0,
-              imageDuration: const Duration(seconds: 30),
-              itemsLoader: (roomId) async => [
-                {
-                  'event_id': 'e1',
-                  'sender': '@a:x',
-                  'ts': 1000,
-                  'story_media_msgtype': 'm.image',
-                  'file': fakeFile(),
-                  'info': {'mimetype': 'image/png', 'w': 1080, 'h': 1920},
-                },
-              ],
-              onMarkSeen: (roomId, eventId) async {},
-              onReply: () {},
-            ),
-          ),
-        ),
-      );
-      // Nonzero-duration pump up front: L10n's generated delegate uses
-      // deferred (`loadLibrary()`) per-locale imports, whose completion is
-      // timer-based — a bare `pump()` (zero elapsed fake time) can leave
-      // `Localizations` resolving only some of its delegates (e.g. the
-      // built-in Material/Widgets ones) before the first rebuild, so
-      // `L10n.of(context)` inside StoryViewerScreen null-checks.
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 5));
-      // Extra settle time beyond keyboard_a11y_part4_test.dart's own
-      // `_settleLoad` (which only cares about reachability, not a
-      // pixel-stable frame): the fake `mxc://` media behind this pill goes
-      // through an async load/error transition, and capturing "before" too
-      // early — while that's still in flight — makes the two captures
-      // land on different transient states for reasons unrelated to focus
-      // at all, which can mask (or fake) a real diff. These two extra
-      // pumps let it fully settle first.
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-
-      await expectFocusIsVisible(
-        tester,
-        boundaryKey: boundaryKey,
-        target: find.bySemanticsLabel('Reply to story'),
       );
     });
   });

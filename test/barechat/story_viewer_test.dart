@@ -579,8 +579,8 @@ void main() {
     // stores whatever 0.0-1.0 dx/dy the author dragged to, with no
     // exclusion zone, so a naive full-screen Align could place the overlay
     // text directly on top of the header (progress bar/avatar/close button)
-    // or the reply affordance. This drives both extremes and asserts the
-    // rendered overlay-text rect never intersects either.
+    // This drives the top extreme and asserts the rendered overlay-text rect
+    // never intersects the header.
     testWidgets(
       'overlay text pinned to the very top never overlaps the header',
       (tester) async {
@@ -596,7 +596,6 @@ void main() {
                 fakeImageItem('e1', overlayText: 'hi', dx: 0.5, dy: 0.0),
               ],
               onMarkSeen: (roomId, eventId) async {},
-              onReply: () {},
             ),
           ),
         );
@@ -615,89 +614,6 @@ void main() {
         );
       },
     );
-
-    testWidgets(
-      'overlay text pinned to the very bottom never overlaps the reply affordance',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: StoryViewerScreen(
-              authors: oneAuthor(),
-              initialIndex: 0,
-              imageDuration: const Duration(seconds: 30),
-              itemsLoader: (roomId) async => [
-                fakeImageItem('e1', overlayText: 'hi', dx: 0.5, dy: 1.0),
-              ],
-              onMarkSeen: (roomId, eventId) async {},
-              onReply: () {},
-            ),
-          ),
-        );
-        await settleLoad(tester);
-
-        final overlayRect = tester.getRect(
-          find.byKey(const Key('story-overlay-text')),
-        );
-        final replyRect = tester.getRect(
-          find.byKey(const Key('story-reply-affordance')),
-        );
-        expect(
-          overlayRect.overlaps(replyRect),
-          isFalse,
-          reason:
-              'overlay $overlayRect should not overlap reply affordance $replyRect',
-        );
-      },
-    );
-  });
-
-  group('reply affordance', () {
-    testWidgets('shown and tappable when onReply is given; calls it back', (
-      tester,
-    ) async {
-      var replied = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: StoryViewerScreen(
-            authors: oneAuthor(),
-            initialIndex: 0,
-            imageDuration: const Duration(seconds: 30),
-            itemsLoader: (roomId) async => [fakeImageItem('e1')],
-            onMarkSeen: (roomId, eventId) async {},
-            onReply: () => replied = true,
-          ),
-        ),
-      );
-      await settleLoad(tester);
-
-      expect(find.byKey(const Key('story-reply-affordance')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('story-reply-affordance')));
-      await tester.pump();
-      expect(replied, isTrue);
-    });
-
-    testWidgets('absent when onReply is null', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: StoryViewerScreen(
-            authors: oneAuthor(),
-            initialIndex: 0,
-            imageDuration: const Duration(seconds: 30),
-            itemsLoader: (roomId) async => [fakeImageItem('e1')],
-            onMarkSeen: (roomId, eventId) async {},
-          ),
-        ),
-      );
-      await settleLoad(tester);
-
-      expect(find.byKey(const Key('story-reply-affordance')), findsNothing);
-    });
   });
 
   group('video items', () {
@@ -740,7 +656,7 @@ void main() {
   // covers: REQ-PLAT-033
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-      testWidgets('renders with a long author name and a reply affordance, '
+      testWidgets('renders with a long author name, '
           'with no overflow, at ${size.width.toInt()}x${size.height.toInt()}', (
         tester,
       ) async {
@@ -764,7 +680,6 @@ void main() {
               ],
               initialIndex: 0,
               imageDuration: const Duration(seconds: 30),
-              onReply: () {},
               itemsLoader: (roomId) async => [
                 fakeImageItem('e1'),
                 fakeImageItem('e2'),

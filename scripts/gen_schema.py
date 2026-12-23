@@ -171,6 +171,30 @@ def getter(name, expr):
     return "  static Finder get %s =>\n      %s;" % (name, expr)
 
 
+# purpose: (screen class, widget) of every widget whose key takes a parameter.
+def param_widgets(root):
+    return [(camel(s.get("id"), upper=True), w) for s in root.findall("screen")
+            for w in s.findall("widget") if w.get("key") and w.get("param")]
+
+
+# START_CHECK_STEP_PARAMS
+# purpose: Refuse a step whose param and key do not fit the widget it names.
+# intent: a parameterised key cannot be built without the parameter, and a parameter nobody reads
+#   would let a step look narrower than it is.
+# input: root: the parsed data file.
+# output: none; SystemExit naming the step.
+# END_CHECK_STEP_PARAMS
+def check_step_params(root):
+    parametrised = {w.get("semantics-id") for _, w in param_widgets(root)}
+    for scn in root.findall("scenario"):
+        for st in scn.findall("step"):
+            sid, by_key = st.get("semantics-id"), st.get("by") == "key"
+            if st.get("param") is not None and not (by_key and sid in parametrised):
+                raise SystemExit("step %s: param needs by=\"key\" and a widget with a parameterised key" % st.get("id"))
+            if by_key and sid in parametrised and st.get("param") is None:
+                raise SystemExit("step %s: the key of %s needs a param" % (st.get("id"), sid))
+
+
 # START_GENERATE_FINDERS
 # purpose: Build the Dart test finders source from the data file.
 # input: xml: str — path of the validated data file.
@@ -214,6 +238,19 @@ def generate_finders(xml):
     chunks.append(
         "const Map<String, ValueKey<String>> keysBySemanticsId = {\n%s\n};\n" % "\n".join(entries)
     )
+    # the same for parameterised keys: the step names the parameter, the app's own key function builds the key
+    factories = []
+    for cls, w in param_widgets(root):
+        name = camel(w.get("id"))
+        build = "%sKeys.%s" % (cls, name)
+        if w.get("param-type") == "int":
+            build = "(v) => %s(int.parse(v))" % build
+        factories.append("  %sIds.%s: %s," % (cls, name, build))
+    if factories:
+        chunks.append(
+            "final Map<String, ValueKey<String> Function(String)> keyFactoriesBySemanticsId = {\n%s\n};\n"
+            % "\n".join(factories)
+        )
     return FINDERS_HEADER + "\n" + "\n".join(chunks)
 
 
@@ -420,6 +457,9 @@ def generate_headless(xml):
             if w.get("key") and not w.get("param"):
                 key_finder[w.get("semantics-id")] = "%sFinders.%s" % (
                     camel(screen.get("id"), upper=True), camel(w.get("id") + "-by-key"))
+    param_finder = {w.get("semantics-id"): ("%sFinders.%s" % (cls, camel(w.get("id") + "-by-key")),
+                                            w.get("param-type") == "int")
+                    for cls, w in param_widgets(root)}
     out = {}
     for scn in root.findall("scenario"):
         steps = [st for st in scn.findall("step") if "headless" in st.get("platforms").split()]
@@ -432,6 +472,9 @@ def generate_headless(xml):
         body = []
         for st in steps:
             sid, act = st.get("semantics-id"), st.get("action")
+            if st.get("param") is not None:
+                name, int_param = param_finder[sid]
+                key_finder[sid] = "%s(%s)" % (name, int(st.get("param")) if int_param else quote(st.get("param")))
             if st.get("by") == "key" and sid not in key_finder:
                 raise SystemExit("step %s: widget %s has no key" % (st.get("id"), sid))
             if (act in ("enter-text", "tap", "expect-present") or (act in ("expect-text", "expect-absent") and sid)) and sid not in finder:
@@ -449,7 +492,8 @@ def generate_headless(xml):
             elif act == "expect-present":
                 if sid not in finder:
                     raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
-                body.append("    expect(%s, findsOneWidget);" % finder[sid])
+                found = key_finder[sid] if st.get("by") == "key" else finder[sid]
+                body.append("    expect(%s, findsOneWidget);" % found)
             elif act == "expect-text":
                 if st.get("l10n-key"):
                     text = "find.text(L10nEn().%s)" % camel(st.get("l10n-key"))
@@ -539,6 +583,7 @@ STEP_COLUMNS = ("step", "action", "semantics-id", "assert", "l10n-key",
 # END_GENERATE_STEPS
 def generate_steps(xml):
     root = ET.parse(xml).getroot()
+    check_step_params(root)
     wired_ids = {w.get("semantics-id") for s in root.findall("screen") for w in s.findall("widget")}
     out = {}
     for scn in root.findall("scenario"):
@@ -549,13 +594,16 @@ def generate_steps(xml):
             row = [st.get("id"), st.get("action"), st.get("semantics-id") or "-",
                    st.get("assert") or "-", st.get("l10n-key") or "-",
                    st.get("within-semantics-id") or "-", st.get("value") or "-",
-                   st.get("by") or "-", wired]
+                   st.get("by") or "-", wired, st.get("param")]
             for p in st.get("platforms").split():
-                by_platform.setdefault(p, []).append("\t".join(row))
+                by_platform.setdefault(p, []).append(row)
         for p, rows in by_platform.items():
+            # the param column is written only for a table that names one; readers go by column name
+            columns = STEP_COLUMNS + (("param",) if any(r[-1] for r in rows) else ())
             out["%s.%s.g.tsv" % (scn.get("id"), p)] = (
                 "# GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
-                + "\t".join(STEP_COLUMNS) + "\n" + "\n".join(rows) + "\n")
+                + "\t".join(columns) + "\n"
+                + "\n".join("\t".join(c or "-" for c in r[:len(columns)]) for r in rows) + "\n")
     return out
 
 

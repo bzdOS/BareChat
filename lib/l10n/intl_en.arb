@@ -3226,7 +3226,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "replyToStory": "Reply to story",
     "report": "report",
     "reportDesktopIssue": "Report a desktop issue",
     "reportIssueDescription": "Describe a problem — no length limit",

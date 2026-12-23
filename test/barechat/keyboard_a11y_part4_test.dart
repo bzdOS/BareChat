@@ -13,13 +13,12 @@
 // affordance) — see each file's own REQ-THEME-019 comment at its site.
 //
 // This file drives real keyboard-event simulation (via flutter_test's
-// standard focus-traversal + key-event APIs) against the 4 real, unmodified
+// standard focus-traversal + key-event APIs) against the real, unmodified
 // production widgets that were actually converted this pass, proving each
 // is reachable via Tab and activatable via Enter/Space — not just that it
 // builds.
 import 'dart:async';
 
-import 'package:barechat/barechat/ui/story_viewer.dart';
 import 'package:barechat/barechat/ui/video_preview.dart';
 import 'package:barechat/barechat/ui/widgets/stories_bar.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -56,45 +55,6 @@ Future<bool> _tabUntilFocusedWithin(
     await tester.pump();
   }
   return _primaryFocusIsWithin(subtreeRoot);
-}
-
-// --- story_viewer.dart's reply affordance (_buildReplyAffordance) --------
-
-Map<String, dynamic> _fakeFile() => {
-  'url': 'mxc://localhost/abc123',
-  'key': {
-    'kty': 'oct',
-    'key_ops': ['encrypt', 'decrypt'],
-    'alg': 'A256CTR',
-    'k': 'x',
-    'ext': true,
-  },
-  'iv': 'x',
-  'hashes': {'sha256': 'x'},
-  'v': 'v2',
-};
-
-Map<String, dynamic> _fakeImageItem(String eventId) => {
-  'event_id': eventId,
-  'sender': '@a:x',
-  'ts': 1000,
-  'story_media_msgtype': 'm.image',
-  'file': _fakeFile(),
-  'info': {'mimetype': 'image/png', 'w': 1080, 'h': 1920},
-};
-
-/// Flushes the async items-loader continuation and the setState/rebuild it
-/// triggers — same helper as story_viewer_test.dart's own `settleLoad`.
-Future<void> _settleLoad(WidgetTester tester) async {
-  // Nonzero-duration pump FIRST: L10n's generated delegate uses deferred
-  // (`loadLibrary()`) per-locale imports, whose completion is timer-based
-  // — a bare `pump()` (zero elapsed fake time) never lets that timer fire,
-  // so nothing under `Localizations` (including a screen calling
-  // `L10n.of(context)`) mounts on the very first settle.
-  await tester.pump(const Duration(milliseconds: 100));
-  await tester.pump();
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 5));
 }
 
 // --- video_preview.dart's fullscreen toggle-controls tap ------------------
@@ -165,82 +125,6 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  // covers: REQ-THEME-019
-  group('REQ-THEME-019: real StoryViewerScreen — reply affordance', () {
-    testWidgets('reachable via Tab and activatable via Space, calls onReply', (
-      tester,
-    ) async {
-      var replied = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: StoryViewerScreen(
-            authors: const [
-              StoryAuthor(
-                roomId: '!r1:x',
-                userId: '@a:x',
-                displayName: 'Alice',
-              ),
-            ],
-            initialIndex: 0,
-            imageDuration: const Duration(seconds: 30),
-            itemsLoader: (roomId) async => [_fakeImageItem('e1')],
-            onMarkSeen: (roomId, eventId) async {},
-            onReply: () => replied = true,
-          ),
-        ),
-      );
-      await _settleLoad(tester);
-
-      final target = find.bySemanticsLabel('Reply to story');
-      expect(target, findsOneWidget);
-      final reached = await _tabUntilFocusedWithin(tester, target);
-      expect(
-        reached,
-        isTrue,
-        reason:
-            'a GestureDetector-based reply affordance would never accept focus',
-      );
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pump();
-      expect(replied, isTrue);
-    });
-
-    testWidgets('activatable via Enter too', (tester) async {
-      var replied = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: StoryViewerScreen(
-            authors: const [
-              StoryAuthor(
-                roomId: '!r1:x',
-                userId: '@a:x',
-                displayName: 'Alice',
-              ),
-            ],
-            initialIndex: 0,
-            imageDuration: const Duration(seconds: 30),
-            itemsLoader: (roomId) async => [_fakeImageItem('e1')],
-            onMarkSeen: (roomId, eventId) async {},
-            onReply: () => replied = true,
-          ),
-        ),
-      );
-      await _settleLoad(tester);
-
-      final target = find.bySemanticsLabel('Reply to story');
-      expect(await _tabUntilFocusedWithin(tester, target), isTrue);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(replied, isTrue);
-    });
-  });
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: real StoriesBar — avatar tap-to-open', () {

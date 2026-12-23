@@ -126,11 +126,6 @@ class StoryViewerScreen extends StatefulWidget {
   /// name, so authorship can't be spoofed by editing a display name.
   final String? currentUserId;
 
-  /// Reply affordance hook — a sibling block (reply flow) wires the actual
-  /// reply UI/logic to this; this screen only shows a tappable "Reply"
-  /// pill when non-null and calls back out on tap.
-  final VoidCallback? onReply;
-
   /// How long an image item stays on screen; also the video fallback when
   /// the real duration can't be determined. Overridable so tests don't
   /// have to wait out a real 5 seconds per item.
@@ -144,7 +139,6 @@ class StoryViewerScreen extends StatefulWidget {
     this.onMarkSeen,
     this.onDeleteStory,
     this.currentUserId,
-    this.onReply,
     this.imageDuration = const Duration(seconds: 5),
   });
 
@@ -576,7 +570,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           // REQ-MISC-004 (FC #258, "text position in stories"): the
           // composer lets the author drag the overlay text anywhere in the
           // full 0.0-1.0 box, including right on top of this header's
-          // progress bar/avatar/close button or the reply affordance below.
+          // progress bar/avatar/close button.
           // Confining the Align to a Positioned band that stops short of
           // both — rather than the full-screen Stack — means the *stored*
           // dx/dy fraction can never place the text over another element,
@@ -584,9 +578,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           // posted before this fix) recorded.
           Positioned(
             top: _overlayTextTopInset,
-            bottom: widget.onReply != null
-                ? _overlayTextBottomInsetWithReply
-                : _overlayTextBottomInset,
+            bottom: _overlayTextBottomInset,
             left: 0,
             right: 0,
             child: Align(
@@ -658,13 +650,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             ),
             ),
           ),
-          if (widget.onReply != null)
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 24,
-              child: Center(child: _buildReplyAffordance()),
-            ),
         ],
       ),
     );
@@ -744,11 +729,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // avatar/name/close row (~48, dominated by IconButton's default 48x48 tap
   // target) = ~67, plus a small buffer.
   static const double _overlayTextTopInset = 76;
-  // Reply-affordance band: Positioned(bottom: 24) + the pill button's own
-  // height (~40, padding + icon/text row) = ~64, plus a small buffer.
-  static const double _overlayTextBottomInsetWithReply = 76;
-  // No reply affordance on this screen: just keep the text off the very
-  // edge of the display.
+  // Keep the text off the very edge of the display.
   static const double _overlayTextBottomInset = 16;
 
   /// (0,0)-(1,1) normalized anchor → Alignment's (-1,-1)-(1,1) space.
@@ -786,72 +767,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           ),
         ),
         textAlign: TextAlign.center,
-      ),
-    ));
-  }
-
-  Widget _buildReplyAffordance() {
-    // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/touch
-    // only, invisible to keyboard focus traversal despite being the only
-    // way to open the reply composer from the story viewer. Material +
-    // InkWell is focusable and Enter/Space-activatable by default; the
-    // visible pill (icon + "Reply to story" label) is excluded from
-    // semantics so its own Text doesn't duplicate into this node's label.
-    //
-    // REQ-THEME-019 (focus visibility, WCAG 2.1 SC 2.4.7): explicit
-    // `focusColor` added below — without it, `InkWell` falls back to
-    // `Theme.of(context).focusColor`, which in this app's *light* theme is
-    // `Color(0x1F000000)` (black 12%, see theme_data.dart's default).
-    // This screen's Scaffold is unconditionally `Color(0xFF000000)` regardless
-    // of the app's light/dark theme setting (a fullscreen media viewer, by
-    // design, same as image_preview.dart/video_preview.dart) — and
-    // painting a black-alpha tint on top of a literally-black background
-    // is mathematically identical to painting nothing at all, so a
-    // keyboard-only sighted user in light theme saw zero visible change on
-    // focus. Confirmed empirically (before this fix) by
-    // test/barechat/focus_visibility_test.dart capturing zero differing
-    // pixels within this pill's own bounds. Fixed with the same
-    // `Color(0x3DFFFFFF)` tint this exact pill already uses for its own
-    // resting-state background a few lines below — reusing this file's
-    // own established "visible against an always-black surface" color,
-    // not inventing a new one — which is visible regardless of theme
-    // brightness since it never depends on `Theme.of(context)` at all.
-    final replyToStory = L10n.of(context).replyToStory;
-    // The semantics wrapper merges everything below it into one node, so it
-    // goes outermost: the label, the button role and the tap action stay one
-    // node (a wrapper placed below the label's Semantics would split them).
-    return withSemanticsId(StoryViewerIds.storyReplyAffordance, Semantics(
-      button: true,
-      label: replyToStory,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          key: StoryViewerKeys.storyReplyAffordance,
-          borderRadius: BorderRadius.circular(24),
-          focusColor: const Color(0x3DFFFFFF),
-          onTap: widget.onReply,
-          child: ExcludeSemantics(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0x3DFFFFFF),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0x8AFFFFFF)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.reply, color: Color(0xFFFFFFFF), size: 18),
-                  const SizedBox(width: 8),
-                  Text(
-                    replyToStory,
-                    style: const TextStyle(color: Color(0xFFFFFFFF)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     ));
   }

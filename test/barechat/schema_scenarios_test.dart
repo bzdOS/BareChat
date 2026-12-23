@@ -97,6 +97,7 @@ class Step {
   String? get value => cells['value'];
   bool get byKey => cells['by'] == 'key';
   bool get wired => cells['wired'] == 'yes';
+  String? get param => cells['param'];
   @override
   String toString() => '$id ($action ${sid ?? ''})';
 }
@@ -2097,7 +2098,10 @@ class _ScriptedMcpTransport implements McpTransport {
 
 Finder _find(Step s, String sid) {
   if (s.byKey) {
-    final key = keysBySemanticsId[sid];
+    final param = s.param;
+    final key = param == null
+        ? keysBySemanticsId[sid]
+        : keyFactoriesBySemanticsId[sid]?.call(param);
     if (key == null) throw TestFailure('step ${s.id}: no key for $sid');
     return find.byKey(key);
   }

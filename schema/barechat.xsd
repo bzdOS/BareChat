@@ -169,6 +169,8 @@ only an account-name prefix, never a login or a password.
                   <xs:attribute name="within-semantics-id" type="SemanticsIdType"/>
                   <xs:attribute name="value" type="xs:string"/>
                   <xs:attribute name="by" type="StepByType"/>
+                  <!-- with by="key" on a widget whose key takes a parameter: the parameter's value -->
+                  <xs:attribute name="param" type="xs:string"/>
                   <xs:attribute name="platforms" type="xs:string" use="required"/>
                 </xs:complexType>
               </xs:element>

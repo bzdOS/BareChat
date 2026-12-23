@@ -333,7 +333,6 @@ abstract final class StoryViewerIds {
   static const storyProgressBar = 'story-viewer.story-progress-bar';
   static const storyDeleteButton = 'story-viewer.story-delete-button';
   static const storyOverlayText = 'story-viewer.story-overlay-text';
-  static const storyReplyAffordance = 'story-viewer.story-reply-affordance';
 }
 
 abstract final class StoryViewerKeys {
@@ -343,8 +342,6 @@ abstract final class StoryViewerKeys {
   static const storyProgressBar = ValueKey<String>('story-progress-bar');
   static const storyDeleteButton = ValueKey<String>('story-delete-button');
   static const storyOverlayText = ValueKey<String>('story-overlay-text');
-  static const storyReplyAffordance =
-      ValueKey<String>('story-reply-affordance');
 }
 
 abstract final class StoriesBarIds {
