@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +32,8 @@ Future<void> resetLocalData({
   StoreKeyService? keys,
   Duration budget = kStoreKeyBudget,
 }) async {
+  // A closing client still holds its files: wait, then delete.
+  await RustSdkBackend.storeClosed(null);
   final deleted = <String>[];
   final dir = Directory(docsDir);
   if (dir.existsSync()) {

@@ -75,6 +75,7 @@
       // An init after dispose() brings the backend back to life, so a later
       // dispose() destroys this handle instead of returning early.
       _destroyed = false;
+      _openPath = dbPath;
       _handle = _init(path, key);
     } finally {
       // The Rust side copies both out of these buffers before returning
@@ -425,6 +426,7 @@
   /// arrives while it is inside the core waits for it (see
   /// [_ownProfileReadsInFlight]).
   Future<T> _guardedOffIsolate<T>(Future<T> Function() run) async {
+    _busyBackends.add(this);
     _ownProfileReadsInFlight++;
     try {
       return await run();
@@ -693,8 +695,51 @@
     }
   }
 
+  // START_STORE_CLOSED
+  /// The store this backend was last opened on.
+  String? _openPath;
+  /// Backends with calls inside the core: a destroy they were asked for is
+  /// still to come, and the core does not know of it yet.
+  static final _busyBackends = <RustSdkBackend>{};
+  Completer<void>? _drained;
+
+  bool _closing(String? path) =>
+      _retiredHandles.isNotEmpty ||
+      ((_destroyed || _disposeDeferred) &&
+          (path == null || _openPath == path));
+
+  /// purpose: Resolves once the store at [dbPath] (null: every store) that its
+  ///   owner released is really closed: the deferred destroys have run and the
+  ///   core's closing threads have finished. Never blocks the UI isolate.
+  ///   Await it before deleting a store directory.
+  static Future<void> storeClosed(String? dbPath) async {
+    while (true) {
+      final closing =
+          _busyBackends.where((b) => b._closing(dbPath)).toList();
+      if (closing.isEmpty) break;
+      await Future.wait(
+          [for (final b in closing) (b._drained ??= Completer<void>()).future]);
+    }
+    await _waitTeardownIsolate(dbPath ?? '');
+  }
+
+  static Future<void> _waitTeardownIsolate(String dbPath) => Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) return;
+        final wait = lib.lookupFunction<_WaitTeardownC, _WaitTeardownDart>(
+            'barechat_wait_teardown');
+        final p = dbPath.toNativeUtf8(allocator: malloc);
+        try {
+          wait(p);
+        } finally {
+          malloc.free(p);
+        }
+      });
+  // END_STORE_CLOSED
+
   /// The last in-flight background read ended: run what was held back for it.
   void _readsDrained() {
+    _busyBackends.remove(this);
     for (final h in _retiredHandles) {
       _destroy(h);
     }
@@ -707,6 +752,8 @@
         _handle = nullptr;
       }
     }
+    _drained?.complete();
+    _drained = null;
   }
 
   @visibleForTesting
@@ -762,6 +809,7 @@
     _check();
     // Same rule as [init]: never overwrite a live handle.
     _releaseLiveHandle();
+    _openPath = dbPath;
     final address = await _initIsolate(dbPath, storeKey ?? '');
     if (_destroyed) {
       // Disposed while the core was opening: free what it just made.
@@ -1627,20 +1675,41 @@
   Future<String> importSession(String dbPath, String exportJson, String passphrase,
       {String? storeKey}) async {
     _check();
-    final d = _toUtf8(dbPath);
-    final e = _toUtf8(exportJson);
-    final p = _toUtf8(passphrase);
-    // At-rest key of the store being imported INTO — distinct from
-    // [passphrase], which unwraps the export file itself. Without it the
-    // imported access token lands on disk in plaintext.
-    final k = _toUtf8(storeKey ?? '');
-    try {
-      final ptr = _importSession(d, e, p, k);
-      final json = _fromUtf8(ptr);
-      final data = decodeCoreJson(json) as Map<String, dynamic>;
-      return data['homeserver']?.toString() ?? '';
-    } finally { malloc.free(d); malloc.free(e); malloc.free(p); malloc.free(k); }
+    // Off the UI isolate: the core first waits for a teardown of this path.
+    await storeClosed(dbPath);
+    final json = await _importSessionIsolate(
+        dbPath, exportJson, passphrase, storeKey ?? '');
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
+    return data['homeserver']?.toString() ?? '';
   }
+
+  /// [storeKey] is the at-rest key of the store being imported INTO, distinct
+  /// from [passphrase], which unwraps the export file; without it the imported
+  /// access token would land on disk in plaintext.
+  static Future<String> _importSessionIsolate(String dbPath, String exportJson,
+          String passphrase, String storeKey) =>
+      Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+        final call =
+            lib.lookupFunction<_ImportSessionC, _ImportSessionDart>(
+                'barechat_import_session');
+        final free = lib.lookupFunction<_FreeStringC, _FreeStringDart>(
+            'barechat_free_string');
+        final args = [
+          for (final a in [dbPath, exportJson, passphrase, storeKey])
+            a.toNativeUtf8(allocator: malloc)
+        ];
+        try {
+          final out = call(args[0], args[1], args[2], args[3]);
+          if (out == nullptr) return '';
+          final s = out.toDartString();
+          free(out);
+          return s;
+        } finally {
+          args.forEach(malloc.free);
+        }
+      });
   @override Future<String?> getProfileField(String key) async {
     _check();
     final address = _handle.address;
@@ -2970,6 +3039,7 @@
     if (!_available) return -1;
     // The core call blocks on a network fetch (up to 10 s), so it runs on a
     // background isolate, with the same dispose guard as the profile reads.
+    _busyBackends.add(this);
     _ownProfileReadsInFlight++;
     try {
       final address = _handle.address;
@@ -3252,14 +3322,23 @@
   @override
   Future<void> wipeStore(String dbPath) async {
     _check();
-    final p = _toUtf8(dbPath);
-    try {
-      final rc = _wipeStore(p);
-      if (rc != 0 && rc != 1) throw _coreError(_lastFfiError('Wipe store'));
-    } finally {
-      malloc.free(p);
-    }
+    await storeClosed(dbPath);
+    final rc = await _wipeStoreIsolate(dbPath);
+    if (rc != 0 && rc != 1) throw _coreError('Wipe store failed');
   }
+
+  static Future<int> _wipeStoreIsolate(String dbPath) => Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+        final wipe = lib.lookupFunction<_WipeStoreC, _WipeStoreDart>(
+            'barechat_wipe_store');
+        final p = dbPath.toNativeUtf8(allocator: malloc);
+        try {
+          return wipe(p);
+        } finally {
+          malloc.free(p);
+        }
+      });
 // END_FFI_OVERRIDES_TPL
 /// How long an authentication answer may stay empty before the wait is called
 /// off, and how often it is asked in the meantime.

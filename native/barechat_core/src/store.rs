@@ -304,6 +304,15 @@ pub(crate) fn wait_teardown(path: Option<&str>) {
         }
     }
 }
+
+/// purpose: [wait_teardown] for the shell: returns once no destroyed handle
+///   still holds the store at `db_path` (NULL or empty: any store), so its
+///   files can be deleted. Blocks: call it off the UI isolate.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_wait_teardown(db_path: *const c_char) {
+    let path = if db_path.is_null() { "" } else { unsafe { cstr(db_path) } };
+    wait_teardown((!path.is_empty()).then_some(path));
+}
 // END_STORE_TEARDOWN
 
 #[unsafe(no_mangle)]

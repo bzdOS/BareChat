@@ -207,6 +207,8 @@ pub extern "C" fn barechat_import_session(
         Ok(s) => s,
         Err(e) => return to_c_string(&serde_json::json!({"error": e}).to_string()),
     };
+    // A client of this path may still be closing: never write under it.
+    crate::store::wait_teardown(Some(db_path));
     if let Err(e) = std::fs::create_dir_all(db_path) {
         return to_c_string(&serde_json::json!({"error": format!("Could not prepare local storage: {e}")}).to_string());
     }

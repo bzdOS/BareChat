@@ -74,6 +74,9 @@ functions:
   - name: barechat_wipe_store
     params: [{name: db_path, type: string}]
     ret: i32
+  - name: barechat_wait_teardown
+    params: [{name: db_path, type: string}]
+    ret: void
   - name: barechat_random_bytes_base64
     params:
       - {name: n, type: u32}

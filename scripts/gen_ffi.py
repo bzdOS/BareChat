@@ -146,6 +146,9 @@ def _auto_exclude(cfg: GenConfig) -> set:
         # Room-open / chat-list reads that wait inside block_on: overrides on
         # the template that run the call off the UI isolate.
         f'{p}get_pending_sends',
+        # Store files: each waits for a closing client, so their overrides run
+        # them on a background isolate.
+        f'{p}wipe_store', f'{p}import_session', f'{p}wait_teardown',
         # The join with server-name hints: called only by joinRoom's override.
         f'{p}join_room_via',
         # Writes that wait on the server (room tags, mute, power level, avatars,
@@ -389,6 +392,9 @@ def _lookup_only(fn, cfg):
     if fn.get('job'):
         return True
     return fn['name'] in (f'{cfg.prefix}media_upload_limit',
+                          f'{cfg.prefix}wipe_store',
+                          f'{cfg.prefix}import_session',
+                          f'{cfg.prefix}wait_teardown',
                           f'{cfg.prefix}uia_fallback_url',
                           # Public room directory: resolved on the isolate that
                           # makes the request (the override), like get_rooms.

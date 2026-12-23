@@ -59,6 +59,9 @@ typedef _StoreStateDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _WipeStoreC = Int32 Function(Pointer<Utf8>);
 typedef _WipeStoreDart = int Function(Pointer<Utf8>);
 
+typedef _WaitTeardownC = Void Function(Pointer<Utf8>);
+typedef _WaitTeardownDart = void Function(Pointer<Utf8>);
+
 typedef _RandomBytesBase64C = Pointer<Utf8> Function(Uint32);
 typedef _RandomBytesBase64Dart = Pointer<Utf8> Function(int);
 
@@ -608,7 +611,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _LastErrorDart _lastError;
   late final _InitDart _init;
   late final _StoreStateDart _storeState;
-  late final _WipeStoreDart _wipeStore;
   late final _RandomBytesBase64Dart _randomBytesBase64;
   late final _DestroyDart _destroy;
   late final _LoginDart _login;
@@ -660,7 +662,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _GetIgnoredUsersStartDart _getIgnoredUsersStart;
   late final _GetAccessTokenDart _getAccessToken;
   late final _ExportSessionDart _exportSession;
-  late final _ImportSessionDart _importSession;
   late final _LoginWithTokenDart _loginWithToken;
   late final _LoginWithAccessTokenDart _loginWithAccessToken;
   late final _DiscoverHomeserverDart _discoverHomeserver;
@@ -739,7 +740,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _lastError = PerfTrace.w1('last_error', _native<_LastErrorDart>('barechat_last_error', () => _lib!.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error')));
     _init = PerfTrace.w2('init', _native<_InitDart>('barechat_init', () => _lib!.lookupFunction<_InitC, _InitDart>('barechat_init')));
     _storeState = PerfTrace.w1('store_state', _native<_StoreStateDart>('barechat_store_state', () => _lib!.lookupFunction<_StoreStateC, _StoreStateDart>('barechat_store_state')));
-    _wipeStore = PerfTrace.w1('wipe_store', _native<_WipeStoreDart>('barechat_wipe_store', () => _lib!.lookupFunction<_WipeStoreC, _WipeStoreDart>('barechat_wipe_store')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_WipeStoreC, _WipeStoreDart>('barechat_wipe_store');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_WaitTeardownC, _WaitTeardownDart>('barechat_wait_teardown');
     _randomBytesBase64 = PerfTrace.w1('random_bytes_base64', _native<_RandomBytesBase64Dart>('barechat_random_bytes_base64', () => _lib!.lookupFunction<_RandomBytesBase64C, _RandomBytesBase64Dart>('barechat_random_bytes_base64')));
     _destroy = PerfTrace.w1('destroy', _native<_DestroyDart>('barechat_destroy', () => _lib!.lookupFunction<_DestroyC, _DestroyDart>('barechat_destroy')));
     _login = PerfTrace.w4('login', _native<_LoginDart>('barechat_login', () => _lib!.lookupFunction<_LoginC, _LoginDart>('barechat_login')));
@@ -1007,7 +1013,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _getIgnoredUsersStart = PerfTrace.w2('get_ignored_users_start', _native<_GetIgnoredUsersStartDart>('barechat_get_ignored_users_start', () => _lib!.lookupFunction<_GetIgnoredUsersStartC, _GetIgnoredUsersStartDart>('barechat_get_ignored_users_start')));
     _getAccessToken = PerfTrace.w1('get_access_token', _native<_GetAccessTokenDart>('barechat_get_access_token', () => _lib!.lookupFunction<_GetAccessTokenC, _GetAccessTokenDart>('barechat_get_access_token')));
     _exportSession = PerfTrace.w2('export_session', _native<_ExportSessionDart>('barechat_export_session', () => _lib!.lookupFunction<_ExportSessionC, _ExportSessionDart>('barechat_export_session')));
-    _importSession = PerfTrace.w4('import_session', _native<_ImportSessionDart>('barechat_import_session', () => _lib!.lookupFunction<_ImportSessionC, _ImportSessionDart>('barechat_import_session')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_ImportSessionC, _ImportSessionDart>('barechat_import_session');
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_SendPollResponseC, _SendPollResponseDart>('barechat_send_poll_response');
@@ -1367,6 +1375,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       // An init after dispose() brings the backend back to life, so a later
       // dispose() destroys this handle instead of returning early.
       _destroyed = false;
+      _openPath = dbPath;
       _handle = _init(path, key);
     } finally {
       // The Rust side copies both out of these buffers before returning
@@ -1717,6 +1726,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// arrives while it is inside the core waits for it (see
   /// [_ownProfileReadsInFlight]).
   Future<T> _guardedOffIsolate<T>(Future<T> Function() run) async {
+    _busyBackends.add(this);
     _ownProfileReadsInFlight++;
     try {
       return await run();
@@ -1985,8 +1995,51 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     }
   }
 
+  // START_STORE_CLOSED
+  /// The store this backend was last opened on.
+  String? _openPath;
+  /// Backends with calls inside the core: a destroy they were asked for is
+  /// still to come, and the core does not know of it yet.
+  static final _busyBackends = <RustSdkBackend>{};
+  Completer<void>? _drained;
+
+  bool _closing(String? path) =>
+      _retiredHandles.isNotEmpty ||
+      ((_destroyed || _disposeDeferred) &&
+          (path == null || _openPath == path));
+
+  /// purpose: Resolves once the store at [dbPath] (null: every store) that its
+  ///   owner released is really closed: the deferred destroys have run and the
+  ///   core's closing threads have finished. Never blocks the UI isolate.
+  ///   Await it before deleting a store directory.
+  static Future<void> storeClosed(String? dbPath) async {
+    while (true) {
+      final closing =
+          _busyBackends.where((b) => b._closing(dbPath)).toList();
+      if (closing.isEmpty) break;
+      await Future.wait(
+          [for (final b in closing) (b._drained ??= Completer<void>()).future]);
+    }
+    await _waitTeardownIsolate(dbPath ?? '');
+  }
+
+  static Future<void> _waitTeardownIsolate(String dbPath) => Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) return;
+        final wait = lib.lookupFunction<_WaitTeardownC, _WaitTeardownDart>(
+            'barechat_wait_teardown');
+        final p = dbPath.toNativeUtf8(allocator: malloc);
+        try {
+          wait(p);
+        } finally {
+          malloc.free(p);
+        }
+      });
+  // END_STORE_CLOSED
+
   /// The last in-flight background read ended: run what was held back for it.
   void _readsDrained() {
+    _busyBackends.remove(this);
     for (final h in _retiredHandles) {
       _destroy(h);
     }
@@ -1999,6 +2052,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         _handle = nullptr;
       }
     }
+    _drained?.complete();
+    _drained = null;
   }
 
   @visibleForTesting
@@ -2054,6 +2109,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _check();
     // Same rule as [init]: never overwrite a live handle.
     _releaseLiveHandle();
+    _openPath = dbPath;
     final address = await _initIsolate(dbPath, storeKey ?? '');
     if (_destroyed) {
       // Disposed while the core was opening: free what it just made.
@@ -2919,20 +2975,41 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   Future<String> importSession(String dbPath, String exportJson, String passphrase,
       {String? storeKey}) async {
     _check();
-    final d = _toUtf8(dbPath);
-    final e = _toUtf8(exportJson);
-    final p = _toUtf8(passphrase);
-    // At-rest key of the store being imported INTO — distinct from
-    // [passphrase], which unwraps the export file itself. Without it the
-    // imported access token lands on disk in plaintext.
-    final k = _toUtf8(storeKey ?? '');
-    try {
-      final ptr = _importSession(d, e, p, k);
-      final json = _fromUtf8(ptr);
-      final data = decodeCoreJson(json) as Map<String, dynamic>;
-      return data['homeserver']?.toString() ?? '';
-    } finally { malloc.free(d); malloc.free(e); malloc.free(p); malloc.free(k); }
+    // Off the UI isolate: the core first waits for a teardown of this path.
+    await storeClosed(dbPath);
+    final json = await _importSessionIsolate(
+        dbPath, exportJson, passphrase, storeKey ?? '');
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
+    return data['homeserver']?.toString() ?? '';
   }
+
+  /// [storeKey] is the at-rest key of the store being imported INTO, distinct
+  /// from [passphrase], which unwraps the export file; without it the imported
+  /// access token would land on disk in plaintext.
+  static Future<String> _importSessionIsolate(String dbPath, String exportJson,
+          String passphrase, String storeKey) =>
+      Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+        final call =
+            lib.lookupFunction<_ImportSessionC, _ImportSessionDart>(
+                'barechat_import_session');
+        final free = lib.lookupFunction<_FreeStringC, _FreeStringDart>(
+            'barechat_free_string');
+        final args = [
+          for (final a in [dbPath, exportJson, passphrase, storeKey])
+            a.toNativeUtf8(allocator: malloc)
+        ];
+        try {
+          final out = call(args[0], args[1], args[2], args[3]);
+          if (out == nullptr) return '';
+          final s = out.toDartString();
+          free(out);
+          return s;
+        } finally {
+          args.forEach(malloc.free);
+        }
+      });
   @override Future<String?> getProfileField(String key) async {
     _check();
     final address = _handle.address;
@@ -4575,6 +4652,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     if (!_available) return -1;
     // The core call blocks on a network fetch (up to 10 s), so it runs on a
     // background isolate, with the same dispose guard as the profile reads.
+    _busyBackends.add(this);
     _ownProfileReadsInFlight++;
     try {
       final address = _handle.address;
@@ -4857,14 +4935,23 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   @override
   Future<void> wipeStore(String dbPath) async {
     _check();
-    final p = _toUtf8(dbPath);
-    try {
-      final rc = _wipeStore(p);
-      if (rc != 0 && rc != 1) throw _coreError(_lastFfiError('Wipe store'));
-    } finally {
-      malloc.free(p);
-    }
+    await storeClosed(dbPath);
+    final rc = await _wipeStoreIsolate(dbPath);
+    if (rc != 0 && rc != 1) throw _coreError('Wipe store failed');
   }
+
+  static Future<int> _wipeStoreIsolate(String dbPath) => Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+        final wipe = lib.lookupFunction<_WipeStoreC, _WipeStoreDart>(
+            'barechat_wipe_store');
+        final p = dbPath.toNativeUtf8(allocator: malloc);
+        try {
+          return wipe(p);
+        } finally {
+          malloc.free(p);
+        }
+      });
 // END_FFI_OVERRIDES_TPL
   @override
   void dispose() {

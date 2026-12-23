@@ -22,9 +22,14 @@ ALLOWED = {
 }
 
 
+# What holds the calling thread: a future driven to the end, a teardown still
+# closing a store, a condition variable.
+WAITS = re.compile(r"block_on|\bwait_teardown\(|\.wait(?:_timeout)?(?:_while)?\(")
+
+
 # START_UI_BOUND_BLOCKING
 # purpose: The symbols the backend resolves into a UI-isolate field whose core
-#   function body contains block_on.
+#   function body waits (see WAITS).
 def ui_bound_blocking():
     dart = (ROOT / "lib/barechat/backend/rust_sdk_backend.dart").read_text()
     bound = set(re.findall(
@@ -34,7 +39,7 @@ def ui_bound_blocking():
         text = source.read_text()
         for found in re.finditer(r'extern "C" fn (barechat_\w+)\b', text):
             body = text[found.start():text.find("\n}\n", found.start())]
-            if "block_on" in body:
+            if WAITS.search(body):
                 blocking.add(found.group(1))
     return bound, blocking
 # END_UI_BOUND_BLOCKING

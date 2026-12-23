@@ -251,9 +251,12 @@ class AccountManager extends ChangeNotifier {
   /// handle still needs would be far worse than the stray directory this
   /// exists to remove, so a failure here is swallowed rather than allowed to
   /// break a successful login.
-  void _discardStoreDir(String db, {required String keep}) {
+  Future<void> _discardStoreDir(String db, {required String keep}) async {
     if (db == keep) return;
     try {
+      // The client of [db] closes in the background: deleting under it fails
+      // on Windows and would leave the store, messages included, on disk.
+      await RustSdkBackend.storeClosed(db);
       final type = FileSystemEntity.typeSync(db);
       if (type == FileSystemEntityType.directory) {
         Directory(db).deleteSync(recursive: true);
@@ -308,7 +311,7 @@ class AccountManager extends ChangeNotifier {
         await _stopBackgroundSession(userId);
         // Never delete a store another record (or the open backend) uses.
         if (!_accounts.any((a) => a.dbPath == oldDb)) {
-          _discardStoreDir(oldDb, keep: db);
+          await _discardStoreDir(oldDb, keep: db);
         }
         // The account this login displaced (a different user) keeps syncing
         // in the background, as for a brand-new additional account.
