@@ -653,6 +653,15 @@ impl ChatListModel {
         dropped
     }
 
+    /// Ids of the rooms the account is joined to.
+    pub fn joined_ids(&self) -> HashSet<String> {
+        self.rooms
+            .values()
+            .filter(|x| x.r.membership == Membership::Join)
+            .map(|x| x.r.id.clone())
+            .collect()
+    }
+
     /// Joined rooms the sync left with NO evidence at all: no previewable
     /// latest event and no event time, or no member count (a direct chat
     /// excepted from the count rule). Only the server can say more about them.

@@ -181,6 +181,8 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 matrix-sdk-sqlite = { version = "0.21.0", default-features = false, features = ["bundled"] }
 
 [dev-dependencies]
+# Tests of retry pauses move tokio's clock instead of waiting.
+tokio = { version = "1", features = ["test-util"] }
 # Hybrid backup sealing tests call the KEM traits (Encapsulate/Decapsulate)
 # directly; the library itself reaches ML-KEM only through the vendored crypto
 # crate, so this is test-only. Same version the vendored crate adds.

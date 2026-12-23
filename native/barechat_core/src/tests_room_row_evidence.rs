@@ -249,11 +249,14 @@ mod room_row_evidence_tests {
                         else if path.contains("/messages") { hits.lock().unwrap().push("messages".into()); messages.clone() }
                         else if path.contains("/members") { hits.lock().unwrap().push("members".into()); members.clone() }
                         else { "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_owned() };
-                    // An empty `/messages` body is a server that refuses the page.
-                    let (status, out) = if path.contains("/messages") && out.is_empty() {
-                        ("403 Forbidden", r#"{"errcode":"M_FORBIDDEN","error":"refused"}"#.to_owned())
-                    } else {
-                        ("200 OK", out)
+                    // An empty `/messages` body is a server that refuses the page;
+                    // "!500", "!429" and "!drop" are a failing, a busy and a lost one.
+                    let (status, out) = match out.as_str() {
+                        "!drop" => return,
+                        "!500" => ("500 Internal Server Error", r#"{"errcode":"M_UNKNOWN","error":"down"}"#.to_owned()),
+                        "!429" => ("429 Too Many Requests", r#"{"errcode":"M_LIMIT_EXCEEDED","error":"slow","retry_after_ms":90000}"#.to_owned()),
+                        "" if path.contains("/messages") => ("403 Forbidden", r#"{"errcode":"M_FORBIDDEN","error":"refused"}"#.to_owned()),
+                        _ => ("200 OK", out),
                     };
                     let resp = format!(
                         "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
@@ -264,30 +267,61 @@ mod room_row_evidence_tests {
         }
     }
 
+    /// A signed-in client of `serve_full` that has taken the first sync, with
+    /// the SDK's own request retries off.
+    async fn synced_client(label: &str, url: &str) -> (Client, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("bc_row_{label}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let client = Client::builder().homeserver_url(url).sqlite_store(&dir, None).handle_refresh_tokens()
+            .request_config(matrix_sdk::config::RequestConfig::new().disable_retry())
+            .build().await.unwrap();
+        client.restore_session(MatrixSession {
+            meta: matrix_sdk::SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: format!("TK{label}").as_str().into() },
+            tokens: matrix_sdk::SessionTokens { access_token: "tok_tk".into(), refresh_token: None },
+        }).await.unwrap();
+        let _ = client.event_cache().expect("event cache").subscribe_to_room_generic_updates();
+        client.sync_once(SyncSettings::default().timeout(Duration::from_secs(2))).await.expect("sync");
+        (client, dir)
+    }
+
+    fn joined_row(membership: &str) -> [serde_json::Value; 1] {
+        [serde_json::json!({ "id": ROOM, "membership": membership })]
+    }
+
+    /// One tick's hydration, run to its end. Whether it asked for the page.
+    async fn hydrate_asks(acc: &Arc<AccountState>, client: &Client, hits: &Mutex<Vec<String>>) -> bool {
+        let asked = || hits.lock().unwrap().iter().filter(|h| *h == "messages").count();
+        let before = asked();
+        crate::chat_list_hydrate::spawn_hydration(&tokio::runtime::Handle::current(), acc.clone(), client.clone());
+        tokio::time::timeout(Duration::from_secs(60), async {
+            while acc.hydrate_gate.is_running() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }).await.expect("hydration did not finish");
+        asked() > before
+    }
+
+    /// Moves tokio's clock forward without waiting.
+    async fn skip(secs: u64) {
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(secs)).await;
+        tokio::time::resume();
+    }
+
     /// The page read failed while the member list loaded: nothing is taken from
-    /// the local cache (it holds the sync's tail, which may be behind), and the
-    /// room is asked again on a later tick.
+    /// the local cache (it holds the sync's tail, which may be behind).
     #[tokio::test]
-    async fn unread_server_page_chooses_no_preview_and_is_retried() {
+    async fn unread_server_page_chooses_no_preview() {
         let hits = Arc::new(Mutex::new(Vec::new()));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let sync = body_with(state_no_members(), nosummary(), vec![encrypted(1, TS_LAST)], true);
         let server = tokio::spawn(serve_full(listener, sync, String::new(), members_body(), hits.clone()));
-        let dir = std::env::temp_dir().join(format!("bc_row_nopage_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let client = Client::builder().homeserver_url(&url).sqlite_store(&dir, None).handle_refresh_tokens().build().await.unwrap();
-        client.restore_session(MatrixSession {
-            meta: matrix_sdk::SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: "TKNOPAGE".into() },
-            tokens: matrix_sdk::SessionTokens { access_token: "tok_tk".into(), refresh_token: None },
-        }).await.unwrap();
-        let ec = client.event_cache().expect("event cache");
-        let _ = ec.subscribe_to_room_generic_updates();
-        client.sync_once(SyncSettings::default().timeout(Duration::from_secs(2))).await.expect("sync");
+        let (client, dir) = synced_client("nopage", &url).await;
         // Precondition: the local cache does hold a previewable event.
         let room = client.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
-        let (cache, _handles) = ec.room(room.room_id()).await.unwrap();
+        let (cache, _handles) = client.event_cache().unwrap().room(room.room_id()).await.unwrap();
         tokio::time::timeout(Duration::from_secs(60), async {
             while cache.events().await.unwrap().is_empty() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
@@ -295,28 +329,70 @@ mod room_row_evidence_tests {
         }).await.expect("the sync's event did not reach the cache");
 
         let got = crate::chat_list_hydrate::backfill_room(&client, ROOM).await.expect("members were read");
-        assert!(!got.page_read);
+        assert_eq!(got.page_failure, Some(crate::chat_list_hydrate::ReadFailure::Refused));
         assert!(got.preview.is_none(), "no preview without a server page");
         assert_eq!(got.time, 0);
         assert_eq!(got.members, 3);
         assert!(hits.lock().unwrap().iter().any(|h| h == "messages"), "the page was asked for");
-
-        // The same through the hydration task: the next tick asks again.
-        let acc = Arc::new(AccountState::default());
-        acc.feed_chat_list(Some("@alice:localhost"), &[serde_json::json!({"id": ROOM, "membership": "join"})], false);
-        let asked = || hits.lock().unwrap().iter().filter(|h| *h == "messages").count();
-        for tick in 0..2 {
-            let before = asked();
-            crate::chat_list_hydrate::spawn_hydration(&tokio::runtime::Handle::current(), acc.clone(), client.clone());
-            tokio::time::timeout(Duration::from_secs(60), async {
-                while acc.hydrate_gate.is_running() {
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                }
-            }).await.expect("hydration did not finish");
-            assert!(asked() > before, "tick {tick} asked for the page");
-        }
         server.abort();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A refused room is not asked again on later ticks, however late; leaving
+    /// and joining it again is what allows one more read.
+    #[tokio::test]
+    async fn refused_page_is_not_asked_again_until_membership_changes() {
+        let hits = Arc::new(Mutex::new(Vec::new()));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let sync = body_with(state_no_members(), nosummary(), vec![], true);
+        let server = tokio::spawn(serve_full(listener, sync, String::new(), members_body(), hits.clone()));
+        let (client, dir) = synced_client("refused", &url).await;
+        let acc = Arc::new(AccountState::default());
+        acc.feed_chat_list(Some("@alice:localhost"), &joined_row("join"), false);
+        assert!(hydrate_asks(&acc, &client, &hits).await, "the first tick asks");
+        for secs in [0, 31, 24 * 3600] {
+            skip(secs).await;
+            assert!(!hydrate_asks(&acc, &client, &hits).await, "asked a refusing server again after {secs} s");
+        }
+        acc.feed_chat_list(Some("@alice:localhost"), &joined_row("leave"), false);
+        assert!(!hydrate_asks(&acc, &client, &hits).await, "a left room is not asked for");
+        acc.feed_chat_list(Some("@alice:localhost"), &joined_row("join"), false);
+        assert!(hydrate_asks(&acc, &client, &hits).await, "joined again: asked once more");
+        server.abort();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A server that is failing, busy or unreachable is asked again, at most
+    /// once per 30 s, with a growing pause and not before its `retry_after`.
+    #[tokio::test]
+    async fn failed_page_is_retried_with_a_growing_pause() {
+        // (mock reply, pauses after the 1st and the 2nd failed read in seconds)
+        for (label, reply, first, second) in [
+            ("s500", "!500", 30, 60),
+            ("s429", "!429", 90, 90),
+            ("drop", "!drop", 30, 60),
+        ] {
+            let hits = Arc::new(Mutex::new(Vec::new()));
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            let sync = body_with(state_no_members(), nosummary(), vec![], true);
+            let members = if reply == "!drop" { reply.to_owned() } else { members_body() };
+            let server = tokio::spawn(serve_full(listener, sync, reply.to_owned(), members, hits.clone()));
+            let (client, dir) = synced_client(label, &url).await;
+            let acc = Arc::new(AccountState::default());
+            acc.feed_chat_list(Some("@alice:localhost"), &joined_row("join"), false);
+            assert!(hydrate_asks(&acc, &client, &hits).await, "{label}: the first tick asks");
+            for pause in [first, second] {
+                assert!(!hydrate_asks(&acc, &client, &hits).await, "{label}: asked again on the next tick");
+                skip(pause - 2).await;
+                assert!(!hydrate_asks(&acc, &client, &hits).await, "{label}: asked before {pause} s passed");
+                skip(3).await;
+                assert!(hydrate_asks(&acc, &client, &hits).await, "{label}: not asked after {pause} s");
+            }
+            server.abort();
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     /// The production path of a fresh sign-in: the first sync tick as the sync

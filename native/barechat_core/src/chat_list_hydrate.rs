@@ -11,7 +11,9 @@
 //!   across an await. Only the backfill reaches the network, and only for a
 //!   joined room the sync left with no evidence (no event, no time, no member
 //!   count: e.g. the first sync of a fresh sign-in returned neither summary
-//!   nor members nor a usable timeline), once per room.
+//!   nor members nor a usable timeline), once per room. A read the server
+//!   refused is not repeated until a restart or a membership change; one that
+//!   failed otherwise is repeated on a later tick with a growing pause.
 //!   The preview is NOT chosen here: Dart is the one place a preview is
 //!   chosen, and the core takes the event it chose through
 //!   `barechat_chat_list_latest_event` (chat_list.rs `set_latest_event`).
@@ -21,14 +23,20 @@
 use crate::chat_list::{ChatListModel, LatestEvent, pick_preview};
 use crate::client_types::AccountState;
 use matrix_sdk::Client;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
+use tokio::time::Instant;
 
 /// Rooms read at once by one hydration pass.
 const HYDRATE_CONCURRENCY: usize = 8;
 /// Events one backfill page asks the server for.
 const BACKFILL_EVENTS: u16 = 20;
+/// Pause after the first failed read; doubles with every further failure.
+const RETRY_FIRST: Duration = Duration::from_secs(30);
+/// The pause stops growing here (a server's `retry_after` may ask for more).
+const RETRY_MAX: Duration = Duration::from_secs(15 * 60);
 
 /// One hydration task per account at a time; a request that arrives while one
 /// runs makes it run once more instead of starting a second.
@@ -36,9 +44,60 @@ const BACKFILL_EVENTS: u16 = 20;
 pub(crate) struct HydrateGate {
     running: AtomicBool,
     again: AtomicBool,
-    /// Rooms already asked of the server by the backfill (once each, unless the
-    /// read failed).
-    backfilled: Mutex<HashSet<String>>,
+    /// What the backfill learned about each room it has asked the server for.
+    backfilled: Mutex<HashMap<String, Asked>>,
+}
+
+/// Whether a room may be asked of the server again.
+enum Asked {
+    /// The page was read.
+    Done,
+    /// The server refused the read.
+    Refused,
+    /// The read failed `failures` times in a row; not before `at`.
+    Later { at: Instant, failures: u32 },
+}
+
+/// Why a server read did not happen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReadFailure {
+    /// The server answered that it will not serve this room (403, 404).
+    Refused,
+    /// No answer, a busy or failing server, or a local error.
+    Transient { retry_after: Option<Duration> },
+}
+
+fn read_failure(e: &matrix_sdk::Error) -> ReadFailure {
+    use ruma::api::error::{ErrorKind, RetryAfter};
+    if matches!(e.as_client_api_error().map(|c| c.status_code.as_u16()), Some(403 | 404)) {
+        return ReadFailure::Refused;
+    }
+    let retry_after = match e.client_api_error_kind() {
+        Some(ErrorKind::LimitExceeded(data)) => data.retry_after.map(|r| match r {
+            RetryAfter::Delay(d) => d,
+            RetryAfter::DateTime(at) => at.duration_since(SystemTime::now()).unwrap_or_default(),
+        }),
+        _ => None,
+    };
+    ReadFailure::Transient { retry_after }
+}
+
+impl Asked {
+    /// The entry that follows `before` after a read that ended in `failure`.
+    fn after(before: Option<&Asked>, failure: Option<ReadFailure>, now: Instant) -> Asked {
+        match failure {
+            None => Asked::Done,
+            Some(ReadFailure::Refused) => Asked::Refused,
+            Some(ReadFailure::Transient { retry_after }) => {
+                let failures = match before {
+                    Some(Asked::Later { failures, .. }) => failures.saturating_add(1),
+                    _ => 1,
+                };
+                let grown = RETRY_FIRST.saturating_mul(1u32 << (failures - 1).min(16)).min(RETRY_MAX);
+                Asked::Later { at: now + grown.max(retry_after.unwrap_or_default()), failures }
+            }
+        }
+    }
 }
 
 impl HydrateGate {
@@ -96,38 +155,46 @@ fn lock_model(account: &AccountState) -> std::sync::MutexGuard<'_, ChatListModel
 async fn hydrate_pass(account: &AccountState, client: &Client) {
     let ids = lock_model(account).room_ids();
 
-    // 1. Rooms the sync left with no evidence at all: ask the server once.
+    // 1. Rooms the sync left with no evidence at all: ask the server.
     let todo_fill: Vec<String> = {
-        let need = lock_model(account).needs_backfill();
-        let mut done = account.hydrate_gate.backfilled.lock().unwrap_or_else(|e| e.into_inner());
-        need.into_iter().filter(|id| done.insert(id.clone())).collect()
+        let (need, joined) = {
+            let m = lock_model(account);
+            (m.needs_backfill(), m.joined_ids())
+        };
+        let mut asked = account.hydrate_gate.backfilled.lock().unwrap_or_else(|e| e.into_inner());
+        // Leaving a room forgets what was learned about it.
+        asked.retain(|id, _| joined.contains(id));
+        let now = Instant::now();
+        need.into_iter()
+            .filter(|id| match asked.get(id) {
+                None => true,
+                Some(Asked::Later { at, .. }) => now >= *at,
+                Some(Asked::Done | Asked::Refused) => false,
+            })
+            .collect()
     };
     if !todo_fill.is_empty() {
-        let filled: Vec<(String, Result<Backfill, ()>)> =
+        let filled: Vec<(String, Result<Backfill, ReadFailure>)> =
             map_owned_bounded(todo_fill, client, |c, id| async move {
                 let r = backfill_room(&c, &id).await;
                 (id, r)
             })
             .await;
         for (id, r) in filled {
-            match r {
+            let failure = match r {
                 Ok(b) => {
                     let mut m = lock_model(account);
                     if let Some(ev) = b.preview {
                         m.set_latest_event(&id, ev);
                     }
                     m.apply_backfill(&id, b.time, b.members);
-                    drop(m);
-                    // No page was read: ask again on a later tick.
-                    if !b.page_read {
-                        account.hydrate_gate.backfilled.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
-                    }
+                    b.page_failure
                 }
-                // The read failed (offline): a later tick may try again.
-                Err(()) => {
-                    account.hydrate_gate.backfilled.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
-                }
-            }
+                Err(failure) => Some(failure),
+            };
+            let mut asked = account.hydrate_gate.backfilled.lock().unwrap_or_else(|e| e.into_inner());
+            let next = Asked::after(asked.get(&id), failure, Instant::now());
+            asked.insert(id, next);
         }
     }
 
@@ -212,29 +279,36 @@ pub(crate) struct Backfill {
     pub time: i64,
     /// Joined members once loaded; 0 = unknown.
     pub members: u32,
-    /// Whether the back-pagination page was read. Without it `preview` and
-    /// `time` are empty: the local cache may be older than the room's latest
-    /// event.
-    pub page_read: bool,
+    /// Why the back-pagination page was not read; `None` when it was. Without
+    /// the page `preview` and `time` are empty: the local cache may be older
+    /// than the room's latest event.
+    pub page_failure: Option<ReadFailure>,
 }
 
 /// One back-pagination page of the room's timeline (the newest events, an
 /// undecryptable one included) and the member list, then what the local cache
-/// and store hold. `Err` only when no read could reach the server.
-pub(crate) async fn backfill_room(client: &Client, room_id: &str) -> Result<Backfill, ()> {
+/// and store hold. `Err` when neither the page nor the members could be read.
+pub(crate) async fn backfill_room(client: &Client, room_id: &str) -> Result<Backfill, ReadFailure> {
     use matrix_sdk::RoomMemberships;
-    let rid = ruma::RoomId::parse(room_id).map_err(|_| ())?;
-    let room = client.get_room(&rid).ok_or(())?;
-    let ec = client.event_cache().ok_or(())?;
-    let (cache, _handles) = ec.room(room.room_id()).await.map_err(|_| ())?;
+    use matrix_sdk::event_cache::EventCacheError;
+    const LOCAL: ReadFailure = ReadFailure::Transient { retry_after: None };
+    let rid = ruma::RoomId::parse(room_id).map_err(|_| LOCAL)?;
+    let room = client.get_room(&rid).ok_or(LOCAL)?;
+    let ec = client.event_cache().ok_or(LOCAL)?;
+    let (cache, _handles) = ec.room(room.room_id()).await.map_err(|_| LOCAL)?;
     let paged = cache.pagination().run_backwards_once(BACKFILL_EVENTS).await;
     let members_ok = room.sync_members().await.is_ok();
-    if paged.is_err() && !members_ok {
-        return Err(());
+    let page_failure = paged.err().map(|e| match e {
+        EventCacheError::PaginationError(e) => read_failure(&e),
+        _ => LOCAL,
+    });
+    if let Some(failure) = page_failure {
+        if !members_ok {
+            return Err(failure);
+        }
     }
-    let page_read = paged.is_ok();
-    let jsons: Vec<serde_json::Value> = if page_read {
-        let events = cache.events().await.map_err(|_| ())?;
+    let jsons: Vec<serde_json::Value> = if page_failure.is_none() {
+        let events = cache.events().await.map_err(|_| LOCAL)?;
         events.iter().filter_map(crate::room_json::timeline_event_to_json).collect()
     } else {
         Vec::new()
@@ -246,5 +320,5 @@ pub(crate) async fn backfill_room(client: &Client, room_id: &str) -> Result<Back
         .await
         .map(|m| m.len() as u32)
         .unwrap_or(0);
-    Ok(Backfill { preview, time, members, page_read })
+    Ok(Backfill { preview, time, members, page_failure })
 }
