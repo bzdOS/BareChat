@@ -65,10 +65,22 @@ def _kill(pid, sig=signal.SIGTERM):
         pass
 
 
+# START_APP_ENV
+# purpose: The environment the app runs in, as on a user's desktop.
+# input: runtime — this run's own directory in memory. output: the environment of stand_session.sh. A desktop has
+#   XDG_RUNTIME_DIR in memory; without it the notification plugin keeps the file it rewrites under TMPDIR, and the
+#   window waits for the stand's disk, which no user's window does.
+# END_APP_ENV
+def app_env(runtime):
+    return dict(os.environ, STAND_ALLOW_UNSTAMPED="1", BARECHAT_PERF_STALL_MS=str(perf_frames.PAUSE_MS),
+                XDG_RUNTIME_DIR=runtime)
+
+
 class Run:
     def __init__(self, a, work):
         self.a, self.work = a, work
         self.home = os.path.join(work, "home")
+        self.runtime = tempfile.mkdtemp(prefix="bc-soak-run-", dir="/dev/shm")
         self.app = perf_switch.Inspect()
         self.session = {}
         self.events = []
@@ -95,7 +107,7 @@ class Run:
     # END_APP
     def start_app(self):
         self.launches += 1
-        env = dict(os.environ, STAND_ALLOW_UNSTAMPED="1", BARECHAT_PERF_STALL_MS=str(perf_frames.PAUSE_MS))
+        env = app_env(self.runtime)
         out = subprocess.run(["bash", SESSION, self.a.bundle, self.home, self.a.display], env=env,
                              capture_output=True, text=True, timeout=300)
         if out.returncode:
@@ -596,6 +608,8 @@ def main(argv=None):
     finally:
         quiet.set()
         run.stop_app()
+        # Ours by mkdtemp; gvfs may still hold its mount point there, which then stays behind.
+        shutil.rmtree(run.runtime, ignore_errors=True)
         if net is not None and net.port:
             net.stop()
         perf_switch.stop(server)

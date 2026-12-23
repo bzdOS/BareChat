@@ -16,6 +16,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tool", "scenario"))
 import bad_net  # noqa: E402
 import perf_frames  # noqa: E402
+import perf_soak  # noqa: E402
 import perf_switch  # noqa: E402
 import perf_verdict  # noqa: E402
 import seed_rooms  # noqa: E402
@@ -50,6 +51,11 @@ class Seed(unittest.TestCase):
         self.assertEqual(seed_rooms.require_loopback("http://127.0.0.1:8008/"), "http://127.0.0.1:8008")
         with self.assertRaises(SystemExit):
             seed_rooms.require_loopback("https://matrix.org")
+
+
+class AppEnv(unittest.TestCase):
+    def test_the_app_gets_a_runtime_directory_as_on_a_desktop(self):
+        self.assertEqual(perf_soak.app_env("/dev/shm/run")["XDG_RUNTIME_DIR"], "/dev/shm/run")
 
 
 class FakeApp:
