@@ -11,6 +11,7 @@
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
 import 'package:barechat/barechat/app/app_dirs.dart';
+import 'package:barechat/barechat/ui/account_drafts.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -528,6 +529,14 @@ abstract class BCChatViewState extends State<BCChatView>
   final GlobalKey<PopupMenuButtonState<String>> _roomOptionsMenuKey =
       GlobalKey<PopupMenuButtonState<String>>();
   final TextEditingController _textController = TextEditingController();
+
+  /// The account this chat is shown under: its unsent text is kept for it.
+  String? _draftAccount;
+
+  /// What the person typed and has not sent. While a message is being edited
+  /// the field holds that message; the draft is what was there before.
+  String get _unsentText =>
+      _ctrl.editing != null ? _preEditDraft ?? '' : _textController.text;
   final ScrollController _scrollController = ScrollController();
 
   /// One key per rendered timeline row, so a jump can ask where a row actually
@@ -1901,6 +1910,8 @@ class BCChatViewController extends BCChatViewState
     WidgetsBinding.instance.addObserver(this);
     _ctrl = ChatController(widget.roomId, _backend);
     _ctrl.addListener(_onCtrl);
+    _draftAccount = _backend.userId;
+    _textController.text = AccountDrafts.of(_draftAccount, widget.roomId);
     ThreadSeen.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
@@ -1995,6 +2006,9 @@ class BCChatViewController extends BCChatViewState
       AppState().activeRoomId = widget.roomId;
       _ctrl.removeListener(_onCtrl);
       _ctrl.dispose();
+      AccountDrafts.put(_draftAccount, oldWidget.roomId, _unsentText);
+      _draftAccount = _backend.userId;
+      _textController.text = AccountDrafts.of(_draftAccount, widget.roomId);
       _ctrl = ChatController(widget.roomId, _backend);
       _ctrl.addListener(_onCtrl);
       _ctrl.loadRoomInfo().then((_) => _precacheCustomEmoji());
@@ -2456,6 +2470,7 @@ class BCChatViewController extends BCChatViewState
     // dispose runs.
     if (AppState().activeRoomId == widget.roomId)
       AppState().activeRoomId = null;
+    AccountDrafts.put(_draftAccount, widget.roomId, _unsentText);
     _preparing.dispose();
     _typingTimer?.cancel();
     _sendBarrierTimer?.cancel();

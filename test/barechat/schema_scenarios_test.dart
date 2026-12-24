@@ -32,6 +32,7 @@ import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
+import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/devices_page.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
@@ -1093,6 +1094,14 @@ Fixture _switchAccountFixture() {
           routerConfig: GoRouter(
             routes: [
               GoRoute(path: '/', builder: (context, state) => const BCChatList()),
+              GoRoute(
+                path: '/bc/rooms',
+                builder: (context, state) => const BCChatList(),
+              ),
+              GoRoute(
+                path: accountSwitchingRoute,
+                builder: (context, state) => const BCAccountSwitching(),
+              ),
               GoRoute(
                 path: '/bc/whatsnew',
                 builder: (context, state) => const SizedBox(),

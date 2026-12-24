@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginIds, LoginKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
@@ -163,6 +164,32 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   // Collapsed by default: the quick-server list is a convenience, and while it
   // was open the login fields fell off the bottom of a phone screen.
   bool _loading = false;
+
+  /// True once a sign-in for one more account has replaced the core the
+  /// screens under this one belong to: leaving then reopens that account
+  /// rather than going back to them.
+  bool _coreReplaced = false;
+
+  Future<void> _beginAddAccount() async {
+    await AccountManager().beginAddAccount();
+    if (mounted) setState(() => _coreReplaced = true);
+  }
+
+  void _closeAddAccount() {
+    if (_coreReplaced) {
+      unawaited(
+        switchAccountFromUi(
+          context,
+          AccountManager().activeIndex,
+          reopen: true,
+        ),
+      );
+    } else if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/bc/rooms');
+    }
+  }
   bool _registering = false;
   String? _error;
 
@@ -634,7 +661,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     try {
       // REQ-AUTH-004/REQ-PUSH-008: see _submit()'s matching guard.
       if (AccountManager().accounts.isNotEmpty) {
-        await AccountManager().beginAddAccount();
+        await _beginAddAccount();
       }
       await BareChatBackend().loginWithToken(hs, token);
       await _completeAuthSuccess(hs);
@@ -754,7 +781,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     // The login screen is gone after the navigation; the root navigator's
     // overlay context outlives it and is what the history-backup dialog needs.
     final rootContext = Navigator.of(context, rootNavigator: true).overlay?.context;
-    context.go('/bc/rooms');
+    // An added account replaces the one whose screens are under this one.
+    if (widget.addAccount) {
+      unawaited(goFresh(GoRouter.of(context), '/bc/rooms'));
+    } else {
+      context.go('/bc/rooms');
+    }
     // With an account the app starts on its chat list; the "continue without
     // one" choice (if it was made) is spent.
     unawaited(AppState().setLocalMode(false));
@@ -921,7 +953,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       try {
                         // REQ-AUTH-004/REQ-PUSH-008: see _submit()'s matching guard.
                         if (AccountManager().accounts.isNotEmpty) {
-                          await AccountManager().beginAddAccount();
+                          await _beginAddAccount();
                         }
                         await BareChatBackend().loginWithAccessToken(
                           hsCtrl.text.trim(),
@@ -1057,7 +1089,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         final exportJson = utf8.decode(bytes);
                         // REQ-AUTH-004/REQ-PUSH-008: see _submit()'s matching guard.
                         if (AccountManager().accounts.isNotEmpty) {
-                          await AccountManager().beginAddAccount();
+                          await _beginAddAccount();
                         }
                         final dbPath = BareChatBackend().dbPath;
                         if (dbPath == null)
@@ -1180,7 +1212,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       // having its own on-disk session overwritten by this new login — see
       // AccountManager.beginAddAccount's doc comment.
       if (AccountManager().accounts.isNotEmpty) {
-        await AccountManager().beginAddAccount();
+        await _beginAddAccount();
       }
 
       if (_registering) {
@@ -1584,7 +1616,15 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_coreReplaced,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _closeAddAccount();
+    },
+    child: _screen(context),
+  );
+
+  Widget _screen(BuildContext context) {
     final theme = Theme.of(context);
     // The "encrypted in transit" claim is true only over https. On http, a
     // blank address or a bare host the promise would be false, so the copy
@@ -1608,9 +1648,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   // it unreachable for every label-based finder; the icon's
                   // semantic label is the name on the node itself.
                   icon: Icon(Icons.close, semanticLabel: L10n.of(context).close),
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go('/bc/rooms'),
+                  onPressed: _closeAddAccount,
                 ),
               )
             : null,

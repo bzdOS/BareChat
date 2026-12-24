@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:barechat/barechat/features/whats_new.dart';
+import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1930,41 +1931,7 @@ class BCChatListController extends BCChatListState
                       title: Text(am.accounts[i].userId),
                       onTap: () {
                         Navigator.pop(ctx);
-                        // REQ-MISC-008 (FC #1647, "Switch account cause
-                        // null value problem"): `switchTo` used to be
-                        // fired-and-forgotten via a bare `.then(...)` with
-                        // no error path at all — a failure partway (the
-                        // old backend is disposed before the new
-                        // account's own init even starts, so a genuine
-                        // failure there can leave the app looking
-                        // logged-out/null mid-transition) became an
-                        // unhandled Future rejection instead of a visible,
-                        // recoverable error. `catchError` shows it via
-                        // this class's own ErrorHandler.showError instead
-                        // of letting it vanish; `whenComplete` always
-                        // refreshes afterward (success or failure) so the
-                        // chat list reflects whatever the backend actually
-                        // ended up in, rather than staying frozen on the
-                        // pre-switch view. A successful
-                        // switch has already started the new account's
-                        // sync; a second [_refresh] would read every room
-                        // again.
-                        // The sync status shown is the old account's.
-                        setState(() {
-                          _syncError = null;
-                          _syncFailed = false;
-                          _lastSync = null;
-                        });
-                        am
-                            .switchTo(i, backend: _backend)
-                            .catchError((e) {
-                              showError(e, label: mounted ? L10n.of(context).chatListSwitchAccountFailed : 'Could not switch account');
-                            })
-                            .whenComplete(() {
-                              if (mounted && !_backend.isSyncRunning) {
-                                _refresh();
-                              }
-                            });
+                        unawaited(switchAccountFromUi(context, i));
                       },
                     )),
                 ],

@@ -8,6 +8,7 @@
 // END_USER_SETTINGS
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
+import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart'
     show BCPalette;
@@ -535,38 +536,12 @@ class BCUserSettingsState extends State<BCUserSettings> {
         ),
       ),
     );
-    if (index == null || index == am.activeIndex) return;
-    // REQ-MISC-008 (FC #1647, "Switch account cause null value problem"):
-    // this used to `await` switchTo with no try/catch — a failure partway
-    // (BareChatBackend.init disposes the OLD backend before the NEW
-    // account's own init even runs, so a genuine failure there — a
-    // corrupted/missing db file, a native FFI error — can leave the app
-    // looking logged-out/null mid-transition) surfaced as a raw unhandled
-    // exception instead of a readable message, and left this method
-    // without ever reaching its own success snackbar or any error one.
-    try {
-      await am.switchTo(index, backend: _backend);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              l10n.userSettingsCouldNotSwitchAccount(friendlyError(e, l10n)),
-            ),
-          ),
-        );
-      }
-      return;
-    }
-    if (!mounted) return;
-    // If the switched-to account has no valid session, navigate to login.
-    if (!_backend.isLoggedIn) {
-      if (mounted) context.go('/bc/login');
-      return;
-    }
-    ScaffoldMessenger.of(
+    if (index == null || index == am.activeIndex || !mounted) return;
+    await switchAccountFromUi(
       context,
-    ).showSnackBar(SnackBar(content: Text(l10n.userSettingsSwitchedAccount)));
+      index,
+      done: l10n.userSettingsSwitchedAccount,
+    );
   }
 
   /// REQ-ROOM-025: export this account's session (homeserver + user

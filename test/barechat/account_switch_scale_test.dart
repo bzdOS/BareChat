@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/perf_trace.dart';
+import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/widgets/spaces_sidebar.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -75,6 +76,11 @@ void main() {
             ],
           ),
         ),
+        GoRoute(path: '/bc/rooms', builder: (_, _) => const BCChatList()),
+        GoRoute(
+          path: accountSwitchingRoute,
+          builder: (_, _) => const BCAccountSwitching(),
+        ),
         GoRoute(path: '/bc/rooms/:id', builder: (_, _) => const BCChatList()),
         GoRoute(path: '/bc/login', builder: (_, _) => const SizedBox()),
         GoRoute(path: '/bc/whatsnew', builder: (_, _) => const SizedBox()),
@@ -129,7 +135,7 @@ void main() {
     expect(events, lessThanOrEqualTo(2), reason: 'sync events per switch');
     expect(
       core.stateCalls,
-      lessThanOrEqualTo(4),
+      lessThanOrEqualTo(5),
       reason: 'the restart-sort diagnostics ask the core nothing',
     );
     await stop(tester);

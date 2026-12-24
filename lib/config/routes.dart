@@ -10,6 +10,7 @@ import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/share_intent_handler.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
+import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/app_lock_screen.dart';
 import 'package:barechat/barechat/ui/app_settings_page.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
@@ -168,6 +169,12 @@ abstract class AppRoutes {
           ),
         ),
       ],
+    ),
+    GoRoute(
+      path: accountSwitchingRoute,
+      // No transition: the screens below are gone with the next frame.
+      pageBuilder: (context, state) =>
+          const NoTransitionPage(child: BCAccountSwitching()),
     ),
     GoRoute(
       path: '/bc/login',
