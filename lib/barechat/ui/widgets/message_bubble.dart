@@ -4037,12 +4037,20 @@ class BCMessageBubble extends StatelessWidget {
     bool isMine,
   ) {
     final l10n = Localizations.of<L10n>(context, L10n);
-    final tooltip = isMine
-        ? (l10n?.messageBubbleReactionYouAnd(
-                _reactionTooltip(l10n, reactions, key, count),
-              ) ??
-              'You and ${_reactionTooltip(l10n, reactions, key, count)}')
+    // one's own reaction is "You", never one's own name beside it
+    final myId = BareChatBackend().userId;
+    final others = [
+      for (final r in reactions)
+        if (r.senderId != myId) r,
+    ];
+    final rest = isMine
+        ? _reactionTooltip(l10n, others, key, count - 1)
         : _reactionTooltip(l10n, reactions, key, count);
+    final tooltip = !isMine
+        ? rest
+        : count <= 1
+        ? (l10n?.messageBubbleReactionBy1(l10n.you, key) ?? 'You reacted $key')
+        : (l10n?.messageBubbleReactionYouAnd(rest) ?? 'You and $rest');
     final chip = Container(
       constraints: const BoxConstraints(minWidth: 28),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

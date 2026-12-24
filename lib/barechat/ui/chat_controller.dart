@@ -315,7 +315,10 @@ class ChatController extends ChangeNotifier {
   //   through sync it is redacted at once and kept out of the timeline,
   //   instead of reappearing as a chip the user had just removed.
   // END_CHAT_CONTROLLER_CANCELLED_REACTIONS
-  final List<({String target, String key})> _cancelledReactions = [];
+  final List<
+    ({String target, String key, void Function(Object error)? onError})
+  >
+  _cancelledReactions = [];
 
   List<BCEvent> _withoutCancelledReactions(List<BCEvent> incoming) {
     if (_cancelledReactions.isEmpty) return incoming;
@@ -327,7 +330,7 @@ class ChatController extends ChangeNotifier {
           (c) => c.target == _annotationTarget(e) && c.key == _annotationKey(e),
         );
         if (i >= 0) {
-          _cancelledReactions.removeAt(i);
+          final cancelled = _cancelledReactions.removeAt(i);
           _revokedReactionIds.add(e.id);
           unawaited(
             _backend
@@ -335,6 +338,13 @@ class ChatController extends ChangeNotifier {
                 .catchError((Object err) {
                   _revokedReactionIds.remove(e.id);
                   debugPrint('Cancelled reaction redact failed: $err');
+                  // it is still on the server: show it again and say so
+                  if (_disposed) return;
+                  if (!events.any((x) => x.id == e.id)) {
+                    events = [e, ...events];
+                    notifyListeners();
+                  }
+                  cancelled.onError?.call(err);
                 }),
           );
           continue;
@@ -3111,7 +3121,11 @@ class ChatController extends ChangeNotifier {
   /// keep their pre-existing behavior of not needing a try/catch of their
   /// own — an unawaited/uncaught exception from here would previously have
   /// only been logged either way.
-  Future<bool> deleteMessage(BCEvent event, {String? reason}) async {
+  Future<bool> deleteMessage(
+    BCEvent event, {
+    String? reason,
+    void Function(Object error)? onError,
+  }) async {
     // The deleted-message stub goes in before the redact round-trip, not
     // after it: the send-queue job confirmation and the sync tick carrying
     // the server-applied redaction can lag far behind the homeserver under
@@ -3327,6 +3341,7 @@ class ChatController extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Delete failed: $e');
+      onError?.call(e);
       if (event.isReaction) _revokedReactionIds.remove(event.id);
       _deletedIds.remove(event.id);
       // Undo the optimistic swap only while the list still holds exactly
@@ -3417,6 +3432,12 @@ class ChatController extends ChangeNotifier {
     }
     try {
       await _backend.sendReaction(roomId, eventId, reaction);
+      // The server took it: nothing is being sent any more, though the chip
+      // keeps its local id until the sync brings the server's copy.
+      if (optimistic != null && !_disposed) {
+        optimistic.status = BCEventStatus.sent;
+        notifyListeners();
+      }
       return true;
     } catch (e) {
       debugPrint('Reaction failed: $e');
@@ -3458,13 +3479,13 @@ class ChatController extends ChangeNotifier {
         final target = _annotationTarget(mine);
         final key = _annotationKey(mine);
         if (target != null && key != null) {
-          _cancelledReactions.add((target: target, key: key));
+          _cancelledReactions.add((target: target, key: key, onError: onError));
         }
         events.removeWhere((e) => e.id == mine.id);
         notifyListeners();
         return false;
       }
-      await deleteMessage(mine, reason: kUnreactReason);
+      await deleteMessage(mine, reason: kUnreactReason, onError: onError);
       return false;
     }
     // REQ-EMOJI-001: every genuine add feeds the usage-derived "frequent
@@ -3811,9 +3832,7 @@ bool _isQueuedEchoOf(BCEvent echo, BCEvent real) {
 }
 
 bool _isPendingLocalReaction(BCEvent e) =>
-    e.eventType == 'm.reaction' &&
-    e.status == BCEventStatus.sending &&
-    e.id.startsWith(_localReactionIdPrefix);
+    e.eventType == 'm.reaction' && e.id.startsWith(_localReactionIdPrefix);
 
 bool _sameAnnotation(BCEvent a, BCEvent b) =>
     a.senderId == b.senderId &&

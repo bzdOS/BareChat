@@ -945,15 +945,14 @@ mixin ChatSlashCommands on BCChatViewState {
         return true;
       case 'react':
         if (args.isEmpty) return false;
-        try {
-          await _backend.sendReaction(
-            widget.roomId,
-            _ctrl.events.first.id,
-            args,
-          );
-        } catch (e) {
-          if (mounted) showError(e);
-        }
+        // through the controller: the chip is there before the server answers
+        await _ctrl.sendReaction(
+          _ctrl.events.first.id,
+          args,
+          onError: (e) {
+            if (mounted) showError(e);
+          },
+        );
         return true;
       case 'help':
         if (mounted) _showSlashHelp();

@@ -514,8 +514,13 @@ class _ChatBackend implements MatrixBackend {
     _reflected.removeWhere((e) => e.id == eventId);
   }
 
+  /// The server's answer to a reaction, held until the next sync answer, so
+  /// a chip seen before wait-sync is one shown without the server.
+  Completer<void>? _reactionAnswer;
+
   @override
   Future<void> sendReaction(String roomId, String eventId, String reaction) async {
+    final answer = _reactionAnswer = Completer<void>();
     calls.add('react:$eventId $reaction');
     reactions.add('$eventId $reaction');
     _reflected.add(
@@ -534,6 +539,7 @@ class _ChatBackend implements MatrixBackend {
         },
       ),
     );
+    await answer.future;
   }
 
   int _mediaSent = 0;
@@ -682,6 +688,9 @@ class _ChatBackend implements MatrixBackend {
     if (!signedIn && bodies.isEmpty && reflected.isEmpty && !hadSync) return BCSyncResult('b', rooms: const []);
     final next = 'b${++_incomingSeq}';
     if (hadSync) _syncBump++;
+    if (_reactionAnswer case final answer? when !answer.isCompleted) {
+      answer.complete();
+    }
     return BCSyncResult(
       next,
       rooms: [

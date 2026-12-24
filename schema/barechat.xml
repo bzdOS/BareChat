@@ -372,7 +372,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        same client-core path the screen harnesses' e2ee_reaction / reaction_input_phone steps
        take, so a defect in the reaction path paints the console gate too. No frame and no OCR:
        every step is a bc_console verb or a read of the core's timeline. Run by the console core
-       gate (scripts/headless_gate.sh). -->
+       gate (scripts/headless_gate.sh).
+       Showing and delivery are two measurements: the headless `reaction` run holds the server's
+       answer until wait-sync, so its chip steps before that prove the chip is shown without the
+       server; this run prints `TIME reaction server-answer` and `delivered-to-waiting-sync`. -->
   <scenario id="reaction-console">
     <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="console"/>
     <step id="expect-no-chip-yet" action="expect-absent" semantics-id="chat.reaction-chip" platforms="console"/>

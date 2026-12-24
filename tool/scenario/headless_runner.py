@@ -622,6 +622,50 @@ class ConsoleDriver(Driver):
                 text = text.replace(pw, "***")
         return text
 
+    # purpose: measure delivery apart from showing: from the send until a /sync long poll that was
+    #   already waiting hands the reaction over. `send` is the console verb; its answer is returned.
+    #   A measurement only: a stand that cannot be polled prints nothing and the step goes on.
+    #   (Showing before the answer is the headless `reaction` run, which holds the answer.)
+    def _delivered(self, send):
+        import threading
+        base = self._env.get("BARECHAT_HS") or ""
+        call = lambda m, rel, token=None, body=None: _pc.client_json(base, m, rel, token, body, timeout=15)
+        poll, seen, token = None, {}, None
+        try:
+            token = _pc.mx_login(call, *self._account())["access_token"]
+            since = call("GET", _pc.path("sync", "{}"), token)["next_batch"]
+
+            def wait():
+                try:
+                    nxt = since
+                    while "at" not in seen:
+                        got = call("GET", "/sync?timeout=10000&since=" + _pc._q(nxt), token)
+                        nxt = got["next_batch"]
+                        room = (got.get("rooms", {}).get("join", {})).get(self.room_id, {})
+                        if any((e.get("content") or {}).get("m.relates_to", {}).get("event_id") == self.target
+                               for e in room.get("timeline", {}).get("events", [])):
+                            seen["at"] = time.monotonic()
+                except (OSError, ValueError, KeyError):
+                    pass
+
+            poll = threading.Thread(target=wait, daemon=True)
+            poll.start()
+        except (OSError, ValueError, KeyError, RuntimeError):
+            pass
+        t0 = time.monotonic()
+        answer = send()
+        print("TIME reaction server-answer ms=%d" % ((time.monotonic() - t0) * 1000))
+        if poll:
+            poll.join(30)
+            if "at" in seen:
+                print("TIME reaction delivered-to-waiting-sync ms=%d" % ((seen["at"] - t0) * 1000))
+        if token:
+            try:
+                _pc.mx_logout(call, token)
+            except (OSError, ValueError):
+                pass
+        return answer
+
     def _account(self, suffix=None):
         """Resolve user name and password once per suffix (the password is never printed)."""
         suffix = suffix or self.suffix
@@ -1048,7 +1092,7 @@ class ConsoleDriver(Driver):
                 key = row.get("value")
                 if self.room_id is None or not self.target or not key:
                     raise RuntimeError("react: needs an open room, a long-pressed event and a key")
-                v = self._call("react", self.room_id, self.target, key)
+                v = self._delivered(lambda: self._call("react", self.room_id, self.target, key))
                 self._reacts += 1
                 self._last_key = key
                 if v.get("event_id"):
