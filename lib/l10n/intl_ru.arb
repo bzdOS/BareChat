@@ -307,6 +307,7 @@
     "failedToSaveChanges": "Не удалось сохранить изменения",
     "calculatingEllipsis": "Вычисление...",
     "callScreenAcceptCall": "Принять звонок",
+    "callStartFailed": "Не удалось начать звонок",
     "callScreenCallDuration": "Длительность звонка: {duration}",
     "callScreenCallEnded": "Звонок завершён",
     "callScreenConnected": "Подключено",
@@ -1071,6 +1072,7 @@
     "chatViewStartThreadTooltip": "Начать тему Matrix из этого сообщения",
     "chatViewStartVideoCallMessage": "Начать видеозвонок с участниками комнаты?",
     "chatViewStartVideoCallTitle": "Начать видеозвонок?",
+    "chatViewStartVoiceCallMessage": "Позвонить участникам комнаты?",
     "chatViewStartVoiceCallTitle": "Начать голосовой звонок в этой комнате?",
     "chatViewStateKeyLabel": "Ключ состояния (необязательно)",
     "chatViewStickerAltCopiedMessage": "Описание стикера скопировано",
@@ -1879,7 +1881,7 @@
     "memberListNickname": "Ник",
     "memberListNoMembers": "Нет участников",
     "memberListNoMembersFound": "Участники не найдены",
-    "memberListPowerLevel": "Уровень мощности: {level}",
+    "memberListPowerLevel": "Роль: {level}",
     "memberListRejectRequest": "Отклонить запрос",
     "memberListRejectThisRequest": "Отклонить этот запрос",
     "memberListRejectedRequestToJoin": "Отклонён запрос {userId} на присоединение",
@@ -2711,7 +2713,7 @@
     },
     "videoReadyToPost": "Видео готово к публикации",
     "voiceCall": "Голосовой звонок",
-    "voiceMessage": "Отправить голосовое сообщение",
+    "voiceMessage": "Голосовое сообщение",
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}

@@ -516,7 +516,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                           if (!_serverBackupNotHere)
                             Text(
                               l10n.backupStateLabel(
-                                _status?['state']?.toString() ?? 'unknown',
+                                _status?['enabled'] == true ? l10n.stateOn : l10n.stateOff,
                               ),
                               style: TextStyle(
                                 fontSize: 12,
@@ -808,7 +808,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                               message: l10n.backupCurrentStateTooltip,
                               child: Text(
                                 l10n.backupStateValueLabel(
-                                  _status?['state']?.toString() ?? 'unknown',
+                                  _status?['enabled'] == true ? l10n.stateOn : l10n.stateOff,
                                 ),
                                 style: TextStyle(
                                   fontSize: 12,
@@ -1102,7 +1102,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                     message: l10n.backupStateTooltip,
                     child: Text(
                       l10n.backupStateLabel2(
-                        _status?['state']?.toString() ?? '',
+                        _status?['enabled'] == true ? l10n.stateOn : l10n.stateOff,
                       ),
                       style: TextStyle(
                         fontSize: 12,

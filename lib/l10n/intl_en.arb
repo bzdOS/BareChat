@@ -397,6 +397,7 @@
     "failedToSaveChanges": "Could not save changes",
     "calculatingEllipsis": "Calculating…",
     "callScreenAcceptCall": "Accept call",
+    "callStartFailed": "Couldn't start the call",
     "callScreenCallDuration": "Call duration: {duration}",
     "@callScreenCallDuration": {
         "type": "String",
@@ -1595,6 +1596,7 @@
     "chatViewStartThreadTooltip": "Start a Matrix thread from this message",
     "chatViewStartVideoCallMessage": "Start a video call with the room members?",
     "chatViewStartVideoCallTitle": "Start a video call?",
+    "chatViewStartVoiceCallMessage": "Start a voice call with the room members?",
     "chatViewStartVoiceCallTitle": "Start a voice call in this room?",
     "chatViewStateKeyLabel": "State key (optional)",
     "chatViewStickerAltCopiedMessage": "Sticker alt copied",
@@ -2910,7 +2912,7 @@
     "memberListNickname": "Nickname",
     "memberListNoMembers": "No members",
     "memberListNoMembersFound": "No members found",
-    "memberListPowerLevel": "Power level: {level}",
+    "memberListPowerLevel": "Role: {level}",
     "@memberListPowerLevel": {
         "type": "String",
         "placeholders": {

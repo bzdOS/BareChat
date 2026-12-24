@@ -2598,6 +2598,7 @@ class BCChatListController extends BCChatListState
             const SizedBox(height: 16),
             Text(
               L10n.of(context).chatListNoRoomsYet,
+              textAlign: TextAlign.center,
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),

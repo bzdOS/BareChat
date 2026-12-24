@@ -3774,7 +3774,7 @@ class BCChatViewController extends BCChatViewState
           : l10n.chatViewStartVoiceCallTitle,
       message: video
           ? l10n.chatViewStartVideoCallMessage
-          : l10n.chatViewStartVoiceCallTitle,
+          : l10n.chatViewStartVoiceCallMessage,
       confirmLabel: l10n.notificationRuleCall,
       cancelLabel: l10n.cancel,
     );
@@ -5432,8 +5432,10 @@ class BCChatViewController extends BCChatViewState
         roomHeaderLeadingWidth -
         roomHeaderNameWidth -
         120;
-    final roomHeaderActionsBudget = roomHeaderRawBudget < 96.0
-        ? 96.0
+    // Three 48dp actions (search, select, room options) always fit: a
+    // narrower tray scrolls the room-options menu out of a mouse's reach.
+    final roomHeaderActionsBudget = roomHeaderRawBudget < 144.0
+        ? 144.0
         : roomHeaderRawBudget;
     // The AppBar's `actions:` widgets, extracted verbatim so the narrow
     // layout can wrap the same list in a scrollable tray (actions: site

@@ -1263,8 +1263,10 @@ class _BCInputBarState extends State<BCInputBar> {
                           if (widget.textOnly)
                             const SizedBox(width: 8)
                           else if (isNarrow)
-                            Expanded(
-                              flex: 1,
+                            // Emoji and attach stay whole; formatting is
+                            // one scroll away.
+                            SizedBox(
+                              width: 100,
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Row(
@@ -1282,10 +1284,7 @@ class _BCInputBarState extends State<BCInputBar> {
                                 _formatMenuButton(l10n),
                               ],
                             ),
-                          Expanded(
-                            flex: isNarrow && !widget.textOnly ? 3 : 1,
-                            child: fieldCore,
-                          ),
+                          Expanded(child: fieldCore),
                           const SizedBox(width: 4),
                           _buildPrimaryActionButton(context, l10n),
                         ],

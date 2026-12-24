@@ -86,7 +86,11 @@ class _BCCallScreenState extends State<BCCallScreen> {
           );
         } catch (e) {
           debugPrint('Call start failed: $e');
-          if (mounted) Navigator.of(context).pop();
+          if (!mounted) return;
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(L10n.of(context).callStartFailed)),
+          );
+          Navigator.of(context).pop();
         }
       }());
     }
