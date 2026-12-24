@@ -3950,7 +3950,15 @@ class BCChatViewController extends BCChatViewState
     if (!confirm || !mounted) return;
     for (final id in _ctrl.selected) {
       final ev = _ctrl.events.where((e) => e.id == id).firstOrNull;
-      if (ev != null) await _ctrl.deleteMessage(ev);
+      if (ev != null) {
+        // a refused one comes back on screen; say why
+        await _ctrl.deleteMessage(
+          ev,
+          onError: (e) {
+            if (mounted) showError(e);
+          },
+        );
+      }
     }
     _ctrl.exitSelection();
     _focusNode.requestFocus();
