@@ -383,7 +383,7 @@ void main() {
 # reads their step tables: no generated Dart test for them, but their steps are still checked here.
 DRIVER_ONLY_SCENARIOS = {"empty-account-rows", "hub-find-project-narrow", "hub-find-project-wide",
                          "agent-outward-confirm", "agent-hub-task-refused", "agent-chat-manage", "agent-setup", "shell-wide",
-                         "new-group", "access-token", "backup-recovery-key", "backup-lost-key", "login-wide",
+                         "new-group", "access-token", "backup-recovery-key", "backup-unsaved-key", "backup-lost-key", "login-wide",
                          "peer-edit-history",
                          "hub-row-status", "hub-key-revoked",
                          "open-room", "send-message", "receive-message", "reaction", "restart",

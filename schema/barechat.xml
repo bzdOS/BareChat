@@ -1853,6 +1853,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="type-key" action="enter-text" semantics-id="backup.backup-check-input" value="EsTx SAVED KEY" platforms="headless" />
     <step id="check" action="tap" semantics-id="backup.backup-check-confirm" platforms="headless" />
     <step id="expect-checked" action="expect-backend-call" value="count:checkRecoveryKey=1" platforms="headless" />
+    <step id="expect-answer" action="expect-present" semantics-id="backup.backup-check-result" platforms="headless" />
     <step id="expect-nothing-made" action="expect-backend-call" value="count:newRecoveryKey=0" platforms="headless" />
     <step id="ask-new" action="tap" semantics-id="backup.backup-new-key" platforms="headless" />
     <step id="refuse" action="tap" semantics-id="dialog.cancel" platforms="headless" />
@@ -1862,6 +1863,20 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-made" action="expect-backend-call" value="count:newRecoveryKey=1" platforms="headless" />
     <step id="close-key" action="tap" semantics-id="dialog.recovery-close" platforms="headless" />
     <step id="expect-closed" action="expect-absent" semantics-id="dialog.recovery-close" platforms="headless" />
+  </scenario>
+
+  <!-- A key the user has not confirmed as saved: the page shows and copies
+       that same key, and forgets it after the confirmation; no key is made. -->
+  <scenario id="backup-unsaved-key">
+    <step id="expect-unsaved" action="expect-present" semantics-id="backup.backup-key-unsaved-note" platforms="headless" />
+    <step id="show" action="tap" semantics-id="backup.backup-show-key" platforms="headless" />
+    <step id="copy-shown" action="tap" semantics-id="dialog.secret-copy" platforms="headless" />
+    <step id="expect-closed" action="expect-absent" semantics-id="dialog.secret-copy" platforms="headless" />
+    <step id="copy" action="tap" semantics-id="backup.backup-copy-key" platforms="headless" />
+    <step id="ask-saved" action="tap" semantics-id="backup.backup-key-saved" platforms="headless" />
+    <step id="agree" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-forgotten" action="expect-absent" semantics-id="backup.backup-key-unsaved-note" platforms="headless" />
+    <step id="expect-nothing-made" action="expect-backend-call" value="count:newRecoveryKey=0" platforms="headless" />
   </scenario>
 
   <!-- A lost recovery key: cancel keeps the backup; after a confirmation the new key is shown once. -->

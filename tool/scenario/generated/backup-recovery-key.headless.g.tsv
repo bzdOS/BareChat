@@ -5,6 +5,7 @@ ask-check	tap	backup.backup-check-key	-	-	-	-	-	yes
 type-key	enter-text	backup.backup-check-input	-	-	-	EsTx SAVED KEY	-	yes
 check	tap	backup.backup-check-confirm	-	-	-	-	-	yes
 expect-checked	expect-backend-call	-	-	-	-	count:checkRecoveryKey=1	-	yes
+expect-answer	expect-present	backup.backup-check-result	-	-	-	-	-	yes
 expect-nothing-made	expect-backend-call	-	-	-	-	count:newRecoveryKey=0	-	yes
 ask-new	tap	backup.backup-new-key	-	-	-	-	-	yes
 refuse	tap	dialog.cancel	-	-	-	-	-	yes

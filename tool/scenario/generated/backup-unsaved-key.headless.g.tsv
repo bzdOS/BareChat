@@ -1,0 +1,11 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-unsaved	expect-present	backup.backup-key-unsaved-note	-	-	-	-	-	yes
+show	tap	backup.backup-show-key	-	-	-	-	-	yes
+copy-shown	tap	dialog.secret-copy	-	-	-	-	-	yes
+expect-closed	expect-absent	dialog.secret-copy	-	-	-	-	-	yes
+copy	tap	backup.backup-copy-key	-	-	-	-	-	yes
+ask-saved	tap	backup.backup-key-saved	-	-	-	-	-	yes
+agree	tap	dialog.confirm	-	-	-	-	-	yes
+expect-forgotten	expect-absent	backup.backup-key-unsaved-note	-	-	-	-	-	yes
+expect-nothing-made	expect-backend-call	-	-	-	-	count:newRecoveryKey=0	-	yes

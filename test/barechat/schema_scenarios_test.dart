@@ -2234,6 +2234,28 @@ Fixture _recoveryKeyFixture() {
   }, _settle, calls: () => backend.calls, finish: backend.dispose);
 }
 
+/// The same page with a key the user has not confirmed as saved, already in
+/// the secure storage.
+Fixture _unsavedKeyFixture() {
+  final backend = _KeyBackend();
+  return Fixture((tester) async {
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      <String, String>{},
+    );
+    _bigView(tester, const Size(1200, 12000));
+    BareChatBackend.injectTestBackend(backend);
+    await BareChatBackend().keepRecoveryKey('EsTu UNSV KEY0 0000');
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCBackupPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, calls: () => backend.calls, finish: backend.dispose);
+}
+
 Fixture _lostKeyFixture() {
   final backend = _LostKeyBackend();
   return Fixture((tester) async {
@@ -2287,6 +2309,7 @@ final Map<String, Fixture> fixtures = {
   'access-token': _accessTokenFixture(),
   'backup-lost-key': _lostKeyFixture(),
   'backup-recovery-key': _recoveryKeyFixture(),
+  'backup-unsaved-key': _unsavedKeyFixture(),
   'login-wide': _wideLoginFixture(),
   'peer-edit-history': _chatListToRoomFixture(canEmit: true),
   // wrong password: the sign-in call is refused by the stub backend
