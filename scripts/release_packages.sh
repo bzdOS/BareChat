@@ -23,8 +23,8 @@
 # mode), no green verdict required, and MANIFEST.txt says it is not for publishing.
 #
 # Steps: sha is an ancestor of the release trunk (BARECHAT_RELEASE_REF, default
-# refs/heads/integration/trunk), pubspec at that sha is --version, its autobuild
-# run is green (verdict3) -> inputs present -> glibc floor of the Linux bundle -> APKs re-signed with OUR
+# refs/heads/integration/trunk), pubspec at that sha is --version and its build
+# number +N is above that of every other v* tag, its autobuild run is green -> inputs present -> glibc floor of the Linux bundle -> APKs re-signed with OUR
 # key (zipalign, apksigner sign, apksigner verify --print-certs; the Android
 # Debug certificate is refused) -> release_assets.sh (deb, rpm x2, Arch, versioned
 # copies, SHA256SUMS, strings filter) -> MANIFEST.txt.
@@ -70,6 +70,23 @@ git -C "$REPO" merge-base --is-ancestor "$FULL" "$REF" ||
   die "sha $FULL is not an ancestor of $REF"
 PUBVER="$(git -C "$REPO" show "$FULL:pubspec.yaml" | sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' | head -n1)"
 [ "$PUBVER" = "$VERSION" ] || die "pubspec.yaml at $FULL has version '${PUBVER:-none}', not $VERSION"
+
+# --- the build number never goes back ----------------------------------------
+# Android orders installs by versionCode, which comes from +N: a new version that
+# restarts N is refused over the installed one. Every v* tag counts, whatever its
+# version name, so the floor is the highest number ever released.
+build_of() { git -C "$REPO" show "$1:pubspec.yaml" 2>/dev/null | sed -n 's/^version:[[:space:]]*[0-9.]*+\([0-9][0-9]*\).*/\1/p' | head -1; }
+BUILD="$(build_of "$FULL")"
+[ -n "$BUILD" ] || die "pubspec of $FULL has no +N build number"
+TOP=0 TOPTAG=""
+while read -r t; do
+  [ -n "$t" ] && [ "$t" != "v$VERSION" ] || continue
+  n="$(build_of "refs/tags/$t")"
+  [ -n "$n" ] || continue
+  if [ "$n" -gt "$TOP" ]; then TOP="$n" TOPTAG="$t"; fi
+done < <(git -C "$REPO" tag -l 'v[0-9]*')
+[ "$BUILD" -gt "$TOP" ] ||
+  die "build number +$BUILD is not above +$TOP of $TOPTAG: an installed app would refuse the update"
 
 # --- the autobuild verdict of that sha ---------------------------------------
 RUN="$STATE/run-${FULL:0:12}"

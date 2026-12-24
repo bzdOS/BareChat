@@ -7,6 +7,7 @@
 # fake autobuild artifacts, a throwaway git repo, a fake apksigner/zipalign on
 # PATH and a fake release_assets.sh (no docker, no build). Checks: the good run
 # hands SIGNED apks to release_assets and writes MANIFEST.txt; a sha off the trunk, a red or absent autobuild verdict,
+# a build number not above an earlier tag,
 # a wrong pubspec version, a missing artifact (named), a check-mode apk, a missing
 # key env/file and a Debug certificate each fail; the key password never shows in
 # any argv or environment the fakes recorded; --unsigned needs no key and marks
@@ -151,6 +152,14 @@ NOPAT=1 run no_patterns 1 "--patterns is required" --version 0.6.0 --sha "$S_OK"
 run sha_off_trunk 1 "not an ancestor of refs/heads/integration/trunk" --version 0.6.0 --sha "$S_SIDE" --out "$WORK/o4"
 run wrong_version 1 "not 0.6.0" --version 0.6.0 --sha "$S_V7" --out "$WORK/o5"
 run unknown_sha 1 "not a commit" --version 0.6.0 --sha deadbeefdeadbeefdeadbeef --out "$WORK/o6"
+
+# the build number must be above that of every other release tag
+git -C "$G" tag v0.5.9 "$S_OK" # +2, the same number as the sha being released
+run build_number_not_above 1 "build number +2 is not above +2 of v0.5.9" --version 0.6.0 --sha "$S_OK" --out "$WORK/o6a"
+git -C "$G" tag -d v0.5.9 >/dev/null
+git -C "$G" tag v0.6.0 "$S_OK" # the release's own tag is no floor: a rerun after tagging
+run own_tag 0 "release_packages: OK" --version 0.6.0 --sha "$S_OK" --out "$WORK/o6d"
+git -C "$G" tag -d v0.6.0 >/dev/null
 
 # the autobuild verdict of the sha decides
 V="$ST/run-${S_OK:0:12}/verdict3"; cp "$V" "$V.green"
