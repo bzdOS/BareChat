@@ -2782,13 +2782,13 @@ class _SignInCard extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final p = BCPalette.of(context);
+      // the card leaves the form at least the 1000 it takes for two columns
       final card =
-          constraints.maxWidth >= 1000 &&
-          constraints.maxHeight >= 700;
+          constraints.maxWidth >= 1100 && constraints.maxHeight >= 700;
       return Padding(
         padding: card
             ? EdgeInsets.symmetric(
-                horizontal: (constraints.maxWidth - 920) / 2,
+                horizontal: (constraints.maxWidth - 1040) / 2,
                 vertical: 24,
               )
             : EdgeInsets.zero,
