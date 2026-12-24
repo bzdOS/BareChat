@@ -4,7 +4,7 @@
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_leave(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.leave().await });
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
@@ -12,7 +12,7 @@ pub extern "C" fn barechat_leave(handle: *mut BareChatClient, room_id: *const c_
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_join(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.join().await });
     if let Err(e) = res { set_err(bc, e); -1 } else { bc.account.chat_list_mark_joined(room.room_id().as_str()); 0 }
@@ -20,7 +20,7 @@ pub extern "C" fn barechat_join(handle: *mut BareChatClient, room_id: *const c_c
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_set_is_direct(handle: *mut BareChatClient, room_id: *const c_char, is_direct: i32) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let is_direct = is_direct != 0;
     let res = bc.rt.block_on(async { room.set_is_direct(is_direct).await });
@@ -29,7 +29,7 @@ pub extern "C" fn barechat_set_is_direct(handle: *mut BareChatClient, room_id: *
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_discard_room_key(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.discard_room_key().await });
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
@@ -37,7 +37,7 @@ pub extern "C" fn barechat_discard_room_key(handle: *mut BareChatClient, room_id
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_enable_encryption(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.enable_encryption().await });
     if let Err(e) = res { set_err(bc, e); -1 } else { bc.account.chat_list_mark_encrypted(room.room_id().as_str()); 0 }
@@ -45,7 +45,7 @@ pub extern "C" fn barechat_enable_encryption(handle: *mut BareChatClient, room_i
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_forget(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.forget().await });
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
@@ -53,7 +53,7 @@ pub extern "C" fn barechat_forget(handle: *mut BareChatClient, room_id: *const c
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_forget_start(handle: *mut BareChatClient, room_id: *const c_char, op: *const c_char) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let op = unsafe { cstr(op) }.to_owned();
     spawn_async_job(bc, &op, async move { room.forget().await.map(|_| r#"{"ok":true}"#.to_string()).map_err(|e| e.to_string()) })
@@ -61,7 +61,7 @@ pub extern "C" fn barechat_forget_start(handle: *mut BareChatClient, room_id: *c
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_set_unread_flag(handle: *mut BareChatClient, room_id: *const c_char, unread: i32) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let unread = unread != 0;
     let res = bc.rt.block_on(async { room.set_unread_flag(unread).await });
@@ -70,7 +70,7 @@ pub extern "C" fn barechat_set_unread_flag(handle: *mut BareChatClient, room_id:
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_set_unread_flag_start(handle: *mut BareChatClient, room_id: *const c_char, unread: i32, op: *const c_char) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
     let unread = unread != 0;
     let op = unsafe { cstr(op) }.to_owned();

@@ -113,6 +113,7 @@ def _auto_exclude(cfg: GenConfig) -> set:
     p = cfg.prefix
     internal = {
         f'{p}init', f'{p}free_string', f'{p}last_error',
+        f'{p}destroy',  # dispose() and init own the handle: a method would free it under a call in flight
         f'{p}sync_start', f'{p}sync_poll', f'{p}job_poll',
         f'{p}auth_poll', f'{p}send_message_start',  # called only by sendMessage's override
         f'{p}send_reaction_start', f'{p}send_edit_start', f'{p}send_reply_start',  # likewise

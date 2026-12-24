@@ -90,3 +90,28 @@ fn destroy_handles_constructed_client_without_panic() {
     barechat_destroy(handle);
     // No crash = success.
 }
+
+#[test]
+fn calls_on_a_released_handle_answer_instead_of_crashing() {
+    // An account switch releases the handle while the open chat can still
+    // start a call: Dart then passes null.
+    let h = ptr::null_mut();
+    let s = c"!r:example.org".as_ptr();
+    let read = crate::barechat_get_read_up_to(h, s);
+    let answer = unsafe { std::ffi::CStr::from_ptr(read) }.to_str().unwrap();
+    assert!(answer.contains(r#""read_up_to_event_id":null"#), "{answer}");
+    crate::barechat_free_string(read);
+    for call in [
+        crate::barechat_leave,
+        crate::barechat_join,
+        crate::barechat_discard_room_key,
+        crate::barechat_enable_encryption,
+        crate::barechat_forget,
+    ] {
+        assert_eq!(call(h, s), -1);
+    }
+    assert_eq!(crate::barechat_set_is_direct(h, s, 1), -1);
+    assert_eq!(crate::barechat_set_unread_flag(h, s, 1), -1);
+    assert_eq!(crate::barechat_forget_start(h, s, s), -1);
+    assert_eq!(crate::barechat_set_unread_flag_start(h, s, 1, s), -1);
+}

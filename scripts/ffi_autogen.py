@@ -124,7 +124,7 @@ def gen_rust_wrapper(prefix, ctx_type, name, params, ret, receiver_expr):
         elif ptype in ('&UserId', '&OwnedUserId'):
             lines.append(f'    let {pname} = unsafe {{ cstr({pname}) }};')
     # Build the call
-    lines.append('    let bc = unsafe { &*handle };')
+    lines.append('    let bc = handle_ref!(handle, -1);')
     lines.append('    let client = match &bc.client { Some(c) => c, None => return -1 };')
     args = ', '.join(local_params[0][1].split('&')[-1] + '' for local_params in [local_params]) # placeholder
     lines.append(f'    let res = bc.rt.block_on(async {{ {receiver_expr}.{name}({args}).await }});')
@@ -185,7 +185,7 @@ def gen_room_wrappers(ffi_room, job_methods=JOB_METHODS):
                 local_decls.append(f"    let {pname} = {pname} != 0;")
                 call_args.append(f"{pname}")
         lines.append(f"pub extern \"C\" fn {fn_name}({', '.join(c_params)}) -> i32 {{")
-        lines.append("    let bc = unsafe { &*handle };")
+        lines.append("    let bc = handle_ref!(handle, -1);")
         lines.append("    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };")
         for decl in local_decls:
             lines.append(decl)
@@ -235,7 +235,7 @@ def gen_room_job_wrapper(name, params):
     c_params.append("op: *const c_char")
     out = ["#[unsafe(no_mangle)]",
            f"pub extern \"C\" fn barechat_{name}_start({', '.join(c_params)}) -> i32 {{",
-           "    let bc = unsafe { &*handle };",
+           "    let bc = handle_ref!(handle, -1);",
            "    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };"]
     out += decls
     out.append("    let op = unsafe { cstr(op) }.to_owned();")

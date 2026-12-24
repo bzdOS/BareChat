@@ -600,8 +600,9 @@ pub extern "C" fn barechat_get_read_up_to(
     handle: *mut BareChatClient,
     room_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
     let none = || to_c_string(r#"{"read_up_to_event_id":null,"read_up_to_ts":null}"#);
+    // A read can start after the account switch released the handle.
+    let bc = handle_mut!(handle, none());
     let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return none() };
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return none() };
     let own = client.user_id().map(|u| u.to_string()).unwrap_or_default();
