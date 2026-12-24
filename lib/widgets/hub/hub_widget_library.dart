@@ -121,7 +121,8 @@ Widget _taskCard(
     assignee: source.v<String>([...at, 'assignee']),
     dep: source.v<String>([...at, 'dep']),
     depText: switch (source.v<String>([...at, 'dep'])) {
-      final dep? when dep.isNotEmpty && status != 'closed' && status != 'done' =>
+      final dep?
+          when dep.isNotEmpty && status != 'closed' && status != 'done' =>
         l10n?.hubWaits(dep),
       _ => null,
     },
@@ -233,9 +234,7 @@ String? _journalTime(BuildContext context, DataSource source, List<Object> at) {
       return text;
     }
     final t = DateTime.tryParse('${text}Z');
-    return t == null
-        ? text
-        : formatTimestamp(t.millisecondsSinceEpoch, locale);
+    return t == null ? text : formatTimestamp(t.millisecondsSinceEpoch, locale);
   }
   final seconds =
       source.v<double>([...at, 'ts']) ??
@@ -284,7 +283,8 @@ Widget _journalRows(BuildContext context, DataSource source) {
       verticalDirection: VerticalDirection.up,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (var i = 0; i < source.length(['entries']); i++) row(['entries', i]),
+        for (var i = 0; i < source.length(['entries']); i++)
+          row(['entries', i]),
       ],
     ),
   );
@@ -294,7 +294,7 @@ Widget _journalRows(BuildContext context, DataSource source) {
 /// its edges as `from,to` words.
 Widget _graph(BuildContext context, DataSource source) {
   final l10n = Localizations.of<L10n>(context, L10n);
-  final nodes = <Map<String, String>>[
+  var nodes = <Map<String, String>>[
     for (var i = 0; i < source.length(['items']); i++)
       if (source.v<String>(['items', i, 'id']) case final id?)
         {
@@ -312,6 +312,15 @@ Widget _graph(BuildContext context, DataSource source) {
           case (final from?, final to?))
         (from, to),
   ];
+  // a package that names no tasks still has their ids
+  if (nodes.isEmpty) {
+    nodes =
+        [
+              for (final id in _stringList(source, ['nodes'])) {'id': id},
+            ]
+            .where((n) => edges.any((e) => e.$1 == n['id'] || e.$2 == n['id']))
+            .toList();
+  }
   if (nodes.isEmpty || edges.isEmpty) return const SizedBox.shrink();
   final critical = _stringList(source, ['critical']);
   final length = source.v<int>(['critical_path']) ?? critical.length;

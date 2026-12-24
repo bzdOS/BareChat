@@ -184,7 +184,13 @@ _Board? _splitBoard(Object? entries, int? openCount) {
     final data = entry is Map ? entry['data'] : null;
     final columns = data is Map ? data['columns'] : null;
     if (data is! Map || columns is! Map) {
-      rest.add(entry);
+      // a graph without a single wait would hold an empty half of the board
+      final bare =
+          entry is Map &&
+          entry['type'] == 'GraphView' &&
+          data is Map &&
+          (data['edges'] is! List || (data['edges'] as List).isEmpty);
+      if (!bare) rest.add(entry);
       continue;
     }
     found = true;
@@ -299,11 +305,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
     );
     final List<ConstructorCall> calls;
     if (board == null) {
-      calls = _calls(
-        widget.package['widgets'],
-        _closedShown,
-        widget.openCount,
-      );
+      calls = _calls(widget.package['widgets'], _closedShown, widget.openCount);
     } else {
       calls = <ConstructorCall>[];
       void add(String slot, Iterable<ConstructorCall> more) {

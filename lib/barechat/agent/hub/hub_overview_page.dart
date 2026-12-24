@@ -770,8 +770,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     // the standing failure of a connected hub; a load and a join that did not
     // go through have their own lines
     final stands =
-        failure != null &&
-        (_sync.revoked || (_sync.joined && !_sync.joining));
+        failure != null && (_sync.revoked || (_sync.joined && !_sync.joining));
     final lines = [
       // a revoked key says why the join failed
       if (join != null && !_sync.revoked)

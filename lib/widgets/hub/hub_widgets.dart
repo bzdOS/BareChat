@@ -270,7 +270,9 @@ class _HubAvatar extends StatelessWidget {
           border: Border.all(color: color),
         ),
         child: Text(
-          name.isEmpty ? '' : String.fromCharCode(name.runes.first).toUpperCase(),
+          name.isEmpty
+              ? ''
+              : String.fromCharCode(name.runes.first).toUpperCase(),
           style: BCTokens.chip.copyWith(
             color: hubTextColor(color, p.ink),
             height: 1,
@@ -443,10 +445,7 @@ class _HubJournalRowState extends State<HubJournalRow> {
             if (time != null && time.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 8),
-                child: Text(
-                  time,
-                  style: BCTokens.meta.copyWith(color: p.ink2),
-                ),
+                child: Text(time, style: BCTokens.meta.copyWith(color: p.ink2)),
               ),
           ],
         ),

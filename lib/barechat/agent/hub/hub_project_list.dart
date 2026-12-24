@@ -230,7 +230,10 @@ class _HubProjectListState extends State<HubProjectList> {
     if (!widget.filter) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [head, Expanded(child: tinted(list))],
+        children: [
+          head,
+          Expanded(child: tinted(list)),
+        ],
       );
     }
     return Column(
