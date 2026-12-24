@@ -5,12 +5,14 @@
 // START_PUSH_USECASE
 /// purpose: Push notification for Matrix.
 // END_PUSH_USECASE
+import 'package:barechat/barechat/app/notification_target.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/account_store_path.dart';
 import 'package:barechat/barechat/app/shown_notifications.dart';
 //
@@ -650,7 +652,7 @@ class PushUseCase {
 
   /// purpose: Route a tapped notification or a quick action (Reply / Mark as
   /// read, #228/#250/#294) back to the right handler. Payload format is
-  /// `<roomId>` or `<roomId>|<eventId>` — see SyncUseCase's `_showRoomNotification`.
+  /// [NotificationTarget]'s — see SyncUseCase's `_showRoomNotification`.
   /// Public + [visibleForTesting] so a test can drive it directly, the same
   /// way [completeRegistration] is — the plugin never invokes this callback
   /// in the unit-test sandbox since no platform channel is registered.
@@ -658,17 +660,18 @@ class PushUseCase {
   void handleNotificationResponse(NotificationResponse response) {
     final payload = response.payload;
     if (payload == null || payload.isEmpty) return;
-    final sep = payload.indexOf('|');
-    final roomId = sep < 0 ? payload : payload.substring(0, sep);
-    final eventId = sep < 0 ? null : payload.substring(sep + 1);
-    if (roomId.isEmpty) return;
+    final target = NotificationTarget.parse(payload);
+    if (target == null) return;
+    final roomId = target.roomId;
+    final eventId = target.eventId;
     switch (response.actionId) {
       case 'mark_read':
-        unawaited(_handleMarkReadAction(roomId, eventId));
+        unawaited(_handleMarkReadAction(target));
       case 'reply':
         final text = response.input?.trim();
-        if (text != null && text.isNotEmpty)
-          unawaited(_handleReplyAction(roomId, text));
+        if (text != null && text.isNotEmpty) {
+          unawaited(_handleReplyAction(target, text));
+        }
       default:
         onNotificationTap?.call(roomId, eventId);
     }
@@ -750,26 +753,63 @@ class PushUseCase {
   /// [notificationBackgroundHandler] below for the separate code path that
   /// handles the same action when the OS has fully killed the process
   /// (REQ-PUSH-027).
-  Future<void> _handleMarkReadAction(String roomId, String? eventId) async {
+  Future<void> _handleMarkReadAction(NotificationTarget target) async {
+    final eventId = target.eventId;
+    final other = _otherCore(target);
+    if (other == null && !_isOpenAccount(target)) return _openInstead(target);
     try {
-      if (eventId != null && eventId.isNotEmpty) {
-        await _backend.markRead(roomId, eventId);
+      if (eventId != null) {
+        await (other?.markRead(target.roomId, eventId) ??
+            _backend.markRead(target.roomId, eventId));
       }
-      cancelRoomNotification(roomId);
+      cancelRoomNotification(target.roomId);
     } catch (e) {
       debugPrint('PushUseCase: mark-as-read action failed: $e');
     }
   }
 
   /// purpose: "Reply" quick action — sends the text typed into the
-  /// notification's inline input directly, without opening the app.
-  Future<void> _handleReplyAction(String roomId, String text) async {
+  /// notification's inline input directly, without opening the app. It goes
+  /// from the account the notification was shown to and from no other.
+  Future<void> _handleReplyAction(
+    NotificationTarget target,
+    String text,
+  ) async {
+    final other = _otherCore(target);
+    if (other == null && !_isOpenAccount(target)) return _openInstead(target);
     try {
-      await _backend.sendTextMessage(roomId, text);
-      cancelRoomNotification(roomId);
+      if (other != null) {
+        await other.sendMessage(
+          target.roomId,
+          jsonEncode({'body': text, 'msgtype': 'm.text'}),
+        );
+      } else {
+        await _backend.sendTextMessage(target.roomId, text);
+      }
+      cancelRoomNotification(target.roomId);
     } catch (e) {
       debugPrint('PushUseCase: reply action failed: $e');
     }
+  }
+
+  /// Whether the open account is the one [target] was shown to. Without a
+  /// recorded account that holds only while there is no second one.
+  bool _isOpenAccount(NotificationTarget target) => target.account == null
+      ? AccountManager().accounts.length <= 1
+      : target.account == _backend.userId;
+
+  /// The background core of the account [target] names, when it is not the
+  /// open one and is syncing.
+  MatrixBackend? _otherCore(NotificationTarget target) {
+    final account = target.account;
+    if (account == null || account == _backend.userId) return null;
+    return AccountManager().backgroundBackend(account);
+  }
+
+  /// Nothing is sent: the notification stays and the app is shown.
+  void _openInstead(NotificationTarget target) {
+    debugPrint('PushUseCase: the account of this notification is not at hand');
+    onNotificationTap?.call(target.roomId, target.eventId);
   }
 
   /// purpose: Show a local notification for a Matrix event.
@@ -872,10 +912,10 @@ Future<void> handleBackgroundNotificationResponse(
 }) async {
   final payload = response.payload;
   if (payload == null || payload.isEmpty) return;
-  final sep = payload.indexOf('|');
-  final roomId = sep < 0 ? payload : payload.substring(0, sep);
-  final eventId = sep < 0 ? null : payload.substring(sep + 1);
-  if (roomId.isEmpty) return;
+  final target = NotificationTarget.parse(payload);
+  if (target == null) return;
+  final roomId = target.roomId;
+  final eventId = target.eventId;
 
   final actionId = response.actionId;
   // A plain tap (no actionId) has nothing for a background isolate to do —
@@ -886,7 +926,9 @@ Future<void> handleBackgroundNotificationResponse(
 
   MatrixBackend? backend;
   try {
-    backend = await (backendFactory ?? _defaultBackgroundBackend)();
+    backend = await (backendFactory != null
+        ? backendFactory()
+        : _defaultBackgroundBackend(target.account));
     // No session file on disk (never logged in, or logged out since), or
     // the FFI init itself failed (e.g. a corrupted db) — no-op rather than
     // crash this background isolate either way.
@@ -956,7 +998,7 @@ Future<void> handleBackgroundNotificationResponse(
 /// actually fires at all on a real device once the OS has fully killed the
 /// process — that's real-device verification, not something this sandbox
 /// can prove either way.
-Future<MatrixBackend?> _defaultBackgroundBackend() async {
+Future<MatrixBackend?> _defaultBackgroundBackend(String? account) async {
   final Directory dir;
   try {
     dir = await AppDirs.documents();
@@ -964,7 +1006,8 @@ Future<MatrixBackend?> _defaultBackgroundBackend() async {
     debugPrint('PushUseCase: background path_provider unavailable: $e');
     return null;
   }
-  final dbPath = await resolveBackgroundDbPath(dir.path);
+  final dbPath = await notificationDbPath(dir.path, account);
+  if (dbPath == null) return null;
   final backend = RustSdkBackend();
   try {
     await backend.init(dbPath: dbPath);
@@ -972,7 +1015,8 @@ Future<MatrixBackend?> _defaultBackgroundBackend() async {
     debugPrint('PushUseCase: background backend init failed: $e');
     return null;
   }
-  if (!backend.isLoggedIn) {
+  if (!backend.isLoggedIn ||
+      (account != null && backend.userId != account)) {
     // No stored session for barechat_init to have restored (or a stale one
     // that no longer counts as logged in) — release the handle immediately
     // rather than leaving it open with nothing to do.

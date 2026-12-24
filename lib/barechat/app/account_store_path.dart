@@ -67,3 +67,22 @@ Future<String> resolveBackgroundDbPath(String docsDirPath) async {
   }
   return '$docsDirPath/barechat_${parts[0].hashCode.abs()}.db';
 }
+
+/// The store to act from on a notification shown to [account]; null when that
+/// cannot be told: an unknown account, or none recorded while there are two.
+Future<String?> notificationDbPath(String docsDirPath, String? account) async {
+  final prefs = await SharedPreferences.getInstance();
+  final records = prefs.getStringList('accounts') ?? [];
+  if (account == null) {
+    return records.length > 1 ? null : resolveBackgroundDbPath(docsDirPath);
+  }
+  if (records.isEmpty) return resolveBackgroundDbPath(docsDirPath);
+  for (final record in records) {
+    final parts = record.split('\u0001');
+    if (parts.first != account) continue;
+    return parts.length > 2 && parts[2].isNotEmpty
+        ? rebaseDbPath(parts[2], docsDirPath)
+        : '$docsDirPath/barechat_${parts[0].hashCode.abs()}.db';
+  }
+  return null;
+}

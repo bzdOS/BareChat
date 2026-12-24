@@ -23,6 +23,7 @@
 /// see this file's git history for that design and why it left every
 /// account but the active one dark (no sync, no notifications).
 // END_ACCOUNT_MANAGER
+import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
@@ -228,6 +229,10 @@ class AccountManager extends ChangeNotifier {
   /// copied) and, on the rare occasion a plain-file store WAS in play (e.g.
   /// a test double), clobbered the displaced account's own registered
   /// store with the new account's session instead of preserving it.
+  /// The core syncing [userId] behind the open account, if there is one.
+  MatrixBackend? backgroundBackend(String userId) =>
+      _background[userId]?.backend;
+
   Future<void> beginAddAccount() async {
     _pendingHandoffUserId = BareChatBackend().userId;
     await BareChatBackend().init(dbPath: await _freshDbPath());

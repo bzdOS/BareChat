@@ -7,6 +7,7 @@
 /// Extracted from barechat_backend.dart to separate sync orchestration from backend init.
 /// END_SYNC_USECASE
 
+import 'package:barechat/barechat/app/notification_target.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1651,9 +1652,17 @@ class SyncUseCase {
     final androidChannel = androidChannelFor(effectiveSound, l10n);
     final darwinSound = darwinSoundFor(effectiveSound);
     final title = room.displayName;
-    final payload = payloadEventId == null || payloadEventId.isEmpty
-        ? room.id
-        : '${room.id}|$payloadEventId';
+    String? account;
+    try {
+      account = _backend.userId;
+    } catch (_) {}
+    final payload = NotificationTarget(
+      room.id,
+      eventId: payloadEventId == null || payloadEventId.isEmpty
+          ? null
+          : payloadEventId,
+      account: account,
+    ).payload;
     // REQ-PLAT-031: publish/refresh this room's dynamic conversation
     // shortcut *before* the notification below that references it via
     // `shortcutId` — Android needs a matching, already-published shortcut
