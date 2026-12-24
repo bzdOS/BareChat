@@ -473,7 +473,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
     'WhatsNew': (BuildContext context, DataSource source) => HubDigestButton(
       semanticsId: HubOverviewIds.whatsNew,
       icon: Icons.notifications_none,
-      title: Localizations.of<L10n>(context, L10n)?.hubWhatsNew ?? '',
+      title: Localizations.of<L10n>(context, L10n)?.userSettingsWhatsNew ?? '',
       lines: _digestLines(source),
     ),
 

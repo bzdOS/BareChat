@@ -103,7 +103,6 @@
     "appLockUnlockWithBiometrics": "Unlock with biometrics",
     "appLockWrongPin": "Wrong PIN. Try again.",
     "appNameWordmark": "BareChat",
-    "settingsProfileSection": "Profile",
   "appSettingsTitle": "App Settings",
     "appVersionLabel": "BareChat v{version}",
     "@appVersionLabel": {
@@ -5087,7 +5086,6 @@
     "hubConnectTitle": "Fleet hub connection",
     "hubReviewColumn": "Review",
   "hubMorningReport": "Morning report",
-  "hubWhatsNew": "What's new",
   "hubReviewMarks": "Review: {agreed} agreed, {objected} objected, of {total}",
   "@hubReviewMarks": {"placeholders": {"agreed": {"type": "int"}, "objected": {"type": "int"}, "total": {"type": "int"}}},
   "hubTempo": "Pace: {closed}/{total} · {perDay} a day (over {days, plural, one{{days} day} other{{days} days}})",

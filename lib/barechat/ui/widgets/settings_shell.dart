@@ -37,7 +37,7 @@ class BCSettingsShell extends StatelessWidget {
     final p = BCPalette.of(context);
     final wide = MediaQuery.sizeOf(context).width >= settingsNavFrom;
     final sections = <(String, IconData, String)>[
-      ('', Icons.person_outline, l10n.settingsProfileSection),
+      ('', Icons.person_outline, l10n.chatViewProfileItem),
       ('devices', Icons.devices, l10n.devices),
       ('notifications', Icons.notifications_outlined, l10n.notifications),
       ('backup', Icons.cloud_outlined, l10n.chatBackup),

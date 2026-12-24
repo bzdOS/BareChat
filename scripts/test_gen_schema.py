@@ -210,15 +210,31 @@ class GenSchemaTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.headless('<scenario id="login"><step id="a" action="expect-text" semantics-id="login.nope" l10n-key="signIn" platforms="headless"/></scenario>')
 
-    def test_headless_other_scenario_rejected(self):
+    def assert_run_from_table(self, scn, step):
+        """A scenario with no Dart test of its own is not let through unread: it gets a step
+        table for the driver, and a step naming an unknown widget still stops the generator."""
+        import gen_schema
+        xml = '<scenario id="%s">%s</scenario>' % (scn, step)
+        self.assertEqual(self.headless(xml), {})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "s.xml")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write('<barechat><screen id="login">'
+                         '<widget id="homeserver" kind="text-field" semantics-id="login.homeserver"/>'
+                         '</screen>' + xml + '</barechat>')
+            self.assertIn(scn + ".headless.g.tsv", gen_schema.generate_steps(path))
         with self.assertRaises(SystemExit):
-            self.headless('<scenario id="chat"><step id="a" action="tap" semantics-id="login.homeserver" platforms="headless"/></scenario>')
+            self.headless(xml.replace("login.homeserver", "login.nope"))
 
-    def test_headless_logout_accepted_and_other_rejected(self):
+    def test_headless_other_scenario_is_run_from_its_table(self):
+        self.headless("")
+        self.assert_run_from_table(
+            "chat", '<step id="a" action="tap" semantics-id="login.homeserver" platforms="headless"/>')
+
+    def test_headless_logout_gets_a_test_and_other_only_a_table(self):
         step = '<step id="a" action="tap" semantics-id="login.homeserver" platforms="headless"/>'
         self.assertIn("logout_scenario_g_test.dart", self.headless('<scenario id="logout">' + step + '</scenario>'))
-        with self.assertRaises(SystemExit):
-            self.headless('<scenario id="settings">' + step + '</scenario>')
+        self.assert_run_from_table("settings", step)
 
     def test_headless_expect_present(self):
         out = self.headless('<scenario id="login"><step id="a" action="expect-present" semantics-id="login.homeserver" platforms="headless"/></scenario>')

@@ -60,8 +60,8 @@ ALLOWED = {
         "hubOpenTasks heads the board column (plural, ru 'Открытые'), hubStatusOpen is one task's state (ru 'Открыта'), open is the verb on a button (ru 'Открыть'). Three grammatical forms; the Russian already differs.",
     frozenset({'blocked', 'hubStatusBlocked'}):
         "blocked is the neuter state of a blocked contact (ru 'Заблокировано'), hubStatusBlocked agrees with the feminine hub task (ru 'Заблокирована').",
-    frozenset({'done', 'hubStatusDone'}):
-        "done is the button that finishes editing (ru 'Готово'), hubStatusDone is the state of a task (ru 'Сделана').",
+    frozenset({'done', 'hubKindDone', 'hubStatusDone'}):
+        "done is the button that finishes editing (ru 'Готово'), hubStatusDone is the state of a task (ru 'Сделана'), hubKindDone is the kind of a journal line, written small like the other kinds (ru 'сделано').",
     frozenset({'hubClosedTasks', 'hubStatusClosed'}):
         "hubClosedTasks heads the board column (plural, ru 'Закрытые'), hubStatusClosed is one task's state (ru 'Закрыта').",
     frozenset({'hubOffline', 'presenceOffline'}):
