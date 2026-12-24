@@ -10,6 +10,7 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -110,6 +111,31 @@ void main() {
   }
 
   group('ShellFrame', () {
+    // The window decides once: at 840..904 the rail takes 64 px, and the
+    // remainder must not be tested against the breakpoint a second time.
+    for (final width in [839.0, 840.0, 880.0, 904.0, 905.0]) {
+      testWidgets('a window of $width keeps the chat list beside an open chat '
+          'from the breakpoint on', (tester) async {
+        await pumpAt(tester, Size(width, 800), app());
+        final wide = width >= 840;
+        expect(
+          find.byKey(AppShellKeys.tabBar),
+          wide ? findsNothing : findsOneWidget,
+        );
+        expect(find.byType(BCChatListItem), findsNWidgets(3));
+        await tester.tap(find.byType(BCChatListItem).at(1));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('pane-!r1:s.org')),
+          wide ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byType(BCChatListItem),
+          wide ? findsNWidgets(3) : findsNothing,
+        );
+      });
+    }
+
     testWidgets('(a) 1280x800: rail, list and pane side by side; a room opens '
         'in the pane without a route push', (tester) async {
       await pumpAt(tester, const Size(1280, 800), app());

@@ -227,8 +227,15 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
     // touching the persisted setting when that isn't what triggered it.
     final bookPosture = _foldSignal.isBookPosture && !_foldOverrideDismissed;
     final enabled = widget.forceSplit || settingEnabled || bookPosture;
+    // A forced split is the caller's decision on width: it has already
+    // accounted for whatever chrome (a navigation rail) it took out of the
+    // window before handing this shell the remainder, so re-testing the
+    // remainder against the breakpoint here would drop the sidebar in the
+    // band between wideBreakpoint and wideBreakpoint + that chrome.
     final wide =
-        wideByWidth || (bookPosture && totalWidth >= foldOverrideMinWidth);
+        widget.forceSplit ||
+        wideByWidth ||
+        (bookPosture && totalWidth >= foldOverrideMinWidth);
     // Design system 0.9: on a room route (the real app, never a test or a
     // nested forced split) wide windows get the rail + list + pane shell
     // whatever the room-list-sidebar setting says.
