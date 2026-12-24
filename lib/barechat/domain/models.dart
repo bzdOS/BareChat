@@ -199,12 +199,20 @@ class BCDevice {
   final String deviceId;
   final String? displayName;
   final bool isVerified;
-  BCDevice({required this.deviceId, this.displayName, this.isVerified = false});
+  /// The device this session runs as.
+  final bool isCurrent;
+  BCDevice({
+    required this.deviceId,
+    this.displayName,
+    this.isVerified = false,
+    this.isCurrent = false,
+  });
 
   factory BCDevice.fromJson(Map<String, dynamic> json) => BCDevice(
     deviceId: json['device_id']?.toString() ?? '',
     displayName: json['display_name']?.toString(),
     isVerified: json['is_verified'] == true,
+    isCurrent: json['is_current'] == true,
   );
 }
 

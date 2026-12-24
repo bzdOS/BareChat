@@ -26,11 +26,13 @@ pub extern "C" fn barechat_get_devices(
     });
     match result {
         Ok(devices) => {
+            let own = client.device_id();
             let json: Vec<serde_json::Value> = devices.devices().map(|d| {
                 serde_json::json!({
                     "device_id": d.device_id().as_str(),
                     "display_name": d.display_name(),
                     "is_verified": d.is_verified(),
+                    "is_current": own == Some(d.device_id()),
                 })
             }).collect();
             to_c_string(&serde_json::to_string(&json).unwrap_or_default())

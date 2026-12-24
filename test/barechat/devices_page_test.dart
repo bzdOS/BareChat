@@ -272,4 +272,35 @@ void main() {
       );
     },
   );
+
+  testWidgets('the device this session runs as is the one marked', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1200, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final backend = MockMatrixBackend();
+    when(() => backend.getDevices(any())).thenAnswer(
+      (_) async => [
+        BCDevice.fromJson({'device_id': 'OTHER'}),
+        BCDevice.fromJson({'device_id': 'HERE', 'is_current': true}),
+      ],
+    );
+    when(() => backend.verificationIncoming()).thenAnswer((_) async => []);
+    BareChatBackend.injectTestBackend(backend);
+    addTearDown(BareChatBackend.resetBackend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCDevicesPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final marked = tester
+        .widgetList<Tooltip>(find.byType(Tooltip))
+        .where((t) => t.message == L10nEn().devicesThisDeviceNowTooltip);
+    expect(marked.length, 1);
+  });
 }

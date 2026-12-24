@@ -272,7 +272,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
   Future<void> _deleteDevice(BCDevice device) async {
     final l10n = L10n.of(context);
     final name = _displayName(device) ?? device.deviceId;
-    final isCurrent = device.deviceId == _backend.userId;
+    final isCurrent = device.isCurrent;
     final message = isCurrent
         ? l10n.devicesSignOutConfirmCurrent(name, device.deviceId)
         : l10n.devicesSignOutConfirm(name, device.deviceId);
@@ -420,7 +420,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
 
   Future<void> _showDeviceInfo(BCDevice d) async {
     final l10n = L10n.of(context);
-    final isCurrent = d.deviceId == _backend.userId;
+    final isCurrent = d.isCurrent;
     final name = _displayName(d);
     final renamed = _nameOverrides.containsKey(d.deviceId);
     await showDialog<void>(
@@ -1468,8 +1468,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                 ...sortedDevices.map((d) {
-                  final isCurrent =
-                      d.deviceId == _backend.userId; // approximate
+                  final isCurrent = d.isCurrent;
                   final name = _displayName(d);
                   final renamed = _nameOverrides.containsKey(d.deviceId);
                   return Tooltip(
