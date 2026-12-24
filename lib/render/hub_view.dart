@@ -162,6 +162,9 @@ Object _withoutNulls(Object value) {
 /// Width from which the columns of the board stand side by side.
 const double hubBoardFrom = 680;
 
+/// The height of a column's head, with a button in it or without one.
+const double _headHeight = 40;
+
 // START_HUB_BOARD_SPLIT
 /// The columns of the board, left to right.
 const List<String> _boardColumns = <String>['open', 'work', 'review', 'closed'];
@@ -458,42 +461,47 @@ class _HubViewBoardState extends State<HubViewBoard> {
   Widget _head(BuildContext context, _Board board, String column) {
     final closed = column == 'closed';
     final folded = closed && _folded(board);
-    final head = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: _columnColor(context, column),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '${_columnName(context, column)} · ${board.counts[column]}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          if (column == 'open' && widget.composer != null)
-            Semantics(
-              identifier: HubOverviewIds.newTaskOpen,
-              button: true,
-              child: IconButton(
-                visualDensity: VisualDensity.compact,
-                iconSize: 18,
-                tooltip: Localizations.of<L10n>(context, L10n)?.hubAddTask,
-                icon: Icon(_composing ? Icons.close : Icons.add),
-                onPressed: () => setState(() => _composing = !_composing),
+    // one height for every head: a button in one of them must not push its
+    // cards below those of the others
+    final head = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _headHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: _columnColor(context, column),
+                shape: BoxShape.circle,
               ),
             ),
-          if (closed)
-            Icon(folded ? Icons.chevron_right : Icons.expand_more, size: 18),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${_columnName(context, column)} · ${board.counts[column]}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            if (column == 'open' && widget.composer != null)
+              Semantics(
+                identifier: HubOverviewIds.newTaskOpen,
+                button: true,
+                child: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 18,
+                  tooltip: Localizations.of<L10n>(context, L10n)?.hubAddTask,
+                  icon: Icon(_composing ? Icons.close : Icons.add),
+                  onPressed: () => setState(() => _composing = !_composing),
+                ),
+              ),
+            if (closed)
+              Icon(folded ? Icons.chevron_right : Icons.expand_more, size: 18),
+          ],
+        ),
       ),
     );
     if (!closed) return head;

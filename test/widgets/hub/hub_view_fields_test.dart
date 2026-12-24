@@ -188,4 +188,61 @@ void main() {
     final card = t.widget<HubTaskCard>(find.byType(HubTaskCard));
     expect((card.id, card.title, card.assignee), ('t9', 'named task', 'a'));
   });
+
+  testWidgets('the first card of every column stands on one line', (t) async {
+    t.view.physicalSize = const Size(1200, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: HubViewBoard(
+            composer: const SizedBox(height: 40),
+            package: const {
+              'data': {'view': 'HubWhole'},
+              'widgets': [
+                {
+                  'type': 'TaskCard',
+                  'role': 'kanban',
+                  'data': {
+                    'columns': {
+                      'open': [
+                        {'id': 'a', 'title': 'open'},
+                        {'id': 'b', 'title': 'work', 'column': 'work'},
+                        {'id': 'c', 'title': 'review', 'column': 'review'},
+                      ],
+                      'closed': [
+                        {'id': 'd', 'title': 'closed'},
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(HubOverviewFinders.closedToggle);
+    await t.pumpAndSettle();
+
+    double top(Finder column) => t
+        .getTopLeft(
+          find.descendant(of: column, matching: find.byType(HubTaskCard)).first,
+        )
+        .dy;
+    final tops = [
+      for (final column in [
+        HubOverviewFinders.columnOpen,
+        HubOverviewFinders.columnWork,
+        HubOverviewFinders.columnReview,
+        HubOverviewFinders.columnClosed,
+      ])
+        top(column),
+    ];
+    expect(tops.toSet(), hasLength(1), reason: '$tops');
+  });
 }
