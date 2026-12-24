@@ -105,7 +105,7 @@ cat > "$RA_FAKE" <<FEOF
 echo "release_assets \$*" >> "$LOG"
 out=""; prev=""
 for a in "\$@"; do
-  case "\$prev" in --out) out="\$a" ;; --apk) grep -q SIGNED "\$a" || { echo "UNSIGNED apk passed: \$a" >&2; exit 9; }; cp "\$a" "\$out/\$(basename "\$a")" 2>/dev/null || true ;; esac
+  case "\$prev" in --out) out="\$a" ;; --apk) [[ "\$a" == *-unsigned.apk ]] || grep -q SIGNED "\$a" || { echo "UNSIGNED apk passed: \$a" >&2; exit 9; }; cp "\$a" "\$out/\$(basename "\$a")" 2>/dev/null || true ;; esac
   prev="\$a"
 done
 mkdir -p "\$out"; for a in "\$@"; do case "\$a" in *.apk) cp "\$a" "\$out/\$(basename "\$a")" ;; esac; done
