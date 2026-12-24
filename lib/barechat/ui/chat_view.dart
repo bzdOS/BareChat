@@ -11,7 +11,7 @@
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
 import 'package:barechat/barechat/app/app_dirs.dart';
-import 'package:barechat/barechat/ui/account_drafts.dart';
+import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';

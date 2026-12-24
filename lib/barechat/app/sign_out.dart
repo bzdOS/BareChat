@@ -9,6 +9,7 @@
 // INTENT: the order of these steps lives here and nowhere else.
 // END_AI_HEADER
 
+import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/perf_trace.dart';
@@ -24,6 +25,7 @@ Future<bool> signOutAccount(String cause) async {
   // Read before the sign-out clears it.
   final userId = backend.userId;
   final ended = await backend.signOut();
+  if (userId != null) AccountDrafts.forget(userId);
   PerfTrace.authEvent('logout_done', param: cause);
   if (userId != null) await AccountManager().removeAccountByUserId(userId);
   return ended;

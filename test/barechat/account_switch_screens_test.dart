@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
-import 'package:barechat/barechat/ui/account_drafts.dart';
+import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -91,6 +91,30 @@ void main() {
     expect(AccountDrafts.of('@a:localhost', '!r'), '');
   });
 
+  test('signing out forgets what that account typed, and only that', () async {
+    AccountDrafts.put('@a:localhost', '!r', 'mine');
+    AccountDrafts.put('@b:localhost', '!r', 'theirs');
+    SharedPreferences.setMockInitialValues({
+      kAccountRecordsPrefKey: [
+        encodeAccountRecord(
+          userId: '@a:localhost',
+          homeserver: 'https://localhost',
+          dbPath: '/nowhere/a.db',
+        ),
+      ],
+    });
+    await AccountManager().load();
+    await AccountManager()
+        .removeAccountByUserId('@a:localhost')
+        .then((_) {}, onError: (Object _) {});
+    // The chat screen of the signed-out account closes after this.
+    AccountDrafts.put('@a:localhost', '!r', 'mine');
+    AccountDrafts.put('@b:localhost', '!other', 'still theirs');
+    expect(AccountDrafts.of('@b:localhost', '!r'), 'theirs');
+    expect(AccountDrafts.of('@b:localhost', '!other'), 'still theirs');
+    expect(AccountDrafts.of('@a:localhost', '!r'), '');
+  });
+
   Future<GoRouter> open(WidgetTester tester, _Accounts core) async {
     SharedPreferences.setMockInitialValues({
       kAccountRecordsPrefKey: [
@@ -121,7 +145,7 @@ void main() {
 
   Future<void> switchToSecond(WidgetTester tester) async {
     var done = false;
-    final context = tester.element(find.text('chat'));
+    final context = tester.element(find.byType(_Chat));
     unawaited(switchAccountFromUi(context, 1).whenComplete(() => done = true));
     for (var i = 0; i < 100 && !done; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -163,7 +187,7 @@ void main() {
     tester,
   ) async {
     await open(tester, _Accounts());
-    await switchAccountFromUi(tester.element(find.text('chat')), 0);
+    await switchAccountFromUi(tester.element(find.byType(_Chat)), 0);
     await tester.pumpAndSettle();
     expect(_events, isEmpty);
     expect(find.byType(_Chat), findsOneWidget);

@@ -23,6 +23,7 @@
 /// see this file's git history for that design and why it left every
 /// account but the active one dark (no sync, no notifications).
 // END_ACCOUNT_MANAGER
+import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:io';
@@ -398,6 +399,7 @@ class AccountManager extends ChangeNotifier {
   Future<void> removeAccount(int index) async {
     if (index < 0 || index >= _accounts.length) return;
     final removed = _accounts.removeAt(index);
+    AccountDrafts.forget(removed.userId);
     await _stopBackgroundSession(removed.userId);
     // REQ-AUTH-004/REQ-PUSH-008: undo [load]/[addAccount]'s instance
     // registration for the account that's no longer signed in — best-effort,
