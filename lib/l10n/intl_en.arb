@@ -5095,6 +5095,8 @@
     "hubResourcesFailed": "The resources could not be read.",
     "hubResourcesSteps": "{count, plural, one{{count} step} other{{count} steps}}",
     "@hubResourcesSteps": {"placeholders": {"count": {"type": "int"}}},
+    "hubResourcesLinksAmong": "Links among {held} of {all} cards only.",
+    "@hubResourcesLinksAmong": {"placeholders": {"held": {"type": "int"}, "all": {"type": "int"}}},
     "hubNavLaws": "Laws",
     "hubNavJournal": "Journal",
     "hubNavResources": "Resources",

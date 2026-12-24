@@ -396,6 +396,7 @@ pub mod hub_overview {
     pub const RESOURCES_NEXT: &str = "hub-overview.resources-next";
     pub const RESOURCES_DEPTH: &str = "hub-overview.resources-depth";
     pub const RESOURCES_TREE: &str = "hub-overview.resources-tree";
+    pub const RESOURCES_PARTIAL: &str = "hub-overview.resources-partial";
     pub const RESOURCES_EMPTY: &str = "hub-overview.resources-empty";
     pub const RESOURCE: &str = "hub-overview.resource";
     pub const RESOURCE_CAPTION: &str = "hub-overview.resource-caption";

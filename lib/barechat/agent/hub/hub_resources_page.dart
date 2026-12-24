@@ -175,16 +175,17 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
           ),
         ),
         if (page != null && page.kinds.isNotEmpty)
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
+          // every kind is in reach without dragging sideways with a mouse
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 132),
+            child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                for (final kind in page.kinds)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Semantics(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final kind in page.kinds)
+                    Semantics(
                       identifier: HubOverviewIds.resourcesKind,
                       button: true,
                       selected: _kind == kind.kind,
@@ -200,8 +201,8 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                         },
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         if (count != null)
@@ -395,10 +396,15 @@ class _HubResourceDetailState extends State<HubResourceDetail> {
               style: theme.textTheme.bodyMedium,
             ),
           ),
+          // an older core: links to cards it did not hand over are not here
           if (graph.partial)
-            Text(
-              l10n.hubShownOf(graph.held, graph.all),
-              style: theme.textTheme.bodySmall,
+            Semantics(
+              identifier: HubOverviewIds.resourcesPartial,
+              container: true,
+              child: Text(
+                l10n.hubResourcesLinksAmong(graph.held, graph.all),
+                style: theme.textTheme.bodySmall,
+              ),
             )
           else if (graph.total > graph.items.length)
             Text(

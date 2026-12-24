@@ -3443,6 +3443,7 @@
     "hubResourcesPick": "Выберите карточку, чтобы увидеть связи.",
     "hubResourcesFailed": "Ресурсы прочитать не удалось.",
     "hubResourcesSteps": "{count, plural, one{{count} шаг} few{{count} шага} other{{count} шагов}}",
+    "hubResourcesLinksAmong": "Связи только среди {held} карточек из {all}.",
     "hubNavLaws": "Законы",
     "hubNavJournal": "Журнал",
     "hubNavResources": "Ресурсы",

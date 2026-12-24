@@ -1512,6 +1512,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="resources-next" kind="button" semantics-id="hub-overview.resources-next" />
     <widget id="resources-depth" kind="button" semantics-id="hub-overview.resources-depth" key="hub-resources-depth-" param="steps" />
     <widget id="resources-tree" kind="list" semantics-id="hub-overview.resources-tree" />
+    <widget id="resources-partial" kind="text" semantics-id="hub-overview.resources-partial" />
     <widget id="resources-empty" kind="text" semantics-id="hub-overview.resources-empty" />
     <widget id="resource" kind="button" semantics-id="hub-overview.resource" key="hub-resource-" param="name" />
     <widget id="resource-caption" kind="text" semantics-id="hub-overview.resource-caption" />
@@ -1683,6 +1684,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="choose-kind" action="tap" semantics-id="hub-overview.resources-kind" by="key" param="host" platforms="headless" />
     <step id="expect-host" action="expect-present" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
     <step id="expect-only-host" action="expect-absent" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
+    <step id="choose" action="tap" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
+    <step id="expect-partial-links" action="expect-text" semantics-id="hub-overview.resources-partial" value="Links among 3 of 221 cards only." platforms="headless" />
   </scenario>
 
   <!-- In a wide window a task is added through the plus of the open column. -->

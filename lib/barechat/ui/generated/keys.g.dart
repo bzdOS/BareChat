@@ -741,6 +741,7 @@ abstract final class HubOverviewIds {
   static const resourcesNext = 'hub-overview.resources-next';
   static const resourcesDepth = 'hub-overview.resources-depth';
   static const resourcesTree = 'hub-overview.resources-tree';
+  static const resourcesPartial = 'hub-overview.resources-partial';
   static const resourcesEmpty = 'hub-overview.resources-empty';
   static const resource = 'hub-overview.resource';
   static const resourceCaption = 'hub-overview.resource-caption';

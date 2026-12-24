@@ -1035,6 +1035,8 @@ abstract final class HubOverviewFinders {
       find.byKey(HubOverviewKeys.resourcesDepth(steps));
   static Finder get resourcesTree =>
       find.bySemanticsIdentifier(HubOverviewIds.resourcesTree);
+  static Finder get resourcesPartial =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesPartial);
   static Finder get resourcesEmpty =>
       find.bySemanticsIdentifier(HubOverviewIds.resourcesEmpty);
   static Finder get resource =>

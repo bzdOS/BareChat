@@ -7,3 +7,5 @@ expect-no-pages	expect-absent	hub-overview.resources-next	-	-	-	-	-	yes	-
 choose-kind	tap	hub-overview.resources-kind	-	-	-	-	key	yes	host
 expect-host	expect-present	hub-overview.resources-row	-	-	-	-	key	yes	edge
 expect-only-host	expect-absent	hub-overview.resources-row	-	-	-	-	key	yes	relay
+choose	tap	hub-overview.resources-row	-	-	-	-	key	yes	edge
+expect-partial-links	expect-text	hub-overview.resources-partial	-	-	-	Links among 3 of 221 cards only.	-	yes	-

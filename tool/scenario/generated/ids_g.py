@@ -365,6 +365,7 @@ SEMANTICS_IDS = {
         'resources-next': 'hub-overview.resources-next',
         'resources-depth': 'hub-overview.resources-depth',
         'resources-tree': 'hub-overview.resources-tree',
+        'resources-partial': 'hub-overview.resources-partial',
         'resources-empty': 'hub-overview.resources-empty',
         'resource': 'hub-overview.resource',
         'resource-caption': 'hub-overview.resource-caption',
