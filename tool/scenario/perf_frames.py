@@ -272,7 +272,8 @@ def classify(stack, ours):
 #   outside the start, the wait for a processor not counted.
 # input: calls — blocked(); frames — explain() results outside the start. output: (lines to print, rc 0 or 1).
 #   A frame loses the processor wait of the thread of its longest phase, nothing when that thread was not sampled.
-#   Frames drawn by the processor for want of a GPU are a property of the stand: a line of their own, not the verdict.
+#   Frames drawn by the processor for want of a GPU are a property of the stand, not the verdict (software_drawn);
+#   the count before and after taking them out is printed.
 # END_VERDICT
 def verdict(calls, frames):
     long, drawn = [], []
@@ -280,10 +281,9 @@ def verdict(calls, frames):
         group = "raster" if f["phase"] == "raster" else "ui"
         own = f["totalMs"] - f["cpu"].get(group, {}).get("waitMs", 0)
         if own > FRAME_MS:
-            software = group == "raster" and ("waiting for GL worker threads" in f["cause"] or _NO_GPU in f["cause"])
-            (drawn if software else long).append(own)
-    lines = ["frames over %d ms drawn by the processor (no GPU), not in the verdict: %d, longest %d ms" % (
-        FRAME_MS, len(drawn), max(drawn, default=0))]
+            (drawn if software_drawn(f) else long).append(own)
+    lines = ["frames over %d ms: %d, of them drawn by the processor (no GPU) %d, longest %d ms; in the verdict %d" % (
+        FRAME_MS, len(long) + len(drawn), len(drawn), max(drawn, default=0), len(long))]
     failed = []
     if calls:
         failed.append("native calls over %d ms: %s" % (BLOCKED_MS, json.dumps(calls)))
@@ -295,6 +295,22 @@ def verdict(calls, frames):
         lines.append("SOAK PASS: no native call over %d ms and no frame over %d ms outside the start, "
                      "processor wait not counted" % (BLOCKED_MS, FRAME_MS))
     return lines, 1 if failed else 0
+
+
+# START_SOFTWARE_DRAWN
+# purpose: Whether a slow frame is slow because the processor drew it: the raster thread is measured computing GL
+#   on the processor. A raster thread that slept or waited leaves the frame in the verdict, whatever its phase.
+# input: frame — explain() result. output: bool.
+#   Both the frame's own raster and the wait for the previous frame's one are time of the raster thread; it must
+#   have run for half of them, and what is left of the frame must be within FRAME_MS by itself.
+# END_SOFTWARE_DRAWN
+def software_drawn(frame):
+    raster = frame["phases"]["raster"] + frame["phases"]["waiting for the raster thread"]
+    if frame["phase"] not in ("raster", "waiting for the raster thread"):
+        return False
+    run = frame["cpu"].get("raster", {}).get("runMs", 0)
+    top = frame["labels"].get("raster") or [("", 0)]
+    return top[0][0] == _NO_GPU and run >= 0.5 * raster and frame["totalMs"] - raster <= FRAME_MS
 
 
 # START_EXPLAIN

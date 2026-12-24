@@ -138,19 +138,27 @@ class Soak(unittest.TestCase):
         self.assertEqual(got[0][0], (7, [("RenderView.paint", "/x/libapp.so")]))
 
     def test_the_verdict_counts_long_frames_and_names_software_drawing(self):
-        def frame(total, phase, wait, state="running", what="painting widgets"):
-            group = "raster" if phase == "raster" else "ui"
-            return {"totalMs": total, "phase": phase, "cpu": {group: {"runMs": 0, "waitMs": wait}},
-                    "cause": "%s; %s thread %s; %s" % (phase, group, state, what)}
+        build, raster, queue = "build+layout+paint (UI thread)", "raster", "waiting for the raster thread"
+        gl = "GL drawing on the processor (no GPU)"
 
-        build = "build+layout+paint (UI thread)"
-        lines, rc = perf_frames.verdict({}, [frame(150, build, 0)])
+        def frame(total, phase, wait=0, run=0, label=gl, own=10):
+            phases = {build: own, raster: 0, queue: 0}
+            phases[phase] = total - own
+            group = "raster" if phase == raster else "ui"
+            cpu = {"raster": {"runMs": run, "waitMs": 0}}
+            cpu.setdefault(group, {"runMs": 0, "waitMs": 0})["waitMs"] = wait
+            return {"totalMs": total, "phase": phase, "phases": phases, "cpu": cpu,
+                    "labels": {"raster": [(label, 9)]}, "cause": ""}
+
+        lines, rc = perf_frames.verdict({}, [frame(150, build, own=140)])
         self.assertEqual((rc, lines[-1].startswith("SOAK FAIL")), (1, True))
         lines, rc = perf_frames.verdict({}, [
-            frame(150, build, 60), frame(300, "raster", 0, "waiting for GL worker threads"),
-            frame(120, "raster", 0, what="GL drawing on the processor (no GPU)")])
+            frame(150, build, 60, own=140), frame(300, raster, run=290), frame(1251, queue, run=1229)])
         self.assertEqual(rc, 0)
-        self.assertIn("(no GPU), not in the verdict: 2, longest 300 ms", lines[0])
+        self.assertIn(": 2, of them drawn by the processor (no GPU) 2, longest 1251 ms; in the verdict 0", lines[0])
+        for stays in (frame(300, queue, run=20), frame(300, raster, run=20),
+                      frame(300, queue, run=290, label="libc.so.6"), frame(400, queue, run=290, own=180)):
+            self.assertEqual(perf_frames.verdict({}, [stays])[1], 1, stays)
         self.assertEqual(perf_frames.verdict({"sync": 250}, [])[1], 1)
 
     def test_the_bad_network_delays_and_the_good_one_does_not(self):
