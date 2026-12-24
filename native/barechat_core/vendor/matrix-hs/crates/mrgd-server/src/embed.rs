@@ -5,6 +5,10 @@
 //          bring up an axum HTTP node on bind:port with a scratch data dir, and shut
 //          it down again. start returns a numeric handle (0 on error, the error is a
 //          return code, not a panic); stop is idempotent.
+// NOTE:    The node writes its journals to data_dir and never replays them. Do not
+//          add a replay for BareChat: the app does not link this crate, its hub is
+//          runtime::embed::HubNode over a git folder and its chats are in its own
+//          database, so it has no rooms here. The caller is scripts/embed-harness.c.
 // DEPENDENCIES: tokio (rt-multi-thread, sync, time), axum, libc, std
 // PUBLIC_API: mrgd_embed_start, mrgd_embed_stop
 // END_AI_HEADER
@@ -47,8 +51,12 @@ fn next_handle() -> u64 {
 //   output: u64 handle, 0 means start failed
 //   sideEffects: binds a listening socket, spawns a tokio runtime on a thread
 // mrgd_embed_start:end
+///
+/// # Safety
+/// `data_dir` and `bind` are each NULL or point to a NUL-terminated string that
+/// stays readable for the call.
 #[no_mangle]
-pub extern "C" fn mrgd_embed_start(
+pub unsafe extern "C" fn mrgd_embed_start(
     data_dir: *const c_char,
     bind: *const c_char,
     port: u16,

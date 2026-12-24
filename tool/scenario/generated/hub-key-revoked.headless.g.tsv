@@ -1,0 +1,6 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-row-revoked	expect-text	hub-overview.row-state	-	hubKeyRevoked	-	-	-	yes
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes
+expect-state-revoked	expect-text	hub-overview.sync-state	-	hubKeyRevoked	-	-	-	yes
+expect-what-to-do	expect-text	hub-overview.error-line	-	hubFailRevoked	-	-	-	yes

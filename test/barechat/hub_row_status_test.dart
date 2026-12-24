@@ -5,13 +5,15 @@
 // START_AI_HEADER
 // module: test/barechat/hub_row_status_test.dart
 // purpose: the link state on the chat list's hub line: none, no connection,
-//   updated (when), exchanging; all from the status read for the hub page.
+//   updated (when), exchanging, a failure that stands with the hub page's word
+//   and phrase; all from the status read for the hub page.
 // END_AI_HEADER
 
 import 'dart:async';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
+import 'package:barechat/barechat/agent/ui/agent_chat_row.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/l10n/l10n_en.dart';
@@ -104,7 +106,10 @@ void main() {
     await core.status();
     await pump(tester);
     says(tester, en.chatListSyncingTooltip);
-    for (final kind in const ['refused', 'revoked']) {
+    for (final (kind, word, phrase) in [
+      ('refused', en.hubStateRefused, en.hubFailRefused),
+      ('revoked', en.hubKeyRevoked, en.hubFailRevoked),
+    ]) {
       hub.state = {
         'state': 'synced',
         'joined': true,
@@ -113,8 +118,22 @@ void main() {
       };
       await core.status();
       await tester.pumpAndSettle();
-      says(tester, en.hubOffline);
+      says(tester, word);
+      expect(tester.widget<AgentChatRow>(find.byType(AgentChatRow)).preview, phrase);
     }
+    hub.state = {
+      'state': 'synced',
+      'joined': true,
+      'at': 946771200,
+      'verdict': {'ok': false, 'kind': 'server-key', 'reason': 'no'},
+    };
+    await core.status();
+    await tester.pumpAndSettle();
+    says(tester, en.hubOffline);
+    expect(
+      tester.widget<AgentChatRow>(find.byType(AgentChatRow)).preview,
+      en.hubFailServerKey,
+    );
     handle.dispose();
   });
 }

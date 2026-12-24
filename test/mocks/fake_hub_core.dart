@@ -5,7 +5,7 @@
 // START_AI_HEADER
 // module: test/mocks/fake_hub_core
 // purpose: The core's hub exports answered in memory, in the same JSON shapes:
-//   `{"ok": value}` or `{"error": text}`, the plugin's view package and actions.
+//   `{"ok": value}` or `{"error": text, "kind": word}`, the plugin's view package and actions.
 // END_AI_HEADER
 import 'dart:async';
 import 'dart:convert';
@@ -72,6 +72,9 @@ class FakeHub {
   /// The error of one export instead of its answer.
   final errors = <String, String>{};
 
+  /// The `kind` beside the error of an export in [errors].
+  final errorKinds = <String, String>{};
+
   /// Holds `barechat_hub_join` open until completed.
   Completer<void>? joining;
 
@@ -121,7 +124,9 @@ class FakeHub {
       error = joinFailsOnce;
       joinFailsOnce = null;
     }
-    if (error != null) return jsonEncode({'error': error});
+    if (error != null) {
+      return jsonEncode({'error': error, 'kind': ?errorKinds[symbol]});
+    }
     return jsonEncode({'ok': _answer(symbol, args)});
   }
 

@@ -303,6 +303,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-row-updated" action="expect-text" semantics-id="hub-overview.row-state" value="Synced 1/2" platforms="headless" />
   </scenario>
 
+  <scenario id="hub-key-revoked">
+    <step id="expect-row-revoked" action="expect-text" semantics-id="hub-overview.row-state" l10n-key="hubKeyRevoked" platforms="headless" />
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-state-revoked" action="expect-text" semantics-id="hub-overview.sync-state" l10n-key="hubKeyRevoked" platforms="headless" />
+    <step id="expect-what-to-do" action="expect-text" semantics-id="hub-overview.error-line" l10n-key="hubFailRevoked" platforms="headless" />
+  </scenario>
+
   <scenario id="open-room">
     <step id="expect-hub-row" action="expect-present" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
@@ -1550,7 +1557,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-code-error" action="expect-text" semantics-id="hub-overview.code-error" l10n-key="hubCodeBroken" platforms="headless" />
     <step id="type-refused" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
     <step id="connect-refused" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
-    <step id="expect-join-error" action="expect-text" semantics-id="hub-overview.error-line" value="Could not connect the fleet hub: another error, see the details" platforms="headless" />
+    <step id="expect-join-error" action="expect-text" semantics-id="hub-overview.error-line" value="Could not connect the fleet hub. The connection code cannot be read. Copy it whole or ask for a new one." platforms="headless" />
     <step id="reopen-connection" action="tap" semantics-id="hub-overview.link" platforms="headless" />
     <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
     <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
@@ -1564,7 +1571,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        has come. -->
   <scenario id="hub-load-resumes">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
-    <step id="expect-cut" action="expect-text" semantics-id="hub-overview.error-line" value="The load was cut off: no connection to the hub repository" platforms="headless" />
+    <step id="expect-cut" action="expect-text" semantics-id="hub-overview.error-line" value="The load was cut off. No connection to the hub repository. Check the network and try again." platforms="headless" />
     <step id="open-details" action="tap" semantics-id="hub-overview.error-details" platforms="headless" />
     <step id="expect-core-words" action="expect-text" semantics-id="hub-overview.error-details-text" value="the connection was lost" platforms="headless" />
     <step id="copy-core-words" action="tap" semantics-id="hub-overview.error-details-copy" platforms="headless" />
@@ -1736,7 +1743,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="enter-request" action="enter-text" semantics-id="agent-chat.agent-input" value="hello" platforms="headless" />
     <step id="send-request" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
     <step id="make-task" action="tap" semantics-id="agent-chat.agent-hub-task" value="nth:0" platforms="headless" />
-    <step id="expect-reason" action="expect-text" semantics-id="agent-chat.agent-hub-task-error" value="Hub task failed: no connection to the hub repository" platforms="headless" />
+    <step id="expect-reason" action="expect-text" semantics-id="agent-chat.agent-hub-task-error" value="Hub task failed. No connection to the hub repository. Check the network and try again." platforms="headless" />
     <step id="open-details" action="tap" semantics-id="agent-chat.agent-hub-task-details" platforms="headless" />
     <step id="expect-core-words" action="expect-text" semantics-id="hub-overview.error-details-text" value="hub down" platforms="headless" />
     <step id="close-details" action="tap" semantics-id="hub-overview.error-details-close" platforms="headless" />

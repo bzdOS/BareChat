@@ -737,7 +737,7 @@ fn hub_local_step(args: &[String]) -> Result<(), String> {
         }
         "sync" => hub_node::sync(),
         "status" => hub_node::status(),
-        _ => Err(format!("unknown hub-local verb {verb}")),
+        _ => Err(format!("unknown hub-local verb {verb}").into()),
     };
     let mut line = hub_node::envelope(answer);
     if let Some(error) = line.get("error").and_then(|e| e.as_str()) {

@@ -3,7 +3,7 @@ step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 enter-request	enter-text	agent-chat.agent-input	-	-	-	hello	-	yes
 send-request	tap	agent-chat.agent-send	-	-	-	-	-	yes
 make-task	tap	agent-chat.agent-hub-task	-	-	-	nth:0	-	yes
-expect-reason	expect-text	agent-chat.agent-hub-task-error	-	-	-	Hub task failed: no connection to the hub repository	-	yes
+expect-reason	expect-text	agent-chat.agent-hub-task-error	-	-	-	Hub task failed. No connection to the hub repository. Check the network and try again.	-	yes
 open-details	tap	agent-chat.agent-hub-task-details	-	-	-	-	-	yes
 expect-core-words	expect-text	hub-overview.error-details-text	-	-	-	hub down	-	yes
 close-details	tap	hub-overview.error-details-close	-	-	-	-	-	yes

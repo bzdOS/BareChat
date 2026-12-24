@@ -14,7 +14,7 @@ const CHILD_DIR: &str = "HUBGIT_JOIN_DIR";
 const CHILD_RECORD: &str = "HUBGIT_JOIN_RECORD";
 
 fn status(hub: &HubNode) -> Value {
-    parsed(Ok(hub.status()))
+    parsed::<()>(Ok(hub.status()))
 }
 
 fn wait_for(hub: &HubNode, what: &str, done: impl Fn(&Value) -> bool) -> Value {
@@ -72,11 +72,21 @@ fn child(shell: &str, dir: &Path, record: &Value) -> Command {
 #[test]
 fn a_load_cut_off_mid_transfer_goes_on_by_itself() {
     let server = Server::start("resume", 3 << 20);
-    let (port, limit) = relay(server.port, 1 << 20);
+    let (port, _, stall, cut) = stalling_relay(server.port, 1 << 20);
     let (a, a_dir) = server.device("a");
 
-    a.join(&through(&server, port).to_string())
-        .expect_err("a cut connection");
+    // The link goes once the node has the bytes: a connection closed under a
+    // reader takes what it has not read with it.
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            wait_for(&a, "half a megabyte", |s| {
+                s["received"].as_u64() > Some(500_000)
+            });
+            cut.store(true, Ordering::SeqCst);
+        });
+        a.join(&through(&server, port).to_string())
+            .expect_err("a cut connection");
+    });
     let waiting = status(&a);
     assert_eq!(waiting["state"], "joining", "{waiting}");
     assert_eq!(waiting["joined"], false, "{waiting}");
@@ -85,6 +95,10 @@ fn a_load_cut_off_mid_transfer_goes_on_by_itself() {
     assert_eq!(waiting["attempt"], 1, "{waiting}");
     assert!(waiting["retry_at"].is_u64(), "{waiting}");
     assert_eq!(waiting["verdict"]["kind"], "offline", "{waiting}");
+    let early = runtime::hub_sync::HubSync::new(&a_dir)
+        .sync()
+        .expect_err("a sync before the join is over");
+    assert_eq!(early.kind, "busy", "{early}");
 
     // Still cut: the next attempt is made by the node, after a longer pause.
     let second = wait_for(&a, "a second attempt", |s| {
@@ -93,7 +107,7 @@ fn a_load_cut_off_mid_transfer_goes_on_by_itself() {
     let pause = second["retry_at"].as_u64().unwrap() - waiting["retry_at"].as_u64().unwrap();
     assert!(pause >= 8, "{waiting} then {second}");
 
-    limit.store(usize::MAX, Ordering::SeqCst);
+    stall.store(false, Ordering::SeqCst);
     let done = wait_for(&a, "joined", |s| {
         s["joined"] == true && s["state"] == "synced"
     });
@@ -139,14 +153,18 @@ fn a_cut_checkout_goes_on_without_downloading_again() {
     whole(&dir, 1000);
 }
 
+/// A port, the bytes passed, "hold new connections" and "drop the held ones".
+type Stalling = (u16, Arc<AtomicUsize>, Arc<AtomicBool>, Arc<AtomicBool>);
+
 // CONTRACT: Like `relay`, but after `limit` server bytes it keeps the
-// connection and goes silent. Returns the port and the bytes it has passed.
-fn stalling_relay(to: u16, limit: usize) -> (u16, Arc<AtomicUsize>, Arc<AtomicBool>) {
+// connection and goes silent, until told to drop it.
+fn stalling_relay(to: u16, limit: usize) -> Stalling {
     let listener = TcpListener::bind("127.0.0.1:0").expect("relay");
     let port = listener.local_addr().expect("address").port();
     let passed = Arc::new(AtomicUsize::new(0));
     let stall = Arc::new(AtomicBool::new(true));
-    let (counted, stalls) = (passed.clone(), stall.clone());
+    let cut = Arc::new(AtomicBool::new(false));
+    let (counted, stalls, cuts) = (passed.clone(), stall.clone(), cut.clone());
     std::thread::spawn(move || {
         for client in listener.incoming() {
             let Ok(mut client) = client else { return };
@@ -159,13 +177,16 @@ fn stalling_relay(to: u16, limit: usize) -> (u16, Arc<AtomicUsize>, Arc<AtomicBo
                 let _ = std::io::copy(&mut up_from, &mut up_to);
             });
             let stalled = stalls.load(Ordering::SeqCst);
-            let counted = counted.clone();
+            let (counted, cuts) = (counted.clone(), cuts.clone());
             std::thread::spawn(move || {
                 let mut buffer = [0; 16 * 1024];
                 let mut sent = 0;
                 while let Ok(n @ 1..) = server.read(&mut buffer) {
-                    while stalled && sent >= limit {
-                        std::thread::sleep(Duration::from_secs(60));
+                    if stalled && sent >= limit {
+                        while !cuts.load(Ordering::SeqCst) {
+                            std::thread::sleep(Duration::from_millis(10));
+                        }
+                        break;
                     }
                     if client.write_all(&buffer[..n]).is_err() {
                         break;
@@ -178,13 +199,13 @@ fn stalling_relay(to: u16, limit: usize) -> (u16, Arc<AtomicUsize>, Arc<AtomicBo
             });
         }
     });
-    (port, passed, stall)
+    (port, passed, stall, cut)
 }
 
 #[test]
 fn a_join_killed_mid_transfer_goes_on_after_a_restart() {
     let server = Server::start("resumekill", 3 << 20);
-    let (port, passed, stall) = stalling_relay(server.port, 1 << 20);
+    let (port, passed, stall, _) = stalling_relay(server.port, 1 << 20);
     let dir = server.dir.join("a");
     let mut joining = child("exec \"$0\" \"$@\"", &dir, &through(&server, port))
         .stdout(Stdio::null())
@@ -257,7 +278,8 @@ fn a_wrong_address_is_a_reason_not_a_loop() {
         (no_repository, "refused"),
         (through(&server, free_port()), "offline"),
     ] {
-        a.join(&record.to_string()).expect_err("a wrong address");
+        let error = a.join(&record.to_string()).expect_err("a wrong address");
+        assert_eq!(error.kind, kind, "{error}");
         let now = status(&a);
         assert_eq!(now["state"], "offline", "{now}");
         assert_eq!(now["verdict"]["kind"], kind, "{now}");

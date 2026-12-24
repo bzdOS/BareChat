@@ -419,8 +419,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       : r.name;
 
   String _stateText(L10n l10n) {
-    if (_sync.revoked) return l10n.hubKeyRevoked;
-    if (_sync.refusal != null) return l10n.hubStateRefused;
+    if (hubFailureWord(l10n, _sync) case final word?) return word;
     if (_loading) return l10n.hubLoading;
     final state = switch (_sync.state) {
       'synced' => l10n.callScreenConnected,
@@ -741,18 +740,27 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
         ? HubError(reason, kind: _sync.kind)
         : _joinError;
     final shown = error is HubKeyUnavailable ? null : error;
-    String phrase(String? kind) => hubFailureText(l10n, hubFailureKind(kind));
+    String phrase(String? kind, String? message) =>
+        hubFailureText(l10n, kind, message);
+    final failure = _sync.failure;
+    // the standing failure of a connected hub; a load and a join that did not
+    // go through have their own lines
+    final stands =
+        failure != null &&
+        (_sync.revoked || (_sync.joined && !_sync.joining));
     final lines = [
       // a revoked key says why the join failed
-      if (join != null && !_sync.revoked) l10n.hubJoinFailed(phrase(join.kind)),
-      if (_sync.waiting && reason != null) l10n.hubLoadCut(phrase(_sync.kind)),
-      if (_sync.revoked) l10n.hubKeyRevokedLine,
-      if (_sync.refusal != null) l10n.hubRefused,
-      if (shown != null) l10n.agentHubLoadError(phrase(shown.kind)),
+      if (join != null && !_sync.revoked)
+        l10n.hubJoinFailed(phrase(join.kind, join.message)),
+      if (_sync.waiting && reason != null)
+        l10n.hubLoadCut(phrase(_sync.kind, reason)),
+      if (stands) phrase(failure, reason),
+      if (shown != null)
+        l10n.agentHubLoadError(phrase(shown.kind, shown.message)),
     ];
     final details = <String>{
       if (join != null && join is! HubKeyUnavailable) join.message,
-      if (_sync.waiting || _sync.revoked) ?reason,
+      if (_sync.waiting || stands) ?reason,
       ?_sync.refusal,
       ?shown?.message,
     }.where((d) => d.isNotEmpty).join('\n');

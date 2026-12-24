@@ -6,7 +6,8 @@
 // module: lib/barechat/agent/hub/hub_list_row.dart
 // purpose: The "Hub" line of the chat lists and the "Hub" button of the sign-in
 //   screen; a tap opens the hub page. The line of a connected hub also says how
-//   its link is: no connection, updated (when) or exchanging.
+//   its link is: no connection, updated (when) or exchanging; a failure that
+//   stands is said under its name by the phrase the hub page shows.
 // intent: the hub is the app's own, so the line asks for no account, no agent
 //   and no model key.
 // intent: the link is what [HubCore] last read for the hub page; the line asks
@@ -14,6 +15,7 @@
 // END_AI_HEADER
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
+import 'package:barechat/barechat/agent/hub/hub_failure.dart';
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_row.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -46,7 +48,7 @@ class HubListRow extends StatelessWidget {
     if (link == null || !(link.joined || link.joining)) return null;
     final l10n = L10n.of(context);
     // Changes turned down or a key not taken: the link does not carry them.
-    if (link.revoked || link.refusal != null) return l10n.hubOffline;
+    if (hubFailureWord(l10n, link) case final word?) return word;
     if (exchanging ||
         link.state == 'syncing' ||
         (link.joining && !link.waiting)) {
@@ -70,13 +72,18 @@ class HubListRow extends StatelessWidget {
         core.exchanging,
       ]),
       builder: (context, _) {
+        final l10n = L10n.of(context);
         final open = core.openTasks.value;
+        final state = core.link.value;
+        final failure = state?.failure;
         final link = _linkText(context, core.link.value, core.exchanging.value);
         final row = AgentChatRow(
-          title: L10n.of(context).agentHubOverviewTitle,
-          preview: open == null || open == 0
-              ? L10n.of(context).hubRowHint
-              : L10n.of(context).hubOpenCount(open),
+          title: l10n.agentHubOverviewTitle,
+          preview: failure != null
+              ? hubFailureText(l10n, failure, state?.reason)
+              : open == null || open == 0
+              ? l10n.hubRowHint
+              : l10n.hubOpenCount(open),
           icon: Icons.hub_outlined,
           trailing: link == null
               ? null

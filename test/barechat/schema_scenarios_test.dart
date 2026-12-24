@@ -973,10 +973,10 @@ Fixture _hubLocalFixture([
 
 /// The chat list with a connected hub the app has read once: its line says no
 /// connection until the next exchange gets through.
-Fixture _hubRowFixture() {
+Fixture _hubRowFixture([Map<String, Object?> verdict = const {}]) {
   final saved = HubCore.instance;
   final hub = FakeHub()
-    ..state = {'state': 'offline', 'joined': true, 'at': null};
+    ..state = {'state': 'offline', 'joined': true, 'at': null, ...verdict};
   final core = hub.core();
   return Fixture(
     (tester) async {
@@ -2277,6 +2277,10 @@ final Map<String, Fixture> fixtures = {
   'switch-account': _switchAccountFixture(),
   // the chat list opens a room on the stub backend, which serves three messages
   'hub-row-status': _hubRowFixture(),
+  // the repository no longer takes the key: the row and the page say so
+  'hub-key-revoked': _hubRowFixture(const {
+    'verdict': {'ok': false, 'kind': 'revoked', 'reason': 'key not accepted'},
+  }),
   'open-room': _chatListToRoomFixture(),
   'exit-guard': _chatListToRoomFixture(exitGuard: true),
   // the same screens; a text typed into the composer and sent shows up as a bubble
@@ -2394,6 +2398,7 @@ final Map<String, Fixture> fixtures = {
   'hub-connect': _hubLocalFixture(
     () => FakeHub()
       ..joinFailsOnce = 'bad code'
+      ..errorKinds['barechat_hub_join'] = 'record'
       ..stateAfterJoin = {'state': 'synced', 'joined': true}
       // the hub carries a plugin package whose view has a widget of its own
       ..packageWidgets = const [

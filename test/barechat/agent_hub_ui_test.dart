@@ -124,13 +124,15 @@ void main() {
   });
 
   testWidgets('a task error is shown in the snackbar', (t) async {
-    final hub = FakeHub()..errors['barechat_hub_call'] = 'hub down';
+    final hub = FakeHub()
+      ..errors['barechat_hub_call'] = 'hub down'
+      ..errorKinds['barechat_hub_call'] = 'local';
     await _openChat(t, hub);
     await t.tap(find.byKey(const ValueKey('agent_hub_task')));
     await t.pumpAndSettle();
     final notice = _id(AgentChatIds.agentHubTaskError);
     final l10n = _l10n(t, notice);
-    expect(_read(t, notice), l10n.agentHubTaskFailed(l10n.hubFailOther));
+    expect(_read(t, notice), l10n.agentHubTaskFailed(l10n.hubFailLocal));
     await t.tap(_id(AgentChatIds.agentHubTaskDetails));
     await t.pumpAndSettle();
     expect(_details(t), 'hub down');
@@ -284,7 +286,9 @@ void main() {
     } finally {
       debugPrint = print;
     }
-    expect(_read(t, HubOverviewFinders.errorLine), 'Could not connect the fleet hub: another error, see the details');
+    // no kind from the core: its words, the invitation cut out
+    expect(_read(t, HubOverviewFinders.errorLine), startsWith('Could not connect the fleet hub. bad code '));
+    expect(_read(t, HubOverviewFinders.errorLine), isNot(contains(_keyBody.substring(0, 24))));
     await t.tap(_id(HubOverviewIds.errorDetails));
     await t.pumpAndSettle();
     expect(_details(t), isNot(contains(_keyBody.substring(0, 24))));
@@ -314,8 +318,9 @@ void main() {
       ('record', (l) => l.hubFailRecord),
       ('busy', (l) => l.hubFailBusy),
       ('read-only', (l) => l.hubFailReadOnly),
-      ('local', (l) => l.hubFailOther),
-      ('new to the app', (l) => l.hubFailOther),
+      ('conflict', (l) => l.hubFailConflict),
+      ('local', (l) => l.hubFailLocal),
+      ('new to the app', (l) => 'core words of new to the app'),
     ]) {
       await t.pumpWidget(const SizedBox());
       final unreached = FakeHub()
@@ -328,7 +333,7 @@ void main() {
       final l10n = _l10n(t, HubOverviewFinders.errorLine);
       final line = _read(t, HubOverviewFinders.errorLine);
       expect(line, l10n.hubJoinFailed(phrase(l10n)));
-      expect(line, isNot(contains('core words')));
+      if (kind != 'new to the app') expect(line, isNot(contains('core words')));
       expect(HubOverviewFinders.loadLine, findsNothing);
       expect(HubOverviewFinders.loadRetry, findsNothing);
     }
@@ -396,7 +401,7 @@ void main() {
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
     expect(_in(HubOverviewIds.syncState, 'Refused'), findsOneWidget);
-    expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes.');
+    expect(_read(t, HubOverviewFinders.errorLine), _l10n(t, HubOverviewFinders.errorLine).hubFailRefused);
 
     hub.state = {
       'state': 'offline',
@@ -407,7 +412,7 @@ void main() {
     await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
     expect(_in(HubOverviewIds.syncState, 'Key revoked'), findsOneWidget);
-    expect(_read(t, HubOverviewFinders.errorLine), contains("The hub repository does not accept this device's key."));
+    expect(_read(t, HubOverviewFinders.errorLine), contains(_l10n(t, HubOverviewFinders.errorLine).hubFailRevoked));
     await t.pumpWidget(const SizedBox());
   });
 
@@ -456,7 +461,7 @@ void main() {
         'verdict': {'node': 'n', 'head': 'h', 'ok': false, 'reason': 'over limit'},
       };
     await _openPage(t, hub);
-    expect(_read(t, HubOverviewFinders.errorLine), 'The hub repository did not take the changes.');
+    expect(_read(t, HubOverviewFinders.errorLine), _l10n(t, HubOverviewFinders.errorLine).hubFailRefused);
     await t.tap(_id(HubOverviewIds.errorDetails));
     await t.pumpAndSettle();
     expect(_details(t), 'over limit');
@@ -471,11 +476,13 @@ void main() {
   });
 
   testWidgets('a hub that cannot open says why', (t) async {
-    final hub = FakeHub()..errors['barechat_hub_open'] = 'disk full';
+    final hub = FakeHub()
+      ..errors['barechat_hub_open'] = 'disk full'
+      ..errorKinds['barechat_hub_open'] = 'no-space';
     await _openPage(t, hub);
     final l10n = _l10n(t, HubOverviewFinders.errorLine);
     final line = _read(t, HubOverviewFinders.errorLine);
-    expect(line, l10n.agentHubLoadError(l10n.hubFailOther));
+    expect(line, l10n.agentHubLoadError(l10n.hubFailNoSpace));
     expect(line, isNot(contains('disk full')));
     await t.tap(_id(HubOverviewIds.errorDetails));
     await t.pumpAndSettle();

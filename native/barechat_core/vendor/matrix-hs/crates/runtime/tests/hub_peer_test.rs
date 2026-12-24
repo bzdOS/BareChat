@@ -113,11 +113,7 @@ fn tap(to: u16) -> (u16, Arc<Mutex<Vec<u8>>>) {
 }
 
 fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    mrgd::test_port::free_loopback_port()
 }
 
 fn holds(wire: &[u8], text: &[u8]) -> bool {
@@ -236,11 +232,7 @@ fn exchange_over(kind: &str) {
         ],
     );
 
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let port = mrgd::test_port::free_loopback_port();
     let addr = format!("127.0.0.1:{port}");
     let invite = hub_invite::issue(&state, "node1", kind, &addr, "fleet", 600).unwrap();
     let _server = peer::serve(&state, "node1", &hub, &mailbox, kind, &addr).unwrap();
@@ -302,7 +294,8 @@ fn exchange_over(kind: &str) {
     commit(&hub, &[("projects/old.md", "# Fleet\n")]);
     write(&device, "projects/old.md", "# Mine\n");
     let error = sync.sync().unwrap_err();
-    assert!(error.contains("projects/old.md"), "{error}");
+    assert!(error.message.contains("projects/old.md"), "{error}");
+    assert_eq!(error.kind, "conflict", "{error}");
     assert_eq!(read(&device, "projects/old.md"), "# Fleet\n");
     sync.sync().unwrap();
 
@@ -324,22 +317,24 @@ fn exchange_over(kind: &str) {
     // Strangers: the spent invite with another key, a code never issued.
     let stranger = root.join("stranger");
     let used = peer::join(&stranger, "bc-test0002", &invite).unwrap_err();
-    assert!(used.contains("already used"), "{used}");
+    assert!(used.message.contains("already used"), "{used}");
+    assert_eq!(used.kind, "refused", "{used}");
     let mut forged: serde_json::Value = serde_json::from_str(&invite).unwrap();
     forged["code"] = "made-up".into();
     let unknown = peer::join(&stranger, "bc-test0002", &forged.to_string()).unwrap_err();
-    assert!(unknown.contains("not issued"), "{unknown}");
+    assert!(unknown.message.contains("not issued"), "{unknown}");
     assert!(!stranger.join("log.jsonl").exists());
 
     // A revoked device gets nothing more.
     hub_invite::revoke(&state, "node1", "bc-test0001").unwrap();
     let revoked = sync.sync().unwrap_err();
-    assert!(revoked.contains("revoked"), "{revoked}");
+    assert!(revoked.message.contains("revoked"), "{revoked}");
+    assert_eq!(revoked.kind, "revoked", "{revoked}");
     // Nor is a long push taken from it.
     let taken = mailbox_tip(&mailbox, "refs/heads/device/bc-test0001");
     write(&device, "projects/bigger.md", &noise(900_000));
     let revoked = sync.sync().unwrap_err();
-    assert!(revoked.contains("revoked"), "{revoked}");
+    assert!(revoked.message.contains("revoked"), "{revoked}");
     assert_eq!(
         mailbox_tip(&mailbox, "refs/heads/device/bc-test0001"),
         taken
@@ -524,7 +519,7 @@ fn the_hub_is_packed_only_for_an_admitted_device() {
         &forged.to_string(),
     )
     .unwrap_err();
-    assert!(refused.contains("not issued"), "{refused}");
+    assert!(refused.message.contains("not issued"), "{refused}");
     assert!(!packs.exists(), "packed for a stranger");
     peer::join(&root.join("device"), "bc-test0007", &invite).unwrap();
     assert!(packs.exists());

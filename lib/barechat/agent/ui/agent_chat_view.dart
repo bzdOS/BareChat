@@ -130,7 +130,9 @@ class _AgentChatViewState extends State<AgentChatView> {
       details = cause?.message ?? (e is ToolError ? e.message : '$e');
       HubCore.journal('hub_task_failed', HubError(details, kind: cause?.kind));
       msg = l10n.agentHubTaskFailed(
-        hubFailureText(l10n, hubFailureKind(cause?.kind)),
+        cause == null
+            ? l10n.hubFailOther
+            : hubFailureText(l10n, cause.kind, cause.message),
       );
     }
     messenger.showSnackBar(_hubTaskNotice(l10n, msg, details));

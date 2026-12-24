@@ -8,7 +8,8 @@
 //   a directory in the app's own data, with the C exports the app calls.
 // intent: no server, account or external program; the view and the actions are
 //   the hub plugin's, this module only holds the node and carries JSON across.
-// contract: every export answers `{"ok": <value>}` or `{"error": "<text>"}`, the
+// contract: every export answers `{"ok": <value>}` or `{"error": "<text>",
+//   "kind": "<word>"}` (the kinds are the node's `HubError` ones), the
 //   string is freed with `barechat_free_string`. Calls block on disk (sync on the
 //   network): the app makes them off the UI thread.
 // invariant: at most one node is open; no call holds the lock while it runs.
@@ -20,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ffi_core::{to_c_string, try_cstr};
-use runtime::embed::HubNode;
+use runtime::embed::{HubError, HubNode};
 use serde_json::{json, Value};
 
 struct Open {
@@ -72,7 +73,7 @@ fn node_name(dir: &Path) -> Result<String, String> {
 ///   directory and key again keeps the node already open. `store_key` seals the
 ///   device key of a repository connection; without one it is kept as given and
 ///   the status says "key_storage": "plain".
-pub fn open(dir: &Path, store_key: Option<[u8; 32]>) -> Result<String, String> {
+pub fn open(dir: &Path, store_key: Option<[u8; 32]>) -> Result<String, HubError> {
     let mut hub = lock();
     let node = node_name(dir)?;
     if hub.as_ref().is_none_or(|open| open.dir != dir || open.store_key != store_key) {
@@ -90,7 +91,7 @@ pub fn open(dir: &Path, store_key: Option<[u8; 32]>) -> Result<String, String> {
 
 /// purpose: let go of the open hub, so its files can be removed; nothing open
 ///   is not an error. A call still running holds the node until it returns.
-pub fn close() -> Result<String, String> {
+pub fn close() -> Result<String, HubError> {
     lock().take();
     Ok("{}".to_owned())
 }
@@ -105,48 +106,49 @@ fn node() -> Result<Arc<HubNode>, String> {
 }
 
 /// purpose: the hub's project rooms.
-pub fn rooms() -> Result<String, String> {
-    node()?.rooms()
+pub fn rooms() -> Result<String, HubError> {
+    Ok(node()?.rooms()?)
 }
 
 /// purpose: the view package of one room.
-pub fn view(room_id: &str) -> Result<String, String> {
-    node()?.view(room_id)
+pub fn view(room_id: &str) -> Result<String, HubError> {
+    Ok(node()?.view(room_id)?)
 }
 
 /// purpose: one hub action (task_add, task_set, task_list, report, ...).
-pub fn call(tool: &str, args_json: &str) -> Result<String, String> {
-    node()?.call(tool, args_json)
+pub fn call(tool: &str, args_json: &str) -> Result<String, HubError> {
+    Ok(node()?.call(tool, args_json)?)
 }
 
 /// purpose: connect the hub kept in a git repository and load it. The record is
 ///   {"url","node"} for a local path, {"url","host_key","node","key"} over ssh;
 ///   it carries the device key and is never logged.
-pub fn join(record: &str) -> Result<String, String> {
+pub fn join(record: &str) -> Result<String, HubError> {
     node()?.join(record)
 }
 
 /// purpose: synchronise with the configured nodes.
-pub fn sync() -> Result<String, String> {
+pub fn sync() -> Result<String, HubError> {
     node()?.sync()
 }
 
 /// purpose: the sync state, with the load progress while a join runs.
-pub fn status() -> Result<String, String> {
+pub fn status() -> Result<String, HubError> {
     Ok(node()?.status())
 }
 
 /// The envelope of every export.
-pub fn envelope(answer: Result<String, String>) -> Value {
+pub fn envelope(answer: Result<String, HubError>) -> Value {
     match answer.and_then(|text| {
-        serde_json::from_str::<Value>(&text).map_err(|e| format!("hub answer is not JSON: {e}"))
+        serde_json::from_str::<Value>(&text)
+            .map_err(|e| format!("hub answer is not JSON: {e}").into())
     }) {
         Ok(value) => json!({ "ok": value }),
-        Err(error) => json!({ "error": error }),
+        Err(error) => json!({ "error": error.message, "kind": error.kind }),
     }
 }
 
-fn reply(answer: Result<String, String>) -> *mut c_char {
+fn reply(answer: Result<String, HubError>) -> *mut c_char {
     to_c_string(&envelope(answer).to_string())
 }
 
@@ -174,7 +176,9 @@ fn store_key(ptr: *const c_char) -> Result<Option<[u8; 32]>, String> {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_hub_open(dir: *const c_char, key: *const c_char) -> *mut c_char {
-    reply(arg(dir).and_then(|dir| open(Path::new(dir), store_key(key)?)))
+    reply(arg(dir)
+        .map_err(HubError::from)
+        .and_then(|dir| open(Path::new(dir), store_key(key)?)))
 }
 
 #[unsafe(no_mangle)]
@@ -189,17 +193,19 @@ pub extern "C" fn barechat_hub_rooms() -> *mut c_char {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_hub_view(room_id: *const c_char) -> *mut c_char {
-    reply(arg(room_id).and_then(view))
+    reply(arg(room_id).map_err(HubError::from).and_then(view))
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_hub_call(tool: *const c_char, args_json: *const c_char) -> *mut c_char {
-    reply(arg(tool).and_then(|tool| call(tool, arg(args_json)?)))
+    reply(arg(tool)
+        .map_err(HubError::from)
+        .and_then(|tool| call(tool, arg(args_json)?)))
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_hub_join(record: *const c_char) -> *mut c_char {
-    reply(arg(record).and_then(join))
+    reply(arg(record).map_err(HubError::from).and_then(join))
 }
 
 #[unsafe(no_mangle)]
@@ -210,4 +216,18 @@ pub extern "C" fn barechat_hub_sync() -> *mut c_char {
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_hub_status() -> *mut c_char {
     reply(status())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // CONTRACT: A refusal of the node crosses the export with its kind.
+    #[test]
+    fn the_envelope_carries_the_kind_of_a_refusal() {
+        let refused = envelope(Err(HubError::new("server-key", "not the key")));
+        assert_eq!(refused, json!({"error": "not the key", "kind": "server-key"}));
+        let own = envelope(Err("hub is not open".into()));
+        assert_eq!(own["kind"], "local");
+    }
 }

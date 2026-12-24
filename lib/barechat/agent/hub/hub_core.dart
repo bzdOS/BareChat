@@ -10,9 +10,9 @@
 //   the hub page and the agent's tools on every platform. The core seals the
 //   hub's device key with a key kept in the secure storage under the hub
 //   directory: one per app, no account.
-// contract: every core export answers `{"ok": value}` or `{"error": text}`; an
-//   error becomes [HubError]. An invitation or the storage key never reaches a
-//   log or an error.
+// contract: every core export answers `{"ok": value}` or `{"error": text,
+//   "kind": word}`; an error becomes [HubError]. An invitation or the storage
+//   key never reaches a log or an error.
 // END_AI_HEADER
 
 import 'dart:async';
@@ -43,7 +43,10 @@ class HubError implements Exception {
 /// seal it with.
 class HubKeyNotSealed extends HubError {
   const HubKeyNotSealed()
-    : super('the hub did not seal the device key; the connection is not usable');
+    : super(
+        kind: 'local',
+        'the hub did not seal the device key; the connection is not usable',
+      );
 }
 
 /// The secure storage did not give the hub's key. Nothing on disk changed: a
@@ -131,6 +134,15 @@ class HubSyncState {
 
   bool get joining => state == 'joining';
 
+  /// The kind of the failure that stands: a key not taken, changes turned
+  /// down, or the last exchange or load that did not get through; null while
+  /// there is none. Empty when the core named no kind.
+  String? get failure {
+    if (revoked) return 'revoked';
+    if (refusal != null) return 'refused';
+    return reason == null ? null : kind ?? '';
+  }
+
   /// A load between two attempts.
   bool get waiting => joining && retryAt != null;
 
@@ -200,7 +212,7 @@ class HubCore {
     } catch (e) {
       // A core built without the hub has no such symbol.
       AgentLog.error('HubCore', 'hub_core_call_failed', cause: symbol);
-      throw HubError('$symbol: ${e.runtimeType}');
+      throw HubError('$symbol: ${e.runtimeType}', kind: 'local');
     }
     if (envelope is Map && envelope.containsKey('ok')) return envelope['ok'];
     final error = envelope is Map ? envelope['error'] : null;
@@ -355,7 +367,9 @@ class HubCore {
   Future<Map<String, dynamic>> view(String roomId) async {
     await _ensureOpen();
     final view = await _ask('barechat_hub_view', [roomId]);
-    if (view is! Map<String, dynamic>) throw const HubError('no view');
+    if (view is! Map<String, dynamic>) {
+      throw const HubError('no view', kind: 'local');
+    }
     return view;
   }
 
@@ -461,11 +475,14 @@ class HubCore {
   }
   // END_HUB_CORE_SYNC
 
+  /// The kinds of a repository that was not talked to.
+  static const _unreached = {'offline', 'silent', 'address', 'server-key'};
+
   // START_HUB_CORE_STATUS
   /// purpose: the core's sync state, the one record of what the hub is joined
   ///   to, what it has not sent and why the link does not work.
-  /// intent: `verdict.kind` (`revoked`, `refused`, `offline`) is the core's own
-  ///   finding; the words of an error are never read for it.
+  /// intent: `verdict.kind` is the core's own finding; the words of an error are
+  ///   never read for it.
   /// intent: the core always says `joined`; an answer without it is not joined.
   ///   A load that goes on by itself may join with no [join] call waiting, so
   ///   the device key is checked here too.
@@ -490,7 +507,7 @@ class HubCore {
     _journalled = reason;
     return link.value = HubSyncState(
       // A cut load is still a load: its verdict says only why it waits.
-      kind == 'offline' && state != 'joining' ? 'offline' : state,
+      _unreached.contains(kind) && state != 'joining' ? 'offline' : state,
       phase: map['phase'] as String?,
       received: (map['received'] as num?)?.toInt(),
       done: (map['done'] as num?)?.toInt(),
@@ -498,11 +515,7 @@ class HubCore {
       retryAt: (map['retry_at'] as num?)?.toInt(),
       at: (map['at'] as num?)?.toInt(),
       reason: reason,
-      // The pinned core calls a failed write of files "offline" too: while
-      // unpacking, that word is not taken for a lost link.
-      kind: kind == 'offline' && map['phase'] == 'unpack'
-          ? null
-          : kind as String?,
+      kind: kind as String?,
       joined: joined,
       unsent: _unsent(map['unsent']),
       revoked: kind == 'revoked',
