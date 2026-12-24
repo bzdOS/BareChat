@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use super::*;
+use futures_util::stream::{FuturesUnordered, StreamExt};
 
 /// Backup-download strategy for freshly-built clients: OneShot means a
 /// successful `recovery().recover()` (REQ-MISC-013) also downloads every
@@ -86,9 +87,9 @@ pub fn mark_recipient_stale(state: &AccountState, user_id: &str) {
 /// The fix: immediately before sending into an encrypted room, force a live
 /// `/keys/query` for each other member whose last successful live query in
 /// this process is older than `RECIPIENT_QUERY_TTL` (60 s) or missing, via
-/// the public `Encryption::request_user_identity` API (encryption/mod.rs:1252
-/// in matrix-sdk-0.18.0 — a genuine synchronous round-trip, not a queued
-/// background request). A member event for a user (`mark_recipient_stale`)
+/// the vendored `Encryption::query_device_lists` (see that crate's
+/// VENDOR-PATCH.md), a genuine synchronous round-trip, not a queued
+/// background request. A member event for a user (`mark_recipient_stale`)
 /// drops that user's record so their next send re-queries at once.
 ///
 /// WHY NOT RELY ON SYNC: the homeserver never delivers device_lists.changed
@@ -105,10 +106,8 @@ pub fn mark_recipient_stale(state: &AccountState, user_id: &str) {
 /// ahead with the devices already known and the failed member is retried on
 /// the next send (the record is stamped only on success).
 ///
-/// A batched form (one `/keys/query` for all due members, via
-/// `OlmMachine::query_keys_for_users`) was considered and rejected: it needs
-/// `Encryption::olm_machine()`, which is `pub(crate)` in matrix-sdk-0.18.0,
-/// and the only public accessor is `_for_testing`. Per-member calls remain.
+/// All due members are asked in ONE `/keys/query`: one request per member
+/// under a shared budget never reached the last members of a large room.
 ///
 /// Verified live (two independent processes, two independent accounts,
 /// real disposable Synapse) both ways: reproduced the zero-`/keys/claim`,
@@ -148,7 +147,39 @@ pub fn mark_recipient_stale(state: &AccountState, user_id: &str) {
 /// recoverable` and this fix's own new `media_kill_mid_upload_survives_and_
 /// is_recoverable` pass after this change.
 pub async fn ensure_recipient_devices_fresh(state: &AccountState, room: &Room) {
-    let _ = refresh_recipient_devices(state, room, false, RECIPIENT_REFRESH_BUDGET).await;
+    let _ = refresh_recipient_devices(state, room, Due::Stale, RECIPIENT_REFRESH_BUDGET).await;
+}
+
+/// Which members a refresh pass asks about.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Due {
+    /// Those whose last answer is older than `RECIPIENT_QUERY_TTL`.
+    Stale,
+    /// Everyone.
+    All,
+    /// Those not answered since the given moment, and those with no known
+    /// device (a later answer may list one).
+    NotAskedSince(std::time::Instant),
+}
+
+/// Most users in one `/keys/query`, the same as the SDK's own batches.
+const KEYS_QUERY_CHUNK: usize = 250;
+
+/// True when `member`'s device list was answered at or after `since`.
+fn answered_since(state: &AccountState, member: &UserId, since: std::time::Instant) -> bool {
+    state.recipient_last_query.lock()
+        .ok()
+        .and_then(|m| m.get(member.as_str()).copied())
+        .is_some_and(|t| t >= since)
+}
+
+/// True when every other ACTIVE member of `room` was answered at or after `since`.
+async fn room_answered_since(state: &AccountState, room: &Room, since: std::time::Instant) -> bool {
+    let client = room.client();
+    let own_user_id = client.user_id();
+    active_members(room).await.iter()
+        .filter(|m| own_user_id != Some(m.as_ref()))
+        .all(|m| answered_since(state, m, since))
 }
 
 /// Result of one member's device refresh attempt, for the zero-recipient
@@ -219,11 +250,6 @@ impl RefreshReport {
 /// of one send is therefore bounded by 5 s + 15 s.
 pub const RECIPIENT_FORCED_REFRESH_BUDGET: Duration = Duration::from_secs(15);
 
-/// One refresh pass over the other active members of `room`. With `force`
-/// every member is queried regardless of the TTL. The query is
-/// `Encryption::request_user_identity`, which builds a `/keys/query` for the
-/// user straight from `OlmMachine::query_keys_for_users` (no tracking or
-/// dirty flag involved) and feeds the answer to the machine.
 /// Devices the crypto store holds for `user`; `Err(())` when reading failed.
 async fn count_user_devices(client: &Client, user: &UserId) -> Result<usize, ()> {
     read_user_devices(&client, user).await.map(|d| d.devices().count()).map_err(|_| ())
@@ -269,11 +295,11 @@ pub(crate) fn recipient_refresh_line(index: usize, query_ok: bool, before: Resul
 // START_REFRESH_RECIPIENT_DEVICES_FN
 /// purpose: (contract) the refresh pass below stamps and reads the last-query
 ///   times of the given account only (REQ-E2EE-029).
-/// input: the account state, the room, force flag, time budget.
+/// input: the account state, the room, which members are due, time budget.
 /// output: the per-member outcome report.
 /// sideEffects: /keys/query requests; writes this account's recipient_last_query.
 // END_REFRESH_RECIPIENT_DEVICES_FN
-pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room, force: bool, budget: Duration) -> RefreshReport {
+pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room, due: Due, budget: Duration) -> RefreshReport {
     let started = std::time::Instant::now();
     if !room.encryption_state().is_encrypted() {
         return RefreshReport::default();
@@ -295,35 +321,55 @@ pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room,
     // Anything not reached before the budget ends stays TimedOut.
     let mut outcomes = vec![RefreshOutcome::TimedOut; members.len()];
     let refresh = async {
+        let mut asked: Vec<(usize, Result<usize, ()>)> = Vec::new();
         for (i, member) in members.iter().enumerate() {
-            let key = member.to_string();
-            let now = std::time::Instant::now();
-            let last = state.recipient_last_query
-                .lock()
-                .ok()
-                .and_then(|m| m.get(&key).copied());
-            if !force && !recipient_query_due(last, now, RECIPIENT_QUERY_TTL) {
-                outcomes[i] = RefreshOutcome::Fresh;
-                continue;
-            }
-            // Best-effort: a failure must not block the send; stamp only on
-            // success so a failed query is retried on the next send.
-            let devices_before = count_user_devices(&client, member).await;
-            let query_ok = client.encryption().request_user_identity(member).await.is_ok();
-            if query_ok {
-                if let Ok(mut m) = state.recipient_last_query.lock() {
-                    m.insert(key, std::time::Instant::now());
+            let skip = match due {
+                Due::All => false,
+                Due::Stale => {
+                    let last = state.recipient_last_query
+                        .lock()
+                        .ok()
+                        .and_then(|m| m.get(member.as_str()).copied());
+                    !recipient_query_due(last, std::time::Instant::now(), RECIPIENT_QUERY_TTL)
                 }
-                outcomes[i] = RefreshOutcome::Ok;
+                Due::NotAskedSince(since) => {
+                    answered_since(state, member, since)
+                        && count_user_devices(&client, member).await.is_ok_and(|n| n > 0)
+                }
+            };
+            if skip {
+                outcomes[i] = RefreshOutcome::Fresh;
             } else {
-                outcomes[i] = RefreshOutcome::Failed;
+                asked.push((i, count_user_devices(&client, member).await));
             }
-            // Counts only, the member is an index: what the store holds for
-            // the member before and after the query, and whether reading it
-            // worked (a failed read is NOT "no devices"). Whether the user is
-            // tracked is not readable through the public API, so it is omitted.
-            let after = count_user_devices(&client, member).await;
-            tracing::info!("{}", recipient_refresh_line(i, query_ok, devices_before, after));
+        }
+        let mut queries: FuturesUnordered<_> = asked
+            .chunks(KEYS_QUERY_CHUNK)
+            .map(|chunk| {
+                let users: Vec<OwnedUserId> = chunk.iter().map(|(i, _)| members[*i].clone()).collect();
+                let client = client.clone();
+                async move { (chunk, client.encryption().query_device_lists(&users).await.is_ok()) }
+            })
+            .collect();
+        while let Some((chunk, query_ok)) = queries.next().await {
+            for &(i, devices_before) in chunk {
+                // Best-effort: a failure must not block the send; stamp only
+                // on success so a failed query is retried on the next send.
+                if query_ok {
+                    if let Ok(mut m) = state.recipient_last_query.lock() {
+                        m.insert(members[i].to_string(), std::time::Instant::now());
+                    }
+                    outcomes[i] = RefreshOutcome::Ok;
+                } else {
+                    outcomes[i] = RefreshOutcome::Failed;
+                }
+                // Counts only, the member is an index: what the store holds for
+                // the member before and after the query, and whether reading it
+                // worked (a failed read is NOT "no devices"). Whether the user
+                // is tracked is not readable through the public API.
+                let after = count_user_devices(&client, &members[i]).await;
+                tracing::info!("{}", recipient_refresh_line(i, query_ok, devices_before, after));
+            }
         }
     };
     // Never stall a send on these queries; on timeout proceed with what is known.
@@ -347,12 +393,12 @@ pub(crate) async fn guard_recipient_devices_with(
     forced_budget: Duration,
 ) -> RecipientDeviceCheck {
     let started = std::time::Instant::now();
-    let first = refresh_recipient_devices(state, room, false, first_budget).await;
+    let first = refresh_recipient_devices(state, room, Due::Stale, first_budget).await;
     let mut check = check_recipient_devices(room).await;
     let mut forced: Option<RefreshReport> = None;
     let missing_after_first = first.unrefreshed_without_devices(room).await;
     if (check == RecipientDeviceCheck::ZeroRecipients && !first.all_ok()) || missing_after_first > 0 {
-        let report = refresh_recipient_devices(state, room, true, forced_budget).await;
+        let report = refresh_recipient_devices(state, room, Due::All, forced_budget).await;
         check = check_recipient_devices(room).await;
         forced = Some(report);
     }
@@ -1081,37 +1127,49 @@ impl QueueResumeNote {
 ///
 /// `only_stopped`: skip rooms whose queue is running (not stopped by an
 /// error); used by the callers that merely make sure the queue is enabled.
-async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client, only_rooms: &[ruma::OwnedRoomId], only_stopped: bool, budget: Duration) -> (Vec<ruma::OwnedRoomId>, Vec<ruma::OwnedRoomId>) {
-    // Rooms that hold requests the queue would encrypt (candidates), and those
-    // among them whose recipients were verified (ready). A candidate that is not
-    // ready when the pass ends, however it ends (budget included), is HELD.
-    let candidates: std::sync::Mutex<Vec<ruma::OwnedRoomId>> = Default::default();
+async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client, only_rooms: &[ruma::OwnedRoomId], only_stopped: bool, since: std::time::Instant, budget: Duration) -> ResumeRooms {
+    // Rooms that hold requests the queue would encrypt. Every one of them is
+    // found and its queue stopped BEFORE the first device query, so a room the
+    // budget never reaches is not mistaken for one that needs no refresh.
+    let mut candidates: Vec<(Room, usize, Option<usize>)> = Vec::new();
+    for room in client.joined_rooms() {
+        if !only_rooms.is_empty() && !only_rooms.iter().any(|r| r == room.room_id()) { continue; }
+        if !room.encryption_state().is_encrypted() { continue; }
+        // Queued requests AND dependent ones: after the media upload
+        // request is sent, its event is a dependent request until the
+        // queue turns it into a request of its own.
+        let store = client.state_store();
+        let requests = store.load_send_queue_requests(room.room_id()).await.map(|r| r.len()).unwrap_or(0);
+        let mut dependent = None;
+        if requests == 0 {
+            let d = store.load_dependent_queued_requests(room.room_id()).await.map(|r| r.len()).unwrap_or(0);
+            if d == 0 { continue; }
+            dependent = Some(d);
+        }
+        if only_stopped && room.send_queue().is_enabled() { continue; }
+        // Stopped until the recipients are known: nothing is encrypted
+        // between the discard below and the answer of the device query.
+        // The lint is about waking a queue; this one stops it.
+        #[allow(clippy::disallowed_methods)]
+        room.send_queue().set_enabled(false);
+        candidates.push((room, requests, dependent));
+    }
     let ready: std::sync::Mutex<Vec<ruma::OwnedRoomId>> = Default::default();
-    let work = async {
-        for room in client.joined_rooms() {
-            if !only_rooms.is_empty() && !only_rooms.iter().any(|r| r == room.room_id()) { continue; }
-            if !room.encryption_state().is_encrypted() { continue; }
-            // Queued requests AND dependent ones: after the media upload
-            // request is sent, its event is a dependent request until the
-            // queue turns it into a request of its own.
+    // All rooms at once: a member of one room whose list never arrives must
+    // not use up the budget of the others.
+    let ready_ref = &ready;
+    let work: FuturesUnordered<_> = candidates.iter().map(|(room, requests, dependent)| {
+        let (requests, dependent) = (*requests, *dependent);
+        async move {
             let store = client.state_store();
-            let requests = store.load_send_queue_requests(room.room_id()).await.map(|r| r.len()).unwrap_or(0);
-            let mut dependent = None;
-            if requests == 0 {
-                let d = store.load_dependent_queued_requests(room.room_id()).await.map(|r| r.len()).unwrap_or(0);
-                if d == 0 { continue; }
-                dependent = Some(d);
-            }
-            if only_stopped && room.send_queue().is_enabled() { continue; }
-            candidates.lock().unwrap().push(room.room_id().to_owned());
             // The outbound session the request would ride on was "shared"
             // before the outage, but a to-device message that went out around
             // it may never have reached the recipients, and the SDK never
             // shares a session twice: the request would be sent on it as is
             // and no recipient could read it. Discarding it (local, no
             // network) makes the queue's send create a fresh session and
-            // share it with the devices known NOW. The queue is still
-            // disabled here, so nothing encrypts in between.
+            // share it with the devices known NOW. The room's queue is
+            // stopped, so nothing encrypts in between.
             let key_discarded = match room.discard_room_key().await {
                 Ok(()) => true,
                 Err(e) => {
@@ -1119,10 +1177,11 @@ async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client
                     false
                 }
             };
-            // Forced: a failed query during the outage left no stamp, but a
-            // query that "succeeded" a moment before the outage is just as
-            // unable to know a device that appeared during it.
-            let report = refresh_recipient_devices(state, &room, true, RECIPIENT_REFRESH_BUDGET).await;
+            // A query that "succeeded" a moment before the outage is unable to
+            // know a device that appeared during it, so only an answer since
+            // the outage counts. The query gets the whole budget of the pass:
+            // a server may hold it for 10 s waiting for a dead federation peer.
+            let report = refresh_recipient_devices(state, room, Due::NotAskedSince(since), budget).await;
             let dependent = match dependent {
                 Some(d) => d,
                 None => store.load_dependent_queued_requests(room.room_id()).await.map(|r| r.len()).unwrap_or(0),
@@ -1136,24 +1195,43 @@ async fn refresh_rooms_before_queue_resume(state: &AccountState, client: &Client
             // ("ok" but empty) would make the SDK mark the new session shared
             // with nobody, and the queued events would go out under a key no
             // recipient holds.
-            let devices = known_recipient_devices(&room).await;
-            tracing::info!("{}", room_key_share_line(devices.len(), &room_key_share_counts(&room).await));
+            let devices = known_recipient_devices(room).await;
+            tracing::info!("{}", room_key_share_line(devices.len(), &room_key_share_counts(room).await));
             let mut every_member_has_a_device = true;
             for member in report.members.iter() {
                 if !devices.iter().any(|(u, _)| u == member) { every_member_has_a_device = false; }
             }
-            if report.all_ok() && every_member_has_a_device {
-                ready.lock().unwrap().push(room.room_id().to_owned());
+            if every_member_has_a_device && room_answered_since(state, room, since).await {
+                ready_ref.lock().unwrap().push(room.room_id().to_owned());
             }
         }
-    };
-    if tokio::time::timeout(budget, work).await.is_err() {
+    }).collect();
+    if tokio::time::timeout(budget, work.collect::<Vec<()>>()).await.is_err() {
         tracing::info!("queue_resume: refresh budget ended");
     }
+    // Read from the answers themselves, not from how far the pass got: the
+    // budget may cut a pass that only asks again members who have no device,
+    // and such a room is answered all the same.
+    let mut unanswered = Vec::new();
+    for (room, ..) in &candidates {
+        if !room_answered_since(state, room, since).await { unanswered.push(room.room_id().to_owned()); }
+    }
     let ready = ready.into_inner().unwrap_or_default();
-    let processed = candidates.into_inner().unwrap_or_default();
-    let held = processed.iter().filter(|r| !ready.contains(r)).cloned().collect();
-    (held, processed)
+    let processed: Vec<ruma::OwnedRoomId> = candidates.iter().map(|(r, _, _)| r.room_id().to_owned()).collect();
+    ResumeRooms {
+        held: processed.iter().filter(|r| !ready.contains(r)).cloned().collect(),
+        unanswered,
+        processed,
+    }
+}
+
+/// What one pass over the rooms with unsent requests found.
+struct ResumeRooms {
+    /// Not ready: the device query unanswered, or a member with no device.
+    held: Vec<ruma::OwnedRoomId>,
+    /// Of these, the rooms whose device query was not answered for every member.
+    unanswered: Vec<ruma::OwnedRoomId>,
+    processed: Vec<ruma::OwnedRoomId>,
 }
 
 /// Longest the device refresh of one queue resume may delay the re-enabling
@@ -1163,6 +1241,58 @@ pub const QUEUE_RESUME_REFRESH_BUDGET: Duration = Duration::from_secs(12);
 /// Pause before a room whose recipients were not verified is asked again,
 /// inside the same `QUEUE_RESUME_REFRESH_BUDGET`.
 pub const QUEUE_RESUME_RETRY_PAUSE: Duration = Duration::from_secs(2);
+
+/// Longest a room stays stopped for an unanswered device list while the
+/// server answers `/sync`. A server answers `/keys/query` within about 10 s
+/// even with a dead federation peer, so 60 s holds several whole attempts
+/// (`QUEUE_RESUME_REFRESH_BUDGET` each); past that the answer is not coming,
+/// and a message never sent is worse than one a brand-new device cannot read.
+/// The wake happens at the first resume past the limit, so up to one sync
+/// round later.
+pub const QUEUE_RESUME_HOLD_LIMIT: Duration = Duration::from_secs(60);
+
+/// The recovery from one outage, over as many resumes as it takes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ResumeEpisode {
+    /// Only device lists answered since this moment are trusted.
+    since: std::time::Instant,
+    /// Start of the `QUEUE_RESUME_HOLD_LIMIT` count: the first sync round the
+    /// server answered. A further outage does not restart it, so a flapping
+    /// network cannot hold a message for ever; a resume asked for by a send
+    /// while offline does not start it.
+    held_from: Option<std::time::Instant>,
+}
+
+impl ResumeEpisode {
+    /// The episode this resume belongs to.
+    fn enter(state: &AccountState, after_outage: bool) -> Self {
+        let now = std::time::Instant::now();
+        let new = ResumeEpisode { since: now, held_from: None };
+        let Ok(mut slot) = state.queue_resume_episode.lock() else { return new };
+        let episode = slot.get_or_insert(new);
+        if after_outage { episode.since = now; }
+        *episode
+    }
+    /// The server answered a sync round: the hold limit counts from here.
+    fn network_answers(state: &AccountState) {
+        let now = std::time::Instant::now();
+        if let Ok(mut slot) = state.queue_resume_episode.lock() {
+            slot.get_or_insert(ResumeEpisode { since: now, held_from: None })
+                .held_from.get_or_insert(now);
+        }
+    }
+    /// How long rooms have been held with the server answering.
+    fn held_for(state: &AccountState) -> Duration {
+        state.queue_resume_episode.lock().ok()
+            .and_then(|slot| slot.and_then(|e| e.held_from))
+            .map(|t| t.elapsed())
+            .unwrap_or_default()
+    }
+    /// No room is held any more.
+    fn end(state: &AccountState) {
+        if let Ok(mut slot) = state.queue_resume_episode.lock() { *slot = None; }
+    }
+}
 
 // START_ENABLE_SEND_QUEUE_FN
 /// purpose: (contract) THE ONE place in the core that enables the send queue
@@ -1176,8 +1306,14 @@ pub const QUEUE_RESUME_RETRY_PAUSE: Duration = Duration::from_secs(2);
 ///   A room with such requests whose recipients are not verified (a member's
 ///   device list not answered, or listing no device) is asked again every
 ///   `QUEUE_RESUME_RETRY_PAUSE` inside the one `QUEUE_RESUME_REFRESH_BUDGET`;
-///   then the queue is woken globally, once, whether or not the room became
-///   verified (the budget is never extended).
+///   the budget is never extended. When it ends, a room whose query was
+///   answered (a member simply has no device) is woken. A room whose query was
+///   NOT answered stays stopped: a key used before the answer never reaches a
+///   device the answer names. The next resume (every successful sync round,
+///   every new send) asks the members not yet answered since the outage; the
+///   other rooms are woken one by one. `QUEUE_RESUME_HOLD_LIMIT` after the
+///   first sync round the server answered such a room is woken regardless and
+///   sends to the devices already known.
 /// input: the account state, the client, whether the network was just down.
 /// output: none.
 /// sideEffects: /keys/query requests; discards outbound room sessions; wakes
@@ -1188,24 +1324,47 @@ pub async fn enable_send_queue(state: &AccountState, client: &Client, after_outa
     // The held rooms are asked again every QUEUE_RESUME_RETRY_PAUSE while the
     // one budget of the resume lasts; the budget is not extended.
     let deadline = std::time::Instant::now() + QUEUE_RESUME_REFRESH_BUDGET;
-    let (mut held, mut processed) = refresh_rooms_before_queue_resume(state, client, &[], !after_outage, QUEUE_RESUME_REFRESH_BUDGET).await;
+    let episode = ResumeEpisode::enter(state, after_outage);
+    let ResumeRooms { mut held, mut unanswered, mut processed } =
+        refresh_rooms_before_queue_resume(state, client, &[], !after_outage, episode.since, QUEUE_RESUME_REFRESH_BUDGET).await;
     while !held.is_empty() {
         let left = deadline.saturating_duration_since(std::time::Instant::now());
         if left <= QUEUE_RESUME_RETRY_PAUSE { break; }
         tokio::time::sleep(QUEUE_RESUME_RETRY_PAUSE).await;
         let left = deadline.saturating_duration_since(std::time::Instant::now());
-        let (h, p) = refresh_rooms_before_queue_resume(state, client, &held, !after_outage, left).await;
-        held = h;
-        processed.extend(p);
+        // the held rooms are stopped by now, whatever the outage flag says
+        let again = refresh_rooms_before_queue_resume(state, client, &held, true, episode.since, left).await;
+        held = again.held;
+        unanswered = again.unanswered;
+        processed.extend(again.processed);
     }
-    // Budget over: the queue wakes as before, however many rooms are still not
-    // verified (a member that never has a device must not stop the account's
-    // sending for ever). The count is logged, no id.
-    if !held.is_empty() {
-        tracing::info!("queue_resume: held rooms={} woke after budget", held.len());
+    // Counts only, no id.
+    if held.len() > unanswered.len() {
+        tracing::info!("queue_resume: held rooms={} woke after budget", held.len() - unanswered.len());
     }
-    client.send_queue().set_enabled(true).await;
-    crate::outbox::open_queues_with_dependents(client).await;
+    let held_for = ResumeEpisode::held_for(state);
+    if !unanswered.is_empty() && held_for >= QUEUE_RESUME_HOLD_LIMIT {
+        tracing::warn!("queue_resume: rooms={} woken after {} s, device list unanswered",
+            unanswered.len(), held_for.as_secs());
+        unanswered.clear();
+    }
+    if unanswered.is_empty() {
+        ResumeEpisode::end(state);
+        client.send_queue().set_enabled(true).await;
+        crate::outbox::open_queues_with_dependents(client).await;
+    } else {
+        // The global enable would wake the unanswered rooms too.
+        tracing::info!("queue_resume: rooms={} stay stopped, device list unanswered", unanswered.len());
+        let mut wake = client.state_store().load_rooms_with_unsent_requests().await.unwrap_or_default();
+        wake.extend(processed.iter().cloned());
+        wake.extend(crate::outbox::rooms_with_dependents(client).await);
+        wake.sort();
+        wake.dedup();
+        for room_id in wake.iter().filter(|r| !unanswered.contains(r)) {
+            if let Some(room) = client.get_room(room_id) { room.send_queue().set_enabled(true); }
+        }
+        processed.retain(|r| !unanswered.contains(r));
+    }
     // Recoverable re-drive after a plain resume (mechanism A): на plain-resume (after_outage=false) refresh дошёл только до
     // самоотключённых recoverable-комнат (only_stopped=true); после global wake передёргиваем их
     // pending/dependent отправки тем же re-drive, что ручной retry. Outage-resume и running-очередь
@@ -1251,6 +1410,8 @@ pub(crate) async fn resume_send_queue_off_loop(
     let outage = std::mem::replace(after_outage, false);
     gate.0.store(true, Ordering::SeqCst);
     let (state, client, reset) = (state.clone(), client.clone(), QueueResumeGateReset(gate.clone()));
+    // The caller is a sync round the server answered.
+    ResumeEpisode::network_answers(&state);
     tokio::spawn(async move {
         let _reset = reset;
         enable_send_queue(&state, &client, outage).await;

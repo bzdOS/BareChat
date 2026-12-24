@@ -569,13 +569,23 @@ pub(crate) async fn re_drive_recoverable_echoes(client: &Client, room_ids: &[rum
 /// client closed between the two) would wait for the next send in that room:
 /// opening its queue sends it.
 pub(crate) async fn open_queues_with_dependents(client: &Client) {
-    for room in client.joined_rooms() {
-        let store = client.state_store();
-        let waiting = store.load_dependent_queued_requests(room.room_id()).await.is_ok_and(|d| !d.is_empty());
-        if waiting {
+    for room_id in rooms_with_dependents(client).await {
+        if let Some(room) = client.get_room(&room_id) {
             let _ = room.send_queue().subscribe().await;
         }
     }
+}
+
+/// The joined rooms holding a dependent request.
+pub(crate) async fn rooms_with_dependents(client: &Client) -> Vec<ruma::OwnedRoomId> {
+    let mut found = Vec::new();
+    for room in client.joined_rooms() {
+        let store = client.state_store();
+        if store.load_dependent_queued_requests(room.room_id()).await.is_ok_and(|d| !d.is_empty()) {
+            found.push(room.room_id().to_owned());
+        }
+    }
+    found
 }
 
 /// A failed outbox row of `room_id` (see [FAILED_BEFORE_QUEUE]) by its transaction id:

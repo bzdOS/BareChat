@@ -56,8 +56,28 @@ mod send_queue_resume_tests {
         hold_ms: AtomicUsize,
         /// How long a /keys/query for the peer is held (a stalled server).
         keys_query_hold_ms: AtomicUsize,
+        /// While set, a /keys/query for the peer is not answered at all.
+        peer_query_closed: AtomicBool,
+        /// The next sync names the peer in device_lists.changed, once.
+        devices_changed: AtomicBool,
+        /// While set, a /keys/claim is not answered; `claims_asked` counts them.
+        claim_closed: AtomicBool,
+        claims_asked: AtomicUsize,
+        /// /keys/query answers that named the peer's second device.
+        listed2_answers: AtomicUsize,
         /// A second, encrypted room that the next token-less sync delivers.
         second_room: AtomicBool,
+        /// The second room has no encryption.
+        second_room_plain: AtomicBool,
+        /// Members of the room besides the peer; the server has no device of theirs.
+        extra_members: Mutex<Vec<String>>,
+        /// How long every /keys/query takes (a server a long way off).
+        query_delay_ms: AtomicUsize,
+        /// A /keys/query naming this user is never answered.
+        silent_user: Mutex<Option<String>>,
+        /// A /keys/query naming this user is held 10 s, then answered with the
+        /// user's server in `failures` (a dead federation peer).
+        dead_user: Mutex<Option<String>>,
         /// Peer's device as /keys/query and /keys/claim answer: (id, keys, one-time key).
         peer_dev: Mutex<Option<(String, Value, Option<(String, Value)>)>>,
         /// A second device of the peer, listed by /keys/query only once `listed2` is set.
@@ -98,9 +118,6 @@ mod send_queue_resume_tests {
         /// gone), later ones are served.
         conns: AtomicUsize,
         dead_below: AtomicUsize,
-        /// /keys/query names our own user too, as a homeserver does; without
-        /// it every encryption waits 5 s for that query.
-        answers_own_devices: AtomicBool,
         /// How long the answer to a message /send is held.
         send_hold_ms: AtomicUsize,
         /// Requests swallowed by a dead link.
@@ -113,7 +130,7 @@ mod send_queue_resume_tests {
         }
     }
 
-    fn sync_body(encrypted: bool, second_room: bool) -> String {
+    fn sync_body(encrypted: bool, second_room: bool, plain2: bool, extra_members: &[String]) -> String {
         let ev = |ty: &str, sk: &str, sender: &str, n: u32, c: Value| json!({
             "type": ty, "sender": sender, "event_id": format!("$st{n}:localhost"), "state_key": sk,
             "origin_server_ts": 1_700_000_000_000i64 + n as i64, "content": c});
@@ -122,6 +139,9 @@ mod send_queue_resume_tests {
             ev("m.room.member", ME, ME, 2, json!({"membership": "join"})),
             ev("m.room.member", PEER, PEER, 3, json!({"membership": "join"})),
         ];
+        for (i, user) in extra_members.iter().enumerate() {
+            state.push(ev("m.room.member", user, user, 100 + i as u32, json!({"membership": "join"})));
+        }
         if encrypted {
             state.push(ev("m.room.encryption", "", ME, 4, json!({"algorithm": "m.megolm.v1.aes-sha2"})));
         }
@@ -129,12 +149,13 @@ mod send_queue_resume_tests {
             "state": {"events": state}, "timeline": {"limited": false, "events": []},
         }});
         if second_room {
-            let st2 = vec![
+            let mut st2 = vec![
                 ev("m.room.create", "", PEER, 11, json!({"creator": PEER, "room_version": "10"})),
                 ev("m.room.member", PEER, PEER, 12, json!({"membership": "join"})),
                 ev("m.room.member", ME, ME, 13, json!({"membership": "join"})),
                 ev("m.room.encryption", "", PEER, 14, json!({"algorithm": "m.megolm.v1.aes-sha2"})),
             ];
+            if plain2 { st2.pop(); }
             joined[ROOM2] = json!({"state": {"events": st2}, "timeline": {"limited": false, "events": [json!({"type": "m.room.message", "sender": PEER, "event_id": "$m15:localhost", "origin_server_ts": 1_700_000_001_000i64, "content": {"msgtype": "m.text", "body": "hi"}})]}});
         }
         json!({"next_batch": if second_room { "s_full2" } else { "s_1" }, "rooms": {"join": joined}}).to_string()
@@ -221,7 +242,7 @@ mod send_queue_resume_tests {
             let mut status = "200 OK";
             let out: String = if path.ends_with("/sync") {
                 hs.sync_rounds.fetch_add(1, Ordering::SeqCst);
-                if !hs.synced.swap(true, Ordering::SeqCst) { sync_body(hs.encrypted.load(Ordering::SeqCst), hs.second_room.load(Ordering::SeqCst)) }
+                if !hs.synced.swap(true, Ordering::SeqCst) { sync_body(hs.encrypted.load(Ordering::SeqCst), hs.second_room.load(Ordering::SeqCst), hs.second_room_plain.load(Ordering::SeqCst), &hs.extra_members.lock().unwrap()) }
                 else {
                     let hold = (hs.hold_ms.load(Ordering::SeqCst) as u64).min(asked_ms);
                     // held like a homeserver; a client that gives up (closes the
@@ -236,7 +257,12 @@ mod send_queue_resume_tests {
                         if long { hs.sync_held_dropped.fetch_add(1, Ordering::SeqCst); }
                         return;
                     }
-                    let out = json!({"next_batch": "s_2"}).to_string();
+                    let out = if hs.devices_changed.swap(false, Ordering::SeqCst) {
+                        // a token of its own: the client skips a response whose token it has seen
+                        json!({"next_batch": "s_changed", "device_lists": {"changed": [PEER]}}).to_string()
+                    } else {
+                        json!({"next_batch": "s_2"}).to_string()
+                    };
                     if long && hs.keep_long_polls.load(Ordering::SeqCst) {
                         if !keep_open(&mut socket, &hs, &out).await { return; }
                         continue;
@@ -249,8 +275,10 @@ mod send_queue_resume_tests {
             } else if path.ends_with("/keys/query") {
                 let asked: Value = serde_json::from_str(&body).unwrap_or(json!({}));
                 let mut dk = json!({});
-                if hs.answers_own_devices.load(Ordering::SeqCst) && asked["device_keys"].get(ME).is_some() {
-                    dk[ME] = json!({});
+                // Like a homeserver: every asked user is in the answer. A user
+                // left out stays "being queried" and every key claim waits 5 s.
+                for user in asked["device_keys"].as_object().into_iter().flatten().map(|(u, _)| u) {
+                    if user != PEER { dk[user.as_str()] = json!({}); }
                 }
                 if asked["device_keys"].get(PEER).is_some() {
                     let mut m = serde_json::Map::new();
@@ -259,17 +287,38 @@ mod send_queue_resume_tests {
                     }
                     if hs.listed2.load(Ordering::SeqCst) {
                         if let Some((id, keys, _)) = hs.peer_dev2.lock().unwrap().as_ref() { m.insert(id.clone(), keys.clone()); }
+                        hs.listed2_answers.fetch_add(1, Ordering::SeqCst);
                     }
                     if hs.empty_peer_query.load(Ordering::SeqCst) { hs.empty_answers.fetch_add(1, Ordering::SeqCst); }
                     dk[PEER] = Value::Object(m);
                 }
+                while hs.peer_query_closed.load(Ordering::SeqCst) && asked["device_keys"].get(PEER).is_some() {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
                 let hold = hs.keys_query_hold_ms.load(Ordering::SeqCst) as u64;
                 if hold > 0 && asked["device_keys"].get(PEER).is_some() { tokio::time::sleep(Duration::from_millis(hold)).await; }
-                json!({"device_keys": dk, "failures": {}}).to_string()
+                let delay = hs.query_delay_ms.load(Ordering::SeqCst) as u64;
+                if delay > 0 { tokio::time::sleep(Duration::from_millis(delay)).await; }
+                let named = |slot: &Mutex<Option<String>>| slot.lock().unwrap().clone()
+                    .filter(|u| asked["device_keys"].get(u.as_str()).is_some());
+                while named(&hs.silent_user).is_some() {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                let mut failures = json!({});
+                if let Some(user) = named(&hs.dead_user) {
+                    tokio::time::sleep(Duration::from_secs(10)).await;
+                    if let Some(m) = dk.as_object_mut() { m.remove(&user); }
+                    failures[user.split_once(':').expect("server name").1] = json!({});
+                }
+                json!({"device_keys": dk, "failures": failures}).to_string()
             } else if path.ends_with("/keys/claim") {
                 // Like a homeserver: a one-time key is spent only on the device
                 // that was asked for.
                 let asked: Value = serde_json::from_str(&body).unwrap_or(json!({}));
+                hs.claims_asked.fetch_add(1, Ordering::SeqCst);
+                while hs.claim_closed.load(Ordering::SeqCst) {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
                 let mut m = serde_json::Map::new();
                 for slot in [&hs.peer_dev, &hs.peer_dev2] {
                     if std::ptr::eq(slot, &hs.peer_dev2) && !hs.listed2.load(Ordering::SeqCst) { continue; }
@@ -763,6 +812,278 @@ mod send_queue_resume_tests {
         assert!(r2 >= 2, "B's second device must read the text and the file queued while offline (read {r2})");
     }
 
+    /// SLOW DEVICE LIST: the server is back but does not answer /keys/query
+    /// for longer than the resume's refresh budget, and B has logged in a
+    /// second device meanwhile. Nothing queued may be encrypted before the
+    /// answer: a key already used for the text cannot reach the new device.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn nothing_queued_is_encrypted_before_the_device_list_answers() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob1, slot1) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot1);
+        let (bob2, slot2) = make_peer_device("PEERNEW").await;
+        *hs.peer_dev2.lock().unwrap() = Some(slot2);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        hs.listed2.store(true, Ordering::SeqCst);
+        hs.peer_query_closed.store(true, Ordering::SeqCst);
+        srv.restart().await;
+        let early = wait_until(30, || message_puts(&hs) >= 2).await;
+        hs.peer_query_closed.store(false, Ordering::SeqCst);
+        assert!(!early, "the queued text was sent while the device list was still unanswered");
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await, "the queued text never reached the room after the device list answered");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
+        destroy(h).await;
+        srv.stop();
+        assert_eq!((r1, r2), (2, 1), "both of B's devices must read the text queued while offline");
+    }
+
+    /// A text queued while the server is away, in a room with `extra` members
+    /// besides the peer; `arm` sets how the returned server answers. Returns
+    /// how long after the return the text reached the room (None: not within
+    /// the hang guard), how many key queries named the peer by then, and how
+    /// many of the two messages the peer's device reads.
+    async fn queued_in_a_room(extra: Vec<String>, arm: impl FnOnce(&Hs)) -> (Option<Duration>, usize, usize) {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(2_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        *hs.extra_members.lock().unwrap() = extra;
+        let (bob, slot) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        arm(&hs);
+        let peer_queries = |hs: &Hs| hs.count(|_, p, b| p.ends_with("/keys/query") && b.contains(PEER));
+        let before = peer_queries(&hs);
+        srv.restart().await;
+        let t0 = std::time::Instant::now();
+        let sent = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await.then(|| t0.elapsed());
+        let asked = peer_queries(&hs) - before;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let read = readable_events(&bob, "PEERDEV", &hs).await;
+        destroy(h).await;
+        srv.stop();
+        eprintln!("[queued in a room] sent after {sent:?} peer queries={asked} readable={read}");
+        (sent, asked, read)
+    }
+
+    /// 60 members, 150 ms per key query: they are asked in one query, the
+    /// text goes out long before the hold limit, and the peer, answered with a
+    /// device, is not asked again while the members without one are.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_large_room_is_asked_in_one_query_after_an_outage() {
+        let extra = (0..59).map(|i| format!("@m{i}:localhost")).collect();
+        let (sent, asked, read) = queued_in_a_room(extra, |hs| hs.query_delay_ms.store(150, Ordering::SeqCst)).await;
+        let sent = sent.expect("the queued text never reached the room of 60 members");
+        assert!(sent < Duration::from_secs(50), "the text waited for the hold limit ({sent:?})");
+        assert_eq!(asked, 1, "a member already answered was asked again");
+        assert_eq!(read, 2);
+    }
+
+    /// One member's server is dead: the query answers after 10 s and names it
+    /// in `failures`, which is an answer.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_member_reported_in_failures_does_not_hold_the_queue() {
+        let gone = "@gone:dead.example".to_owned();
+        let (sent, _, read) = queued_in_a_room(vec![gone.clone()], |hs| *hs.dead_user.lock().unwrap() = Some(gone.clone())).await;
+        let sent = sent.expect("a member of a dead server kept the text from the room");
+        assert!(sent < Duration::from_secs(50), "the text waited for the hold limit ({sent:?})");
+        assert_eq!(read, 2);
+    }
+
+    /// One member's device list never arrives while /sync answers: the room
+    /// is held up to the limit, then the text goes to the devices known.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_device_list_that_never_arrives_holds_the_queue_no_longer_than_the_limit() {
+        let mute = "@mute:localhost".to_owned();
+        let (sent, _, read) = queued_in_a_room(vec![mute.clone()], |hs| *hs.silent_user.lock().unwrap() = Some(mute.clone())).await;
+        let sent = sent.expect("the text never reached the room");
+        assert!(sent >= Duration::from_secs(45), "the text did not wait for the answer ({sent:?})");
+        assert_eq!(read, 2);
+    }
+
+    /// A room whose upload has gone and whose event is still a dependent
+    /// request is woken although another room stays held for its device list.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_dependent_only_room_goes_while_another_room_is_held() {
+        use matrix_sdk::attachment::AttachmentConfig;
+        use matrix_sdk_base::store::SentRequestKey;
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(2_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        hs.second_room.store(true, Ordering::SeqCst);
+        hs.second_room_plain.store(true, Ordering::SeqCst);
+        let mute = "@mute:localhost".to_owned();
+        *hs.extra_members.lock().unwrap() = vec![mute.clone()];
+        let (_bob, slot) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        let client = unsafe { &*(h as *mut BareChatClient) }.client.clone().unwrap();
+        srv.stop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(start_text(h, "t_off", "text while down"), 0);
+        // In the other room: what the queue holds once an upload has gone.
+        let plain = client.get_room(&matrix_sdk::ruma::RoomId::parse(ROOM2).unwrap()).expect("room");
+        let queue = plain.send_queue();
+        queue.set_enabled(false);
+        queue.send_attachment("pic.png", mime::IMAGE_PNG, vec![7u8; 64], AttachmentConfig::new())
+            .await.expect("queued attachment");
+        let db = client.state_store();
+        let upload = db.load_send_queue_requests(plain.room_id()).await.unwrap()[0].transaction_id.clone();
+        let sent: SentRequestKey = serde_json::from_value(json!({
+            "Media": {"file": {"url": "mxc://localhost/uploaded"}, "thumbnail": null}
+        })).unwrap();
+        db.mark_dependent_queued_requests_as_ready(plain.room_id(), &upload, sent).await.unwrap();
+        db.remove_send_queue_request(plain.room_id(), &upload).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        *hs.silent_user.lock().unwrap() = Some(mute);
+        srv.restart().await;
+        let t0 = std::time::Instant::now();
+        let file_event = |hs: &Hs| hs.count(|m, _, b| m == "PUT" && b.contains("pic.png"));
+        let went = wait_until(HANG_GUARD_S, || file_event(&hs) >= 1).await.then(|| t0.elapsed());
+        drop((plain, client));
+        destroy(h).await;
+        srv.stop();
+        let went = went.expect("the file's event never went");
+        assert!(went < Duration::from_secs(40), "the file waited for another room's hold ({went:?})");
+    }
+
+    /// A member without any device and a server that takes 6 s per key query:
+    /// the retry inside the resume's budget is cut short. Everyone was already
+    /// answered, so the text goes out when the budget ends and does not wait
+    /// for the hold limit.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_retry_cut_by_the_budget_does_not_unanswer_the_room() {
+        let extra = vec!["@nodevice:localhost".to_owned()];
+        let (sent, _, read) = queued_in_a_room(extra, |hs| hs.query_delay_ms.store(6_000, Ordering::SeqCst)).await;
+        let sent = sent.expect("the queued text never reached the room");
+        assert!(sent < Duration::from_secs(45), "the text waited for the hold limit ({sent:?})");
+        assert_eq!(read, 2);
+    }
+
+    /// A device the server has no one-time key for is normal. The message goes
+    /// after the claim retries there already were, without a second round of
+    /// claim and share, and the next message claims nothing.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_device_without_one_time_keys_costs_no_extra_claim_round() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob1, slot1) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot1);
+        let (_bob2, mut slot2) = make_peer_device("PEERNEW").await;
+        slot2.2 = None;
+        *hs.peer_dev2.lock().unwrap() = Some(slot2);
+        hs.listed2.store(true, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_one", "first"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "the text never reached the room");
+        let first = hs.claims_asked.load(Ordering::SeqCst);
+        assert_eq!(start_text(h, "t_two", "second"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await, "the second text never reached the room");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let second = hs.claims_asked.load(Ordering::SeqCst) - first;
+        let read = readable_events(&bob1, "PEERDEV", &hs).await;
+        destroy(h).await;
+        srv.stop();
+        eprintln!("[no one-time key] claims: first message={first} second={second}");
+        assert!(first <= 3, "claims for the first message: {first}, the retries alone make 3");
+        assert_eq!(second, 0, "the second message claimed again");
+        assert_eq!(read, 2);
+    }
+
+    /// LIVE NETWORK: B adds a device between two messages and the server says
+    /// so in a sync. The second message must be readable by both devices.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_message_after_the_server_named_a_new_device_is_readable_by_it() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.encrypted.store(true, Ordering::SeqCst);
+        // the syncs come back often, so the change reaches the client at once
+        hs.hold_ms.store(200, Ordering::SeqCst);
+        let (bob1, slot1) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot1);
+        let (bob2, slot2) = make_peer_device("PEERNEW").await;
+        *hs.peer_dev2.lock().unwrap() = Some(slot2);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_one", "first"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the first text must reach the room");
+        hs.listed2.store(true, Ordering::SeqCst);
+        hs.devices_changed.store(true, Ordering::SeqCst);
+        // two more rounds: the one that carries the change has been applied
+        let round = hs.sync_rounds.load(Ordering::SeqCst);
+        assert!(wait_until(HANG_GUARD_S, || !hs.devices_changed.load(Ordering::SeqCst) && hs.sync_rounds.load(Ordering::SeqCst) >= round + 3).await);
+        assert_eq!(start_text(h, "t_two", "second"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await, "the second text never reached the room");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
+        destroy(h).await;
+        srv.stop();
+        assert_eq!((r1, r2), (2, 1), "the message sent after the change must reach the new device");
+    }
+
+    /// LIVE NETWORK: B logs a second device in while the one-time keys of the
+    /// first are being claimed for the message being sent, and the client
+    /// learns of it (another of its device-list requests answers) before the
+    /// claim does. The message must not be encrypted until the new device has
+    /// its key too.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_device_learned_during_the_claim_reads_the_message_being_sent() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob1, slot1) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot1);
+        let (bob2, slot2) = make_peer_device("PEERNEW").await;
+        *hs.peer_dev2.lock().unwrap() = Some(slot2);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        let client = unsafe { &*(h as *const BareChatClient) }.client.clone().expect("client");
+        assert!(wait_until_known_device(&client).await, "control: the client knows the first device");
+        hs.claim_closed.store(true, Ordering::SeqCst);
+        assert_eq!(start_text(h, "t_one", "first"), 0);
+        assert!(wait_until(HANG_GUARD_S, || hs.claims_asked.load(Ordering::SeqCst) >= 1).await, "control: keys of the first device are claimed");
+        hs.listed2.store(true, Ordering::SeqCst);
+        let peer = matrix_sdk::ruma::UserId::parse(PEER).unwrap();
+        client.encryption().request_user_identity(&peer).await.expect("device list of the peer");
+        assert_eq!(client.encryption().get_user_devices(&peer).await.expect("devices").devices().count(), 2,
+            "control: the client learned the new device while the claim was out");
+        assert_eq!(message_puts(&hs), 0, "control: nothing is sent while the claim is out");
+        hs.claim_closed.store(false, Ordering::SeqCst);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "the text never reached the room");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
+        destroy(h).await;
+        srv.stop();
+        assert_eq!((r1, r2), (1, 1), "both of B's devices must read the message");
+    }
+
     /// RESTORE entry: the app is closed with a text and a file still queued
     /// (sent while the server was down), B logs in a second device meanwhile,
     /// the app starts again (barechat_init restoring the saved session). The
@@ -1069,7 +1390,6 @@ mod send_queue_resume_tests {
         let hs = Arc::new(Hs::default());
         hs.hold_ms.store(30_000, Ordering::SeqCst);
         hs.encrypted.store(encrypted, Ordering::SeqCst);
-        hs.answers_own_devices.store(true, Ordering::SeqCst);
         if encrypted { give_peer_a_device(&hs).await; }
         let srv = Server::start(hs.clone()).await;
         let h = open(&srv).await;

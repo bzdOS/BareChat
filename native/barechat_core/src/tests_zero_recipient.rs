@@ -35,6 +35,10 @@ mod zero_recipient_retry {
         bob: String,
         bob_device: String,
         bob_device_keys: serde_json::Value,
+        /// One signed one-time key of that device, handed out on /keys/claim.
+        bob_one_time_key: serde_json::Value,
+        /// The own device keys as the client uploaded them.
+        alice_keys: Mutex<Option<serde_json::Value>>,
         /// Optional second peer whose /keys/query always answers at once with its device.
         carol: Option<(String, String, serde_json::Value)>,
         script: Mutex<VecDeque<Answer>>,
@@ -97,31 +101,51 @@ mod zero_recipient_retry {
             pending.drain(..header_end + len);
             let path = head.lines().next().unwrap_or("").split_whitespace().nth(1).unwrap_or("").to_string();
             let out = if path.contains("/keys/upload") {
+                let sent: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+                if let Some(k) = sent.get("device_keys") {
+                    *hs.alice_keys.lock().unwrap() = Some(k.clone());
+                }
                 respond("200 OK", "{\"one_time_key_counts\":{\"signed_curve25519\":50}}")
             } else if path.contains("/keys/query") {
+                // Like a homeserver: the own user is answered with the device it
+                // uploaded. Left out it stays "being queried" and every key
+                // claim waits 5 s for it.
+                let mut own = serde_json::Map::new();
+                if body.contains(&hs.alice) {
+                    if let Some(k) = hs.alice_keys.lock().unwrap().clone() {
+                        let device = k["device_id"].as_str().unwrap_or_default().to_owned();
+                        own.insert(hs.alice.clone(), serde_json::json!({ device: k }));
+                    }
+                }
+                let answer_with = |mut devices: serde_json::Map<String, serde_json::Value>| {
+                    devices.extend(own.clone());
+                    respond("200 OK", &serde_json::json!({"device_keys": devices, "failures": {}}).to_string())
+                };
                 if body.contains(&hs.bob) {
                     *hs.peer_queries.lock().unwrap() += 1;
                     let answer = hs.script.lock().unwrap().pop_front().unwrap_or(Answer::Empty);
-                    let peer = serde_json::json!({"device_keys": {hs.bob.clone(): {hs.bob_device.clone(): hs.bob_device_keys}}, "failures": {}}).to_string();
+                    let peer: serde_json::Map<_, _> = [(hs.bob.clone(), serde_json::json!({hs.bob_device.clone(): hs.bob_device_keys}))].into_iter().collect();
                     match answer {
-                        Answer::Empty => respond("200 OK", "{\"device_keys\":{},\"failures\":{}}"),
+                        Answer::Empty => answer_with(Default::default()),
                         Answer::Error => respond("400 Bad Request", "{\"errcode\":\"M_UNKNOWN\",\"error\":\"boom\"}"),
-                        Answer::Peer => respond("200 OK", &peer),
+                        Answer::Peer => answer_with(peer),
                         Answer::SlowPeer(ms) => {
                             tokio::time::sleep(Duration::from_millis(ms)).await;
-                            respond("200 OK", &peer)
+                            answer_with(peer)
                         }
                     }
                 } else if let Some((c, cd, ck)) = hs.carol.as_ref().filter(|(c, _, _)| body.contains(c.as_str())) {
-                    respond("200 OK", &serde_json::json!({"device_keys": {c.clone(): {cd.clone(): ck}}, "failures": {}}).to_string())
+                    answer_with([(c.clone(), serde_json::json!({cd.clone(): ck}))].into_iter().collect())
                 } else {
-                    respond("200 OK", "{\"device_keys\":{},\"failures\":{}}")
+                    answer_with(Default::default())
                 }
             } else if path.contains("/members") {
                 let m = |u: &str, n: u32| serde_json::json!({"type": "m.room.member", "state_key": u, "sender": u,
                     "event_id": format!("$mem{n}:localhost"), "origin_server_ts": 1000 + n,
                     "room_id": hs.room_id, "content": {"membership": "join"}});
                 respond("200 OK", &serde_json::json!({"chunk": [m(&hs.alice, 2), m(&hs.bob, 3)]}).to_string())
+            } else if path.contains("/keys/claim") && body.contains(&hs.bob) {
+                respond("200 OK", &serde_json::json!({"one_time_keys": {hs.bob.clone(): {hs.bob_device.clone(): hs.bob_one_time_key}}, "failures": {}}).to_string())
             } else if path.contains("/keys/claim") || path.contains("/sendToDevice/") {
                 respond("200 OK", "{\"one_time_keys\":{},\"failures\":{}}")
             } else if path.contains("/media/") && path.contains("/config") {
@@ -150,15 +174,17 @@ mod zero_recipient_retry {
         }
     }
 
-    /// The peer's real, self-signed device keys, produced by a second
-    /// OlmMachine so the machine under test accepts them.
-    async fn peer_device_keys(user: &str, device: &str) -> serde_json::Value {
+    /// The peer's real, self-signed device keys and one of its one-time keys,
+    /// produced by a second OlmMachine so the machine under test accepts them.
+    async fn peer_device_keys(user: &str, device: &str) -> (serde_json::Value, serde_json::Value) {
         let machine = matrix_sdk_crypto::OlmMachine::new(
             &UserId::parse(user).unwrap(), device.try_into().unwrap()).await;
         for r in machine.outgoing_requests().await.unwrap() {
             if let matrix_sdk_crypto::types::requests::AnyOutgoingRequest::KeysUpload(u) = r.request() {
                 let keys = u.device_keys.as_ref().expect("device keys in upload");
-                return serde_json::from_str(keys.json().get()).unwrap();
+                let keys = serde_json::from_str(keys.json().get()).unwrap();
+                let (id, key) = u.one_time_keys.iter().next().expect("one-time keys in upload");
+                return (keys, serde_json::json!({ id.to_string(): key }));
             }
         }
         panic!("no keys upload request");
@@ -185,16 +211,19 @@ mod zero_recipient_retry {
         let alice = format!("@zr_alice_{label}:localhost");
         let bob = format!("@zr_bob_{label}:localhost");
         let bob_device = format!("ZRBOB{label}").to_uppercase();
+        let (bob_device_keys, bob_one_time_key) = peer_device_keys(&bob, &bob_device).await;
         let hs = Arc::new(Hs {
             room_id: format!("!zr_{label}:localhost"),
             alice: alice.clone(),
             bob: bob.clone(),
             bob_device: bob_device.clone(),
-            bob_device_keys: peer_device_keys(&bob, &bob_device).await,
+            bob_device_keys,
+            bob_one_time_key,
+            alice_keys: Mutex::new(None),
             carol: if with_carol {
                 let c = format!("@zr_carol_{label}:localhost");
                 let d = format!("ZRCAROL{label}").to_uppercase();
-                let k = peer_device_keys(&c, &d).await;
+                let (k, _) = peer_device_keys(&c, &d).await;
                 Some((c, d, k))
             } else { None },
             script: Mutex::new(VecDeque::new()),

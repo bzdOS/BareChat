@@ -151,6 +151,9 @@ pub struct AccountState {
     pub(crate) room_entered_at: Mutex<HashMap<String, u64>>,
     /// REQ-E2EE-029: last live /keys/query per member user id, this account only.
     pub(crate) recipient_last_query: Mutex<HashMap<String, std::time::Instant>>,
+    /// The recovery from the last outage, while the send queue still holds a
+    /// room for it (see `e2ee_guard::enable_send_queue`).
+    pub(crate) queue_resume_episode: Mutex<Option<crate::e2ee_guard::ResumeEpisode>>,
     /// What the link watch of this account last saw, for the next one.
     pub(crate) link_silence: Mutex<crate::link_watch::Silence>,
     /// The ignored list this process last wrote, with the local store's list at

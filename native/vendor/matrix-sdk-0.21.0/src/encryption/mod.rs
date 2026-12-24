@@ -1543,6 +1543,21 @@ impl Encryption {
         Ok(identity.map(|i| UserIdentity::new(self.client.clone(), i)))
     }
 
+    // BareChat patch (REQ-E2EE-030): one `/keys/query` for several users.
+    /// Query the device lists of `user_ids` with a single `/keys/query` and
+    /// hand the answer to the crypto machine. A user whose server is listed in
+    /// `failures` counts as answered: nothing more can be learned about them
+    /// now.
+    pub async fn query_device_lists(&self, user_ids: &[OwnedUserId]) -> Result<()> {
+        let olm = self.client.olm_machine().await;
+        let Some(olm) = olm.as_ref() else { return Ok(()) };
+
+        let (request_id, request) =
+            olm.query_keys_for_users(user_ids.iter().map(|user| user.as_ref()));
+        self.client.keys_query(&request_id, request.device_keys).await?;
+        Ok(())
+    }
+
     /// Returns a stream of device updates, allowing users to listen for
     /// notifications about new or changed devices.
     ///

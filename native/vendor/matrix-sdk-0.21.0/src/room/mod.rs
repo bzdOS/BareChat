@@ -2536,7 +2536,12 @@ impl Room {
             .locks()
             .group_session_deduplicated_handler
             .run(self.room_id().to_owned(), async move {
-                {
+                // BareChat patch (REQ-E2EE-030): a device the client learns
+                // between the claim and the share has no Olm session and
+                // would be withheld from this message for good. Such a share
+                // is thrown away unsent and made again after claiming.
+                let mut shares_left = 3;
+                loop {
                     let members = self
                         .client
                         .state_store()
@@ -2545,24 +2550,33 @@ impl Room {
                     // BareChat patch (REQ-E2EE-030): claim with bounded retries
                     // BEFORE taking the store lock, so the waits hold no lock.
                     self.claim_room_key_recipients_with_retry(&members).await?;
-                };
 
-                // Take and release the lock on the store, if needs be.
-                let _guard = self.client.encryption().spin_lock_store(Some(60000)).await?;
+                    // Take and release the lock on the store, if needs be.
+                    let _guard = self.client.encryption().spin_lock_store(Some(60000)).await?;
 
-                let response = self.share_room_key().await;
-
-                // If one of the responses failed invalidate the group session
-                // as using it would end up in undecryptable messages.
-                if let Err(r) = response {
-                    let machine = self.client.olm_machine().await;
-                    if let Some(machine) = machine.as_ref() {
-                        machine.discard_room_key(self.room_id()).await?;
+                    shares_left -= 1;
+                    let claim_again = (shares_left > 0).then_some(&members[..]);
+                    match self.share_room_key(claim_again).await {
+                        Ok(true) => return Ok(()),
+                        Ok(false) => {
+                            tracing::warn!(
+                                "a device appeared while the room key was being prepared, \
+                                 claiming again before sharing"
+                            );
+                            if let Some(machine) = self.client.olm_machine().await.as_ref() {
+                                machine.discard_room_key(self.room_id()).await?;
+                            }
+                        }
+                        // If one of the responses failed invalidate the group session
+                        // as using it would end up in undecryptable messages.
+                        Err(r) => {
+                            if let Some(machine) = self.client.olm_machine().await.as_ref() {
+                                machine.discard_room_key(self.room_id()).await?;
+                            }
+                            return Err(r);
+                        }
                     }
-                    return Err(r);
                 }
-
-                Ok(())
             })
             .await
     }
@@ -2620,17 +2634,39 @@ impl Room {
     /// Panics if the client isn't logged in.
     #[cfg(feature = "e2e-encryption")]
     #[instrument(skip_all)]
-    async fn share_room_key(&self) -> Result<()> {
+    async fn share_room_key(
+        &self,
+        // BareChat patch (REQ-E2EE-030): send nothing and answer `false` when
+        // one of these users has a device whose key can still be claimed.
+        claim_again: Option<&[matrix_sdk_base::ruma::OwnedUserId]>,
+    ) -> Result<bool> {
         self.ensure_room_joined()?;
 
         let requests = self.client.base_client().share_room_key(self.room_id()).await?;
+
+        // Only a share that withholds from someone can have left a device out
+        // for lack of a session; the question below may wait for a
+        // `/keys/query`, so no other send pays for it.
+        let withholds =
+            requests.iter().any(|r| r.event_type.to_string() == "m.room_key.withheld");
+        if let Some(members) = claim_again.filter(|_| withholds) {
+            // Asked after the share was computed, so every device in it is
+            // covered; under the lock that claims hold, because asking replaces
+            // the machine's pending claim request.
+            let _claim = self.client.locks().key_claim_lock.lock().await;
+            if let Some(machine) = self.client.olm_machine().await.as_ref() {
+                if machine.get_missing_sessions(members.iter().map(Deref::deref)).await?.is_some() {
+                    return Ok(false);
+                }
+            }
+        }
 
         for request in requests {
             let response = self.client.send_to_device(&request).await?;
             self.client.mark_request_as_sent(&request.txn_id, &response).await?;
         }
 
-        Ok(())
+        Ok(true)
     }
 
     /// Wait for the room to be fully synced.
