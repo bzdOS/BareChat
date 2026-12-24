@@ -659,7 +659,7 @@ class SyncUseCase {
       // Empty nextBatch: this is not a sync response and carries no token.
       // Nothing persists BCSyncResult.nextBatch (it is read only by this
       // file's own poll loop), so this cannot corrupt a saved sync position.
-      _syncController.add(BCSyncResult('', rooms: store.rooms));
+      _add(_syncController, BCSyncResult('', rooms: store.rooms));
       await _hydrateMissingPreviews();
     } catch (e) {
       // Best-effort — see doc comment above. The trace keeps the reason.
@@ -754,14 +754,14 @@ class SyncUseCase {
     await Future.wait([
       for (var i = 0; i < kRoomWorkConcurrency; i++) worker(),
     ]);
-    if (changed) _syncController.add(BCSyncResult('', rooms: store.rooms));
+    if (changed) _add(_syncController, BCSyncResult('', rooms: store.rooms));
   }
 
   /// A room this account has just created joins the store at once; the sync
   /// batch that carries it later merges into the same entry by id.
   void noteCreatedRoom(BCRoom room) {
     if (store.addMissing([room]) == 0) return;
-    _syncController.add(BCSyncResult('', rooms: store.rooms));
+    _add(_syncController, BCSyncResult('', rooms: store.rooms));
   }
 
   /// After a restart the SDK's in-memory latest-event cache is empty, so an
@@ -909,7 +909,7 @@ class SyncUseCase {
     _previewEmitTimer = null;
     if (!_previewEmitPending || _syncController.isClosed) return;
     _previewEmitPending = false;
-    _syncController.add(BCSyncResult('', rooms: store.rooms));
+    _add(_syncController, BCSyncResult('', rooms: store.rooms));
   }
   // END_PREVIEW_EMIT
 
@@ -1003,6 +1003,12 @@ class SyncUseCase {
     ]);
     _flushPreviewEmit();
     _logRestartSort('hydrated', store.rooms);
+  }
+
+  /// A poll or a room read still running when the session is disposed (an
+  /// account switch) ends into a closed stream: there is nobody to tell.
+  void _add<T>(StreamController<T> to, T value) {
+    if (!to.isClosed) to.add(value);
   }
 
   /// purpose: One sync tick: poll the core, merge the batch into [store],
@@ -1116,7 +1122,8 @@ class SyncUseCase {
             nowMs - _lastEmitMs < quietEmitHeartbeat.inMilliseconds;
         if (!quiet) {
           _lastEmitMs = nowMs;
-          _syncController.add(
+          _add(
+            _syncController,
             BCSyncResult(result.nextBatch, rooms: store.rooms),
           );
         }
@@ -1165,7 +1172,7 @@ class SyncUseCase {
       // would spin the drain loop on microtasks and never yield.
     } catch (e) {
       _consecutiveErrors++;
-      _errorController.add(e.toString());
+      _add(_errorController, e.toString());
       // A revoked token (401) on the sync call ends the session: name the
       // call that lost it, count-only, no token or id. The core owns the
       // token classification (CoreError.isAuthLost); this layer never matches
@@ -1241,14 +1248,14 @@ class SyncUseCase {
   /// instead of waiting for a sync tick to move it out of the invite bucket.
   void markJoined(String roomId) {
     if (store.markJoined(roomId)) {
-      _syncController.add(BCSyncResult('', rooms: store.rooms));
+      _add(_syncController, BCSyncResult('', rooms: store.rooms));
     }
   }
 
   /// purpose: Encryption was enabled in the core: show the room encrypted now.
   void markEncrypted(String roomId) {
     if (store.markEncrypted(roomId)) {
-      _syncController.add(BCSyncResult('', rooms: store.rooms));
+      _add(_syncController, BCSyncResult('', rooms: store.rooms));
     }
   }
 
@@ -1374,7 +1381,8 @@ class SyncUseCase {
       final content = ev.content;
       final callId = content?['call_id']?.toString();
       if (callId == null || callId.isEmpty) continue;
-      _callSignalController.add(
+      _add(
+        _callSignalController,
         BCCallSignal(
           roomId: room.id,
           callId: callId,
