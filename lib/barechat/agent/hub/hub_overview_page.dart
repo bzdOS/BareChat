@@ -21,7 +21,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
-import 'package:barechat/widgets/hub/hub_widgets.dart' show HubMachinesPlate, hubTextColor;
+import 'package:barechat/widgets/hub/hub_widgets.dart'
+    show HubMachinesPlate, hubTextColor;
 import 'package:flutter/material.dart';
 
 /// Identity the app writes under in the hub.
@@ -1026,6 +1027,9 @@ class _TaskDialogState extends State<_TaskDialog> {
   /// Null until the plugin has answered or failed.
   bool? _complete;
 
+  /// What happened to the task, oldest first; an older plugin tells none.
+  List<Map<Object?, Object?>> _history = const [];
+
   @override
   void initState() {
     super.initState();
@@ -1036,6 +1040,7 @@ class _TaskDialogState extends State<_TaskDialog> {
     final shown = _text;
     var text = shown;
     var complete = shown.runes.length < _cardTitleChars;
+    var history = const <Map<Object?, Object?>>[];
     try {
       final answer = await widget.core.call('task_get', {
         'id': widget.id,
@@ -1046,6 +1051,9 @@ class _TaskDialogState extends State<_TaskDialog> {
           for (final part in [answer['title'], answer['text']])
             if (part is String && part.isNotEmpty) part,
         }.join('\n\n');
+        if (answer['history'] case final List<Object?> events) {
+          history = events.whereType<Map<Object?, Object?>>().toList();
+        }
         if (full.isNotEmpty) {
           text = full;
           complete = answer['complete'] == true;
@@ -1058,7 +1066,36 @@ class _TaskDialogState extends State<_TaskDialog> {
     setState(() {
       _text = text;
       _complete = complete;
+      _history = history;
     });
+  }
+
+  /// One event as "when · what · who"; the hub writes its time in UTC.
+  String _event(L10n l10n, Map<Object?, Object?> event) {
+    final ts = event['ts'];
+    final time = ts is String ? DateTime.tryParse('${ts}Z') : null;
+    final by = event['by'];
+    final what = switch (event['status']) {
+      'open' => l10n.hubStatusOpen,
+      'in_progress' => l10n.hubStatusInProgress,
+      'blocked' => l10n.hubStatusBlocked,
+      'done' => l10n.hubStatusDone,
+      'closed' => l10n.hubStatusClosed,
+      _ => switch (event['ev']) {
+        'add' => l10n.hubHistoryAdded,
+        'review' => l10n.hubReviewColumn,
+        _ => l10n.hubHistoryChanged,
+      },
+    };
+    return [
+      if (time != null)
+        formatTimestamp(
+          time.millisecondsSinceEpoch,
+          Localizations.maybeLocaleOf(context),
+        ),
+      what,
+      if (by is String && by.isNotEmpty) by,
+    ].join(' · ');
   }
 
   @override
@@ -1095,10 +1132,32 @@ class _TaskDialogState extends State<_TaskDialog> {
               const SizedBox(height: 8),
               Flexible(
                 child: SingleChildScrollView(
-                  child: Semantics(
-                    identifier: HubOverviewIds.taskText,
-                    container: true,
-                    child: SelectableText(_text),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        identifier: HubOverviewIds.taskText,
+                        container: true,
+                        child: SelectableText(_text),
+                      ),
+                      if (_history.isNotEmpty)
+                        Semantics(
+                          identifier: HubOverviewIds.taskHistory,
+                          container: true,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(
+                              [
+                                l10n.hubTaskHistory,
+                                for (final event in _history)
+                                  _event(l10n, event),
+                              ].join('\n'),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

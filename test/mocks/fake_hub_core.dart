@@ -203,6 +203,10 @@ class FakeHub {
             'id': args['id'],
             'title': texts[args['id']] ?? task['title'],
             'complete': true,
+            'history': [
+              {'ts': '2026-01-05 12:00', 'ev': 'add', 'by': 'dev'},
+              {'ts': '2026-01-05 13:00', 'ev': 'set', 'status': 'blocked'},
+            ],
           };
         }
         return <String, Object?>{};

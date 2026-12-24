@@ -1017,6 +1017,8 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.taskText);
   static Finder get taskTextPartial =>
       find.bySemanticsIdentifier(HubOverviewIds.taskTextPartial);
+  static Finder get taskHistory =>
+      find.bySemanticsIdentifier(HubOverviewIds.taskHistory);
   static Finder get invite => find.bySemanticsIdentifier(HubOverviewIds.invite);
   static Finder get connect =>
       find.bySemanticsIdentifier(HubOverviewIds.connect);

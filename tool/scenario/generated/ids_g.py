@@ -359,6 +359,7 @@ SEMANTICS_IDS = {
         'task-meta': 'hub-overview.task-meta',
         'task-text': 'hub-overview.task-text',
         'task-text-partial': 'hub-overview.task-text-partial',
+        'task-history': 'hub-overview.task-history',
         'invite': 'hub-overview.invite',
         'connect': 'hub-overview.connect',
         'sync-state': 'hub-overview.sync-state',

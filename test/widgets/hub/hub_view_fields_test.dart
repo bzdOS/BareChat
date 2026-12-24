@@ -189,6 +189,50 @@ void main() {
     expect((card.id, card.title, card.assignee), ('t9', 'named task', 'a'));
   });
 
+  testWidgets('journal kinds are words of the reader, the time is local', (
+    t,
+  ) async {
+    await _open(
+      t,
+      utf8.encode(
+        jsonEncode({
+          'data': {'view': 'HubWhole'},
+          'widgets': [
+            {
+              'type': 'JournalRow',
+              'role': 'journal',
+              'data': {
+                'entries': [
+                  {'kind': 'note', 'text': 'a', 'time': '2026-01-05 12:00'},
+                  {'kind': 'handoff', 'text': 'b'},
+                ],
+              },
+            },
+            {
+              'type': 'MetricSpark',
+              'data': {
+                'label': 'handoff',
+                'values': [1],
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    // a journal row has no identifier of its own: the rows are read by type
+    final rows = t.widgetList<HubJournalRow>(find.byType(HubJournalRow));
+    expect([for (final row in rows) row.kind], ['note', 'entry']);
+    final written = DateTime.utc(2026, 1, 5, 12).millisecondsSinceEpoch;
+    expect(rows.first.time, formatTimestamp(written, const Locale('en')));
+    final metric = t.widget<HubMetricSpark>(
+      find.descendant(
+        of: HubOverviewFinders.metric,
+        matching: find.byType(HubMetricSpark),
+      ),
+    );
+    expect(metric.label, 'entry');
+  });
+
   testWidgets('the first card of every column stands on one line', (t) async {
     t.view.physicalSize = const Size(1200, 800);
     t.view.devicePixelRatio = 1;

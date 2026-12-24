@@ -1,0 +1,8 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes
+type-title	enter-text	hub-overview.new-task	-	-	-	write the report	-	yes
+add-task	tap	hub-overview.add-task	-	-	-	-	-	yes
+open-card	tap	hub-overview.column-open	-	-	-	write the report	-	yes
+expect-history	expect-present	hub-overview.task-history	-	-	-	-	-	yes
+close-task	tap	hub-overview.task-status	-	-	-	Closed	-	yes

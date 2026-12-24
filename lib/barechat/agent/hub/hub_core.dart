@@ -282,10 +282,16 @@ class HubCore {
     if (status is Map) _requireSealed(status);
   }
 
+  /// Only a sealed key passes. No word on the key passes for a repository on
+  /// this disk alone, which has none: the core says so in `transport`, the
+  /// address is never read for it.
   void _requireSealed(Map<Object?, Object?> status) {
+    final storage = status['key_storage'];
+    final keyless = storage == null && status['transport'] == 'disk';
     if (_sealing &&
         status['joined'] == true &&
-        status['key_storage'] != 'sealed') {
+        storage != 'sealed' &&
+        !keyless) {
       AgentLog.error('HubCore', 'hub_key_not_sealed');
       throw const HubKeyNotSealed();
     }

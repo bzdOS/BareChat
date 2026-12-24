@@ -245,22 +245,41 @@ String? _journalTime(BuildContext context, DataSource source, List<Object> at) {
       : formatTimestamp((seconds * 1000).round(), locale);
 }
 
+/// The reader's word for a kind of journal line, null for a text that is not a
+/// kind of the hub. The kinds the hub keeps for itself are just entries.
+String? _kindWord(L10n? l10n, String kind) => switch (kind) {
+  'task' => l10n?.hubKindTask,
+  'note' => l10n?.hubKindNote,
+  'decision' => l10n?.hubKindDecision,
+  'fact' => l10n?.hubKindFact,
+  'lesson' => l10n?.hubKindLesson,
+  'done' => l10n?.hubKindDone,
+  'attempt' ||
+  'audit' ||
+  'blocked' ||
+  'broken' ||
+  'card' ||
+  'cycle' ||
+  'handoff' ||
+  'need' ||
+  'nobody' ||
+  'reaction' ||
+  'reflect' ||
+  'resource' ||
+  'retro' ||
+  'sync' ||
+  'verdict' => l10n?.hubKindOther,
+  _ => null,
+};
+
 Widget _journalRows(BuildContext context, DataSource source) {
   final l10n = Localizations.of<L10n>(context, L10n);
   Widget row(List<Object> at) {
     final kind = source.v<String>([...at, 'kind']) ?? '';
     return HubJournalRow(
       kind:
-          switch (kind) {
-            'task' => l10n?.hubKindTask,
-            'note' => l10n?.hubKindNote,
-            'decision' => l10n?.hubKindDecision,
-            'fact' => l10n?.hubKindFact,
-            'lesson' => l10n?.hubKindLesson,
-            'done' => l10n?.hubKindDone,
-            _ => null,
-          } ??
-          kind,
+          _kindWord(l10n, kind) ??
+          (kind.isEmpty ? '' : l10n?.hubKindOther ?? ''),
       text: source.v<String>([...at, 'text']) ?? '',
       time: _journalTime(context, source, at),
       tone:
@@ -427,12 +446,15 @@ LocalWidgetLibrary createHubWidgetLibrary() {
     },
 
     'MetricSpark': (BuildContext context, DataSource source) {
+      // a digest counts the journal by kind and labels each count with it
+      final label = source.v<String>(['label']);
+      final l10n = Localizations.of<L10n>(context, L10n);
       return Semantics(
         identifier: HubOverviewIds.metric,
         container: true,
         child: HubMetricSpark(
           values: _numList(source, ['values']),
-          label: source.v<String>(['label']),
+          label: label == null ? null : _kindWord(l10n, label) ?? label,
           tone: source.v<String>(['tone']),
         ),
       );
@@ -447,10 +469,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
     ),
 
     'MachinesPlate': (BuildContext context, DataSource source) =>
-        HubMachinesPlate(
-          source.v<int>(['n']) ?? 0,
-          source.v<int>(['at']) ?? 0,
-        ),
+        HubMachinesPlate(source.v<int>(['n']) ?? 0, source.v<int>(['at']) ?? 0),
 
     'MorningReport': (BuildContext context, DataSource source) {
       final l10n = Localizations.of<L10n>(context, L10n);

@@ -2513,6 +2513,7 @@ final Map<String, Fixture> fixtures = {
   ),
   // the hub without an account: add a task, close it
   'hub-task-text': _hubLocalFixture(() => FakeHub()..fullTexts = null),
+  'hub-task-history': _hubLocalFixture(() => FakeHub()),
   'hub-local-tasks': _hubLocalFixture(
     () => FakeHub()
       ..cardFields = const {

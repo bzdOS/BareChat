@@ -8,6 +8,7 @@ import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
@@ -78,6 +79,11 @@ String? _details(WidgetTester t) => t
     .data;
 Finder _in(String id, String text) =>
     find.descendant(of: _id(id), matching: find.text(text));
+
+/// The words of the one text drawn inside the element [id].
+String? _words(WidgetTester t, String id) => t
+    .widget<Text>(find.descendant(of: _id(id), matching: find.byType(Text)))
+    .data;
 
 Future<void> _openPage(WidgetTester t, FakeHub hub, {Size size = const Size(1000, 900)}) async {
   t.view.physicalSize = size;
@@ -215,6 +221,36 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('a task tells what happened to it, in local time', (t) async {
+    final hub = FakeHub();
+    await _openPage(t, hub);
+    await _type(t, HubOverviewIds.newTask, 'write the report');
+    await t.tap(_id(HubOverviewIds.addTask));
+    await t.pumpAndSettle();
+    await t.tap(_in(HubOverviewIds.columnOpen, 'write the report'));
+    await t.pumpAndSettle();
+    String at(int hour) => formatTimestamp(
+      DateTime.utc(2026, 1, 5, hour).millisecondsSinceEpoch,
+      const Locale('en'),
+    );
+    expect(
+      _words(t, HubOverviewIds.taskHistory),
+      'History\n${at(12)} · Created · dev\n${at(13)} · Blocked',
+    );
+  });
+
+  testWidgets('a hub in a repository on this disk has no key to seal', (t) async {
+    final hub = FakeHub()
+      ..state = {
+        'state': 'synced',
+        'joined': true,
+        'key_storage': null,
+        'transport': 'disk',
+      };
+    await _openPage(t, hub);
+    expect(_words(t, HubOverviewIds.syncState), 'Connected');
+  });
 
   for (final size in const [Size(390, 800), Size(1200, 800)]) {
     testWidgets('a task is added, is open, is closed, is closed (${size.width})', (t) async {

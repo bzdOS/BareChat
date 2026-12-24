@@ -1503,6 +1503,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="task-meta" kind="text" semantics-id="hub-overview.task-meta" />
     <widget id="task-text" kind="text" semantics-id="hub-overview.task-text" />
     <widget id="task-text-partial" kind="text" semantics-id="hub-overview.task-text-partial" />
+    <widget id="task-history" kind="text" semantics-id="hub-overview.task-history" />
     <widget id="invite" kind="text-field" semantics-id="hub-overview.invite" />
     <widget id="connect" kind="button" semantics-id="hub-overview.connect" />
     <widget id="sync-state" kind="text" semantics-id="hub-overview.sync-state" />
@@ -1566,6 +1567,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-partial" action="expect-present" semantics-id="hub-overview.task-text-partial" platforms="headless" />
     <step id="close-task" action="tap" semantics-id="hub-overview.task-status" value="Closed" platforms="headless" />
     <step id="expect-none-open" action="expect-absent" semantics-id="hub-overview.column-open" platforms="headless" />
+  </scenario>
+
+  <!-- The window of a task tells what happened to it. -->
+  <scenario id="hub-task-history">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
+    <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
+    <step id="open-card" action="tap" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
+    <step id="expect-history" action="expect-present" semantics-id="hub-overview.task-history" platforms="headless" />
+    <step id="close-task" action="tap" semantics-id="hub-overview.task-status" value="Closed" platforms="headless" />
   </scenario>
 
   <!-- A card that waits says so, and the graph shows what waits for what. -->

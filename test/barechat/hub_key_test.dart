@@ -133,6 +133,27 @@ void main() {
       await expectLater(hub.core().rooms(), throwsA(isA<HubKeyNotSealed>()));
     });
 
+    for (final (what, storage, transport, passes) in const [
+      ('a sealed key', 'sealed', 'ssh', true),
+      ('a key in the open', 'plain', 'ssh', false),
+      ('a word it does not know', 'vault', 'disk', false),
+      ('no word on the key over ssh', null, 'ssh', false),
+      ('no word on the key of a repository on this disk', null, 'disk', true),
+    ]) {
+      test('a joined hub with $what ${passes ? 'opens' : 'is refused'}', () async {
+        final hub = FakeHub()
+          ..state = {
+            'joined': true,
+            'key_storage': storage,
+            'transport': transport,
+          };
+        await expectLater(
+          hub.core().rooms(),
+          passes ? completes : throwsA(isA<HubKeyNotSealed>()),
+        );
+      });
+    }
+
     test('a join that leaves the key in the open is not a success', () async {
       final hub = FakeHub()
         ..ignoresKey = true
