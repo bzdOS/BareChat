@@ -7,7 +7,99 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Changelog
 
-## 0.6.1 (unreleased)
+## 0.7.0
+
+BareChat now carries its own task hub: projects and tasks live inside the app,
+each device has its own copy, and no account, server of ours or installed program
+is needed. Much of the rest of this release is the app no longer stopping while
+it waits for a disk, a server or a busy core.
+
+### Upgrading from 0.6
+
+- Install 0.7.0 over 0.6: the same application id, a higher build number and the
+  same release signing key, so Android and the Linux package managers treat it
+  as an update.
+- The new Matrix libraries convert the local store on first start. Going back to
+  0.6 afterwards is not supported.
+- Before upgrading, make sure you have your recovery key.
+- Windows: this release has the portable zip. Close the app and unpack the new
+  files; your data is kept in the user profile, not beside the program.
+
+### Added
+
+- **A task hub inside the app.** Projects with their open and closed tasks,
+  statuses and priorities, search by project name, adding a task. It opens from
+  the chat list and from the login screen, so it works without a Matrix account.
+  The hub runs inside the app core as a plugin of the mrgd library and keeps its
+  history with a git implementation built into the app: there is no `git` to
+  install, and every device holds its own copy that is readable without a
+  network.
+- **Your own hub repository.** The hub can be connected to a git repository over
+  ssh. A cut first load continues by itself, the page shows progress, unsent
+  changes and, in the language of the app, why a sync failed. The key of the
+  device is encrypted with a key kept in the platform secure storage.
+- **The agent works with the hub.** It reads projects and tasks without asking
+  and asks before it adds or changes anything. Agents need no Matrix account.
+- **Hybrid key backup (opt-in).** A backup sealed with X25519 and ML-KEM-768
+  together. Only BareChat of this version can read it, and the switch says so.
+- **A post-quantum signature** is added to the device and cross-signing keys when
+  the local store is encrypted.
+
+### Changed
+
+- **New direct chats and rooms are encrypted by default.** A choice you already
+  stored still wins.
+- **Calls no longer use a default Jitsi server.** Handing a group call over is
+  off until you set a server.
+- **Signing out ends the session on the server first** and only then erases the
+  local data, the same way from every screen; the screen says it is under way.
+- **The permission to show notifications is asked after sign-in**, not while the
+  app is starting.
+- **The agent asks you to choose a model** before the first message when none is
+  chosen.
+- **Preparing attachments is visible.** While the files you picked are being
+  prepared, the chat says so and lets you cancel.
+- **Updated Matrix libraries:** matrix-rust-sdk 0.21 and vodozemac 0.12, which
+  contains security fixes.
+
+### Fixed
+
+- **The app no longer freezes while it waits.** Switching accounts, opening a
+  room, clearing the local data, importing and building the chat list, and calls
+  that wait for the server or a lock moved off the thread that draws the screen.
+  A stream of incoming messages no longer rewrites the settings file for each
+  one, and under a burst the chat list reorders at most once a second.
+- **At startup the chat list shows what the device has saved** without waiting
+  for the server.
+- **A room opens at once**; a long history is filled in after the first screen.
+- **Jumping to a message** from a link or from search works in a quiet room.
+- **A room you have just created is in the list at once.**
+- **On windows between 840 and 904 px wide** the chat list stays beside the open
+  chat.
+- **Sending:** a message sent while offline says at once that it is queued; a
+  delivered message is no longer reported as still queued; a message deleted
+  while its answer was lost, or around a restart, is deleted and not forgotten;
+  a send answered with a temporary "not found" is retried.
+- **Reactions in encrypted rooms are encrypted.**
+- **Messages of ignored users** no longer show in the chat list preview.
+- **A settings file that cannot be read** is set aside instead of being
+  remembered as empty.
+- **The system file dialog** belongs to the app window, and closing the window on
+  desktop shuts the app down properly.
+- **Screen readers** get names for more rows and buttons.
+
+## 0.6.2
+
+A bug-fix release on top of 0.6.1.
+
+### Fixed
+
+- **Rooms joined during a slow first sync appear in the chat list.** When the
+  first sync after login arrived late, a room from that batch could stay out of
+  the list until the next restart. The store is now re-seeded and the list is
+  updated on the first sync, whatever its latency.
+
+## 0.6.1
 
 The agents no longer wait for a Matrix account: the app without one is the same
 chat app as with one.
@@ -24,7 +116,7 @@ chat app as with one.
   the list, in Settings and in Discover; signing in keeps the agent
   conversations. This replaces the separate agent home page of 0.6.0.
 
-## 0.6.0 (unreleased)
+## 0.6.0
 
 The first BareChat version. BareChat forked from
 [FluffyChat](https://github.com/krille-chan/fluffychat) v2.x and replaced its
