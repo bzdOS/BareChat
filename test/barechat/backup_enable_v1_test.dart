@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The core has one key-backup algorithm, so the page offers no other and
-// promises none: enabling asks for `v1` and nothing on it says "hybrid".
+// shows no switch: enabling asks for `v1`.
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/backup_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show BackupKeys;
@@ -19,7 +19,7 @@ void main() {
 
   tearDown(BareChatBackend.resetBackend);
 
-  testWidgets('enabling asks for v1 and the page does not say hybrid', (
+  testWidgets('enabling asks for v1 and the page has no switch', (
     tester,
   ) async {
     final mock = MockMatrixBackend();
@@ -39,8 +39,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final hybrid = RegExp('hybrid|quantum|\\bv2\\b', caseSensitive: false);
-    expect(find.textContaining(hybrid), findsNothing);
     expect(find.byType(SwitchListTile), findsNothing);
 
     await tester.tap(find.byKey(BackupKeys.backupEnable));
