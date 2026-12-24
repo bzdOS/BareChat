@@ -274,9 +274,12 @@ release build is signed with the debug key.
 ### Linux
 
 ```bash
-sudo apt install libjsoncpp-dev libsecret-1-dev librhash-dev libwebkit2gtk-4.1-dev lld
+sudo apt install libjsoncpp-dev libsecret-1-dev librhash-dev libwebkit2gtk-4.1-dev lld libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpulse-dev libayatana-appindicator3-dev
 flutter build linux --release
 ```
+
+Without `libpulse-dev` the build has no system audio when sharing the screen, and
+without `libayatana-appindicator3-dev` no tray icon.
 
 `scripts/build-deb.sh` turns that output into a `.deb`.
 
