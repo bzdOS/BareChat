@@ -153,6 +153,9 @@ class FakeHub {
         return _call(args[0], jsonDecode(args[1]) as Map<String, dynamic>);
       case 'barechat_hub_status':
         return _status();
+      case 'barechat_hub_peek':
+        // What the disk holds: the same words, asked of no open hub.
+        return state;
       case 'barechat_hub_sync':
         return state = stateAfterSync ?? state;
       case 'barechat_hub_join':

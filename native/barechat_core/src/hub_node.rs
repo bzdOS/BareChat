@@ -19,9 +19,11 @@
 use std::os::raw::c_char;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::UNIX_EPOCH;
 
 use ffi_core::{to_c_string, try_cstr};
 use runtime::embed::{HubError, HubNode};
+use runtime::hub_sync::HubSync;
 use serde_json::{json, Value};
 
 struct Open {
@@ -137,6 +139,29 @@ pub fn status() -> Result<String, HubError> {
     Ok(node()?.status())
 }
 
+// START_HUB_NODE_PEEK
+/// purpose: what the last exchange of the hub in `dir` left on disk, in the
+///   words of [`status`], for a hub not open yet: no key, no network, nothing
+///   made or written. A folder that is no repository has not joined.
+/// intent: "unsent" is left out: telling it compares the whole tree. It reads
+///   the repository on disk, so it stays off the UI thread.
+pub fn peek(dir: &Path) -> Result<String, HubError> {
+    if !dir.join(".git").is_dir() {
+        return Ok(json!({ "state": "offline", "at": null, "joined": false }).to_string());
+    }
+    let sync = HubSync::new(dir);
+    let status = sync.status();
+    let at = status
+        .last_success()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|since| since.as_secs());
+    let mut answer = sync.last_exchange();
+    answer.entry("state").or_insert_with(|| json!(status.state()));
+    answer.insert("at".into(), json!(at));
+    Ok(Value::Object(answer).to_string())
+}
+// END_HUB_NODE_PEEK
+
 /// The envelope of every export.
 pub fn envelope(answer: Result<String, HubError>) -> Value {
     match answer.and_then(|text| {
@@ -218,9 +243,17 @@ pub extern "C" fn barechat_hub_status() -> *mut c_char {
     reply(status())
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_hub_peek(dir: *const c_char) -> *mut c_char {
+    reply(arg(dir)
+        .map_err(HubError::from)
+        .and_then(|dir| peek(Path::new(dir))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::Command;
 
     // CONTRACT: A refusal of the node crosses the export with its kind.
     #[test]
@@ -229,5 +262,61 @@ mod tests {
         assert_eq!(refused, json!({"error": "not the key", "kind": "server-key"}));
         let own = envelope(Err("hub is not open".into()));
         assert_eq!(own["kind"], "local");
+    }
+
+    fn git(dir: &Path, args: &[&str]) {
+        let done = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .status()
+            .expect("git runs");
+        assert!(done.success(), "git {args:?}");
+    }
+
+    fn answer(text: String) -> Value {
+        serde_json::from_str(&text).unwrap()
+    }
+
+    #[test]
+    fn peek_tells_the_last_exchange_of_a_hub_that_is_not_open() {
+        let root = std::env::temp_dir().join(format!("hub-peek-{}", ruma::TransactionId::new()));
+        let fleet = root.join("fleet.git");
+        let seed = root.join("seed");
+        std::fs::create_dir_all(seed.join("projects")).unwrap();
+        std::fs::write(seed.join("projects/alpha.md"), "# Alpha\n").unwrap();
+        git(&seed, &["init", "-q", "-b", "main"]);
+        git(&seed, &["add", "-A"]);
+        git(&seed, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "seed"]);
+        git(&seed, &["clone", "-q", "--bare", ".", "../fleet.git"]);
+        let dir = root.join("hub");
+
+        let none = answer(peek(&dir).unwrap());
+        assert_eq!(none["joined"], false);
+        assert!(!dir.exists(), "a look at no hub makes none");
+
+        open(&dir, None).unwrap();
+        join(&json!({ "url": fleet, "node": "bc-aaaaaaa1" }).to_string()).unwrap();
+        sync().unwrap();
+        let open_hub = answer(status().unwrap());
+        close().unwrap();
+
+        let seen = answer(peek(&dir).unwrap());
+        assert_eq!(seen["joined"], true);
+        assert_eq!(seen["state"], "synced");
+        assert_eq!(seen["at"], open_hub["at"]);
+        assert!(seen["at"].as_u64().is_some());
+        assert!(node().is_err(), "peek does not open the hub");
+
+        // A repository that is gone: the failure outlives the process.
+        open(&dir, None).unwrap();
+        std::fs::rename(&fleet, root.join("gone.git")).unwrap();
+        assert!(sync().is_err());
+        close().unwrap();
+        let failed = answer(peek(&dir).unwrap());
+        assert_eq!(failed["state"], "offline");
+        assert_eq!(failed["verdict"]["ok"], false);
+
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

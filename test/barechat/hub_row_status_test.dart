@@ -6,7 +6,8 @@
 // module: test/barechat/hub_row_status_test.dart
 // purpose: the link state on the chat list's hub line: none, no connection,
 //   updated (when), exchanging, a failure that stands with the hub page's word
-//   and phrase; all from the status read for the hub page.
+//   and phrase; all from the status read for the hub page, and before it from
+//   what the last exchange left on disk.
 // END_AI_HEADER
 
 import 'dart:async';
@@ -58,9 +59,9 @@ void main() {
     await pump(tester);
     expect(HubOverviewFinders.rowState, findsNothing);
     expect(
-      hub.calls,
-      isEmpty,
-      reason: 'drawing the line asks the core nothing',
+      [for (final call in hub.calls) call.$1],
+      ['barechat_hub_peek'],
+      reason: 'drawing the line does not open the hub',
     );
     hub.state = {'state': 'offline', 'joined': false, 'at': null};
     await core.status();
@@ -135,5 +136,56 @@ void main() {
       en.hubFailServerKey,
     );
     handle.dispose();
+  });
+
+  testWidgets('right after a start: what the last exchange left on disk', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    const at = 946771200;
+    hub.state = {'state': 'synced', 'joined': true, 'at': at};
+    await pump(tester);
+    says(
+      tester,
+      en.hubUpdatedAt(formatTimestamp(at * 1000, const Locale('en'))),
+    );
+    expect(hub.calls.single, ('barechat_hub_peek', hub.calls.single.$2));
+    expect(hub.calls.single.$2, ['/app-data/hub']);
+
+    // The line drawn again asks nothing more.
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester);
+    expect(hub.count('barechat_hub_peek'), 1);
+    handle.dispose();
+  });
+
+  testWidgets('a key revoked before the start is told as such', (tester) async {
+    final handle = tester.ensureSemantics();
+    hub.state = {
+      'state': 'offline',
+      'joined': true,
+      'at': null,
+      'verdict': {'ok': false, 'kind': 'revoked', 'reason': 'no'},
+    };
+    await pump(tester);
+    says(tester, en.hubKeyRevoked);
+    handle.dispose();
+  });
+
+  testWidgets('a look that fails leaves the line without a state', (
+    tester,
+  ) async {
+    hub.errors['barechat_hub_peek'] = 'no folder';
+    await pump(tester);
+    expect(HubOverviewFinders.rowState, findsNothing);
+  });
+
+  testWidgets('a forgotten hub takes its state along', (tester) async {
+    hub.state = {'state': 'synced', 'joined': true, 'at': 946771200};
+    await pump(tester);
+    expect(core.link.value, isNotNull);
+    await tester.runAsync(core.forgetLocal);
+    await tester.pumpAndSettle();
+    expect(HubOverviewFinders.rowState, findsNothing);
   });
 }

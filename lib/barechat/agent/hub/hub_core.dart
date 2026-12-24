@@ -187,10 +187,13 @@ class HubCore {
   bool _sealing = false;
   Future<void>? _opening;
 
+  /// The one look at the hub on disk, see [peek].
+  Future<void>? _peeked;
+
   /// Open tasks of the whole hub as last read; null until the rooms were.
   final ValueNotifier<int?> openTasks = ValueNotifier(null);
 
-  /// The sync state as [status] last read it from the core; null until it did.
+  /// The sync state as [status] or [peek] last read it; null until one did.
   final ValueNotifier<HubSyncState?> link = ValueNotifier(null);
 
   /// True while a [sync] of this process runs.
@@ -312,6 +315,9 @@ class HubCore {
       AgentLog.error('HubCore', 'hub_close_failed', cause: e.runtimeType);
     }
     _opening = null;
+    _peeked = null;
+    link.value = null;
+    openTasks.value = null;
     final hub = Directory(dir);
     if (hub.existsSync()) await hub.delete(recursive: true);
     final node = File('$dir.node');
@@ -323,6 +329,26 @@ class HubCore {
     }
   }
   // END_HUB_CORE_FORGET
+
+  // START_HUB_CORE_PEEK
+  /// purpose: what the last exchange left on disk, into [link], so a line can
+  ///   tell it right after a start. Asked once; the hub is not opened, and
+  ///   neither its key nor the network is asked for.
+  /// intent: the answer says nothing of unsent changes; the core reads the disk
+  ///   for it off the UI thread, as every call of the core does.
+  Future<void> peek() => _peeked ??= _peek();
+
+  Future<void> _peek() async {
+    if (link.value != null) return;
+    try {
+      final s = await _ask('barechat_hub_peek', [await _directory()]);
+      // The open hub may have answered meanwhile: its word is newer.
+      link.value ??= _stateOf(s is Map ? s : const {});
+    } catch (e) {
+      AgentLog.error('HubCore', 'hub_peek_failed', cause: e.runtimeType);
+    }
+  }
+  // END_HUB_CORE_PEEK
 
   /// Whether an open hub holds changes not yet sent. The hub is not opened for
   /// the question, and a core slow to answer counts as "no".
@@ -491,6 +517,21 @@ class HubCore {
     final s = await _ask('barechat_hub_status');
     final map = s is Map ? s : const {};
     _requireSealed(map);
+    final next = _stateOf(map);
+    final verdict = map['verdict'] is Map ? map['verdict'] as Map : const {};
+    final reason = next.reason;
+    if (reason != null && reason != _journalled) {
+      journal(
+        'hub_exchange_failed',
+        HubError(reason, kind: verdict['kind'] as String?),
+      );
+    }
+    _journalled = reason;
+    return link.value = next;
+  }
+
+  /// The core's status object as a state.
+  static HubSyncState _stateOf(Map<Object?, Object?> map) {
     final joined = map['joined'] == true;
     final verdict = map['verdict'] is Map ? map['verdict'] as Map : const {};
     final kind = verdict['kind'];
@@ -501,11 +542,7 @@ class HubCore {
     final state = '${map['state'] ?? 'offline'}';
     final failed = verdict['ok'] == false;
     final reason = failed ? verdict['reason'] as String? : null;
-    if (reason != null && reason != _journalled) {
-      journal('hub_exchange_failed', HubError(reason, kind: kind as String?));
-    }
-    _journalled = reason;
-    return link.value = HubSyncState(
+    return HubSyncState(
       // A cut load is still a load: its verdict says only why it waits.
       _unreached.contains(kind) && state != 'joining' ? 'offline' : state,
       phase: map['phase'] as String?,

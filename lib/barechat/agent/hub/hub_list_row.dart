@@ -10,9 +10,11 @@
 //   stands is said under its name by the phrase the hub page shows.
 // intent: the hub is the app's own, so the line asks for no account, no agent
 //   and no model key.
-// intent: the link is what [HubCore] last read for the hub page; the line asks
-//   the core nothing of its own.
+// intent: the link is what [HubCore] last read for the hub page; before the page
+//   the line asks only what the last exchange left on disk ([HubCore.peek]).
 // END_AI_HEADER
+
+import 'dart:async';
 
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/agent/hub/hub_failure.dart';
@@ -32,14 +34,26 @@ void _openHub(BuildContext context) => Navigator.of(
 /// The chat list's line: how many tasks are open once the hub was read, else
 /// what is in it, and the state of a connected hub's link. Drawing it does not
 /// open the hub.
-class HubListRow extends StatelessWidget {
+class HubListRow extends StatefulWidget {
   const HubListRow({super.key});
+
+  @override
+  State<HubListRow> createState() => _HubListRowState();
+}
+
+class _HubListRowState extends State<HubListRow> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(HubCore.instance.peek());
+  }
 
   // START_HUB_LIST_ROW_LINK
   /// purpose: the line's one word on the link.
   /// input: the state the core last answered; whether a sync runs now.
-  /// output: no connection, updated (when) or exchanging; null for a hub not
-  ///   read yet or of this device alone, which has no link to speak of.
+  /// output: key revoked, refused, no connection, updated (when) or exchanging;
+  ///   null for a hub not read yet or of this device alone, which has no link to
+  ///   speak of.
   static String? _linkText(
     BuildContext context,
     HubSyncState? link,
