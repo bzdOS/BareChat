@@ -402,7 +402,7 @@ DRIVER_ONLY_SCENARIOS = {"empty-account-rows", "hub-find-project-narrow", "hub-f
                           "agent-mcp-presence", "backup-presence",
                           "startup-error-presence", "startup-error-reset-unsent",
                           "agent-settings-keys", "agent-settings-access",
-                          "backup-hybrid", "chatlist-sections",
+                          "chatlist-sections",
                           "user-settings-loading", "room-settings-encryption",
                           "hub-local-tasks", "hub-connect", "hub-key-unavailable",
                          "hub-load-resumes",

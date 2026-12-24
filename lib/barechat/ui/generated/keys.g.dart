@@ -565,8 +565,6 @@ abstract final class AccountSwitchKeys {
 }
 
 abstract final class BackupIds {
-  static const backupHybridToggle = 'backup.backup-hybrid-toggle';
-  static const backupHybridWarning = 'backup.backup-hybrid-warning';
   static const backupEnable = 'backup.backup-enable';
   static const backupKeyNote = 'backup.backup-key-note';
   static const backupKeyUnsavedNote = 'backup.backup-key-unsaved-note';
@@ -581,8 +579,6 @@ abstract final class BackupIds {
 }
 
 abstract final class BackupKeys {
-  static const backupHybridToggle = ValueKey<String>('backup_hybrid_toggle');
-  static const backupHybridWarning = ValueKey<String>('backup_hybrid_warning');
   static const backupEnable = ValueKey<String>('backup_enable');
   static const backupKeyNote = ValueKey<String>('backup_key_note');
   static const backupKeyUnsavedNote =

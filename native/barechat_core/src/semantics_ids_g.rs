@@ -300,8 +300,6 @@ pub mod account_switch {
 }
 
 pub mod backup {
-    pub const BACKUP_HYBRID_TOGGLE: &str = "backup.backup-hybrid-toggle";
-    pub const BACKUP_HYBRID_WARNING: &str = "backup.backup-hybrid-warning";
     pub const BACKUP_ENABLE: &str = "backup.backup-enable";
     pub const BACKUP_KEY_NOTE: &str = "backup.backup-key-note";
     pub const BACKUP_KEY_UNSAVED_NOTE: &str = "backup.backup-key-unsaved-note";

@@ -1613,22 +1613,6 @@ class _BackupBackend extends _WakingChatBackend {
   }
 }
 
-Fixture _backupHybridFixture() {
-  final backend = _BackupBackend();
-  return Fixture((tester) async {
-    _bigView(tester, const Size(1200, 12000));
-    BareChatBackend.injectTestBackend(backend);
-    await tester.pumpWidget(
-      const MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCBackupPage(),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }, _settle, calls: () => backend.calls, finish: backend.dispose);
-}
-
 /// A favourite, a plain room and one quiet for forty days: one row per section.
 Fixture _chatListSectionsFixture() {
   final backend = _WakingChatBackend();
@@ -2456,10 +2440,9 @@ final Map<String, Fixture> fixtures = {
   'room-settings-presence': _roomSettingsPresenceFixture(),
   // presence: agent settings screen with saved key, semantics ids only
   'agent-settings-presence': _agentSettingsPresenceFixture(),
-  // behaviour: keys, chat access, hybrid backup, list sections, a slow profile, switching encryption on
+  // behaviour: keys, chat access, list sections, a slow profile, switching encryption on
   'agent-settings-keys': _agentSettingsPresenceFixture(),
   'agent-settings-access': _agentSettingsAccessFixture(),
-  'backup-hybrid': _backupHybridFixture(),
   'chatlist-sections': _chatListSectionsFixture(),
   'user-settings-loading': _userSettingsLoadingFixture(),
   'room-settings-encryption': _roomSettingsEncryptionFixture(),

@@ -34,7 +34,6 @@ class _BCBackupPageState extends State<BCBackupPage>
   DateTime? _lastUpdated;
   bool _loading = true;
   bool _busy = false;
-  bool _hybridV2 = false;
   bool _keyTested = false;
   Timer? _autoRefresh;
   DateTime? _backupEnabledSince;
@@ -281,20 +280,14 @@ class _BCBackupPageState extends State<BCBackupPage>
     );
   }
 
-  // START_BACKUP_ENABLE_ALGORITHM
-  /// purpose: Enable key backup with the algorithm the user chose: `v1` (the
-  ///   current algorithm) or `v2` (hybrid), per [_hybridV2]. The choice
-  ///   reaches the core through [BareChatBackend.enableBackup] so
-  ///   `backup_state` reports the matching `"version"`.
-  /// input: none (reads [_hybridV2]).
-  /// output: shows a snackbar on failure via [tryOrSnack]; reloads status.
-  // END_BACKUP_ENABLE_ALGORITHM
+  /// Turns key backup on. Only the standard `v1` algorithm is offered: the
+  /// core has no second one.
   Future<void> _enable() async {
     final l10n = L10n.of(context);
     setState(() => _busy = true);
     try {
       await tryOrSnack(() async {
-        await _backend.enableBackup(_hybridV2 ? 'v2' : 'v1');
+        await _backend.enableBackup('v1');
         await _load();
       }, label: l10n.backupEnableLabel);
     } finally {
@@ -1237,58 +1230,6 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  // contract: v2 is opt-in. Selecting it reveals the
-                  // incompatibility warning and marks the enable action as
-                  // BareChat-only. Every control carries its schema id so a
-                  // scenario finds it by id, never by caption.
-                  // START_BACKUP_HYBRID_V2_CHOICE
-                  withSemanticsId(
-                    BackupIds.backupHybridToggle,
-                    SwitchListTile(
-                      key: BackupKeys.backupHybridToggle,
-                      value: _hybridV2,
-                      onChanged: _busy
-                          ? null
-                          : (value) =>
-                              setState(() => _hybridV2 = value ?? false),
-                      title: Text(l10n.backupHybridToggleLabel),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                  if (_hybridV2) ...[
-                    const SizedBox(height: 8),
-                    withSemanticsId(
-                      BackupIds.backupHybridWarning,
-                      Container(
-                        key: BackupKeys.backupHybridWarning,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: theme.colorScheme.onErrorContainer,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                l10n.backupHybridV2Warning,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onErrorContainer,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                  // END_BACKUP_HYBRID_V2_CHOICE
                   if (_busy)
                     const Center(
                       child: Padding(
@@ -1308,11 +1249,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                         key: BackupKeys.backupEnable,
                         onPressed: _enable,
                         icon: const Icon(Icons.lock),
-                        label: Text(
-                          _hybridV2
-                              ? l10n.backupHybridToggleLabel
-                              : l10n.backupEnableButton,
-                        ),
+                        label: Text(l10n.backupEnableButton),
                       ),
                     ),
                   const SizedBox(height: 8),

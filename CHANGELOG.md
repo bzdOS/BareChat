@@ -34,16 +34,12 @@ it waits for a disk, a server or a busy core.
   history with a git implementation built into the app: there is no `git` to
   install, and every device holds its own copy that is readable without a
   network.
-- **Your own hub repository.** The hub can be connected to a git repository over
-  ssh. A cut first load continues by itself, the page shows progress, unsent
+- **Your hubd hub.** The hub can be connected over ssh to the repository of your
+  hubd hub. A cut first load continues by itself, the page shows progress, unsent
   changes and, in the language of the app, why a sync failed. The key of the
   device is encrypted with a key kept in the platform secure storage.
 - **The agent works with the hub.** It reads projects and tasks without asking
   and asks before it adds or changes anything. Agents need no Matrix account.
-- **Hybrid key backup (opt-in).** A backup sealed with X25519 and ML-KEM-768
-  together. Only BareChat of this version can read it, and the switch says so.
-- **A post-quantum signature** is added to the device and cross-signing keys when
-  the local store is encrypted.
 
 ### Changed
 

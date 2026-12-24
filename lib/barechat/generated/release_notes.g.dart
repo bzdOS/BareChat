@@ -19,8 +19,8 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
       ru: 'Хаб задач теперь внутри приложения: проекты и задачи без аккаунта и установки других программ, открывается из списка чатов и с экрана входа.',
     ),
     BcReleaseNote(
-      en: 'The hub can be connected to your own git repository over ssh. Your devices then share the same tasks, each with its own copy that works offline.',
-      ru: 'Хаб можно подключить по ssh к своему git-репозиторию: задачи общие для ваших устройств, и на каждом есть копия, доступная без сети.',
+      en: 'The hub can be connected over ssh to the repository of your hubd hub. Your devices then share the same tasks, each with its own copy that works offline.',
+      ru: 'Хаб можно подключить по ssh к репозиторию вашего хаба hubd: задачи общие для ваших устройств, и на каждом есть копия, доступная без сети.',
     ),
     BcReleaseNote(
       en: 'The agent works with the hub: it reads projects and tasks, and asks before it adds or changes anything.',
@@ -39,8 +39,8 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
       ru: 'Сообщение, пришедшее в момент обрыва сети, больше не теряется.',
     ),
     BcReleaseNote(
-      en: 'Showing or checking your recovery key no longer replaces it. If you opened it more than once before, only the last key you saw works.',
-      ru: 'Просмотр и проверка ключа восстановления больше не меняют его. Если раньше вы открывали его несколько раз, действует только последний показанный.',
+      en: 'Showing or checking your recovery key no longer replaces it. Only the recovery key shown to you last works.',
+      ru: 'Просмотр и проверка ключа восстановления больше не меняют его. Действует только ключ, показанный вам последним.',
     ),
     BcReleaseNote(
       en: 'The app stops less while it waits for a disk or a server, for example when you switch accounts or open a room.',
@@ -65,10 +65,6 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
     BcReleaseNote(
       en: 'If no model is chosen, the agent asks you to pick one before the first message.',
       ru: 'Если модель не выбрана, агент предложит выбрать её перед первым сообщением.',
-    ),
-    BcReleaseNote(
-      en: 'The key backup has an optional hybrid mode that resists quantum computers. Only BareChat of this version can read such a backup.',
-      ru: 'У резервной копии ключей появился необязательный гибридный режим, стойкий к квантовым компьютерам. Такую копию прочитает только BareChat этой версии.',
     ),
   ],
 };

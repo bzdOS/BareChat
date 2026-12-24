@@ -892,8 +892,7 @@ abstract class MatrixBackend {
   Future<List<BCDevice>> getDevices(String userId);
   Future<String> backupState();
   /// REQ-FEATURE "Message Persistence And Backup" (features.xml FC #2630):
-  /// `algorithm` is `v1` (current algorithm) or `v2` (hybrid), chosen by the
-  /// user via the backup-hybrid-toggle on the backup page.
+  /// `algorithm` is `v1`, the only one the core has.
   Future<void> enableBackup(String algorithm);
   Future<void> setPowerLevel(String roomId, String userId, int level);
   Future<void> forget(String roomId);

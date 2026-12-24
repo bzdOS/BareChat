@@ -1,4 +1,3 @@
 # GENERATED — do not edit, run python3 scripts/gen_schema.py
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
-expect-backup-hybrid-toggle	expect-present	backup.backup-hybrid-toggle	-	-	-	-	-	yes
 expect-backup-enable	expect-present	backup.backup-enable	-	-	-	-	-	yes

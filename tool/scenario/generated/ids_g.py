@@ -275,8 +275,6 @@ SEMANTICS_IDS = {
         'account-switch-logout': 'account-switch.account-switch-logout',
     },
     'backup': {
-        'backup-hybrid-toggle': 'backup.backup-hybrid-toggle',
-        'backup-hybrid-warning': 'backup.backup-hybrid-warning',
         'backup-enable': 'backup.backup-enable',
         'backup-key-note': 'backup.backup-key-note',
         'backup-key-unsaved-note': 'backup.backup-key-unsaved-note',

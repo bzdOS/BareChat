@@ -760,18 +760,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-empty" action="expect-present" semantics-id="agent-settings.agent-access-empty" platforms="headless" />
   </scenario>
 
-  <!-- The hybrid choice shows its warning and reaches the core with the enable call. -->
-  <scenario id="backup-hybrid">
-    <step id="expect-no-warning" action="expect-absent" semantics-id="backup.backup-hybrid-warning" platforms="headless" />
-    <step id="hybrid-on" action="tap" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
-    <step id="expect-warning" action="expect-present" semantics-id="backup.backup-hybrid-warning" platforms="headless" />
-    <step id="hybrid-off" action="tap" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
-    <step id="expect-warning-gone" action="expect-absent" semantics-id="backup.backup-hybrid-warning" platforms="headless" />
-    <step id="hybrid-on-again" action="tap" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
-    <step id="enable" action="tap" semantics-id="backup.backup-enable" platforms="headless" />
-    <step id="expect-enable-v2" action="expect-backend-call" value="enableBackup:v2" platforms="headless" />
-  </scenario>
-
   <!-- The favourites and inactive headers fold and unfold their rows. -->
   <scenario id="chatlist-sections">
     <step id="expect-two-rows" action="expect-count" semantics-id="chatlist.room-row" value="2" platforms="headless" />
@@ -889,11 +877,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-mcp-result" action="expect-present" semantics-id="agent-mcp.mcp-result" platforms="headless" />
   </scenario>
 
-  <!-- Presence of the backup page in its default state: the hybrid-v2 choice
-       and the enable action, shown while no backup is active. The hybrid
-       warning appears only after the toggle is switched on, so it stays out. -->
+  <!-- Presence of the backup page in its default state: the enable action,
+       shown while no backup is active. -->
   <scenario id="backup-presence">
-    <step id="expect-backup-hybrid-toggle" action="expect-present" semantics-id="backup.backup-hybrid-toggle" platforms="headless" />
     <step id="expect-backup-enable" action="expect-present" semantics-id="backup.backup-enable" platforms="headless" />
   </scenario>
 
@@ -1423,8 +1409,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   
   <screen id="backup">
-    <widget id="backup-hybrid-toggle" kind="toggle" semantics-id="backup.backup-hybrid-toggle" key="backup_hybrid_toggle" l10n-key="backupHybridToggleLabel" />
-    <widget id="backup-hybrid-warning" kind="text" semantics-id="backup.backup-hybrid-warning" key="backup_hybrid_warning" l10n-key="backupHybridV2Warning" />
     <widget id="backup-enable" kind="button" semantics-id="backup.backup-enable" key="backup_enable" l10n-key="backupEnableButton" />
     <widget id="backup-key-note" kind="text" semantics-id="backup.backup-key-note" key="backup_key_note" l10n-key="backupKeyShownOnlyAtCreation" />
     <widget id="backup-key-unsaved-note" kind="text" semantics-id="backup.backup-key-unsaved-note" key="backup_key_unsaved_note" l10n-key="backupKeyNotSavedYet" />
