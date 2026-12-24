@@ -588,7 +588,6 @@ class _HubViewBoardState extends State<HubViewBoard> {
       ..._slot('LawsCard'),
       ..._slot('JournalRow'),
       ..._others(),
-      ..._slot('MachinesPlate'),
     ];
     final least = 620 * MediaQuery.textScalerOf(context).scale(1);
     return SingleChildScrollView(
@@ -630,6 +629,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
                   ),
                 ),
               ],
+              ..._slot('MachinesPlate'),
             ],
           ),
         ),
