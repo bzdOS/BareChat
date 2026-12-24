@@ -130,11 +130,12 @@ void main(List<String> args) {
   unawaited(
     runWithAppOutput(
       () => _start(args),
-      quiet: keepsOffStdout(
-        release: kReleaseMode,
-        platform: defaultTargetPlatform,
-        environment: kIsWeb ? const <String, String>{} : Platform.environment,
-      ),
+      offThread:
+          !kIsWeb &&
+          printsOffThread(
+            release: kReleaseMode,
+            platform: defaultTargetPlatform,
+          ),
     ),
   );
 }

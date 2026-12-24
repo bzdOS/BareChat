@@ -2,11 +2,12 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// Nothing the app prints in a desktop release build reaches stdout, and a
-/// directory is asked of the system once.
+/// What a desktop release build prints reaches stdout without the printing
+/// thread waiting for it, and a directory is asked of the system once.
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/app_dirs.dart';
@@ -32,68 +33,77 @@ class _CountingPaths extends PathProviderPlatform {
   Future<String?> getDownloadsPath() => _answer('downloads');
 }
 
-List<String> _printedOutside({required bool quiet, required String mark}) {
-  final printed = <String>[];
-  final before = debugPrint;
-  runZoned(
-    () => runWithAppOutput(() {
-      // ignore: avoid_print
-      print('$mark print');
-      debugPrint('$mark debugPrint');
-      debugPrintSynchronously('$mark synchronous');
-    }, quiet: quiet),
-    zoneSpecification: ZoneSpecification(
-      print: (self, parent, zone, line) => printed.add(line),
-    ),
-  );
-  debugPrint = before;
-  return printed;
+/// A process of its own that prints through the writer; see the script.
+Future<Process> _printer(String lines) {
+  final dart =
+      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/dart-sdk/bin/'
+      'dart${Platform.isWindows ? '.exe' : ''}';
+  return Process.start(dart, <String>[
+    '--packages=.dart_tool/package_config.json',
+    'test/barechat/support/print_lines.dart',
+    lines,
+  ]);
 }
 
 void main() {
-  test('a quiet run prints nothing and keeps every line', () {
-    expect(_printedOutside(quiet: true, mark: 'kept'), isEmpty);
-    expect(
-      keptOutput,
-      containsAll(<String>[
-        'kept print',
-        'kept debugPrint',
-        'kept synchronous',
-      ]),
+  test('off the thread, print and debugPrint go to the writer in order', () {
+    final written = <String>[];
+    final direct = <String>[];
+    final before = debugPrint;
+    runZoned(
+      () => runWithAppOutput(
+        () {
+          // ignore: avoid_print
+          print('a print');
+          debugPrint('a debugPrint');
+          debugPrintSynchronously('a synchronous');
+        },
+        offThread: true,
+        write: written.add,
+      ),
+      zoneSpecification: ZoneSpecification(
+        print: (self, parent, zone, line) => direct.add(line),
+      ),
     );
+    debugPrint = before;
+    const lines = <String>['a print', 'a debugPrint', 'a synchronous'];
+    expect(written, lines);
+    expect(keptOutput, containsAllInOrder(lines));
+    expect(direct, isEmpty);
   });
 
-  test('a run that was asked to print does', () {
-    expect(_printedOutside(quiet: false, mark: 'out'), contains('out print'));
+  test('only a desktop release build prints off the thread', () {
+    bool off(TargetPlatform platform, {bool release = true}) =>
+        printsOffThread(release: release, platform: platform);
+    expect(off(TargetPlatform.linux), isTrue);
+    expect(off(TargetPlatform.windows), isTrue);
+    expect(off(TargetPlatform.macOS), isTrue);
+    expect(off(TargetPlatform.android), isFalse);
+    expect(off(TargetPlatform.linux, release: false), isFalse);
   });
 
-  test('quiet is the desktop release build nobody asked to print', () {
-    bool quiet(
-      TargetPlatform platform, {
-      bool release = true,
-      Map<String, String> environment = const <String, String>{},
-    }) => keepsOffStdout(
-      release: release,
-      platform: platform,
-      environment: environment,
-    );
-    expect(quiet(TargetPlatform.linux), isTrue);
-    expect(quiet(TargetPlatform.windows), isTrue);
-    expect(quiet(TargetPlatform.macOS), isTrue);
-    expect(quiet(TargetPlatform.android), isFalse);
-    expect(quiet(TargetPlatform.linux, release: false), isFalse);
-    expect(
-      quiet(TargetPlatform.linux, environment: {kStdoutLogEnv: '1'}),
-      isFalse,
-    );
-    expect(
-      quiet(TargetPlatform.linux, environment: {kStdoutLogEnv: '0'}),
-      isTrue,
-    );
-    expect(
-      quiet(TargetPlatform.linux, environment: {'BARECHAT_INPUT_TRACE': '1'}),
-      isFalse,
-    );
+  test('the lines reach stdout of a real process, in order', () async {
+    final child = await _printer('3');
+    final out = await child.stdout.transform(utf8.decoder).join();
+    expect(await child.exitCode, 0);
+    expect(const LineSplitter().convert(out), <String>[
+      'line 0',
+      'line 1',
+      'line 2',
+    ]);
+  });
+
+  test('printing returns while nobody reads the pipe', () async {
+    // A megabyte into a pipe that holds a few tens of kilobytes: stdout is
+    // not listened to.
+    final child = await _printer('10000');
+    addTearDown(child.kill);
+    final said = await child.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .first
+        .timeout(const Duration(seconds: 60));
+    expect(said, 'printed');
   });
 
   test('the app starts inside the redirect', () {
