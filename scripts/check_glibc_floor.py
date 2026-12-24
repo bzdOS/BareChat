@@ -9,6 +9,8 @@ Runs `objdump -T` on the executable(s) in the bundle root and on every lib/*.so*
 takes the versioned symbol references (GLIBC_x.y, GLIBCXX_x.y.z, CXXABI_x.y.z),
 prints the maximum of each per file and exits 1 when any maximum is above its
 limit (naming file and version), 0 otherwise, 2 on usage/tool errors.
+A file that takes SQLite from the system fails too: the oldest targets ship a
+SQLite without calls the core makes, so the core carries its own.
 Versions are compared as integer tuples, never as strings.
 
 The objdump program is taken from $BARECHAT_OBJDUMP (a command line, split like
@@ -40,6 +42,15 @@ def parse_versions(objdump_text):
             if fam not in best or tup > best[fam]:
                 best[fam] = tup
     return best
+
+
+def system_sqlite(objdump_text):
+    """The first SQLite call the file expects from outside, or None."""
+    for line in objdump_text.splitlines():
+        name = line.split()[-1] if line.strip() else ""
+        if "*UND*" in line and name.startswith("sqlite3_"):
+            return name
+    return None
 
 
 def fmt(tup):
@@ -91,15 +102,19 @@ def main(argv=None):
     bad = []
     for path in files:
         try:
-            got = parse_versions(run_objdump(path))
+            text = run_objdump(path)
         except (RuntimeError, OSError) as e:
             print("check_glibc_floor: %s" % e, file=sys.stderr)
             return 2
+        got = parse_versions(text)
         rel = os.path.relpath(path, a.bundle)
         print("%s: %s" % (rel, " ".join("%s=%s" % (f, fmt(got[f]) if f in got else "-") for f in FAMILIES)))
         for fam in FAMILIES:
             if fam in got and got[fam] > limits[fam]:
                 bad.append("%s needs %s_%s, above the limit %s" % (rel, fam, fmt(got[fam]), fmt(limits[fam])))
+        call = system_sqlite(text)
+        if call:
+            bad.append("%s takes SQLite from the system (%s)" % (rel, call))
     for b in bad:
         print("FAIL " + b)
     if bad:

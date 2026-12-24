@@ -79,5 +79,12 @@ def test_limits_are_options(tmp_path):
     assert run(b, "--glibc", "2.38").returncode == 0
 
 
+def test_sqlite_from_the_system_exits_1_naming_it(tmp_path):
+    r = run(make_bundle(tmp_path, {"liba.so": "lib_ok.txt", "libcore.so": "lib_system_sqlite.txt"}))
+    assert r.returncode == 1
+    assert "FAIL lib/libcore.so takes SQLite from the system (sqlite3_set_clientdata)" in r.stdout
+    assert "liba.so takes" not in r.stdout
+
+
 def test_missing_bundle_is_usage_error(tmp_path):
     assert run(tmp_path / "nope").returncode == 2

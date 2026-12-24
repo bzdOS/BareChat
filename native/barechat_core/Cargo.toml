@@ -145,8 +145,8 @@ runtime = { path = "vendor/matrix-hs/crates/runtime", default-features = false, 
 # cross-compiling for android targets) — the "bundled" feature compiles
 # SQLite from source and statically links it instead, sidestepping the need
 # for a system library entirely. Scoped to Android only (via the target cfg
-# below) rather than turned on unconditionally, so the Linux desktop build
-# keeps linking the system sqlite3 it already works with.
+# below) rather than turned on unconditionally; each platform says below why it
+# carries its own.
 [target.'cfg(target_os = "android")'.dependencies]
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 
@@ -158,12 +158,17 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 [target.'cfg(target_vendor = "apple")'.dependencies]
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 
+# Linux: the same call. sqlite3_set_clientdata appeared in SQLite 3.44, and the
+# oldest systems the packages are for ship 3.34 to 3.40: the core did not link
+# there, and one built on a newer system would not have loaded.
+[target.'cfg(target_os = "linux")'.dependencies]
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+
 # Windows-only SQLite linkage fix. matrix-sdk's default "sqlite" feature
 # (above) resolves matrix-sdk-sqlite -> rusqlite -> libsqlite3-sys to plain
 # dynamic linking against a system-/vcpkg-provided sqlite3 (confirmed via
 # `cargo tree --offline -e features -p libsqlite3-sys`: no `cc`/`bundled`
-# anywhere in the graph) — fine on Linux, which ships a system sqlite3
-# (Apple needs its own build, see the section above), but Windows has none, so linking used to fail with
+# anywhere in the graph), and Windows has none, so linking used to fail with
 # `LNK1181: cannot open input file "sqlite3.lib"`. matrix-sdk exposes a
 # top-level `bundled-sqlite` feature for exactly this
 # (`bundled-sqlite = ["sqlite", "matrix-sdk-sqlite?/bundled"]`), but flipping
