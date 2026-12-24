@@ -71,7 +71,7 @@ configured, and PRIVACY.md says exactly what, and how to keep it from happening.
 - 🤖 Built-in AI agents with your own key: several providers and models, reminders,
   reading chats you open to them, sending only after you confirm — see [Agents](#agents)
 - 🗂️ A task hub inside the app: projects and tasks on your own device, optionally
-  kept in your own git repository — see [Task hub](#task-hub)
+  shared through a hubd hub — see [Task hub](#task-hub)
 - 🔄 Interoperable with Element, Nheko, NeoChat, and every other Matrix client
 
 ## Agents
@@ -83,10 +83,11 @@ between and no account to create with the project.
 
 **What it can do.** The built-in tools are: tell the model the device's local
 date and time; set, list and cancel reminders; list your chats; read the latest
-messages of one chat; search your messages; and send a text into an existing
-room for you. The last two need a signed-in Matrix account; without one the
-agent still works (the login screen has a button to it) but sees only its own
-conversations. Several conversations are kept, each with its own provider and
+messages of one chat; search your messages; send a text into an existing room
+for you; and read the task hub and, after you confirm, add or change tasks and
+write reports. Reading messages and sending need a signed-in Matrix account;
+without one the agent still works (the login screen has a button to it) but
+sees only its own conversations. Several conversations are kept, each with its own provider and
 model, and an agent reply can be turned into a task for the hub inside the app
 (below).
 
@@ -120,7 +121,7 @@ vouch for them. Details and the uncomfortable cases are in
 
 **Tool use and confirmation.** The model asks to use a tool; the app runs it,
 gives the result back to the model, and repeats, at most eight rounds per
-message. Two things are guarded by a card you must answer:
+message. Three things are guarded by a card you must answer:
 
 - *Sending.* `send_message_to_contact` never runs on its own. The card shows the
   exact room and the exact text; **Send** sends it, **Decline** tells the model
@@ -129,13 +130,14 @@ message. Two things are guarded by a card you must answer:
   time it asks to read it; the answer is remembered per room and can be taken
   back in the agent settings. Your own conversations with the agent are always
   open to it.
+- *Writing to the task hub.* Adding or changing a task and writing a report
+  show a card first.
 
 Listing chats, telling the time and reminders do not ask. The chat list the
 agent gets holds the names and unread counts of all your chats, and a message
 preview only for chats you opened to it. Message text that the
 agent reads is marked to the model as untrusted data, but a model can still be
-fooled by text in a chat; that is why the one outward action, sending, has its
-own confirmation that you can read before anything leaves.
+fooled by text in a chat; that is why sending a message has its own confirmation that you can read before anything leaves.
 
 **Reminders.** A reminder the agent sets is stored on the device and rings as a
 local notification: scheduled in the system on Android, iOS and macOS (it may be
@@ -160,10 +162,14 @@ and no other program to install: the *Hub* row in the chat list and on the login
 screen, or the hub button in the agent chat, opens your projects and their tasks.
 Each device keeps its own copy, readable without a network.
 
-The hub can be connected to your own git repository over ssh: on the hub page,
-paste the connection code (a JSON record with the repository address, its host
-key and a key for this device) in one paste. The device then exchanges with that
-repository after you change something and when you open or refresh the hub.
+The hub can be connected over ssh to a repository served by a
+[hubd](https://github.com/bzdOS/hubd) hub: `scripts/device-gate.sh` there issues
+the connection code, and a hubd node merges what the device sends. A plain git
+hosting service is not enough. On the hub page, paste the connection code (a
+JSON record with the repository address, its host key and a key for this device)
+in one paste. The device then exchanges with that repository after you change
+something, when you open or refresh the hub, and every 30 seconds while the hub
+page is open.
 
 The agent reads the hub without asking; adding or changing a task and writing a
 report ask first.
@@ -275,7 +281,7 @@ release build is signed with the debug key.
 ### Linux
 
 ```bash
-sudo apt install libjsoncpp-dev libsecret-1-dev librhash-dev libwebkit2gtk-4.1-dev lld libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpulse-dev libayatana-appindicator3-dev
+sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libjsoncpp-dev libsecret-1-dev librhash-dev libwebkit2gtk-4.1-dev lld libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpulse-dev libayatana-appindicator3-dev
 flutter build linux --release
 ```
 

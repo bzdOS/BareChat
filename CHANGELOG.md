@@ -21,14 +21,12 @@ it waits for a disk, a server or a busy core.
   as an update.
 - The new Matrix libraries convert the local store on first start. Going back to
   0.6 afterwards is not supported.
-- Before upgrading, make sure you have your recovery key.
-- Recovery key: in 0.6, showing, copying or testing it on the backup page issued
-  a new key each time, so a previously saved key stopped working. Only the key
-  shown last is valid. 0.7 cannot show it again: on the key backup page use
-  "Test recovery key" to check the one you have, or "Create a new key" (on a
-  device that still holds your encryption keys) if you do not have it. 0.6 did
-  not show the key it made at sign-in: if you never opened that page, create a
-  new one.
+- Before upgrading, make sure you have your recovery key. In 0.6, pressing Show,
+  Copy or Test on the backup page replaces it: if you press one, save the key
+  shown last. 0.7 cannot show that key again: on the key backup page use "Test
+  recovery key" to check the one you have, or "Create a new key" (on a device
+  that still holds your encryption keys) if you do not have it. 0.6 did not show
+  the key it made at sign-in: if you never opened that page, create a new one.
 - Windows: close the app, then run `BareChat-Setup-0.7.0.exe`, or unpack the
   portable zip over your copy; your data is kept in the user profile, not beside
   the program.
@@ -42,21 +40,28 @@ it waits for a disk, a server or a busy core.
   history with a git implementation built into the app: there is no `git` to
   install, and every device holds its own copy that is readable without a
   network.
-- **Your hubd hub.** The hub can be connected over ssh to the repository of your
-  hubd hub. A cut first load continues by itself, the page shows progress, unsent
-  changes and, in the language of the app, why a sync failed. The key of the
-  device is encrypted with a key kept in the platform secure storage.
+- **Your own hub repository.** The hub can be connected over ssh to a repository
+  served by a [hubd](https://github.com/bzdOS/hubd) hub: `scripts/device-gate.sh`
+  there issues the connection code, and a hubd node merges what the device sends.
+  A plain git hosting service is not enough. A cut first load continues by
+  itself, and the page shows progress, unsent changes and why a sync failed (the
+  hub is translated into English and Russian only). The key of the device is
+  encrypted with a key kept in the platform secure storage; on a Linux session
+  without a keyring it is stored unencrypted.
 - **The agent works with the hub.** It reads projects and tasks without asking
-  and asks before it adds or changes anything. Agents need no Matrix account.
+  and asks before it adds or changes anything.
 
 ### Changed
 
+- **The agent no longer runs a hubd installed on your computer;** it works with
+  the hub inside the app.
 - **New direct chats and rooms are encrypted by default.** A choice you already
   stored still wins.
 - **Calls no longer use a default Jitsi server.** Handing a group call over is
   off until you set a server.
-- **Signing out ends the session on the server first** and only then erases the
-  local data, the same way from every screen; the screen says it is under way.
+- **Signing out asks the server to end the session first,** then erases the local
+  data, the same way from every screen; the screen says it is under way. If the
+  server cannot be reached, the app says so and the session stays open there.
 - **The permission to show notifications is asked after sign-in**, not while the
   app is starting.
 - **The agent asks you to choose a model** before the first message when none is
@@ -89,8 +94,6 @@ it waits for a disk, a server or a busy core.
   delivered message is no longer reported as still queued; a message deleted
   while its answer was lost, or around a restart, is deleted and not forgotten;
   a send answered with a temporary "not found" is retried.
-- **Reactions in encrypted rooms are sent as encrypted events.** The server
-  still sees which emoji was put on which message.
 - **Messages of ignored users** no longer show in the chat list preview.
 - **A settings file that cannot be read** is set aside instead of being
   remembered as empty.

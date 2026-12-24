@@ -20,7 +20,7 @@ anything to its developers.
 Three things can send the content of your messages or notes somewhere other than
 your homeserver, and each happens only when you set it up or ask for it: the
 [AI agent](#agents) (the model provider whose API key you save), the
-[task hub](#hub) connected to your own repository, and *Translate* on a message.
+[task hub](#hub) connected to a hub repository, and *Translate* on a message.
 
 *   [Matrix](#matrix)
 *   [Who else the app talks to](#who-else)
@@ -202,9 +202,9 @@ OpenRouter forwards your request to the model's own host, a further party.
 - **Send a message.** `send_message_to_contact` puts a text into a room you are
   already in, only after a card shows you the exact room and the exact text and
   you press Send. The tool is offered only when a Matrix account is signed in.
-  Decline sends nothing. It is the only built-in tool that writes anywhere
-  outside the device; there is no tool to join, leave, invite, delete or change
-  settings.
+  Decline sends nothing. Besides it, adding or changing a hub task and writing
+  a report also leave the device once a hub repository is connected; each asks
+  you first. There is no tool to join, leave, invite, delete or change settings.
 - **Reminders** are created, listed and cancelled without asking; they live in
   the app's preferences on the device and ring as local notifications (scheduled
   in the system on Android, iOS and macOS; on Linux and Windows a timer that only
@@ -260,13 +260,17 @@ The hub is part of the app. Its projects, tasks and reports are kept as files
 with a git history in the app's data directory; the app does not encrypt those
 files.
 
-Nothing of it leaves the device until you connect it to a git repository over
-ssh with a connection code. From then on the app exchanges with that repository
-after you change something and when you open or refresh the hub. What you write
-in the hub, together with a random name for this device, is stored there, and
+Nothing of it leaves the device until you connect it over ssh, with a connection
+code, to a repository served by a [hubd](https://github.com/bzdOS/hubd) hub.
+From then on the app exchanges with that repository after you change something,
+when you open or refresh the hub, and every 30 seconds while the hub page is
+open; a hubd node merges what the device sends. What you write in the hub,
+together with a random name for this device, is stored there, and
 whoever can read the repository can read it. The key in the connection code is
-encrypted with a key kept in the platform secure storage; where there is no
-secure storage it is kept unencrypted and the app logs that.
+encrypted with a key kept in the platform secure storage; on a Linux session
+without a keyring it is kept unencrypted and the app logs that.
+Signing out of an account does not erase the hub or its connection; the full
+reset of local data does.
 
 ## <a id="encryption" href="#encryption">#</a> Encryption
 
