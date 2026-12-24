@@ -46,6 +46,7 @@ import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/barechat/ui/room_directory.dart';
 import 'package:barechat/barechat/ui/sign_out_progress.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/barechat/ui/widgets/startup_progress_label.dart';
 
 class BCChatList extends StatefulWidget {
@@ -2791,7 +2792,7 @@ class BCChatListController extends BCChatListState
       onNewChat: _showNewChatMenu,
       chats: _listFollowingPane(context),
       directory: const BCRoomDirectory(),
-      settings: const BCUserSettings(),
+      settings: const BCSettingsShell(section: '', child: BCUserSettings()),
     );
   }
 
