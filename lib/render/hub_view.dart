@@ -23,6 +23,7 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/widgets/hub/hub_widget_library.dart';
+import 'package:barechat/widgets/hub/hub_widgets.dart' show hubTextColor;
 
 const LibraryName _widgetsName = LibraryName(<String>['ui', 'widgets']);
 const LibraryName _viewName = LibraryName(<String>['hub', 'view']);
@@ -592,6 +593,14 @@ class _HubViewBoardState extends State<HubViewBoard> {
         selectedColor: Theme.of(context).colorScheme.secondaryContainer,
         label: Text(
           '${_columnName(context, column)} · ${board.counts[column]}',
+          style: chosen == column
+              ? TextStyle(
+                  color: hubTextColor(
+                    Theme.of(context).colorScheme.secondary,
+                    Theme.of(context).colorScheme.onSurface,
+                  ),
+                )
+              : null,
         ),
         selected: chosen == column,
         onSelected: (_) => setState(() => _column = column),
@@ -611,7 +620,15 @@ class _HubViewBoardState extends State<HubViewBoard> {
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
           sliver: SliverList.list(
             children: [
-              ..._slot('PresenceStrip'),
+              // one line, scrolled sideways: the cards start high on a phone
+              for (final strip in _slot('PresenceStrip'))
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1200),
+                    child: strip,
+                  ),
+                ),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,

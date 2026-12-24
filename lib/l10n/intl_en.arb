@@ -5118,6 +5118,8 @@
     "backupKeyReplacedElsewhere": "This key no longer works: a newer one was created on another device.",
   "hubProjects": "Projects",
   "hubJournalTitle": "Project journal",
+  "hubPresenceWorking": "working",
+  "hubPresenceWaiting": "waiting",
   "hubPresence": "Presence",
   "hubDepGraph": "Dependency graph",
   "hubKindTask": "task",

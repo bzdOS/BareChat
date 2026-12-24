@@ -3445,6 +3445,8 @@
     "backupKeyReplacedElsewhere": "Этот ключ больше не действует: на другом устройстве создан новый.",
   "hubProjects": "Проекты",
   "hubJournalTitle": "Журнал проекта",
+  "hubPresenceWorking": "в ходе",
+  "hubPresenceWaiting": "ждёт",
   "hubPresence": "Присутствие",
   "hubDepGraph": "Граф зависимостей",
   "hubKindTask": "задача",

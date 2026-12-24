@@ -21,6 +21,7 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
+import 'package:barechat/widgets/hub/hub_widgets.dart' show hubTextColor;
 import 'package:flutter/material.dart';
 
 /// Identity the app writes under in the hub.
@@ -907,7 +908,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     final scheme = Theme.of(context).colorScheme;
     final selected = r.id == _room?.id;
     final color = selected
-        ? scheme.onPrimaryContainer
+        ? hubTextColor(scheme.secondary, scheme.onSurface)
         : r.open == 0
         ? scheme.onSurfaceVariant
         : scheme.onSurface;
@@ -921,7 +922,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             '${r.open}',
             style: TextStyle(
               color: selected
-                  ? scheme.onPrimaryContainer
+                  ? hubTextColor(scheme.secondary, scheme.onSurface)
                   : scheme.onSurfaceVariant,
             ),
           ),
@@ -944,7 +945,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             identifier: HubOverviewIds.project,
             child: ChoiceChip(
               label: _chipLabel(context, r),
-              selectedColor: Theme.of(context).colorScheme.primaryContainer,
+              selectedColor: Theme.of(context).colorScheme.secondaryContainer,
               selected: r.id == _room?.id,
               onSelected: (_) => _choose(r),
             ),

@@ -369,8 +369,8 @@ LocalWidgetLibrary createHubWidgetLibrary() {
       return HubPresenceStrip(
         title: l10n?.hubPresence,
         stateText: (state) => switch (state) {
-          'working' => l10n?.hubStatusInProgress,
-          'waiting' => l10n?.hubStatusBlocked,
+          'working' => l10n?.hubPresenceWorking,
+          'waiting' => l10n?.hubPresenceWaiting,
           _ => null,
         },
         people: _mapList(source, ['people']),

@@ -13,6 +13,7 @@
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/widgets/hub/hub_widgets.dart' show hubTextColor;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -187,7 +188,7 @@ class _HubProjectListState extends State<HubProjectList> {
           color: chosen ? scheme.secondary : scheme.onSurfaceVariant,
         ),
         horizontalTitleGap: 8,
-        selectedColor: scheme.secondary,
+        selectedColor: hubTextColor(scheme.secondary, scheme.onSurface),
         title: Text(
           widget.name(r),
           maxLines: 1,

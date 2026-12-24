@@ -43,6 +43,10 @@ BCPalette _palette(BuildContext context) {
 }
 // END_HUB_PALETTE
 
+/// A token colour as text on its own tint or on white: a fifth of the ink added,
+/// which keeps the contrast at 4.5 or more.
+Color hubTextColor(Color color, Color ink) => Color.lerp(color, ink, 0.2)!;
+
 Color _toneColor(BCPalette p, String? tone) {
   switch (tone) {
     case 'acc':
@@ -166,7 +170,12 @@ class HubTaskCard extends StatelessWidget {
                       children: [
                         Icon(Icons.flag_outlined, size: 13, color: flag),
                         const SizedBox(width: 2),
-                        Text(text, style: BCTokens.chip.copyWith(color: flag)),
+                        Text(
+                          text,
+                          style: BCTokens.chip.copyWith(
+                            color: hubTextColor(flag, p.ink),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -262,7 +271,10 @@ class _HubAvatar extends StatelessWidget {
         ),
         child: Text(
           name.isEmpty ? '' : String.fromCharCode(name.runes.first).toUpperCase(),
-          style: BCTokens.chip.copyWith(color: color, height: 1),
+          style: BCTokens.chip.copyWith(
+            color: hubTextColor(color, p.ink),
+            height: 1,
+          ),
         ),
       ),
     );
@@ -288,7 +300,12 @@ class _HubTag extends StatelessWidget {
       color: color.withValues(alpha: 0.14),
       borderRadius: BorderRadius.circular(BCTokens.radiusPill),
     ),
-    child: Text(text, style: BCTokens.chip.copyWith(color: color)),
+    child: Text(
+      text,
+      style: BCTokens.chip.copyWith(
+        color: hubTextColor(color, _palette(context).ink),
+      ),
+    ),
   );
 }
 
