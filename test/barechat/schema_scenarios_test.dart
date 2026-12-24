@@ -53,6 +53,7 @@ import 'package:barechat/barechat/ui/app_settings_page.dart';
 import 'package:barechat/barechat/ui/backup_page.dart';
 import 'package:barechat/barechat/ui/media_settings.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
 import 'package:barechat/barechat/ui/widgets/spaces_sidebar.dart';
@@ -1785,6 +1786,43 @@ Fixture _userSettingsPresenceFixture() {
   });
 }
 
+/// The wide window's list of settings sections beside a page: a section leads
+/// to its route.
+Fixture _settingsNavFixture() {
+  final backend = _UnavailableProfileBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1400, 4000));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        routerConfig: GoRouter(
+          initialLocation: '/bc/settings',
+          routes: [
+            GoRoute(
+              path: '/bc/settings',
+              builder: (_, _) => const Scaffold(
+                body: BCSettingsShell(section: '', child: BCUserSettings()),
+              ),
+            ),
+            GoRoute(
+              path: '/bc/settings/devices',
+              builder: (_, _) => const Scaffold(
+                body: BCSettingsShell(
+                  section: 'devices',
+                  child: Text('the devices page'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, finish: backend.dispose);
+}
+
 /// The account settings page under a router, on a version that has notes.
 Fixture _whatsNewFixture() {
   final backend = _UnavailableProfileBackend();
@@ -2450,6 +2488,7 @@ final Map<String, Fixture> fixtures = {
   'chatlist-presence': _chatListPresenceFixture(),
   // presence: settings screens (account, app, media) and the wide shell, ids only
   'user-settings-presence': _userSettingsPresenceFixture(),
+  'settings-sections': _settingsNavFixture(),
   // the settings entry for the release notes of the installed version
   'whats-new': _whatsNewFixture(),
   'app-settings-presence': _appSettingsPresenceFixture(),
