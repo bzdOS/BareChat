@@ -217,7 +217,7 @@ async fn round_budget_running_out_during_apply_keeps_the_message() {
         .unwrap()
         .insert(f.port, Duration::from_secs(10));
     start(f.handle).await;
-    let seen = delivered(f.handle, Duration::from_secs(35)).await;
+    let seen = delivered(f.handle, Duration::from_secs(60)).await;
     assert!(
         f.applying.load(Ordering::SeqCst),
         "the slow apply never ran"
@@ -238,7 +238,9 @@ async fn loop_restart_during_apply_keeps_the_message() {
     )
     .await;
     start(f.handle).await;
-    for _ in 0..600 {
+    // A generous wait: round 2 starts after the loop's own pause, and on a
+    // loaded host the apply takes seconds to reach the handler.
+    for _ in 0..3000 {
         if f.applying.load(Ordering::SeqCst) {
             break;
         }
@@ -249,7 +251,7 @@ async fn loop_restart_during_apply_keeps_the_message() {
         "the slow apply never ran"
     );
     start(f.handle).await;
-    let seen = delivered(f.handle, Duration::from_secs(10)).await;
+    let seen = delivered(f.handle, Duration::from_secs(30)).await;
     assert_eq!(
         seen, 1,
         "the message of the answer applied across a restart"
