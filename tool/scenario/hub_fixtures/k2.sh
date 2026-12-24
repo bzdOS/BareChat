@@ -563,7 +563,8 @@ k2_publish_change() {  # <message>
 k2_publish_package() {  # <version> <tail of hub.lua>
   local to="$K2_LIFE/merge/plugins/hub"
   mkdir -p "$to"
-  sed "s/^version = \".*\"\$/version = \"$1\"/" "$K2_PLUGIN/manifest.toml" > "$to/manifest.toml"
+  # The first version line is the package's own; [min_widget_set] below has one too.
+  sed "0,/^version = /s/^version = \".*\"\$/version = \"$1\"/" "$K2_PLUGIN/manifest.toml" > "$to/manifest.toml"
   if ! grep -qx "version = \"$1\"" "$to/manifest.toml"; then
     echo "k2 fixture: the built-in manifest has no version line to raise" >&2
     exit 1
