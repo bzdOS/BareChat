@@ -48,7 +48,10 @@ void main() {
       expect(theme.colorScheme.surface, palette.sur);
       expect(theme.colorScheme.error, palette.red);
       expect(theme.colorScheme.scrim, palette.scrim);
-      expect(theme.scaffoldBackgroundColor, palette.bg);
+      expect(
+        theme.scaffoldBackgroundColor,
+        brightness == Brightness.dark ? palette.bg : palette.sur,
+      );
       expect(theme.textTheme.bodyMedium!.fontFamily, 'Inter');
       expect(theme.textTheme.bodyMedium!.fontSize, 13);
       expect(theme.extension<BCPalette>(), palette);

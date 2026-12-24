@@ -74,8 +74,9 @@ class AgentChatRow extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 24,
-                  backgroundColor: accent ? p.acc : null,
-                  foregroundColor: accent ? p.accInk : null,
+                  // the agent and the hub are blue, as in the design
+                  backgroundColor: accent ? p.acc : p.blueSoft,
+                  foregroundColor: accent ? p.accInk : p.blue,
                   child: Icon(icon, size: 20),
                 ),
                 const SizedBox(width: 12),

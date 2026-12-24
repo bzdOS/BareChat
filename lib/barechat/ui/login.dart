@@ -1593,7 +1593,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         .trim()
         .toLowerCase()
         .startsWith('https://');
+    final light = Theme.of(context).brightness == Brightness.light;
     return Scaffold(
+      backgroundColor: light ? BCPalette.of(context).bg : null,
       appBar: AppBar(
         // Add-account mode is pushed over the signed-in app: a close button
         // returns to where the user was, with the current account untouched.
@@ -1655,7 +1657,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         // by dropping the client and putting the keyboard away again: a field
         // that never lost focus, roughly a second after the keyboard appeared,
         // with nothing else on the screen to explain it.
-        child: AutofillGroup(
+        child: _SignInCard(child: AutofillGroup(
           child: LayoutBuilder(
             builder: (context, constraints) {
               // The form is one list of blocks. On a body too short to hold that
@@ -2730,7 +2732,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               );
             },
           ),
-        ),
+        )),
       ),
     );
   }
@@ -2767,4 +2769,40 @@ class _Explains extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => child;
+}
+
+/// purpose: the white card the sign-in form sits on in a large light window.
+///   The tree keeps one shape at every size, so the autofill group inside is
+///   not disposed when a keyboard resizes the window.
+class _SignInCard extends StatelessWidget {
+  const _SignInCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final p = BCPalette.of(context);
+      final card =
+          Theme.of(context).brightness == Brightness.light &&
+          constraints.maxWidth >= 1000 &&
+          constraints.maxHeight >= 700;
+      return Padding(
+        padding: card
+            ? EdgeInsets.symmetric(
+                horizontal: (constraints.maxWidth - 920) / 2,
+                vertical: 24,
+              )
+            : EdgeInsets.zero,
+        child: Material(
+          color: card ? p.sur : p.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(card ? 16 : 0),
+            side: card ? BorderSide(color: p.bd) : BorderSide.none,
+          ),
+          child: child,
+        ),
+      );
+    },
+  );
 }

@@ -2889,6 +2889,10 @@ class BCChatListController extends BCChatListState
         return KeyEventResult.ignored;
       },
       child: Scaffold(
+        // the list column of the design; the pane beside it is white
+        backgroundColor: Theme.of(context).brightness == Brightness.light
+            ? Theme.of(context).colorScheme.surfaceContainerLowest
+            : null,
         appBar: AppBar(
           // The header, the search field and the rows must read as ONE column.
           // The rows sit in a centred maxWidth:800 column while an AppBar

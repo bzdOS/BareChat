@@ -84,7 +84,8 @@ abstract class FluffyThemes {
       scrim: palette.scrim,
       inverseSurface: palette.ink,
       onInverseSurface: palette.bg,
-      inversePrimary: palette.acc2,
+      // the action on a dark snack bar (the recovery key button) has to read
+      inversePrimary: palette.accSoft,
       surfaceTint: Colors.transparent,
       surfaceContainerLowest: palette.bg1,
       surfaceContainerLow: palette.bg,
@@ -159,7 +160,9 @@ abstract class FluffyThemes {
           ? const <String>[]
           : null,
       textTheme: textTheme,
-      scaffoldBackgroundColor: palette.bg,
+      // the work area of the design is white in the light theme; the list
+      // beside it is bg1 and the sign-in page stays on bg
+      scaffoldBackgroundColor: isDark ? palette.bg : palette.sur,
       extensions: <ThemeExtension<dynamic>>[palette],
       brightness: brightness,
       colorScheme: colorScheme,
@@ -198,6 +201,9 @@ abstract class FluffyThemes {
         selectionHandleColor: colorScheme.secondary,
       ),
       inputDecorationTheme: InputDecorationTheme(
+        filled: !isDark,
+        fillColor: isDark ? null : palette.sur,
+        outlineBorder: isDark ? null : BorderSide(color: palette.bd),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
         ),

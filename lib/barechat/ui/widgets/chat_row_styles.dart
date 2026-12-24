@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 
 /// purpose: the name of the row; an unread chat is heavier.
 TextStyle chatRowTitleStyle({bool unread = false}) => TextStyle(
-  fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
+  fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
   fontSize: 16,
 );
 
