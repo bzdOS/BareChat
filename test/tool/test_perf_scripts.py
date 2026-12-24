@@ -156,8 +156,9 @@ class Soak(unittest.TestCase):
             frame(150, build, 60, own=140), frame(300, raster, run=290), frame(1251, queue, run=1229)])
         self.assertEqual(rc, 0)
         self.assertIn(": 2, of them drawn by the processor (no GPU) 2, longest 1251 ms; in the verdict 0", lines[0])
-        for stays in (frame(300, queue, run=20), frame(300, raster, run=20),
-                      frame(300, queue, run=290, label="libc.so.6"), frame(400, queue, run=290, own=180)):
+        for stays in (frame(800, raster, run=400), frame(300, queue, run=20), frame(300, raster, run=20),
+                      frame(300, queue, run=290, label="libc.so.6"), frame(400, queue, run=290, own=180),
+                      frame(238, build, run=200, own=230)):
             self.assertEqual(perf_frames.verdict({}, [stays])[1], 1, stays)
         self.assertEqual(perf_frames.verdict({"sync": 250}, [])[1], 1)
 

@@ -272,8 +272,9 @@ def classify(stack, ours):
 #   outside the start, the wait for a processor not counted.
 # input: calls — blocked(); frames — explain() results outside the start. output: (lines to print, rc 0 or 1).
 #   A frame loses the processor wait of the thread of its longest phase, nothing when that thread was not sampled.
-#   Frames drawn by the processor for want of a GPU are a property of the stand, not the verdict (software_drawn);
-#   the count before and after taking them out is printed.
+#   What the processor drew for want of a GPU is a property of the stand: a frame also loses that measured time
+#   (software_ms), and leaves the verdict only when the rest is within FRAME_MS; the count before and after is
+#   printed.
 # END_VERDICT
 def verdict(calls, frames):
     long, drawn = [], []
@@ -281,7 +282,7 @@ def verdict(calls, frames):
         group = "raster" if f["phase"] == "raster" else "ui"
         own = f["totalMs"] - f["cpu"].get(group, {}).get("waitMs", 0)
         if own > FRAME_MS:
-            (drawn if software_drawn(f) else long).append(own)
+            (drawn if own - software_ms(f) <= FRAME_MS else long).append(own)
     lines = ["frames over %d ms: %d, of them drawn by the processor (no GPU) %d, longest %d ms; in the verdict %d" % (
         FRAME_MS, len(long) + len(drawn), len(drawn), max(drawn, default=0), len(long))]
     failed = []
@@ -297,20 +298,20 @@ def verdict(calls, frames):
     return lines, 1 if failed else 0
 
 
-# START_SOFTWARE_DRAWN
-# purpose: Whether a slow frame is slow because the processor drew it: the raster thread is measured computing GL
-#   on the processor. A raster thread that slept or waited leaves the frame in the verdict, whatever its phase.
-# input: frame — explain() result. output: bool.
-#   Both the frame's own raster and the wait for the previous frame's one are time of the raster thread; it must
-#   have run for half of them, and what is left of the frame must be within FRAME_MS by itself.
-# END_SOFTWARE_DRAWN
-def software_drawn(frame):
-    raster = frame["phases"]["raster"] + frame["phases"]["waiting for the raster thread"]
-    if frame["phase"] not in ("raster", "waiting for the raster thread"):
-        return False
-    run = frame["cpu"].get("raster", {}).get("runMs", 0)
-    top = frame["labels"].get("raster") or [("", 0)]
-    return top[0][0] == _NO_GPU and run >= 0.5 * raster and frame["totalMs"] - raster <= FRAME_MS
+# START_SOFTWARE_MS
+# purpose: The time of one slow frame the raster thread is measured computing GL on the processor. Time it slept
+#   or waited is the frame's own.
+# input: frame — explain() result. output: ms.
+#   The running time of the raster thread, in the share of its samples labelled as GL on the processor, and no
+#   more than the frame spent on raster, its own and the previous frame's one it waited for: GL drawn beside a
+#   slow build does not excuse the build.
+# END_SOFTWARE_MS
+def software_ms(frame):
+    labels = dict(frame["labels"].get("raster") or [])
+    if not labels:
+        return 0
+    run = frame["cpu"].get("raster", {}).get("runMs", 0) * labels.get(_NO_GPU, 0) / sum(labels.values())
+    return min(run, frame["phases"]["raster"] + frame["phases"]["waiting for the raster thread"])
 
 
 # START_EXPLAIN
