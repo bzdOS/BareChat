@@ -359,8 +359,11 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: scheme.surface,
       appBar: AppBar(
+        backgroundColor: scheme.surface,
         title: Text(l10n.agentHubOverviewTitle),
         actions: _connectionActions(context),
       ),
@@ -388,8 +391,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
+              Container(
                 width: 240,
+                color: scheme.surfaceContainerLowest,
                 child: HubProjectList(
                   rooms: _rooms,
                   chosen: _room?.id,
@@ -399,15 +403,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                 ),
               ),
               const VerticalDivider(width: 1),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: content,
-                  ),
-                ),
-              ),
+              Expanded(child: content),
             ],
           );
         },
@@ -614,6 +610,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   Widget _projectHead(BuildContext context, HubRoom room, {bool pick = false}) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
+    final total = room.id == _viewRoom ? _taskTotal() : null;
     final facts = [
       if (room.open case final open?) l10n.hubOpenCount(open),
       if (room.at case final at?)
@@ -644,6 +641,17 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
               if (pick) const Icon(Icons.arrow_drop_down),
             ],
           ),
+          if ((total, room.open) case (final all?, final open?) when all > 0)
+            Semantics(
+              identifier: HubOverviewIds.progress,
+              container: true,
+              child: Text(
+                '${l10n.hubClosedTasks} ${all - open}/$all',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
           if (facts.isNotEmpty)
             Text(
               facts,
@@ -690,6 +698,19 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     if (room != null && mounted) _choose(room);
   }
   // END_HUB_PAGE_PICK
+
+  /// Every task of the room, as the view's kanban counts them.
+  int? _taskTotal() {
+    final widgets = _view?['widgets'];
+    if (widgets is! List) return null;
+    for (final entry in widgets) {
+      final data = entry is Map ? entry['data'] : null;
+      if (data is Map && data['columns'] is Map && data['tasks'] is int) {
+        return data['tasks'] as int;
+      }
+    }
+    return null;
+  }
 
   Widget _board() {
     final view = _view;

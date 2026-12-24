@@ -9,7 +9,9 @@
 // intent: the look of the hub comes from the plugin as data. A widget or a
 //   field this build does not know is left out, the rest is drawn.
 // contract: package `{"data": {...}, "widgets": [{"type", "data"?}]}`; a tap on
-//   a task card answers its id through `onTask`. Fetches nothing.
+//   a task card answers its id through `onTask`. Fetches nothing. A package with
+//   kanban columns is laid out as a board (people, three columns, graph with
+//   laws and journal); any other package is its entries one under another.
 // END_AI_HEADER
 
 import 'dart:convert';
@@ -17,7 +19,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:rfw/rfw.dart';
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/widgets/hub/hub_widget_library.dart';
 
 const LibraryName _widgetsName = LibraryName(<String>['ui', 'widgets']);
@@ -154,6 +158,77 @@ Object _withoutNulls(Object value) {
 }
 // END_HUB_VIEW_CALLS
 
+/// Width from which the columns of the board stand side by side.
+const double _boardFrom = 680;
+
+// START_HUB_BOARD_SPLIT
+/// The columns of the board, left to right.
+const List<String> _boardColumns = <String>['open', 'work', 'closed'];
+
+/// purpose: the package's kanban as the board's columns: a card of the open
+///   column that the plugin put in `work` (else: has a live worker or is in
+///   progress) stands in the work column.
+/// output: null when the package has no kanban columns; else the cards by
+///   column, the other entries, and the totals the plugin counted.
+_Board? _splitBoard(Object? entries, int? openCount) {
+  if (entries is! List) return null;
+  final cards = <String, List<Map<Object?, Object?>>>{
+    for (final c in _boardColumns) c: <Map<Object?, Object?>>[],
+  };
+  final rest = <Object?>[];
+  var found = false;
+  bool? collapsed;
+  int? total;
+  for (final entry in entries) {
+    final data = entry is Map ? entry['data'] : null;
+    final columns = data is Map ? data['columns'] : null;
+    if (data is! Map || columns is! Map) {
+      rest.add(entry);
+      continue;
+    }
+    found = true;
+    if (data['tasks'] case final int n) total = n;
+    if (data['collapsed'] case final bool c) collapsed = c;
+    for (final column in const ['open', 'closed']) {
+      final items = columns[column];
+      if (items is! List) continue;
+      for (final item in items) {
+        final card = item is Map ? item : <Object?, Object?>{'id': item};
+        final work =
+            column == 'open' &&
+            (card['column'] == 'work' ||
+                card['live'] == true ||
+                card['status'] == 'in_progress');
+        cards[work ? 'work' : column]!.add(card);
+      }
+    }
+  }
+  if (!found) return null;
+  final open = cards['open']!.length, work = cards['work']!.length;
+  final closed = cards['closed']!.length;
+  int atLeast(int? known, int shown) =>
+      known != null && known > shown ? known : shown;
+  return _Board(cards, rest, <String, int>{
+    'open': atLeast(openCount == null ? null : openCount - work, open),
+    'work': work,
+    'closed': atLeast(
+      total != null && openCount != null ? total - openCount : null,
+      closed,
+    ),
+  }, collapsed);
+}
+
+class _Board {
+  _Board(this.cards, this.rest, this.counts, this.collapsed);
+  final Map<String, List<Map<Object?, Object?>>> cards;
+  final List<Object?> rest;
+  final Map<String, int> counts;
+
+  /// What the package says about the closed column.
+  final bool? collapsed;
+}
+// END_HUB_BOARD_SPLIT
+
 /// One view package on screen.
 class HubViewBoard extends StatefulWidget {
   final Map<String, dynamic> package;
@@ -180,6 +255,14 @@ class _HubViewBoardState extends State<HubViewBoard> {
   /// The closed column as the user left it; null until the head was tapped.
   bool? _closedShown;
   String _drawn = '';
+
+  _Board? _boardData;
+
+  /// Declarations of the board by column and by the type of the other entries.
+  final Map<String, List<int>> _slots = <String, List<int>>{};
+
+  /// The column a narrow screen shows; null until a head was tapped.
+  String? _column;
 
   @override
   void initState() {
@@ -208,11 +291,40 @@ class _HubViewBoardState extends State<HubViewBoard> {
   /// purpose: the package as an rfw library with one declaration per widget.
   void _load() {
     _drawn = jsonEncode(widget.package);
-    final calls = _calls(
+    _slots.clear();
+    final board = _boardData = _splitBoard(
       widget.package['widgets'],
-      _closedShown,
       widget.openCount,
     );
+    final List<ConstructorCall> calls;
+    if (board == null) {
+      calls = _calls(
+        widget.package['widgets'],
+        _closedShown,
+        widget.openCount,
+      );
+    } else {
+      calls = <ConstructorCall>[];
+      void add(String slot, Iterable<ConstructorCall> more) {
+        for (final call in more) {
+          (_slots[slot] ??= <int>[]).add(calls.length);
+          calls.add(call);
+        }
+      }
+
+      for (final column in _boardColumns) {
+        add(column, [
+          for (final card in board.cards[column]!)
+            ConstructorCall('TaskCard', <String, Object?>{
+              ..._withoutNulls(card) as Map<String, Object?>,
+              'onOpen': const EventHandler('task', <String, Object?>{}),
+            }),
+        ]);
+      }
+      for (final entry in board.rest) {
+        if (entry is Map) add('${entry['type']}', _calls([entry]));
+      }
+    }
     _count = calls.length;
     _runtime.update(
       _viewName,
@@ -227,34 +339,312 @@ class _HubViewBoardState extends State<HubViewBoard> {
   }
   // END_HUB_VIEW_LOAD
 
+  Widget _entry(int i) => RemoteWidget(
+    runtime: _runtime,
+    data: _content,
+    widget: FullyQualifiedWidgetName(_viewName, 'w$i'),
+    onEvent: (name, args) {
+      final id = args['id'];
+      if (name == 'task' && id is String) widget.onTask?.call(id);
+      if (name == 'closed') {
+        setState(() {
+          _closedShown = args['show'] == true;
+          _load();
+        });
+      }
+    },
+  );
+
+  Widget _padded(int i) =>
+      Padding(padding: const EdgeInsets.only(bottom: 8), child: _entry(i));
+
   @override
   Widget build(BuildContext context) {
+    final board = _boardData;
     return Semantics(
       identifier: FleetHubIds.hubBoard,
       container: true,
       explicitChildNodes: true,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(14),
-        itemCount: _count,
-        itemBuilder: (context, i) => Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: RemoteWidget(
-            runtime: _runtime,
-            data: _content,
-            widget: FullyQualifiedWidgetName(_viewName, 'w$i'),
-            onEvent: (name, args) {
-              final id = args['id'];
-              if (name == 'task' && id is String) widget.onTask?.call(id);
-              if (name == 'closed') {
-                setState(() {
-                  _closedShown = args['show'] == true;
-                  _load();
-                });
-              }
-            },
+      child: board == null
+          ? ListView.builder(
+              padding: const EdgeInsets.all(14),
+              itemCount: _count,
+              itemBuilder: (context, i) => _padded(i),
+            )
+          : LayoutBuilder(
+              builder: (context, size) => size.maxWidth >= _boardFrom
+                  ? _wide(context, board, size.maxHeight)
+                  : _narrow(context, board),
+            ),
+    );
+  }
+
+  bool _folded(_Board board) =>
+      !(_closedShown ?? board.collapsed == false) &&
+      board.counts['closed']! > 0;
+
+  String _columnName(BuildContext context, String column) {
+    final l10n = Localizations.of<L10n>(context, L10n);
+    return switch (column) {
+          'open' => l10n?.hubOpenTasks,
+          'work' => l10n?.hubStatusInProgress,
+          _ => l10n?.hubClosedTasks,
+        } ??
+        column;
+  }
+
+  static const Map<String, String> _columnIds = <String, String>{
+    'open': HubOverviewIds.columnOpen,
+    'work': HubOverviewIds.columnWork,
+    'closed': HubOverviewIds.columnClosed,
+  };
+
+  /// purpose: blue for work under way, green for done, grey for waiting.
+  Color _columnColor(BuildContext context, String column) {
+    final scheme = Theme.of(context).colorScheme;
+    return switch (column) {
+      'work' => scheme.secondary,
+      'closed' => scheme.primary,
+      _ => scheme.outline,
+    };
+  }
+
+  /// purpose: a column's dot, name and count; the closed column folds by it.
+  Widget _head(BuildContext context, _Board board, String column) {
+    final closed = column == 'closed';
+    final folded = closed && _folded(board);
+    final head = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: _columnColor(context, column),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${_columnName(context, column)} · ${board.counts[column]}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          if (closed)
+            Icon(folded ? Icons.chevron_right : Icons.expand_more, size: 18),
+        ],
+      ),
+    );
+    if (!closed) return head;
+    return Semantics(
+      identifier: HubOverviewIds.closedToggle,
+      button: true,
+      expanded: !folded,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _closedShown = folded),
+        child: head,
+      ),
+    );
+  }
+
+  /// The cards of a column and, under a column the core cut, how many it shows.
+  int _length(_Board board, String column) {
+    final shown = _slots[column]?.length ?? 0;
+    return shown + (board.counts[column]! > shown && shown > 0 ? 1 : 0);
+  }
+
+  Widget _cardAt(BuildContext context, _Board board, String column, int i) {
+    final slots = _slots[column]!;
+    if (i < slots.length) return _padded(slots[i]);
+    final l10n = Localizations.of<L10n>(context, L10n);
+    final total = board.counts[column]!;
+    return Semantics(
+      identifier: HubOverviewIds.moreOpen,
+      container: true,
+      child: Text(
+        l10n?.hubShownOf(slots.length, total) ?? '${slots.length} / $total',
+      ),
+    );
+  }
+
+  Widget _boardColumn(BuildContext context, _Board board, String column) {
+    final folded = column == 'closed' && _folded(board);
+    final box = DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(BCTokens.radiusCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _head(context, board, column),
+          Expanded(
+            child: folded
+                ? const SizedBox.shrink()
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    itemCount: _length(board, column),
+                    itemBuilder: (context, i) =>
+                        _cardAt(context, board, column, i),
+                  ),
+          ),
+        ],
+      ),
+    );
+    // the id stands only on a column that has cards on screen
+    if (folded || (_slots[column]?.isEmpty ?? true)) return box;
+    return Semantics(
+      identifier: _columnIds[column],
+      container: true,
+      explicitChildNodes: true,
+      child: box,
+    );
+  }
+
+  List<Widget> _slot(String type) => [
+    for (final i in _slots[type] ?? const <int>[]) _padded(i),
+  ];
+
+  static const List<String> _placed = <String>[
+    ..._boardColumns,
+    'PresenceStrip',
+    'GraphView',
+    'LawsCard',
+    'JournalRow',
+  ];
+
+  /// Entries that have no place of their own.
+  List<Widget> _others() => [
+    for (final e in _slots.entries)
+      if (!_placed.contains(e.key))
+        for (final i in e.value) _padded(i),
+  ];
+
+  // START_HUB_BOARD_WIDE
+  /// purpose: people on top, the three columns, below them the graph with laws
+  ///   and journal on its right. A short window scrolls the whole board.
+  Widget _wide(BuildContext context, _Board board, double height) {
+    final graph = _slot('GraphView');
+    final side = [..._slot('LawsCard'), ..._slot('JournalRow'), ..._others()];
+    final least = 620 * MediaQuery.textScalerOf(context).scale(1);
+    return SingleChildScrollView(
+      child: SizedBox(
+        height: height > least ? height : least,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ..._slot('PresenceStrip'),
+              Expanded(
+                flex: 5,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < _boardColumns.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(
+                        child: _boardColumn(context, board, _boardColumns[i]),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (graph.isNotEmpty || side.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Expanded(
+                  flex: 4,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (graph.isNotEmpty)
+                        Expanded(flex: 3, child: ListView(children: graph)),
+                      if (graph.isNotEmpty && side.isNotEmpty)
+                        const SizedBox(width: 14),
+                      if (side.isNotEmpty)
+                        Expanded(flex: 2, child: ListView(children: side)),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
     );
   }
+  // END_HUB_BOARD_WIDE
+
+  // START_HUB_BOARD_NARROW
+  /// purpose: people, a pill per column, the chosen column's cards, then graph,
+  ///   laws and journal.
+  Widget _narrow(BuildContext context, _Board board) {
+    bool has(String c) => _slots[c]?.isNotEmpty ?? false;
+    final chosen = _column ?? (has('open') || !has('work') ? 'open' : 'work');
+    Widget pill(String column) {
+      final chip = FilterChip(
+        showCheckmark: false,
+        selectedColor: Theme.of(context).colorScheme.secondaryContainer,
+        label: Text(
+          '${_columnName(context, column)} · ${board.counts[column]}',
+        ),
+        selected: chosen == column,
+        onSelected: (_) => setState(() => _column = column),
+      );
+      return column == 'closed'
+          ? Semantics(identifier: HubOverviewIds.closedToggle, child: chip)
+          : chip;
+    }
+
+    final cardList = SliverList.builder(
+      itemCount: _length(board, chosen),
+      itemBuilder: (context, i) => _cardAt(context, board, chosen, i),
+    );
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          sliver: SliverList.list(
+            children: [
+              ..._slot('PresenceStrip'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [for (final c in _boardColumns) pill(c)],
+              ),
+            ],
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          sliver: has(chosen)
+              ? SliverSemantics(
+                  identifier: _columnIds[chosen],
+                  container: true,
+                  explicitChildNodes: true,
+                  sliver: cardList,
+                )
+              : cardList,
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.all(14),
+          sliver: SliverList.list(
+            children: [
+              ..._slot('GraphView'),
+              ..._slot('LawsCard'),
+              ..._slot('JournalRow'),
+              ..._others(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // END_HUB_BOARD_NARROW
 }

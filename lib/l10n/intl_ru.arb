@@ -3442,5 +3442,19 @@
     "backupKeySavedButton": "Я сохранил ключ",
     "backupKeySavedMessage": "Приложение удалит свою копию ключа. После этого показать его будет нельзя.",
     "backupKeyNotRemoved": "Не удалось удалить ключ из защищённого хранилища.",
-    "backupKeyReplacedElsewhere": "Этот ключ больше не действует: на другом устройстве создан новый."
+    "backupKeyReplacedElsewhere": "Этот ключ больше не действует: на другом устройстве создан новый.",
+  "hubProjects": "Проекты",
+  "hubJournalTitle": "Журнал проекта",
+  "hubPresence": "Присутствие",
+  "hubDepGraph": "Граф зависимостей",
+  "hubKindTask": "задача",
+  "hubKindNote": "заметка",
+  "hubKindDecision": "решение",
+  "hubKindFact": "факт",
+  "hubKindLesson": "урок",
+  "hubKindDone": "сделано",
+  "hubWaits": "ждёт {id}",
+  "@hubWaits": {"type": "String", "placeholders": {"id": {"type": "String"}}},
+  "hubCriticalPath": "критический путь: {count, plural, one{{count} задача} few{{count} задачи} other{{count} задач}}",
+  "@hubCriticalPath": {"type": "String", "placeholders": {"count": {"type": "int"}}}
 }

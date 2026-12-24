@@ -1,5 +1,9 @@
 [
   {
+    "type": "PresenceStrip",
+    "people": []
+  },
+  {
     "type": "TaskCard",
     "id": "t2",
     "title": "",
@@ -10,10 +14,6 @@
     "id": "t1",
     "title": "",
     "priority": "normal"
-  },
-  {
-    "type": "PresenceStrip",
-    "people": []
   },
   {
     "type": "LawsCard",

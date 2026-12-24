@@ -973,6 +973,12 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.columnOpen);
   static Finder get columnClosed =>
       find.bySemanticsIdentifier(HubOverviewIds.columnClosed);
+  static Finder get columnWork =>
+      find.bySemanticsIdentifier(HubOverviewIds.columnWork);
+  static Finder get depGraph =>
+      find.bySemanticsIdentifier(HubOverviewIds.depGraph);
+  static Finder get progress =>
+      find.bySemanticsIdentifier(HubOverviewIds.progress);
   static Finder get taskStatus =>
       find.bySemanticsIdentifier(HubOverviewIds.taskStatus);
   static Finder get taskMeta =>

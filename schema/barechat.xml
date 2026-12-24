@@ -1478,6 +1478,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="add-task" kind="button" semantics-id="hub-overview.add-task" />
     <widget id="column-open" kind="list" semantics-id="hub-overview.column-open" />
     <widget id="column-closed" kind="list" semantics-id="hub-overview.column-closed" />
+    <widget id="column-work" kind="list" semantics-id="hub-overview.column-work" />
+    <widget id="dep-graph" kind="list" semantics-id="hub-overview.dep-graph" />
+    <widget id="progress" kind="text" semantics-id="hub-overview.progress" />
     <widget id="task-status" kind="button" semantics-id="hub-overview.task-status" />
     <widget id="task-meta" kind="text" semantics-id="hub-overview.task-meta" />
     <widget id="task-text" kind="text" semantics-id="hub-overview.task-text" />

@@ -368,6 +368,9 @@ pub mod hub_overview {
     pub const ADD_TASK: &str = "hub-overview.add-task";
     pub const COLUMN_OPEN: &str = "hub-overview.column-open";
     pub const COLUMN_CLOSED: &str = "hub-overview.column-closed";
+    pub const COLUMN_WORK: &str = "hub-overview.column-work";
+    pub const DEP_GRAPH: &str = "hub-overview.dep-graph";
+    pub const PROGRESS: &str = "hub-overview.progress";
     pub const TASK_STATUS: &str = "hub-overview.task-status";
     pub const TASK_META: &str = "hub-overview.task-meta";
     pub const TASK_TEXT: &str = "hub-overview.task-text";

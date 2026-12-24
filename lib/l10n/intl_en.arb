@@ -5115,5 +5115,19 @@
     "backupKeySavedButton": "I have saved the key",
     "backupKeySavedMessage": "The app will delete its copy of the key. It cannot be shown again after that.",
     "backupKeyNotRemoved": "Could not delete the key from secure storage.",
-    "backupKeyReplacedElsewhere": "This key no longer works: a newer one was created on another device."
+    "backupKeyReplacedElsewhere": "This key no longer works: a newer one was created on another device.",
+  "hubProjects": "Projects",
+  "hubJournalTitle": "Project journal",
+  "hubPresence": "Presence",
+  "hubDepGraph": "Dependency graph",
+  "hubKindTask": "task",
+  "hubKindNote": "note",
+  "hubKindDecision": "decision",
+  "hubKindFact": "fact",
+  "hubKindLesson": "lesson",
+  "hubKindDone": "done",
+  "hubWaits": "waits for {id}",
+  "@hubWaits": {"type": "String", "placeholders": {"id": {"type": "String"}}},
+  "hubCriticalPath": "critical path: {count, plural, one{{count} task} other{{count} tasks}}",
+  "@hubCriticalPath": {"type": "String", "placeholders": {"count": {"type": "int"}}}
 }

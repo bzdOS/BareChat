@@ -95,6 +95,7 @@ class HubTaskCard extends StatelessWidget {
     this.updated,
     this.assignee,
     this.dep,
+    this.depText,
     this.live = false,
     this.onOpen,
   });
@@ -110,22 +111,33 @@ class HubTaskCard extends StatelessWidget {
   final String? updated;
   final String? assignee;
   final String? dep;
+
+  /// What the task waits for, ready to show.
+  final String? depText;
   final bool live;
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final p = _palette(context);
-    final meta = BCTokens.meta.copyWith(color: p.ink3);
+    final meta = BCTokens.meta.copyWith(color: p.ink2);
+    final flag = switch (priority) {
+      'high' => p.red,
+      'med' => p.amber,
+      _ => p.slate,
+    };
     return InkWell(
       onTap: onOpen,
       borderRadius: BorderRadius.circular(BCTokens.radiusCard),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: p.sur,
-          border: Border.all(color: p.bd),
+          border: Border.all(
+            color: live ? p.blue : p.bd,
+            width: live ? 1.3 : 1,
+          ),
           borderRadius: BorderRadius.circular(BCTokens.radiusCard),
         ),
         child: Column(
@@ -135,60 +147,46 @@ class HubTaskCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: title.isEmpty
-                      ? const SizedBox.shrink()
-                      : Text(
-                          title,
-                          style: BCTokens.itemTitle.copyWith(color: p.ink),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                  child: Text(
+                    id,
+                    style: BCTokens.mono.copyWith(
+                      color: p.ink2,
+                      fontSize: BCTokens.meta.fontSize,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                if (live)
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(left: 6),
-                    decoration: BoxDecoration(
-                      color: p.acc,
-                      shape: BoxShape.circle,
+                if (priorityText case final text? when text.isNotEmpty)
+                  _field(
+                    HubOverviewIds.cardPriority,
+                    HubOverviewKeys.cardPriority(id),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.flag_outlined, size: 13, color: flag),
+                        const SizedBox(width: 2),
+                        Text(text, style: BCTokens.chip.copyWith(color: flag)),
+                      ],
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            if (title.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(
+                title,
+                style: BCTokens.label.copyWith(color: p.ink),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            const SizedBox(height: 7),
             Wrap(
               spacing: 8,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (statusText case final text? when text.isNotEmpty)
-                  _field(
-                    HubOverviewIds.cardStatus,
-                    HubOverviewKeys.cardStatus(id),
-                    _HubTag(
-                      text,
-                      _toneColor(p, switch (status) {
-                        'in_progress' => 'blue',
-                        'blocked' => 'red',
-                        'done' || 'closed' => 'acc',
-                        _ => 'slate',
-                      }),
-                    ),
-                  ),
-                if (priorityText case final text? when text.isNotEmpty)
-                  _field(
-                    HubOverviewIds.cardPriority,
-                    HubOverviewKeys.cardPriority(id),
-                    _HubTag(
-                      text,
-                      _toneColor(p, switch (priority) {
-                        'high' => 'red',
-                        'med' => 'amber',
-                        _ => 'slate',
-                      }),
-                    ),
-                  ),
                 if (assignee case final who? when who.isNotEmpty)
                   _field(
                     HubOverviewIds.cardAssignee,
@@ -196,8 +194,8 @@ class HubTaskCard extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.person_outline, size: 14, color: p.ink2),
-                        const SizedBox(width: 3),
+                        _HubAvatar(who),
+                        const SizedBox(width: 5),
                         Flexible(
                           child: Text(
                             who,
@@ -208,18 +206,63 @@ class HubTaskCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                if (dep != null && dep!.isNotEmpty)
-                  Icon(Icons.link, size: 14, color: p.ink3),
+                if (statusText case final text? when text.isNotEmpty)
+                  _field(
+                    HubOverviewIds.cardStatus,
+                    HubOverviewKeys.cardStatus(id),
+                    _HubTag(text, switch (status) {
+                      'blocked' => p.amber,
+                      _ => p.ink2,
+                    }),
+                  ),
+                if (depText case final text? when text.isNotEmpty)
+                  _HubTag(text, p.ink2),
                 if (updated case final when_? when when_.isNotEmpty)
                   _field(
                     HubOverviewIds.cardUpdated,
                     HubOverviewKeys.cardUpdated(id),
                     Text(when_, style: meta),
                   ),
-                Text(id, style: meta),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// purpose: a name's initial on a soft circle, the same colour for the same
+///   name everywhere.
+class _HubAvatar extends StatelessWidget {
+  const _HubAvatar(this.name);
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _palette(context);
+    final tones = [
+      (p.acc, p.accSoft),
+      (p.blue, p.blueSoft),
+      (p.violet, p.violetSoft),
+      (p.amber, p.amberSoft),
+    ];
+    final sum = name.codeUnits.fold(0, (a, b) => a + b);
+    final (color, soft) = tones[sum % tones.length];
+    final side = MediaQuery.textScalerOf(context).scale(18);
+    return ExcludeSemantics(
+      child: Container(
+        width: side,
+        height: side,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: soft,
+          shape: BoxShape.circle,
+          border: Border.all(color: color),
+        ),
+        child: Text(
+          name.isEmpty ? '' : String.fromCharCode(name.runes.first).toUpperCase(),
+          style: BCTokens.chip.copyWith(color: color, height: 1),
         ),
       ),
     );
@@ -333,7 +376,7 @@ class HubStatusChip extends StatelessWidget {
   }
 }
 
-class HubJournalRow extends StatelessWidget {
+class HubJournalRow extends StatefulWidget {
   const HubJournalRow({
     super.key,
     required this.kind,
@@ -350,53 +393,94 @@ class HubJournalRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
+  State<HubJournalRow> createState() => _HubJournalRowState();
+}
+
+class _HubJournalRowState extends State<HubJournalRow> {
+  bool _whole = false;
+
+  @override
   Widget build(BuildContext context) {
     final p = _palette(context);
-    final c = _toneColor(
-      p,
-      tone ??
-          switch (kind) {
-            'решение' => 'violet',
-            'факт' => 'blue',
-            'урок' => 'amber',
-            'сделано' => 'acc',
-            _ => 'slate',
-          },
-    );
+    final c = _toneColor(p, widget.tone ?? 'slate');
+    // a grey word on its own tint is too pale to read
+    final ink = c == p.slate || c == p.ink3 ? p.ink2 : c;
+    final time = widget.time;
     return InkWell(
-      onTap: onTap,
+      onTap: widget.onTap ?? () => setState(() => _whole = !_whole),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              margin: const EdgeInsets.only(top: 3),
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 72,
-              child: Text(kind, style: BCTokens.chip.copyWith(color: c)),
-            ),
+            _HubTag(widget.kind, ink),
+            const SizedBox(width: 7),
             Expanded(
               child: Text(
-                text,
+                widget.text,
                 style: BCTokens.bodySmall.copyWith(color: p.ink),
+                maxLines: _whole ? null : 2,
+                overflow: _whole ? null : TextOverflow.ellipsis,
               ),
             ),
-            if (time != null && time!.isNotEmpty)
+            if (time != null && time.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 8),
                 child: Text(
-                  time!,
-                  style: BCTokens.meta.copyWith(color: p.ink3),
+                  time,
+                  style: BCTokens.meta.copyWith(color: p.ink2),
                 ),
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A card with a head of its own: the journal, the laws, the graph.
+class HubPanel extends StatelessWidget {
+  const HubPanel({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _palette(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: p.sur,
+        border: Border.all(color: p.bd),
+        borderRadius: BorderRadius.circular(BCTokens.radiusCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: p.acc),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title,
+                  style: BCTokens.itemTitle.copyWith(color: p.ink),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
       ),
     );
   }
@@ -408,12 +492,16 @@ class HubPresencePill extends StatelessWidget {
     required this.name,
     required this.state,
     required this.kind,
+    this.stateText,
     this.onTap,
   });
 
   final String name;
   final String state; // working|waiting|gone
   final String kind; // agent|role
+
+  /// The state in the reader's language.
+  final String? stateText;
   final VoidCallback? onTap;
 
   @override
@@ -427,25 +515,30 @@ class HubPresencePill extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(BCTokens.radiusPill),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: p.sur2,
-          border: Border.all(color: p.bd),
-          borderRadius: BorderRadius.circular(BCTokens.radiusPill),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _HubAvatar(name),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                name,
+                style: BCTokens.label.copyWith(color: p.ink),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 5),
             Container(
               width: 7,
               height: 7,
               decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
             ),
-            const SizedBox(width: 6),
-            Text(name, style: BCTokens.chip.copyWith(color: p.ink)),
-            const SizedBox(width: 4),
-            Text(kind, style: BCTokens.chip.copyWith(color: p.ink3)),
+            if (stateText case final text? when text.isNotEmpty) ...[
+              const SizedBox(width: 4),
+              Text(text, style: BCTokens.meta.copyWith(color: p.ink2)),
+            ],
           ],
         ),
       ),
@@ -454,26 +547,41 @@ class HubPresencePill extends StatelessWidget {
 }
 
 class HubPresenceStrip extends StatelessWidget {
-  const HubPresenceStrip({super.key, required this.people, this.onSelect});
+  const HubPresenceStrip({
+    super.key,
+    required this.people,
+    this.title,
+    this.stateText,
+    this.onSelect,
+  });
 
   final List<Map<String, Object?>> people;
+  final String? title;
+  final String? Function(String state)? stateText;
   final void Function(String name)? onSelect;
 
   @override
   Widget build(BuildContext context) {
     final p = _palette(context);
     if (people.isEmpty) {
-      return Text('—', style: BCTokens.bodySmall.copyWith(color: p.ink3));
+      return Text('—', style: BCTokens.bodySmall.copyWith(color: p.ink2));
     }
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: 18,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (title case final text?)
+          Text(
+            text.toUpperCase(),
+            style: BCTokens.caption.copyWith(color: p.ink2),
+          ),
         for (final person in people)
           HubPresencePill(
             name: (person['name'] ?? '').toString(),
             state: (person['state'] ?? 'gone').toString(),
             kind: (person['kind'] ?? 'agent').toString(),
+            stateText: stateText?.call((person['state'] ?? '').toString()),
             onTap: onSelect == null
                 ? null
                 : () => onSelect!((person['name'] ?? '').toString()),
@@ -553,13 +661,32 @@ class HubLawsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title, style: BCTokens.label.copyWith(color: p.ink)),
-            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Icons.balance_outlined, size: 16, color: p.acc),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    title,
+                    style: BCTokens.itemTitle.copyWith(color: p.ink),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             for (var i = 0; i < laws.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  '${i + 1}. ${laws[i]}',
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '§${i + 1}  ',
+                        style: BCTokens.label.copyWith(color: p.acc),
+                      ),
+                      TextSpan(text: laws[i]),
+                    ],
+                  ),
                   style: BCTokens.bodySmall.copyWith(color: p.ink2),
                 ),
               ),
@@ -728,6 +855,175 @@ class _StepDot extends StatelessWidget {
     );
   }
 }
+
+// START_HUB_DEP_GRAPH
+/// purpose: what waits for what: a column per step of the longest chain before
+///   a task, the edges of the critical path in the accent.
+/// input: nodes `{id, title?, state?: done|work|open}`, edges `(from, to)`, the
+///   ids of the critical path.
+class HubDepGraph extends StatelessWidget {
+  const HubDepGraph({
+    super.key,
+    required this.nodes,
+    required this.edges,
+    required this.critical,
+  });
+
+  final List<Map<String, String>> nodes;
+  final List<(String, String)> edges;
+  final List<String> critical;
+
+  /// Steps before each task; a cycle stops where it closes.
+  Map<String, int> _depths() {
+    final depth = {for (final n in nodes) n['id']!: 0};
+    for (var round = 0; round < nodes.length; round++) {
+      var moved = false;
+      for (final (from, to) in edges) {
+        final a = depth[from], b = depth[to];
+        if (a != null && b != null && b < a + 1 && a + 1 < nodes.length) {
+          depth[to] = a + 1;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return depth;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _palette(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final width = 116 * scale, height = 34 * scale, label = 17 * scale;
+    final stepX = width + 30, stepY = height + label + 12;
+    final depth = _depths();
+    final at = <String, Offset>{};
+    final filled = <int, int>{};
+    for (final n in nodes) {
+      final d = depth[n['id']]!;
+      final row = filled[d] ?? 0;
+      filled[d] = row + 1;
+      at[n['id']!] = Offset(d * stepX, row * stepY);
+    }
+    var w = 0.0, h = 0.0;
+    for (final o in at.values) {
+      if (o.dx + width > w) w = o.dx + width;
+      if (o.dy + height + label > h) h = o.dy + height + label;
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SizedBox(
+        width: w,
+        height: h,
+        child: CustomPaint(
+          painter: _DepPainter(
+            edges: [
+              for (final (from, to) in edges)
+                if (at[from] != null && at[to] != null)
+                  (
+                    at[from]! + Offset(width, height / 2),
+                    at[to]! + Offset(0, height / 2),
+                    critical.contains(from) && critical.contains(to),
+                  ),
+            ],
+            color: p.bd2,
+            accent: p.acc,
+          ),
+          child: Stack(
+            children: [
+              for (final n in nodes)
+                Positioned(
+                  left: at[n['id']]!.dx,
+                  top: at[n['id']]!.dy,
+                  width: width,
+                  child: _node(p, n, height),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _node(BCPalette p, Map<String, String> n, double height) {
+    final on = critical.contains(n['id']);
+    final dot = switch (n['state']) {
+      'done' => p.acc,
+      'work' => p.blue,
+      _ => p.slate,
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: on ? p.accSoft : p.sur,
+            border: Border.all(color: on ? p.acc : p.bd2),
+            borderRadius: BorderRadius.circular(BCTokens.radiusInput),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  n['id']!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BCTokens.label.copyWith(color: p.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          n['title'] ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: BCTokens.chip.copyWith(color: p.ink2),
+        ),
+      ],
+    );
+  }
+}
+
+class _DepPainter extends CustomPainter {
+  _DepPainter({required this.edges, required this.color, required this.accent});
+  final List<(Offset, Offset, bool)> edges;
+  final Color color;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (from, to, critical) in edges) {
+      final paint = Paint()
+        ..color = critical ? accent : color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = critical ? 2.2 : 1.4;
+      final mid = (from.dx + to.dx) / 2;
+      canvas.drawPath(
+        Path()
+          ..moveTo(from.dx, from.dy)
+          ..cubicTo(mid, from.dy, mid, to.dy, to.dx, to.dy)
+          ..moveTo(to.dx - 5, to.dy - 4)
+          ..lineTo(to.dx, to.dy)
+          ..lineTo(to.dx - 5, to.dy + 4),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DepPainter old) =>
+      old.edges != edges || old.color != color || old.accent != accent;
+}
+// END_HUB_DEP_GRAPH
 
 class HubColumn extends StatelessWidget {
   const HubColumn({super.key, required this.children, this.gap = 8});

@@ -1,13 +1,13 @@
 [
   {
+    "type": "PresenceStrip",
+    "people": []
+  },
+  {
     "type": "TaskCard",
     "id": "t1",
     "title": "",
     "priority": "normal"
-  },
-  {
-    "type": "PresenceStrip",
-    "people": []
   },
   {
     "type": "LawsCard",

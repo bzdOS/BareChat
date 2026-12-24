@@ -110,11 +110,8 @@ Widget _taskCard(
     },
     status: status,
     statusText: switch (status) {
-      'open' => l10n?.hubStatusOpen,
-      'in_progress' => l10n?.hubStatusInProgress,
+      'open' || 'in_progress' || 'done' || 'closed' => null,
       'blocked' => l10n?.hubStatusBlocked,
-      'done' => l10n?.hubStatusDone,
-      'closed' => l10n?.hubStatusClosed,
       // A status this build has no word for is shown as it came.
       _ => status,
     },
@@ -123,6 +120,11 @@ Widget _taskCard(
         : formatTimestamp(updated * 1000, Localizations.maybeLocaleOf(context)),
     assignee: source.v<String>([...at, 'assignee']),
     dep: source.v<String>([...at, 'dep']),
+    depText: switch (source.v<String>([...at, 'dep'])) {
+      final dep? when dep.isNotEmpty && status != 'closed' && status != 'done' =>
+        l10n?.hubWaits(dep),
+      _ => null,
+    },
     live: source.v<bool>([...at, 'live']) ?? false,
     onOpen: source.voidHandler(['onOpen'], <String, Object>{'id': id}),
   );
@@ -221,20 +223,114 @@ String? _stamp(DataSource source, List<Object> key) {
   return '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
 }
 
+/// A journal stamp as local time: unix seconds, or the hub's `yyyy-MM-dd HH:mm`
+/// in UTC; anything else as it came.
+String? _journalTime(BuildContext context, DataSource source, List<Object> at) {
+  final locale = Localizations.maybeLocaleOf(context);
+  final text = source.v<String>([...at, 'time']);
+  if (text != null) {
+    if (!RegExp(r'^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?$').hasMatch(text)) {
+      return text;
+    }
+    final t = DateTime.tryParse('${text}Z');
+    return t == null
+        ? text
+        : formatTimestamp(t.millisecondsSinceEpoch, locale);
+  }
+  final seconds =
+      source.v<double>([...at, 'ts']) ??
+      source.v<int>([...at, 'ts'])?.toDouble();
+  return seconds == null
+      ? _stamp(source, [...at, 'ts'])
+      : formatTimestamp((seconds * 1000).round(), locale);
+}
+
 Widget _journalRows(BuildContext context, DataSource source) {
-  Widget row(List<Object> at) => HubJournalRow(
-    kind: source.v<String>([...at, 'kind']) ?? '',
-    text: source.v<String>([...at, 'text']) ?? '',
-    time: source.v<String>([...at, 'time']) ?? _stamp(source, [...at, 'ts']),
-    tone: source.v<String>([...at, 'tone']),
-    onTap: source.voidHandler(['onTap']),
-  );
+  final l10n = Localizations.of<L10n>(context, L10n);
+  Widget row(List<Object> at) {
+    final kind = source.v<String>([...at, 'kind']) ?? '';
+    return HubJournalRow(
+      kind:
+          switch (kind) {
+            'task' => l10n?.hubKindTask,
+            'note' => l10n?.hubKindNote,
+            'decision' => l10n?.hubKindDecision,
+            'fact' => l10n?.hubKindFact,
+            'lesson' => l10n?.hubKindLesson,
+            'done' => l10n?.hubKindDone,
+            _ => null,
+          } ??
+          kind,
+      text: source.v<String>([...at, 'text']) ?? '',
+      time: _journalTime(context, source, at),
+      tone:
+          source.v<String>([...at, 'tone']) ??
+          switch (kind) {
+            'decision' => 'blue',
+            'lesson' => 'violet',
+            'done' => 'acc',
+            _ => 'slate',
+          },
+      onTap: source.voidHandler(['onTap']),
+    );
+  }
+
   if (!source.isList(['entries'])) return row(const <Object>[]);
-  return HubColumn(
-    gap: 4,
-    children: <Widget>[
-      for (var i = 0; i < source.length(['entries']); i++) row(['entries', i]),
-    ],
+  return HubPanel(
+    icon: Icons.menu_book_outlined,
+    title: l10n?.hubJournalTitle ?? '',
+    // the newest line first on screen, the rows in the order they came
+    child: Column(
+      verticalDirection: VerticalDirection.up,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (var i = 0; i < source.length(['entries']); i++) row(['entries', i]),
+      ],
+    ),
+  );
+}
+
+/// The dependency graph of a package that names its tasks; an older one lists
+/// its edges as `from,to` words.
+Widget _graph(BuildContext context, DataSource source) {
+  final l10n = Localizations.of<L10n>(context, L10n);
+  final nodes = <Map<String, String>>[
+    for (var i = 0; i < source.length(['items']); i++)
+      if (source.v<String>(['items', i, 'id']) case final id?)
+        {
+          'id': id,
+          'title': ?source.v<String>(['items', i, 'title']),
+          'state': ?source.v<String>(['items', i, 'state']),
+        },
+  ];
+  final edges = <(String, String)>[
+    for (var i = 0; i < source.length(['edges']); i++)
+      if ((
+            source.v<String>(['edges', i, 'from']),
+            source.v<String>(['edges', i, 'to']),
+          )
+          case (final from?, final to?))
+        (from, to),
+  ];
+  if (nodes.isEmpty || edges.isEmpty) return const SizedBox.shrink();
+  final critical = _stringList(source, ['critical']);
+  final length = source.v<int>(['critical_path']) ?? critical.length;
+  return Semantics(
+    identifier: HubOverviewIds.depGraph,
+    container: true,
+    explicitChildNodes: true,
+    child: HubPanel(
+      icon: Icons.account_tree_outlined,
+      title: l10n?.hubDepGraph ?? '',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (length > 0) Text(l10n?.hubCriticalPath(length) ?? '$length'),
+          const SizedBox(height: 10),
+          HubDepGraph(nodes: nodes, edges: edges, critical: critical),
+        ],
+      ),
+    ),
   );
 }
 // END_HUB_LIST_SHAPES
@@ -269,7 +365,14 @@ LocalWidgetLibrary createHubWidgetLibrary() {
     'JournalRow': _journalRows,
 
     'PresenceStrip': (BuildContext context, DataSource source) {
+      final l10n = Localizations.of<L10n>(context, L10n);
       return HubPresenceStrip(
+        title: l10n?.hubPresence,
+        stateText: (state) => switch (state) {
+          'working' => l10n?.hubStatusInProgress,
+          'waiting' => l10n?.hubStatusBlocked,
+          _ => null,
+        },
         people: _mapList(source, ['people']),
         onSelect: source.handler<void Function(String)>(['onSelect'], (
           HandlerTrigger trigger,
@@ -381,20 +484,6 @@ LocalWidgetLibrary createHubWidgetLibrary() {
         ],
       );
     },
-    'GraphView': (BuildContext context, DataSource source) {
-      final edges = _stringList(source, ['edges']);
-      return HubColumn(
-        children: [
-          // Simple graph rendering - nodes and edges
-          for (final edge in edges)
-            HubRowWrap(
-              children: [
-                Text(edge.split(',').first),
-                Text(edge.split(',').skip(1).take(2).join(', ')),
-              ],
-            ),
-        ],
-      );
-    },
+    'GraphView': _graph,
   });
 }

@@ -181,6 +181,13 @@ class _HubProjectListState extends State<HubProjectList> {
       identifier: HubOverviewIds.project,
       child: ListTile(
         dense: true,
+        leading: Icon(
+          Icons.view_kanban_outlined,
+          size: 16,
+          color: chosen ? scheme.secondary : scheme.onSurfaceVariant,
+        ),
+        horizontalTitleGap: 8,
+        selectedColor: scheme.secondary,
         title: Text(
           widget.name(r),
           maxLines: 1,
@@ -191,8 +198,8 @@ class _HubProjectListState extends State<HubProjectList> {
         ),
         trailing: (r.open ?? 0) == 0 ? null : Text('${r.open}'),
         selected: chosen,
-        selectedTileColor: scheme.primaryContainer,
-        tileColor: marked ? scheme.secondaryContainer : null,
+        selectedTileColor: scheme.secondaryContainer,
+        tileColor: marked ? scheme.surfaceContainerHighest : null,
         onTap: () => widget.onChoose(r),
       ),
     );
@@ -208,10 +215,27 @@ class _HubProjectListState extends State<HubProjectList> {
       itemCount: rooms.length,
       itemBuilder: (context, i) => _row(context, rooms[i], i == _mark),
     );
-    if (!widget.filter) return list;
+    final head = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Text(
+        l10n.hubProjects.toUpperCase(),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+    Widget tinted(Widget child) =>
+        Material(type: MaterialType.transparency, child: child);
+    if (!widget.filter) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [head, Expanded(child: tinted(list))],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        head,
         _field(l10n),
         Expanded(
           child: rooms.isEmpty
