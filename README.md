@@ -284,7 +284,7 @@ release build is signed with the debug key.
 ### Linux
 
 ```bash
-sudo apt install clang cmake make ninja-build pkg-config libgtk-3-dev libjsoncpp-dev libsecret-1-dev librhash-dev libwebkit2gtk-4.1-dev lld libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpulse-dev libayatana-appindicator3-dev
+sudo apt install build-essential clang cmake ninja-build pkg-config libgtk-3-dev libjsoncpp-dev libsecret-1-dev librhash-dev libwebkit2gtk-4.1-dev lld libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpulse-dev libayatana-appindicator3-dev
 flutter build linux --release
 ```
 
