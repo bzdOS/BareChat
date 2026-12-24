@@ -22,7 +22,7 @@ import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart'
-    show HubMachinesPlate, hubTextColor;
+    show HubMachinesPlate, HubResourceMap, hubTextColor;
 import 'package:flutter/material.dart';
 
 /// Identity the app writes under in the hub.
@@ -407,19 +407,22 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
               Container(
                 width: 240,
                 color: scheme.surfaceContainerLowest,
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: HubProjectList(
-                        rooms: _rooms,
-                        chosen: _room?.id,
-                        name: _name,
-                        onChoose: _choose,
-                        filter: _rooms.length > _plainListUpTo,
+                child: LayoutBuilder(
+                  builder: (context, side) => Column(
+                    children: [
+                      Expanded(
+                        child: HubProjectList(
+                          rooms: _rooms,
+                          chosen: _room?.id,
+                          name: _name,
+                          onChoose: _choose,
+                          filter: _rooms.length > _plainListUpTo,
+                        ),
                       ),
-                    ),
-                    if (desk) ?_machines(),
-                  ],
+                      if (desk) ?_resources(side.maxHeight * 0.3),
+                      if (desk) ?_machines(),
+                    ],
+                  ),
                 ),
               ),
               const VerticalDivider(width: 1),
@@ -727,6 +730,22 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       final data = entry is Map ? entry['data'] : null;
       if (data is Map && data['columns'] is Map && data['tasks'] is int) {
         return data['tasks'] as int;
+      }
+    }
+    return null;
+  }
+
+  /// The resource map under the project list, its graph no higher than [most].
+  Widget? _resources(double most) {
+    final widgets = _view?['widgets'];
+    if (widgets is! List) return null;
+    for (final entry in widgets) {
+      if (entry is! Map || entry['type'] != 'ResourceMap') continue;
+      if (entry['data'] case final Map<Object?, Object?> data) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: HubResourceMap.fromData(data, maxGraphHeight: most),
+        );
       }
     }
     return null;

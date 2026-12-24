@@ -17,5 +17,6 @@
 `GraphView`
 `TempoLine`
 `MachinesPlate`
+`ResourceMap`
 `MorningReport`
 `WhatsNew`

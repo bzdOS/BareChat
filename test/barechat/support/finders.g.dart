@@ -1003,6 +1003,16 @@ abstract final class HubOverviewFinders {
   static Finder get tempo => find.bySemanticsIdentifier(HubOverviewIds.tempo);
   static Finder get machines =>
       find.bySemanticsIdentifier(HubOverviewIds.machines);
+  static Finder get resources =>
+      find.bySemanticsIdentifier(HubOverviewIds.resources);
+  static Finder get resourcesEmpty =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesEmpty);
+  static Finder get resource =>
+      find.bySemanticsIdentifier(HubOverviewIds.resource);
+  static Finder resourceByKey(String name) =>
+      find.byKey(HubOverviewKeys.resource(name));
+  static Finder get resourceCaption =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourceCaption);
   static Finder get morningReport =>
       find.bySemanticsIdentifier(HubOverviewIds.morningReport);
   static Finder get whatsNew =>
@@ -1365,6 +1375,7 @@ final Map<String, ValueKey<String> Function(String)> keyFactoriesBySemanticsId =
   AgentSettingsIds.agentProviderActive: AgentSettingsKeys.agentProviderActive,
   AgentSettingsIds.agentAccessRoom: AgentSettingsKeys.agentAccessRoom,
   AgentSettingsIds.agentAccessRevoke: AgentSettingsKeys.agentAccessRevoke,
+  HubOverviewIds.resource: HubOverviewKeys.resource,
   HubOverviewIds.cardStatus: HubOverviewKeys.cardStatus,
   HubOverviewIds.cardPriority: HubOverviewKeys.cardPriority,
   HubOverviewIds.cardAssignee: HubOverviewKeys.cardAssignee,

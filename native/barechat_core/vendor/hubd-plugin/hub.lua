@@ -48,6 +48,7 @@ end
 local VIEW_PARTS = {
     "open", "journal", "closed", "graph", "attempts",
     "morning", "whatsnew", "agenda", "thread", "presence", "laws", "tempo", "machines",
+    "resources",
 }
 local ROLE_OF = { open = "kanban", closed = "kanban" }
 
@@ -66,7 +67,7 @@ local FALLBACK_WIDGET = "HubFallback"
 
 -- Parts whose role the host's vocabulary parser does not know (it marks them
 -- "other"): their widget is found by name.
-local OWN_WIDGET = { tempo = "TempoLine", machines = "MachinesPlate" }
+local OWN_WIDGET = { tempo = "TempoLine", machines = "MachinesPlate", resources = "ResourceMap" }
 
 -- first_widget:start
 --   purpose: The widget name the vocabulary assigns to a role (first name of
@@ -584,6 +585,23 @@ local function machines_data(events, tail, now)
     return n > 0 and { n = n } or nil
 end
 
+-- resources_data:start
+--   purpose: The resource cards of the whole hub and their links, exactly as the
+--            host hands them over (names, kinds and links, nothing else of a
+--            card). The part is there with no cards too, so the view can say
+--            there are none; an older host has no such call and no part.
+--   input:   none
+--   output:  { total, items = {{slug, type}}, edges = {{from, rel, to}} } or nil
+--   sideEffects: none
+-- resources_data:end
+local function resources_data()
+    if not hub_resources then
+        return nil
+    end
+    local graph = hub_resources("")
+    return { total = graph.total, items = graph.items, edges = graph.edges }
+end
+
 local function words(en, ru)
     return { en = en, ru = ru }
 end
@@ -689,6 +707,7 @@ function hub_widget_view(room_id)
         morning = morning,
         tempo = tempo,
         machines = machines_data(all_events, tail, hub_now()),
+        resources = resources_data(),
         whatsnew = filled(tail, digest_data(tail)),
         -- thread_card:start
         --   purpose: Card (task root plus its answers, each with the agent
@@ -839,7 +858,9 @@ end
 --            host cut (cut = true on its event; an older host marks nothing and
 --            cuts at 400 characters) is not complete either.
 --   input:   id, project (optional slug or room id; narrows the events read)
---   output:  { id, title?, text?, status?, assignee?, complete }
+--   output:  { id, title?, text?, status?, assignee?, complete, history? }:
+--            history is what happened to it among those events, oldest first,
+--            {ts, ev, status?, by?} each
 --   sideEffects: none (reads only)
 -- task_get:end
 local CARD_TITLE_CHARS = 160
@@ -858,8 +879,12 @@ function ACTIONS.task_get(args)
     if not card then
         error("unknown task " .. id, 0)
     end
-    local out, cut = { id = id }, {}
+    local out, cut, history = { id = id }, {}, {}
     for _, ev in ipairs(hub_tasks(named_project(args) or "!hubd-hub:hubd")) do
+        if (ev.id or ev.task) == id and ev.ev then
+            local patch = type(ev.patch) == "table" and ev.patch or {}
+            history[#history + 1] = { ts = ev.ts, ev = ev.ev, status = patch.status, by = ev.by }
+        end
         if (ev.id or ev.task) == id and not NOT_FIELDS[ev.ev] then
             local of = type(ev.t) == "table" and ev.t
                 or type(ev.patch) == "table" and ev.patch
@@ -879,6 +904,10 @@ function ACTIONS.task_get(args)
     end
     out.status = card.status
     out.assignee = card.assignee
+    -- an empty table has no kind of its own, so none is sent
+    if history[1] then
+        out.history = history
+    end
     return out
 end
 

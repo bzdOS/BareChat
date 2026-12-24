@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired	param
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes	-
+expect-map	expect-present	hub-overview.resources	-	-	-	-	-	yes	-
+expect-no-caption	expect-absent	hub-overview.resource-caption	-	-	-	-	-	yes	-
+tap-node	tap	hub-overview.resource	-	-	-	-	key	yes	relay
+expect-caption	expect-text	hub-overview.resource-caption	-	-	-	relay · service · runs_on: edge	-	yes	-

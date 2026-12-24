@@ -8,13 +8,17 @@
 /// usedBy: [hub_widget_library.dart, rfw host]
 /// END_HUB_WIDGETS
 
+import 'dart:math' as math;
+
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 part 'hub_report_widgets.dart';
+part 'hub_resource_map.dart';
 
 // START_HUB_PALETTE
 /// purpose: the hub widgets' colours as the roles of the app's colour scheme,

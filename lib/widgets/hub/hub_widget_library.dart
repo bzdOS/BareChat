@@ -471,6 +471,26 @@ LocalWidgetLibrary createHubWidgetLibrary() {
     'MachinesPlate': (BuildContext context, DataSource source) =>
         HubMachinesPlate(source.v<int>(['n']) ?? 0, source.v<int>(['at']) ?? 0),
 
+    'ResourceMap': (BuildContext context, DataSource source) =>
+        HubResourceMap.fromData(<Object?, Object?>{
+          'total': source.v<int>(['total']),
+          'items': [
+            for (var i = 0; i < source.length(['items']); i++)
+              {
+                'slug': source.v<String>(['items', i, 'slug']),
+                'type': source.v<String>(['items', i, 'type']),
+              },
+          ],
+          'edges': [
+            for (var i = 0; i < source.length(['edges']); i++)
+              {
+                'from': source.v<String>(['edges', i, 'from']),
+                'rel': source.v<String>(['edges', i, 'rel']),
+                'to': source.v<String>(['edges', i, 'to']),
+              },
+          ],
+        }),
+
     'MorningReport': (BuildContext context, DataSource source) {
       final l10n = Localizations.of<L10n>(context, L10n);
       final today = source.v<int>(['closed_today']);

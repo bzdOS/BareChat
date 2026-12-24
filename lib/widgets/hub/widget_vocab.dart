@@ -28,6 +28,7 @@ const List<String> kHubWidgetNames = <String>[
   'GraphView',
   'TempoLine',
   'MachinesPlate',
+  'ResourceMap',
   'MorningReport',
   'WhatsNew',
 ];

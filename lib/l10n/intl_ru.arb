@@ -3429,6 +3429,8 @@
     "hubKeyRevoked": "Ключ отозван",
     "hubCodeBroken": "Это не код подключения. Вставьте JSON целиком, как его выдали.",
     "hubConnectTitle": "Подключение к хабу флота",
+    "hubResourcesTitle": "Ресурсы · связи",
+    "hubResourcesEmpty": "Карточек ресурсов нет.",
     "hubReviewColumn": "Ревью",
   "hubMorningReport": "Отчёт за утро",
   "hubReviewMarks": "Ревью: согласны {agreed}, против {objected}, всего {total}",

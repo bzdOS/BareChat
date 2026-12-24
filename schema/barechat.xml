@@ -1496,6 +1496,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="review-marks" kind="text" semantics-id="hub-overview.review-marks" />
     <widget id="tempo" kind="text" semantics-id="hub-overview.tempo" />
     <widget id="machines" kind="text" semantics-id="hub-overview.machines" />
+    <widget id="resources" kind="text" semantics-id="hub-overview.resources" />
+    <widget id="resources-empty" kind="text" semantics-id="hub-overview.resources-empty" />
+    <widget id="resource" kind="button" semantics-id="hub-overview.resource" key="hub-resource-" param="name" />
+    <widget id="resource-caption" kind="text" semantics-id="hub-overview.resource-caption" />
     <widget id="morning-report" kind="button" semantics-id="hub-overview.morning-report" />
     <widget id="whats-new" kind="button" semantics-id="hub-overview.whats-new" />
     <widget id="new-task-open" kind="button" semantics-id="hub-overview.new-task-open" />
@@ -1609,6 +1613,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="close-morning" action="tap-text" value="Close" platforms="headless" />
     <step id="open-news" action="tap" semantics-id="hub-overview.whats-new" platforms="headless" />
     <step id="expect-news-line" action="expect-text" value="shipped" platforms="headless" />
+  </scenario>
+
+  <!-- The hub's resource cards as a graph: a tap on a node names what it is
+       linked with; a hub without cards says so. -->
+  <scenario id="hub-resources">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-map" action="expect-present" semantics-id="hub-overview.resources" platforms="headless" />
+    <step id="expect-no-caption" action="expect-absent" semantics-id="hub-overview.resource-caption" platforms="headless" />
+    <step id="tap-node" action="tap" semantics-id="hub-overview.resource" by="key" param="relay" platforms="headless" />
+    <step id="expect-caption" action="expect-text" semantics-id="hub-overview.resource-caption" value="relay · service · runs_on: edge" platforms="headless" />
+  </scenario>
+
+  <scenario id="hub-resources-empty">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="expect-empty" action="expect-present" semantics-id="hub-overview.resources-empty" platforms="headless" />
   </scenario>
 
   <!-- In a wide window a task is added through the plus of the open column. -->

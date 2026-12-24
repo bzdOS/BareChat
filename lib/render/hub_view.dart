@@ -357,6 +357,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
         var shown = entry;
         // without an exchange there is nothing to say about the machines; a
         // wide page shows them under its project list instead
+        if (entry['type'] == 'ResourceMap' && widget.header != null) continue;
         if (entry['type'] == 'MachinesPlate') {
           if (widget.header != null) continue;
           final at = widget.exchangedAt;
@@ -596,6 +597,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
     'WhatsNew',
     'TempoLine',
     'MachinesPlate',
+    'ResourceMap',
     ..._boardColumns,
     'PresenceStrip',
     'GraphView',
@@ -615,7 +617,12 @@ class _HubViewBoardState extends State<HubViewBoard> {
   ///   and journal on its right. A short window scrolls the whole board.
   Widget _wide(BuildContext context, _Board board, double height) {
     final graph = _slot('GraphView');
-    final side = [..._slot('LawsCard'), ..._slot('JournalRow'), ..._others()];
+    final side = [
+      ..._slot('LawsCard'),
+      ..._slot('JournalRow'),
+      ..._others(),
+      ..._slot('ResourceMap'),
+    ];
     final least = 620 * MediaQuery.textScalerOf(context).scale(1);
     return SingleChildScrollView(
       child: SizedBox(
@@ -779,6 +786,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
               ..._slot('LawsCard'),
               ..._slot('JournalRow'),
               ..._others(),
+              ..._slot('ResourceMap'),
               ..._slot('MachinesPlate'),
             ],
           ),

@@ -728,6 +728,10 @@ abstract final class HubOverviewIds {
   static const reviewMarks = 'hub-overview.review-marks';
   static const tempo = 'hub-overview.tempo';
   static const machines = 'hub-overview.machines';
+  static const resources = 'hub-overview.resources';
+  static const resourcesEmpty = 'hub-overview.resources-empty';
+  static const resource = 'hub-overview.resource';
+  static const resourceCaption = 'hub-overview.resource-caption';
   static const morningReport = 'hub-overview.morning-report';
   static const whatsNew = 'hub-overview.whats-new';
   static const newTaskOpen = 'hub-overview.new-task-open';
@@ -763,6 +767,8 @@ abstract final class HubOverviewIds {
 }
 
 abstract final class HubOverviewKeys {
+  static ValueKey<String> resource(String name) =>
+      ValueKey<String>('hub-resource-$name');
   static ValueKey<String> cardStatus(String taskId) =>
       ValueKey<String>('hub-card-status-$taskId');
   static ValueKey<String> cardPriority(String taskId) =>

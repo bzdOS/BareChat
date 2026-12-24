@@ -5080,6 +5080,8 @@
     "hubCodeBroken": "This is not a connection code. Paste the whole JSON as it was issued.",
     "hubConnectTitle": "Fleet hub connection",
     "hubReviewColumn": "Review",
+    "hubResourcesTitle": "Resources · links",
+    "hubResourcesEmpty": "No resource cards.",
   "hubMorningReport": "Morning report",
   "hubReviewMarks": "Review: {agreed} agreed, {objected} objected, of {total}",
   "@hubReviewMarks": {"placeholders": {"agreed": {"type": "int"}, "objected": {"type": "int"}, "total": {"type": "int"}}},

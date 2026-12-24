@@ -383,6 +383,10 @@ pub mod hub_overview {
     pub const REVIEW_MARKS: &str = "hub-overview.review-marks";
     pub const TEMPO: &str = "hub-overview.tempo";
     pub const MACHINES: &str = "hub-overview.machines";
+    pub const RESOURCES: &str = "hub-overview.resources";
+    pub const RESOURCES_EMPTY: &str = "hub-overview.resources-empty";
+    pub const RESOURCE: &str = "hub-overview.resource";
+    pub const RESOURCE_CAPTION: &str = "hub-overview.resource-caption";
     pub const MORNING_REPORT: &str = "hub-overview.morning-report";
     pub const WHATS_NEW: &str = "hub-overview.whats-new";
     pub const NEW_TASK_OPEN: &str = "hub-overview.new-task-open";

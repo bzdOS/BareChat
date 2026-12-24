@@ -2540,6 +2540,36 @@ final Map<String, Fixture> fixtures = {
         },
       ],
   ),
+  // the resource part of the package: two cards and their link, then none
+  'hub-resources': _hubLocalFixture(
+    () => FakeHub()
+      ..packageWidgets = const [
+        {
+          'type': 'ResourceMap',
+          'role': 'resources',
+          'data': {
+            'total': 2,
+            'items': [
+              {'slug': 'edge', 'type': 'host'},
+              {'slug': 'relay', 'type': 'service'},
+            ],
+            'edges': [
+              {'from': 'relay', 'rel': 'runs_on', 'to': 'edge'},
+            ],
+          },
+        },
+      ],
+  ),
+  'hub-resources-empty': _hubLocalFixture(
+    () => FakeHub()
+      ..packageWidgets = const [
+        {
+          'type': 'ResourceMap',
+          'role': 'resources',
+          'data': {'total': 0, 'items': {}, 'edges': {}},
+        },
+      ],
+  ),
   // a connected hub whose package reports: a card under review and the report parts
   'hub-reports': _hubLocalFixture(
     () => FakeHub()
