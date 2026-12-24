@@ -317,6 +317,14 @@ class PerfTrace {
 
   static const int _maxRouteNames = 128;
 
+  /// The clock behind `route_push` and `tap_slow`, in microseconds. A test
+  /// moves its own clock: with the real one, a loaded machine makes any
+  /// screen slow.
+  @visibleForTesting
+  static int Function() clockUs = _timelineUs;
+
+  static int _timelineUs() => Timeline.now;
+
   /// The observer to hand to the router's `observers`.
   static final NavigatorObserver navigatorObserver = _PerfRouteObserver();
 
@@ -358,10 +366,10 @@ class PerfTrace {
   }
 
   static void _routePushed(Route<dynamic> route) {
-    final start = Timeline.now;
+    final start = clockUs();
     final name = _routeName(route);
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      final ms = (Timeline.now - start) ~/ 1000;
+      final ms = (clockUs() - start) ~/ 1000;
       var st = _routeStats[name];
       if (st == null && _routeStats.length < _maxRouteNames) {
         st = _routeStats[name] = <int>[0, 0];
@@ -409,7 +417,7 @@ class PerfTrace {
         }
       }
     } else if (e is PointerDownEvent) {
-      final now = Timeline.now;
+      final now = clockUs();
       if (_tapPointer != -1 && e.pointer != _tapPointer) {
         _tapValid = false; // a second finger: not a tap
         return;
@@ -429,7 +437,7 @@ class PerfTrace {
     } else if (e is PointerUpEvent) {
       if (e.pointer != _tapPointer) return;
       final ok = _tapValid &&
-          (Timeline.now - _tapDownHandledUs) <= _tapMaxHoldMs * 1000;
+          (clockUs() - _tapDownHandledUs) <= _tapMaxHoldMs * 1000;
       _tapPointer = -1;
       _tapValid = false;
       if (!ok || _tapFramePending) return;
@@ -447,7 +455,7 @@ class PerfTrace {
 
   static void _afterTapFrame(Duration _) {
     _tapFramePending = false;
-    final ms = (Timeline.now - _tapPendingStartUs) ~/ 1000;
+    final ms = (clockUs() - _tapPendingStartUs) ~/ 1000;
     if (ms >= slowTapMs) {
       _emit(<String, Object?>{
         'k': 'tap_slow',

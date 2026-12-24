@@ -199,10 +199,20 @@ void main() {
       .where((m) => m['k'] == k)
       .toList();
 
-  /// A page whose build burns [ms] of wall clock time.
+  // The probes read this clock, so what a screen "takes" is what the test says
+  // and not what the machine under load adds.
+  var clockUs = 1000000;
+  void spend(int ms) => clockUs += ms * 1000;
+  late final int Function() realClock;
+  setUpAll(() {
+    realClock = PerfTrace.clockUs;
+    PerfTrace.clockUs = () => clockUs;
+  });
+  tearDownAll(() => PerfTrace.clockUs = realClock);
+
+  /// A page whose build takes [ms] on the probes' clock.
   Widget spinPage(int ms) => Builder(builder: (_) {
-        final sw = Stopwatch()..start();
-        while (sw.elapsedMilliseconds < ms) {}
+        spend(ms);
         return const Scaffold(body: Text('page'));
       });
 
@@ -271,8 +281,7 @@ void main() {
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() {}),
               child: Builder(builder: (_) {
-                final sw = Stopwatch()..start();
-                while (sw.elapsedMilliseconds < spinMs && _armed) {}
+                if (_armed) spend(spinMs);
                 return const SizedBox.expand();
               }),
             ),
@@ -313,8 +322,7 @@ void main() {
       final before = linesOf('tap_slow').length;
       final c = tester.getCenter(find.byKey(const ValueKey('t_target')));
       final held = await tester.startGesture(c);
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 450)));
+      spend(450);
       await held.up();
       await tester.pump();
       final dragged = await tester.startGesture(c);
