@@ -232,7 +232,7 @@ manager:
 | Distribution | File | Command |
 | --- | --- | --- |
 | Debian, Ubuntu | `barechat_<version>-<build>_amd64.deb` | `sudo apt install ./barechat_<version>-<build>_amd64.deb` |
-| Fedora, AlmaLinux 9, Rocky Linux 9 | `barechat-<version>-<build>.el9.x86_64.rpm` | `sudo dnf install ./barechat-<version>-<build>.el9.x86_64.rpm` |
+| AlmaLinux 9, Rocky Linux 9 and other dnf systems with glibc 2.34+ | `barechat-<version>-<build>.el9.x86_64.rpm` | `sudo dnf install ./barechat-<version>-<build>.el9.x86_64.rpm` |
 | openSUSE | `barechat-<version>-<build>.suse.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./barechat-<version>-<build>.suse.x86_64.rpm` |
 | Arch Linux | `barechat-<version>-<build>-x86_64.pkg.tar.zst` | `sudo pacman -U ./barechat-<version>-<build>-x86_64.pkg.tar.zst` |
 

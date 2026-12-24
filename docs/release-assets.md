@@ -7,7 +7,7 @@ What a release carries and how to check it. Installation steps are in the
 | --- | --- |
 | `app-arm64-v8a-release-<version>.apk`, `app-armeabi-v7a-release-<version>.apk`, `app-x86_64-release-<version>.apk` | Android, signed with the project's release key |
 | `barechat_<version>-<build>_amd64.deb` | Debian and Ubuntu |
-| `barechat-<version>-<build>.el9.x86_64.rpm` | Fedora, AlmaLinux 9, Rocky Linux 9 |
+| `barechat-<version>-<build>.el9.x86_64.rpm` | AlmaLinux 9, Rocky Linux 9 and other dnf systems with glibc 2.34+ |
 | `barechat-<version>-<build>.suse.x86_64.rpm` | openSUSE |
 | `barechat-<version>-<build>-x86_64.pkg.tar.zst` | Arch Linux |
 | `BareChat-Setup-<version>.exe` | Windows installer, no Authenticode signature |
