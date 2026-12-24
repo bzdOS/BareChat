@@ -9,6 +9,7 @@
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,7 +60,11 @@ class _Backend extends B3ChatBackend {
   Future<Map<String, dynamic>> getReadUpTo(String roomId) async => const {};
 }
 
-Future<void> _open(WidgetTester tester, String? fullyRead) async {
+Future<void> _open(
+  WidgetTester tester,
+  String? fullyRead, {
+  String? target,
+}) async {
   RecordPlatform.instance = B3NoopRecordPlatform();
   BareChatBackend.injectTestBackend(_Backend(fullyRead));
   addTearDown(BareChatBackend.resetBackend);
@@ -71,7 +76,7 @@ Future<void> _open(WidgetTester tester, String? fullyRead) async {
     MaterialApp(
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: _room),
+      home: BCChatView(roomId: _room, initialEventId: target),
     ),
   );
   // Load, first layout, the 300 ms reveal animation and any retry frames.
@@ -79,6 +84,12 @@ Future<void> _open(WidgetTester tester, String? fullyRead) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+/// The bubble of the event [id], by the schema's identifier.
+Finder _bubble(String id) => find.descendant(
+  of: find.byKey(ValueKey<String>(id)),
+  matching: find.bySemanticsIdentifier(ChatIds.messageBubble),
+);
 
 ScrollableState _timeline(WidgetTester tester, Finder row) => tester.state(
   find.ancestor(of: row, matching: find.byType(Scrollable)).first,
@@ -101,7 +112,7 @@ void main() {
     tester,
   ) async {
     await _open(tester, r'$m25');
-    final marker = find.text('message 25');
+    final marker = _bubble(r'$m25');
     expect(marker, findsOneWidget, reason: 'marker row must be built');
     expect(
       _fullyVisible(tester, marker),
@@ -114,15 +125,34 @@ void main() {
       reason: 'list must have scrolled away from the newest end',
     );
     // The newest row is no longer on screen: we did not stay at the bottom.
-    expect(_fullyVisible(tester, find.text('message 0')), isFalse);
+    expect(_fullyVisible(tester, _bubble(r'$m0')), isFalse);
   });
 
   testWidgets('no fully-read marker: list stays at the bottom', (tester) async {
     await _open(tester, null);
-    final newest = find.text('message 0');
+    final newest = _bubble(r'$m0');
     expect(newest, findsOneWidget);
     expect(_fullyVisible(tester, newest), isTrue);
     expect(_timeline(tester, newest).position.pixels, 0.0);
-    expect(find.text('message 25'), findsNothing);
+    expect(_bubble(r'$m25'), findsNothing);
+  });
+
+  // Beyond the cache the opening frame has, inside the wide one: replies,
+  // permalinks and search matches go through the same jump.
+  testWidgets('a named target about 1500 px up: open lands on it', (
+    tester,
+  ) async {
+    await _open(tester, null, target: r'$m20');
+    final target = _bubble(r'$m20');
+    expect(target, findsOneWidget, reason: 'target row must be built');
+    expect(
+      _fullyVisible(tester, target),
+      isTrue,
+      reason: 'target row rect ${tester.getRect(target)}',
+    );
+    expect(
+      _timeline(tester, target).position.pixels,
+      inInclusiveRange(700, 2000),
+    );
   });
 }

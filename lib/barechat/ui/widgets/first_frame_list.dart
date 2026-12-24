@@ -5,21 +5,27 @@
 // START_AI_HEADER
 // MODULE: lib/barechat/ui/widgets/first_frame_list.dart
 // PURPOSE: a reversed list whose first frame builds only the rows near the
-//   viewport; the wide cache around it is filled by the next frame.
+//   viewport; the wide cache around it is filled a slice per frame.
 // SCOPE: the message list of a room.
 // INTENT: rows far off screen are wanted (a screen reader needs them built),
 //   but building them in the frame that opens the room makes that frame a
 //   visible stall.
 // END_AI_HEADER
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, ScrollCacheExtent;
 
 // START_FIRST_FRAME_LIST
-// purpose: a reversed ListView.builder with the default cache extent for one
-//   frame, then [cacheExtent]. A new [generation] starts over.
-// input: as ListView.builder; rows built by the first frame are not built again
-//   by the second.
+// purpose: a reversed ListView.builder that starts with the default cache
+//   extent and widens it by [_step] per frame up to [cacheExtent]. It starts
+//   over for a new [generation] and when most of the rows are new (the list
+//   was empty, or showed a short cached page before the server answered).
+// input: as ListView.builder; rows already built are not built again by the
+//   widening.
+// sideEffects: schedules one frame per step.
 // END_FIRST_FRAME_LIST
 class BCFirstFrameList extends StatefulWidget {
   const BCFirstFrameList({
@@ -46,9 +52,14 @@ class BCFirstFrameList extends StatefulWidget {
 }
 
 class _BCFirstFrameListState extends State<BCFirstFrameList> {
-  bool _wide = false;
+  /// Pixels of cache added per frame: a handful of message rows.
+  static const double _step = 500;
 
-  /// Kept between the two frames: a new delegate would build every row again.
+  /// The cache extent in use; null is the framework's default.
+  double? _extent;
+  bool _stepQueued = false;
+
+  /// Kept between the widening frames: a new delegate would build every row again.
   late SliverChildBuilderDelegate _delegate = _newDelegate();
 
   SliverChildBuilderDelegate _newDelegate() => SliverChildBuilderDelegate(
@@ -60,22 +71,32 @@ class _BCFirstFrameListState extends State<BCFirstFrameList> {
   @override
   void initState() {
     super.initState();
-    _widenAfterFrame();
+    _queueStep();
   }
 
   @override
   void didUpdateWidget(BCFirstFrameList oldWidget) {
     super.didUpdateWidget(oldWidget);
     _delegate = _newDelegate();
-    if (oldWidget.generation != widget.generation) {
-      _wide = false;
-      _widenAfterFrame();
+    // More rows added than there were: a page of older history (at most as
+    // long as what is shown) keeps the cache it has, and its rows.
+    final added = widget.itemCount - oldWidget.itemCount;
+    if (oldWidget.generation != widget.generation ||
+        added > oldWidget.itemCount) {
+      _extent = null;
+      _queueStep();
     }
   }
 
-  void _widenAfterFrame() {
+  void _queueStep() {
+    if (_stepQueued) return;
+    _stepQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _wide = true);
+      _stepQueued = false;
+      if (!mounted) return;
+      final next = (_extent ?? RenderAbstractViewport.defaultCacheExtent) + _step;
+      setState(() => _extent = math.min(next, widget.cacheExtent));
+      if (next < widget.cacheExtent) _queueStep();
     });
   }
 
@@ -83,9 +104,9 @@ class _BCFirstFrameListState extends State<BCFirstFrameList> {
   Widget build(BuildContext context) => ListView.custom(
     controller: widget.controller,
     reverse: true,
-    scrollCacheExtent: _wide
-        ? ScrollCacheExtent.pixels(widget.cacheExtent)
-        : null,
+    scrollCacheExtent: _extent == null
+        ? null
+        : ScrollCacheExtent.pixels(_extent!),
     padding: widget.padding,
     semanticChildCount: widget.itemCount,
     childrenDelegate: _delegate,

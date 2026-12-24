@@ -2131,12 +2131,34 @@ class BCChatViewController extends BCChatViewState
     // first unread" behavior below — they both animate-scroll on open, and
     // a specific-event tap is a more specific intent than the generic
     // unread-marker jump.
+    _jumpOnOpen();
+    _maybeAutoPageOlderHistory();
+  }
+
+  /// A post-frame retry of [_jumpOnOpen] is already queued.
+  bool _openJumpRetryQueued = false;
+
+  /// The jump a room owes on opening: to the named event, else to the first
+  /// unread message.
+  void _jumpOnOpen() {
+    if (!_scrollController.hasClients) {
+      // The controller's notify that delivers the first batch lands before
+      // the frame that builds the list, and a quiet room sends no later
+      // notify; ask again once that frame has attached the scroll position.
+      if (!_openJumpRetryQueued && mounted && _ctrl.events.isNotEmpty) {
+        _openJumpRetryQueued = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _openJumpRetryQueued = false;
+          if (mounted) _jumpOnOpen();
+        });
+      }
+      return;
+    }
     if (widget.initialEventId != null) {
       _maybeJumpToNotificationEvent();
     } else {
       _maybeJumpToUnreadOnOpen();
     }
-    _maybeAutoPageOlderHistory();
   }
 
   /// Pages older history in when the loaded timeline is too short to scroll —
@@ -2278,9 +2300,6 @@ class BCChatViewController extends BCChatViewState
     _scrollToEvent(target);
   }
 
-  /// A post-frame retry of [_maybeJumpToUnreadOnOpen] is already queued.
-  bool _unreadJumpRetryQueued = false;
-
   /// FC #2142: when a room first opens and it has loaded events above the
   /// read marker, land on the first unread message instead of the newest one
   /// so new content is immediately visible. Runs once per room open and is
@@ -2289,19 +2308,6 @@ class BCChatViewController extends BCChatViewState
   /// the first message batch), so a pending jump retries on the next notify.
   void _maybeJumpToUnreadOnOpen() {
     if (_autoJumpedUnread) return;
-    if (!_scrollController.hasClients) {
-      // The controller's notify that delivers the first batch lands before
-      // the frame that builds the list, and a quiet room sends no later
-      // notify; ask again once that frame has attached the scroll position.
-      if (!_unreadJumpRetryQueued && mounted) {
-        _unreadJumpRetryQueued = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _unreadJumpRetryQueued = false;
-          if (mounted) _maybeJumpToUnreadOnOpen();
-        });
-      }
-      return;
-    }
     final fr = _ctrl.fullyRead;
     if (fr == null || fr.isEmpty) return;
     final marker = _ctrl.events.indexWhere((e) => e.id == fr);
@@ -2321,20 +2327,15 @@ class BCChatViewController extends BCChatViewState
     _revealEventWhenBuilt(fr);
   }
 
-  int _revealRetriesLeft = 5;
-
   /// Calls [revealOffsetFor] on [eventId]'s row as soon as that row exists.
-  void _revealEventWhenBuilt(String eventId) {
-    if (_revealEvent(eventId)) {
-      _revealRetriesLeft = 5;
-      return;
-    }
-    if (_revealRetriesLeft <= 0 || !mounted) return;
-    _revealRetriesLeft--;
+  void _revealEventWhenBuilt(String eventId, {int retries = 5}) {
+    if (!mounted || _revealEvent(eventId) || retries <= 0) return;
     _bringRowIntoBuildRange(eventId);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _revealEventWhenBuilt(eventId);
+      _revealEventWhenBuilt(eventId, retries: retries - 1);
     });
+    // A row already built has nothing to move and schedules no frame itself.
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   /// A reversed ListView builds only the rows near the viewport, so a row far
@@ -2348,7 +2349,7 @@ class BCChatViewController extends BCChatViewState
     // Offsets live in the rendered list, so index and length come from it.
     final shown = _ctrl.filteredEvents;
     final index = shown.indexWhere((e) => e.id == eventId);
-    if (index <= 0) return;
+    if (index < 0) return;
     final position = _scrollController.position;
     final estimate = position.maxScrollExtent * index / shown.length;
     _scrollController.jumpTo(
@@ -3501,14 +3502,13 @@ class BCChatViewController extends BCChatViewState
 
   /// Scroll to a specific event (e.g. the original of a reply, FC #2378).
   void _scrollToEvent(String eventId) {
-    final index = _ctrl.events.indexWhere((e) => e.id == eventId);
-    if (index < 0 || !_scrollController.hasClients) return;
-    final offset = 120.0 * index.clamp(0, _ctrl.events.length - 1);
-    _scrollController.animateTo(
-      offset,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
+    if (!_scrollController.hasClients ||
+        !_ctrl.events.any((e) => e.id == eventId)) {
+      return;
+    }
+    // Where the row is comes from the row itself: a fixed height per message
+    // lands a tall or short timeline somewhere else.
+    _revealEventWhenBuilt(eventId);
     setState(() => _highlightedId = eventId);
     _highlightTimer?.cancel();
     _highlightTimer = Timer(const Duration(milliseconds: 2000), () {
