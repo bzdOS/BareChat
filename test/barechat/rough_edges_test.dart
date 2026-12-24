@@ -139,7 +139,7 @@ void main() {
       ),
       const Size(400, 800),
     );
-    await tester.tap(find.text('call'));
+    await tester.tap(find.byType(TextButton));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }

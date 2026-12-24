@@ -813,6 +813,18 @@ abstract final class BackupFinders {
   static Finder get backupNewKey =>
       find.bySemanticsIdentifier(BackupIds.backupNewKey);
   static Finder get backupNewKeyByKey => find.byKey(BackupKeys.backupNewKey);
+  static Finder get stateTitle =>
+      find.bySemanticsIdentifier(BackupIds.stateTitle);
+  static Finder get stateTitleByKey => find.byKey(BackupKeys.stateTitle);
+  static Finder get stateChip =>
+      find.bySemanticsIdentifier(BackupIds.stateChip);
+  static Finder get stateChipByKey => find.byKey(BackupKeys.stateChip);
+  static Finder get stateNote =>
+      find.bySemanticsIdentifier(BackupIds.stateNote);
+  static Finder get stateNoteByKey => find.byKey(BackupKeys.stateNote);
+  static Finder get stateValue =>
+      find.bySemanticsIdentifier(BackupIds.stateValue);
+  static Finder get stateValueByKey => find.byKey(BackupKeys.stateValue);
 }
 
 abstract final class AgentListEntryFinders {
@@ -1280,6 +1292,10 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   BackupIds.backupCheckConfirm: BackupKeys.backupCheckConfirm,
   BackupIds.backupCheckResult: BackupKeys.backupCheckResult,
   BackupIds.backupNewKey: BackupKeys.backupNewKey,
+  BackupIds.stateTitle: BackupKeys.stateTitle,
+  BackupIds.stateChip: BackupKeys.stateChip,
+  BackupIds.stateNote: BackupKeys.stateNote,
+  BackupIds.stateValue: BackupKeys.stateValue,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
   AgentListEntryIds.agentListNewChat: AgentListEntryKeys.agentListNewChat,

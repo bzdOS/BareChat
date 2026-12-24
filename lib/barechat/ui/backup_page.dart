@@ -537,7 +537,10 @@ class _BCBackupPageState extends State<BCBackupPage>
                             ),
                           ),
                           if (!_serverBackupNotHere)
-                            Text(
+                            Semantics(
+                              identifier: BackupIds.stateNote,
+                              container: true,
+                              child: Text(
                               l10n.backupStateLabel(
                                 _stateWord(l10n),
                               ),
@@ -545,6 +548,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                                 fontSize: 12,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
+                                key: BackupKeys.stateNote,
+                            ),
                             ),
                           Text(
                             l10n.backupRestoreFromAnotherDeviceNote,
@@ -664,7 +669,11 @@ class _BCBackupPageState extends State<BCBackupPage>
                                 child: BCHoverTip(
                                   semanticsTooltip: true,
                                   message: l10n.backupStatusTooltip,
-                                  child: Text(
+                                  child: Semantics(
+                                    identifier: BackupIds.stateTitle,
+                                    container: true,
+                                    child: Text(
+                                    key: BackupKeys.stateTitle,
                                     _undetermined
                                         ? (_statusChecking
                                               ? l10n.stateChecking
@@ -686,6 +695,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                           fontWeight: FontWeight.bold,
                                         ),
                                   ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -697,11 +707,16 @@ class _BCBackupPageState extends State<BCBackupPage>
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 4,
                                     ),
-                                    label: Text(
-                                      _status?['enabled'] == true
-                                          ? l10n.backupOnChip
-                                          : l10n.backupOffChip,
-                                      style: const TextStyle(fontSize: 11),
+                                    label: Semantics(
+                                      identifier: BackupIds.stateChip,
+                                      container: true,
+                                      child: Text(
+                                        key: BackupKeys.stateChip,
+                                        _status?['enabled'] == true
+                                            ? l10n.backupOnChip
+                                            : l10n.backupOffChip,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
                                     ),
                                     backgroundColor: _status?['enabled'] == true
                                         ? BCPalette.of(context).acc.withValues(alpha: 0.12)
@@ -833,7 +848,10 @@ class _BCBackupPageState extends State<BCBackupPage>
                             BCHoverTip(
                               semanticsTooltip: true,
                               message: l10n.backupCurrentStateTooltip,
-                              child: Text(
+                              child: Semantics(
+                                identifier: BackupIds.stateValue,
+                                container: true,
+                                child: Text(
                                 l10n.backupStateValueLabel(
                                   _stateWord(l10n),
                                 ),
@@ -841,6 +859,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                                   fontSize: 12,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
+                                  key: BackupKeys.stateValue,
+                              ),
                               ),
                             ),
                           const SizedBox(height: 2),

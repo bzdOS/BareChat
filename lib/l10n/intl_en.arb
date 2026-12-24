@@ -3760,7 +3760,7 @@
     },
     "spaceIsEmpty": "This space is empty",
     "stateCheckFailed": "couldn't check",
-    "stateChecking": "checking…",
+    "stateChecking": "still checking…",
     "stateOff": "off",
     "stateOn": "on",
     "status": "Status",

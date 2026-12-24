@@ -580,6 +580,10 @@ abstract final class BackupIds {
   static const backupCheckConfirm = 'backup.backup-check-confirm';
   static const backupCheckResult = 'backup.backup-check-result';
   static const backupNewKey = 'backup.backup-new-key';
+  static const stateTitle = 'backup.state-title';
+  static const stateChip = 'backup.state-chip';
+  static const stateNote = 'backup.state-note';
+  static const stateValue = 'backup.state-value';
 }
 
 abstract final class BackupKeys {
@@ -595,6 +599,10 @@ abstract final class BackupKeys {
   static const backupCheckConfirm = ValueKey<String>('backup_check_confirm');
   static const backupCheckResult = ValueKey<String>('backup_check_result');
   static const backupNewKey = ValueKey<String>('backup_new_key');
+  static const stateTitle = ValueKey<String>('backup_state_title');
+  static const stateChip = ValueKey<String>('backup_state_chip');
+  static const stateNote = ValueKey<String>('backup_state_note');
+  static const stateValue = ValueKey<String>('backup_state_value');
 }
 
 abstract final class AgentListEntryIds {
