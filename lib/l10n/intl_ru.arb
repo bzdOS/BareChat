@@ -3444,6 +3444,7 @@
     "hubResourcesFailed": "Ресурсы прочитать не удалось.",
     "hubResourcesSteps": "{count, plural, one{{count} шаг} few{{count} шага} other{{count} шагов}}",
     "hubResourcesLinksAmong": "Связи только среди {held} карточек из {all}.",
+    "hubResourcesNoneAmong": "Среди {held} карточек из {all} не найдено.",
     "hubNavLaws": "Законы",
     "hubNavJournal": "Журнал",
     "hubNavResources": "Ресурсы",

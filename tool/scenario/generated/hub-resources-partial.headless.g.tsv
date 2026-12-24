@@ -9,3 +9,5 @@ expect-host	expect-present	hub-overview.resources-row	-	-	-	-	key	yes	edge
 expect-only-host	expect-absent	hub-overview.resources-row	-	-	-	-	key	yes	relay
 choose	tap	hub-overview.resources-row	-	-	-	-	key	yes	edge
 expect-partial-links	expect-text	hub-overview.resources-partial	-	-	-	Links among 3 of 221 cards only.	-	yes	-
+search-beyond	enter-text	hub-overview.resources-search	-	-	-	zzz	-	yes	-
+expect-none-among	expect-text	hub-overview.resources-empty	-	-	-	Nothing found among 3 of 221 cards.	-	yes	-

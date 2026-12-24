@@ -147,7 +147,7 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
       if (i == 0 || items[i - 1].kind != item.kind) rows.add(item.kind);
       rows.add(item);
     }
-    final count = page == null
+    final count = page == null || items.isEmpty
         ? null
         : page.partial
         ? l10n.hubShownOf(page.held, page.all)
@@ -227,7 +227,11 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                     child: Text(
                       page.all == 0
                           ? l10n.hubResourcesEmpty
+                          // an older core: the card may be among the others
+                          : page.partial
+                          ? l10n.hubResourcesNoneAmong(page.held, page.all)
                           : l10n.hubResourcesNoneFound,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 )

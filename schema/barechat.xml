@@ -1686,6 +1686,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-only-host" action="expect-absent" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
     <step id="choose" action="tap" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
     <step id="expect-partial-links" action="expect-text" semantics-id="hub-overview.resources-partial" value="Links among 3 of 221 cards only." platforms="headless" />
+    <step id="search-beyond" action="enter-text" semantics-id="hub-overview.resources-search" value="zzz" platforms="headless" />
+    <step id="expect-none-among" action="expect-text" semantics-id="hub-overview.resources-empty" value="Nothing found among 3 of 221 cards." platforms="headless" />
   </scenario>
 
   <!-- In a wide window a task is added through the plus of the open column. -->
