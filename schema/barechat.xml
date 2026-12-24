@@ -1667,6 +1667,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="search" action="enter-text" semantics-id="hub-overview.resources-search" value="rel" platforms="headless" />
     <step id="expect-found" action="expect-present" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
     <step id="expect-filtered" action="expect-absent" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
+    <step id="expect-found-count" action="expect-text" semantics-id="hub-overview.resources-count" value="Found 1 of 3" platforms="headless" />
     <step id="choose" action="tap" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
     <step id="expect-tree" action="expect-present" semantics-id="hub-overview.resources-tree" platforms="headless" />
     <step id="two-steps" action="tap" semantics-id="hub-overview.resources-depth" by="key" param="2" platforms="headless" />
@@ -1684,10 +1685,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="choose-kind" action="tap" semantics-id="hub-overview.resources-kind" by="key" param="host" platforms="headless" />
     <step id="expect-host" action="expect-present" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
     <step id="expect-only-host" action="expect-absent" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
+    <step id="expect-found-count" action="expect-text" semantics-id="hub-overview.resources-count" value="Found 1 among 3 of 221 cards" platforms="headless" />
     <step id="choose" action="tap" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
     <step id="expect-partial-links" action="expect-text" semantics-id="hub-overview.resources-partial" value="Links among 3 of 221 cards only." platforms="headless" />
     <step id="search-beyond" action="enter-text" semantics-id="hub-overview.resources-search" value="zzz" platforms="headless" />
     <step id="expect-none-among" action="expect-text" semantics-id="hub-overview.resources-empty" value="Nothing found among 3 of 221 cards." platforms="headless" />
+  </scenario>
+
+  <!-- A phone: the entries are chips, the chosen card opens over the list. -->
+  <scenario id="hub-resources-phone">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="open-screen" action="tap" semantics-id="hub-overview.nav-resources" platforms="headless" />
+    <step id="choose" action="tap" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
+    <step id="expect-tree" action="expect-present" semantics-id="hub-overview.resources-tree" platforms="headless" />
   </scenario>
 
   <!-- In a wide window a task is added through the plus of the open column. -->

@@ -17,6 +17,7 @@ previous-page	tap	hub-overview.resources-prev	-	-	-	-	-	yes	-
 search	enter-text	hub-overview.resources-search	-	-	-	rel	-	yes	-
 expect-found	expect-present	hub-overview.resources-row	-	-	-	-	key	yes	relay
 expect-filtered	expect-absent	hub-overview.resources-row	-	-	-	-	key	yes	edge
+expect-found-count	expect-text	hub-overview.resources-count	-	-	-	Found 1 of 3	-	yes	-
 choose	tap	hub-overview.resources-row	-	-	-	-	key	yes	relay
 expect-tree	expect-present	hub-overview.resources-tree	-	-	-	-	-	yes	-
 two-steps	tap	hub-overview.resources-depth	-	-	-	-	key	yes	2

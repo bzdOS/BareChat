@@ -3445,6 +3445,8 @@
     "hubResourcesSteps": "{count, plural, one{{count} шаг} few{{count} шага} other{{count} шагов}}",
     "hubResourcesLinksAmong": "Связи только среди {held} карточек из {all}.",
     "hubResourcesNoneAmong": "Среди {held} карточек из {all} не найдено.",
+    "hubResourcesFound": "Найдено {found} из {all}",
+    "hubResourcesFoundAmong": "Найдено {found} среди {held} карточек из {all}",
     "hubNavJournal": "Журнал",
     "hubNavResources": "Ресурсы",
     "hubReviewColumn": "Ревью",

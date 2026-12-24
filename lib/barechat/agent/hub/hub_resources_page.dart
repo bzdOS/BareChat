@@ -39,6 +39,9 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
   String? _kind;
   int _offset = 0;
   HubResources? _page;
+
+  /// [_page] answers a search or a chosen kind, so its count is of the found.
+  bool _narrowed = false;
   bool _failed = false;
   String? _chosen;
   int _asked = 0;
@@ -58,16 +61,19 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
 
   Future<void> _load() async {
     final turn = ++_asked;
+    final query = _query.text.trim(), kind = _kind;
     final page = await widget.ask({
-      'query': _query.text.trim(),
-      'type': ?_kind,
+      'query': query,
+      'type': ?kind,
       'offset': _offset,
     });
     // an older answer must not cover a newer one
     if (!mounted || turn != _asked) return;
     setState(() {
       _failed = page == null;
-      _page = page ?? _page;
+      if (page == null) return;
+      _page = page;
+      _narrowed = query.isNotEmpty || kind != null;
     });
   }
 
@@ -149,6 +155,14 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
     }
     final count = page == null || items.isEmpty
         ? null
+        : _narrowed
+        ? [
+            page.partial
+                ? l10n.hubResourcesFoundAmong(page.total, page.held, page.all)
+                : l10n.hubResourcesFound(page.total, page.all),
+            if (page.total > items.length)
+              l10n.hubShownOf(_offset + items.length, page.total),
+          ].join(' · ')
         : page.partial
         ? l10n.hubShownOf(page.held, page.all)
         : page.total > items.length

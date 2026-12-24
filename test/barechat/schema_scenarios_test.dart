@@ -989,7 +989,12 @@ Fixture _hubLocalFixture([
 /// The hub page over a package with resource cards: [cards] of the three, a
 /// page of them [pageSize] long; with [of] the core holds only these of that
 /// many.
-Fixture _hubResourcesFixture({required int cards, int pageSize = 100, int? of}) {
+Fixture _hubResourcesFixture({
+  required int cards,
+  int pageSize = 100,
+  int? of,
+  Size size = const Size(800, 1600),
+}) {
   final held = const [
     {'slug': 'check', 'type': 'component', 'degree': 1},
     {'slug': 'edge', 'type': 'host', 'degree': 1},
@@ -1071,6 +1076,7 @@ Fixture _hubResourcesFixture({required int cards, int pageSize = 100, int? of}) 
           },
         },
       ],
+    size,
   );
 }
 
@@ -2652,6 +2658,10 @@ final Map<String, Fixture> fixtures = {
   'hub-resources-empty': _hubResourcesFixture(cards: 0),
   'hub-resources-screen': _hubResourcesFixture(cards: 3, pageSize: 2),
   'hub-resources-partial': _hubResourcesFixture(cards: 3, of: 221),
+  'hub-resources-phone': _hubResourcesFixture(
+    cards: 3,
+    size: const Size(420, 900),
+  ),
   // a connected hub whose package reports: a card under review and the report parts
   'hub-reports': _hubLocalFixture(
     () => FakeHub()
