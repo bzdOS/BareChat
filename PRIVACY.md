@@ -7,22 +7,25 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Privacy
 
-BareChat runs on Android, Linux, and Windows. There is no web version. iOS and
-macOS build scaffolding exists but no release has been produced.
+This describes BareChat 0.7. BareChat is released for Android, Linux and
+Windows; there is no web version. The source also builds for macOS and iOS: a
+release carries those only when its page lists them, and earlier releases did
+(0.6.0 a macOS app, 0.6.1 an unsigned iOS package). What is written here about
+the app applies to those builds too.
 
 BareChat contains no analytics, no telemetry, no crash reporter, no advertising
 identifier, and no Google Play Services dependency. Nothing in this app reports
 anything to its developers.
 
-BareChat also has built-in AI agents. They are the one part of the app that can
-send the content of your messages to a service other than your homeserver: the
-model provider whose API key you save. Nothing is sent there until you save a
-key and write to the agent. What is sent, to whom, and how to stop it is in
-[AI agents](#agents).
+Three things can send the content of your messages or notes somewhere other than
+your homeserver, and each happens only when you set it up or ask for it: the
+[AI agent](#agents) (the model provider whose API key you save), the
+[task hub](#hub) connected to your own repository, and *Translate* on a message.
 
 *   [Matrix](#matrix)
 *   [Who else the app talks to](#who-else)
 *   [AI agents](#agents)
+*   [Task hub](#hub)
 *   [Local storage](#storage)
 *   [Encryption](#encryption)
 *   [App permissions](#app-permissions)
@@ -44,18 +47,22 @@ not a reimplementation in this repository.
 
 ## <a id="who-else" href="#who-else">#</a> Who else the app talks to
 
-Beyond the chosen homeserver, BareChat can make requests to these hosts. All of
-them are listed here because each one learns the device's IP address when it is
-contacted.
+Beyond the chosen homeserver, BareChat can connect to the following. Each one
+learns the device's IP address when it is contacted.
 
-| Host | When | Avoidable |
-| --- | --- | --- |
-| `raw.githubusercontent.com` | Fetching the recommended-homeserver list shown on the login screen. The list is currently still hosted in upstream FluffyChat's repository (`krille-chan/fluffychat/recommended_homeservers.json`). | Only by typing a homeserver address manually instead of opening the list. |
-| `tile.openstreetmap.org` | Rendering map tiles for a location pin or a live location share, in the in-app map view. | Yes — don't open a location message. |
-| the linked website itself | Building a link preview card. See below. | Yes — the setting is off by default. |
-| Tenor (`tenor.googleapis.com`) | GIF search, **only** if the build was compiled with a `TENOR_API_KEY`. No key is committed, so a build from this repository makes no Tenor requests at all and GIF search reports itself unavailable. | Yes. |
-| the model provider you configured for an agent (Anthropic, OpenRouter, OpenCode Zen, OpenCode Go, Command Code, Z.ai, or a base URL you typed) | Every agent request, and loading the provider's model list. Carries your conversation with the agent and any tool results. See [AI agents](#agents). | Yes — save no key and the agent cannot make a request. |
-| a UnifiedPush distributor | Push notifications, if the user set one up. See [Push notifications](#push-notifications). | Yes — no distributor means no push. |
+| Where | When | What it gets | Avoidable |
+| --- | --- | --- | --- |
+| `libretranslate.de` | You choose *Translate* on a message. | The text of that message, also from an encrypted room. | Yes — don't use *Translate*. |
+| `stun.l.google.com` (Google) | Setting up a voice or video call. | Your IP address. | Only by not making calls. |
+| the other side of a call, or your own TURN server | During a call. | The call's audio and video, and network addresses. | Set a TURN server in settings, or don't call. |
+| `tile.openstreetmap.org` | A map is shown for a location or a live location share. | Which map area you look at. | Yes — don't open a location message. |
+| the linked website | A link preview. See below. | The request for that page. | Yes — previews are off by default. |
+| `repo1.maven.org` (Android) | The first use of a feature that needs ONNX Runtime (background removal in the image editor) downloads that library. | The download request. | Yes — don't use the feature. |
+| your Jitsi server | Only if you set one in settings and open a Jitsi call. | What Jitsi needs for the call. | Yes — none is set by default. |
+| Tenor (`tenor.googleapis.com`) | GIF search, only in a build compiled with a `TENOR_API_KEY`. The source carries no key. | Your search words. | Yes. |
+| the model provider you configured | Agent requests and loading its model list. | See [AI agents](#agents). | Yes — save no key. |
+| your hub repository | Only after you connect one. | See [Task hub](#hub). | Yes — don't connect one. |
+| your UnifiedPush distributor | Push notifications, if you set one up. See [Push notifications](#push-notifications). | Notification payloads from your homeserver. | Yes. |
 
 ### Link previews
 
@@ -199,17 +206,13 @@ OpenRouter forwards your request to the model's own host, a further party.
   the app's preferences on the device and ring as local notifications (scheduled
   in the system on Android, iOS and macOS; on Linux and Windows a timer that only
   runs while the app is open). The title of a reminder is text the model wrote.
-- **MCP and the hub (desktop only).** You can start a local MCP server from a
-  command you type; it runs as an ordinary process with your user's rights and
-  inherits the app's environment, and BareChat cannot restrict what it does.
-  Tools you call by hand in that screen ask for confirmation, with the exact
-  arguments, every time. Separately, if a local task-and-journal hub program is
-  installed (found through an environment variable, your home directory or the
-  app's folder), the agent starts it as a local process and may call its read-only
-  tools (tasks, journal, presence, queue state) without asking, so their results,
-  which are your own notes, go to the model provider; adding a task or sending to a
-  queue asks first. If no such program is found, none of this happens, and the app
-  does not contact any hub server on its own.
+- **The task hub.** The agent can read your hub (tasks, reports, what changed,
+  who is active) without asking, and what it reads goes to the model provider.
+  Adding or changing a task and writing a report ask you first.
+- **MCP (desktop only).** You can start a local MCP server from a command you
+  type; it runs as an ordinary process with your user's rights and inherits the
+  app's environment, and BareChat cannot restrict what it does. Tools you call by
+  hand in that screen ask for confirmation, with the exact arguments, every time.
 
 ### Where it is stored on the device
 
@@ -244,29 +247,41 @@ OpenRouter forwards your request to the model's own host, a further party.
   in.
 - Take a chat back with *Stop the agent reading* in the same settings screen.
 - Delete a conversation to remove its text from the device. Remove the MCP
-  command to stop the desktop server from starting. A hub program is started
-  only if one is installed where the app looks.
+  command to stop the desktop server from starting.
 - Not signing in to Matrix keeps the agent away from your chats entirely: with
   no account it sees only its own conversations.
 
+## <a id="hub" href="#hub">#</a> Task hub
+
+The hub is part of the app. Its projects, tasks and reports are kept as files
+with a git history in the app's data directory; the app does not encrypt those
+files.
+
+Nothing of it leaves the device until you connect it to a git repository over
+ssh with a connection code. From then on the app exchanges with that repository
+after you change something and when you open or refresh the hub. What you write
+in the hub, together with a random name for this device, is stored there, and
+whoever can read the repository can read it. The key in the connection code is
+encrypted with a key kept in the platform secure storage; where there is no
+secure storage it is kept unencrypted and the app logs that.
+
 ## <a id="encryption" href="#encryption">#</a> Encryption
 
-All communication with a server uses transport encryption (HTTPS).
+Communication with the homeserver and the model provider uses HTTPS (a model
+server on your own machine may use plain HTTP); the hub repository is reached
+over ssh.
 
 End-to-end encryption uses [vodozemac](https://github.com/matrix-org/vodozemac)
-through `matrix-sdk-crypto`, and is enabled by default for private chats.
-Cross-signing, emoji (SAS) device verification, and encrypted key backup are
-supported.
+through `matrix-sdk-crypto`, and new direct chats and rooms are encrypted by
+default. Cross-signing, emoji (SAS) device verification and encrypted key backup
+are supported.
 
-In an end-to-end encrypted room, message text, edits, replies, and file
-contents are encrypted — the server cannot read them. The server still sees
-structural metadata: who sent an event, when, and in which room. Because
-`matrix-sdk` 0.18 leaves `m.reaction` events and every `m.relates_to` link
-outside the encrypted payload (see
-`native/vendor/matrix-sdk-0.18.0/src/room/futures.rs`), the server also sees
-every reaction in full and the linkage that says which message a reply, an
-edit, or a reaction targets. The text of the reply/edit itself stays
-encrypted, but its existence and target do not.
+In an end-to-end encrypted room, message text, edits, replies and file contents
+are encrypted — the server cannot read them. The server still sees who sent an
+event, when and in which room, and the part of an event that links it to another
+one (`m.relates_to`), which stays outside the encryption: which message a reply,
+an edit or a reaction is aimed at. **For a reaction that includes the emoji
+itself.**
 
 ## <a id="app-permissions" href="#app-permissions">#</a> App permissions
 
@@ -283,6 +298,7 @@ These are the Android permissions; iOS names differ where an iOS build exists.
 | `CAMERA` | Video calls, taking a photo to send, scanning a QR code. |
 | `BLUETOOTH`, `MODIFY_AUDIO_SETTINGS` | Audio routing during calls (headset, speaker). |
 | `WAKE_LOCK` | Keeping a call or an active live-location share alive. |
+| `RECEIVE_BOOT_COMPLETED` | Scheduling reminders again after the device restarts. |
 | `USE_BIOMETRIC` | Unlocking the app lock with a fingerprint or face. |
 
 Location is only read while the user is actively sharing it. Nothing on this
@@ -293,7 +309,7 @@ list is used for anything beyond the feature it is named for.
 BareChat uses [UnifiedPush](https://unifiedpush.org), and only UnifiedPush.
 There is no Firebase Cloud Messaging path — upstream FluffyChat's optional FCM
 support did not survive the rewrite to `matrix-rust-sdk`, and no Google push
-service is contacted.
+service is used.
 
 With UnifiedPush the user chooses their own distributor (for example ntfy, which
 can be self-hosted). BareChat registers a Matrix pusher pointing at that

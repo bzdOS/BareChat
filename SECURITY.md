@@ -33,7 +33,7 @@ the fix.
 Issues that *are* in scope here: the FFI boundary in
 `lib/barechat/backend/`, local storage and key handling in the app layer, the
 Rust crate under `native/barechat_core/`, deep-link and intent handling, app
-lock, the built-in agents in `lib/barechat/agent/` (what they may read and
+lock, the task hub and the key of its repository, the built-in agents in `lib/barechat/agent/` (what they may read and
 send, the confirmation before a message is sent, API-key storage, the MCP client
 that starts local processes on desktop), and anything in the build or packaging
 pipeline. The behaviour of a model provider, or of an MCP server you chose to run,
@@ -46,5 +46,5 @@ BareChat is maintained by volunteers, in the open, and is provided without
 warranty. There is no bug bounty. We will respond as quickly as we reasonably
 can and will credit you in the advisory unless you ask us not to.
 
-Because no public release channel exists yet, there is no supported-versions
-table: only `main` is maintained.
+Security fixes go into the next release; only the latest release and `main` are
+maintained.

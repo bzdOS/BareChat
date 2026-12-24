@@ -46,8 +46,8 @@ configured, and PRIVACY.md says exactly what, and how to keep it from happening.
   second, independently-maintained Dart reimplementation of the spec.
 - **Small surface.** No web target, no analytics, no telemetry, no crash
   reporter phoning home, no Google Play Services — push goes through UnifiedPush.
-  The app has no server of its own: it talks to your homeserver and, if you turn
-  an agent on, to the model provider you picked.
+  The app has no server of its own. [PRIVACY.md](PRIVACY.md#who-else) lists every
+  other place it can connect to and when.
 - **Agents that ask first.** The built-in agent runs on your own key. It reads a
   chat only after you opened that chat to it, and it sends a message only after
   you saw the exact room and text and pressed Send.
@@ -70,6 +70,8 @@ configured, and PRIVACY.md says exactly what, and how to keep it from happening.
 - 🔒 App lock with biometrics
 - 🤖 Built-in AI agents with your own key: several providers and models, reminders,
   reading chats you open to them, sending only after you confirm — see [Agents](#agents)
+- 🗂️ A task hub inside the app: projects and tasks on your own device, optionally
+  kept in your own git repository — see [Task hub](#task-hub)
 - 🔄 Interoperable with Element, Nheko, NeoChat, and every other Matrix client
 
 ## Agents
@@ -145,46 +147,54 @@ the agent chat) lets you start a local MCP server from a command you type, list
 its tools and call one by hand; every call asks for confirmation with the exact
 arguments. The server is an ordinary process running with your user's rights.
 
-**Task hub.** The app carries a task hub inside its core, on every platform, with
-no account and no other program: the *Hub* row in the chat list and on the login
-screen, or the hub button in the agent chat, opens the projects and their tasks.
-A fleet's working hub comes from a plain git repository over ssh: paste the
-connection code (the JSON you get when a key is issued for this device) on that
-page, in one paste. The device writes only to its own branch.
-The agent reads it without asking; adding or changing a task and writing a report
-ask first.
-
 **Turning it off.** The agent does nothing until you save a key. Remove the key
 in *AI agents / API key* and no request can be made. *Delete* on a conversation
 removes it from the device; the room access list in the same settings screen can
 be emptied one chat at a time. The agent is part of the app on every platform it is built for;
 MCP exists on desktop only.
 
+## Task hub
+
+The app carries a task hub inside its core, with no account on a server of ours
+and no other program to install: the *Hub* row in the chat list and on the login
+screen, or the hub button in the agent chat, opens your projects and their tasks.
+Each device keeps its own copy, readable without a network.
+
+The hub can be connected to your own git repository over ssh: on the hub page,
+paste the connection code (a JSON record with the repository address, its host
+key and a key for this device) in one paste. The device then exchanges with that
+repository after you change something and when you open or refresh the hub.
+
+The agent reads the hub without asking; adding or changing a task and writing a
+report ask first.
+
 ## Platform support
 
 | Platform | State |
 | --- | --- |
-| **Android** | Supported. Primary development and test target. APK. |
-| **Linux** | Supported, x86_64 and aarch64: `.deb` (Debian 12/13, Ubuntu 22.04/24.04), `.rpm` (Fedora, AlmaLinux/Rocky 9, openSUSE Leap/Tumbleweed), Arch package. Built against the oldest supported glibc (2.34). |
-| **Windows** | Supported. Zip. Packaging: see [`windows/README-packaging.md`](windows/README-packaging.md). |
-| **macOS** | App bundle, signed with an Apple Developer ID and notarized by Apple. |
-| **iOS / iPadOS** | Unsigned IPA for sideloading, or build from source in Xcode. |
-| **FreeBSD** | Native build; whether a given version ships a FreeBSD package is stated in its release notes. |
+| **Android** | Supported. Primary development and test target. APK for arm64-v8a, armeabi-v7a and x86_64. |
+| **Linux** | Supported. Packages are published for x86_64: `.deb`, `.rpm` (EL9 and SUSE) and an Arch package, built against glibc 2.34. |
+| **Windows** | Supported, x86_64. Portable zip. Packaging: see [`windows/README-packaging.md`](windows/README-packaging.md). |
+| **macOS** | Builds from source. A release carries a macOS download only when its page lists one. |
+| **iOS / iPadOS** | Builds from source in Xcode. A release carries an unsigned IPA only when its page lists one. |
 | **Web** | **Not supported** — the FFI backend has no web implementation. See [Web](#web-not-supported). |
 
 ## Installation
 
 Releases are on the [GitHub Releases](https://github.com/bzdOS/BareChat/releases)
-page. **Only the macOS app carries a paid signature**: it is signed with an Apple
-Developer ID and notarized by Apple. The Android APK is signed with the project's
-own key (not through Google Play), the Windows zip has no Authenticode
-certificate and the iOS IPA is unsigned, so those platforms show a warning or
-need your own signature on the first launch; the steps below get past it once.
-Check the SHA-256 sums published with each release before installing.
+page. The Android APK is signed with the project's own key (not through Google
+Play); the Windows zip has no Authenticode certificate and Linux packages are not
+GPG-signed, so your system may warn on the first launch. Check the downloads
+against the `SHA256SUMS` file of the release before installing:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+```
 
 ### Android
 
-Download the `.apk` asset of the release and open it. Android asks to allow installs
+Download `app-arm64-v8a-release-<version>.apk` (most phones; `armeabi-v7a` for
+32-bit ARM, `x86_64` for emulators) and open it. Android asks to allow installs
 from the app you opened it with (browser or file manager): allow it, then
 install. The APK is signed with the project's own release key, so later
 versions install over it as updates; an APK signed with a different key
@@ -193,69 +203,38 @@ uninstall first.
 
 ### Windows
 
-1. Download `BareChat-<version>-windows-x64.zip` and extract it to a folder
+1. Download `barechat-windows-x64-<version>.zip` and extract it to a folder
    of your choice (the app runs from that folder; it needs no installer).
 2. Run `barechat.exe`. SmartScreen shows "Windows protected your PC"
    («Система Windows защитила ваш компьютер»).
 3. Click **More info** («Подробнее»), then **Run anyway** («Выполнить в любом
    случае»). Windows remembers the choice for this file.
 
-### macOS
+### macOS and iOS / iPadOS
 
-The app of a release is signed with an Apple Developer ID and notarized by
-Apple, so Gatekeeper opens it without an override.
-
-1. Open the downloaded archive and drag **BareChat** to **Applications**.
-2. Open BareChat. macOS may say the app was downloaded from the Internet;
-   click **Open**.
-
-A copy you build yourself with `scripts/build-macos.sh` is only ad-hoc signed
-and not notarized. Gatekeeper blocks its first launch: open **System Settings →
-Privacy & Security**, scroll to the message about BareChat and click **Open
-Anyway**, then confirm with your password (on macOS 14 and older, Control-click
-the app in Finder and choose **Open**).
-
-### iOS / iPadOS
-
-The IPA is unsigned; it must be signed with your own Apple ID when installed.
-Use [SideStore](https://sidestore.io), [AltStore](https://altstore.io) or
-[Sideloadly](https://sideloadly.io):
-
-1. Install one of them on your computer/device as its documentation describes.
-2. Open `barechat-<version>.ipa` with it and sign in with your Apple ID.
-3. On the device, trust your Apple ID under **Settings → General → VPN &
-   Device Management**.
-
-With a free Apple ID the signature expires after 7 days; SideStore/AltStore
-refresh it for you. The IPA contains the Share extension and the notification
-service extension; each needs its own App ID, which counts towards the free
-account's App ID limit. Alternatively, build from source in Xcode with your own
-team (see [iOS / iPadOS](#ios--ipados-1) below).
+See [docs/install-apple-unsigned.md](docs/install-apple-unsigned.md).
 
 ### Linux
 
-Packages are not GPG-signed. Install the file for your distribution and
-architecture (`amd64`/`x86_64` or `arm64`/`aarch64`) with the local-file form
-of your package manager:
+Install the file for your distribution with the local-file form of your package
+manager:
 
 | Distribution | File | Command |
 | --- | --- | --- |
-| Debian 12/13, Ubuntu 22.04/24.04 | `barechat_<version>_amd64.deb` | `sudo apt install ./barechat_<version>_amd64.deb` |
-| Fedora, AlmaLinux 9, Rocky Linux 9 | `barechat-<version>-<release>.el9.x86_64.rpm` | `sudo dnf install ./barechat-<version>-<release>.el9.x86_64.rpm` |
-| openSUSE Leap 15.6, Tumbleweed | `barechat-<version>-<release>.suse.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./barechat-<version>-<release>.suse.x86_64.rpm` |
-| Arch Linux | `barechat-<version>-<release>-x86_64.pkg.tar.zst` | `sudo pacman -U ./barechat-<version>-<release>-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu | `barechat_<version>-<build>_amd64.deb` | `sudo apt install ./barechat_<version>-<build>_amd64.deb` |
+| Fedora, AlmaLinux 9, Rocky Linux 9 | `barechat-<version>-<build>.el9.x86_64.rpm` | `sudo dnf install ./barechat-<version>-<build>.el9.x86_64.rpm` |
+| openSUSE | `barechat-<version>-<build>.suse.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./barechat-<version>-<build>.suse.x86_64.rpm` |
+| Arch Linux | `barechat-<version>-<build>-x86_64.pkg.tar.zst` | `sudo pacman -U ./barechat-<version>-<build>-x86_64.pkg.tar.zst` |
 
 AlmaLinux and Rocky Linux need EPEL and CRB enabled first
 (`sudo dnf install epel-release && sudo crb enable`) for the tray library.
-A `PKGBUILD` is published next to the Arch package. Remove with the same
-package manager (`apt remove barechat`, `dnf remove barechat`,
-`zypper remove barechat`, `pacman -R barechat`).
+Remove with the same package manager.
 
 ### Known limitations
 
 * iOS: no notifications while the app is closed.
-* Windows and macOS: the first-launch warnings described above, because the
-  release carries no paid code-signing certificate.
+* Windows: the first-launch warning described above, because the release carries
+  no paid code-signing certificate.
 
 ## How to build
 
@@ -285,9 +264,8 @@ flutter build apk --release
 ```
 
 Release builds are minified and resource-shrunk by R8
-(`android/app/build.gradle.kts`). Signing falls back to a checked-in
-`dummy.keystore` unless you supply your own `android/key.properties`; real
-release signing happens in CI from repository secrets.
+(`android/app/build.gradle.kts`). Without your own `android/key.properties` a
+release build is signed with the debug key.
 
 ### Linux
 
@@ -372,10 +350,7 @@ added as a job that Dart starts and polls, not as a callback.
 with a `<verify>` text that says how to see the requirement hold. A requirement
 counts as done only when there is a test or a recorded check that shows it
 working, not merely code that looks plausible; anything unverified stays open.
-Every requirement is split until each half can be answered decisively.
-
-Current state, as printed by `python3 scripts/check_requirements_index.py`:
-529 requirements in 16 areas.
+`python3 scripts/check_requirements_index.py` prints the current state.
 
 The in-app "What's New" feature list is `requirements/features.xml`, one
 `<feature>` per shipped capability, written by hand; `dart run tool/gen.dart`

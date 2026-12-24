@@ -80,7 +80,8 @@ it waits for a disk, a server or a busy core.
   delivered message is no longer reported as still queued; a message deleted
   while its answer was lost, or around a restart, is deleted and not forgotten;
   a send answered with a temporary "not found" is retried.
-- **Reactions in encrypted rooms are encrypted.**
+- **Reactions in encrypted rooms are sent as encrypted events.** The server
+  still sees which emoji was put on which message.
 - **Messages of ignored users** no longer show in the chat list preview.
 - **A settings file that cannot be read** is set aside instead of being
   remembered as empty.
