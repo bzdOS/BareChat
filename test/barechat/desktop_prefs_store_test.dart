@@ -49,4 +49,42 @@ void main() {
     expect(await open().getAll(), hasLength(50));
     expect(File('${file.path}.tmp').existsSync(), isFalse);
   });
+
+  test('a read that failed is tried again and is not an empty file', () async {
+    // A directory in the file's place: the read fails the way it does on a
+    // file another process holds, for any user.
+    final blocker = Directory(file.path)..createSync();
+    final store = open();
+    await expectLater(store.getAll(), throwsA(isA<FileSystemException>()));
+    await expectLater(
+      store.setValue('Bool', 'flutter.b', true),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(store.writes, 0);
+    blocker.deleteSync();
+    file.writeAsStringSync('{"flutter.a":"one"}');
+    expect(await store.getAll(), {'flutter.a': 'one'});
+    expect(await store.setValue('Bool', 'flutter.b', true), isTrue);
+    expect(json.decode(file.readAsStringSync()), {
+      'flutter.a': 'one',
+      'flutter.b': true,
+    });
+  });
+
+  test('a damaged file is set aside and the preferences start empty', () async {
+    for (final damaged in <List<int>>[
+      utf8.encode('{"flutter.a":"on'),
+      [...utf8.encode('{"flutter.a":"'), 0xD0],
+      utf8.encode('[1]'),
+    ]) {
+      file.writeAsBytesSync(damaged);
+      final store = open();
+      expect(await store.getAll(), isEmpty);
+      expect(File('${file.path}.bad').readAsBytesSync(), damaged);
+      expect(file.existsSync(), isFalse);
+      expect(await store.setValue('Int', 'flutter.n', 1), isTrue);
+      expect(await open().getAll(), {'flutter.n': 1});
+      file.deleteSync();
+    }
+  });
 }

@@ -15,6 +15,12 @@
 /// which also keeps the old content if the process dies in between. Changes
 /// made while a write is running are written together by the next one; the
 /// future of a change completes when a file containing it is in place.
+///
+/// A read that failed (the file is held by another process, no access) is not
+/// remembered and not taken for empty preferences, so the next call reads
+/// again and nothing is written over a file that was never read. A file that
+/// was read but is not a JSON object (the stock stores write in place, a
+/// process can die half way) is set aside as `<name>.bad`.
 // END_DESKTOP_PREFS_STORE
 
 // START_DESKTOP_PREFS_STORE_DECL
@@ -59,14 +65,32 @@ class DesktopPrefsStore extends SharedPreferencesStorePlatform {
   Future<File> _file() async =>
       File('${(await _directory()).path}${Platform.pathSeparator}$_fileName');
 
-  Future<Map<String, Object>> _values() => _loading ??= _load();
+  Future<Map<String, Object>> _values() =>
+      _loading ??= _load().onError<Object>((e, stack) {
+        _loading = null;
+        Error.throwWithStackTrace(e, stack);
+      });
 
   Future<Map<String, Object>> _load() async {
     final file = await _file();
-    if (!await file.exists()) return <String, Object>{};
-    final text = await file.readAsString();
-    final data = text.isEmpty ? null : json.decode(text);
-    return data is Map ? data.cast<String, Object>() : <String, Object>{};
+    final List<int> bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } on PathNotFoundException {
+      return <String, Object>{};
+    }
+    if (bytes.isEmpty) return <String, Object>{};
+    try {
+      final data = json.decode(utf8.decode(bytes));
+      if (data is Map) return data.cast<String, Object>();
+    } on FormatException {
+      // Reported below; the exception quotes the content, so it is not logged.
+    }
+    await file.rename('${file.path}.bad');
+    debugPrint(
+      'Preferences file is damaged, kept as $_fileName.bad; starting empty',
+    );
+    return <String, Object>{};
   }
 
   Future<bool> _save() =>
