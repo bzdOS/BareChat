@@ -313,6 +313,19 @@ pub(crate) const SYNC_LONG_POLL: Duration = Duration::from_secs(30);
 // END_SYNC_ROUND_BUDGET
 pub(crate) const SYNC_ROUND_BUDGET: Duration = Duration::from_secs(60);
 
+/// (test builds) A shorter round budget for the loop against one mock server.
+#[cfg(test)]
+pub(crate) static TEST_ROUND_BUDGETS: Mutex<std::collections::BTreeMap<u16, Duration>> =
+    Mutex::new(std::collections::BTreeMap::new());
+
+fn round_budget(_port: Option<u16>) -> Duration {
+    #[cfg(test)]
+    if let Some(budget) = _port.and_then(|p| TEST_ROUND_BUDGETS.lock().unwrap().get(&p).copied()) {
+        return budget;
+    }
+    SYNC_ROUND_BUDGET
+}
+
 // START_SYNC_PROBE_TIMINGS
 /// purpose: Cadence and per-attempt connect timeout of the reachability
 ///   probe that cuts the backoff sleep. Two seconds each: a probe cycle
@@ -1102,12 +1115,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
     // another handle's of the same user and device) and wait for its end.
     let _start_guard = SYNC_START_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(task) = bc.sync_task.take() { task.abort(); }
-    let loop_key = format!(
-        "{}|{}|{}",
-        client.user_id().map(|u| u.to_string()).unwrap_or_default(),
-        client.device_id().map(|d| d.to_string()).unwrap_or_default(),
-        bc.db_path.clone().unwrap_or_default()
-    );
+    let loop_key = crate::sync_apply::session_key(&client, bc.db_path.as_deref());
+    let applied = crate::sync_apply::slot(&loop_key);
     stop_running_sync_loop(&loop_key);
     let loop_id = NEXT_SYNC_LOOP_ID.fetch_add(1, Ordering::SeqCst);
     let loop_ended = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
@@ -1145,6 +1154,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                 .port_or_known_default()
                 .map(|port| (host.to_owned(), port))
         });
+        let budget = round_budget(probe_target.as_ref().map(|t| t.1));
         let mut next = since_opt;
         // Exponential backoff on failure: 5s → 10s → … → 60s, reset on success.
         let mut delay = Duration::from_secs(5);
@@ -1172,14 +1182,16 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             // device keys, a closed client) go out beside the round, not
             // before it.
             crypto_flusher.kick();
-            // Hard wallclock bound on one round: the long-poll timeout inside
-            // sync_once only fires while the connection stays OPEN — on a
+            // Hard wallclock bound on the wait for the answer: the long-poll
+            // timeout of the request only fires while the connection stays OPEN — on a
             // blackholed route nothing ever answers, and without this bound a
             // single dead round holds the loop past any recovery window.
             startup_progress_update(&account, |p| p.sync_round_started());
             let counts_before = member_count_snapshot(&client);
+            // The bound covers the network only: a response being applied is
+            // never cut (see sync_apply).
             let resp =
-                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once_without_outgoing_requests(settings)).await;
+                crate::sync_apply::round(&client, &applied, next.as_deref(), settings, budget).await;
             // START_SYNC_BACKOFF_PROBE_GATE
             // purpose: Whether the round's backoff wait may be cut short by
             //   the reachability probe. Only a round the server never
@@ -1483,6 +1495,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         did_publish = true;
                     }
                     st.next_batch = Some(n);
+                    crate::sync_apply::published(&applied);
                     let wp = st.wake_port;
                     drop(st);
                     if did_publish { post_dart_signal(wp); }

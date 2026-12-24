@@ -734,7 +734,9 @@ pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
         // sqlite/crypto store connections are torn down with the tokio
         // reactor still active — see the comment in barechat_destroy.
         let asked = bc.account.remote_logout_done.swap(false, std::sync::atomic::Ordering::SeqCst);
+        let session = crate::sync_apply::session_key(&client, bc.db_path.as_deref());
         bc.rt.block_on(async move {
+            crate::sync_apply::settle(&session).await;
             if !asked {
                 end_session_on_server(client).await;
             } else {

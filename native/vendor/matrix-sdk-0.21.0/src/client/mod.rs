@@ -3877,6 +3877,31 @@ impl Client {
             }
         }
 
+        let response = self.sync_fetch(sync_settings).await?;
+        let response = self.sync_apply(response).await?;
+
+        #[cfg(feature = "e2e-encryption")]
+        if flush_outgoing_requests {
+            if let Err(e) = self.send_outgoing_requests().await {
+                error!(error = ?e, "Error while sending outgoing E2EE requests");
+            }
+        }
+
+        Ok(response)
+    }
+    // END_SYNC_WITHOUT_OUTGOING_REQUESTS
+
+    // START_SYNC_FETCH
+    // purpose: the network half of a sync round. Persists nothing, so a caller
+    //   may bound it by a deadline and drop it.
+    // input: sync settings.
+    // output: the server's answer, not yet applied.
+    // sideEffects: one /sync request.
+    /// Send one `/sync` request and return the answer without applying it.
+    pub async fn sync_fetch(
+        &self,
+        sync_settings: crate::config::SyncSettings,
+    ) -> Result<sync_events::v3::Response> {
         let token = match sync_settings.token {
             SyncToken::Specific(token) => Some(token),
             SyncToken::NoToken => None,
@@ -3897,22 +3922,28 @@ impl Client {
             request_config.timeout = Some(base_timeout + timeout);
         }
 
-        let response = self.send(request).with_request_config(request_config).await?;
+        Ok(self.send(request).with_request_config(request_config).await?)
+    }
+    // END_SYNC_FETCH
+
+    // START_SYNC_APPLY
+    // purpose: the local half of a sync round. It saves the new sync token
+    //   before it finishes, so dropping it midway loses the delta: a repeated
+    //   request gets the same next_batch and is answered with an empty
+    //   response. Never drop this future; run it to the end.
+    // input: an answer of sync_fetch.
+    // output: the processed response.
+    // sideEffects: stores state and the sync token, runs event handlers.
+    /// Apply an answer of [`Client::sync_fetch`] to the client.
+    pub async fn sync_apply(&self, response: sync_events::v3::Response) -> Result<SyncResponse> {
         let next_batch = response.next_batch.clone();
         let response = self.process_sync(response).await?;
-
-        #[cfg(feature = "e2e-encryption")]
-        if flush_outgoing_requests {
-            if let Err(e) = self.send_outgoing_requests().await {
-                error!(error = ?e, "Error while sending outgoing E2EE requests");
-            }
-        }
 
         self.inner.sync_beat.notify(usize::MAX);
 
         Ok(SyncResponse::new(next_batch, response))
     }
-    // END_SYNC_WITHOUT_OUTGOING_REQUESTS
+    // END_SYNC_APPLY
 
     /// Repeatedly synchronize the client state with the server.
     ///

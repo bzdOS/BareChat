@@ -212,6 +212,9 @@ mod tests_retry_send;
 mod autogen_ffi;
 #[cfg(test)]
 mod tests_sync_truncation;
+mod sync_apply;
+#[cfg(test)]
+mod tests_sync_cut;
 mod unread;
 mod chat_list;
 #[cfg(test)]

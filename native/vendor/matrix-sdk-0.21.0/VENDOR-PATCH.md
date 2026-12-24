@@ -18,6 +18,8 @@ BareChat carries a patched copy of `matrix-sdk` 0.21.0 (bumped from 0.18.0).
 
 - **Send outcome as a state** (`send_queue/mod.rs`, `RoomSendQueue::sent_event_id`): the queue remembers the event ids of the last 256 confirmed sends of a room, recorded before the request leaves the store, so a waiter that missed `SentEvent` still learns the send is done. Guarded by `barechat_core` `tests_media_idle_wait`.
 
+- **Sync split into fetch and apply** (`client/mod.rs`, `Client::sync_fetch`, `Client::sync_apply`): `process_sync` saves the sync token before it returns, so a deadline around the whole `sync_once` could drop an applied delta for good. BareChat bounds only the fetch and always runs the apply to its end. Guarded by `barechat_core` `tests_sync_cut`.
+
 ## libolm-compat
 0.21 dropped vodozemac `libolm-compat`. Not re-enabled. See crypto VENDOR-PATCH.md.
 

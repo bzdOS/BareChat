@@ -370,6 +370,7 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
         // client) would shut the runtime down first and client's drop would
         // panic ("no reactor running").
         let client = bc.client.take();
+        let session = client.as_ref().map(|c| crate::sync_apply::session_key(c, bc.db_path.as_deref()));
         // Stop background work so nothing writes to the handle after free.
         if let Some(task) = bc.sync_task.take() { task.abort(); }
         if let Some(task) = bc.redecrypt_task.take() { task.abort(); }
@@ -398,6 +399,7 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
             // after destroy this is the sole owning pointer.
             let bc = unsafe { Box::from_raw(owned as *mut BareChatClient) };
             bc.rt.block_on(async move {
+                if let Some(session) = session { crate::sync_apply::settle(&session).await; }
                 drop(crypto_flusher);
                 drop(notification_settings);
                 drop(auth_client);
