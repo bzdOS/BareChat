@@ -127,7 +127,8 @@ void main() {
         .state<_ScreenState>(find.byType(_Screen))
         .showError(const SessionClosedError(), label: 'X');
     await tester.pump();
-    expect(find.textContaining('Не выполнено'), findsOneWidget);
-    expect(find.textContaining('Exception'), findsNothing);
+    final said = tester.widget<SnackBar>(find.byType(SnackBar)).content as Text;
+    expect(said.data, contains('Не выполнено'));
+    expect(said.data, isNot(contains('Exception')));
   });
 }
