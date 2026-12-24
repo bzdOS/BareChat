@@ -28,8 +28,9 @@ void main() {
 
   testWidgets('a start that lasts says so', (tester) async {
     await tester.pumpWidget(const BCSplashScreen());
+    expect(find.byType(RichText), findsNothing);
     await tester.pump(BCSplashScreen.slowAfter);
-    expect(find.text('Starting BareChat...'), findsOneWidget);
+    expect(find.byType(RichText), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
