@@ -9,7 +9,8 @@
 // Run against a homeserver of your own:
 //   BC_WIRE_HS=http://127.0.0.1:PORT [BC_WIRE_TOKEN_FILE=...] \
 //     flutter test test/barechat/account_switch_wire_test.dart
-// Skipped when BC_WIRE_HS is not set.
+// Skipped when BC_WIRE_HS is not set, unless BC_WIRE_REQUIRED=1 (the headless
+// gate, which raises the server itself): there it fails instead.
 
 import 'dart:convert';
 import 'dart:io';
@@ -77,10 +78,12 @@ Future<void> _register(String hs, String name) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final hs = Platform.environment['BC_WIRE_HS'];
+  final required = Platform.environment['BC_WIRE_REQUIRED'] == '1';
 
   test(
     'what the first account\'s screen sends after the switch is not sent',
     () async {
+      expect(hs, isNotNull, reason: 'BC_WIRE_REQUIRED without BC_WIRE_HS');
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
       // The test binding answers every request with 400 unless told not to.
@@ -168,7 +171,7 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
       expect(senders, ['@${names[0]}:localhost', '@${names[1]}:localhost']);
     },
-    skip: hs == null ? 'BC_WIRE_HS is not set' : false,
+    skip: hs == null && !required ? 'BC_WIRE_HS is not set' : false,
     timeout: const Timeout(Duration(minutes: 3)),
   );
 }

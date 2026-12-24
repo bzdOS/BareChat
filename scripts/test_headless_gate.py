@@ -132,6 +132,25 @@ def fake_tests(path, code=0, out=GREEN_TESTS, need_bin=False):
     return log
 
 
+FAKE_HS = '''#!/usr/bin/env python3
+import http.server, os
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.send_header("content-length", "2"); self.end_headers(); self.wfile.write(b"{}")
+    def log_message(self, *a):
+        pass
+s = http.server.HTTPServer(("127.0.0.1", 0), H)
+open(__file__ + ".pid", "w").write(str(os.getpid()))
+s.serve_forever()
+'''
+
+
+def fake_hs(path):
+    path.write_text(FAKE_HS)
+    os.chmod(path, 0o755)
+    return str(path)
+
+
 def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, console_build=None,
         core_tests=(0, GREEN_TESTS)):
     fl, py, bd, cb, ct = (tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild",
@@ -149,6 +168,7 @@ def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, c
          "HG_CORE_EXPORTS_CMD": "true",
          "HG_CORE_TARGET_DIR": logs["target"],
          "HG_TOOL_TESTS_CMD": "true",
+         "HG_HS_BIN": fake_hs(tmp_path / "fhs"),
          "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
     e.update(env or {})
     p = subprocess.run(["bash", SCRIPT] + args, capture_output=True, text=True, env=e)
@@ -500,3 +520,37 @@ def test_gate_runs_the_runner_tests_by_default(tmp_path):
     p, logs = run(tmp_path, ["--core", "skip", "--app", "run"], env={"HG_TOOL_TESTS_CMD": ""})
     assert p.returncode == 0
     assert "test/tool/test_headless_runner.py" in argv(logs["python"])
+
+
+def wire_env_flutter(tmp_path):
+    """A flutter stub that records what it was told about the homeserver."""
+    path = tmp_path / "wireflutter"
+    seen = tmp_path / "wire.env"
+    path.write_text("#!/bin/sh\necho \"$BC_WIRE_REQUIRED $BC_WIRE_HS $E2E_HS\" >> '%s'\n" % seen)
+    os.chmod(path, 0o755)
+    return str(path), seen
+
+
+def test_app_part_gives_the_wire_tests_a_server_of_its_own_and_ends_it(tmp_path):
+    flutter, seen = wire_env_flutter(tmp_path)
+    p, _ = run(tmp_path, ["--core", "skip"], env={"HG_FLUTTER": flutter})
+    assert p.returncode == 0, p.stdout + p.stderr
+    required, url, e2e = seen.read_text().split()
+    assert required == "1" and url == e2e and url.startswith("http://127.0.0.1:")
+    pid = int((tmp_path / "fhs.pid").read_text())
+    assert not os.path.exists("/proc/%d" % pid), "the server outlived the gate"
+    assert not glob.glob(str(tmp_path / "headless-gate-hs-*")), "its data dir stayed"
+
+
+def test_no_homeserver_is_red_not_a_skip(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip"], env={"HG_HS_BIN": str(tmp_path / "absent")})
+    assert p.returncode == 1
+    assert "the wire tests have no homeserver" in last(p)
+    assert argv(logs["flutter"]) is None
+
+
+def test_narrowed_app_tests_without_a_wire_test_need_no_server(tmp_path):
+    p, _ = run(tmp_path, ["--core", "skip"],
+               env={"HG_HS_BIN": str(tmp_path / "absent"),
+                    "HG_APP_TESTS": "test/barechat/schema_scenarios_test.dart"})
+    assert p.returncode == 0, p.stdout

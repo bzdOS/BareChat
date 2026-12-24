@@ -20,7 +20,9 @@ import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const homeserver = 'http://127.0.0.1:18491'; // logging proxy -> 18490
+// BC_WIRE_HS points at another server; the default is a logging proxy -> 18490.
+final homeserver =
+    Platform.environment['BC_WIRE_HS'] ?? 'http://127.0.0.1:18491';
 
 // mrgd_wire:register_helper:start
 //   purpose: Register through the real path. The Rust side auto-completes an
@@ -74,6 +76,9 @@ void main() {
       // only be probed asynchronously, so the check lives here rather than in
       // the `skip:` argument.
       if (!await _mrgdIsListening()) {
+        if (Platform.environment['BC_WIRE_REQUIRED'] == '1') {
+          fail('no homeserver on $homeserver, and this run requires one');
+        }
         markTestSkipped(
           'SKIP: no homeserver on $homeserver — start the test server on '
           '127.0.0.1:18490 first, then re-run this file to exercise the real wire',
@@ -120,6 +125,12 @@ void main() {
         inviteUserIds: ['@$bobName:localhost'],
       );
       expect(roomId, isNotNull);
+      // The room is usable once a sync has brought it into the store.
+      await alice.syncStart();
+      await bob.syncStart();
+      for (var i = 0; i < 300 && await alice.getRoom(roomId!) == null; i++) {
+        await Future.delayed(const Duration(milliseconds: 100));
+      }
 
       // ── 3. Alice sends a message ──────────────────────────────────────────
       final ev1 = await alice.sendMessage(

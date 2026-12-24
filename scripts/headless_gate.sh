@@ -29,6 +29,8 @@
 #      HG_CONSOLE_JOBS (console scenarios run at once in --core console, default 6),
 #      HG_APP_TESTS (app test files for --app run, space-separated paths under the tree;
 #      unset = the whole test/ suite).
+# The app part raises the same kind of server for the wire tests (WIRE_TESTS) and
+# fails without one.
 # --core console is self-contained: it raises its own matrix-hs on a 127.0.0.1
 # port the system picks, with an empty data dir, registers a fresh user pair per console scenario, runs
 # the console scenarios (HG_CONSOLE_JOBS of them at once), tears the server down and
@@ -230,6 +232,62 @@ console_has_verbs() {
   return 0
 }
 
+# App tests that talk to a real homeserver. Elsewhere they skip without one; under
+# the gate they get this run's own and a skip is a failure (BC_WIRE_REQUIRED).
+WIRE_TESTS=(test/barechat/account_switch_wire_test.dart test/barechat/mrgd_wire_test.dart
+  test/barechat/multi_account_sync_test.dart)
+
+# purpose: raise a matrix-hs of this run's own: 127.0.0.1, a port the system picks,
+#   an empty data dir, open registration.
+# output: rc 0 and HS_URL; rc 1 and HS_ERR. stop_hs ends it by the pid kept here.
+start_hs() {
+  HS_ERR=""
+  HS_URL=""
+  if [ ! -x "$HG_HS_BIN" ]; then HS_ERR="matrix-hs binary not executable: $HG_HS_BIN"; return 1; fi
+  HS_DIR="$(mktemp -d "${TMPDIR:-/tmp}/headless-gate-hs-XXXXXX")" || { HS_ERR="cannot create data dir"; return 1; }
+  MATRIX_HS_LISTEN="127.0.0.1:0" MATRIX_HS_DATA_DIR="$HS_DIR" MATRIX_HS_SERVER_NAME="localhost" \
+    MATRIX_HS_REGISTRATION=open \
+    setsid nohup "$HG_HS_BIN" >"$HS_DIR/hs.log" 2>&1 </dev/null &
+  HS_PID=$!
+  local tries=0 port=""
+  while [ "$tries" -lt 300 ] && [ -e "/proc/$HS_PID" ]; do
+    port="$(listen_port_of "$HS_PID")"
+    [ -n "$port" ] && curl --noproxy "*" -fsS -o /dev/null "http://127.0.0.1:$port/_matrix/client/versions" 2>/dev/null && break
+    port=""
+    sleep 0.1; tries=$((tries+1))
+  done
+  if [ -z "$port" ]; then
+    HS_ERR="matrix-hs failed to start: $(tail -n 2 "$HS_DIR/hs.log" | tr '\n' ' ')"
+    return 1
+  fi
+  HS_URL="http://127.0.0.1:$port"
+}
+
+# purpose: end the homeserver start_hs raised, if any, and remove its data dir.
+stop_hs() {
+  if [ -n "${HS_PID:-}" ] && [ -e "/proc/$HS_PID" ]; then
+    kill "$HS_PID" 2>/dev/null
+    local i=0
+    while kill -0 "$HS_PID" 2>/dev/null && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+    kill -9 "$HS_PID" 2>/dev/null
+  fi
+  [ -n "${HS_DIR:-}" ] && rm -rf "$HS_DIR"
+  HS_PID=""
+  HS_DIR=""
+}
+
+# purpose: say whether the listed app test targets take in a wire test of this tree.
+wants_hs() {
+  local t w
+  for w in "${WIRE_TESTS[@]}"; do
+    [ -f "$ROOT/$w" ] || continue
+    for t in "$@"; do
+      [ "$t" = test ] || [ "$t" = "$w" ] && return 0
+    done
+  done
+  return 1
+}
+
 # purpose: run the app part (the app's flutter tests) and log it.
 # intent: The trunk gate runs the whole suite under test/ (the schema widget test is one of its
 #   files). Until 2026-12-21 this part ran only test/barechat/schema_scenarios_test.dart, so the
@@ -259,11 +317,21 @@ run_app() {
     APP_REASON="$CORE_LIB_ERR"
     return 0
   fi
+  local wire=()
+  if wants_hs "${targets[@]}"; then
+    if ! start_hs; then
+      APP_STATUS=fail
+      APP_REASON="the wire tests have no homeserver: $HS_ERR"
+      return 0
+    fi
+    wire=(BC_WIRE_HS="$HS_URL" E2E_HS="$HS_URL" BC_WIRE_REQUIRED=1)
+  fi
   (cd "$ROOT" && LD_LIBRARY_PATH="$HG_CORE_TARGET_DIR/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
     "${PREFIX[@]}" env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
-    "$HG_FLUTTER" test "${targets[@]}" --file-reporter json:"$OUT/app.json") \
+    ${wire[@]+"${wire[@]}"} "$HG_FLUTTER" test "${targets[@]}" --file-reporter json:"$OUT/app.json") \
     >"$OUT/app.log" 2>&1
   local rc=$?
+  stop_hs
   # The coverage evidence of a skipped platform step must survive a red suite (push_build
   # skip_uncovered): run the schema scenarios alone and append when the suite did not end green.
   if [ $rc -ne 0 ] && [ -f "$ROOT/test/barechat/schema_scenarios_test.dart" ]; then
@@ -318,45 +386,14 @@ run_console_selfcontained() {
     return 0
   fi
 
-  local port pidf user_a user_b pass rc
-  data_dir="$(mktemp -d "${TMPDIR:-/tmp}/headless-gate-hs-XXXXXX")" || { CORE_REASON="cannot create data dir"; return 0; }
-  pidf="$data_dir/hs.pid"
-  pid=""
+  local user_a user_b pass rc
   user_a="hg_${$}_${RANDOM}"
   user_b="hg_${$}_${RANDOM}_b"
   pass="hgpass_${$}_${RANDOM}"
-  hs_bin="$HG_HS_BIN"
+  if ! start_hs; then CORE_REASON="$HS_ERR"; return 0; fi
+  data_dir="$HS_DIR"
 
-  cleanup() {
-    if [ -n "${pid:-}" ] && [ -e "/proc/${pid}" ]; then
-      [ "$(readlink -f "/proc/${pid}/exe" 2>/dev/null)" = "$(readlink -f "${hs_bin:-}")" ] && kill "$pid" 2>/dev/null
-      local i=0
-      while [ -e "/proc/${pid}" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done
-      [ -e "/proc/${pid}" ] && kill -9 "$pid" 2>/dev/null
-    fi
-    [ -n "${data_dir:-}" ] && rm -rf "$data_dir"
-  }
-  trap cleanup EXIT
-  trap 'cleanup; exit 143' TERM
-
-  MATRIX_HS_LISTEN="127.0.0.1:0" MATRIX_HS_DATA_DIR="$data_dir" MATRIX_HS_SERVER_NAME="localhost" \
-    MATRIX_HS_REGISTRATION=open \
-    setsid nohup "$hs_bin" >"$data_dir/hs.log" 2>&1 </dev/null &
-  pid=$!
-  echo "$pid" > "$pidf"
-  local tries=0
-  port=""
-  while [ "$tries" -lt 300 ] && [ -e "/proc/$pid" ]; do
-    port="$(listen_port_of "$pid")"
-    [ -n "$port" ] && curl --noproxy "*" -fsS -o /dev/null "http://127.0.0.1:$port/_matrix/client/versions" 2>/dev/null && break
-    port=""
-    sleep 0.1; tries=$((tries+1))
-  done
-  if [ -z "$port" ]; then
-    CORE_REASON="matrix-hs failed to start: $(tail -n 2 "$data_dir/hs.log" | tr '\n' ' ')"
-    return 0
-  fi
-  export BARECHAT_HS="http://127.0.0.1:$port"
+  export BARECHAT_HS="$HS_URL"
   local hs_url="$BARECHAT_HS"
 
   # register two users
@@ -550,6 +587,10 @@ main() {
   OUT="${HG_OUT:-${TMPDIR:-/var/tmp}/headless-gate-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
   mkdir -p "$OUT" || usage_error "cannot create log dir"
   set_prefix
+  HS_PID=""
+  HS_DIR=""
+  trap stop_hs EXIT
+  trap 'stop_hs; exit 143' TERM
   run_app
   run_tool_tests
   run_core

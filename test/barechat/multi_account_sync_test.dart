@@ -207,6 +207,9 @@ void main() {
     'while account B is active — REQ-AUTH-004/REQ-PUSH-008',
     () async {
       if (!await _serverReachable()) {
+        if (Platform.environment['BC_WIRE_REQUIRED'] == '1') {
+          fail('no homeserver at $_hs, and this run requires one');
+        }
         markTestSkipped(
           'SKIP: no live Synapse reachable at $_hs — run integration_test/synapse '
           'or set E2E_HS to point at one',
@@ -243,6 +246,14 @@ void main() {
         name: 'Multi-account sync test room',
       );
       expect(roomId, isNotNull, reason: 'account A creates a room');
+      // The room is usable once a sync has brought it into the store.
+      expect(
+        await _waitUntilAsync(
+          () async => await BareChatBackend().getRoom(roomId!) != null,
+        ),
+        isTrue,
+        reason: 'the new room reaches account A',
+      );
       final fullB = '@$userB:${fullA!.split(':').last}';
       await BareChatBackend().inviteUser(roomId!, fullB);
 
