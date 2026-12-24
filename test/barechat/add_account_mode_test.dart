@@ -129,6 +129,17 @@ void main() {
       expect(find.text(_note), findsOneWidget);
       expect(find.text('BareChat Login'), findsNothing);
 
+      // A screen reader hears the button's name, not just its tooltip.
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester
+            .getSemantics(find.byKey(LoginKeys.addAccountClose))
+            .getSemanticsData()
+            .label,
+        contains('Close'),
+      );
+      semantics.dispose();
+
       // Close goes back to where the user was.
       await tester.tap(find.byKey(LoginKeys.addAccountClose));
       await tester.pumpAndSettle();

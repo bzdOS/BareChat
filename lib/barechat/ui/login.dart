@@ -1603,7 +1603,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 IconButton(
                   key: LoginKeys.addAccountClose,
                   tooltip: L10n.of(context).close,
-                  icon: const Icon(Icons.close),
+                  // The tooltip alone names it for a screen reader but leaves
+                  // it unreachable for every label-based finder; the icon's
+                  // semantic label is the name on the node itself.
+                  icon: Icon(Icons.close, semanticLabel: L10n.of(context).close),
                   onPressed: () => context.canPop()
                       ? context.pop()
                       : context.go('/bc/rooms'),
