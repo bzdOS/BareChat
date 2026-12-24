@@ -47,7 +47,7 @@ end
 -- view_parts:end
 local VIEW_PARTS = {
     "open", "journal", "closed", "graph", "attempts",
-    "morning", "whatsnew", "agenda", "thread", "presence", "laws",
+    "morning", "whatsnew", "agenda", "thread", "presence", "laws", "tempo", "machines",
 }
 local ROLE_OF = { open = "kanban", closed = "kanban" }
 
@@ -63,6 +63,10 @@ local PRESENT_WITHIN_SECS = 24 * 60 * 60
 --   sideEffects: none
 -- fallback_widget:end
 local FALLBACK_WIDGET = "HubFallback"
+
+-- Parts whose role the host's vocabulary parser does not know (it marks them
+-- "other"): their widget is found by name.
+local OWN_WIDGET = { tempo = "TempoLine", machines = "MachinesPlate" }
 
 -- first_widget:start
 --   purpose: The widget name the vocabulary assigns to a role (first name of
@@ -80,16 +84,92 @@ local function first_widget(vocab, role)
     return nil
 end
 
+-- The day a hub stamp falls on, as a count of days.
+local function day_of(stamp)
+    local y, m, d = tostring(stamp):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
+    if not y then
+        return nil
+    end
+    y, m, d = tonumber(y), tonumber(m), tonumber(d)
+    if m < 3 then
+        y, m = y - 1, m + 12
+    end
+    return 365 * y + y // 4 - y // 100 + y // 400 + (153 * (m - 3) + 2) // 5 + d
+end
+
+-- A time of a hub line in minutes: "YYYY-MM-DD HH:MM" (or with a T), or unix
+-- seconds or milliseconds.
+local function minute_of(stamp)
+    if type(stamp) == "number" then
+        local seconds = stamp > 1e11 and stamp // 1000 or stamp
+        return day_of("1970-01-01") * 1440 + math.floor(seconds / 60)
+    end
+    local day = day_of(stamp)
+    local h, m = tostring(stamp):match("^%d+%-%d+%-%d+[ T](%d%d):(%d%d)")
+    return day and day * 1440 + (tonumber(h) or 0) * 60 + (tonumber(m) or 0)
+end
+
+-- reviews:start
+--   purpose: Where the cross-project review of each task stands. A "review"
+--            event of kind "need" opens a round and names the projects; the
+--            latest "verdict" of each of them after it is that project's word.
+--   input:   task events from hub_tasks
+--   output:  map task id -> { marks = {"agree"|"object"|"pending"...},
+--            waiting = a project has not ruled yet }, for the rounds that are
+--            not all agreed
+--   sideEffects: none
+-- reviews:end
+local function reviews(events)
+    local rounds = {}
+    for i, ev in ipairs(events) do
+        if ev.ev == "review" and type(ev.r) == "table" then
+            rounds[#rounds + 1] = { ev = ev, at = minute_of(ev.ts) or 0, i = i }
+        end
+    end
+    table.sort(rounds, function(a, b)
+        if a.at ~= b.at then
+            return a.at < b.at
+        end
+        return a.i < b.i
+    end)
+    local need, said = {}, {}
+    for _, round in ipairs(rounds) do
+        local id, r = round.ev.id, round.ev.r
+        if r.kind == "need" then
+            need[id] = not r.exempt and r.need or nil
+            said[id] = {}
+        elseif r.kind == "verdict" and r.project then
+            said[id] = said[id] or {}
+            said[id][r.project] = r.verdict
+        end
+    end
+    local out = {}
+    for id, projects in pairs(need) do
+        local marks, waiting, open = {}, false, false
+        for i, project in ipairs(projects) do
+            local verdict = said[id][project]
+            marks[i] = (verdict == "agree" or verdict == "object") and verdict or "pending"
+            waiting = waiting or marks[i] == "pending"
+            open = open or marks[i] ~= "agree"
+        end
+        if open then
+            out[id] = { marks = marks, waiting = waiting }
+        end
+    end
+    return out
+end
+
 -- kanban_data:start
 --   purpose: Kanban columns of the room's tasks; the host folds the events into
 --            cards (add plus every later patch) and bounds them.
 --   input:   hub_task_cards(room_id) -> { total, items }, hub_presence() rows
 --   output:  table { tasks, columns: { open: {card...}, closed: {card...} } },
 --            card = { id, title, status, updated?, priority?, assignee?, dep?,
---            live? }; live = a fresh presence row works on the task
+--            live?, column? }; live = a fresh presence row works on the task,
+--            column = "work" for an open card with a live worker or in progress
 --   sideEffects: none
 -- kanban_data:end
-local function kanban_data(cards, present)
+local function kanban_data(cards, present, review)
     local busy = {}
     for _, p in ipairs(present) do
         if p.fresh and p.task_id and p.state ~= "waiting" and p.state ~= "exit" then
@@ -108,6 +188,11 @@ local function kanban_data(cards, present)
             status = c.status,
             updated = c.updated,
             live = busy[c.id],
+            checks = not c.closed and review[c.id] and review[c.id].marks or nil,
+            column = not c.closed
+                    and (review[c.id] and review[c.id].waiting and "review"
+                        or (busy[c.id] or c.status == "in_progress") and "work")
+                or nil,
         }
     end
     return { tasks = cards.total, columns = columns }
@@ -124,16 +209,23 @@ local function kanban_column(kanban, column)
     if #cards == 0 then
         return nil
     end
-    return { tasks = kanban.tasks, columns = { [column] = cards } }
+    local part = { tasks = kanban.tasks, columns = { [column] = cards } }
+    -- the board shows what is done; an older client folds the column as before
+    if column == "closed" then
+        part.collapsed = false
+    end
+    return part
 end
 
 -- graph_data:start
 --   purpose: Task graph of the room: a node per task id and an edge for every
 --            dependency a task event declares (depends_on), plus the length of
 --            the longest dependency chain (critical path; 0 without edges).
---            Cycles are cut by a visiting set.
+--            Cycles are cut by a visiting set. "items" describes the nodes an
+--            edge touches and "critical" names the tasks of the longest chain.
 --   input:   task cards from hub_task_cards(room_id).items
---   output:  table { nodes: {id...}, edges: {{from, to}...}, critical_path: number }
+--   output:  table { nodes: {id...}, edges: {{from, to}...}, critical_path: number,
+--            items: {{id, title?, state}...}, critical: {id...} }
 --   sideEffects: none
 -- graph_data:end
 local function graph_data(cards)
@@ -176,10 +268,45 @@ local function graph_data(cards)
             critical = d
         end
     end
+    local chain, items = {}, {}
     if #edges == 0 then
         critical = 0
+    else
+        local from, left = nodes, critical
+        while left > 0 do
+            local at
+            for _, n in ipairs(from) do
+                if longest(n) == left then
+                    at = n
+                    break
+                end
+            end
+            if not at then
+                break
+            end
+            chain[#chain + 1] = at
+            from, left = adj[at] or {}, left - 1
+        end
+        local known = {}
+        for _, card in ipairs(cards) do
+            known[card.id] = card
+        end
+        local seen = {}
+        for _, e in ipairs(edges) do
+            for _, id in ipairs({ e.from, e.to }) do
+                if not seen[id] then
+                    seen[id] = true
+                    local c = known[id]
+                    items[#items + 1] = {
+                        id = id,
+                        title = c and c.title or nil,
+                        state = c and (c.closed and "done" or c.status == "in_progress" and "work") or "open",
+                    }
+                end
+            end
+        end
     end
-    return { nodes = nodes, edges = edges, critical_path = critical }
+    return { nodes = nodes, edges = edges, critical_path = critical, items = items, critical = chain }
 end
 
 -- journal_rows:start
@@ -361,6 +488,12 @@ local function filled(list, part)
     return part
 end
 
+-- The graph is in the view only when some task waits for another.
+local function graph_part(cards)
+    local graph = graph_data(cards)
+    return filled(graph.edges, graph)
+end
+
 -- offered:start
 --   purpose: The actions of the view. "on" says where the client draws one
 --            ("task": in a card's dialog, it adds id; "project": a button, it
@@ -370,6 +503,87 @@ end
 --   output:  array of { id, on?, label?, fields?, writes }
 --   sideEffects: none
 -- offered:end
+local TEMPO_DAYS, TEMPO_WEEK, DAY = 14, 7, 1440
+local DONE = { done = true, closed = true }
+
+-- tempo_data:start
+--   purpose: How fast the project closes tasks. The host hands over only the
+--            newest events, so the days counted are the full days those events
+--            reach back, up to 14; the rate is over up to 7 of them and says
+--            how many. Under a full day there is no tempo. Closed of all comes
+--            from the card counts alone.
+--   input:   hub_task_cards() result, task events, hub_now() stamp
+--   output:  { closed, total, per_day = "3.2", span = days of the rate,
+--            days = {n...} oldest first, today, blocked } or nil
+--   sideEffects: none
+-- tempo_data:end
+local function tempo_data(cards, events, now)
+    local done, oldest = {}, nil
+    for _, ev in ipairs(events) do
+        local at = minute_of(ev.ts)
+        oldest = at and math.min(at, oldest or at) or oldest
+        local of = type(ev.patch) == "table" and ev.patch or type(ev.t) == "table" and ev.t or ev
+        if ev.id and of.status ~= nil then
+            done[ev.id] = DONE[of.status] and ev.ts or nil
+        end
+    end
+    local moment = minute_of(now)
+    local covered = moment and oldest and math.min(TEMPO_DAYS, (moment - oldest) // DAY) or 0
+    if covered < 1 then
+        return nil
+    end
+    local span, days, week, today = math.min(TEMPO_WEEK, covered), {}, 0, 0
+    for i = 1, covered do
+        days[i] = 0
+    end
+    for _, stamp in pairs(done) do
+        local at = minute_of(stamp)
+        local ago = at and math.max(0, moment - at) // DAY
+        if ago and ago < covered then
+            days[covered - ago] = days[covered - ago] + 1
+            week = week + (ago < span and 1 or 0)
+        end
+        today = today + (day_of(stamp) == day_of(now) and 1 or 0)
+    end
+    local blocked = 0
+    for _, c in ipairs(cards.items) do
+        if not c.closed and c.status == "blocked" then
+            blocked = blocked + 1
+        end
+    end
+    return {
+        closed = cards.total - cards.open,
+        total = cards.total,
+        per_day = string.format("%.1f", week / span),
+        span = span,
+        days = days,
+        today = today,
+        blocked = blocked,
+    }
+end
+
+-- machines_data:start
+--   purpose: How many machines write this hub now: the distinct nodes with a
+--            task event or a journal line in the last 7 days.
+--   input:   task events, journal tail, hub_now() stamp
+--   output:  { n } or nil when none
+--   sideEffects: none
+-- machines_data:end
+local function machines_data(events, tail, now)
+    local seen, n, moment = {}, 0, minute_of(now)
+    for _, list in ipairs({ events, tail }) do
+        for _, line in ipairs(list) do
+            local at = minute_of(line.ts)
+            if type(line.node) == "string" and not seen[line.node] and at and moment
+                and moment - at <= TEMPO_WEEK * DAY then
+                seen[line.node] = true
+                n = n + 1
+            end
+        end
+    end
+    return n > 0 and { n = n } or nil
+end
+
 local function words(en, ru)
     return { en = en, ru = ru }
 end
@@ -456,16 +670,25 @@ function hub_widget_view(room_id)
     local cards = hub_task_cards(room)
     local attempts = attempts_data(events, tail)
     local thread = card_data(hub_tasks(room))
-    local kanban = kanban_data(cards, present)
+    local all_events = hub_tasks(room)
+    local kanban = kanban_data(cards, present, reviews(all_events))
+    local tempo = tempo_data(cards, all_events, hub_now())
+    local morning = filled(tail, digest_data(tail))
+    if morning and tempo then
+        morning.closed_today, morning.blocked = tempo.today, tempo.blocked
+        morning.critical_path = graph_data(cards.items).critical_path
+    end
     local data = {
         open = kanban_column(kanban, "open"),
         closed = kanban_column(kanban, "closed"),
-        graph = filled(cards.items, graph_data(cards.items)),
+        graph = graph_part(cards.items),
         presence = filled(people, { people = people }),
         laws = filled(laws, { laws = laws }),
         journal = filled(tail, journal_data(tail)),
         attempts = filled(attempts.attempts, attempts),
-        morning = filled(tail, digest_data(tail)),
+        morning = morning,
+        tempo = tempo,
+        machines = machines_data(all_events, tail, hub_now()),
         whatsnew = filled(tail, digest_data(tail)),
         -- thread_card:start
         --   purpose: Card (task root plus its answers, each with the agent
@@ -482,6 +705,9 @@ function hub_widget_view(room_id)
         local part, role = data[key], ROLE_OF[key] or key
         if part ~= nil then
             local name = first_widget(vocab, role)
+            for _, known in ipairs(OWN_WIDGET[role] and vocab.names or {}) do
+                name = known == OWN_WIDGET[role] and known or name
+            end
             local w = { role = role, composition = {} }
             for _, n in ipairs(vocab.by_role[role] or {}) do
                 w.composition[#w.composition + 1] = n
@@ -609,14 +835,22 @@ end
 --            Folds the raw events of hub_tasks (the newest ones of the scope,
 --            oldest first), so what they say is the current text. A task none
 --            of them gives a text for answers with its card's title and
---            complete = false when that title is at the card's limit.
+--            complete = false when that title is at the card's limit. A text the
+--            host cut (cut = true on its event; an older host marks nothing and
+--            cuts at 400 characters) is not complete either.
 --   input:   id, project (optional slug or room id; narrows the events read)
 --   output:  { id, title?, text?, status?, assignee?, complete }
 --   sideEffects: none (reads only)
 -- task_get:end
 local CARD_TITLE_CHARS = 160
+local OLD_HOST_CUT_CHARS = 400
 local TASK_FIELDS = { "title", "text" }
 local NOT_FIELDS = { attempt = true, review = true, retro = true, del = true }
+
+local function chars(s)
+    local _, n = s:gsub("[^\128-\191]", "")
+    return n
+end
 
 function ACTIONS.task_get(args)
     local id = required(args, "id")
@@ -624,7 +858,7 @@ function ACTIONS.task_get(args)
     if not card then
         error("unknown task " .. id, 0)
     end
-    local out = { id = id }
+    local out, cut = { id = id }, {}
     for _, ev in ipairs(hub_tasks(named_project(args) or "!hubd-hub:hubd")) do
         if (ev.id or ev.task) == id and not NOT_FIELDS[ev.ev] then
             local of = type(ev.t) == "table" and ev.t
@@ -633,15 +867,15 @@ function ACTIONS.task_get(args)
             for _, key in ipairs(TASK_FIELDS) do
                 if type(of[key]) == "string" and of[key] ~= "" then
                     out[key] = of[key]
+                    cut[key] = ev.cut == true or (ev.cut == nil and chars(of[key]) == OLD_HOST_CUT_CHARS)
                 end
             end
         end
     end
-    out.complete = true
+    out.complete = not (cut.title or cut.text)
     if not (out.title or out.text) then
         out.title = card.title
-        local _, chars = card.title:gsub("[^\128-\191]", "")
-        out.complete = chars < CARD_TITLE_CHARS
+        out.complete = chars(card.title) < CARD_TITLE_CHARS
     end
     out.status = card.status
     out.assignee = card.assignee
