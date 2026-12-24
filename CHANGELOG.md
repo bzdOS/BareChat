@@ -22,8 +22,9 @@ it waits for a disk, a server or a busy core.
 - The new Matrix libraries convert the local store on first start. Going back to
   0.6 afterwards is not supported.
 - Before upgrading, make sure you have your recovery key.
-- Windows: this release has the portable zip. Close the app and unpack the new
-  files; your data is kept in the user profile, not beside the program.
+- Windows: close the app, then run `BareChat-Setup-0.7.0.exe`, or unpack the
+  portable zip over your copy; your data is kept in the user profile, not beside
+  the program.
 
 ### Added
 

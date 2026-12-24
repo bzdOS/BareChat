@@ -174,7 +174,7 @@ report ask first.
 | --- | --- |
 | **Android** | Supported. Primary development and test target. APK for arm64-v8a, armeabi-v7a and x86_64. |
 | **Linux** | Supported. Packages are published for x86_64: `.deb`, `.rpm` (EL9 and SUSE) and an Arch package, built against glibc 2.34. |
-| **Windows** | Supported, x86_64. Portable zip. Packaging: see [`windows/README-packaging.md`](windows/README-packaging.md). |
+| **Windows** | Supported, x86_64. Installer and portable zip. Packaging: see [`windows/README-packaging.md`](windows/README-packaging.md). |
 | **macOS** | Builds from source. A release carries a macOS download only when its page lists one. |
 | **iOS / iPadOS** | Builds from source in Xcode. A release carries an unsigned IPA only when its page lists one. |
 | **Web** | **Not supported** — the FFI backend has no web implementation. See [Web](#web-not-supported). |
@@ -183,7 +183,7 @@ report ask first.
 
 Releases are on the [GitHub Releases](https://github.com/bzdOS/BareChat/releases)
 page. The Android APK is signed with the project's own key (not through Google
-Play); the Windows zip has no Authenticode certificate and Linux packages are not
+Play); the Windows installer and zip have no Authenticode certificate and Linux packages are not
 GPG-signed, so your system may warn on the first launch. Check the downloads
 against the `SHA256SUMS` file of the release before installing:
 
@@ -203,9 +203,10 @@ uninstall first.
 
 ### Windows
 
-1. Download `barechat-windows-x64-<version>.zip` and extract it to a folder
-   of your choice (the app runs from that folder; it needs no installer).
-2. Run `barechat.exe`. SmartScreen shows "Windows protected your PC"
+1. Download `BareChat-Setup-<version>.exe` and run it; it installs for the
+   current user. Or download `barechat-windows-x64-<version>.zip` and extract it
+   to a folder of your choice (the app runs from that folder).
+2. Start BareChat (`barechat.exe` for the zip). SmartScreen shows "Windows protected your PC"
    («Система Windows защитила ваш компьютер»).
 3. Click **More info** («Подробнее»), then **Run anyway** («Выполнить в любом
    случае»). Windows remembers the choice for this file.
