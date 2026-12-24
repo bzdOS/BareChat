@@ -1222,7 +1222,7 @@ mixin ChatMediaSender on BCChatViewState {
   /// Picks and reads media under the "preparing files" state; a cancelled
   /// preparation stages nothing.
   Future<void> _prepareMedia(Future<List<XFile>> Function() pick) async {
-    final stage = await _preparing.run(() async => _readPickedMedia(await pick()));
+    final stage = await _preparing.pickThenRead(pick, _readPickedMedia);
     stage?.call();
   }
 
@@ -1486,15 +1486,14 @@ mixin ChatMediaSender on BCChatViewState {
     // AND handle a failure if it happens anyway.
     ClipboardImage? shot;
     try {
-      shot = await _preparing.run(() async {
-        final xFile = await picker.pickImage(source: ImageSource.camera);
-        if (xFile == null) return null;
-        return ClipboardImage(
+      shot = await _preparing.pickThenRead(
+        () => picker.pickImage(source: ImageSource.camera),
+        (xFile) async => ClipboardImage(
           await xFile.readAsBytes(),
           _mimeFor(xFile),
           xFile.name,
-        );
-      });
+        ),
+      );
     } catch (e) {
       if (mounted) showError(e, label: L10n.of(context).cameraCaptureFailed);
       return;

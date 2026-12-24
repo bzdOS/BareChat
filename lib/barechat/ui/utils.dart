@@ -7,7 +7,7 @@
 // END_UI_UTILS
 
 import 'dart:async' show Completer, Timer;
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
@@ -18,7 +18,8 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -1301,11 +1302,22 @@ Future<String?> pickAndUploadImage(BuildContext context) async {
   }
 }
 
-/// The time between asking a picker for files and having them: Android and iOS
-/// copy the picked files into the app's cache before the call returns, which
-/// for a large video is many seconds with nothing on screen. file_picker's
-/// `onFileLoading` is not called on Linux, Windows or macOS, so the state
-/// covers the whole call instead.
+Future<FilePickerResult> _withBytes(FilePickerResult result) async =>
+    FilePickerResult([
+      for (final file in result.files)
+        if (file.bytes != null || file.path == null)
+          file
+        else
+          PlatformFile(
+            name: file.name,
+            size: file.size,
+            path: file.path,
+            bytes: await File(file.path!).readAsBytes(),
+          ),
+    ]);
+
+/// The time between picking files and having them ready, which for a large
+/// video is many seconds with nothing on screen.
 class FilePreparation extends ChangeNotifier {
   /// Shorter waits are not shown, so a quick pick does not flicker.
   static const Duration showAfter = Duration(milliseconds: 300);
@@ -1315,6 +1327,29 @@ class FilePreparation extends ChangeNotifier {
   bool _disposed = false;
 
   bool get visible => _shown.isNotEmpty;
+
+  /// Android and iOS copy the picked files into the app's cache before the
+  /// picking call returns, while the system's own screen covers the app. On the
+  /// desktop the call returns paths, and until then the app is in sight behind
+  /// the dialog with nothing being prepared yet.
+  static bool get pickerCopies =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// [read] applied to what [pick] returns, under this state: from the start of
+  /// [pick] where the picker copies, from its return elsewhere. Null when
+  /// nothing was picked or [cancel] came first.
+  Future<R?> pickThenRead<P, R>(
+    Future<P?> Function() pick,
+    Future<R?> Function(P picked) read,
+  ) async {
+    Future<R?> readPicked(P? picked) async =>
+        picked == null ? null : await read(picked);
+    if (pickerCopies) return run(() async => readPicked(await pick()));
+    final picked = await pick();
+    return picked == null ? null : run(() => read(picked));
+  }
 
   /// The result of [work], or null when [cancel] came first: what [work]
   /// delivers after that is dropped.
@@ -1382,13 +1417,18 @@ Future<FilePickerResult?> pickFilesOrShowError(
   bool withData = false,
   FilePreparation? preparation,
 }) async {
+  // Where the preparation starts only after the dialog, the bytes are read
+  // here, under it, and not inside the picking call. The web has no paths.
+  final readAfter =
+      withData && preparation != null && !kIsWeb && !FilePreparation.pickerCopies;
+
   Future<FilePickerResult?> pick() => !kIsWeb && Platform.isLinux
       ? LinuxFilePickerWithParent.pickFiles(
           dialogTitle: dialogTitle,
           type: type,
           allowedExtensions: allowedExtensions,
           allowMultiple: allowMultiple,
-          withData: withData,
+          withData: withData && !readAfter,
         )
       : FilePicker.platform.pickFiles(
           // Windows: without an owner the dialog can drop behind the app, and
@@ -1398,10 +1438,14 @@ Future<FilePickerResult?> pickFilesOrShowError(
           type: type,
           allowedExtensions: allowedExtensions,
           allowMultiple: allowMultiple,
-          withData: withData,
+          withData: withData && !readAfter,
         );
   try {
-    return await (preparation == null ? pick() : preparation.run(pick));
+    if (preparation == null) return await pick();
+    return await preparation.pickThenRead(
+      pick,
+      (result) async => readAfter ? await _withBytes(result) : result,
+    );
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

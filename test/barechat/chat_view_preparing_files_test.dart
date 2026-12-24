@@ -5,6 +5,7 @@
 // the app may spend many seconds copying them: the composer says so, offers to
 // cancel, and does not offer to record a voice message meanwhile.
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -25,6 +26,7 @@ class _SlowFilePicker extends FilePicker {
   // Created by the call itself, inside the test's fake-async zone: a completer
   // made in setUp would deliver outside it and no pump would ever see it.
   late Completer<FilePickerResult?> files;
+  bool? askedForBytes;
 
   @override
   Future<FilePickerResult?> pickFiles({
@@ -40,7 +42,10 @@ class _SlowFilePicker extends FilePicker {
     bool withReadStream = false,
     bool lockParentWindow = false,
     bool readSequential = false,
-  }) => (files = Completer<FilePickerResult?>()).future;
+  }) {
+    askedForBytes = withData;
+    return (files = Completer<FilePickerResult?>()).future;
+  }
 
   void deliver() => files.complete(
     FilePickerResult([
@@ -147,4 +152,42 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(BCPendingFilesBar), findsNothing);
   });
+
+  testWidgets(
+    'on the desktop an open dialog prepares nothing: no row, the record button '
+    'stays, and the picked file is read from its path afterwards',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('preparing');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/notes.txt')..writeAsStringSync('notes');
+
+      await pumpChatView(tester);
+      await startPick(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(ChatFinders.preparingFiles, findsNothing);
+      expect(primaryIcon(tester), Icons.mic);
+      expect(picker.askedForBytes, isFalse);
+
+      picker.files.complete(
+        FilePickerResult([
+          PlatformFile(name: 'notes.txt', size: 5, path: file.path),
+        ]),
+      );
+      // A real file read: each of its steps needs the real event loop and then
+      // a pump to run the continuation.
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+
+      final bar = tester.widget<BCPendingFilesBar>(
+        find.byType(BCPendingFilesBar),
+      );
+      expect(bar.files.single.size, 5);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
 }
