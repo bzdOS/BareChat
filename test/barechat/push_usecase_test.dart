@@ -1543,4 +1543,16 @@ void main() {
       );
     },
   );
+
+  test('Android without a distributor: nothing that opens the connector '
+      'database is called', () async {
+    final platform = _FakeUnifiedPushPlatform();
+    UnifiedPushPlatform.instance = platform;
+    final push = PushUseCase(BareChatBackend())..isAndroid = true;
+    await push.init();
+    expect(await push.currentDistributor(), isNull);
+    await push.unregisterAccountInstance('@a:localhost');
+    expect(platform.calls.toSet(), {'getDistributors'});
+    expect(platform.unregisteredInstances, isEmpty);
+  });
 }

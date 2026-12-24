@@ -84,6 +84,21 @@ class PushUseCase {
   final _notifPlugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
+  /// Set once the UnifiedPush callbacks are wired.
+  bool _pushWired = false;
+
+  @visibleForTesting
+  bool isAndroid = Platform.isAndroid;
+
+  /// purpose: Whether this Android device has no distributor to talk to.
+  /// intent: the connector keeps a database and opens it on the app's main
+  ///   thread, which is also the thread the UI runs on, at every call that
+  ///   asks for the saved distributor or registers; on a slow disk that
+  ///   freezes the app for seconds. Listing distributors only asks the
+  ///   package manager, so with none installed nothing else is called.
+  Future<bool> _noDistributor() async =>
+      isAndroid && (await UnifiedPush.getDistributors()).isEmpty;
+
   /// REQ-PUSH-015: how many times this instance issued the
   /// notification-permission ask. The persisted [kPushPermissionAskedKey]
   /// is what a cold start reads; this counter is the per-process
@@ -184,8 +199,23 @@ class PushUseCase {
     } catch (e) {
       debugPrint('PushUseCase: notifications unavailable: $e');
     }
+    await _wireUnifiedPush();
+    _initialized = true;
+  }
+
+  /// purpose: Wire the UnifiedPush callbacks and finish registration; does
+  ///   nothing on an Android device without a distributor, so that one
+  ///   installed later is picked up by the next call.
+  Future<void> _wireUnifiedPush() async {
+    if (_pushWired) return;
     // Регистрируем UnifiedPush (не требует Google)
     try {
+      if (await _noDistributor()) {
+        debugPrint('UnifiedPush: no distributor available on this device');
+        onPushUnavailable?.call();
+        return;
+      }
+      _pushWired = true;
       final alreadySaved = await UnifiedPush.initialize(
         // REQ-AUTH-004/REQ-PUSH-008: `instance` (ignored here before this
         // fix) is exactly how a killed-process push identifies WHICH
@@ -222,7 +252,6 @@ class PushUseCase {
     } catch (e) {
       debugPrint('UnifiedPush not available: $e');
     }
-    _initialized = true;
   }
 
   /// purpose: Issue the OS notification-permission ask once per install
@@ -354,7 +383,8 @@ class PushUseCase {
   Future<List<String>> availableDistributors() => UnifiedPush.getDistributors();
 
   /// purpose: The distributor currently saved for push, if any.
-  Future<String?> currentDistributor() => UnifiedPush.getDistributor();
+  Future<String?> currentDistributor() async =>
+      await _noDistributor() ? null : await UnifiedPush.getDistributor();
 
   /// purpose: Explicitly pick a distributor and (re-)register with it. Once
   /// saved, the next app start's [completeRegistration] sees it as
@@ -362,6 +392,8 @@ class PushUseCase {
   /// app never silently switches the user's chosen provider.
   Future<void> chooseDistributor(String distributor) async {
     await UnifiedPush.saveDistributor(distributor);
+    // installed after the start: the callbacks are not wired yet
+    if (isAndroid) await _wireUnifiedPush();
     await UnifiedPush.register();
   }
 
@@ -475,6 +507,8 @@ class PushUseCase {
   Future<void> registerAccountInstance(String userId) async {
     if (userId.isEmpty || Platform.isLinux) return;
     await init();
+    if (await _noDistributor()) return;
+    if (isAndroid) await _wireUnifiedPush();
     await registerAccountInstanceUnguarded(userId);
   }
 
@@ -498,6 +532,7 @@ class PushUseCase {
   /// consuming push slots for an account that no longer exists locally.
   Future<void> unregisterAccountInstance(String userId) async {
     if (userId.isEmpty || Platform.isLinux) return;
+    if (await _noDistributor()) return;
     await unregisterAccountInstanceUnguarded(userId);
   }
 
