@@ -48,7 +48,6 @@ const _swept = {
 /// changes the number and has to be swept or explained here.
 const _elsewhere = <String, int>{
   // Memory only: a dialog field, an attachment flag, a form step.
-  'lib/barechat/ui/backup_page.dart': 1,
   'lib/barechat/ui/login.dart': 1,
   'lib/barechat/ui/widgets/chat_input.dart': 1,
   'lib/barechat/ui/widgets/dialogs.dart': 1,
