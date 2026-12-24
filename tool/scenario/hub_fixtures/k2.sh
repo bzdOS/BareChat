@@ -625,7 +625,9 @@ k2_view_verdict() {  # <case>
 }
 
 k2_hub_view_cases() {
-  local built view status reason sum
+  local built view status reason sum app
+  # the versions follow the built-in package, so that raising it needs no edit
+  app="$(sed -n 's/^version = "\([0-9]*\)"$/\1/p' "$K2_PLUGIN/manifest.toml")"
   sum="$(sha256sum < "$BC_CONSOLE_BIN")"
   k2_life_setup view
   K2_CASE_OK=1
@@ -642,14 +644,14 @@ k2_hub_view_cases() {
   printf 'notes\n' > "$K2_LIFE/merge/notes.md"
   k2_publish_change "k2 notes"
   status="$(k2_plugin_after_sync)"
-  k2_view_wants "no package" "$status" app 2
+  k2_view_wants "no package" "$status" app "$app"
   if [ "$(k2_view)" != "$built" ] || [ -n "$(k2_result plugin.reason "$status")" ]; then
     echo "k2 hub view: no package: the view or the reason changed: $status" >&2
     K2_CASE_OK=0
   fi
   k2_view_verdict "no package, the view stays"
 
-  k2_publish_package 3 'local built = hub_widget_view
+  k2_publish_package $((app + 1)) 'local built = hub_widget_view
 function hub_widget_view(room_id)
   local view = built(room_id)
   view.widgets[#view.widgets + 1] =
@@ -658,7 +660,7 @@ function hub_widget_view(room_id)
 end'
   status="$(k2_plugin_after_sync)"
   view="$(k2_view)"
-  k2_view_wants "newer package" "$status" hub 3
+  k2_view_wants "newer package" "$status" hub $((app + 1))
   if k2_has_widget "$built" MetricSpark || ! k2_has_widget "$view" MetricSpark; then
     echo "k2 hub view: newer package: the view does not show the package's widget: ${view:0:400}" >&2
     K2_CASE_OK=0
@@ -670,11 +672,11 @@ end'
   k2_view_verdict "newer package from git, same binary"
 
   # A package with an error in its code: what ran before keeps running.
-  k2_publish_package 4 'this is not lua ('
+  k2_publish_package $((app + 2)) 'this is not lua ('
   status="$(k2_plugin_after_sync)"
   reason="$(k2_result plugin.reason "$status")"
-  k2_view_wants "broken package" "$status" hub 3
-  if [ "$(k2_view)" != "$view" ] || [[ "$reason" != *"version 4"* ]]; then
+  k2_view_wants "broken package" "$status" hub $((app + 1))
+  if [ "$(k2_view)" != "$view" ] || [[ "$reason" != *"version $((app + 2))"* ]]; then
     echo "k2 hub view: broken package: the view changed or the reason does not name it: '$reason'" >&2
     K2_CASE_OK=0
   fi
