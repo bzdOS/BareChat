@@ -404,7 +404,7 @@ DRIVER_ONLY_SCENARIOS = {"empty-account-rows", "hub-find-project-narrow", "hub-f
                           "agent-settings-keys", "agent-settings-access",
                           "chatlist-sections",
                           "user-settings-loading", "room-settings-encryption",
-                          "hub-local-tasks", "hub-connect", "hub-key-unavailable",
+                          "hub-local-tasks", "hub-task-text", "hub-connect", "hub-key-unavailable",
                          "hub-load-resumes",
                          # wave 1 of the media place: the same tables run on the
                          # console driver against the real core

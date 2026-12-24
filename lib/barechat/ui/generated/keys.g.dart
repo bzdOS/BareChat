@@ -710,6 +710,9 @@ abstract final class HubOverviewIds {
   static const columnOpen = 'hub-overview.column-open';
   static const columnClosed = 'hub-overview.column-closed';
   static const taskStatus = 'hub-overview.task-status';
+  static const taskMeta = 'hub-overview.task-meta';
+  static const taskText = 'hub-overview.task-text';
+  static const taskTextPartial = 'hub-overview.task-text-partial';
   static const invite = 'hub-overview.invite';
   static const connect = 'hub-overview.connect';
   static const syncState = 'hub-overview.sync-state';

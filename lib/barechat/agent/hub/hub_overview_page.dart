@@ -262,36 +262,38 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   }
 
   // START_HUB_PAGE_STATUS
-  /// purpose: a tapped card asks the new status and writes it.
+  /// purpose: a tapped card shows the whole task and asks the new status.
   Future<void> _pickStatus(String id) async {
-    final l10n = L10n.of(context);
+    final card = _cardOf(id);
+    final project = _room?.slug;
     final status = await showDialog<String>(
       context: context,
-      builder: (context) => SimpleDialog(
-        children: [
-          for (final (value, label) in [
-            ('open', l10n.hubStatusOpen),
-            ('in_progress', l10n.hubStatusInProgress),
-            ('blocked', l10n.hubStatusBlocked),
-            ('done', l10n.hubStatusDone),
-            ('closed', l10n.hubStatusClosed),
-          ])
-            Semantics(
-              identifier: HubOverviewIds.taskStatus,
-              button: true,
-              child: SimpleDialogOption(
-                onPressed: () => Navigator.of(context).pop(value),
-                child: Text(label),
-              ),
-            ),
-        ],
-      ),
+      builder: (context) =>
+          _TaskDialog(core: _core, id: id, project: project, card: card),
     );
     if (status == null || !mounted) return;
     final set = await _guard(
       () => _core.call('task_set', {'id': id, 'status': status}),
     );
     if (set && mounted) await _reload();
+  }
+
+  /// The card of task [id] in the view on screen; empty when it is not there.
+  Map<Object?, Object?> _cardOf(String id) {
+    final widgets = _view?['widgets'];
+    if (widgets is! List) return const {};
+    for (final entry in widgets) {
+      final data = entry is Map ? entry['data'] : null;
+      final columns = data is Map ? data['columns'] : null;
+      if (columns is! Map) continue;
+      for (final column in columns.values) {
+        if (column is! List) continue;
+        for (final card in column) {
+          if (card is Map && card['id'] == id) return card;
+        }
+      }
+    }
+    return const {};
   }
   // END_HUB_PAGE_STATUS
 
@@ -931,3 +933,159 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     ),
   );
 }
+
+// START_HUB_PAGE_TASK_DIALOG
+/// The core cuts a card's title here.
+const _cardTitleChars = 160;
+
+/// purpose: one task's whole text, what is known of it and the statuses to
+///   choose from; pops the chosen status.
+/// intent: the card's title is on screen at once, the full text takes its place
+///   when the hub's plugin answers `task_get`. A plugin without that action
+///   leaves the title, said to be the beginning when the card cut it.
+class _TaskDialog extends StatefulWidget {
+  final HubCore core;
+  final String id;
+  final String? project;
+  final Map<Object?, Object?> card;
+
+  const _TaskDialog({
+    required this.core,
+    required this.id,
+    required this.project,
+    required this.card,
+  });
+
+  @override
+  State<_TaskDialog> createState() => _TaskDialogState();
+}
+
+class _TaskDialogState extends State<_TaskDialog> {
+  late String _text = '${widget.card['title'] ?? ''}';
+
+  /// Null until the plugin has answered or failed.
+  bool? _complete;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  Future<void> _read() async {
+    final shown = _text;
+    var text = shown;
+    var complete = shown.runes.length < _cardTitleChars;
+    try {
+      final answer = await widget.core.call('task_get', {
+        'id': widget.id,
+        'project': ?widget.project,
+      });
+      if (answer is Map) {
+        final full = {
+          for (final part in [answer['title'], answer['text']])
+            if (part is String && part.isNotEmpty) part,
+        }.join('\n\n');
+        if (full.isNotEmpty) {
+          text = full;
+          complete = answer['complete'] == true;
+        }
+      }
+    } on HubError catch (e) {
+      HubCore.journal('hub_task_text_unread', e);
+    }
+    if (!mounted) return;
+    setState(() {
+      _text = text;
+      _complete = complete;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final height = MediaQuery.sizeOf(context).height;
+    final updated = widget.card['updated'];
+    final assignee = widget.card['assignee'];
+    final meta = [
+      widget.id,
+      if (assignee is String && assignee.isNotEmpty) assignee,
+      if (updated is num)
+        formatTimestamp(
+          updated.toInt() * 1000,
+          Localizations.maybeLocaleOf(context),
+        ),
+    ].join(' · ');
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 560, maxHeight: height * 0.85),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                identifier: HubOverviewIds.taskMeta,
+                container: true,
+                child: Text(meta, style: theme.textTheme.bodySmall),
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Semantics(
+                    identifier: HubOverviewIds.taskText,
+                    container: true,
+                    child: SelectableText(_text),
+                  ),
+                ),
+              ),
+              if (_complete == false)
+                Semantics(
+                  identifier: HubOverviewIds.taskTextPartial,
+                  container: true,
+                  child: Text(
+                    l10n.hubTaskTextPartial,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+              const Divider(),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: height * 0.35),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (final (value, label) in [
+                        ('open', l10n.hubStatusOpen),
+                        ('in_progress', l10n.hubStatusInProgress),
+                        ('blocked', l10n.hubStatusBlocked),
+                        ('done', l10n.hubStatusDone),
+                        ('closed', l10n.hubStatusClosed),
+                      ])
+                        Semantics(
+                          identifier: HubOverviewIds.taskStatus,
+                          button: true,
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).pop(value),
+                            child: Text(label),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// END_HUB_PAGE_TASK_DIALOG

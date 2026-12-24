@@ -1479,6 +1479,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="column-open" kind="list" semantics-id="hub-overview.column-open" />
     <widget id="column-closed" kind="list" semantics-id="hub-overview.column-closed" />
     <widget id="task-status" kind="button" semantics-id="hub-overview.task-status" />
+    <widget id="task-meta" kind="text" semantics-id="hub-overview.task-meta" />
+    <widget id="task-text" kind="text" semantics-id="hub-overview.task-text" />
+    <widget id="task-text-partial" kind="text" semantics-id="hub-overview.task-text-partial" />
     <widget id="invite" kind="text-field" semantics-id="hub-overview.invite" />
     <widget id="connect" kind="button" semantics-id="hub-overview.connect" />
     <widget id="sync-state" kind="text" semantics-id="hub-overview.sync-state" />
@@ -1526,6 +1529,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <scenario id="hub-key-unavailable">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-key-unavailable" action="expect-present" semantics-id="hub-overview.key-unavailable" platforms="headless" />
+  </scenario>
+
+  <!-- A task longer than its card: the window shows it to its end, and the
+       status is changed from there. -->
+  <scenario id="hub-task-text">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report: gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, and send it on Friday" platforms="headless" />
+    <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
+    <step id="open-card" action="tap" semantics-id="hub-overview.column-open" value="write the report: gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, and send it on Friday" platforms="headless" />
+    <step id="expect-end" action="expect-text" semantics-id="hub-overview.task-text" value="write the report: gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, and send it on Friday" platforms="headless" />
+    <step id="expect-meta" action="expect-present" semantics-id="hub-overview.task-meta" platforms="headless" />
+    <!-- The plugin here has no task_get: a card this long is said to be the
+         beginning. -->
+    <step id="expect-partial" action="expect-present" semantics-id="hub-overview.task-text-partial" platforms="headless" />
+    <step id="close-task" action="tap" semantics-id="hub-overview.task-status" value="Closed" platforms="headless" />
+    <step id="expect-none-open" action="expect-absent" semantics-id="hub-overview.column-open" platforms="headless" />
   </scenario>
 
   <scenario id="hub-local-tasks">

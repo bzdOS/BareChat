@@ -3375,6 +3375,7 @@
   "hubClosedTasks": "Закрытые",
   "hubNewTask": "Новая задача",
   "hubAddTask": "Добавить задачу",
+  "hubTaskTextPartial": "Показано только начало текста",
   "hubStatusOpen": "Открыта",
   "hubStatusInProgress": "В работе",
   "hubStatusBlocked": "Заблокирована",

@@ -9,6 +9,7 @@ import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -167,6 +168,47 @@ void main() {
     expect(hub.calls.last.$1, 'barechat_hub_call');
     expect(hub.calls.last.$2, ['task_add', '{"title":"x"}']);
   });
+
+  for (final (language, partial) in const [('en', false), ('en', true)]) {
+    testWidgets('a tapped card shows the whole task, narrow with large type '
+        '($language, ${partial ? 'plugin without task_get' : 'full text'})', (
+      t,
+    ) async {
+      final long = 'first line\n${'word ' * 400}the end';
+      final cut = long.substring(0, 160);
+      final hub = FakeHub()
+        ..tasks.add({'id': 't1', 'title': cut, 'project': 'home', 'closed': false})
+        ..fullTexts = partial ? null : {'t1': long};
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      t.platformDispatcher.localesTestValue = [Locale(language)];
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      await _openPage(t, hub, size: const Size(360, 800));
+      await t.tap(find.byType(HubTaskCard));
+      await t.pumpAndSettle();
+      final shown = t
+          .widget<SelectableText>(
+            find.descendant(
+              of: _id(HubOverviewIds.taskText),
+              matching: find.byType(SelectableText),
+            ),
+          )
+          .data;
+      expect(shown, partial ? cut : long);
+      expect(
+        _id(HubOverviewIds.taskTextPartial),
+        partial ? findsOneWidget : findsNothing,
+      );
+      expect(_read(t, _id(HubOverviewIds.taskMeta)), startsWith('t1'));
+      expect(_id(HubOverviewIds.taskStatus), findsNWidgets(5));
+      // the last of the five: closed
+      final status = _id(HubOverviewIds.taskStatus).last;
+      await t.ensureVisible(status);
+      await t.tap(status);
+      await t.pumpAndSettle();
+      expect(_id(HubOverviewIds.columnOpen), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   for (final size in const [Size(390, 800), Size(1200, 800)]) {
     testWidgets('a task is added, is open, is closed, is closed (${size.width})', (t) async {

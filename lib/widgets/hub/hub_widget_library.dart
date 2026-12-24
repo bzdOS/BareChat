@@ -149,7 +149,7 @@ Widget _columnHead(DataSource source, String label) {
           children: [
             Icon(collapsed ? Icons.chevron_right : Icons.expand_more, size: 18),
             const SizedBox(width: 4),
-            text,
+            Flexible(child: text),
           ],
         ),
       ),

@@ -2473,6 +2473,7 @@ final Map<String, Fixture> fixtures = {
       ..state = {'state': 'offline', 'joined': true, 'key_storage': 'sealed'},
   ),
   // the hub without an account: add a task, close it
+  'hub-task-text': _hubLocalFixture(() => FakeHub()..fullTexts = null),
   'hub-local-tasks': _hubLocalFixture(
     () => FakeHub()
       ..cardFields = const {

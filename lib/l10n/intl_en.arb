@@ -5026,6 +5026,7 @@
   "hubClosedTasks": "Closed",
   "hubNewTask": "New task",
   "hubAddTask": "Add task",
+  "hubTaskTextPartial": "Only the beginning of the text is shown",
   "hubStatusOpen": "Open",
   "hubStatusInProgress": "In progress",
   "hubStatusBlocked": "Blocked",

@@ -75,6 +75,10 @@ class FakeHub {
   /// The `kind` beside the error of an export in [errors].
   final errorKinds = <String, String>{};
 
+  /// What `task_get` answers by task id, the card's title for one not named;
+  /// null is a plugin without that action.
+  Map<String, String>? fullTexts = {};
+
   /// Holds `barechat_hub_join` open until completed.
   Completer<void>? joining;
 
@@ -187,6 +191,16 @@ class FakeHub {
         final task = tasks.firstWhere((t) => t['id'] == args['id']);
         task['closed'] = const {'done', 'closed'}.contains(args['status']);
         return {'id': args['id']};
+      case 'task_get':
+        if (fullTexts case final texts?) {
+          final task = tasks.firstWhere((t) => t['id'] == args['id']);
+          return {
+            'id': args['id'],
+            'title': texts[args['id']] ?? task['title'],
+            'complete': true,
+          };
+        }
+        return <String, Object?>{};
       case 'task_list':
         return {'total': tasks.length, 'items': tasks};
     }

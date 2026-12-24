@@ -1,0 +1,11 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes
+type-title	enter-text	hub-overview.new-task	-	-	-	write the report: gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, and send it on Friday	-	yes
+add-task	tap	hub-overview.add-task	-	-	-	-	-	yes
+open-card	tap	hub-overview.column-open	-	-	-	write the report: gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, and send it on Friday	-	yes
+expect-end	expect-text	hub-overview.task-text	-	-	-	write the report: gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, gather the numbers, and send it on Friday	-	yes
+expect-meta	expect-present	hub-overview.task-meta	-	-	-	-	-	yes
+expect-partial	expect-present	hub-overview.task-text-partial	-	-	-	-	-	yes
+close-task	tap	hub-overview.task-status	-	-	-	Closed	-	yes
+expect-none-open	expect-absent	hub-overview.column-open	-	-	-	-	-	yes

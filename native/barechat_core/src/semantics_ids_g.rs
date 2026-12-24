@@ -369,6 +369,9 @@ pub mod hub_overview {
     pub const COLUMN_OPEN: &str = "hub-overview.column-open";
     pub const COLUMN_CLOSED: &str = "hub-overview.column-closed";
     pub const TASK_STATUS: &str = "hub-overview.task-status";
+    pub const TASK_META: &str = "hub-overview.task-meta";
+    pub const TASK_TEXT: &str = "hub-overview.task-text";
+    pub const TASK_TEXT_PARTIAL: &str = "hub-overview.task-text-partial";
     pub const INVITE: &str = "hub-overview.invite";
     pub const CONNECT: &str = "hub-overview.connect";
     pub const SYNC_STATE: &str = "hub-overview.sync-state";
