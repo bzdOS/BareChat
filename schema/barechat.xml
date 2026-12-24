@@ -1490,6 +1490,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="machines" kind="text" semantics-id="hub-overview.machines" />
     <widget id="morning-report" kind="button" semantics-id="hub-overview.morning-report" />
     <widget id="whats-new" kind="button" semantics-id="hub-overview.whats-new" />
+    <widget id="new-task-open" kind="button" semantics-id="hub-overview.new-task-open" />
     <widget id="task-status" kind="button" semantics-id="hub-overview.task-status" />
     <widget id="task-meta" kind="text" semantics-id="hub-overview.task-meta" />
     <widget id="task-text" kind="text" semantics-id="hub-overview.task-text" />
@@ -1589,6 +1590,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="close-morning" action="tap-text" value="Close" platforms="headless" />
     <step id="open-news" action="tap" semantics-id="hub-overview.whats-new" platforms="headless" />
     <step id="expect-news-line" action="expect-text" value="shipped" platforms="headless" />
+  </scenario>
+
+  <!-- In a wide window a task is added through the plus of the open column. -->
+  <scenario id="hub-wide-add">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="open-field" action="tap" semantics-id="hub-overview.new-task-open" platforms="headless" />
+    <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
+    <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
+    <step id="expect-open" action="expect-text" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
   </scenario>
 
   <scenario id="hub-local-tasks">

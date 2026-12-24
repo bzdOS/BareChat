@@ -21,7 +21,7 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
-import 'package:barechat/widgets/hub/hub_widgets.dart' show hubTextColor;
+import 'package:barechat/widgets/hub/hub_widgets.dart' show HubMachinesPlate, hubTextColor;
 import 'package:flutter/material.dart';
 
 /// Identity the app writes under in the hub.
@@ -371,21 +371,32 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       body: LayoutBuilder(
         builder: (context, size) {
           final wide = size.maxWidth >= _sideListFrom;
+          // A wide board takes the project's head and the new task field.
+          final desk =
+              size.maxWidth - 241 >= hubBoardFrom &&
+              _room != null &&
+              _viewRoom == _room?.id &&
+              _taskTotal() != null;
           final content = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _syncLine(context),
               if (!wide && _rooms.length > 1 && _rooms.length <= _stripUpTo)
                 _projectStrip(),
-              if (_room case final room?)
+              if (_room case final room? when !desk)
                 _projectHead(
                   context,
                   room,
                   pick: !wide && _rooms.length > _stripUpTo,
                 ),
-              _newTaskRow(l10n),
+              if (!desk) _newTaskRow(l10n),
               if (_empty) _emptyHint(context),
-              Expanded(child: _board()),
+              Expanded(
+                child: _board(
+                  header: desk ? _projectHead(context, _room!) : null,
+                  composer: desk ? _newTaskRow(l10n, autofocus: true) : null,
+                ),
+              ),
             ],
           );
           if (!wide) return content;
@@ -395,12 +406,19 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
               Container(
                 width: 240,
                 color: scheme.surfaceContainerLowest,
-                child: HubProjectList(
-                  rooms: _rooms,
-                  chosen: _room?.id,
-                  name: _name,
-                  onChoose: _choose,
-                  filter: _rooms.length > _plainListUpTo,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: HubProjectList(
+                        rooms: _rooms,
+                        chosen: _room?.id,
+                        name: _name,
+                        onChoose: _choose,
+                        filter: _rooms.length > _plainListUpTo,
+                      ),
+                    ),
+                    if (desk) ?_machines(),
+                  ],
                 ),
               ),
               const VerticalDivider(width: 1),
@@ -713,7 +731,24 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     return null;
   }
 
-  Widget _board() {
+  /// The machines plate under the project list; nothing before an exchange.
+  Widget? _machines() {
+    final at = _sync.at;
+    final widgets = _view?['widgets'];
+    if (at == null || widgets is! List) return null;
+    for (final entry in widgets) {
+      if (entry is! Map || entry['type'] != 'MachinesPlate') continue;
+      if (entry['data'] case {'n': final num n}) {
+        return Padding(
+          padding: const EdgeInsets.all(8),
+          child: HubMachinesPlate(n.toInt(), at),
+        );
+      }
+    }
+    return null;
+  }
+
+  Widget _board({Widget? header, Widget? composer}) {
     final view = _view;
     if (view != null) {
       final stale = _viewRoom != _room?.id;
@@ -727,6 +762,8 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                 package: view,
                 onTask: _pickStatus,
                 exchangedAt: _sync.at,
+                header: header,
+                composer: composer,
                 openCount: _rooms
                     .where((r) => r.id == _viewRoom)
                     .firstOrNull
@@ -873,7 +910,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
         ),
       );
 
-  Widget _newTaskRow(L10n l10n) => Padding(
+  Widget _newTaskRow(L10n l10n, {bool autofocus = false}) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 8, 6, 0),
     child: Row(
       children: [
@@ -882,6 +919,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             identifier: HubOverviewIds.newTask,
             child: TextField(
               controller: _title,
+              autofocus: autofocus,
               decoration: InputDecoration(
                 hintText: l10n.hubNewTask,
                 isDense: true,

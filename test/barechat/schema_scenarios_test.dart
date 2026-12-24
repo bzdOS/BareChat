@@ -2581,6 +2581,8 @@ final Map<String, Fixture> fixtures = {
         {'type': 'MachinesPlate', 'role': 'machines', 'data': {'n': 2}},
       ],
   ),
+  // a wide window: the new task field opens from the open column's head
+  'hub-wide-add': _hubLocalFixture(FakeHub.new, const Size(1400, 1600)),
   // the hub without an account: connect a fleet hub by its invitation
   'hub-connect': _hubLocalFixture(
     () => FakeHub()
@@ -3183,6 +3185,22 @@ void main() {
 
   test('the generated headless step tables exist', () {
     expect(files, isNotEmpty);
+  });
+
+  // A scenario without its table is not run at all, and nothing would say so.
+  test('every headless scenario of the schema has its step table', () {
+    final schema = File('schema/barechat.xml').readAsStringSync();
+    final declared = {
+      for (final m in RegExp(r'<scenario id="([^"]+)"[^>]*>(.*?)</scenario>',
+              dotAll: true)
+          .allMatches(schema))
+        if (RegExp(r'platforms="[^"]*\bheadless\b').hasMatch(m[2]!)) m[1]!,
+    };
+    final tables = {
+      for (final f in files) f.uri.pathSegments.last.split('.').first,
+    };
+    expect(declared.difference(tables), isEmpty,
+        reason: 'run python3 scripts/gen_schema.py');
   });
 
   void declareScenario(File f) {

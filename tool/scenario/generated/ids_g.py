@@ -350,6 +350,7 @@ SEMANTICS_IDS = {
         'machines': 'hub-overview.machines',
         'morning-report': 'hub-overview.morning-report',
         'whats-new': 'hub-overview.whats-new',
+        'new-task-open': 'hub-overview.new-task-open',
         'task-status': 'hub-overview.task-status',
         'task-meta': 'hub-overview.task-meta',
         'task-text': 'hub-overview.task-text',

@@ -722,6 +722,7 @@ abstract final class HubOverviewIds {
   static const machines = 'hub-overview.machines';
   static const morningReport = 'hub-overview.morning-report';
   static const whatsNew = 'hub-overview.whats-new';
+  static const newTaskOpen = 'hub-overview.new-task-open';
   static const taskStatus = 'hub-overview.task-status';
   static const taskMeta = 'hub-overview.task-meta';
   static const taskText = 'hub-overview.task-text';

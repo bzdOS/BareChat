@@ -87,8 +87,14 @@ Future<void> _openPage(WidgetTester t, FakeHub hub, {Size size = const Size(1000
   await t.pumpAndSettle();
 }
 
-Future<void> _type(WidgetTester t, String id, String text) =>
-    t.enterText(find.descendant(of: _id(id), matching: find.byType(TextField)), text);
+Future<void> _type(WidgetTester t, String id, String text) async {
+  // a wide window keeps the new task field behind the open column's plus
+  if (id == HubOverviewIds.newTask && _id(id).evaluate().isEmpty) {
+    await t.tap(_id(HubOverviewIds.newTaskOpen));
+    await t.pumpAndSettle();
+  }
+  await t.enterText(find.descendant(of: _id(id), matching: find.byType(TextField)), text);
+}
 
 /// A connection code of a local repository, and one of an ssh address whose
 /// key is made up: the right shape, no real key.

@@ -381,6 +381,7 @@ pub mod hub_overview {
     pub const MACHINES: &str = "hub-overview.machines";
     pub const MORNING_REPORT: &str = "hub-overview.morning-report";
     pub const WHATS_NEW: &str = "hub-overview.whats-new";
+    pub const NEW_TASK_OPEN: &str = "hub-overview.new-task-open";
     pub const TASK_STATUS: &str = "hub-overview.task-status";
     pub const TASK_META: &str = "hub-overview.task-meta";
     pub const TASK_TEXT: &str = "hub-overview.task-text";

@@ -459,6 +459,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
       final path = source.v<int>(['critical_path']) ?? 0;
       return HubDigestButton(
         semanticsId: HubOverviewIds.morningReport,
+        icon: Icons.wb_sunny_outlined,
         title: l10n?.hubMorningReport ?? '',
         lines: [
           if (today != null) l10n?.hubClosedToday(today) ?? '$today',
@@ -471,6 +472,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
 
     'WhatsNew': (BuildContext context, DataSource source) => HubDigestButton(
       semanticsId: HubOverviewIds.whatsNew,
+      icon: Icons.notifications_none,
       title: Localizations.of<L10n>(context, L10n)?.hubWhatsNew ?? '',
       lines: _digestLines(source),
     ),

@@ -23,7 +23,7 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/widgets/hub/hub_widget_library.dart';
-import 'package:barechat/widgets/hub/hub_widgets.dart' show hubTextColor;
+import 'package:barechat/widgets/hub/hub_widgets.dart' show HubTempoLine, hubTextColor;
 
 const LibraryName _widgetsName = LibraryName(<String>['ui', 'widgets']);
 const LibraryName _viewName = LibraryName(<String>['hub', 'view']);
@@ -160,16 +160,11 @@ Object _withoutNulls(Object value) {
 // END_HUB_VIEW_CALLS
 
 /// Width from which the columns of the board stand side by side.
-const double _boardFrom = 680;
+const double hubBoardFrom = 680;
 
 // START_HUB_BOARD_SPLIT
 /// The columns of the board, left to right.
-const List<String> _boardColumns = <String>[
-  'open',
-  'work',
-  'review',
-  'closed',
-];
+const List<String> _boardColumns = <String>['open', 'work', 'review', 'closed'];
 
 /// purpose: the package's kanban as the board's columns: a card of the open
 ///   column that the plugin put in `work` (else: has a live worker or is in
@@ -260,12 +255,20 @@ class HubViewBoard extends StatefulWidget {
 
   /// Unix seconds of the last exchange that got through; null before one.
   final int? exchangedAt;
+
+  /// The project's name and facts, for the top row of a wide board.
+  final Widget? header;
+
+  /// The new task field: a wide board opens it under the open column's head.
+  final Widget? composer;
   const HubViewBoard({
     super.key,
     required this.package,
     this.onTask,
     this.openCount,
     this.exchangedAt,
+    this.header,
+    this.composer,
   });
 
   @override
@@ -288,6 +291,9 @@ class _HubViewBoardState extends State<HubViewBoard> {
 
   /// The column a narrow screen shows; null until a head was tapped.
   String? _column;
+
+  /// The new task field of a wide board is open.
+  bool _composing = false;
 
   @override
   void initState() {
@@ -346,8 +352,10 @@ class _HubViewBoardState extends State<HubViewBoard> {
       for (final entry in board.rest) {
         if (entry is! Map) continue;
         var shown = entry;
-        // without an exchange there is nothing to say about the machines
+        // without an exchange there is nothing to say about the machines; a
+        // wide page shows them under its project list instead
         if (entry['type'] == 'MachinesPlate') {
+          if (widget.header != null) continue;
           final at = widget.exchangedAt;
           final data = entry['data'];
           if (at == null || data is! Map) continue;
@@ -406,7 +414,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
               itemBuilder: (context, i) => _padded(i),
             )
           : LayoutBuilder(
-              builder: (context, size) => size.maxWidth >= _boardFrom
+              builder: (context, size) => size.maxWidth >= hubBoardFrom
                   ? _wide(context, board, size.maxHeight)
                   : _narrow(context, board),
             ),
@@ -471,6 +479,18 @@ class _HubViewBoardState extends State<HubViewBoard> {
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
+          if (column == 'open' && widget.composer != null)
+            Semantics(
+              identifier: HubOverviewIds.newTaskOpen,
+              button: true,
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                tooltip: Localizations.of<L10n>(context, L10n)?.hubAddTask,
+                icon: Icon(_composing ? Icons.close : Icons.add),
+                onPressed: () => setState(() => _composing = !_composing),
+              ),
+            ),
           if (closed)
             Icon(folded ? Icons.chevron_right : Icons.expand_more, size: 18),
         ],
@@ -520,6 +540,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _head(context, board, column),
+          if (column == 'open' && _composing) ?widget.composer,
           Expanded(
             child: folded
                 ? const SizedBox.shrink()
@@ -555,7 +576,10 @@ class _HubViewBoardState extends State<HubViewBoard> {
 
   /// The report buttons, side by side.
   List<Widget> _reports() {
-    final buttons = [..._slot('MorningReport'), ..._slot('WhatsNew')];
+    final buttons = [
+      for (final type in const ['MorningReport', 'WhatsNew'])
+        for (final i in _slots[type] ?? const <int>[]) _entry(i),
+    ];
     return [if (buttons.isNotEmpty) Wrap(spacing: 8, children: buttons)];
   }
 
@@ -583,12 +607,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
   ///   and journal on its right. A short window scrolls the whole board.
   Widget _wide(BuildContext context, _Board board, double height) {
     final graph = _slot('GraphView');
-    final side = [
-      ..._slot('TempoLine'),
-      ..._slot('LawsCard'),
-      ..._slot('JournalRow'),
-      ..._others(),
-    ];
+    final side = [..._slot('LawsCard'), ..._slot('JournalRow'), ..._others()];
     final least = 620 * MediaQuery.textScalerOf(context).scale(1);
     return SingleChildScrollView(
       child: SizedBox(
@@ -598,7 +617,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ..._reports(),
+              _topRow(context, board),
               ..._slot('PresenceStrip'),
               Expanded(
                 flex: 5,
@@ -637,6 +656,40 @@ class _HubViewBoardState extends State<HubViewBoard> {
     );
   }
   // END_HUB_BOARD_WIDE
+
+  /// purpose: the project, its pace and the two reports in one row.
+  Widget _topRow(BuildContext context, _Board board) {
+    final tempo = board.rest
+        .whereType<Map<Object?, Object?>>()
+        .where((e) => e['type'] == 'TempoLine')
+        .map((e) => e['data'])
+        .whereType<Map<Object?, Object?>>()
+        .firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(child: widget.header ?? const SizedBox.shrink()),
+          if (tempo != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: HubTempoLine(
+                closed: (tempo['closed'] as num?)?.toInt() ?? 0,
+                total: (tempo['total'] as num?)?.toInt() ?? 0,
+                perDay: '${tempo['per_day'] ?? ''}',
+                span: (tempo['span'] as num?)?.toInt() ?? 0,
+                days: [
+                  if (tempo['days'] case final List<Object?> days)
+                    for (final d in days.whereType<num>()) d.toDouble(),
+                ],
+                compact: true,
+              ),
+            ),
+          ..._reports(),
+        ],
+      ),
+    );
+  }
 
   // START_HUB_BOARD_NARROW
   /// purpose: people, a pill per column, the chosen column's cards, then graph,

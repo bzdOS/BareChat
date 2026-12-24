@@ -65,6 +65,7 @@ class HubTempoLine extends StatelessWidget {
     required this.perDay,
     required this.span,
     required this.days,
+    this.compact = false,
   });
 
   final int closed;
@@ -75,24 +76,38 @@ class HubTempoLine extends StatelessWidget {
   final int span;
   final List<double> days;
 
+  /// A small graph with a short caption, for a row beside the project's name.
+  /// The caption names the days only when they are less than a week.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final l10n = Localizations.of<L10n>(context, L10n);
+    final full =
+        l10n?.hubTempo(closed, total, perDay, span) ??
+        '$closed / $total · $perDay';
     return Semantics(
       identifier: HubOverviewIds.tempo,
       container: true,
-      child: HubMetricSpark(
-        values: days,
-        label:
-            l10n?.hubTempo(closed, total, perDay, span) ??
-            '$closed / $total · $perDay',
-      ),
+      label: compact ? full : null,
+      excludeSemantics: compact,
+      child: compact
+          ? SizedBox(
+              width: 190,
+              child: HubMetricSpark(
+                values: days,
+                label: span < 7
+                    ? l10n?.hubTempoShortSince(closed, total, perDay, span)
+                    : l10n?.hubTempoShort(closed, total, perDay),
+              ),
+            )
+          : HubMetricSpark(values: days, label: full),
     );
   }
 }
 
 /// purpose: how many machines wrote this hub lately and when the last exchange
-///   got through.
+///   got through, as a plate.
 class HubMachinesPlate extends StatelessWidget {
   const HubMachinesPlate(this.count, this.exchangedAt, {super.key});
 
@@ -112,18 +127,34 @@ class HubMachinesPlate extends StatelessWidget {
     return Semantics(
       identifier: HubOverviewIds.machines,
       container: true,
-      child: Row(
-        children: [
-          Icon(Icons.account_tree_outlined, size: 15, color: p.ink2),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              '${l10n?.hubMachines(count) ?? 'git · $count'} · '
-              '${l10n?.hubExchanged(time) ?? time}',
-              style: BCTokens.meta.copyWith(color: p.ink2),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: p.accSoft,
+          borderRadius: BorderRadius.circular(BCTokens.radiusCard),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.account_tree_outlined, size: 16, color: p.acc2),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n?.hubMachines(count) ?? 'git · $count',
+                    style: BCTokens.label.copyWith(color: p.acc2),
+                  ),
+                  Text(
+                    l10n?.hubExchanged(time) ?? time,
+                    style: BCTokens.meta.copyWith(color: p.ink2),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -134,11 +165,13 @@ class HubDigestButton extends StatelessWidget {
   const HubDigestButton({
     super.key,
     required this.semanticsId,
+    required this.icon,
     required this.title,
     required this.lines,
   });
 
   final String semanticsId;
+  final IconData icon;
   final String title;
   final List<String> lines;
 
@@ -146,7 +179,12 @@ class HubDigestButton extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     identifier: semanticsId,
     button: true,
-    child: OutlinedButton(
+    child: OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: _palette(context).ink,
+        side: BorderSide(color: _palette(context).bd),
+      ),
+      icon: Icon(icon, size: 16),
       onPressed: () => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -172,7 +210,7 @@ class HubDigestButton extends StatelessWidget {
           ],
         ),
       ),
-      child: Text(title),
+      label: Text(title),
     ),
   );
 }

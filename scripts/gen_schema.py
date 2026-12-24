@@ -379,55 +379,10 @@ void main() {
     await tester.pumpAndSettle();
 """
 
-# Scenarios run only by the generic widget test (test/barechat/schema_scenarios_test.dart), which
-# reads their step tables: no generated Dart test for them, but their steps are still checked here.
-DRIVER_ONLY_SCENARIOS = {"empty-account-rows", "hub-find-project-narrow", "hub-find-project-wide",
-                         "agent-outward-confirm", "agent-hub-task-refused", "agent-chat-manage", "agent-setup", "shell-wide",
-                         "new-group", "access-token", "backup-recovery-key", "backup-unsaved-key", "backup-lost-key", "login-wide",
-                         "peer-edit-history",
-                         "hub-row-status", "hub-key-revoked", "whats-new", "hub-board-graph", "settings-sections", "hub-reports",
-                         "open-room", "send-message", "receive-message", "reaction", "restart",
-                         "exit-guard", "switch-account",
-                         "delete-own", "attach-preparing", "send-file", "send-image", "receive-file", "receive-image",
-                         "receive-video", "receive-voice", "receive-sticker",
-                         "send-sticker-own-photo", "send-sticker-from-jpeg-photo",
-                         "edit-own", "agent-model-switch", "agent-conversation-kept",
-                          "agent-without-login", "register", "send-video-note",
-                          "report-message", "ignore-user",
-                          "room-settings-presence", "agent-settings-presence",
-                          "chatlist-presence",
-                          "user-settings-presence", "app-settings-presence",
-                          "media-settings-presence", "adaptive-shell-presence",
-                          "spaces-sidebar",
-                          "agent-mcp-presence", "backup-presence",
-                          "startup-error-presence", "startup-error-reset-unsent",
-                          "agent-settings-keys", "agent-settings-access",
-                          "chatlist-sections",
-                          "user-settings-loading", "room-settings-encryption",
-                          "hub-local-tasks", "hub-task-text", "hub-connect", "hub-key-unavailable",
-                         "hub-load-resumes",
-                         # wave 1 of the media place: the same tables run on the
-                         # console driver against the real core
-                         "receive-archive", "receive-nonlatin", "receive-image-exif",
-                         "receive-images-multi", "receive-video-note", "receive-file-large",
-                         "send-archive", "send-nonlatin", "send-image-exif",
-                         "send-images-multi", "send-video", "send-sticker", "send-voice",
-                         "send-file-large",
-# wave 2 (offline/network): the trunk net_cut family runs
-# on both drivers; offline-send and cancel-upload are headless-only (their
-# durable queue across a cut is the widget stub's; cancel-upload's control:*
-# backend-emit steps cover it, dev measurement 00:12). The offline-send verb
-# itself is exercised in console by console-offline-send.
-                         "net-cut", "b-send-offline", "net-restore",
-                         "receive-after-restore", "send-after-restore",
-                         "offline-send", "cancel-upload",
-                         "account-switch-account", "account-switch-add",
-                         "account-switch-logout", "url-preview-dismiss",
-                         "settings-account-switch",
-                         "story-view", "story-delete", "story-compose",
-                         "story-compose-video"}
-
-# scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
+# scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens get a
+# generated Dart test; every other scenario with headless steps, and one whose header is None, is
+# run by the generic widget test (test/barechat/schema_scenarios_test.dart) from its step table,
+# which may use the verbs only that driver knows. No list of them: a new scenario is taken as is.
 HEADLESS_SCENARIOS = {
     "login": (HEADLESS_HEADER, HEADLESS_PROLOGUE, [
         "    await tester.pump(const Duration(seconds: 1));",
@@ -473,10 +428,8 @@ def generate_headless(xml):
         steps = [st for st in scn.findall("step") if "headless" in st.get("platforms").split()]
         if not steps:
             continue
-        if scn.get("id") not in HEADLESS_SCENARIOS and scn.get("id") not in DRIVER_ONLY_SCENARIOS:
-            raise SystemExit("headless scenario %s: only %s are wired" % (
-                scn.get("id"), " and ".join(sorted(HEADLESS_SCENARIOS))))
         header, prologue, tap_wait = HEADLESS_SCENARIOS.get(scn.get("id"), (None, None, []))
+        driver_only = header is None
         body = []
         for st in steps:
             sid, act = st.get("semantics-id"), st.get("action")
@@ -512,14 +465,14 @@ def generate_headless(xml):
                 if sid:
                     text = "find.descendant(of: %s, matching: %s)" % (finder[sid], text)
                 body.append("    expect(%s, findsOneWidget);" % text)
-            elif act == "long-press" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act == "long-press" and driver_only:
                 if sid not in finder:
                     raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
-            elif act in ("expect-absent", "backend-emit") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act in ("expect-absent", "backend-emit") and driver_only:
                 # run by the generic widget test only; no generated Dart for them
                 if act == "backend-emit" and st.get("value") is None:
                     raise SystemExit("step %s: backend-emit needs a value" % st.get("id"))
-            elif act in ("wait-sync", "expect-backend-call", "expect-count") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act in ("wait-sync", "expect-backend-call", "expect-count") and driver_only:
                 # wait-sync: let the scripted backend's next sync answer reach the app;
                 # expect-backend-call: value is the recorded call "send:<body>", "react:<event id> <key>"
                 # or "redact:<event id>"; expect-count: value is how many widgets carry the semantics id.
@@ -527,31 +480,31 @@ def generate_headless(xml):
                     raise SystemExit("step %s: expect-backend-call needs a value" % st.get("id"))
                 if act == "expect-count" and (sid is None or st.get("value") is None):
                     raise SystemExit("step %s: expect-count needs a semantics-id and a value" % st.get("id"))
-            elif act == "swipe" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act == "swipe" and driver_only:
                 # swipe: drag the widget with the semantics id off to the left (a dismiss gesture)
                 if sid not in finder:
                     raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
-            elif act == "restart-app" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act == "restart-app" and driver_only:
                 # restart-app: the app's widget tree and in-memory state are dropped and the app starts
                 # again on what was stored (the fixture's restart)
                 pass
-            elif act == "exit-app" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act == "exit-app" and driver_only:
                 # exit-app: the platform asks the app to exit; the generic widget test sends the
                 # request through the binding and the app's exit hook tears its backend down
                 pass
-            elif act in ("net-cut", "net-restore") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act in ("net-cut", "net-restore") and driver_only:
                 # net-cut/net-restore: the driver cuts and restores A's
                 # connection to the homeserver (widget stub holds sync answers
                 # and queues own sends; console driver points A at a dead
                 # loopback port while B keeps the real server)
                 pass
-            elif act == "send-as-b" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act == "send-as-b" and driver_only:
                 # send-as-b: the peer really sends the value text into the room
                 # (console: bc_console send as B; headless: the stub backend
                 # delivers it with its next sync answer, held while cut)
                 if st.get("value") is None:
                     raise SystemExit("step %s: send-as-b needs a value" % st.get("id"))
-            elif act in ("tap-text", "arm-picker", "expect-media", "offline-send") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            elif act in ("tap-text", "arm-picker", "expect-media", "offline-send") and driver_only:
                 # tap-text: tap the widget showing the text of l10n-key or value (a sheet tile or a text
                 # button without a semantics id); arm-picker: value "files:<name>[,<name>]" or
                 # "media:<name>[,<name>]" sets what the fake pickers return next; expect-media: the
@@ -567,7 +520,7 @@ def generate_headless(xml):
                     raise SystemExit("step %s: %s needs a value (fixture name or path)" % (st.get("id"), act))
             else:
                 raise SystemExit("step %s: action %s is not supported headless" % (st.get("id"), act))
-        if scn.get("id") in DRIVER_ONLY_SCENARIOS:
+        if driver_only:
             continue
         out["%s_scenario_g_test.dart" % scn.get("id").replace("-", "_")] = (
             header + prologue.replace("SCN", scn.get("id"))

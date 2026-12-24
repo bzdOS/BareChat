@@ -163,6 +163,11 @@ void main() {
     final first = hub.projects.remove('p0')!;
     hub.projects['p0'] = first;
     await t.pump(const Duration(seconds: 1));
+    // a wide window keeps the new task field behind the open column's plus
+    if (find.byIcon(Icons.add).evaluate().isNotEmpty) {
+      await t.tap(find.byIcon(Icons.add));
+      await t.pumpAndSettle();
+    }
     await t.enterText(find.byType(TextField).last, 'one more');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();

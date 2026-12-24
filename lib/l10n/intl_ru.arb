@@ -3437,6 +3437,8 @@
   "hubExchanged": "обмен {time}",
   "hubClosedToday": "Закрыто сегодня: {count}",
   "hubBlockedCount": "Заблокировано: {count}",
+  "hubTempoShort": "{closed}/{total} · {perDay} в день",
+  "hubTempoShortSince": "{closed}/{total} · {perDay} в день (за {days} дн.)",
   "hubLaws": "Законы",
     "backupKeyShownOnlyAtCreation": "Действует последний показанный вам ключ. Приложение его не хранит и показать снова не может: проверьте свою копию или создайте новый ключ.",
     "backupNewKeyButton": "Создать новый ключ",

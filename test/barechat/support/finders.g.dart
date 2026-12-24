@@ -995,6 +995,8 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.morningReport);
   static Finder get whatsNew =>
       find.bySemanticsIdentifier(HubOverviewIds.whatsNew);
+  static Finder get newTaskOpen =>
+      find.bySemanticsIdentifier(HubOverviewIds.newTaskOpen);
   static Finder get taskStatus =>
       find.bySemanticsIdentifier(HubOverviewIds.taskStatus);
   static Finder get taskMeta =>
