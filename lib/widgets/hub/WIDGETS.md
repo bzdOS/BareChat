@@ -33,7 +33,7 @@
 | `GraphView` | wrapper+data | `nodes[] {id,label,state}`, `edges[] {from,to,kind}`, `criticalPath[]`, `trajectory{}`, `onSelectNode`, `onFocusCriticalPath` | `onSelectNode`, `onFocusCriticalPath` | local canvas; drawing on host, no rfw gestures/custom painter |
 | `TempoLine` | data | `closed:int`, `total:int`, `per_day:String`, `span:int`, `days[]` | — | pace of closing |
 | `MachinesPlate` | data | `n:int`, `at:int` | — | machines that write the hub; no plate before an exchange |
-| `ResourceMap` | data | `total:int`, `items[] {slug,type}`, `edges[] {from,rel,to}` | — | resource cards and their links; names, kinds and links only |
+| `ResourceMap` | data | `all:int`, `center:String?`, `items[] {slug,type,degree}`, `edges[] {from,rel,to}` | — | the most linked resource card and its neighbours; names, kinds and links only |
 | `MorningReport` | wrapper+data | `closed_today:int`, `blocked:int`, `critical_path:int`, `rows[] {agent,text}` | — | button, report in a window |
 | `WhatsNew` | wrapper+data | `rows[] {agent,text}` | — | button, newest journal lines in a window |
 

@@ -1500,6 +1500,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="tempo" kind="text" semantics-id="hub-overview.tempo" />
     <widget id="machines" kind="text" semantics-id="hub-overview.machines" />
     <widget id="resources" kind="text" semantics-id="hub-overview.resources" />
+    <widget id="nav-laws" kind="button" semantics-id="hub-overview.nav-laws" />
+    <widget id="nav-journal" kind="button" semantics-id="hub-overview.nav-journal" />
+    <widget id="nav-resources" kind="button" semantics-id="hub-overview.nav-resources" />
+    <widget id="nav-lines" kind="text" semantics-id="hub-overview.nav-lines" />
+    <widget id="resources-search" kind="text-field" semantics-id="hub-overview.resources-search" />
+    <widget id="resources-kind" kind="button" semantics-id="hub-overview.resources-kind" key="hub-resources-kind-" param="kind" />
+    <widget id="resources-row" kind="button" semantics-id="hub-overview.resources-row" key="hub-resources-row-" param="name" />
+    <widget id="resources-count" kind="text" semantics-id="hub-overview.resources-count" />
+    <widget id="resources-prev" kind="button" semantics-id="hub-overview.resources-prev" />
+    <widget id="resources-next" kind="button" semantics-id="hub-overview.resources-next" />
+    <widget id="resources-depth" kind="button" semantics-id="hub-overview.resources-depth" key="hub-resources-depth-" param="steps" />
+    <widget id="resources-tree" kind="list" semantics-id="hub-overview.resources-tree" />
     <widget id="resources-empty" kind="text" semantics-id="hub-overview.resources-empty" />
     <widget id="resource" kind="button" semantics-id="hub-overview.resource" key="hub-resource-" param="name" />
     <widget id="resource-caption" kind="text" semantics-id="hub-overview.resource-caption" />
@@ -1618,19 +1630,59 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-news-line" action="expect-text" value="shipped" platforms="headless" />
   </scenario>
 
-  <!-- The hub's resource cards as a graph: a tap on a node names what it is
-       linked with; a hub without cards says so. -->
+  <!-- The side column: the most linked card with its neighbours; a tap moves
+       the centre and the line below names its links. -->
   <scenario id="hub-resources">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-map" action="expect-present" semantics-id="hub-overview.resources" platforms="headless" />
-    <step id="expect-no-caption" action="expect-absent" semantics-id="hub-overview.resource-caption" platforms="headless" />
-    <step id="tap-node" action="tap" semantics-id="hub-overview.resource" by="key" param="relay" platforms="headless" />
-    <step id="expect-caption" action="expect-text" semantics-id="hub-overview.resource-caption" value="relay · service · runs_on: edge" platforms="headless" />
+    <step id="expect-caption" action="expect-text" semantics-id="hub-overview.resource-caption" value="relay · service · runs_on: edge · ← part_of: check" platforms="headless" />
+    <step id="tap-node" action="tap" semantics-id="hub-overview.resource" by="key" param="edge" platforms="headless" />
+    <step id="expect-moved" action="expect-text" semantics-id="hub-overview.resource-caption" value="edge · host · ← runs_on: relay" platforms="headless" />
   </scenario>
 
   <scenario id="hub-resources-empty">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-empty" action="expect-present" semantics-id="hub-overview.resources-empty" platforms="headless" />
+  </scenario>
+
+  <!-- Laws and journal open their lines; the full resource screen lists the
+       cards by kind, searches them and draws a chosen card's neighbourhood.
+       This core hands over every card: the pages walk all of them. -->
+  <scenario id="hub-resources-screen">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="open-laws" action="tap" semantics-id="hub-overview.nav-laws" platforms="headless" />
+    <step id="expect-laws" action="expect-present" semantics-id="hub-overview.nav-lines" platforms="headless" />
+    <step id="close-laws" action="tap-text" value="Close" platforms="headless" />
+    <step id="open-journal" action="tap" semantics-id="hub-overview.nav-journal" platforms="headless" />
+    <step id="expect-journal" action="expect-present" semantics-id="hub-overview.nav-lines" platforms="headless" />
+    <step id="close-journal" action="tap-text" value="Close" platforms="headless" />
+    <step id="open-screen" action="tap" semantics-id="hub-overview.nav-resources" platforms="headless" />
+    <step id="expect-first" action="expect-present" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
+    <step id="expect-count" action="expect-text" semantics-id="hub-overview.resources-count" value="Shown 2 of 3" platforms="headless" />
+    <step id="next-page" action="tap" semantics-id="hub-overview.resources-next" platforms="headless" />
+    <step id="expect-rest" action="expect-present" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
+    <step id="expect-all" action="expect-text" semantics-id="hub-overview.resources-count" value="Shown 3 of 3" platforms="headless" />
+    <step id="previous-page" action="tap" semantics-id="hub-overview.resources-prev" platforms="headless" />
+    <step id="search" action="enter-text" semantics-id="hub-overview.resources-search" value="rel" platforms="headless" />
+    <step id="expect-found" action="expect-present" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
+    <step id="expect-filtered" action="expect-absent" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
+    <step id="choose" action="tap" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
+    <step id="expect-tree" action="expect-present" semantics-id="hub-overview.resources-tree" platforms="headless" />
+    <step id="two-steps" action="tap" semantics-id="hub-overview.resources-depth" by="key" param="2" platforms="headless" />
+    <step id="recentre" action="tap" semantics-id="hub-overview.resource" by="key" param="edge" platforms="headless" />
+    <step id="expect-recentred" action="expect-text" semantics-id="hub-overview.resource-caption" value="edge · host · ← runs_on: relay" platforms="headless" />
+  </scenario>
+
+  <!-- An older core hands over its first cards only: the screen says how many
+       of all it holds and offers no pages. -->
+  <scenario id="hub-resources-partial">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="open-screen" action="tap" semantics-id="hub-overview.nav-resources" platforms="headless" />
+    <step id="expect-count" action="expect-text" semantics-id="hub-overview.resources-count" value="Shown 3 of 221" platforms="headless" />
+    <step id="expect-no-pages" action="expect-absent" semantics-id="hub-overview.resources-next" platforms="headless" />
+    <step id="choose-kind" action="tap" semantics-id="hub-overview.resources-kind" by="key" param="host" platforms="headless" />
+    <step id="expect-host" action="expect-present" semantics-id="hub-overview.resources-row" by="key" param="edge" platforms="headless" />
+    <step id="expect-only-host" action="expect-absent" semantics-id="hub-overview.resources-row" by="key" param="relay" platforms="headless" />
   </scenario>
 
   <!-- In a wide window a task is added through the plus of the open column. -->

@@ -6,25 +6,22 @@ import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Sixty cards of three kinds; the first links to the rest.
-Map<String, Object?> _many() => {
-  'total': 221,
-  'items': [
-    for (var i = 0; i < 60; i++)
-      {
-        'slug': 'card-with-a-rather-long-name-$i',
-        'type': const ['host', 'service', 'role'][i % 3],
-      },
+/// A centre with [near] neighbours, each with one card of its own behind it.
+HubResources _star(int near) => HubResources(
+  center: 'centre',
+  items: [
+    (name: 'centre', kind: 'host', degree: near),
+    for (var i = 0; i < near; i++)
+      (name: 'near-card-with-a-rather-long-name-$i', kind: 'role', degree: 2),
+    for (var i = 0; i < near; i++) (name: 'far-$i', kind: 'vm', degree: 1),
   ],
-  'edges': [
-    for (var i = 1; i < 60; i++)
-      {
-        'from': 'card-with-a-rather-long-name-$i',
-        'rel': 'runs_on',
-        'to': 'card-with-a-rather-long-name-0',
-      },
+  links: [
+    for (var i = 0; i < near; i++) ...[
+      (from: 'near-card-with-a-rather-long-name-$i', rel: 'on', to: 'centre'),
+      (from: 'near-card-with-a-rather-long-name-$i', rel: 'of', to: 'far-$i'),
+    ],
   ],
-};
+);
 
 Future<void> _pump(WidgetTester tester, Widget map, double width) =>
     tester.pumpWidget(
@@ -41,81 +38,76 @@ Future<void> _pump(WidgetTester tester, Widget map, double width) =>
     );
 
 void main() {
+  test('every card stands once, under the card that links it', () {
+    final rows = hubResourceTree(_star(3));
+    expect(
+      [for (final r in rows) r.card.name.split('-').first],
+      ['centre', 'near', 'far', 'near', 'far', 'near', 'far'],
+    );
+    expect([for (final r in rows) r.level], [0, 1, 2, 1, 2, 1, 2]);
+    expect([for (final r in rows) r.parent], [-1, 0, 1, 0, 3, 0, 5]);
+    expect(rows[1].rel, '← on');
+    expect(rows[2].rel, 'of →');
+  });
+
+  test('the column takes the nearest six', () {
+    final rows = hubResourceTree(_star(40), most: hubColumnNodes);
+    expect(rows.length, 6);
+    expect([for (final r in rows) r.level], [0, 1, 1, 1, 1, 1]);
+  });
+
   for (final width in const [224.0, 700.0]) {
-    testWidgets('sixty cards at $width: no node lies on another', (
+    testWidgets('at $width no line of the column lies on another', (
       tester,
     ) async {
-      await _pump(tester, HubResourceMap.fromData(_many()), width);
+      final graph = _star(40);
+      await _pump(tester, HubResourceMap(graph: graph), width);
+      final shown = hubResourceTree(graph, most: hubColumnNodes);
       final rects = [
-        for (var i = 0; i < 60; i++)
-          tester.getRect(
-            find.byKey(
-              HubOverviewKeys.resource('card-with-a-rather-long-name-$i'),
-            ),
-          ),
+        for (final row in shown)
+          tester.getRect(find.byKey(HubOverviewKeys.resource(row.card.name))),
       ];
-      for (var i = 0; i < rects.length; i++) {
-        for (var j = i + 1; j < rects.length; j++) {
-          expect(
-            rects[i].deflate(0.5).overlaps(rects[j].deflate(0.5)),
-            isFalse,
-            reason: '$i over $j',
-          );
-        }
+      for (var i = 1; i < rects.length; i++) {
+        expect(rects[i].top, greaterThanOrEqualTo(rects[i - 1].bottom));
       }
       expect(tester.takeException(), isNull);
     });
   }
 
-  test('linked cards take neighbouring cells, the rest stand by kind', () {
-    final order = hubResourceOrder(
-      [
-        (name: 'z', kind: 'host'),
-        (name: 'b', kind: 'service'),
-        (name: 'a', kind: 'service'),
-        (name: 'y', kind: 'host'),
-        (name: 'w', kind: 'vm'),
-      ],
-      [(from: 'a', rel: 'runs_on', to: 'w'), (from: 'a', rel: 'x', to: 'gone')],
-    );
-    expect([for (final r in order) r.name], ['a', 'w', 'y', 'z', 'b']);
-  });
-
-  testWidgets('a tap names the links of a card, a second one puts it away', (
+  testWidgets('a tap asks for the card and puts it in the centre', (
     tester,
   ) async {
+    final asked = <String>[];
     await _pump(
       tester,
-      HubResourceMap.fromData(const {
-        'total': 2,
-        'items': [
-          {'slug': 'edge', 'type': 'host'},
-          {'slug': 'relay', 'type': 'service'},
-        ],
-        'edges': [
-          {'from': 'relay', 'rel': 'runs_on', 'to': 'edge'},
-        ],
-      }),
+      HubResourceMap(
+        graph: _star(2),
+        around: (name) async {
+          asked.add(name);
+          return HubResources(
+            center: name,
+            items: [(name: name, kind: 'vm', degree: 1)],
+          );
+        },
+      ),
       224,
     );
     final semantics = tester.ensureSemantics();
-    String? caption() =>
-        find
-            .bySemanticsIdentifier(HubOverviewIds.resourceCaption)
-            .evaluate()
-            .isEmpty
-        ? null
-        : tester
-              .getSemantics(
-                find.bySemanticsIdentifier(HubOverviewIds.resourceCaption),
-              )
-              .label;
-    await tester.tap(find.byKey(HubOverviewKeys.resource('edge')));
-    await tester.pump();
-    expect(caption(), 'edge · host · ← runs_on: relay');
-    await tester.tap(find.byKey(HubOverviewKeys.resource('edge')));
-    await tester.pump();
-    expect(caption(), isNull);
+    await tester.tap(
+      find.byKey(
+        HubOverviewKeys.resource('near-card-with-a-rather-long-name-1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(asked, ['near-card-with-a-rather-long-name-1']);
+    expect(
+      tester
+          .getSemantics(
+            find.bySemanticsIdentifier(HubOverviewIds.resourceCaption),
+          )
+          .label,
+      'near-card-with-a-rather-long-name-1 · vm',
+    );
     semantics.dispose();
   });
 
@@ -124,11 +116,13 @@ void main() {
   ) async {
     await _pump(
       tester,
-      HubResourceMap.fromData(const {
-        'total': 0,
-        'items': <String, Object?>{},
-        'edges': <String, Object?>{},
-      }),
+      HubResourceMap(
+        graph: HubResources.fromData(const {
+          'all': 0,
+          'items': <String, Object?>{},
+          'edges': <String, Object?>{},
+        }),
+      ),
       224,
     );
     expect(

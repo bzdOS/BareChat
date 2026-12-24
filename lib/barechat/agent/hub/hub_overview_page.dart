@@ -16,13 +16,15 @@ import 'dart:async';
 import 'package:barechat/barechat/agent/hub/hub_connect_code.dart';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/agent/hub/hub_failure.dart';
+import 'package:barechat/barechat/agent/hub/hub_nav.dart';
 import 'package:barechat/barechat/agent/hub/hub_project_list.dart';
+import 'package:barechat/barechat/agent/hub/hub_resources_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart'
-    show HubMachinesPlate, HubResourceMap, hubTextColor;
+    show HubMachinesPlate, HubResourceMap, HubResources, hubTextColor;
 import 'package:flutter/material.dart';
 
 /// Identity the app writes under in the hub.
@@ -384,6 +386,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
               _syncLine(context),
               if (!wide && _rooms.length > 1 && _rooms.length <= _stripUpTo)
                 _projectStrip(),
+              if (!wide) _nav(wide: false),
               if (_room case final room? when !desk)
                 _projectHead(
                   context,
@@ -419,7 +422,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                           filter: _rooms.length > _plainListUpTo,
                         ),
                       ),
-                      if (desk) ?_resources(side.maxHeight * 0.3),
+                      _nav(wide: true),
+                      if (side.maxHeight >= 560)
+                        ?_resourceColumn(side.maxHeight * 0.4),
                       if (desk) ?_machines(),
                     ],
                   ),
@@ -735,21 +740,63 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     return null;
   }
 
-  /// The resource map under the project list, its graph no higher than [most].
-  Widget? _resources(double most) {
+  // START_HUB_PAGE_RESOURCES
+  /// purpose: the view's resources part, or null without one.
+  HubResources? _viewResources() {
     final widgets = _view?['widgets'];
     if (widgets is! List) return null;
     for (final entry in widgets) {
       if (entry is! Map || entry['type'] != 'ResourceMap') continue;
       if (entry['data'] case final Map<Object?, Object?> data) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          child: HubResourceMap.fromData(data, maxGraphHeight: most),
-        );
+        return HubResources.fromData(data);
       }
     }
     return null;
   }
+
+  /// purpose: one `resources` call of the plugin; null when it failed.
+  Future<HubResources?> _askResources(Map<String, Object?> query) async {
+    try {
+      final answer = await _core.call('resources', query);
+      return answer is Map ? HubResources.fromData(answer) : null;
+    } on HubError catch (e) {
+      HubCore.journal('hub_resources_unread', e);
+      return null;
+    }
+  }
+
+  Widget _nav({required bool wide}) {
+    final widgets = _view?['widgets'];
+    return HubNav(
+      wide: wide,
+      laws: hubViewLines(widgets, 'LawsCard'),
+      journal: hubViewLines(widgets, 'JournalRow'),
+      resources: _viewResources()?.all,
+      onResources: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => HubResourcesPage(ask: _askResources),
+        ),
+      ),
+    );
+  }
+
+  /// The most linked card and its neighbours, no higher than [most].
+  Widget? _resourceColumn(double most) {
+    final graph = _viewResources();
+    if (graph == null) return null;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: most),
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+        child: HubResourceMap(
+          graph: graph,
+          around: (name) => _askResources({'around': name, 'depth': 1}),
+        ),
+      ),
+    );
+  }
+  // END_HUB_PAGE_RESOURCES
 
   /// The machines plate under the project list; nothing before an exchange.
   Widget? _machines() {

@@ -1,0 +1,9 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired	param
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes	-
+open-screen	tap	hub-overview.nav-resources	-	-	-	-	-	yes	-
+expect-count	expect-text	hub-overview.resources-count	-	-	-	Shown 3 of 221	-	yes	-
+expect-no-pages	expect-absent	hub-overview.resources-next	-	-	-	-	-	yes	-
+choose-kind	tap	hub-overview.resources-kind	-	-	-	-	key	yes	host
+expect-host	expect-present	hub-overview.resources-row	-	-	-	-	key	yes	edge
+expect-only-host	expect-absent	hub-overview.resources-row	-	-	-	-	key	yes	relay

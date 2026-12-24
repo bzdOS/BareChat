@@ -1,0 +1,24 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired	param
+open-hub	tap	hub-overview.entry	-	-	-	-	-	yes	-
+open-laws	tap	hub-overview.nav-laws	-	-	-	-	-	yes	-
+expect-laws	expect-present	hub-overview.nav-lines	-	-	-	-	-	yes	-
+close-laws	tap-text	-	-	-	-	Close	-	yes	-
+open-journal	tap	hub-overview.nav-journal	-	-	-	-	-	yes	-
+expect-journal	expect-present	hub-overview.nav-lines	-	-	-	-	-	yes	-
+close-journal	tap-text	-	-	-	-	Close	-	yes	-
+open-screen	tap	hub-overview.nav-resources	-	-	-	-	-	yes	-
+expect-first	expect-present	hub-overview.resources-row	-	-	-	-	key	yes	edge
+expect-count	expect-text	hub-overview.resources-count	-	-	-	Shown 2 of 3	-	yes	-
+next-page	tap	hub-overview.resources-next	-	-	-	-	-	yes	-
+expect-rest	expect-present	hub-overview.resources-row	-	-	-	-	key	yes	relay
+expect-all	expect-text	hub-overview.resources-count	-	-	-	Shown 3 of 3	-	yes	-
+previous-page	tap	hub-overview.resources-prev	-	-	-	-	-	yes	-
+search	enter-text	hub-overview.resources-search	-	-	-	rel	-	yes	-
+expect-found	expect-present	hub-overview.resources-row	-	-	-	-	key	yes	relay
+expect-filtered	expect-absent	hub-overview.resources-row	-	-	-	-	key	yes	edge
+choose	tap	hub-overview.resources-row	-	-	-	-	key	yes	relay
+expect-tree	expect-present	hub-overview.resources-tree	-	-	-	-	-	yes	-
+two-steps	tap	hub-overview.resources-depth	-	-	-	-	key	yes	2
+recentre	tap	hub-overview.resource	-	-	-	-	key	yes	edge
+expect-recentred	expect-text	hub-overview.resource-caption	-	-	-	edge · host · ← runs_on: relay	-	yes	-

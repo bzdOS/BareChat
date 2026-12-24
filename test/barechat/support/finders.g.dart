@@ -1005,6 +1005,36 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.machines);
   static Finder get resources =>
       find.bySemanticsIdentifier(HubOverviewIds.resources);
+  static Finder get navLaws =>
+      find.bySemanticsIdentifier(HubOverviewIds.navLaws);
+  static Finder get navJournal =>
+      find.bySemanticsIdentifier(HubOverviewIds.navJournal);
+  static Finder get navResources =>
+      find.bySemanticsIdentifier(HubOverviewIds.navResources);
+  static Finder get navLines =>
+      find.bySemanticsIdentifier(HubOverviewIds.navLines);
+  static Finder get resourcesSearch =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesSearch);
+  static Finder get resourcesKind =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesKind);
+  static Finder resourcesKindByKey(String kind) =>
+      find.byKey(HubOverviewKeys.resourcesKind(kind));
+  static Finder get resourcesRow =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesRow);
+  static Finder resourcesRowByKey(String name) =>
+      find.byKey(HubOverviewKeys.resourcesRow(name));
+  static Finder get resourcesCount =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesCount);
+  static Finder get resourcesPrev =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesPrev);
+  static Finder get resourcesNext =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesNext);
+  static Finder get resourcesDepth =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesDepth);
+  static Finder resourcesDepthByKey(String steps) =>
+      find.byKey(HubOverviewKeys.resourcesDepth(steps));
+  static Finder get resourcesTree =>
+      find.bySemanticsIdentifier(HubOverviewIds.resourcesTree);
   static Finder get resourcesEmpty =>
       find.bySemanticsIdentifier(HubOverviewIds.resourcesEmpty);
   static Finder get resource =>
@@ -1375,6 +1405,9 @@ final Map<String, ValueKey<String> Function(String)> keyFactoriesBySemanticsId =
   AgentSettingsIds.agentProviderActive: AgentSettingsKeys.agentProviderActive,
   AgentSettingsIds.agentAccessRoom: AgentSettingsKeys.agentAccessRoom,
   AgentSettingsIds.agentAccessRevoke: AgentSettingsKeys.agentAccessRevoke,
+  HubOverviewIds.resourcesKind: HubOverviewKeys.resourcesKind,
+  HubOverviewIds.resourcesRow: HubOverviewKeys.resourcesRow,
+  HubOverviewIds.resourcesDepth: HubOverviewKeys.resourcesDepth,
   HubOverviewIds.resource: HubOverviewKeys.resource,
   HubOverviewIds.cardStatus: HubOverviewKeys.cardStatus,
   HubOverviewIds.cardPriority: HubOverviewKeys.cardPriority,

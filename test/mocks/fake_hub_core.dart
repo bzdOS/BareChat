@@ -95,6 +95,9 @@ class FakeHub {
   /// from the hub does.
   List<Map<String, Object?>> packageWidgets = const [];
 
+  /// What the plugin's `resources` answers; null is a plugin without it.
+  Map<String, Object?> Function(Map<String, dynamic> query)? resources;
+
   /// What the plugin's card carries beside its id and title.
   Map<String, Object?> cardFields = const {};
 
@@ -210,6 +213,8 @@ class FakeHub {
           };
         }
         return <String, Object?>{};
+      case 'resources':
+        if (resources case final answer?) return answer(args);
       case 'task_list':
         return {'total': tasks.length, 'items': tasks};
     }

@@ -729,6 +729,18 @@ abstract final class HubOverviewIds {
   static const tempo = 'hub-overview.tempo';
   static const machines = 'hub-overview.machines';
   static const resources = 'hub-overview.resources';
+  static const navLaws = 'hub-overview.nav-laws';
+  static const navJournal = 'hub-overview.nav-journal';
+  static const navResources = 'hub-overview.nav-resources';
+  static const navLines = 'hub-overview.nav-lines';
+  static const resourcesSearch = 'hub-overview.resources-search';
+  static const resourcesKind = 'hub-overview.resources-kind';
+  static const resourcesRow = 'hub-overview.resources-row';
+  static const resourcesCount = 'hub-overview.resources-count';
+  static const resourcesPrev = 'hub-overview.resources-prev';
+  static const resourcesNext = 'hub-overview.resources-next';
+  static const resourcesDepth = 'hub-overview.resources-depth';
+  static const resourcesTree = 'hub-overview.resources-tree';
   static const resourcesEmpty = 'hub-overview.resources-empty';
   static const resource = 'hub-overview.resource';
   static const resourceCaption = 'hub-overview.resource-caption';
@@ -767,6 +779,12 @@ abstract final class HubOverviewIds {
 }
 
 abstract final class HubOverviewKeys {
+  static ValueKey<String> resourcesKind(String kind) =>
+      ValueKey<String>('hub-resources-kind-$kind');
+  static ValueKey<String> resourcesRow(String name) =>
+      ValueKey<String>('hub-resources-row-$name');
+  static ValueKey<String> resourcesDepth(String steps) =>
+      ValueKey<String>('hub-resources-depth-$steps');
   static ValueKey<String> resource(String name) =>
       ValueKey<String>('hub-resource-$name');
   static ValueKey<String> cardStatus(String taskId) =>

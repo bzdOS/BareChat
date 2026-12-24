@@ -986,6 +986,94 @@ Fixture _hubLocalFixture([
   );
 }
 
+/// The hub page over a package with resource cards: [cards] of the three, a
+/// page of them [pageSize] long; with [of] the core holds only these of that
+/// many.
+Fixture _hubResourcesFixture({required int cards, int pageSize = 100, int? of}) {
+  final held = const [
+    {'slug': 'check', 'type': 'component', 'degree': 1},
+    {'slug': 'edge', 'type': 'host', 'degree': 1},
+    {'slug': 'relay', 'type': 'service', 'degree': 2},
+  ].take(cards).toList();
+  final links = cards == 0
+      ? const <Map<String, String>>[]
+      : const [
+          {'from': 'relay', 'rel': 'runs_on', 'to': 'edge'},
+          {'from': 'check', 'rel': 'part_of', 'to': 'relay'},
+        ];
+  Map<String, Object?> resources(Map<String, dynamic> query) {
+    var items = [
+      for (final card in held)
+        if ('${card['slug']}'.contains('${query['query'] ?? ''}') &&
+            (query['type'] == null || card['type'] == query['type']))
+          card,
+    ];
+    final around = query['around'] as String?;
+    var total = items.length;
+    if (around != null) {
+      final center = around.isEmpty ? 'relay' : around;
+      final near = {
+        center,
+        for (final l in links)
+          if (l['from'] == center) l['to'] else if (l['to'] == center) l['from'],
+      };
+      items = [
+        for (final card in held)
+          if (card['slug'] == center) card,
+        for (final card in held)
+          if (card['slug'] != center && near.contains(card['slug'])) card,
+      ];
+      total = items.length;
+    } else {
+      items = items
+          .skip(query['offset'] as int? ?? 0)
+          .take(pageSize)
+          .toList();
+    }
+    return {
+      'all': of ?? held.length,
+      'total': total,
+      'held': held.length,
+      'partial': of != null,
+      if (around != null && items.isNotEmpty) 'center': items.first['slug'],
+      'items': items,
+      'edges': links,
+      'kinds': [
+        for (final card in held) {'type': card['type'], 'count': 1},
+      ],
+    };
+  }
+
+  return _hubLocalFixture(
+    () => FakeHub()
+      ..resources = resources
+      ..packageWidgets = [
+        {
+          'type': 'ResourceMap',
+          'role': 'resources',
+          'data': resources({'around': ''}),
+        },
+        const {
+          'type': 'LawsCard',
+          'role': 'laws',
+          'data': {
+            'laws': ['one law'],
+          },
+        },
+        const {
+          'type': 'JournalRow',
+          'role': 'journal',
+          'data': {
+            'lines': 1,
+            'entries': [
+              {'kind': 'note', 'text': 'one line'},
+            ],
+          },
+        },
+      ],
+  );
+}
+
 /// The chat list with a connected hub the app has read once: its line says no
 /// connection until the next exchange gets through.
 Fixture _hubRowFixture([Map<String, Object?> verdict = const {}]) {
@@ -2558,36 +2646,12 @@ final Map<String, Fixture> fixtures = {
         },
       ],
   ),
-  // the resource part of the package: two cards and their link, then none
-  'hub-resources': _hubLocalFixture(
-    () => FakeHub()
-      ..packageWidgets = const [
-        {
-          'type': 'ResourceMap',
-          'role': 'resources',
-          'data': {
-            'total': 2,
-            'items': [
-              {'slug': 'edge', 'type': 'host'},
-              {'slug': 'relay', 'type': 'service'},
-            ],
-            'edges': [
-              {'from': 'relay', 'rel': 'runs_on', 'to': 'edge'},
-            ],
-          },
-        },
-      ],
-  ),
-  'hub-resources-empty': _hubLocalFixture(
-    () => FakeHub()
-      ..packageWidgets = const [
-        {
-          'type': 'ResourceMap',
-          'role': 'resources',
-          'data': {'total': 0, 'items': {}, 'edges': {}},
-        },
-      ],
-  ),
+  // the resource part and the plugin's `resources`, over a core that hands
+  // over every card and over one that hands over its first ones only
+  'hub-resources': _hubResourcesFixture(cards: 3),
+  'hub-resources-empty': _hubResourcesFixture(cards: 0),
+  'hub-resources-screen': _hubResourcesFixture(cards: 3, pageSize: 2),
+  'hub-resources-partial': _hubResourcesFixture(cards: 3, of: 221),
   // a connected hub whose package reports: a card under review and the report parts
   'hub-reports': _hubLocalFixture(
     () => FakeHub()

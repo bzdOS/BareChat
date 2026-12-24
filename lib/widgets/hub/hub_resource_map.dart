@@ -3,148 +3,318 @@
 
 part of 'hub_widgets.dart';
 
-// START_HUB_RESOURCE_MAP
-/// Width a node with its name asks for, and the height of its cell.
-const double _nodeWidth = 96;
-const double _nodeHeight = 46;
-const double _dotCentre = 10;
-
-/// One resource card as the core tells it: its name and its kind.
-typedef HubResource = ({String name, String kind});
+// START_HUB_RESOURCES
+/// One resource card as the plugin tells it: name, kind and how many cards it
+/// is linked with.
+typedef HubResource = ({String name, String kind, int degree});
 
 /// One link from a card to another, under the name of the field it stands in.
 typedef HubResourceLink = ({String from, String rel, String to});
 
-/// purpose: the order the nodes take cells in: linked cards next to each other,
-///   the best connected group first, cards without a link by kind and name.
-List<HubResource> hubResourceOrder(
-  List<HubResource> items,
-  List<HubResourceLink> links,
-) {
-  final byName = {for (final item in items) item.name: item};
-  final near = <String, Set<String>>{};
-  for (final link in links) {
-    if (!byName.containsKey(link.from) || !byName.containsKey(link.to)) {
-      continue;
-    }
-    if (link.from == link.to) continue;
-    (near[link.from] ??= <String>{}).add(link.to);
-    (near[link.to] ??= <String>{}).add(link.from);
-  }
-  int byDegree(String a, String b) {
-    final more = (near[b]?.length ?? 0).compareTo(near[a]?.length ?? 0);
-    return more != 0 ? more : a.compareTo(b);
-  }
-
-  final seen = <String>{};
-  final out = <HubResource>[];
-  for (final start in near.keys.toList()..sort(byDegree)) {
-    if (!seen.add(start)) continue;
-    final queue = [start];
-    for (var i = 0; i < queue.length; i++) {
-      out.add(byName[queue[i]]!);
-      for (final next in near[queue[i]]!.toList()..sort(byDegree)) {
-        if (seen.add(next)) queue.add(next);
-      }
-    }
-  }
-  final alone =
-      [
-        for (final item in byName.values)
-          if (!seen.contains(item.name)) item,
-      ]..sort((a, b) {
-        final kind = a.kind.compareTo(b.kind);
-        return kind != 0 ? kind : a.name.compareTo(b.name);
-      });
-  return out..addAll(alone);
-}
-
-/// The resources of the hub as a graph: a dot per card coloured by its kind, a
-/// line per link, what a card is linked with under the graph after a tap. Every
-/// node has a cell of its own, so no two ever lie on one another.
-class HubResourceMap extends StatefulWidget {
-  const HubResourceMap({
-    super.key,
-    required this.items,
-    required this.links,
-    required this.total,
-    this.maxGraphHeight = double.infinity,
+/// purpose: an answer of the plugin's `resources`: a page of the cards, or one
+///   card with what is linked to it.
+class HubResources {
+  const HubResources({
+    this.items = const [],
+    this.links = const [],
+    this.kinds = const [],
+    this.all = 0,
+    this.total = 0,
+    this.held = 0,
+    this.partial = false,
+    this.center,
   });
 
-  /// The `data` of the plugin's part.
-  factory HubResourceMap.fromData(
-    Map<Object?, Object?> data, {
-    Key? key,
-    double maxGraphHeight = double.infinity,
-  }) {
+  factory HubResources.fromData(Map<Object?, Object?> data) {
     // an empty list can come as an empty table
-    List<Map<Object?, Object?>> rows(Object? value) => [
-      if (value is List) ...value.whereType<Map<Object?, Object?>>(),
-    ];
+    Iterable<Map<Object?, Object?>> rows(Object? value) =>
+        value is List ? value.whereType<Map<Object?, Object?>>() : const [];
+    int number(Object? value, int or) => value is num ? value.toInt() : or;
     final items = [
       for (final item in rows(data['items']))
         if (item['slug'] case final String name)
-          (name: name, kind: '${item['type'] ?? ''}'),
+          (
+            name: name,
+            kind: '${item['type'] ?? ''}',
+            degree: number(item['degree'], 0),
+          ),
     ];
-    return HubResourceMap(
-      key: key,
-      maxGraphHeight: maxGraphHeight,
+    final total = number(data['total'], items.length);
+    return HubResources(
       items: items,
       links: [
         for (final link in rows(data['edges']))
           if (link case {'from': final String from, 'to': final String to})
             (from: from, rel: '${link['rel'] ?? ''}', to: to),
       ],
-      total: switch (data['total']) {
-        final int total => total,
-        _ => items.length,
-      },
+      kinds: [
+        for (final kind in rows(data['kinds']))
+          (kind: '${kind['type']}', count: number(kind['count'], 0)),
+      ],
+      all: number(data['all'], total),
+      total: total,
+      held: number(data['held'], items.length),
+      partial: data['partial'] == true,
+      center: data['center'] is String ? data['center'] as String : null,
     );
   }
 
   final List<HubResource> items;
   final List<HubResourceLink> links;
+  final List<({String kind, int count})> kinds;
 
-  /// Cards there are; the core lists no more than a hundred of them.
+  /// Cards of the hub, those that matched, and those the core handed over.
+  final int all;
   final int total;
+  final int held;
 
-  /// A higher graph scrolls inside the card.
-  final double maxGraphHeight;
+  /// The answer is made out of [held] cards only: an older core lists no more.
+  final bool partial;
+
+  /// The card a neighbourhood stands around.
+  final String? center;
+}
+
+/// One line of a drawn tree: the card, how deep it stands, the line it hangs
+/// from and the link it hangs by.
+typedef HubResourceRow = ({
+  HubResource card,
+  int level,
+  int parent,
+  String rel,
+});
+
+/// purpose: a neighbourhood as a tree from its centre: every card once, under
+///   the card nearest the centre that links it, children right below it, so no
+///   two lines cross. At most [most] lines, the nearest cards first.
+List<HubResourceRow> hubResourceTree(HubResources graph, {int? most}) {
+  final byName = {for (final item in graph.items) item.name: item};
+  final root = byName[graph.center] ?? graph.items.firstOrNull;
+  if (root == null) return const [];
+  final children = <String, List<(HubResource, String)>>{};
+  final seen = {root.name};
+  final queue = [root.name];
+  var room = (most ?? graph.items.length) - 1;
+  for (var i = 0; i < queue.length && room > 0; i++) {
+    final at = queue[i];
+    for (final item in graph.items) {
+      if (room <= 0 || seen.contains(item.name)) continue;
+      String? rel;
+      for (final link in graph.links) {
+        if (link.from == at && link.to == item.name) rel = '${link.rel} →';
+        if (link.to == at && link.from == item.name) rel = '← ${link.rel}';
+        if (rel != null) break;
+      }
+      if (rel == null) continue;
+      seen.add(item.name);
+      queue.add(item.name);
+      (children[at] ??= []).add((item, rel));
+      room--;
+    }
+  }
+  final rows = <HubResourceRow>[];
+  void add(HubResource card, int level, int parent, String rel) {
+    final index = rows.length;
+    rows.add((card: card, level: level, parent: parent, rel: rel));
+    for (final (child, by)
+        in children[card.name] ?? const <(HubResource, String)>[]) {
+      add(child, level + 1, index, by);
+    }
+  }
+
+  add(root, 0, -1, '');
+  return rows;
+}
+
+/// purpose: what a card is linked with, as words: its kind and, by the name of
+///   the field, the cards it points at and those pointing at it.
+String hubResourceCaption(HubResource card, List<HubResourceLink> links) {
+  final grouped = <String, List<String>>{};
+  for (final link in links) {
+    if (link.from == card.name) {
+      (grouped[link.rel] ??= []).add(link.to);
+    } else if (link.to == card.name) {
+      (grouped['← ${link.rel}'] ??= []).add(link.from);
+    }
+  }
+  return [
+    card.name,
+    card.kind,
+    for (final entry in grouped.entries)
+      '${entry.key}: ${entry.value.join(', ')}',
+  ].join(' · ');
+}
+
+/// purpose: a kind's colour, the same wherever the kind is shown.
+Color hubKindColor(BuildContext context, String kind) {
+  final p = _palette(context);
+  final tones = [p.acc, p.amber, p.blue, p.violet, p.red, p.ink3];
+  return tones[kind.codeUnits.fold(0, (a, b) => a + b) % tones.length];
+}
+
+/// How far a level stands to the right of the one above, and the dot's centre.
+const double _indent = 18;
+const double _dotAt = 8;
+
+/// Cards around a centre as a tree: a dot coloured by kind, the name to its
+/// right, a line down and across from the card it hangs from.
+class HubResourceTree extends StatelessWidget {
+  const HubResourceTree({
+    super.key,
+    required this.rows,
+    required this.onTap,
+    this.detailed = false,
+  });
+
+  final List<HubResourceRow> rows;
+  final void Function(String name) onTap;
+
+  /// The kind and the link stand beside the name.
+  final bool detailed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _palette(context);
+    final line = MediaQuery.textScalerOf(context).scale(1);
+    final height = 26.0 * (line > 1 ? line : 1);
+    final name = BCTokens.itemTitle.copyWith(
+      color: p.ink,
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+    );
+    return CustomPaint(
+      painter: _TreePainter(rows: rows, height: height, color: p.bd2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, row) in rows.indexed)
+            Semantics(
+              identifier: HubOverviewIds.resource,
+              container: true,
+              button: true,
+              selected: i == 0,
+              label: '${row.card.name}, ${row.card.kind}',
+              child: InkWell(
+                key: HubOverviewKeys.resource(row.card.name),
+                onTap: () => onTap(row.card.name),
+                child: ExcludeSemantics(
+                  child: SizedBox(
+                    height: height,
+                    child: Row(
+                      children: [
+                        SizedBox(width: row.level * _indent + _dotAt - 6),
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: hubKindColor(context, row.card.kind),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            row.card.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: i == 0
+                                ? name.copyWith(fontWeight: FontWeight.w700)
+                                : name,
+                          ),
+                        ),
+                        if (detailed) ...[
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              [
+                                row.card.kind,
+                                if (row.rel.isNotEmpty) row.rel,
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: name.copyWith(color: p.ink2, fontSize: 11),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TreePainter extends CustomPainter {
+  _TreePainter({required this.rows, required this.height, required this.color});
+
+  final List<HubResourceRow> rows;
+  final double height;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..color = color;
+    Offset at(int i) =>
+        Offset(rows[i].level * _indent + _dotAt, i * height + height / 2);
+    for (var i = 1; i < rows.length; i++) {
+      final from = at(rows[i].parent), to = at(i);
+      canvas.drawPath(
+        Path()
+          ..moveTo(from.dx, from.dy + 6)
+          ..lineTo(from.dx, to.dy)
+          ..lineTo(to.dx - 6, to.dy),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TreePainter old) =>
+      old.color != color || old.height != height || old.rows != rows;
+}
+
+/// Cards of the narrow column: the centre and its neighbours.
+const int hubColumnNodes = 6;
+
+/// The resources in the side column: the most linked card and its neighbours,
+/// a tap makes a card the centre, its links stand below.
+class HubResourceMap extends StatefulWidget {
+  const HubResourceMap({super.key, required this.graph, this.around});
+
+  final HubResources graph;
+
+  /// The neighbourhood of a card; null leaves the taps without an effect.
+  final Future<HubResources?> Function(String name)? around;
 
   @override
   State<HubResourceMap> createState() => _HubResourceMapState();
 }
 
 class _HubResourceMapState extends State<HubResourceMap> {
-  String? _chosen;
+  HubResources? _moved;
+  String? _center;
 
-  static Color _kindColor(BCPalette p, List<String> kinds, String kind) {
-    final tones = [p.acc, p.amber, p.blue, p.violet, p.red, p.ink3];
-    return tones[kinds.indexOf(kind) % tones.length];
+  @override
+  void didUpdateWidget(HubResourceMap old) {
+    super.didUpdateWidget(old);
+    // a new view of the hub: the chosen card is asked for again
+    if (_center case final name? when old.graph != widget.graph) _go(name);
   }
 
-  Widget _dot(Color color, double size) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-  );
-
-  /// The chosen card: its kind, what it points at and what points at it.
-  String _caption(HubResource card) {
-    final grouped = <String, List<String>>{};
-    for (final link in widget.links) {
-      if (link.from == card.name) {
-        (grouped[link.rel] ??= []).add(link.to);
-      } else if (link.to == card.name) {
-        (grouped['← ${link.rel}'] ??= []).add(link.from);
-      }
+  Future<void> _go(String name) async {
+    _center = name;
+    final graph = await widget.around?.call(name);
+    if (mounted && _center == name && graph != null) {
+      setState(() => _moved = graph);
     }
-    return [
-      card.name,
-      card.kind,
-      for (final entry in grouped.entries)
-        '${entry.key}: ${entry.value.join(', ')}',
-    ].join(' · ');
   }
 
   @override
@@ -156,9 +326,8 @@ class _HubResourceMapState extends State<HubResourceMap> {
       fontSize: 11,
       fontWeight: FontWeight.w400,
     );
-    final nodes = hubResourceOrder(widget.items, widget.links);
-    final kinds = {for (final node in nodes) node.kind}.toList()..sort();
-    final chosen = nodes.where((n) => n.name == _chosen).firstOrNull;
+    final graph = _moved ?? widget.graph;
+    final rows = hubResourceTree(graph, most: hubColumnNodes);
     return Semantics(
       identifier: HubOverviewIds.resources,
       container: true,
@@ -166,7 +335,7 @@ class _HubResourceMapState extends State<HubResourceMap> {
       child: HubPanel(
         icon: Icons.hub_outlined,
         title: l10n?.hubResourcesTitle ?? '',
-        child: nodes.isEmpty
+        child: rows.isEmpty
             ? Semantics(
                 identifier: HubOverviewIds.resourcesEmpty,
                 container: true,
@@ -176,214 +345,23 @@ class _HubResourceMapState extends State<HubResourceMap> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: widget.maxGraphHeight,
-                    ),
-                    child: SingleChildScrollView(
-                      primary: false,
-                      child: _graph(context, p, small, nodes, kinds),
-                    ),
-                  ),
+                  HubResourceTree(rows: rows, onTap: _go),
                   const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 2,
-                    children: [
-                      for (final kind in kinds)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _dot(_kindColor(p, kinds, kind), 7),
-                            const SizedBox(width: 4),
-                            Text(kind, style: small),
-                          ],
-                        ),
-                    ],
-                  ),
-                  if (widget.total > nodes.length)
-                    Text(
-                      l10n?.hubShownOf(nodes.length, widget.total) ??
-                          '${nodes.length} / ${widget.total}',
+                  Semantics(
+                    identifier: HubOverviewIds.resourceCaption,
+                    container: true,
+                    child: Text(
+                      hubResourceCaption(rows.first.card, graph.links),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
                       style: small,
                     ),
-                  if (chosen != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Semantics(
-                        identifier: HubOverviewIds.resourceCaption,
-                        container: true,
-                        child: Text(
-                          _caption(chosen),
-                          style: small.copyWith(color: p.ink),
-                        ),
-                      ),
-                    ),
+                  ),
                 ],
               ),
       ),
     );
   }
-
-  Widget _graph(
-    BuildContext context,
-    BCPalette p,
-    TextStyle small,
-    List<HubResource> nodes,
-    List<String> kinds,
-  ) {
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final height = _nodeHeight + 16 * (scale > 1 ? scale - 1 : 0);
-    return LayoutBuilder(
-      builder: (context, size) {
-        final columns = math.max(1, size.maxWidth ~/ _nodeWidth);
-        final width = size.maxWidth / columns;
-        final rows = (nodes.length + columns - 1) ~/ columns;
-        Offset at(int i) => Offset(
-          (i % columns) * width + width / 2,
-          (i ~/ columns) * height + _dotCentre,
-        );
-        final places = {
-          for (var i = 0; i < nodes.length; i++) nodes[i].name: at(i),
-        };
-        return SizedBox(
-          height: rows * height,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _LinkPainter(
-                    places: places,
-                    links: widget.links,
-                    chosen: _chosen,
-                    color: p.bd2,
-                    lit: p.acc,
-                    step: Size(width, height),
-                  ),
-                ),
-              ),
-              for (var i = 0; i < nodes.length; i++)
-                Positioned(
-                  left: (i % columns) * width,
-                  top: (i ~/ columns) * height,
-                  width: width,
-                  height: height,
-                  child: _node(p, small, nodes[i], kinds),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _node(
-    BCPalette p,
-    TextStyle small,
-    HubResource card,
-    List<String> kinds,
-  ) {
-    final chosen = card.name == _chosen;
-    return Semantics(
-      identifier: HubOverviewIds.resource,
-      container: true,
-      button: true,
-      selected: chosen,
-      label: '${card.name}, ${card.kind}',
-      child: GestureDetector(
-        key: HubOverviewKeys.resource(card.name),
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _chosen = chosen ? null : card.name),
-        child: ExcludeSemantics(
-          child: Column(
-            children: [
-              SizedBox(
-                height: _dotCentre * 2,
-                child: Center(
-                  child: _dot(
-                    _kindColor(p, kinds, card.kind),
-                    chosen ? 16 : 11,
-                  ),
-                ),
-              ),
-              // the name covers the lines that run below it
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                color: p.sur,
-                child: Text(
-                  card.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: chosen ? small.copyWith(color: p.ink) : small,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
-/// The links between the dots; those of the chosen card stand out. A link that
-/// would run through the dots between its ends is bent round them.
-class _LinkPainter extends CustomPainter {
-  _LinkPainter({
-    required this.places,
-    required this.links,
-    required this.chosen,
-    required this.color,
-    required this.lit,
-    required this.step,
-  });
-
-  final Map<String, Offset> places;
-  final List<HubResourceLink> links;
-  final String? chosen;
-  final Color color;
-  final Color lit;
-  final Size step;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final top in const [false, true]) {
-      for (final link in links) {
-        final from = places[link.from], to = places[link.to];
-        if (from == null || to == null) continue;
-        final mine = link.from == chosen || link.to == chosen;
-        if (mine != top) continue;
-        final paint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = mine ? 2 : 1
-          ..color = mine
-              ? lit
-              : color.withValues(alpha: chosen == null ? 0.8 : 0.3);
-        final path = Path()..moveTo(from.dx, from.dy);
-        final d = to - from;
-        final sameRow = d.dy.abs() < 1 && d.dx.abs() > step.width * 1.5;
-        final sameColumn = d.dx.abs() < 1 && d.dy.abs() > step.height * 1.5;
-        if (sameRow || sameColumn) {
-          final bend = sameRow
-              ? Offset(0, -_dotCentre * 2)
-              : Offset(step.width * 0.6, 0);
-          final mid = from + d / 2 + bend;
-          path.quadraticBezierTo(mid.dx, mid.dy, to.dx, to.dy);
-        } else {
-          path.lineTo(to.dx, to.dy);
-        }
-        canvas.drawPath(path, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LinkPainter old) =>
-      old.chosen != chosen ||
-      old.color != color ||
-      old.lit != lit ||
-      old.step != step ||
-      !mapEquals(old.places, places) ||
-      !listEquals(old.links, links);
-}
-
-// END_HUB_RESOURCE_MAP
+// END_HUB_RESOURCES
