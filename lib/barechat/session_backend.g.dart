@@ -1185,9 +1185,9 @@ class SessionBackend implements BareChatBackend {
   }
 
   @override
-  Future<void> enableBackup(String algorithm) async {
+  Future<void> enableBackup() async {
     _own();
-    return _real.enableBackup(algorithm);
+    return _real.enableBackup();
   }
 
   @override

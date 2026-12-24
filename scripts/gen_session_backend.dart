@@ -5,8 +5,8 @@
 // purpose: Writes SessionBackend, the handle a screen holds: every public member of BareChatBackend, each call
 //   that returns a Future refused once the account the screen was opened under is no longer the one bound.
 // input: lib/barechat/barechat_backend.dart.
-// output: lib/barechat/session_backend.g.dart. A member added to the facade and not regenerated does not
-//   compile: the generated class `implements` it.
+// output: lib/barechat/session_backend.g.dart. With --check nothing is written: rc 1 when the file is not what
+//   the facade as it stands gives (scripts/check_session_backend.py runs it in check_generated).
 // END_AI_HEADER
 import 'dart:io';
 
@@ -16,6 +16,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 
 const source = 'lib/barechat/barechat_backend.dart';
 const target = 'lib/barechat/session_backend.g.dart';
+const script = 'scripts/gen_session_backend.dart';
 
 String arguments(FormalParameterList? list) => list == null
     ? ''
@@ -27,7 +28,8 @@ String arguments(FormalParameterList? list) => list == null
           )
           .join(', ');
 
-void main() {
+void main(List<String> args) {
+  final check = args.contains('--check');
   final unit = parseFile(
     path: File(source).absolute.path,
     featureSet: FeatureSet.latestLanguageVersion(),
@@ -81,7 +83,9 @@ void main() {
       .whereType<ImportDirective>()
       .map((d) => d.toSource())
       .join('\n');
-  File(target).writeAsStringSync('''
+  // Formatted beside the target, so both get the same language version.
+  final out = check ? '$target.check.dart' : target;
+  File(out).writeAsStringSync('''
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -116,6 +120,18 @@ class SessionBackend implements BareChatBackend {
 
 ${members.join('\n')}}
 ''');
-  Process.runSync('dart', ['format', target]);
-  stdout.writeln('$target: ${members.length} members');
+  Process.runSync(Platform.resolvedExecutable, ['format', out]);
+  if (!check) {
+    stdout.writeln('$target: ${members.length} members');
+    return;
+  }
+  final fresh = File(out).readAsStringSync();
+  File(out).deleteSync();
+  final kept = File(target).existsSync() ? File(target).readAsStringSync() : '';
+  if (fresh != kept) {
+    stdout.writeln(
+      '$target is not what $source gives now; run dart run $script',
+    );
+    exitCode = 1;
+  }
 }
