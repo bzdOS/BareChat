@@ -50,6 +50,9 @@ SEMANTICS_IDS = {
         'search-field': 'chatlist.search-field',
         'search-summary': 'chatlist.search-summary',
     },
+    'settings-nav': {
+        'section': 'settings-nav.section',
+    },
     'app-settings': {
         'agent-settings-tile': 'app-settings.agent-settings-tile',
         'agent-mcp-tile': 'app-settings.agent-mcp-tile',

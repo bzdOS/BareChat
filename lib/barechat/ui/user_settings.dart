@@ -28,6 +28,7 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/locale_review_badge.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
@@ -156,19 +157,33 @@ class BCUserSettingsState extends State<BCUserSettings> {
         color: theme.colorScheme.primary,
       ),
     );
-    return Padding(
-      padding: EdgeInsets.only(top: top, bottom: 8),
-      child: Semantics(
-        header: true,
-        child: tooltip == null
-            ? label
-            : BCHoverTip(
-                message: tooltip,
-                semanticsTooltip: true,
-                child: label,
-              ),
+    return _SectionStart(
+      child: Padding(
+        padding: EdgeInsets.only(top: top, bottom: 8),
+        child: Semantics(
+          header: true,
+          child: tooltip == null
+              ? label
+              : BCHoverTip(
+                  message: tooltip,
+                  semanticsTooltip: true,
+                  child: label,
+                ),
+        ),
       ),
     );
+  }
+
+  /// In a wide window every section sits on a card of its own.
+  static List<Widget> _carded(BuildContext context, List<Widget> rows) {
+    final full = rows.map(_fullWidth).toList();
+    if (MediaQuery.sizeOf(context).width < settingsNavFrom) return full;
+    final groups = <List<Widget>>[[]];
+    for (final (i, row) in rows.indexed) {
+      if (row is _SectionStart && groups.last.isNotEmpty) groups.add([]);
+      groups.last.add(full[i]);
+    }
+    return [for (final group in groups) BCSettingsCard(children: group)];
   }
 
   /// What the avatar's letter fallback shows: the display name when the server
@@ -1236,7 +1251,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
           : Center(
               // A wide window must not stretch the buttons across it.
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(maxWidth: 560 + 80),
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   // Один стиль на всю страницу: подпись над содержимым,
@@ -1244,7 +1259,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                   // _fullWidth ниже — иначе выравнивание приходит из дефолта
                   // ScrollView (по центру), и одни и те же секции выглядят
                   // прижатыми влево, а другие — по центру.
-                  children: [
+                  children: _carded(context, [
                     if (_loading)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -2277,7 +2292,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                  ].map(_fullWidth).toList(),
+                  ]),
                 ),
               ),
             ),
@@ -2293,6 +2308,16 @@ class BCUserSettingsState extends State<BCUserSettings> {
 /// pop transition keeps rebuilding this content for a few more frames after
 /// Navigator.pop, and a controller disposed that early would be used after
 /// dispose during that animation.
+/// The heading that opens a section: where one card ends and the next begins.
+class _SectionStart extends StatelessWidget {
+  const _SectionStart({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 class _CustomFieldDialog extends StatefulWidget {
   final String? existingKey;
   final String? existingValue;

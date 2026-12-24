@@ -58,6 +58,10 @@ pub mod chatlist {
     pub const SEARCH_SUMMARY: &str = "chatlist.search-summary";
 }
 
+pub mod settings_nav {
+    pub const SECTION: &str = "settings-nav.section";
+}
+
 pub mod app_settings {
     pub const AGENT_SETTINGS_TILE: &str = "app-settings.agent-settings-tile";
     pub const AGENT_MCP_TILE: &str = "app-settings.agent-mcp-tile";

@@ -149,6 +149,11 @@ abstract final class ChatlistFinders {
       find.byKey(ChatlistKeys.searchSummary);
 }
 
+abstract final class SettingsNavFinders {
+  static Finder get section =>
+      find.bySemanticsIdentifier(SettingsNavIds.section);
+}
+
 abstract final class AppSettingsFinders {
   static Finder get agentSettingsTile =>
       find.bySemanticsIdentifier(AppSettingsIds.agentSettingsTile);

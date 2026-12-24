@@ -57,6 +57,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="search-summary" kind="text" semantics-id="chatlist.search-summary" key="chat_list_search_summary" />
   </screen>
 
+  <screen id="settings-nav">
+    <widget id="section" kind="button" semantics-id="settings-nav.section" />
+  </screen>
   <screen id="app-settings">
     <widget id="agent-settings-tile" kind="button" semantics-id="app-settings.agent-settings-tile" key="agent_settings_tile" />
     <widget id="agent-mcp-tile" kind="button" semantics-id="app-settings.agent-mcp-tile" key="agent_mcp_tile" />

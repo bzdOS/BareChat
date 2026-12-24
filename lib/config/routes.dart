@@ -12,6 +12,7 @@ import 'package:barechat/barechat/features/share_intent_handler.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/ui/app_lock_screen.dart';
 import 'package:barechat/barechat/ui/app_settings_page.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/barechat/ui/backup_page.dart';
 import 'package:barechat/barechat/ui/call_screen.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -308,36 +309,66 @@ abstract class AppRoutes {
     GoRoute(
       path: '/bc/settings',
       pageBuilder: (context, state) =>
-          MaterialPage(child: BCSpacesRailShell(child: const BCUserSettings())),
+          MaterialPage(child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: '',
+                child: BCUserSettings(),
+              ),
+            )),
       routes: [
         GoRoute(
           path: 'devices',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCDevicesPage()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'devices',
+                child: BCDevicesPage(),
+              ),
+            ),
           ),
         ),
         GoRoute(
           path: 'notifications',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCNotificationSettings()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'notifications',
+                child: BCNotificationSettings(),
+              ),
+            ),
           ),
         ),
         GoRoute(
           path: 'backup',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCBackupPage()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'backup',
+                child: BCBackupPage(),
+              ),
+            ),
           ),
         ),
         GoRoute(
           path: 'platform',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCPlatformSettings()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'platform',
+                child: BCPlatformSettings(),
+              ),
+            ),
           ),
         ),
         GoRoute(
           path: 'theme',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCThemeSettings()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'theme',
+                child: BCThemeSettings(),
+              ),
+            ),
           ),
         ),
         GoRoute(
@@ -351,7 +382,12 @@ abstract class AppRoutes {
         GoRoute(
           path: 'downloads',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCDownloadHistory()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'downloads',
+                child: BCDownloadHistory(),
+              ),
+            ),
           ),
         ),
         // REQ-MEDIA-034: BCMediaSettings (auto-load images/videos, link
@@ -361,13 +397,23 @@ abstract class AppRoutes {
         GoRoute(
           path: 'media',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCMediaSettings()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'media',
+                child: BCMediaSettings(),
+              ),
+            ),
           ),
         ),
         GoRoute(
           path: 'story-visibility',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCStoryVisibilitySettings()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'story-visibility',
+                child: BCStoryVisibilitySettings(),
+              ),
+            ),
           ),
         ),
         // REQ-THEME-017/REQ-PLAT-033: BCAppSettings (every generated
@@ -384,7 +430,12 @@ abstract class AppRoutes {
         GoRoute(
           path: 'app',
           pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(child: const BCAppSettings()),
+            child: BCSpacesRailShell(
+              child: const BCSettingsShell(
+                section: 'app',
+                child: BCAppSettings(),
+              ),
+            ),
           ),
         ),
       ],

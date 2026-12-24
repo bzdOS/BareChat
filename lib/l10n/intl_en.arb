@@ -103,7 +103,8 @@
     "appLockUnlockWithBiometrics": "Unlock with biometrics",
     "appLockWrongPin": "Wrong PIN. Try again.",
     "appNameWordmark": "BareChat",
-    "appSettingsTitle": "App Settings",
+    "settingsProfileSection": "Profile",
+  "appSettingsTitle": "App Settings",
     "appVersionLabel": "BareChat v{version}",
     "@appVersionLabel": {
         "placeholders": {

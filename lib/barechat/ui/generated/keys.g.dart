@@ -116,6 +116,10 @@ abstract final class ChatlistKeys {
   static const searchSummary = ValueKey<String>('chat_list_search_summary');
 }
 
+abstract final class SettingsNavIds {
+  static const section = 'settings-nav.section';
+}
+
 abstract final class AppSettingsIds {
   static const agentSettingsTile = 'app-settings.agent-settings-tile';
   static const agentMcpTile = 'app-settings.agent-mcp-tile';
