@@ -4692,6 +4692,19 @@ class BCChatViewController extends BCChatViewState
       DateTime.fromMillisecondsSinceEpoch(m.sendAtMs),
     );
     final account = m.account;
+    final failure = m.failure;
+    if (failure != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.chatViewScheduledFailed(failure, at)),
+          TextButton(
+            onPressed: () => queue.retry(m.id),
+            child: Text(l10n.retry),
+          ),
+        ],
+      );
+    }
     if (account == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

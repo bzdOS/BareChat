@@ -2325,6 +2325,22 @@
     return _awaitSendResult(op);
   }
 
+  @override
+  Future<String?> sendMessageOnce(
+      String roomId, String jsonContent, String transactionId) async {
+    _check();
+    final r = _toUtf8(roomId);
+    final j = _toUtf8(jsonContent);
+    final op = 'send_message:${_sendSeq++}';
+    final o = _toUtf8(op);
+    final t = _toUtf8(transactionId);
+    try {
+      final start = _sendMessageTxnStart(_handle, r, j, o, t);
+      if (start != 0) throw _coreError(_lastFfiError('SendMessage'), call: 'send');
+    } finally { malloc.free(r); malloc.free(j); malloc.free(o); malloc.free(t); }
+    return _awaitSendResult(op);
+  }
+
   /// Polls the send job started under [op] (by one of the
   /// `barechat_send_*_start` calls that answer with an event id) until it has
   /// a result, with the isolate free in between. Returns the event id; a send

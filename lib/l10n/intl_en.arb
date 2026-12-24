@@ -1430,6 +1430,8 @@
             }
         }
     },
+    "chatViewScheduledFailed": "Not sent: {reason} · {time}",
+    "@chatViewScheduledFailed": {"placeholders": {"reason": {"type": "String"}, "time": {"type": "String"}}},
     "chatViewScheduledWaitsFor": "Waits for account {account} · {time}",
     "@chatViewScheduledWaitsFor": {"placeholders": {"account": {"type": "String"}, "time": {"type": "String"}}},
     "chatViewScheduledNoAccount": "Not sent: the account is unknown · {time}",

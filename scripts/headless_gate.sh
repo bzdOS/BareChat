@@ -251,7 +251,7 @@ console_has_verbs() {
 # App tests that talk to a real homeserver. Elsewhere they skip without one; under
 # the gate they get this run's own and a skip is a failure (BC_WIRE_REQUIRED).
 WIRE_TESTS=(test/barechat/account_switch_wire_test.dart test/barechat/mrgd_wire_test.dart
-  test/barechat/multi_account_sync_test.dart)
+  test/barechat/multi_account_sync_test.dart test/barechat/scheduled_send_wire_test.dart)
 
 # purpose: raise a matrix-hs of this run's own: 127.0.0.1, a port the system picks,
 #   an empty data dir, open registration.
@@ -340,7 +340,10 @@ run_app() {
       APP_REASON="the wire tests have no homeserver: $HS_ERR"
       return 0
     fi
-    wire=(BC_WIRE_HS="$HS_URL" E2E_HS="$HS_URL" BC_WIRE_REQUIRED=1)
+    # "matrix-hs <version> <build>": cases that need a newer server skip by it.
+    local version
+    version="$(timeout 10 "$HG_HS_BIN" --version 2>/dev/null | awk 'NR==1 {print $2}')"
+    wire=(BC_WIRE_HS="$HS_URL" E2E_HS="$HS_URL" BC_WIRE_REQUIRED=1 BC_WIRE_HS_VERSION="$version")
   fi
   (cd "$ROOT" && LD_LIBRARY_PATH="$HG_CORE_TARGET_DIR/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
     "${PREFIX[@]}" env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \

@@ -23,6 +23,7 @@ import 'package:barechat/barechat/backend/room_core_order.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
+import 'package:barechat/barechat/domain/sends_once.dart';
 import 'package:barechat/barechat/domain/sync_core_state.dart';
 import 'package:barechat/barechat/domain/auth_usecase.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';
@@ -830,6 +831,19 @@ class BareChatBackend extends ChangeNotifier {
   Future<String?> sendMessage(String roomId, String contentJson,
           {String? sendToken}) =>
       _backend!.sendMessage(roomId, contentJson, sendToken: sendToken);
+
+  /// [sendMessage] under a transaction id the caller keeps (see [SendsOnce]);
+  /// a backend without it sends the ordinary way.
+  Future<String?> sendMessageOnce(
+    String roomId,
+    String contentJson,
+    String transactionId,
+  ) {
+    final b = _backend!;
+    return b is SendsOnce
+        ? (b as SendsOnce).sendMessageOnce(roomId, contentJson, transactionId)
+        : b.sendMessage(roomId, contentJson);
+  }
 
   /// REQ-CHAT-064/065: see [MatrixBackend.getPendingSends].
   Future<List<Map<String, dynamic>>> getPendingSends(String roomId) =>

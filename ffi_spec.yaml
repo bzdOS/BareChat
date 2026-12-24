@@ -234,6 +234,18 @@ functions:
       - {name: op, type: string}
       - {name: send_token, type: string}
     ret: i32
+  # barechat_send_message_start under a transaction id the caller keeps: asked
+  # again with it, the core answers queued for what it already holds and the
+  # server drops what it already has. Used by sendMessageOnce (scheduled send).
+  - name: barechat_send_message_txn_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: json_content, type: string}
+      - {name: op, type: string}
+      - {name: txn_id, type: string}
+    ret: i32
+    call: send
   # barechat_send_message_token_start for an event of a given type (a spec
   # m.sticker is its own event type, content without msgtype): same persisted
   # send queue, outbox row (which records the type, so a replay after a restart

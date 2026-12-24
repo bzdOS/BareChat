@@ -979,6 +979,8 @@
     "chatViewScheduleAt": "в {time}",
     "chatViewScheduleOn": "{date} в {time}",
     "chatViewScheduledCount": "{count, plural, one{{count} сообщение запланировано к отправке позже} few{{count} сообщения запланировано к отправке позже} many{{count} сообщений запланировано к отправке позже} other{{count} сообщений запланировано к отправке позже}}",
+    "chatViewScheduledFailed": "Не отправлено: {reason} · {time}",
+    "@chatViewScheduledFailed": {"placeholders": {"reason": {"type": "String"}, "time": {"type": "String"}}},
     "chatViewScheduledWaitsFor": "Ждёт учётную запись {account} · {time}",
     "@chatViewScheduledWaitsFor": {"placeholders": {"account": {"type": "String"}, "time": {"type": "String"}}},
     "chatViewScheduledNoAccount": "Не отправлено: неизвестно, от какой записи · {time}",

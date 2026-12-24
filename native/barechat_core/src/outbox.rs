@@ -72,6 +72,12 @@ pub(crate) fn outbox_row_is_failed(db_path: &str, txn_id: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// Whether there is an outbox row under `txn_id`.
+pub(crate) fn outbox_has_row(db_path: &str, txn_id: &str) -> bool {
+    let Ok(conn) = outbox_open(db_path) else { return false };
+    conn.query_row("SELECT 1 FROM outbox WHERE txn_id = ?1", rusqlite::params![txn_id], |_| Ok(())).is_ok()
+}
+
 /// The transaction ids of the outbox rows marked failed.
 pub(crate) fn outbox_failed_txns(db_path: &str) -> Vec<String> {
     let Ok(conn) = outbox_open(db_path) else { return Vec::new() };

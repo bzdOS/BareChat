@@ -16,6 +16,7 @@ import 'package:barechat/barechat/backend/room_core_order.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
+import 'package:barechat/barechat/domain/sends_once.dart';
 import 'package:barechat/barechat/domain/sync_core_state.dart';
 import 'package:barechat/barechat/domain/auth_usecase.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';
@@ -419,6 +420,16 @@ class SessionBackend implements BareChatBackend {
   }) async {
     _own();
     return _real.sendMessage(roomId, contentJson, sendToken: sendToken);
+  }
+
+  @override
+  Future<String?> sendMessageOnce(
+    String roomId,
+    String contentJson,
+    String transactionId,
+  ) async {
+    _own();
+    return _real.sendMessageOnce(roomId, contentJson, transactionId);
   }
 
   @override

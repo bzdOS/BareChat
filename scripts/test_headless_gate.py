@@ -134,12 +134,15 @@ def fake_tests(path, code=0, out=GREEN_TESTS, need_bin=False):
 
 
 FAKE_HS = '''#!/usr/bin/env python3
-import http.server, os
+import http.server, os, sys
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200); self.send_header("content-length", "2"); self.end_headers(); self.wfile.write(b"{}")
     def log_message(self, *a):
         pass
+if sys.argv[1:] == ["--version"]:
+    print("matrix-hs 9.9.9 fake")
+    sys.exit(0)
 s = http.server.HTTPServer(("127.0.0.1", 0), H)
 open(__file__ + ".pid", "w").write(str(os.getpid()))
 s.serve_forever()
@@ -546,7 +549,7 @@ def wire_env_flutter(tmp_path):
     """A flutter stub that records what it was told about the homeserver."""
     path = tmp_path / "wireflutter"
     seen = tmp_path / "wire.env"
-    path.write_text("#!/bin/sh\necho \"$BC_WIRE_REQUIRED $BC_WIRE_HS $E2E_HS\" >> '%s'\n" % seen)
+    path.write_text("#!/bin/sh\necho \"$BC_WIRE_REQUIRED $BC_WIRE_HS $E2E_HS $BC_WIRE_HS_VERSION\" >> '%s'\n" % seen)
     os.chmod(path, 0o755)
     return str(path), seen
 
@@ -555,7 +558,8 @@ def test_app_part_gives_the_wire_tests_a_server_of_its_own_and_ends_it(tmp_path)
     flutter, seen = wire_env_flutter(tmp_path)
     p, _ = run(tmp_path, ["--core", "skip"], env={"HG_FLUTTER": flutter})
     assert p.returncode == 0, p.stdout + p.stderr
-    required, url, e2e = seen.read_text().split()
+    required, url, e2e, version = seen.read_text().split()
+    assert version == "9.9.9"
     assert required == "1" and url == e2e and url.startswith("http://127.0.0.1:")
     pid = int((tmp_path / "fhs.pid").read_text())
     assert not os.path.exists("/proc/%d" % pid), "the server outlived the gate"

@@ -10,6 +10,7 @@ import 'package:barechat/barechat/domain/chat_list_event_sink.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
+import 'package:barechat/barechat/domain/sends_once.dart';
 import 'package:barechat/barechat/domain/latest_wins_sender.dart';
 import 'package:barechat/barechat/backend/single_slot_gate.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -127,6 +128,9 @@ typedef _SendMessageStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Point
 
 typedef _SendMessageTokenStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendMessageTokenStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _SendMessageTxnStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendMessageTxnStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _SendEventStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendEventStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
@@ -595,7 +599,7 @@ typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
 /// purpose: The real backend over the Rust SDK's C ABI: owns the native
 /// handle, drives sync jobs, and reports the session end to the router.
-class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource {
+class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource, SendsOnce {
   DynamicLibrary? _lib;
   // Set only by withLookup: native symbols come from it before the library.
   Function? Function(String symbol)? _fakeLookup;
@@ -633,6 +637,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _GetRoomStartDart _getRoomStart;
   late final _SendMessageStartDart _sendMessageStart;
   late final _SendMessageTokenStartDart _sendMessageTokenStart;
+  late final _SendMessageTxnStartDart _sendMessageTxnStart;
   late final _SendEventStartDart _sendEventStart;
   late final _SendReactionStartDart _sendReactionStart;
   late final _LeaveRoomStartDart _leaveRoomStart;
@@ -777,6 +782,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _getRoomStart = PerfTrace.w3('get_room_start', _native<_GetRoomStartDart>('barechat_get_room_start', () => _lib!.lookupFunction<_GetRoomStartC, _GetRoomStartDart>('barechat_get_room_start')));
     _sendMessageStart = PerfTrace.w4('send_message_start', _native<_SendMessageStartDart>('barechat_send_message_start', () => _lib!.lookupFunction<_SendMessageStartC, _SendMessageStartDart>('barechat_send_message_start')));
     _sendMessageTokenStart = PerfTrace.w5('send_message_token_start', _native<_SendMessageTokenStartDart>('barechat_send_message_token_start', () => _lib!.lookupFunction<_SendMessageTokenStartC, _SendMessageTokenStartDart>('barechat_send_message_token_start')));
+    _sendMessageTxnStart = PerfTrace.w5('send_message_txn_start', _native<_SendMessageTxnStartDart>('barechat_send_message_txn_start', () => _lib!.lookupFunction<_SendMessageTxnStartC, _SendMessageTxnStartDart>('barechat_send_message_txn_start')));
     _sendEventStart = PerfTrace.w6('send_event_start', _native<_SendEventStartDart>('barechat_send_event_start', () => _lib!.lookupFunction<_SendEventStartC, _SendEventStartDart>('barechat_send_event_start')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
@@ -3726,12 +3732,29 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _send_token = _toUtf8(send_token);
     try {
       final result = _sendMessageTokenStart(_handle, _room_id, _json_content, _op, _send_token);
-      if (result != 0) throw _coreError(_lastFfiError('SendMessageTokenStart'), call: 'send');
+      if (result != 0) throw _coreError(_lastFfiError('SendMessageTokenStart'));
     } finally {
       if (_room_id != nullptr) malloc.free(_room_id);
       if (_json_content != nullptr) malloc.free(_json_content);
       if (_op != nullptr) malloc.free(_op);
       if (_send_token != nullptr) malloc.free(_send_token);
+    }
+  }
+
+  Future<void> send_message_txn_start(String room_id, String json_content, String op, String txn_id) async {
+    _check();
+    final _room_id = _toUtf8(room_id);
+    final _json_content = _toUtf8(json_content);
+    final _op = _toUtf8(op);
+    final _txn_id = _toUtf8(txn_id);
+    try {
+      final result = _sendMessageTxnStart(_handle, _room_id, _json_content, _op, _txn_id);
+      if (result != 0) throw _coreError(_lastFfiError('SendMessageTxnStart'), call: 'send');
+    } finally {
+      if (_room_id != nullptr) malloc.free(_room_id);
+      if (_json_content != nullptr) malloc.free(_json_content);
+      if (_op != nullptr) malloc.free(_op);
+      if (_txn_id != nullptr) malloc.free(_txn_id);
     }
   }
 
@@ -3940,6 +3963,22 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
           ? _sendMessageStart(_handle, r, j, o)
           : _sendMessageTokenStart(_handle, r, j, o, tok);
       if (start != 0) throw _coreError(_lastFfiError('SendMessage'), call: 'send');    } finally { malloc.free(r); malloc.free(j); malloc.free(o); malloc.free(tok); }
+    return _awaitSendResult(op);
+  }
+
+  @override
+  Future<String?> sendMessageOnce(
+      String roomId, String jsonContent, String transactionId) async {
+    _check();
+    final r = _toUtf8(roomId);
+    final j = _toUtf8(jsonContent);
+    final op = 'send_message:${_sendSeq++}';
+    final o = _toUtf8(op);
+    final t = _toUtf8(transactionId);
+    try {
+      final start = _sendMessageTxnStart(_handle, r, j, o, t);
+      if (start != 0) throw _coreError(_lastFfiError('SendMessage'), call: 'send');
+    } finally { malloc.free(r); malloc.free(j); malloc.free(o); malloc.free(t); }
     return _awaitSendResult(op);
   }
 

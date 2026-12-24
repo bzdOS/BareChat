@@ -10,23 +10,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
 
 class _Facade implements BareChatBackend {
   String? me = '@a:localhost';
   bool refuse = false;
   final sent = <String>[];
+  final asked = <String>[];
+  final aborted = <String>[];
+  Object? failed;
+  bool member = true;
+
+  @override
+  Future<String> abortPendingSend(String roomId, String txnId) async {
+    aborted.add(txnId);
+    return 'aborted';
+  }
+
+  @override
+  bool get hasSynced => true;
+  @override
+  List<BCRoom> get rooms => [
+    if (member) BCRoom('!r', membership: BCMembership.join),
+  ];
 
   @override
   String? get userId => me;
   @override
   bool get isLoggedIn => me != null;
   @override
-  Future<String?> sendMessage(
+  Future<String?> sendMessageOnce(
     String roomId,
-    String content, {
-    String? sendToken,
-  }) async {
+    String content,
+    String transactionId,
+  ) async {
+    asked.add(transactionId);
+    if (failed != null) throw failed!;
     if (refuse) throw Exception('offline');
     sent.add('$me ${(jsonDecode(content) as Map)['body']}');
     return r'$e';
@@ -104,6 +125,67 @@ void main() {
     expect(queue.forRoom('!r'), hasLength(1));
     expect(await _stored(), hasLength(1));
     queue.dispose();
+  });
+
+  test('one the core holds leaves the queue, under one id', () async {
+    SharedPreferences.setMockInitialValues({
+      'scheduled_messages': [_entry('held', account: '@a:localhost')],
+    });
+    final facade = _Facade()..failed = const MessageQueuedException('bc-held');
+    final queue = ScheduledSendUseCase(facade);
+    await queue.init();
+    await _settle();
+    expect(facade.asked, ['bc-held']);
+    expect(await _stored(), isEmpty);
+    queue.dispose();
+  });
+
+  test('a refusal for good is shown and not asked again', () async {
+    SharedPreferences.setMockInitialValues({
+      'scheduled_messages': [_entry('no', account: '@a:localhost')],
+    });
+    final facade = _Facade()
+      ..failed = const MessageFailedException('bc-no', 'no permission');
+    final queue = ScheduledSendUseCase(facade);
+    await queue.init();
+    await _settle();
+    expect(queue.forRoom('!r').single.failure, 'no permission');
+    expect(facade.aborted, ['bc-no']);
+    expect((jsonDecode((await _stored()).single) as Map)['failure'], isNotNull);
+    queue.dispose();
+
+    final next = ScheduledSendUseCase(facade);
+    await next.init();
+    await _settle();
+    expect(facade.asked, hasLength(1));
+    facade.failed = null;
+    await next.retry('no');
+    expect(facade.asked.last, 'bc-no-1');
+    expect(await _stored(), isEmpty);
+    next.dispose();
+  });
+
+  test('a room the account left is a refusal for good', () async {
+    SharedPreferences.setMockInitialValues({
+      'scheduled_messages': [_entry('gone', account: '@a:localhost')],
+    });
+    final facade = _Facade()
+      ..refuse = true
+      ..member = false;
+    final queue = ScheduledSendUseCase(facade);
+    await queue.init();
+    await _settle();
+    expect(queue.forRoom('!r').single.failure, isNotNull);
+    queue.dispose();
+  });
+
+  test('the pause between attempts doubles and stops at an hour', () {
+    expect([1, 2, 3].map((n) => ScheduledSendUseCase.pauseAfter(n).inSeconds), [
+      15,
+      30,
+      60,
+    ]);
+    expect(ScheduledSendUseCase.pauseAfter(40), const Duration(hours: 1));
   });
 
   test('an account that leaves takes its own queue and no other', () async {

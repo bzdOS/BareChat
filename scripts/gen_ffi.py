@@ -21,12 +21,13 @@ class GenConfig:
     lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
     prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
     class_name: str = 'RustSdkBackend'
-    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource'
+    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource, SendsOnce'
     import_paths: list = field(default_factory=lambda: [
         'package:barechat/barechat/domain/chat_list_event_sink.dart',
         'package:barechat/barechat/domain/core_error_kind.dart',
         'package:barechat/barechat/domain/core_log_source.dart',
         'package:barechat/barechat/domain/history_backup_capable.dart',
+        'package:barechat/barechat/domain/sends_once.dart',
         'package:barechat/barechat/domain/latest_wins_sender.dart',
         'package:barechat/barechat/backend/single_slot_gate.dart',
         'package:barechat/barechat/domain/matrix_backend.dart',

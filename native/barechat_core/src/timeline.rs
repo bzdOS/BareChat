@@ -623,7 +623,29 @@ pub extern "C" fn barechat_send_event_start(
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
     let et = if event_type.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, event_type).to_owned() };
-    send_message_start_typed(handle, room_id, &et, json_content, op, send_token)
+    send_message_start_typed(handle, room_id, &et, json_content, op, send_token, None)
+}
+
+/// [`barechat_send_message_start`] under a transaction id the caller keeps:
+/// asking again with the same one, also after a restart, never puts a second
+/// copy in the room. What the core already holds under it (an outbox row or a
+/// queued request) is answered `queued` and not enqueued again; what already
+/// left the queue is dropped by the server, which knows the id.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_message_txn_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    json_content: *const c_char,
+    op: *const c_char,
+    txn_id: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let txn = ffi_core::cstr_arg!(bc, txn_id).to_owned();
+    if txn.is_empty() {
+        set_err(bc, "empty transaction id");
+        return -1;
+    }
+    send_message_start_typed(handle, room_id, DEFAULT_SEND_EVENT_TYPE, json_content, op, std::ptr::null(), Some(txn))
 }
 
 fn send_message_start_impl(
@@ -633,7 +655,7 @@ fn send_message_start_impl(
     op: *const c_char,
     send_token: *const c_char,
 ) -> i32 {
-    send_message_start_typed(handle, room_id, DEFAULT_SEND_EVENT_TYPE, json_content, op, send_token)
+    send_message_start_typed(handle, room_id, DEFAULT_SEND_EVENT_TYPE, json_content, op, send_token, None)
 }
 
 /// Content of a send of `event_type`: an ordinary message gets its defaults
@@ -655,6 +677,7 @@ fn send_message_start_typed(
     json_content: *const c_char,
     op: *const c_char,
     send_token: *const c_char,
+    txn: Option<String>,
 ) -> i32 {
     let event_type = if event_type.trim().is_empty() { DEFAULT_SEND_EVENT_TYPE } else { event_type }.to_owned();
     let bc = handle_mut!(handle, -1);
@@ -684,7 +707,7 @@ fn send_message_start_typed(
     spawn_async_job(bc, &op_name, async move {
         let _inflight = inflight;
         let tok = if token.is_empty() { None } else { Some(token.as_str()) };
-        match send_event_with_outbox_cancellable(&account, db_path.as_deref(), store_key.as_ref(), &room, &event_type, val, tok).await? {
+        match send_event_under_txn(&account, db_path.as_deref(), store_key.as_ref(), &room, &event_type, val, tok, txn).await? {
             Some(SendOutcome::Sent(event_id)) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
             Some(SendOutcome::Queued(txn_id)) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
             Some(SendOutcome::Failed(txn_id, e)) => Ok(serde_json::json!({"failed": true, "local_id": txn_id, "reason": e}).to_string()),
@@ -1116,7 +1139,43 @@ pub(crate) async fn send_event_with_outbox_cancellable(
     val: serde_json::Value,
     send_token: Option<&str>,
 ) -> Result<Option<SendOutcome>, String> {
-    let txn_owned = ruma_common::TransactionId::new().to_owned();
+    send_event_under_txn(state, db_path, key, room, event_type, val, send_token, None).await
+}
+
+/// Whether the core already holds a send under `txn`: its outbox row, or a
+/// request in the room's send queue.
+async fn core_holds_txn(db_path: Option<&str>, room: &Room, txn: &str) -> bool {
+    if db_path.is_some_and(|db| crate::outbox::outbox_has_row(db, txn)) {
+        return true;
+    }
+    match room.send_queue().subscribe().await {
+        Ok((held, _)) => held.iter().any(|echo| echo.transaction_id.as_str() == txn),
+        Err(_) => false,
+    }
+}
+
+/// [`send_event_with_outbox_cancellable`] under the caller's transaction id,
+/// when it has one (see `barechat_send_message_txn_start`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn send_event_under_txn(
+    state: &AccountState,
+    db_path: Option<&str>,
+    key: Option<&[u8; 32]>,
+    room: &Room,
+    event_type: &str,
+    val: serde_json::Value,
+    send_token: Option<&str>,
+    txn: Option<String>,
+) -> Result<Option<SendOutcome>, String> {
+    if let Some(txn) = &txn {
+        if core_holds_txn(db_path, room, txn).await {
+            return Ok(Some(SendOutcome::Queued(txn.clone())));
+        }
+    }
+    let txn_owned: ruma_common::OwnedTransactionId = match txn {
+        Some(t) => t.into(),
+        None => ruma_common::TransactionId::new().to_owned(),
+    };
     let txn_str = txn_owned.to_string();
     if crate::media_send::inflight_cancelled(send_token) { return Ok(None); }
     if let Some(db) = db_path {
