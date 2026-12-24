@@ -6,10 +6,11 @@
 # Tests scripts/release_packages.sh and scripts/make-android-release-key.sh with
 # fake autobuild artifacts, a throwaway git repo, a fake apksigner/zipalign on
 # PATH and a fake release_assets.sh (no docker, no build). Checks: the good run
-# hands SIGNED apks to release_assets and writes MANIFEST.txt; a sha off master,
+# hands SIGNED apks to release_assets and writes MANIFEST.txt; a sha off the trunk, a red or absent autobuild verdict,
 # a wrong pubspec version, a missing artifact (named), a check-mode apk, a missing
 # key env/file and a Debug certificate each fail; the key password never shows in
-# any argv or environment the fakes recorded; the key script refuses to overwrite.
+# any argv or environment the fakes recorded; --unsigned needs no key and marks
+# the set as not for publishing; the key script refuses to overwrite.
 # Usage: scripts/test_release_packages.sh [driver]   (driver: for the falsification run)
 set -euo pipefail
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
@@ -25,16 +26,16 @@ FAILS=0
 fail() { echo "FAIL: $*" >&2; FAILS=$((FAILS + 1)); }
 PW='Zq7Rw-secret-pass-9xK'
 
-# --- git fixture: master (0.6.0), a side commit off master, a 0.7.0 commit ----
+# --- git fixture: trunk (0.6.0), a side commit off it, a 0.7.0 commit ----------
 G="$WORK/repo"; mkdir -p "$G"
-git -C "$G" init -q -b master
+git -C "$G" init -q -b integration/trunk
 git -C "$G" config user.email t@example.invalid; git -C "$G" config user.name t
 printf 'name: x\nversion: 0.6.0+2\n' > "$G/pubspec.yaml"; git -C "$G" add -A; git -C "$G" commit -q -m one
 S_OK="$(git -C "$G" rev-parse HEAD)"
 git -C "$G" checkout -q -b side
 echo s > "$G/side"; git -C "$G" add -A; git -C "$G" commit -q -m side
 S_SIDE="$(git -C "$G" rev-parse HEAD)"
-git -C "$G" checkout -q master
+git -C "$G" checkout -q integration/trunk
 printf 'name: x\nversion: 0.7.0+1\n' > "$G/pubspec.yaml"; git -C "$G" commit -q -am seven
 S_V7="$(git -C "$G" rev-parse HEAD)"
 
@@ -58,6 +59,8 @@ mkrun() { # sha -> run dir with every artifact
     mkapk "$d/app-$abi-release.apk" "$abi"; echo tag > "$d/app-$abi-release.apk.mode"
   done
   echo zip > "$d/windows/release/barechat-windows-x64-0.6.0.zip"
+  echo "$1" > "$d/SHA"
+  printf '%s OK step=-\n' ANDROID LINUX WINDOWS HEADLESS > "$d/verdict3"
 }
 mkrun "$S_OK"; mkrun "$S_SIDE"; mkrun "$S_V7"
 
@@ -145,9 +148,29 @@ run no_mac_file 1 "macOS zip missing" --version 0.6.0 --sha "$S_OK" --out "$WORK
 
 NOPAT=1 run no_patterns 1 "--patterns is required" --version 0.6.0 --sha "$S_OK" --out "$WORK/o3b"
 [ ! -e "$WORK/o3b/SHA256SUMS" ] || fail "no_patterns: assets were produced without a filter"
-run sha_off_master 1 "not an ancestor of master" --version 0.6.0 --sha "$S_SIDE" --out "$WORK/o4"
+run sha_off_trunk 1 "not an ancestor of refs/heads/integration/trunk" --version 0.6.0 --sha "$S_SIDE" --out "$WORK/o4"
 run wrong_version 1 "not 0.6.0" --version 0.6.0 --sha "$S_V7" --out "$WORK/o5"
 run unknown_sha 1 "not a commit" --version 0.6.0 --sha deadbeefdeadbeefdeadbeef --out "$WORK/o6"
+
+# the autobuild verdict of the sha decides
+V="$ST/run-${S_OK:0:12}/verdict3"; cp "$V" "$V.green"
+sed -i 's/^ANDROID OK /ANDROID FAIL /' "$V"
+run red_verdict 1 "not green" --version 0.6.0 --sha "$S_OK" --out "$WORK/o6b"
+rm "$V"
+run no_verdict 1 "no verdict3" --version 0.6.0 --sha "$S_OK" --out "$WORK/o6c"
+mv "$V.green" "$V"
+
+# rehearsal: no key, no verdict, a check-mode APK, two ABIs; the set says it is not for publishing
+RU="$ST/run-${S_OK:0:12}"
+mv "$RU/verdict3" "$RU/verdict3.gone"; mv "$RU/app-armeabi-v7a-release.apk" "$RU/v7a.gone"
+echo check > "$RU/app-x86_64-release.apk.mode"; : > "$LOG"
+KS="" KPF="" run unsigned 0 "release_packages: OK" --version 0.6.0 --sha "$S_OK" --out "$WORK/ou" --unsigned
+grep -q '^REHEARSAL, NOT FOR PUBLISHING' "$WORK/ou/MANIFEST.txt" || fail "unsigned: MANIFEST.txt does not say it is a rehearsal"
+grep -q 'app-arm64-v8a-unsigned.apk' "$WORK/ou/SHA256SUMS" || fail "unsigned: APK name does not say unsigned"
+grep -q 'release\.apk' "$WORK/ou/SHA256SUMS" && fail "unsigned: an APK carries a release name"
+grep -q '^apksigner' "$LOG" && fail "unsigned: apksigner was called"
+mv "$RU/verdict3.gone" "$RU/verdict3"; mv "$RU/v7a.gone" "$RU/app-armeabi-v7a-release.apk"
+echo tag > "$RU/app-x86_64-release.apk.mode"
 
 # missing artifacts, each named
 for what in "linux-bundle/barechat:Linux bundle missing" "app-arm64-v8a-release.apk:release APK missing" "windows/release/barechat-windows-x64-0.6.0.zip:Windows zip missing"; do

@@ -3,10 +3,10 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Release package line: every asset of one master sha, no paid signing.
+# Release package line: every asset of one release sha, no paid signing.
 #
 # Usage: scripts/release_packages.sh --version 0.6.0 --sha <sha> --out <dir>
-#          [--windows-zip F] [--macos-zip F] [--ios-ipa F] --patterns F
+#          [--windows-zip F] [--macos-zip F] [--ios-ipa F] [--unsigned] --patterns F
 #
 # Nothing is built here and nothing is read from the (never clean) trunk tree.
 # The inputs are what autobuild already built for that sha, in
@@ -18,8 +18,13 @@
 # "check" (the autobuild tick's fast profile, two ABIs) is refused. A missing
 # input is an error that names it. Windows, macOS and iOS may also come as files.
 #
-# Steps: sha is an ancestor of master and pubspec at that sha is --version ->
-# inputs present -> glibc floor of the Linux bundle -> APKs re-signed with OUR
+# --unsigned is a rehearsal without the release key: the same packages, zip and
+# SHA256SUMS, the APKs that exist copied as app-<abi>-unsigned.apk (any build
+# mode), no green verdict required, and MANIFEST.txt says it is not for publishing.
+#
+# Steps: sha is an ancestor of the release trunk (BARECHAT_RELEASE_REF, default
+# refs/heads/integration/trunk), pubspec at that sha is --version, its autobuild
+# run is green (verdict3) -> inputs present -> glibc floor of the Linux bundle -> APKs re-signed with OUR
 # key (zipalign, apksigner sign, apksigner verify --print-certs; the Android
 # Debug certificate is refused) -> release_assets.sh (deb, rpm x2, Arch, versioned
 # copies, SHA256SUMS, strings filter) -> MANIFEST.txt.
@@ -39,7 +44,7 @@ RELEASE_ASSETS="${RELEASE_ASSETS_SH:-$REPO_ROOT/scripts/release_assets.sh}"
 
 die() { echo "release_packages: error: $*" >&2; exit 1; }
 
-VERSION="" SHA="" OUT="" WINZIP="" MACZIP="" IPA="" PATTERNS=""
+VERSION="" SHA="" OUT="" WINZIP="" MACZIP="" IPA="" PATTERNS="" UNSIGNED=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --version) VERSION="${2:-}"; shift 2 ;;
@@ -49,6 +54,7 @@ while [ "$#" -gt 0 ]; do
     --macos-zip) MACZIP="${2:-}"; shift 2 ;;
     --ios-ipa) IPA="${2:-}"; shift 2 ;;
     --patterns) PATTERNS="${2:-}"; shift 2 ;;
+    --unsigned) UNSIGNED=1; shift ;;
     *) die "unknown argument: $1" ;;
   esac
 done
@@ -59,11 +65,28 @@ done
 
 # --- the sha and its version -------------------------------------------------
 FULL="$(git -C "$REPO" rev-parse --verify -q "$SHA^{commit}")" || die "sha $SHA is not a commit of $REPO"
-git -C "$REPO" merge-base --is-ancestor "$FULL" refs/heads/master ||
-  die "sha $FULL is not an ancestor of master"
+REF="${BARECHAT_RELEASE_REF:-refs/heads/integration/trunk}"
+git -C "$REPO" merge-base --is-ancestor "$FULL" "$REF" ||
+  die "sha $FULL is not an ancestor of $REF"
 PUBVER="$(git -C "$REPO" show "$FULL:pubspec.yaml" | sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' | head -n1)"
 [ "$PUBVER" = "$VERSION" ] || die "pubspec.yaml at $FULL has version '${PUBVER:-none}', not $VERSION"
 
+# --- the autobuild verdict of that sha ---------------------------------------
+RUN="$STATE/run-${FULL:0:12}"
+[ -d "$RUN" ] || die "no autobuild run directory for ${FULL:0:12}: $RUN"
+verdict_problem() { # why the run is not green, nothing when it is
+  local v="$RUN/verdict3" lane
+  [ -f "$v" ] || { echo "no verdict3 in $RUN"; return; }
+  [ "$(cat "$RUN/SHA" 2>/dev/null)" = "$FULL" ] || { echo "$RUN/SHA is not $FULL"; return; }
+  for lane in ANDROID LINUX WINDOWS HEADLESS; do
+    grep -q "^$lane OK " "$v" || { echo "no '$lane OK' line in $v"; return; }
+  done
+  awk 'NF && $2 != "OK" { print "not green: " $1 " " $2; exit }' "$v"
+}
+WHY="$(verdict_problem)"
+[ -z "$WHY" ] || [ -n "$UNSIGNED" ] || die "autobuild run of ${FULL:0:12} is not green: $WHY"
+
+if [ -z "$UNSIGNED" ]; then
 # --- the key (checked before any work) ---------------------------------------
 KS="${BARECHAT_ANDROID_KEYSTORE:-}"
 KPF="${BARECHAT_ANDROID_KEYPASS_FILE:-}"
@@ -84,15 +107,18 @@ find_tool() { # name -> path on stdout
 }
 APKSIGNER="$(find_tool apksigner)" || die "apksigner not found (PATH or \$ANDROID_HOME/build-tools)"
 ZIPALIGN="$(find_tool zipalign)" || die "zipalign not found (PATH or \$ANDROID_HOME/build-tools)"
+fi
 
 # --- the autobuild artifacts of that sha -------------------------------------
-RUN="$STATE/run-${FULL:0:12}"
-[ -d "$RUN" ] || die "no autobuild run directory for ${FULL:0:12}: $RUN"
 BUNDLE="$RUN/linux-bundle"
 [ -x "$BUNDLE/barechat" ] || die "Linux bundle missing: $BUNDLE/barechat"
 APKS=()
 for abi in armeabi-v7a arm64-v8a x86_64; do
   a="$RUN/app-$abi-release.apk"
+  if [ -n "$UNSIGNED" ]; then
+    [ ! -f "$a" ] || APKS+=("$a")
+    continue
+  fi
   [ -f "$a" ] || die "release APK missing: $a (a tag-mode build builds all three ABIs; the check-mode tick builds two)"
   m="$(cat "$a.mode" 2>/dev/null || true)"
   [ "$m" = tag ] || die "APK $a has build mode '${m:-unknown}', not tag: not a release build"
@@ -101,6 +127,7 @@ done
 # An APK that the build called "Built" can still lack lib/<abi>/libapp.so (the Dart snapshot) or the
 # Rust core: it installs, starts and dies at once ("VM snapshot invalid"). 12.12: the arm64 and
 # x86_64 APKs of a tag run were such, and signing would have made them look like a release.
+[ "${#APKS[@]}" -gt 0 ] || die "release APK missing: no app-<abi>-release.apk in $RUN"
 python3 "$REPO_ROOT/scripts/check_apk_core.py" "${APKS[@]}" >&2 ||
   die "a release APK lacks lib/<abi>/libbarechat_core.so or lib/<abi>/libapp.so (MISSING line above): not a startable build"
 if [ -z "$WINZIP" ]; then
@@ -120,6 +147,14 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 WORK="$(mktemp -d "$OUT/.rp.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
+if [ -n "$UNSIGNED" ]; then
+  SIGNED=()
+  for a in "${APKS[@]}"; do
+    n="$(basename "$a" -release.apk)-unsigned.apk"
+    cp "$a" "$WORK/$n"
+    SIGNED+=("$WORK/$n")
+  done
+else
 # apksigner reads "file:<path>" as consecutive lines of one stream, so the one-line password file
 # (make-android-release-key.sh) serves the keystore password but then hits EOF for the key password.
 # Two private copies, one per option, in $WORK (0600, removed by the trap); the password is only
@@ -139,6 +174,7 @@ for a in "${APKS[@]}"; do
   [ -n "$certs" ] || die "apksigner verify printed no certificate for $n"
   SIGNED+=("$WORK/$n")
 done
+fi
 
 # --- the asset set -----------------------------------------------------------
 ARGS=(--version "$VERSION" --linux-bundle "$BUNDLE" --windows-zip "$WINZIP" --patterns "$PATTERNS" --out "$OUT")
@@ -149,13 +185,15 @@ bash "$RELEASE_ASSETS" "${ARGS[@]}" || die "release_assets.sh failed"
 [ -s "$OUT/SHA256SUMS" ] || die "release_assets.sh wrote no SHA256SUMS"
 
 {
+  [ -z "$UNSIGNED" ] || echo "REHEARSAL, NOT FOR PUBLISHING: the APKs are not signed with the release key${WHY:+; $WHY}"
   echo "BareChat release $VERSION"
   echo "sha: $FULL"
   echo "version: $VERSION (pubspec at that sha)"
   echo "source run: $RUN"
   echo "built_by: release_packages.sh on $(hostname)"
   echo "builders: linux bundle and APKs from autobuild run; deb/rpm/arch by build-*.sh here; windows zip: $WINZIP; macos zip: ${MACZIP:-none}; ios ipa: ${IPA:-none}"
-  echo "apk signing: our key ($ALIAS), verified not the Android Debug certificate"
+  if [ -n "$UNSIGNED" ]; then echo "apk signing: none by the release key (rehearsal)"
+  else echo "apk signing: our key ($ALIAS), verified not the Android Debug certificate"; fi
   echo "assets (sha256):"
   sed 's/^/  /' "$OUT/SHA256SUMS"
 } > "$OUT/MANIFEST.txt"
