@@ -6,6 +6,7 @@
 /// purpose: Shared "save image to disk" logic used by the fullscreen
 ///   preview and the message bubble (FC #2403).
 // END_IMAGE_DOWNLOAD
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:io';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/download_history.dart';
@@ -13,20 +14,20 @@ import 'package:barechat/barechat/features/gallery_integration.dart';
 import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 
 /// Download [url] to Downloads (fallback: Documents). Returns the saved
 /// path, or throws on failure.
 Future<String> saveImageToDisk(String url) async {
-  final tmp = await getTemporaryDirectory();
+  final tmp = await AppDirs.temporary();
   final dest = '${tmp.path}/bc_media_${DateTime.now().microsecondsSinceEpoch}';
-  final response =
-      await BareChatBackend().downloadMedia({'url': url, 'dest': dest});
+  final response = await BareChatBackend().downloadMedia({
+    'url': url,
+    'dest': dest,
+  });
   if (response['error'] != null) {
     throw HttpException('media download failed: ${response['error']}');
   }
-  final dir =
-      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+  final dir = await AppDirs.downloads() ?? await AppDirs.documents();
   final contentType = response['content_type']?.toString();
   final filename = _resolvedFilename(url, contentType);
   final file = uniqueFileFor(dir.path, filename);
@@ -149,8 +150,7 @@ Future<String> saveLocalFileToDisk(
       debugPrint('public downloads save failed ($e); using app dir');
     }
   }
-  final dir =
-      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+  final dir = await AppDirs.downloads() ?? await AppDirs.documents();
   final dest = uniqueFileFor(dir.path, name);
   await File(path).copy(dest.path);
   // REQ-MEDIA-037: see saveImageToDisk's identical call for why. No

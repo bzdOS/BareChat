@@ -62,6 +62,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show FramePhase;
 
+import 'package:barechat/barechat/app/app_output.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/gestures.dart';
@@ -85,15 +86,20 @@ class PerfTrace {
   static int stallBoundMicros(Map<String, String> environment) =>
       (int.tryParse(environment['BARECHAT_PERF_STALL_MS'] ?? '') ?? 0) * 1000;
   static final int _stallBound = stallBoundMicros(Platform.environment);
-  static final int _beatMicros =
-      _stallBound > 0 ? _stallBound ~/ 5 : 100 * 1000;
+  static final int _beatMicros = _stallBound > 0
+      ? _stallBound ~/ 5
+      : 100 * 1000;
 
   /// What a heartbeat that came [gap] µs after the previous one is worth in the
   /// log, ms; null when nothing. A measuring run reports the whole gap, which
   /// is never shorter than the pause in it and also counts a pause that had a
   /// slow native call inside.
-  static int? lateBeatMs(int gap,
-      {required int bound, required int beat, required bool slowCall}) {
+  static int? lateBeatMs(
+    int gap, {
+    required int bound,
+    required int beat,
+    required bool slowCall,
+  }) {
     if (bound > 0) return gap > bound ? gap ~/ 1000 : null;
     final late = gap - beat;
     return !slowCall && late > 300000 ? late ~/ 1000 : null;
@@ -151,8 +157,9 @@ class PerfTrace {
     return id;
   }
 
-  static String _nameOf(int id) =>
-      id > 0 && id < _names.length ? _names[id] : (id == _overflow ? 'other' : '#$id');
+  static String _nameOf(int id) => id > 0 && id < _names.length
+      ? _names[id]
+      : (id == _overflow ? 'other' : '#$id');
 
   // START_PROCESSOR_WAIT
   // purpose: How long the calling thread has stood in the processor queue, ns,
@@ -161,8 +168,9 @@ class PerfTrace {
   //   Reading it costs a file open and read, ~26 us per call against a budget
   //   of 2 us, so only a diagnostic build (the one the soak runs) reads it.
   // END_PROCESSOR_WAIT
-  static bool measureProcessorWait =
-      const bool.fromEnvironment('BARECHAT_INSPECT');
+  static bool measureProcessorWait = const bool.fromEnvironment(
+    'BARECHAT_INSPECT',
+  );
   static final File? _schedstat = Platform.isLinux || Platform.isAndroid
       ? File('/proc/thread-self/schedstat')
       : null;
@@ -254,7 +262,8 @@ class PerfTrace {
   /// room read) — names and numbers, never room or message content.
   // START_STALL_WATCH
   static const Duration _stallTick = Duration(milliseconds: 8);
-  static final Map<String, void Function()> _stalls = <String, void Function()>{};
+  static final Map<String, void Function()> _stalls =
+      <String, void Function()>{};
 
   /// Lets a test without a started trace measure too.
   @visibleForTesting
@@ -436,8 +445,8 @@ class PerfTrace {
       _tapY = e.position.dy;
     } else if (e is PointerUpEvent) {
       if (e.pointer != _tapPointer) return;
-      final ok = _tapValid &&
-          (clockUs() - _tapDownHandledUs) <= _tapMaxHoldMs * 1000;
+      final ok =
+          _tapValid && (clockUs() - _tapDownHandledUs) <= _tapMaxHoldMs * 1000;
       _tapPointer = -1;
       _tapValid = false;
       if (!ok || _tapFramePending) return;
@@ -505,7 +514,10 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C) w3<A, B, C, R>(String name, R Function(A, B, C) f) {
+  static R Function(A, B, C) w3<A, B, C, R>(
+    String name,
+    R Function(A, B, C) f,
+  ) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2) {
@@ -518,7 +530,10 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D) w4<A, B, C, D, R>(String name, R Function(A, B, C, D) f) {
+  static R Function(A, B, C, D) w4<A, B, C, D, R>(
+    String name,
+    R Function(A, B, C, D) f,
+  ) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2, D a3) {
@@ -531,7 +546,10 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E) w5<A, B, C, D, E, R>(String name, R Function(A, B, C, D, E) f) {
+  static R Function(A, B, C, D, E) w5<A, B, C, D, E, R>(
+    String name,
+    R Function(A, B, C, D, E) f,
+  ) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2, D a3, E a4) {
@@ -544,7 +562,10 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E, F) w6<A, B, C, D, E, F, R>(String name, R Function(A, B, C, D, E, F) f) {
+  static R Function(A, B, C, D, E, F) w6<A, B, C, D, E, F, R>(
+    String name,
+    R Function(A, B, C, D, E, F) f,
+  ) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2, D a3, E a4, F a5) {
@@ -557,7 +578,10 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E, F, G) w7<A, B, C, D, E, F, G, R>(String name, R Function(A, B, C, D, E, F, G) f) {
+  static R Function(A, B, C, D, E, F, G) w7<A, B, C, D, E, F, G, R>(
+    String name,
+    R Function(A, B, C, D, E, F, G) f,
+  ) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2, D a3, E a4, F a5, G a6) {
@@ -570,7 +594,10 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E, F, G, H) w8<A, B, C, D, E, F, G, H, R>(String name, R Function(A, B, C, D, E, F, G, H) f) {
+  static R Function(A, B, C, D, E, F, G, H) w8<A, B, C, D, E, F, G, H, R>(
+    String name,
+    R Function(A, B, C, D, E, F, G, H) f,
+  ) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7) {
@@ -583,7 +610,10 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E, F, G, H, I) w9<A, B, C, D, E, F, G, H, I, R>(String name, R Function(A, B, C, D, E, F, G, H, I) f) {
+  static R Function(A, B, C, D, E, F, G, H, I) w9<A, B, C, D, E, F, G, H, I, R>(
+    String name,
+    R Function(A, B, C, D, E, F, G, H, I) f,
+  ) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8) {
@@ -596,7 +626,19 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E, F, G, H, I, J) w10<A, B, C, D, E, F, G, H, I, J, R>(String name, R Function(A, B, C, D, E, F, G, H, I, J) f) {
+  static R Function(A, B, C, D, E, F, G, H, I, J) w10<
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    I,
+    J,
+    R
+  >(String name, R Function(A, B, C, D, E, F, G, H, I, J) f) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8, J a9) {
@@ -609,7 +651,20 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E, F, G, H, I, J, K) w11<A, B, C, D, E, F, G, H, I, J, K, R>(String name, R Function(A, B, C, D, E, F, G, H, I, J, K) f) {
+  static R Function(A, B, C, D, E, F, G, H, I, J, K) w11<
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    I,
+    J,
+    K,
+    R
+  >(String name, R Function(A, B, C, D, E, F, G, H, I, J, K) f) {
     final id = _register(name);
     if (!enabled) return f;
     return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8, J a9, K a10) {
@@ -622,10 +677,37 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E, F, G, H, I, J, K, L) w12<A, B, C, D, E, F, G, H, I, J, K, L, R>(String name, R Function(A, B, C, D, E, F, G, H, I, J, K, L) f) {
+  static R Function(A, B, C, D, E, F, G, H, I, J, K, L) w12<
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    I,
+    J,
+    K,
+    L,
+    R
+  >(String name, R Function(A, B, C, D, E, F, G, H, I, J, K, L) f) {
     final id = _register(name);
     if (!enabled) return f;
-    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8, J a9, K a10, L a11) {
+    return (
+      A a0,
+      B a1,
+      C a2,
+      D a3,
+      E a4,
+      F a5,
+      G a6,
+      H a7,
+      I a8,
+      J a9,
+      K a10,
+      L a11,
+    ) {
       final t = _enter(id);
       try {
         return f(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
@@ -635,10 +717,39 @@ class PerfTrace {
     };
   }
 
-  static R Function(A, B, C, D, E, F, G, H, I, J, K, L, M) w13<A, B, C, D, E, F, G, H, I, J, K, L, M, R>(String name, R Function(A, B, C, D, E, F, G, H, I, J, K, L, M) f) {
+  static R Function(A, B, C, D, E, F, G, H, I, J, K, L, M) w13<
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    I,
+    J,
+    K,
+    L,
+    M,
+    R
+  >(String name, R Function(A, B, C, D, E, F, G, H, I, J, K, L, M) f) {
     final id = _register(name);
     if (!enabled) return f;
-    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8, J a9, K a10, L a11, M a12) {
+    return (
+      A a0,
+      B a1,
+      C a2,
+      D a3,
+      E a4,
+      F a5,
+      G a6,
+      H a7,
+      I a8,
+      J a9,
+      K a10,
+      L a11,
+      M a12,
+    ) {
       final t = _enter(id);
       try {
         return f(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12);
@@ -647,7 +758,6 @@ class PerfTrace {
       }
     };
   }
-
 
   /// Starts the file log, the heartbeat, the frame listener and the watchdog.
   /// [dir] is where `perf-trace.jsonl` and `perf-trace-watchdog.jsonl` go. Safe to call twice.
@@ -696,11 +806,11 @@ class PerfTrace {
       rp.listen((Object? m) {
         if (m is SendPort && !ready.isCompleted) ready.complete(m);
       });
-      await Isolate.spawn(
-        _watchdogMain,
-        <Object?>[rp.sendPort, _slot.address, _watchdogPath],
-        debugName: 'perf-watchdog',
-      );
+      await Isolate.spawn(_watchdogMain, <Object?>[
+        rp.sendPort,
+        _slot.address,
+        _watchdogPath,
+      ], debugName: 'perf-watchdog');
       final sp = await ready.future.timeout(const Duration(seconds: 3));
       for (var i = 1; i < _names.length; i++) {
         sp.send(<Object>[i, _names[i]]);
@@ -717,8 +827,12 @@ class PerfTrace {
     _lastBeat = n;
     _slot[2] = n;
     if (prev != 0) {
-      final ms = lateBeatMs(n - prev,
-          bound: _stallBound, beat: _beatMicros, slowCall: _slowSinceBeat);
+      final ms = lateBeatMs(
+        n - prev,
+        bound: _stallBound,
+        beat: _beatMicros,
+        slowCall: _slowSinceBeat,
+      );
       if (ms != null) _emit(<String, Object?>{'k': 'loop_late', 'ms': ms});
     }
     _slowSinceBeat = false;
@@ -826,6 +940,7 @@ class PerfTrace {
     final s = _slot[1];
     return <String, Object?>{
       'enabled': enabled,
+      'log': keptOutput,
       'file': _path,
       'watchdogFile': _watchdogPath,
       'watchdog': _watchdog != null,
@@ -851,7 +966,11 @@ class PerfTrace {
       'ffi': rows.take(30).toList(),
       'routes': <Object?>[
         for (final e in _routeStats.entries)
-          <String, Object?>{'name': e.key, 'count': e.value[0], 'maxMs': e.value[1]},
+          <String, Object?>{
+            'name': e.key,
+            'count': e.value[0],
+            'maxMs': e.value[1],
+          },
       ],
       'recent': recent,
     };
@@ -869,7 +988,11 @@ class PerfTrace {
   static Map<String, int> statsFor(String name) {
     final id = _ids[name];
     if (id == null) return const <String, int>{};
-    return <String, int>{'count': _count[id], 'totalUs': _total[id], 'maxUs': _max[id]};
+    return <String, int>{
+      'count': _count[id],
+      'totalUs': _total[id],
+      'maxUs': _max[id],
+    };
   }
 
   @visibleForTesting
@@ -919,7 +1042,8 @@ class _PerfRouteObserver extends NavigatorObserver {
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (!PerfTrace.enabled) return;
-    if (identical(route, PerfTrace._topRoute)) PerfTrace._topRoute = previousRoute;
+    if (identical(route, PerfTrace._topRoute))
+      PerfTrace._topRoute = previousRoute;
   }
 }
 
@@ -945,11 +1069,7 @@ void _watchdogMain(List<Object?> init) {
   void write(Map<String, Object?> e) {
     try {
       File(path).writeAsStringSync(
-        '${jsonEncode(<String, Object?>{
-          't': DateTime.now().toIso8601String(),
-          'src': 'watchdog',
-          ...e,
-        })}\n',
+        '${jsonEncode(<String, Object?>{'t': DateTime.now().toIso8601String(), 'src': 'watchdog', ...e})}\n',
         mode: FileMode.writeOnlyAppend,
       );
     } catch (_) {}

@@ -8,6 +8,7 @@
 ///   events qualify, tracks what was already saved, and names the files;
 ///   fetching and the platform destination sit behind two small seams.
 // END_MEDIA_AUTOSAVE
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,7 +16,6 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gal/gal.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AutoSaveKind { image, video }
@@ -244,7 +244,7 @@ class PlatformAutoSaveSink implements AutoSaveSink, AutoSaveAccess {
   static const String album = 'BareChat';
 
   static Future<Directory> _defaultDownloads() async =>
-      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+      await AppDirs.downloads() ?? await AppDirs.documents();
 
   @override
   Future<bool> save(String path, String name, AutoSaveKind kind) async {
@@ -294,7 +294,7 @@ AutoSaveFetcher buildAutoSaveFetcher({
   required Future<String?> Function(String jobId, String fileJson) decrypt,
 }) {
   return (roomId, ev, name) async {
-    final tmp = await getTemporaryDirectory();
+    final tmp = await AppDirs.temporary();
     final dir = Directory('${tmp.path}/barechat_autosave');
     await dir.create(recursive: true);
     final dest = '${dir.path}/${ev.id.hashCode.toUnsigned(32)}_$name';

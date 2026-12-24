@@ -23,6 +23,7 @@
 /// see this file's git history for that design and why it left every
 /// account but the active one dark (no sync, no notifications).
 // END_ACCOUNT_MANAGER
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
@@ -34,7 +35,6 @@ import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/perf_trace.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Account {
@@ -167,7 +167,7 @@ class AccountManager extends ChangeNotifier {
 
   static Future<String> _resolveDocsDir() async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = await AppDirs.documents();
       return dir.path;
     } catch (_) {
       // No path_provider platform channel available (e.g. some test
@@ -299,7 +299,8 @@ class AccountManager extends ChangeNotifier {
       // address also moves the record to that address.
       final oldDb = existing.dbPath;
       final adopt = db != oldDb;
-      if (adopt || (homeserver.isNotEmpty && homeserver != existing.homeserver)) {
+      if (adopt ||
+          (homeserver.isNotEmpty && homeserver != existing.homeserver)) {
         _accounts[existingIndex] = Account(
           userId: existing.userId,
           homeserver: homeserver.isNotEmpty ? homeserver : existing.homeserver,

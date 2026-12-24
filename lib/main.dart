@@ -15,6 +15,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/app/app_dirs.dart';
+import 'package:barechat/barechat/app/app_output.dart';
 import 'package:barechat/barechat/app/sign_out.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
@@ -62,10 +64,9 @@ import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:barechat/widgets/fluffy_chat_app.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// REQ-PLAT-013: usage text for the second verify bullet ("run the
@@ -125,7 +126,20 @@ Future<(int, String)?> cliArgsResult(List<String> args) async {
   return null;
 }
 
-void main(List<String> args) async {
+void main(List<String> args) {
+  unawaited(
+    runWithAppOutput(
+      () => _start(args),
+      quiet: keepsOffStdout(
+        release: kReleaseMode,
+        platform: defaultTargetPlatform,
+        environment: kIsWeb ? const <String, String>{} : Platform.environment,
+      ),
+    ),
+  );
+}
+
+Future<void> _start(List<String> args) async {
   // Start-up trace: markers only, no behaviour change. This device drew
   // a black window with the process alive (gfxinfo N2=0 frames over 20s, zero
   // im.barechat nodes in the dump, logcat silent), so the question is WHERE
@@ -258,12 +272,7 @@ void main(List<String> args) async {
   // now themed to match the persisted preference so dark-theme users never
   // see a light flash first (#51).
   debugPrint('BAREMAIN 5 before runApp splash');
-  runApp(
-    _SplashApp(
-      themeMode: splashThemeMode,
-      oledMode: splashOledMode,
-    ),
-  );
+  runApp(_SplashApp(themeMode: splashThemeMode, oledMode: splashOledMode));
 
   debugPrint('BAREMAIN 6 splash up, entering settings init');
   final settingsError = await runStartupSteps([
@@ -282,7 +291,7 @@ void main(List<String> args) async {
   // word on what was wrong: it now ends in the start-up error screen.
   final dirError = await runStartupSteps([
     () => startupStep(() async {
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = await AppDirs.documents();
       docsPath = dir.path;
       dbPath = await resolveStartupDbPath(dir.path);
     }),
@@ -302,17 +311,27 @@ void main(List<String> args) async {
   if (docs != null) unawaited(AgentLog.start(docs));
   diagTrace('7b dbPath=$dbPath');
 
-  final initError = await runStartupSteps([
-    () => startupStep(
-      () async => AppState().init(dbPath: dbPath),
-      timeout: appInitStepTimeout,
-    ),
-    () => startupStep(() async => AccountManager().load(docsDir: docs)),
-  ], () => main(const []), hubUnsent: () => HubCore.instance.unsentIfOpen(),
-      onReset: docs == null ? null : () async {
-    await resetLocalData(docsDir: docs, prefs: prefs, hub: HubCore.instance);
-    main(const []);
-  });
+  final initError = await runStartupSteps(
+    [
+      () => startupStep(
+        () async => AppState().init(dbPath: dbPath),
+        timeout: appInitStepTimeout,
+      ),
+      () => startupStep(() async => AccountManager().load(docsDir: docs)),
+    ],
+    () => main(const []),
+    hubUnsent: () => HubCore.instance.unsentIfOpen(),
+    onReset: docs == null
+        ? null
+        : () async {
+            await resetLocalData(
+              docsDir: docs,
+              prefs: prefs,
+              hub: HubCore.instance,
+            );
+            main(const []);
+          },
+  );
   if (initError != null) {
     runApp(initError);
     return;
@@ -388,7 +407,9 @@ void main(List<String> args) async {
   // re-apply above, for the "auto-hide title bar" convergent/mobile-Linux
   // mode setting — no-ops on every platform but Linux, see
   // AutoHideTitlebar.apply.
-  unawaited(AutoHideTitlebar.apply(AppState().boolOf(SettingKeys.autoHideTitlebar)));
+  unawaited(
+    AutoHideTitlebar.apply(AppState().boolOf(SettingKeys.autoHideTitlebar)),
+  );
 
   // REQ-MEDIA-031 (issue #2592): sweep media-related temp/cache files that
   // have no eviction of their own — the encrypted-media decrypt cache
@@ -609,22 +630,18 @@ Future<void> _pruneMediaCaches() async {
     );
   } catch (_) {}
   try {
-    await TempCleanup.pruneNotificationAvatars(await getTemporaryDirectory());
+    await TempCleanup.pruneNotificationAvatars(await AppDirs.temporary());
   } catch (_) {}
   try {
     await TempCleanup.pruneVoiceTemp(Directory.systemTemp);
   } catch (_) {}
 }
 
-
 class _SplashApp extends StatelessWidget {
   final ThemeMode themeMode;
   final bool oledMode;
 
-  const _SplashApp({
-    required this.themeMode,
-    required this.oledMode,
-  });
+  const _SplashApp({required this.themeMode, required this.oledMode});
 
   // Design system 0.9: the splash uses the token colours of the brightness.
   static ThemeData _theme(Brightness brightness) {
@@ -636,15 +653,16 @@ class _SplashApp extends StatelessWidget {
       brightness: brightness,
       fontFamily: BCTokens.fontText,
       scaffoldBackgroundColor: palette.bg,
-      colorScheme: ColorScheme.fromSeed(
-        brightness: brightness,
-        seedColor: palette.acc,
-      ).copyWith(
-        primary: palette.acc,
-        onPrimary: palette.accInk,
-        surface: palette.bg,
-        onSurface: palette.ink,
-      ),
+      colorScheme:
+          ColorScheme.fromSeed(
+            brightness: brightness,
+            seedColor: palette.acc,
+          ).copyWith(
+            primary: palette.acc,
+            onPrimary: palette.accInk,
+            surface: palette.bg,
+            onSurface: palette.ink,
+          ),
     );
   }
 

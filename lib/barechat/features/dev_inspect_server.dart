@@ -71,6 +71,7 @@ import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/config/build_info.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
@@ -120,8 +121,7 @@ class DevInspectServer {
       // console/logcat. Format mirrors `flutter run`'s own VM Service
       // announcement so a tester who knows one immediately knows the
       // other.
-      // ignore: avoid_print
-      print(
+      debugPrintSynchronously(
         'BARECHAT_DBG inspect_server_listening host=127.0.0.1 port=$kInspectPort '
         'buildId=${DevCtl.instance.snapshot()['buildId']}',
       );

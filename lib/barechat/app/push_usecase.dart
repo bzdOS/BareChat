@@ -5,6 +5,7 @@
 // START_PUSH_USECASE
 /// purpose: Push notification for Matrix.
 // END_PUSH_USECASE
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -45,7 +46,6 @@ import 'package:flutter/foundation.dart';
 // platform has no implementation of that call" arrives in.
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unifiedpush/unifiedpush.dart';
 
@@ -121,16 +121,12 @@ class PushUseCase {
             defaultActionName: initStrings.openApp,
           ),
           android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
-          iOS: quietDarwinInitializationSettings(
-            notificationCategories,
-          ),
+          iOS: quietDarwinInitializationSettings(notificationCategories),
           // #2590: omitting macOS settings makes the plugin's initialize()
           // throw ("macOS settings must be set when targeting macOS
           // platform"), which the try/catch below swallowed silently — no
           // local notification of any kind could ever show on macOS.
-          macOS: quietDarwinInitializationSettings(
-            notificationCategories,
-          ),
+          macOS: quietDarwinInitializationSettings(notificationCategories),
         ),
         onDidReceiveNotificationResponse: handleNotificationResponse,
         // REQ-PUSH-027: lets Android/iOS invoke "Reply"/"Mark as read" (and
@@ -289,7 +285,9 @@ class PushUseCase {
   /// flag is the only observable of the ask).
   @visibleForTesting
   Future<bool> permissionAsked() async =>
-      (await SharedPreferences.getInstance()).getBool(kPushPermissionAskedKey) ??
+      (await SharedPreferences.getInstance()).getBool(
+        kPushPermissionAskedKey,
+      ) ??
       false;
 
   /// purpose: Mark the OS notification-permission request as made on this
@@ -926,7 +924,7 @@ Future<void> handleBackgroundNotificationResponse(
 Future<MatrixBackend?> _defaultBackgroundBackend() async {
   final Directory dir;
   try {
-    dir = await getApplicationDocumentsDirectory();
+    dir = await AppDirs.documents();
   } catch (e) {
     debugPrint('PushUseCase: background path_provider unavailable: $e');
     return null;

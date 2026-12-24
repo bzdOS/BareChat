@@ -165,8 +165,7 @@ class DeepLinkHandler {
           // isolate "did the native 'open' signal fire" from "did Dart's
           // listener for it fire" the same way this pass needed to.
           if (Platform.environment['BARECHAT_DEBUG_OPEN'] != null) {
-            // ignore: avoid_print
-            print(
+            debugPrintSynchronously(
               'BARECHAT_DEBUG_OPEN_DART: gtk open listener received ${files.first}'
               '${uri == null ? ' (unparseable as a Uri)' : ''}',
             );
@@ -215,8 +214,7 @@ class DeepLinkHandler {
     }
     final target = targetFromUri(uri);
     if (Platform.environment['BARECHAT_DEBUG_OPEN'] != null) {
-      // ignore: avoid_print
-      print(
+      debugPrintSynchronously(
         'BARECHAT_DEBUG_OPEN_DART: targetFromUri($uri) = '
         '${target == null ? 'null' : 'roomId=${target.roomId} eventId=${target.eventId}'}',
       );

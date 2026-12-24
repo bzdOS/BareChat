@@ -16,6 +16,7 @@
 /// Android glue: ensure the file, then ask the patched flutter_onnxruntime
 /// plugin to `System.load` it before OrtEnvironment is first used.
 /// END_ONNX_RUNTIME_FETCH
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:io';
@@ -26,7 +27,6 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 
 /// ONNX Runtime version the pinned hashes below belong to. Must match
 /// `onnxruntime-android` in third_party/flutter_onnxruntime/android/build.gradle
@@ -386,7 +386,7 @@ class OnnxRuntimeProvisioner {
   static Future<OnnxRuntimeFetcher> _defaultFetcher() async =>
       OnnxRuntimeFetcher(
         client: http.Client(),
-        rootDir: await getApplicationSupportDirectory(),
+        rootDir: await AppDirs.support(),
       );
 
   static Future<void> _defaultPreload(String path) => const MethodChannel(

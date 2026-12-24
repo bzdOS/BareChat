@@ -7,6 +7,7 @@
 /// Extracted from barechat_backend.dart to separate sync orchestration from backend init.
 /// END_SYNC_USECASE
 
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -32,7 +33,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_app_badger/flutter_app_badger.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Darwin (iOS/macOS) notification category id for quick actions (Reply /
@@ -100,7 +100,6 @@ List<String> restartSortLines(String stage, List<BCRoom> rooms) {
   return out;
 }
 
-
 class SyncUseCase {
   bool _firstMergeLogged = false;
 
@@ -108,7 +107,8 @@ class SyncUseCase {
   /// sorted by [BCRoom.sortTime] here. The core's order is not asked for, as
   /// that is a synchronous call on the UI thread in the middle of a switch.
   void _logRestartSort(String stage, List<BCRoom> rooms) {
-    final ordered = [...rooms]..sort((a, b) => b.sortTime.compareTo(a.sortTime));
+    final ordered = [...rooms]
+      ..sort((a, b) => b.sortTime.compareTo(a.sortTime));
     for (final l in restartSortLines(stage, ordered)) {
       debugPrint(l);
     }
@@ -160,6 +160,7 @@ class SyncUseCase {
       }
     },
   );
+
   /// When a poll last emitted, and the longest a round that changed nothing
   /// goes unemitted.
   int _lastEmitMs = 0;
@@ -210,11 +211,14 @@ class SyncUseCase {
     final Object b = _backend;
     // The core's sync state is authoritative (it says hard or soft); the
     // per-handle flag stays as the fallback for a backend that only has that.
-    var end = b is SyncStateSource ? (await b.readSyncState()).sessionEnd : null;
+    var end = b is SyncStateSource
+        ? (await b.readSyncState()).sessionEnd
+        : null;
     if (end == null &&
         ((b is SessionEndedSource && b.sessionEnded) ||
             (b is StartupProgressSource &&
-                (await b.readStartupProgress()).syncState == 'session_ended'))) {
+                (await b.readStartupProgress()).syncState ==
+                    'session_ended'))) {
       end = const BCSessionEnd.hard();
     }
     if (end == null) return false;
@@ -543,7 +547,10 @@ class SyncUseCase {
 
   void _kickPoll() {
     if (!_started) return;
-    if (_pollInFlight) { _pollQueued = true; return; }
+    if (_pollInFlight) {
+      _pollQueued = true;
+      return;
+    }
     unawaited(_drainPoll());
   }
 
@@ -567,8 +574,6 @@ class SyncUseCase {
       }
     }
   }
-
-
 
   /// Android freezes the process while the app is in the background, so the
   /// sockets the native long-poll was holding die silently and every retry
@@ -870,8 +875,10 @@ class SyncUseCase {
     final b = _backend;
     if (b is! ChatListLatestEventSink) return;
     try {
-      await (b as ChatListLatestEventSink)
-          .chatListLatestEvent(roomId, jsonEncode(chatListEventJson(ev)));
+      await (b as ChatListLatestEventSink).chatListLatestEvent(
+        roomId,
+        jsonEncode(chatListEventJson(ev)),
+      );
     } catch (_) {}
   }
 
@@ -1399,7 +1406,7 @@ class SyncUseCase {
     final cached = _avatarCache[mxc];
     if (cached != null) return cached;
     try {
-      final dir = await getTemporaryDirectory();
+      final dir = await AppDirs.temporary();
       final dest = '${dir.path}/bc_avatar_${room.id.hashCode}.media';
       final res = await _backend
           .downloadMedia({'mxc': mxc, 'dest': dest})
@@ -1424,7 +1431,7 @@ class SyncUseCase {
     final bytes = await _avatarBytes(room);
     if (bytes == null) return null;
     try {
-      final dir = await getTemporaryDirectory();
+      final dir = await AppDirs.temporary();
       final file = File('${dir.path}/bc_avatar_${room.id.hashCode}.jpg');
       await file.writeAsBytes(bytes, flush: true);
       return file.path;

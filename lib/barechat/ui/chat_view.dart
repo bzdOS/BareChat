@@ -10,6 +10,7 @@
 /// controller. Failures the controller reports without a bubble (a failed edit
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -63,7 +64,6 @@ import 'package:go_router/go_router.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' as intl;
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
@@ -1215,9 +1215,8 @@ mixin ChatMediaSender on BCChatViewState {
   /// opens a single native picker that lists both and returns every item the
   /// user selects, which also gives multi-select for free (REQ-CHAT-002,
   /// REQ-MEDIA-042, REQ-FIND-015).
-  Future<void> _pickMediaMulti() => _prepareMedia(
-    () => ImagePicker().pickMultipleMedia(),
-  );
+  Future<void> _pickMediaMulti() =>
+      _prepareMedia(() => ImagePicker().pickMultipleMedia());
 
   /// Picks and reads media under the "preparing files" state; a cancelled
   /// preparation stages nothing.
@@ -1255,6 +1254,9 @@ mixin ChatMediaSender on BCChatViewState {
   /// itself, since the whole point is recovering from a pick whose
   /// *original* call site (and its whole Isolate) no longer exists.
   Future<void> _recoverLostMediaPick() async {
+    // Only Android kills the app under its picker; elsewhere the call just
+    // throws, once per opened chat.
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       final response = await ImagePicker().retrieveLostData();
       if (response.isEmpty || response.exception != null || !mounted) return;
@@ -1912,16 +1914,8 @@ class BCChatViewController extends BCChatViewState
     AppState().syncFromServer(widget.roomId);
     // REQ-MEDIA-039: recover an image_picker pick that was in flight when
     // Android killed this app's process — see _recoverLostMediaPick's own
-    // doc comment. Not gated to Android here: retrieveLostData() throws
-    // UnimplementedError on every other real platform, and
-    // _recoverLostMediaPick's own try/catch already absorbs that harmlessly
-    // (same cost either way — one throw/catch per chat screen open — and
-    // this way a test's fake ImagePickerPlatform can exercise the real
-    // initState call site on a non-Android test host, the same seam
-    // FoldState.startListeningForTest/SystemLongPress.fetchAndApply already
-    // establish for other Android-gated platform calls). Fire-and-forget:
-    // there is nothing to await it against — a normal fresh launch just
-    // gets back an empty response and this is a no-op.
+    // doc comment. Fire-and-forget: there is nothing to await it against — a
+    // normal fresh launch just gets back an empty response.
     _preparing.addListener(_onPreparing);
     unawaited(_recoverLostMediaPick());
     _scrollController.addListener(_onScroll);
@@ -4239,9 +4233,7 @@ class BCChatViewController extends BCChatViewState
       buf.writeln(chatExportLine(time, ev, AppState().nicknames, _memberNames));
     }
     try {
-      final dir =
-          await getDownloadsDirectory() ??
-          await getApplicationDocumentsDirectory();
+      final dir = await AppDirs.downloads() ?? await AppDirs.documents();
       final file = File(
         '${dir.path}/chat_${DateTime.now().millisecondsSinceEpoch}.txt',
       );
@@ -5723,7 +5715,10 @@ class BCChatViewController extends BCChatViewState
                   case 'voice_call':
                     _confirmAndStartCall(video: false);
                   case 'unmute':
-                    storeChoice(context, () => AppState().setMuted(widget.roomId, false));
+                    storeChoice(
+                      context,
+                      () => AppState().setMuted(widget.roomId, false),
+                    );
                     if (mounted) setState(() {});
                   case 'clear_unread':
                     AppState().toggleUnread(widget.roomId);
@@ -5810,10 +5805,13 @@ class BCChatViewController extends BCChatViewState
                   case 'user_settings':
                     context.push('/bc/settings');
                   case 'mute':
-                    storeChoice(context, () => AppState().setMuted(
-                      widget.roomId,
-                      !AppState().isMuted(widget.roomId),
-                    ));
+                    storeChoice(
+                      context,
+                      () => AppState().setMuted(
+                        widget.roomId,
+                        !AppState().isMuted(widget.roomId),
+                      ),
+                    );
                   case 'mentions_only':
                     final app = AppState();
                     // T0.2 seam-1 fix: was toggling a global, never-declared
@@ -5824,7 +5822,10 @@ class BCChatViewController extends BCChatViewState
                     // that actually filters notifications) never looked at
                     // that global key, so nothing changed.
                     final next = !app.isMentionsOnly(widget.roomId);
-                    storeChoice(context, () => app.setMentionsOnly(widget.roomId, next));
+                    storeChoice(
+                      context,
+                      () => app.setMentionsOnly(widget.roomId, next),
+                    );
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -6583,10 +6584,13 @@ class BCChatViewController extends BCChatViewState
               break;
             case LogicalKeyboardKey.keyM:
               if (shiftPressed) {
-                storeChoice(context, () => AppState().setMuted(
-                  widget.roomId,
-                  !AppState().isMuted(widget.roomId),
-                ));
+                storeChoice(
+                  context,
+                  () => AppState().setMuted(
+                    widget.roomId,
+                    !AppState().isMuted(widget.roomId),
+                  ),
+                );
                 return KeyEventResult.handled;
               }
               if (HardwareKeyboard.instance.isAltPressed) {

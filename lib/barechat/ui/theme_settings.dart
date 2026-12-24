@@ -5,6 +5,7 @@
 // START_THEME_SETTINGS
 /// purpose: Theme selection — OLED dark, light, system, custom accent.
 // END_THEME_SETTINGS
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -22,7 +23,6 @@ import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 
 class BCThemeSettings extends StatefulWidget {
   final ValueChanged<ThemeMode>? onChanged;
@@ -207,10 +207,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
     setState(() => _chatBackground = value);
     return storeChoice(
       context,
-      () => AppState().setDouble(
-        SettingKeys.chatBackground,
-        value.toDouble(),
-      ),
+      () => AppState().setDouble(SettingKeys.chatBackground, value.toDouble()),
       revert: () {
         if (mounted) setState(() => _chatBackground = was);
       },
@@ -234,9 +231,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
       chatBackground: _chatBackground,
     );
     try {
-      final dir =
-          await getDownloadsDirectory() ??
-          await getApplicationDocumentsDirectory();
+      final dir = await AppDirs.downloads() ?? await AppDirs.documents();
       final file = File(
         '${dir.path}/barechat_theme_${DateTime.now().millisecondsSinceEpoch}.json',
       );
@@ -359,7 +354,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
     setState(() => _wallpaperBusy = true);
     try {
       final bytes = await picked.readAsBytes();
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = await AppDirs.documents();
       final ext = _extensionOf(picked.name) ?? '.jpg';
       // Delete any previous wallpaper first — it may have had a different
       // extension than this new pick, which a plain overwrite wouldn't

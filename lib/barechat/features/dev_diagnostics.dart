@@ -54,13 +54,13 @@
 /// involved in the request at all.
 library;
 
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/config/build_info.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 
 /// Log tag every structured debug line carries, so a host-side filter can be
 /// an exact-match grep rather than a guess.
@@ -80,8 +80,7 @@ void bcDebug(String area, Map<String, Object?> data) {
   } catch (e) {
     payload = jsonEncode({'area': area, 'encodeError': '$e'});
   }
-  // ignore: avoid_print
-  print('$kDebugLogTag $payload');
+  debugPrintSynchronously('$kDebugLogTag $payload');
 }
 
 /// Supplies one named section of a [DevCtl] state snapshot.
@@ -139,7 +138,7 @@ class DevCtl {
   Future<void> start() async {
     if (!kIntrospectionActive || _timer != null) return;
     try {
-      _dir = await getApplicationDocumentsDirectory();
+      _dir = await AppDirs.documents();
     } catch (e) {
       bcDebug('devctl', {'event': 'inert', 'reason': '$e'});
       return;

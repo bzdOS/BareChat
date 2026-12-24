@@ -15,9 +15,9 @@
 /// import it into GNOME Contacts on Linux or Contacts.app on macOS/Windows,
 /// with no native contacts API of our own required.
 /// END_CONTACT_EXPORT
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:io';
 
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Builds a vCard 3.0 (RFC 2426) document for a Matrix user — pure/no I/O,
@@ -60,7 +60,7 @@ Future<bool> exportUserToContacts({
 }) async {
   try {
     final vcard = buildVCard(userId: userId, displayName: displayName);
-    final dir = await getTemporaryDirectory();
+    final dir = await AppDirs.temporary();
     final fileName =
         '${contactFileBaseName(userId: userId, displayName: displayName)}.vcf';
     final file = File('${dir.path}/$fileName');

@@ -24,18 +24,18 @@
 // END_DESKTOP_PREFS_STORE
 
 // START_DESKTOP_PREFS_STORE_DECL
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
 // END_DESKTOP_PREFS_STORE_DECL
 
 class DesktopPrefsStore extends SharedPreferencesStorePlatform {
   DesktopPrefsStore({Future<Directory> Function()? directory})
-    : _directory = directory ?? getApplicationSupportDirectory;
+    : _directory = directory ?? AppDirs.support;
 
   static const String _fileName = 'shared_preferences.json';
   static const String _prefix = 'flutter.';
@@ -93,12 +93,11 @@ class DesktopPrefsStore extends SharedPreferencesStorePlatform {
     return <String, Object>{};
   }
 
-  Future<bool> _save() =>
-      _queued ??= _last = _last.then((_) {
-        // From here on a new change needs a write of its own.
-        _queued = null;
-        return _write();
-      });
+  Future<bool> _save() => _queued ??= _last = _last.then((_) {
+    // From here on a new change needs a write of its own.
+    _queued = null;
+    return _write();
+  });
 
   Future<bool> _write() async {
     try {

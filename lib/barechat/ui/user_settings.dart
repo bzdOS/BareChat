@@ -6,9 +6,11 @@
 /// purpose: The user settings screen: profile, account, security, privacy
 ///   and story visibility entries for the signed-in account.
 // END_USER_SETTINGS
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
-import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
+import 'package:barechat/barechat/generated/design_tokens.g.dart'
+    show BCPalette;
 import 'dart:async';
 import 'dart:io';
 
@@ -32,7 +34,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Tile width below which the language picker moves under its title.
@@ -161,7 +162,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
         header: true,
         child: tooltip == null
             ? label
-            : BCHoverTip(message: tooltip, semanticsTooltip: true, child: label),
+            : BCHoverTip(
+                message: tooltip,
+                semanticsTooltip: true,
+                child: label,
+              ),
       ),
     );
   }
@@ -474,11 +479,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
             // Dynamic rows (userId): each row carries the same id and a
             // scenario picks one by index, never by its text.
             Column(
-                key: AccountSwitchKeys.accountSwitchRows,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < am.accounts.length; i++)
-                    withSemanticsId(AccountSwitchIds.accountSwitchRows, ListTile(
+              key: AccountSwitchKeys.accountSwitchRows,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < am.accounts.length; i++)
+                  withSemanticsId(
+                    AccountSwitchIds.accountSwitchRows,
+                    ListTile(
                       leading: BCAvatar(
                         radius: 16,
                         name: am.accounts[i].userId.isEmpty
@@ -492,9 +499,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
                             : Icons.circle_outlined,
                       ),
                       onTap: () => Navigator.pop(ctx, i),
-                    )),
-                ],
-              ),
+                    ),
+                  ),
+              ],
+            ),
             const Divider(),
             withSemanticsId(
               AccountSwitchIds.accountSwitchLogout,
@@ -562,9 +570,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
     setState(() => _exportSessionBusy = true);
     try {
       final exportJson = await _backend.exportSession(passphrase);
-      final dir =
-          await getDownloadsDirectory() ??
-          await getApplicationDocumentsDirectory();
+      final dir = await AppDirs.downloads() ?? await AppDirs.documents();
       final file = File(
         '${dir.path}/barechat_session_${DateTime.now().millisecondsSinceEpoch}.bcsession',
       );
@@ -733,7 +739,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e, l10n)))),
+          SnackBar(
+            content: Text(l10n.userSettingsFailed(friendlyError(e, l10n))),
+          ),
         );
       }
       return;
@@ -945,7 +953,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e, l10n)))),
+          SnackBar(
+            content: Text(l10n.userSettingsFailed(friendlyError(e, l10n))),
+          ),
         );
       }
       return false;
@@ -993,7 +1003,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                l10n.userSettingsAppLockDisabledButPinError(friendlyError(e, l10n)),
+                l10n.userSettingsAppLockDisabledButPinError(
+                  friendlyError(e, l10n),
+                ),
               ),
             ),
           );
@@ -1187,19 +1199,22 @@ class BCUserSettingsState extends State<BCUserSettings> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: withHoverTooltip(l10n.close, Semantics(
-          button: true,
-          label: l10n.close,
-          tooltip: l10n.close,
-          onTap: () => Navigator.of(context).maybePop(),
-          child: ExcludeSemantics(
-            child: IconButton(
-              tooltip: l10n.close,
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.of(context).maybePop(),
+        leading: withHoverTooltip(
+          l10n.close,
+          Semantics(
+            button: true,
+            label: l10n.close,
+            tooltip: l10n.close,
+            onTap: () => Navigator.of(context).maybePop(),
+            child: ExcludeSemantics(
+              child: IconButton(
+                tooltip: l10n.close,
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
             ),
           ),
-        )),
+        ),
         title: Semantics(
           header: true,
           child: Row(

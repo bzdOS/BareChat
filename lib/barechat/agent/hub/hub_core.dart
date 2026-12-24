@@ -15,6 +15,7 @@
 //   key never reaches a log or an error.
 // END_AI_HEADER
 
+import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -23,7 +24,6 @@ import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
-import 'package:path_provider/path_provider.dart';
 
 /// Runs one core export and returns its JSON envelope.
 typedef HubInvoke = Future<String> Function(String symbol, List<String> args);
@@ -204,7 +204,7 @@ class HubCore {
   bool _changed = false;
 
   static Future<String> _appHubDirectory() async =>
-      '${(await getApplicationSupportDirectory()).path}/hub';
+      '${(await AppDirs.support()).path}/hub';
 
   // START_HUB_CORE_ASK
   /// purpose: one export, its envelope opened.
