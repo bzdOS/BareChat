@@ -164,6 +164,54 @@ class BCPendingFileInfo {
 /// layout — captioning or crop/rotate/filter editing an arbitrary batch of
 /// heterogeneous files doesn't have a single obvious UI the way one staged
 /// image does, so this only offers "see it, remove it" per file.
+/// Shown from the moment a pick takes noticeably long until the files are
+/// above the composer.
+class BCPreparingFilesBar extends StatelessWidget {
+  const BCPreparingFilesBar({super.key, required this.onCancel});
+
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = maybeL10n(context);
+    final cancel = l10n?.cancel ?? 'Cancel';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Semantics(
+              identifier: ChatIds.preparingFiles,
+              container: true,
+              liveRegion: true,
+              child: Text(
+                l10n?.chatViewPreparingFiles ?? 'Preparing files…',
+                key: ChatKeys.preparingFiles,
+              ),
+            ),
+          ),
+          Semantics(
+            identifier: ChatIds.cancelPreparingFiles,
+            container: true,
+            child: IconButton(
+              key: ChatKeys.cancelPreparingFiles,
+              tooltip: cancel,
+              icon: const Icon(Icons.close),
+              onPressed: onCancel,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class BCPendingFilesBar extends StatelessWidget {
   final List<BCPendingFileInfo> files;
   final void Function(int index) onRemove;
@@ -515,6 +563,10 @@ class BCInputBar extends StatefulWidget {
   final VoidCallback? onEmoji;
   final VoidCallback? onVoice;
   final bool isRecording;
+
+  /// Picked files are still being made ready: the empty composer must not offer
+  /// to record a voice message then.
+  final bool preparingFiles;
   final VoidCallback? onSticker;
   // REQ-MEDIA-014/015/033: reads an image off the system clipboard (Ctrl+V/
   // Cmd+V, the paste button below, or right-click "Paste image") and stages
@@ -578,6 +630,7 @@ class BCInputBar extends StatefulWidget {
     this.onVoice,
     this.onSticker,
     this.isRecording = false,
+    this.preparingFiles = false,
     this.onPasteImage,
     this.hasPendingAttachment = false,
     this.captionableAttachment = false,
@@ -616,7 +669,7 @@ class _BCInputBarState extends State<BCInputBar> {
     if (!widget.sendEnabled) return _PrimaryAction.sendDisabled;
     if (widget.hasPendingAttachment) return _PrimaryAction.send;
     if (widget.controller.text.trim().isEmpty) {
-      return widget.onVoice != null
+      return widget.onVoice != null && !widget.preparingFiles
           ? _PrimaryAction.recordVoice
           : _PrimaryAction.sendDisabled;
     }

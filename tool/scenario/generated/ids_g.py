@@ -143,6 +143,8 @@ SEMANTICS_IDS = {
         'x-tick-sent': 'chat.x-tick-sent',
         'cancel-upload': 'chat.cancel-upload',
         'uploading-indicator': 'chat.uploading-indicator',
+        'preparing-files': 'chat.preparing-files',
+        'cancel-preparing-files': 'chat.cancel-preparing-files',
         'video-note-bubble': 'chat.video-note-bubble',
         'attach-video-note': 'chat.attach-video-note',
         'room-options': 'chat.room-options',

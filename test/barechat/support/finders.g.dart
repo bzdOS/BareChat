@@ -388,6 +388,13 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.uploadingIndicator);
   static Finder get uploadingIndicatorByKey =>
       find.byKey(ChatKeys.uploadingIndicator);
+  static Finder get preparingFiles =>
+      find.bySemanticsIdentifier(ChatIds.preparingFiles);
+  static Finder get preparingFilesByKey => find.byKey(ChatKeys.preparingFiles);
+  static Finder get cancelPreparingFiles =>
+      find.bySemanticsIdentifier(ChatIds.cancelPreparingFiles);
+  static Finder get cancelPreparingFilesByKey =>
+      find.byKey(ChatKeys.cancelPreparingFiles);
   static Finder get videoNoteBubble =>
       find.bySemanticsIdentifier(ChatIds.videoNoteBubble);
   static Finder get videoNoteBubbleByKey =>
@@ -1119,6 +1126,8 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.xTickSent: ChatKeys.xTickSent,
   ChatIds.cancelUpload: ChatKeys.cancelUpload,
   ChatIds.uploadingIndicator: ChatKeys.uploadingIndicator,
+  ChatIds.preparingFiles: ChatKeys.preparingFiles,
+  ChatIds.cancelPreparingFiles: ChatKeys.cancelPreparingFiles,
   ChatIds.videoNoteBubble: ChatKeys.videoNoteBubble,
   ChatIds.attachVideoNote: ChatKeys.attachVideoNote,
   ChatIds.roomOptions: ChatKeys.roomOptions,

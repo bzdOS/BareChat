@@ -553,6 +553,7 @@ abstract class BCChatViewState extends State<BCChatView>
   int _unreadCycleIndex = 0;
   Timer? _highlightTimer;
   bool _isRecording = false;
+  final FilePreparation _preparing = FilePreparation();
   Timer? _recordingTimer;
   // Ticks every second while recording; only [RecordingStatusLine] listens,
   // so the per-second tick does not rebuild the whole ChatView.
@@ -1214,10 +1215,15 @@ mixin ChatMediaSender on BCChatViewState {
   /// opens a single native picker that lists both and returns every item the
   /// user selects, which also gives multi-select for free (REQ-CHAT-002,
   /// REQ-MEDIA-042, REQ-FIND-015).
-  Future<void> _pickMediaMulti() async {
-    final files = await ImagePicker().pickMultipleMedia();
-    if (files.isEmpty) return;
-    await _stagePickedMedia(files);
+  Future<void> _pickMediaMulti() => _prepareMedia(
+    () => ImagePicker().pickMultipleMedia(),
+  );
+
+  /// Picks and reads media under the "preparing files" state; a cancelled
+  /// preparation stages nothing.
+  Future<void> _prepareMedia(Future<List<XFile>> Function() pick) async {
+    final stage = await _preparing.run(() async => _readPickedMedia(await pick()));
+    stage?.call();
   }
 
   /// REQ-MEDIA-039: on Android, image_picker's own plugin persists a
@@ -1257,7 +1263,7 @@ mixin ChatMediaSender on BCChatViewState {
           ? files
           : (response.file != null ? [response.file!] : const <XFile>[]);
       if (recovered.isEmpty) return;
-      await _stagePickedMedia(recovered);
+      await _prepareMedia(() async => recovered);
     } catch (e) {
       // Best-effort recovery, same posture as _loadMemberAvatars above: a
       // failure here just means a lost pick (if there even was one this
@@ -1273,8 +1279,9 @@ mixin ChatMediaSender on BCChatViewState {
   /// implementation of "what happens to files once image_picker hands
   /// them back," matching this mixin's existing "exactly one pipeline"
   /// precedent for the send side ([_sendStaged]'s own doc comment).
-  Future<void> _stagePickedMedia(List<XFile> files) async {
-    if (files.isEmpty) return;
+  /// Reads the files and returns what puts them above the composer.
+  Future<VoidCallback?> _readPickedMedia(List<XFile> files) async {
+    if (files.isEmpty) return null;
     // REQ-MEDIA-047: a single picked image (not a video, and not a batch)
     // gets staged for review — including an "Edit" (crop/rotate/filter)
     // option — the same way a pasted clipboard image already is, instead of
@@ -1289,12 +1296,12 @@ mixin ChatMediaSender on BCChatViewState {
       final xFile = files.first;
       final bytes = await xFile.readAsBytes();
       final mimeType = _mimeFor(xFile);
-      if (mounted) {
+      return () {
+        if (!mounted) return;
         setState(
           () => _pendingImage = ClipboardImage(bytes, mimeType, xFile.name),
         );
-      }
-      return;
+      };
     }
     // No downscale (D7): the REQ-PLAT-032 compression prompt is no longer
     // offered; originals are always sent.
@@ -1315,7 +1322,10 @@ mixin ChatMediaSender on BCChatViewState {
         ),
       );
     }
-    if (mounted) setState(() => _pendingFiles = [..._pendingFiles, ...staged]);
+    return () {
+      if (!mounted) return;
+      setState(() => _pendingFiles = [..._pendingFiles, ...staged]);
+    };
   }
 
   /// REQ-MEDIA-047 (issues #2104/#2218): opens the crop/rotate/filter editor
@@ -1474,21 +1484,22 @@ mixin ChatMediaSender on BCChatViewState {
     // missing/crashed platform channel, permission denial, etc.), matching
     // this ID's audit gap: hide the capability where it's known to fail,
     // AND handle a failure if it happens anyway.
-    XFile? xFile;
+    ClipboardImage? shot;
     try {
-      xFile = await picker.pickImage(source: ImageSource.camera);
+      shot = await _preparing.run(() async {
+        final xFile = await picker.pickImage(source: ImageSource.camera);
+        if (xFile == null) return null;
+        return ClipboardImage(
+          await xFile.readAsBytes(),
+          _mimeFor(xFile),
+          xFile.name,
+        );
+      });
     } catch (e) {
       if (mounted) showError(e, label: L10n.of(context).cameraCaptureFailed);
       return;
     }
-    if (xFile == null) return;
-    final bytes = await xFile.readAsBytes();
-    final mimeType = _mimeFor(xFile);
-    if (mounted) {
-      setState(
-        () => _pendingImage = ClipboardImage(bytes, mimeType, xFile!.name),
-      );
-    }
+    if (shot != null && mounted) setState(() => _pendingImage = shot);
   }
 
   Future<void> _sendLocation() async {
@@ -1739,6 +1750,7 @@ mixin ChatMediaSender on BCChatViewState {
         type: FileType.custom,
         allowedExtensions: ['gif'],
         withData: true,
+        preparation: _preparing,
       );
       if (result == null || result.files.isEmpty) return;
       final file = result.files.first;
@@ -1811,6 +1823,7 @@ mixin ChatMediaSender on BCChatViewState {
         context,
         allowMultiple: true,
         withData: true,
+        preparation: _preparing,
       );
       if (result == null || result.files.isEmpty) return;
       files = result.files;
@@ -1874,6 +1887,10 @@ class BCChatViewController extends BCChatViewState
   String _typingLabel(List<String> ids) =>
       typingLabelFor(L10n.of(context), ids, AppState().nicknames, _memberNames);
 
+  void _onPreparing() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1906,6 +1923,7 @@ class BCChatViewController extends BCChatViewState
     // establish for other Android-gated platform calls). Fire-and-forget:
     // there is nothing to await it against — a normal fresh launch just
     // gets back an empty response and this is a no-op.
+    _preparing.addListener(_onPreparing);
     unawaited(_recoverLostMediaPick());
     _scrollController.addListener(_onScroll);
     _textController.addListener(_onTextChanged);
@@ -2446,6 +2464,7 @@ class BCChatViewController extends BCChatViewState
     // dispose runs.
     if (AppState().activeRoomId == widget.roomId)
       AppState().activeRoomId = null;
+    _preparing.dispose();
     _typingTimer?.cancel();
     _sendBarrierTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_countTypedKey);
@@ -5378,6 +5397,7 @@ class BCChatViewController extends BCChatViewState
       onEmoji: _showEmojiPicker,
       onVoice: _toggleRecording,
       isRecording: _isRecording,
+      preparingFiles: _preparing.visible,
       onSticker: _showStickerPicker,
       onPasteImage: _pasteImageFromClipboard,
       hasPendingAttachment: _pendingImage != null || _pendingFiles.isNotEmpty,
@@ -9239,6 +9259,8 @@ class BCChatViewController extends BCChatViewState
                             ),
                           ),
                         ),
+                      if (_preparing.visible)
+                        BCPreparingFilesBar(onCancel: _preparing.cancel),
                       if (_pendingImage != null)
                         BCPendingAttachmentBar(
                           bytes: _pendingImage!.bytes,

@@ -7,6 +7,7 @@
 // fake pickers that hand them to the app, and a sha256 helper. The expected
 // hashes in schema/barechat.xml are computed from these bytes independently
 // (python3 hashlib), never by this file.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -141,6 +142,8 @@ class ArmedFilePicker extends FilePicker {
     bool readSequential = false,
   }) async {
     if (arm.files.isEmpty) return null;
+    // "~hang": the files never arrive, as while a large video is being copied.
+    if (arm.files.first == '~hang') return Completer<FilePickerResult?>().future;
     return FilePickerResult([
       for (final n in arm.files)
         PlatformFile(name: n, size: _bytesOf(n).length, bytes: _bytesOf(n)),

@@ -1779,6 +1779,7 @@
     "chatViewUnreadMessagesBelowTooltip": "Unread messages below",
     "chatViewUnsupportedMessageType": "Unsupported message type",
     "chatViewUnsupportedMessageTypeDescription": "This message type is not supported yet.",
+    "chatViewPreparingFiles": "Preparing files…",
     "chatViewUploadingEllipsis": "Uploading…",
     "chatViewUploadingProgress": "Uploading… ({done}/{total})",
     "@chatViewUploadingProgress": {

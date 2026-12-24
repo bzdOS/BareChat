@@ -153,6 +153,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="x-tick-sent" kind="icon" semantics-id="chat.x-tick-sent" key="x_tick_sent" />
     <widget id="cancel-upload" kind="button" semantics-id="chat.cancel-upload" key="cancel_upload" l10n-key="chatViewCancelUpload" />
     <widget id="uploading-indicator" kind="text" semantics-id="chat.uploading-indicator" key="chat_uploading_indicator" />
+    <widget id="preparing-files" kind="text" semantics-id="chat.preparing-files" key="preparing_files" l10n-key="chatViewPreparingFiles" />
+    <widget id="cancel-preparing-files" kind="button" semantics-id="chat.cancel-preparing-files" key="cancel_preparing_files" l10n-key="cancel" />
     <widget id="video-note-bubble" kind="button" semantics-id="chat.video-note-bubble" key="video_note_bubble" />
     <widget id="attach-video-note" kind="button" semantics-id="chat.attach-video-note" key="attach_video_note" />
     <widget id="room-options" kind="button" semantics-id="chat.room-options" key="chat_room_options" l10n-key="chatViewRoomOptionsTooltip" /><widget id="menu-room-settings" kind="button" semantics-id="chat.menu-room-settings" key="chat_menu_room_settings" l10n-key="roomSettingsTitle" />
@@ -908,6 +910,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </scenario>
 
   
+  <scenario id="attach-preparing">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="arm-slow-document" action="arm-picker" value="files:~hang" platforms="headless" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless" />
+    <step id="tap-files-tile" action="tap" semantics-id="chat.attach-sheet-files" by="key" platforms="headless" />
+    <step id="tap-browse-files" action="tap" semantics-id="chat.recent-files-browse" by="key" platforms="headless" />
+    <step id="expect-preparing" action="expect-present" semantics-id="chat.preparing-files" by="key" platforms="headless" />
+    <step id="cancel-preparing" action="tap" semantics-id="chat.cancel-preparing-files" by="key" platforms="headless" />
+    <step id="expect-preparing-gone" action="expect-absent" semantics-id="chat.preparing-files" by="key" platforms="headless" />
+    <step id="expect-no-upload" action="expect-backend-call" value="count:sendMedia:=0" platforms="headless" />
+  </scenario>
+
   <scenario id="send-file">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
     <step id="arm-document" action="arm-picker" value="files:отчёт 2026.pdf" platforms="headless console" />

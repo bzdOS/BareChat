@@ -388,7 +388,7 @@ DRIVER_ONLY_SCENARIOS = {"empty-account-rows", "hub-find-project-narrow", "hub-f
                          "hub-row-status",
                          "open-room", "send-message", "receive-message", "reaction", "restart",
                          "exit-guard", "switch-account",
-                         "delete-own", "send-file", "send-image", "receive-file", "receive-image",
+                         "delete-own", "attach-preparing", "send-file", "send-image", "receive-file", "receive-image",
                          "receive-video", "receive-voice", "receive-sticker",
                          "send-sticker-own-photo", "send-sticker-from-jpeg-photo",
                          "edit-own", "agent-model-switch", "agent-conversation-kept",

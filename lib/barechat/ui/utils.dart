@@ -6,6 +6,7 @@
 // purpose: Shared UI helpers — reaction suggestions, member sorting and name disambiguation, HTML-to-span rendering, presence and RTL detection.
 // END_UI_UTILS
 
+import 'dart:async' show Completer, Timer;
 import 'dart:io' show Platform;
 
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -1300,6 +1301,58 @@ Future<String?> pickAndUploadImage(BuildContext context) async {
   }
 }
 
+/// The time between asking a picker for files and having them: Android and iOS
+/// copy the picked files into the app's cache before the call returns, which
+/// for a large video is many seconds with nothing on screen. file_picker's
+/// `onFileLoading` is not called on Linux, Windows or macOS, so the state
+/// covers the whole call instead.
+class FilePreparation extends ChangeNotifier {
+  /// Shorter waits are not shown, so a quick pick does not flicker.
+  static const Duration showAfter = Duration(milliseconds: 300);
+
+  final Set<Completer<void>> _running = {};
+  final Set<Completer<void>> _shown = {};
+  bool _disposed = false;
+
+  bool get visible => _shown.isNotEmpty;
+
+  /// The result of [work], or null when [cancel] came first: what [work]
+  /// delivers after that is dropped.
+  Future<T?> run<T>(Future<T?> Function() work) async {
+    if (_disposed) return null;
+    final cancelled = Completer<void>();
+    _running.add(cancelled);
+    final timer = Timer(showAfter, () {
+      _shown.add(cancelled);
+      notifyListeners();
+    });
+    try {
+      return await Future.any<T?>([work(), cancelled.future.then((_) => null)]);
+    } finally {
+      timer.cancel();
+      _running.remove(cancelled);
+      if (_shown.remove(cancelled) && !_disposed) notifyListeners();
+    }
+  }
+
+  void cancel() {
+    for (final run in _running.toList()) {
+      if (!run.isCompleted) run.complete();
+    }
+    _shown.clear();
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final run in _running.toList()) {
+      if (!run.isCompleted) run.complete();
+    }
+    super.dispose();
+  }
+}
+
 /// REQ-MEDIA-051: `FilePicker.platform.pickFiles` returns `null` for a
 /// genuine user cancel, and — on Linux, per file_picker-10.3.10/lib/src/
 /// linux/file_picker_linux.dart's `pickFiles` — for EVERY non-zero
@@ -1327,30 +1380,28 @@ Future<FilePickerResult?> pickFilesOrShowError(
   List<String>? allowedExtensions,
   bool allowMultiple = false,
   bool withData = false,
+  FilePreparation? preparation,
 }) async {
+  Future<FilePickerResult?> pick() => !kIsWeb && Platform.isLinux
+      ? LinuxFilePickerWithParent.pickFiles(
+          dialogTitle: dialogTitle,
+          type: type,
+          allowedExtensions: allowedExtensions,
+          allowMultiple: allowMultiple,
+          withData: withData,
+        )
+      : FilePicker.platform.pickFiles(
+          // Windows: without an owner the dialog can drop behind the app, and
+          // its blocked isolate then keeps the process alive after exit.
+          lockParentWindow: true,
+          dialogTitle: dialogTitle,
+          type: type,
+          allowedExtensions: allowedExtensions,
+          allowMultiple: allowMultiple,
+          withData: withData,
+        );
   try {
-    FilePickerResult? result;
-    if (!kIsWeb && Platform.isLinux) {
-      result = await LinuxFilePickerWithParent.pickFiles(
-        dialogTitle: dialogTitle,
-        type: type,
-        allowedExtensions: allowedExtensions,
-        allowMultiple: allowMultiple,
-        withData: withData,
-      );
-    } else {
-      result = await FilePicker.platform.pickFiles(
-        // Windows: without an owner the dialog can drop behind the app, and
-        // its blocked isolate then keeps the process alive after exit.
-        lockParentWindow: true,
-        dialogTitle: dialogTitle,
-        type: type,
-        allowedExtensions: allowedExtensions,
-        allowMultiple: allowMultiple,
-        withData: withData,
-      );
-    }
-    return result;
+    return await (preparation == null ? pick() : preparation.run(pick));
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

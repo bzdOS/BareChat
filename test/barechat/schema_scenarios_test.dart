@@ -2289,6 +2289,7 @@ final Map<String, Fixture> fixtures = {
   'delete-own': _chatListToRoomFixture(),
   // media: a file and two images picked through the fake pickers and sent; the
   // backend records bytes and name. Received media: emitted with a sync answer.
+  'attach-preparing': _chatListToRoomFixture(pickers: true),
   'send-file': _chatListToRoomFixture(canEmit: true, pickers: true),
   'send-image': _chatListToRoomFixture(pickers: true),
   // a video note recorded through the fake front camera and sent: the backend records

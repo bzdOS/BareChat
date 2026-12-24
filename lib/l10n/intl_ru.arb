@@ -1167,6 +1167,7 @@
     "chatViewUnreadMessagesBelowTooltip": "Непрочитанные сообщения ниже",
     "chatViewUnsupportedMessageType": "Неподдерживаемый тип сообщения",
     "chatViewUnsupportedMessageTypeDescription": "Этот тип сообщения пока не поддерживается.",
+    "chatViewPreparingFiles": "Готовлю файлы…",
     "chatViewUploadingEllipsis": "Загрузка…",
     "chatViewUploadingProgress": "Загрузка… ({done}/{total})",
     "chatViewUserCopied": "Пользователь скопирован",
