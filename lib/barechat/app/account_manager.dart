@@ -400,6 +400,7 @@ class AccountManager extends ChangeNotifier {
     if (index < 0 || index >= _accounts.length) return;
     final removed = _accounts.removeAt(index);
     AccountDrafts.forget(removed.userId);
+    await AppState().scheduledSend.forgetAccount(removed.userId);
     await _stopBackgroundSession(removed.userId);
     // REQ-AUTH-004/REQ-PUSH-008: undo [load]/[addAccount]'s instance
     // registration for the account that's no longer signed in — best-effort,

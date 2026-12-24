@@ -1430,6 +1430,11 @@
             }
         }
     },
+    "chatViewScheduledWaitsFor": "Waits for account {account} · {time}",
+    "@chatViewScheduledWaitsFor": {"placeholders": {"account": {"type": "String"}, "time": {"type": "String"}}},
+    "chatViewScheduledNoAccount": "Not sent: the account is unknown · {time}",
+    "@chatViewScheduledNoAccount": {"placeholders": {"time": {"type": "String"}}},
+    "chatViewScheduledSendFromThis": "Send from this account",
     "chatViewScheduledMessagesTitle": "Scheduled messages",
     "chatViewScrollDownForNewer": "Scroll down for newer messages",
     "chatViewScrollNewOnly": "● new",

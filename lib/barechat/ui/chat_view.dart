@@ -21,6 +21,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart'
     show RustSdkBackend;
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -4556,6 +4557,8 @@ class BCChatViewController extends BCChatViewState
   Future<void> _showScheduleSendSheet() async {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
+    // Whose message it is is settled before the pickers are shown.
+    final account = _backend.userId;
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
@@ -4586,7 +4589,12 @@ class BCChatViewController extends BCChatViewState
       }
       return;
     }
-    await AppState().scheduledSend.schedule(widget.roomId, text, sendAt);
+    await AppState().scheduledSend.schedule(
+      widget.roomId,
+      text,
+      sendAt,
+      account: account,
+    );
     if (!mounted) return;
     _textController.clear();
     setState(() {});
@@ -4653,16 +4661,7 @@ class BCChatViewController extends BCChatViewState
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            subtitle: Text(
-                              L10n.of(context).chatViewSendsAt(
-                                _fmtScheduleTime(
-                                  context,
-                                  DateTime.fromMillisecondsSinceEpoch(
-                                    m.sendAtMs,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            subtitle: _scheduledStatus(context, m),
                             trailing: IconButton(
                               icon: const Icon(Icons.close),
                               tooltip: L10n.of(
@@ -4680,6 +4679,35 @@ class BCChatViewController extends BCChatViewState
           );
         },
       ),
+    );
+  }
+
+  /// When it goes, or what it waits for: another account, or the person's
+  /// word on whose it is.
+  Widget _scheduledStatus(BuildContext context, ScheduledMessage m) {
+    final l10n = L10n.of(context);
+    final queue = AppState().scheduledSend;
+    final at = _fmtScheduleTime(
+      context,
+      DateTime.fromMillisecondsSinceEpoch(m.sendAtMs),
+    );
+    final account = m.account;
+    if (account == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.chatViewScheduledNoAccount(at)),
+          TextButton(
+            onPressed: () => queue.sendFromOpenAccount(m.id),
+            child: Text(l10n.chatViewScheduledSendFromThis),
+          ),
+        ],
+      );
+    }
+    return Text(
+      queue.sendsNow(m)
+          ? l10n.chatViewSendsAt(at)
+          : l10n.chatViewScheduledWaitsFor(account, at),
     );
   }
 
