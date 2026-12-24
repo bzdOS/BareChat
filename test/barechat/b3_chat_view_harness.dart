@@ -119,8 +119,13 @@ class B3ChatBackend implements MatrixBackend, LocalMembersSource {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Installs [backend] and pumps the real BCChatView for `!r:localhost`.
-Future<void> pumpB3ChatView(WidgetTester tester, B3ChatBackend backend) async {
+/// Installs [backend] and pumps the real BCChatView for `!r:localhost`, then
+/// [frames] more frames for its loads to land.
+Future<void> pumpB3ChatView(
+  WidgetTester tester,
+  B3ChatBackend backend, {
+  int frames = 10,
+}) async {
   RecordPlatform.instance = B3NoopRecordPlatform();
   BareChatBackend.injectTestBackend(backend);
   addTearDown(BareChatBackend.resetBackend);
@@ -135,7 +140,7 @@ Future<void> pumpB3ChatView(WidgetTester tester, B3ChatBackend backend) async {
       home: const BCChatView(roomId: '!r:localhost'),
     ),
   );
-  for (var i = 0; i < 10; i++) {
+  for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 120));
   }
 }

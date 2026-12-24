@@ -33,6 +33,7 @@ import 'package:barechat/barechat/features/sent_file_history.dart';
 import 'package:barechat/barechat/domain/tenor_gif_service.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
 import 'package:barechat/barechat/features/video_note.dart';
+import 'package:barechat/barechat/ui/widgets/first_frame_list.dart';
 import 'package:barechat/barechat/ui/widgets/video_note_recorder.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/image_filter_editor.dart';
@@ -7918,18 +7919,15 @@ class BCChatViewController extends BCChatViewState
                                       child: Semantics(
                                         identifier: ChatIds.messageList,
                                         container: true,
-                                        child: ListView.builder(
+                                        child: BCFirstFrameList(
+                                          generation: widget.roomId,
                                           controller: _scrollController,
-                                          reverse: true,
                                           // Full-size media previews are tall:
                                           // the default 250px cache kept the
                                           // first of several off the build
                                           // window, so its semantics never
                                           // existed for a screen reader.
-                                          scrollCacheExtent:
-                                              const ScrollCacheExtent.pixels(
-                                                2000,
-                                              ),
+                                          cacheExtent: 2000,
                                           findChildIndexCallback: (key) {
                                             if (key is! ValueKey<String>)
                                               return null;
