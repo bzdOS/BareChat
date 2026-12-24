@@ -41,7 +41,7 @@ def dart(fn):
 class DartBody(unittest.TestCase):
     def test_job_body_starts_frees_then_awaits(self):
         body = dart({**KICK, 'job': True})
-        start = body.index('_kickUserStart(_handle, _roomId, _userId, _reason ?? nullptr, _jobOp)')
+        start = body.index('_kickUserStart(_liveHandle, _roomId, _userId, _reason ?? nullptr, _jobOp)')
         refused = body.index("throw Exception('Kick failed')")
         free = body.index('malloc.free(_jobOp)')
         wait = body.index("await _awaitJob(jobOp, action: 'Kick failed')")
