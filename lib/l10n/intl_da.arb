@@ -562,8 +562,6 @@
     "backupUnlocksHistoryTooltip": "Din gendannelsesnøgle låser din krypterede chathistorik op",
     "backupUpdatedLabel": "Opdateret {time}",
     "backupUploadsContinuouslyNote": "Sikkerhedskopiering uploader løbende.",
-    "backupVersionLabel": "Sikkerhedskopiversion: {version}",
-    "backupVersionTooltip": "Den aktuelle nøglesikkerhedskopiversion på serveren",
     "backupWordCount": "{count, plural, one {{count} ord} other {{count} ord}}",
     "backupYourRecoveryKeyTitle": "Din gendannelsesnøgle",
     "banned": "Udelukket",

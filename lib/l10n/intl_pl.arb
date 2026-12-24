@@ -741,8 +741,6 @@
     "backupUnlocksHistoryTooltip": "Twój klucz odzyskiwania odblokowuje Twoją zaszyfrowaną historię czatu",
     "backupUpdatedLabel": "Zaktualizowano {time}",
     "backupUploadsContinuouslyNote": "Kopia zapasowa przesyła dane w sposób ciągły.",
-    "backupVersionLabel": "Wersja kopii zapasowej: {version}",
-    "backupVersionTooltip": "Aktualna wersja kopii zapasowej kluczy na serwerze",
     "backupWordCount": "{count, plural, one {{count} słów} few {{count} słów} many {{count} słów} other {{count} słów}}",
     "backupYourRecoveryKeyTitle": "Twój klucz odzyskiwania",
     "basedOnFluffyChat": "Oparte na FluffyChat",

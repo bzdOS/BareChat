@@ -25,14 +25,11 @@ use vodozemac::{
 };
 use zeroize::{Zeroize, Zeroizing};
 
-use super::{
-    MegolmV1BackupKey,
-    hybrid::{HybridError, is_hybrid, mlkem_encapsulation_key, open},
-};
+use super::MegolmV1BackupKey;
 use crate::{
     olm::BackedUpRoomKey,
     store::types::BackupDecryptionKey,
-    types::{HybridAuthData, MegolmV1AuthData, RoomKeyBackupInfo},
+    types::{MegolmV1AuthData, RoomKeyBackupInfo},
 };
 
 /// Error type for the decoding of a [`BackupDecryptionKey`].
@@ -74,9 +71,6 @@ pub enum DecryptionError {
     /// plaintext isn't valid JSON.
     #[error("The decrypted message isn't valid JSON: {0}")]
     Json(#[from] serde_json::error::Error),
-    /// The hybrid X25519 + ML-KEM-768 step failed.
-    #[error(transparent)]
-    Hybrid(#[from] HybridError),
 }
 
 impl TryFrom<String> for BackupDecryptionKey {
@@ -204,17 +198,6 @@ impl BackupDecryptionKey {
         MegolmV1BackupKey::new(pk.public_key(), None)
     }
 
-    /// The hybrid backup key: same X25519 public key, plus ML-KEM-768
-    /// encapsulation key derived from this recovery key.
-    pub fn hybrid_public_key(&self) -> MegolmV1BackupKey {
-        let pk = self.get_pk_decryption();
-        MegolmV1BackupKey::new_hybrid(
-            pk.public_key(),
-            mlkem_encapsulation_key(self.as_bytes()),
-            None,
-        )
-    }
-
     /// Get the [`RoomKeyBackupInfo`] for this [`BackupDecryptionKey`].
     ///
     /// The [`RoomKeyBackupInfo`] can be uploaded to the homeserver to activate
@@ -224,18 +207,6 @@ impl BackupDecryptionKey {
         let auth_data = MegolmV1AuthData::new(pk.public_key(), Default::default());
 
         RoomKeyBackupInfo::MegolmBackupV1Curve25519AesSha2(auth_data)
-    }
-
-    /// Get the hybrid [`RoomKeyBackupInfo`] for this [`BackupDecryptionKey`]
-    /// (algorithm v2, auth data with the X25519 and ML-KEM-768 public keys).
-    pub fn to_hybrid_backup_info(&self) -> RoomKeyBackupInfo {
-        let pk = self.get_pk_decryption();
-        let auth_data = HybridAuthData::new(
-            pk.public_key(),
-            ruma::serde::Base64::new(mlkem_encapsulation_key(self.as_bytes())),
-        );
-
-        RoomKeyBackupInfo::BareChatHybridV2(auth_data)
     }
 
     /// Try to decrypt the given ciphertext using this [`BackupDecryptionKey`].
@@ -265,18 +236,6 @@ impl BackupDecryptionKey {
         &self,
         session_data: EncryptedSessionData,
     ) -> Result<BackedUpRoomKey, DecryptionError> {
-        // A hybrid blob is recognized by its `ephemeral` length: X25519 key +
-        // ML-KEM-768 ciphertext. A 32-byte `ephemeral` is the old v1 format.
-        if is_hybrid(session_data.ephemeral.as_bytes().len()) {
-            let opened = Zeroizing::new(open(
-                self.as_bytes(),
-                session_data.ephemeral.as_bytes(),
-                session_data.ciphertext.as_bytes(),
-                session_data.mac.as_bytes(),
-            )?);
-            return Ok(serde_json::from_slice(&opened)?);
-        }
-
         let message = Message {
             ciphertext: session_data.ciphertext.into_inner(),
             mac: session_data.mac.into_inner(),
@@ -303,12 +262,6 @@ impl BackupDecryptionKey {
                 let public_key = pk.public_key();
 
                 info.public_key == public_key
-            }
-            RoomKeyBackupInfo::BareChatHybridV2(info) => {
-                let pk = self.get_pk_decryption();
-                info.public_key == pk.public_key()
-                    && info.ml_kem_768.as_bytes()
-                        == mlkem_encapsulation_key(self.as_bytes()).as_slice()
             }
             RoomKeyBackupInfo::Other { .. } => false,
         }

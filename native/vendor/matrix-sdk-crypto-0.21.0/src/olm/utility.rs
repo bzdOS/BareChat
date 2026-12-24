@@ -196,12 +196,6 @@ impl SignedJsonObject for crate::types::MegolmV1AuthData {
     }
 }
 
-impl SignedJsonObject for crate::types::HybridAuthData {
-    fn signatures(&self) -> &Signatures {
-        &self.signatures
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use ruma::{DeviceKeyAlgorithm, DeviceKeyId, device_id, user_id};

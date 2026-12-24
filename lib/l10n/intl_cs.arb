@@ -704,8 +704,6 @@
     "backupUnlocksHistoryTooltip": "Váš obnovovací klíč odemyká vaši šifrovanou historii chatu",
     "backupUpdatedLabel": "Aktualizováno {time}",
     "backupUploadsContinuouslyNote": "Záloha se nahrává průběžně.",
-    "backupVersionLabel": "Verze zálohy: {version}",
-    "backupVersionTooltip": "Aktuální verze zálohy klíčů na serveru",
     "backupWordCount": "{count, plural, one {{count} slov} few {{count} slov} other {{count} slov}}",
     "backupYourRecoveryKeyTitle": "Váš obnovovací klíč",
     "basedOnFluffyChat": "Založeno na FluffyChat",

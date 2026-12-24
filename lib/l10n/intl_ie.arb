@@ -656,8 +656,6 @@
     "backupUnlocksHistoryTooltip": "Vor clave de recuperation deserra vor cifrat historie de conversation",
     "backupUpdatedLabel": "Actualisat {time}",
     "backupUploadsContinuouslyNote": "Li reserva incarga continuimen.",
-    "backupVersionLabel": "Version de reserva: {version}",
-    "backupVersionTooltip": "Li actual version de reserva de claves sur li servitor",
     "backupWordCount": "{count, plural, one {{count} paroles} other {{count} paroles}}",
     "backupYourRecoveryKeyTitle": "Vor clave de recuperation",
     "basedOnFluffyChat": "Basat sur FluffyChat",

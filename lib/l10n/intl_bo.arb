@@ -796,8 +796,6 @@
     "backupUnlocksHistoryTooltip": "ཁྱེད་ཀྱི་བསྐྱར་གསོའི་ལྡེ་མིག་གིས་ཁྱེད་ཀྱི་གསང་སྒྲིག་གླེང་མོལ་ལོ་རྒྱུས་ལྡེ་མིག་འབྱེད།",
     "backupUpdatedLabel": "{time}ལ་གསར་བསྐྱར་ཟིན།",
     "backupUploadsContinuouslyNote": "ཉར་ཚགས་མུ་མཐུད་ནས་འཇུག་སྐྱེལ་བྱེད་ཀྱི་ཡོད།",
-    "backupVersionLabel": "ཉར་ཚགས་ཐོན་རིམ: {version}",
-    "backupVersionTooltip": "ཞབས་ཞུ་འཁོར་ལོའི་སྟེང་ད་ལྟའི་ལྡེ་མིག་ཉར་ཚགས་ཐོན་རིམ།",
     "backupWordCount": "ཚིག {count}",
     "backupYourRecoveryKeyTitle": "ཁྱེད་ཀྱི་བསྐྱར་གསོའི་ལྡེ་མིག",
     "banned": "བཀག་སྡོམ་བྱས་ཟིན།",

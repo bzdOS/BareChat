@@ -1603,14 +1603,14 @@ Fixture _roomSettingsEncryptionFixture() {
   }, _settle, calls: () => backend.calls, finish: backend.dispose);
 }
 
-/// No backup yet; enabling one is recorded with its algorithm.
+/// No backup yet; enabling one is recorded.
 class _BackupBackend extends _WakingChatBackend {
   @override
   Future<String> backupState() async => '{"enabled":false}';
 
   @override
-  Future<void> enableBackup(String algorithm) async {
-    calls.add('enableBackup:$algorithm');
+  Future<void> enableBackup() async {
+    calls.add('enableBackup');
   }
 }
 

@@ -315,15 +315,6 @@ impl StaticAccountData {
         if self.dehydrated {
             ret.dehydrated = JsOption::Some(true);
         }
-        // START_HYBRID_UNSIGNED_DEVICE
-        // BareChat-only: attach hybrid SLH-DSA signature + marker into unsigned.other.
-        // No-op without a registered hook.
-        if let Some(hook) = crate::hybrid_hook::current() {
-            if let Err(error) = hook.on_device_keys_signed(&mut ret) {
-                tracing::warn!(error = ?error, "BareChat hybrid device-key attach failed");
-            }
-        }
-        // END_HYBRID_UNSIGNED_DEVICE
         ret
     }
 
@@ -849,15 +840,6 @@ impl Account {
             signature,
         );
 
-        // START_HYBRID_DEVICE_ATTACH
-        // BareChat-only: attach hybrid SLH-DSA signature + marker into
-        // `unsigned` after Ed25519 signature. No-op without a registered hook.
-        if let Some(hook) = crate::hybrid_hook::current() {
-            hook.on_device_keys_signed(&mut device_keys)
-                .expect("BareChat hybrid device-key attach must succeed when a hook is registered");
-        }
-        // END_HYBRID_DEVICE_ATTACH
-
         device_keys
     }
 
@@ -912,15 +894,6 @@ impl Account {
             DeviceKeyId::from_parts(DeviceKeyAlgorithm::Ed25519, self.device_id()),
             signature,
         );
-
-        // START_HYBRID_MASTER_ATTACH
-        // BareChat-only: hybrid SLH-DSA signature under BareChat key id.
-        // `signatures` excluded from canonical JSON; Ed25519 unchanged.
-        if let Some(hook) = crate::hybrid_hook::current() {
-            hook.on_master_key_signed(cross_signing_key, self.device_id())
-                .expect("BareChat hybrid master-key attach must succeed when a hook is registered");
-        }
-        // END_HYBRID_MASTER_ATTACH
 
         Ok(())
     }

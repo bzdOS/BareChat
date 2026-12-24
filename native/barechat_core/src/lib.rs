@@ -147,9 +147,6 @@ core::arch::global_asm!(".linker_option \"-lz\"", ".linker_option \"-liconv\"");
 // END_APPLE_LINK
 
 mod e2ee_guard;
-mod hybrid_seed;
-mod hybrid_sig;
-mod hybrid_wiring;
 mod client_types;
 mod client_build;
 mod room_json;
@@ -178,8 +175,6 @@ mod pushers;
 mod media;
 mod account_flows;
 mod backup;
-#[cfg(test)]
-mod tests_hybrid_backup;
 #[cfg(test)]
 mod sync_flusher_tests;
 mod devices;

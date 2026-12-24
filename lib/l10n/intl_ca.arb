@@ -720,8 +720,6 @@
     "backupUnlocksHistoryTooltip": "La teva clau de recuperació desbloqueja el teu historial de xat xifrat",
     "backupUpdatedLabel": "Actualitzat {time}",
     "backupUploadsContinuouslyNote": "La còpia de seguretat es puja contínuament.",
-    "backupVersionLabel": "Versió de la còpia de seguretat: {version}",
-    "backupVersionTooltip": "La versió actual de la còpia de seguretat de claus al servidor",
     "backupWordCount": "{count, plural, one {{count} paraules} other {{count} paraules}}",
     "backupYourRecoveryKeyTitle": "La teva clau de recuperació",
     "basedOnFluffyChat": "Basat en FluffyChat",

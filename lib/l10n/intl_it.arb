@@ -704,8 +704,6 @@
     "backupUnlocksHistoryTooltip": "La tua chiave di ripristino sblocca la tua cronologia chat crittografata",
     "backupUpdatedLabel": "Aggiornato {time}",
     "backupUploadsContinuouslyNote": "Il backup carica continuamente.",
-    "backupVersionLabel": "Versione backup: {version}",
-    "backupVersionTooltip": "La versione attuale del backup delle chiavi sul server",
     "backupWordCount": "{count, plural, one {{count} parole} other {{count} parole}}",
     "backupYourRecoveryKeyTitle": "La tua chiave di ripristino",
     "basedOnFluffyChat": "Basato su FluffyChat",

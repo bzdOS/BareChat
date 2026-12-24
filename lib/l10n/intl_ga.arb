@@ -739,8 +739,6 @@
     "backupUnlocksHistoryTooltip": "Díghlasálann d'eochair aisghabhála do stair chomhrá chriptithe",
     "backupUpdatedLabel": "Nuashonraithe {time}",
     "backupUploadsContinuouslyNote": "Uaslódálann cúltaca go leanúnach.",
-    "backupVersionLabel": "Leagan cúltaca: {version}",
-    "backupVersionTooltip": "Leagan reatha an chúltaca eochrach ar an bhfreastalaí",
     "backupWordCount": "{count, plural, one {{count} focal} two {{count} focal} few {{count} focal} many {{count} focal} other {{count} focal}}",
     "backupYourRecoveryKeyTitle": "D'eochair aisghabhála",
     "basedOnFluffyChat": "Bunaithe ar FluffyChat",

@@ -649,8 +649,6 @@
     "backupUnlocksHistoryTooltip": "Твој кључ за опоравак откључава твоју шифровану историју ћаскања",
     "backupUpdatedLabel": "Ажурирано {time}",
     "backupUploadsContinuouslyNote": "Резервна копија се непрекидно отпрема.",
-    "backupVersionLabel": "Верзија резервне копије: {version}",
-    "backupVersionTooltip": "Тренутна верзија резервне копије кључа на серверу",
     "backupWordCount": "{count, plural, one {{count} речи} few {{count} речи} other {{count} речи}}",
     "backupYourRecoveryKeyTitle": "Твој кључ за опоравак",
     "basedOnFluffyChat": "Заснован на FluffyChat",

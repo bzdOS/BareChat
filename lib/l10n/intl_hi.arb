@@ -562,8 +562,6 @@
     "backupUnlocksHistoryTooltip": "आपकी रिकवरी की आपकी एन्क्रिप्टेड चैट हिस्ट्री अनलॉक करती है",
     "backupUpdatedLabel": "{time} को अपडेट किया गया",
     "backupUploadsContinuouslyNote": "बैकअप लगातार अपलोड होता है।",
-    "backupVersionLabel": "बैकअप वर्जन: {version}",
-    "backupVersionTooltip": "सर्वर पर वर्तमान की बैकअप वर्जन",
     "backupWordCount": "{count, plural, one {{count} शब्द} other {{count} शब्द}}",
     "backupYourRecoveryKeyTitle": "आपकी रिकवरी की",
     "banned": "बैन किया गया",

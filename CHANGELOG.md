@@ -7,6 +7,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Changelog
 
+## Unreleased
+
+### Removed
+
+- The unused code of a hybrid post-quantum key backup and device signature. No
+  version of the app ever turned either on: key backup is and was the standard
+  Matrix one, and backups and local stores made by 0.6 and 0.7.0 open and restore
+  as before. The post-quantum key exchange of TLS stays.
+
 ## 0.7.0
 
 BareChat now carries its own task hub: projects and tasks live inside the app,

@@ -701,8 +701,6 @@
     "backupUnlocksHistoryTooltip": "您的復原金鑰可解鎖加密的聊天記錄",
     "backupUpdatedLabel": "已於 {time} 更新",
     "backupUploadsContinuouslyNote": "備份會持續上傳。",
-    "backupVersionLabel": "備份版本：{version}",
-    "backupVersionTooltip": "伺服器上目前的金鑰備份版本",
     "backupWordCount": "{count} 個單字",
     "backupYourRecoveryKeyTitle": "您的復原金鑰",
     "basedOnFluffyChat": "基於 FluffyChat",

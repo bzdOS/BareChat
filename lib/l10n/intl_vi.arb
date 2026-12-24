@@ -593,8 +593,6 @@
     "backupUnlocksHistoryTooltip": "Khóa khôi phục của bạn mở khóa lịch sử trò chuyện đã mã hóa của bạn",
     "backupUpdatedLabel": "Đã cập nhật {time}",
     "backupUploadsContinuouslyNote": "Sao lưu tải lên liên tục.",
-    "backupVersionLabel": "Phiên bản sao lưu: {version}",
-    "backupVersionTooltip": "Phiên bản sao lưu khóa hiện tại trên máy chủ",
     "backupWordCount": "{count} từ",
     "backupYourRecoveryKeyTitle": "Khóa khôi phục của bạn",
     "basedOnFluffyChat": "Dựa trên FluffyChat",

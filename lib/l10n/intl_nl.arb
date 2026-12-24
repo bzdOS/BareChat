@@ -740,8 +740,6 @@
     "backupUnlocksHistoryTooltip": "Je herstelsleutel ontgrendelt je versleutelde chatgeschiedenis",
     "backupUpdatedLabel": "Bijgewerkt {time}",
     "backupUploadsContinuouslyNote": "Back-up uploadt continu.",
-    "backupVersionLabel": "Back-upversie: {version}",
-    "backupVersionTooltip": "De huidige sleutelback-upversie op de server",
     "backupWordCount": "{count, plural, one {{count} woorden} other {{count} woorden}}",
     "backupYourRecoveryKeyTitle": "Jouw herstelsleutel",
     "basedOnFluffyChat": "Gebaseerd op FluffyChat",

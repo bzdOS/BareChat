@@ -653,8 +653,6 @@
     "backupUnlocksHistoryTooltip": "Via reakira ŝlosilo malŝlosas vian ĉifritan babilan historion",
     "backupUpdatedLabel": "Ĝisdatigita {time}",
     "backupUploadsContinuouslyNote": "Restaŭrkopio alŝutas senĉese.",
-    "backupVersionLabel": "Versio de restaŭrkopio: {version}",
-    "backupVersionTooltip": "La nuna versio de ŝlosila restaŭrkopio sur la servilo",
     "backupWordCount": "{count, plural, one {{count} vortoj} other {{count} vortoj}}",
     "backupYourRecoveryKeyTitle": "Via reakira ŝlosilo",
     "basedOnFluffyChat": "Bazita sur FluffyChat",

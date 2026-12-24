@@ -623,8 +623,6 @@
     "backupUnlocksHistoryTooltip": "Váš záchranný kľúč odomkne vašu šifrovanú históriu chatu",
     "backupUpdatedLabel": "Aktualizované {time}",
     "backupUploadsContinuouslyNote": "Záloha sa nahráva priebežne.",
-    "backupVersionLabel": "Verzia zálohy: {version}",
-    "backupVersionTooltip": "Aktuálna verzia zálohy kľúčov na serveri",
     "backupWordCount": "{count, plural, one {{count} slov} few {{count} slov} other {{count} slov}}",
     "backupYourRecoveryKeyTitle": "Váš záchranný kľúč",
     "basedOnFluffyChat": "Založené na FluffyChate",

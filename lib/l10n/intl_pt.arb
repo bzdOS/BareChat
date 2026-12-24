@@ -720,8 +720,6 @@
     "backupUnlocksHistoryTooltip": "A tua chave de recuperação desbloqueia o teu histórico de chat encriptado",
     "backupUpdatedLabel": "Atualizado {time}",
     "backupUploadsContinuouslyNote": "A cópia de segurança envia continuamente.",
-    "backupVersionLabel": "Versão da cópia de segurança: {version}",
-    "backupVersionTooltip": "A versão atual da cópia de segurança da chave no servidor",
     "backupWordCount": "{count, plural, one {{count} palavras} other {{count} palavras}}",
     "backupYourRecoveryKeyTitle": "A tua chave de recuperação",
     "banned": "Banido",

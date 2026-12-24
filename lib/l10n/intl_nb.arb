@@ -720,8 +720,6 @@
     "backupUnlocksHistoryTooltip": "Gjenopprettingsnøkkelen din låser opp din krypterte chattehistorikk",
     "backupUpdatedLabel": "Oppdatert {time}",
     "backupUploadsContinuouslyNote": "Sikkerhetskopiering lastes opp kontinuerlig.",
-    "backupVersionLabel": "Sikkerhetskopiversjon: {version}",
-    "backupVersionTooltip": "Gjeldende versjon av nøkkelsikkerhetskopien på serveren",
     "backupWordCount": "{count, plural, one {{count} ord} other {{count} ord}}",
     "backupYourRecoveryKeyTitle": "Gjenopprettingsnøkkelen din",
     "basedOnFluffyChat": "Basert på FluffyChat",

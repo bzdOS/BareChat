@@ -303,14 +303,13 @@ class _BCBackupPageState extends State<BCBackupPage>
     );
   }
 
-  /// Turns key backup on. Only the standard `v1` algorithm is offered: the
-  /// core has no second one.
+  /// Turns key backup on.
   Future<void> _enable() async {
     final l10n = L10n.of(context);
     setState(() => _busy = true);
     try {
       await tryOrSnack(() async {
-        await _backend.enableBackup('v1');
+        await _backend.enableBackup();
         await _load();
       }, label: l10n.backupEnableLabel);
     } finally {
@@ -872,23 +871,6 @@ class _BCBackupPageState extends State<BCBackupPage>
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          if (_status?['version'] != null ||
-                              _status?['key_backup_version'] != null) ...[
-                            Tooltip(
-                              message: l10n.backupVersionTooltip,
-                              child: Text(
-                                l10n.backupVersionLabel(
-                                  (_status?['version'] ??
-                                          _status?['key_backup_version'])
-                                      .toString(),
-                                ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
                           if (_status?['enabled'] == true &&
                               _backupEnabledSince != null)
                             Tooltip(

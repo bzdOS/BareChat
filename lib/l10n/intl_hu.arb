@@ -702,8 +702,6 @@
     "backupUnlocksHistoryTooltip": "A visszaállítási kulcs feloldja titkosított csevegési előzményeit",
     "backupUpdatedLabel": "Frissítve: {time}",
     "backupUploadsContinuouslyNote": "A biztonsági mentés folyamatosan feltöltődik.",
-    "backupVersionLabel": "Biztonsági mentés verziója: {version}",
-    "backupVersionTooltip": "A kulcs biztonsági mentésének jelenlegi verziója a kiszolgálón",
     "backupWordCount": "{count, plural, one {{count} szó} other {{count} szó}}",
     "backupYourRecoveryKeyTitle": "Az Ön visszaállítási kulcsa",
     "basedOnFluffyChat": "A FluffyChat alapján",

@@ -657,8 +657,6 @@
   "backupUnlocksHistoryTooltip": "A tua chave de recuperação desbloqueia o teu histórico de conversas encriptado",
   "backupUpdatedLabel": "Atualizada {time}",
   "backupUploadsContinuouslyNote": "A cópia de segurança é enviada continuamente.",
-  "backupVersionLabel": "Versão da cópia de segurança: {version}",
-  "backupVersionTooltip": "A versão atual da cópia de segurança de chaves no servidor",
   "backupWordCount": "{count, plural, one {{count} palavras} other {{count} palavras}}",
   "backupYourRecoveryKeyTitle": "A tua chave de recuperação",
   "basedOnFluffyChat": "Baseado no FluffyChat",

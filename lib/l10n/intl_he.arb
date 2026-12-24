@@ -629,8 +629,6 @@
     "backupUnlocksHistoryTooltip": "מפתח השחזור שלך פותח את היסטוריית הצ'אט המוצפנת שלך",
     "backupUpdatedLabel": "עודכן {time}",
     "backupUploadsContinuouslyNote": "הגיבוי מעלה באופן רציף.",
-    "backupVersionLabel": "גרסת גיבוי: {version}",
-    "backupVersionTooltip": "גרסת גיבוי המפתחות הנוכחית בשרת",
     "backupWordCount": "{count, plural, one {{count} מילים} two {{count} מילים} many {{count} מילים} other {{count} מילים}}",
     "backupYourRecoveryKeyTitle": "מפתח השחזור שלך",
     "basedOnFluffyChat": "מבוסס על FluffyChat",

@@ -709,8 +709,6 @@
     "backupUnlocksHistoryTooltip": "Din återställningsnyckel låser upp din krypterade chatthistorik",
     "backupUpdatedLabel": "Uppdaterad {time}",
     "backupUploadsContinuouslyNote": "Säkerhetskopian laddas upp kontinuerligt.",
-    "backupVersionLabel": "Säkerhetskopieringsversion: {version}",
-    "backupVersionTooltip": "Aktuell nyckelsäkerhetskopieringsversion på servern",
     "backupWordCount": "{count, plural, one {{count} ord} other {{count} ord}}",
     "backupYourRecoveryKeyTitle": "Din återställningsnyckel",
     "basedOnFluffyChat": "Baserad på FluffyChat",

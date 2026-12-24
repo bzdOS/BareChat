@@ -689,8 +689,6 @@
     "backupUnlocksHistoryTooltip": "Tiklash kalitingiz shifrlangan suhbat tarixingizni ochadi",
     "backupUpdatedLabel": "{time} da yangilandi",
     "backupUploadsContinuouslyNote": "Zaxira uzluksiz yuklanadi.",
-    "backupVersionLabel": "Zaxira versiyasi: {version}",
-    "backupVersionTooltip": "Serverdagi joriy kalit zaxirasi versiyasi",
     "backupWordCount": "{count, plural, one {{count} ta so'z} other {{count} ta so'z}}",
     "backupYourRecoveryKeyTitle": "Tiklash kalitingiz",
     "basedOnFluffyChat": "FluffyChat asosida",

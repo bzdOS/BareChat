@@ -730,8 +730,6 @@
     "backupUnlocksHistoryTooltip": "Ваш ключ відновлення розблоковує вашу зашифровану історію бесід",
     "backupUpdatedLabel": "Оновлено {time}",
     "backupUploadsContinuouslyNote": "Резервна копія завантажується безперервно.",
-    "backupVersionLabel": "Версія резервної копії: {version}",
-    "backupVersionTooltip": "Поточна версія резервної копії ключів на сервері",
     "backupWordCount": "{count, plural, one {{count} слів} few {{count} слів} many {{count} слів} other {{count} слів}}",
     "backupYourRecoveryKeyTitle": "Ваш ключ відновлення",
     "basedOnFluffyChat": "На основі FluffyChat",

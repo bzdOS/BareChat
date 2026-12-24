@@ -305,15 +305,6 @@
         }
     },
     "backupUploadsContinuouslyNote": "Backup uploads continuously.",
-    "backupVersionLabel": "Backup version: {version}",
-    "@backupVersionLabel": {
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "backupVersionTooltip": "The current key backup version on the server",
     "backupWordCount": "{count, plural, one {{count} word} other {{count} words}}",
     "@backupWordCount": {
         "placeholders": {

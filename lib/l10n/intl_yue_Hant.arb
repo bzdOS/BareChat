@@ -570,8 +570,6 @@
     "backupUnlocksHistoryTooltip": "你嘅還原Key會打開你嘅加密偈傾記錄",
     "backupUpdatedLabel": "更新咗{time}",
     "backupUploadsContinuouslyNote": "備份會持續上傳。",
-    "backupVersionLabel": "備份版本：{version}",
-    "backupVersionTooltip": "Server上面目前嘅Key備份版本",
     "backupWordCount": "{count}個字",
     "backupYourRecoveryKeyTitle": "你嘅還原Key",
     "basedOnFluffyChat": "以FluffyChat為基礎",

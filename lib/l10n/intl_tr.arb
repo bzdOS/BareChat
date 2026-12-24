@@ -697,8 +697,6 @@
     "backupUnlocksHistoryTooltip": "Kurtarma anahtarınız şifreli sohbet geçmişinizin kilidini açar",
     "backupUpdatedLabel": "{time} güncellendi",
     "backupUploadsContinuouslyNote": "Yedekleme sürekli olarak yüklenir.",
-    "backupVersionLabel": "Yedekleme sürümü: {version}",
-    "backupVersionTooltip": "Sunucudaki mevcut anahtar yedekleme sürümü",
     "backupWordCount": "{count, plural, one {{count} kelime} other {{count} kelime}}",
     "backupYourRecoveryKeyTitle": "Kurtarma anahtarınız",
     "basedOnFluffyChat": "FluffyChat temel alınarak",

@@ -574,8 +574,6 @@
     "backupUnlocksHistoryTooltip": "Το κλειδί ανάκτησής σου ξεκλειδώνει το κρυπτογραφημένο ιστορικό συνομιλιών σου",
     "backupUpdatedLabel": "Ενημερώθηκε {time}",
     "backupUploadsContinuouslyNote": "Το αντίγραφο ασφαλείας ανεβαίνει συνεχώς.",
-    "backupVersionLabel": "Έκδοση αντιγράφου ασφαλείας: {version}",
-    "backupVersionTooltip": "Η τρέχουσα έκδοση αντιγράφου ασφαλείας κλειδιού στον διακομιστή",
     "backupWordCount": "{count, plural, one {{count} λέξεις} other {{count} λέξεις}}",
     "backupYourRecoveryKeyTitle": "Το κλειδί ανάκτησής σου",
     "basedOnFluffyChat": "Βασισμένο στο FluffyChat",

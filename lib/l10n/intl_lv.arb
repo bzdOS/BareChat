@@ -724,8 +724,6 @@
     "backupUnlocksHistoryTooltip": "Tava atkopes atslēga atbloķē Tavu šifrēto tērzēšanas vēsturi",
     "backupUpdatedLabel": "Atjaunots {time}",
     "backupUploadsContinuouslyNote": "Dublējums augšupielādējas nepārtraukti.",
-    "backupVersionLabel": "Dublējuma versija: {version}",
-    "backupVersionTooltip": "Pašreizējā atslēgas dublējuma versija serverī",
     "backupWordCount": "{count, plural, zero {{count} vārdi} one {{count} vārdi} other {{count} vārdi}}",
     "backupYourRecoveryKeyTitle": "Tava atkopes atslēga",
     "basedOnFluffyChat": "Balstīts uz FluffyChat",

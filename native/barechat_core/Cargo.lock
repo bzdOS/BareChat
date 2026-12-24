@@ -223,14 +223,12 @@ dependencies = [
  "chacha20poly1305 0.10.1",
  "ffi-core",
  "futures-util",
- "hkdf 0.12.4",
  "matrix-sdk",
  "matrix-sdk-base",
  "matrix-sdk-common",
  "matrix-sdk-crypto",
  "matrix-sdk-sqlite",
  "mime",
- "ml-kem",
  "pbkdf2 0.12.2",
  "reqwest",
  "ruma",
@@ -242,7 +240,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "slh-dsa",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -1399,15 +1396,6 @@ checksum = "e712f64ec3850b98572bffac52e2c6f282b29fe6c5fa6d42334b30be438d95c1"
 
 [[package]]
 name = "hkdf"
-version = "0.12.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7"
-dependencies = [
- "hmac 0.12.1",
-]
-
-[[package]]
-name = "hkdf"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018"
@@ -1443,7 +1431,7 @@ dependencies = [
  "chacha20poly1305 0.11.0",
  "curve25519-dalek 5.1.0",
  "getrandom 0.4.4",
- "hkdf 0.13.0",
+ "hkdf",
  "hybrid-array",
  "rand_core 0.10.1",
  "sha2 0.11.3",
@@ -1916,17 +1904,6 @@ checksum = "6e02f1e37c90b7e3bbc99980de74d43c7e4c926069ab6265c66237d9b1e90fa8"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.2",
- "hybrid-array",
-]
-
-[[package]]
-name = "kem"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01737161ba802849cfd486b5bd209d38ba4943494c249a8126005170c7621edd"
-dependencies = [
- "crypto-common 0.2.2",
- "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -2305,12 +2282,11 @@ dependencies = [
  "eyeball",
  "futures-core",
  "futures-util",
- "hkdf 0.13.0",
+ "hkdf",
  "hmac 0.13.0",
  "itertools",
  "js_option",
  "matrix-sdk-common",
- "ml-kem",
  "pbkdf2 0.13.0",
  "rand 0.10.5",
  "rmp-serde",
@@ -2341,7 +2317,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.4",
  "gloo-utils",
- "hkdf 0.13.0",
+ "hkdf",
  "itertools",
  "js-sys",
  "matrix-sdk-base",
@@ -2402,7 +2378,7 @@ dependencies = [
  "blake3",
  "chacha20poly1305 0.11.0",
  "getrandom 0.4.4",
- "hkdf 0.13.0",
+ "hkdf",
  "hmac 0.13.0",
  "pbkdf2 0.13.0",
  "rand 0.10.5",
@@ -2517,23 +2493,6 @@ dependencies = [
  "shake",
  "signature 3.0.0",
  "zeroize",
-]
-
-[[package]]
-name = "ml-kem"
-version = "0.3.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9925a4d0a6f32ee14147ecbc92a268e7caf4d763225c7c71241d2bae0ac61d4c"
-dependencies = [
- "cpufeatures 0.3.2",
- "hybrid-array",
- "keccak",
- "kem",
- "module-lattice",
- "pkcs8 0.11.0",
- "rand_core 0.10.1",
- "sha3",
- "shake",
 ]
 
 [[package]]
@@ -3908,17 +3867,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sha3"
-version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759"
-dependencies = [
- "digest 0.11.3",
- "keccak",
- "sponge-cursor",
-]
-
-[[package]]
 name = "shake"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4006,25 +3954,6 @@ name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
-
-[[package]]
-name = "slh-dsa"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0dd7976c8380341ee0de5d3f492465e8dd7d4f8a8d77819676346de9143313a8"
-dependencies = [
- "const-oid 0.10.3",
- "digest 0.11.3",
- "hmac 0.13.0",
- "hybrid-array",
- "pkcs8 0.11.0",
- "rand_core 0.10.1",
- "sha2 0.11.3",
- "shake",
- "signature 3.0.0",
- "typenum",
- "zerocopy",
-]
 
 [[package]]
 name = "smallvec"
@@ -4738,7 +4667,7 @@ dependencies = [
  "curve25519-dalek 5.1.0",
  "ed25519-dalek 3.0.0",
  "getrandom 0.4.4",
- "hkdf 0.13.0",
+ "hkdf",
  "hmac 0.13.0",
  "hpke",
  "matrix-pickle",

@@ -684,8 +684,6 @@
     "backupUnlocksHistoryTooltip": "Jūsų atkūrimo raktas atrakina šifruotą pokalbių istoriją",
     "backupUpdatedLabel": "Atnaujinta {time}",
     "backupUploadsContinuouslyNote": "Atsarginė kopija įkeliama nuolat.",
-    "backupVersionLabel": "Atsarginės kopijos versija: {version}",
-    "backupVersionTooltip": "Dabartinė rakto atsarginės kopijos versija serveryje",
     "backupWordCount": "{count, plural, one {{count} žodžiai} few {{count} žodžiai} other {{count} žodžiai}}",
     "backupYourRecoveryKeyTitle": "Jūsų atkūrimo raktas",
     "basedOnFluffyChat": "Sukurta remiantis FluffyChat",

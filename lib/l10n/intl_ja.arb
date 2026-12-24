@@ -667,8 +667,6 @@
     "backupUnlocksHistoryTooltip": "リカバリーキーは暗号化されたチャット履歴を解除します",
     "backupUpdatedLabel": "更新日時：{time}",
     "backupUploadsContinuouslyNote": "バックアップは継続的にアップロードされます。",
-    "backupVersionLabel": "バックアップバージョン：{version}",
-    "backupVersionTooltip": "サーバー上の現在のキーバックアップバージョン",
     "backupWordCount": "{count}単語",
     "backupYourRecoveryKeyTitle": "あなたのリカバリーキー",
     "basedOnFluffyChat": "FluffyChatをベースにしています",

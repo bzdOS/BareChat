@@ -180,8 +180,6 @@
     "backupUnlocksHistoryTooltip": "Bərpa açarınız şifrələnmiş söhbət tarixçənizin kilidini açır",
     "backupUpdatedLabel": "{time} yeniləndi",
     "backupUploadsContinuouslyNote": "Ehtiyat nüsxə davamlı olaraq yüklənir.",
-    "backupVersionLabel": "Ehtiyat nüsxə versiyası: {version}",
-    "backupVersionTooltip": "Serverdəki cari açar ehtiyat nüsxə versiyası",
     "backupWordCount": "{count, plural, one {{count} söz} other {{count} söz}}",
     "backupYourRecoveryKeyTitle": "Bərpa açarınız",
     "banned": "Çıxarıldı",

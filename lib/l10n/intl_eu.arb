@@ -729,8 +729,6 @@
     "backupUnlocksHistoryTooltip": "Zure berreskuratze-gakoak zure txat-historia zifratua desblokeatzen du",
     "backupUpdatedLabel": "Eguneratuta {time}",
     "backupUploadsContinuouslyNote": "Babeskopia etengabe igotzen da.",
-    "backupVersionLabel": "Babeskopiaren bertsioa: {version}",
-    "backupVersionTooltip": "Zerbitzariko gakoaren babeskopiaren egungo bertsioa",
     "backupWordCount": "{count, plural, one {{count} hitz} other {{count} hitz}}",
     "backupYourRecoveryKeyTitle": "Zure berreskuratze-gakoa",
     "basedOnFluffyChat": "FluffyChat-en oinarrituta",

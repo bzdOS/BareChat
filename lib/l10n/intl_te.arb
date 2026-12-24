@@ -703,8 +703,6 @@
     "backupUnlocksHistoryTooltip": "మీ రికవరీ కీ మీ ఎన్‌క్రిప్ట్ చేయబడిన చాట్ చరిత్రను అన్‌లాక్ చేస్తుంది",
     "backupUpdatedLabel": "{time} నవీకరించబడింది",
     "backupUploadsContinuouslyNote": "బ్యాకప్ నిరంతరం అప్‌లోడ్ అవుతుంది.",
-    "backupVersionLabel": "బ్యాకప్ వెర్షన్: {version}",
-    "backupVersionTooltip": "సర్వర్‌లోని ప్రస్తుత కీ బ్యాకప్ వెర్షన్",
     "backupWordCount": "{count, plural, one {{count} పదాలు} other {{count} పదాలు}}",
     "backupYourRecoveryKeyTitle": "మీ రికవరీ కీ",
     "banned": "బ్యాన్ చేయబడింది",

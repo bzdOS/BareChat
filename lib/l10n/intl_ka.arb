@@ -584,8 +584,6 @@
     "backupUnlocksHistoryTooltip": "თქვენი აღდგენის გასაღები ხსნის თქვენი დაშიფრული ჩატის ისტორიას",
     "backupUpdatedLabel": "განახლდა {time}",
     "backupUploadsContinuouslyNote": "სარეზერვო ასლი მუდმივად იტვირთება.",
-    "backupVersionLabel": "სარეზერვო ასლის ვერსია: {version}",
-    "backupVersionTooltip": "გასაღების სარეზერვო ასლის მიმდინარე ვერსია სერვერზე",
     "backupWordCount": "{count} სიტყვა",
     "backupYourRecoveryKeyTitle": "თქვენი აღდგენის გასაღები",
     "basedOnFluffyChat": "დაფუძნებულია FluffyChat-ზე",

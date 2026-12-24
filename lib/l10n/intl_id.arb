@@ -733,8 +733,6 @@
     "backupUnlocksHistoryTooltip": "Kunci pemulihan kamu membuka riwayat obrolan terenkripsi kamu",
     "backupUpdatedLabel": "Diperbarui {time}",
     "backupUploadsContinuouslyNote": "Cadangan mengunggah secara terus-menerus.",
-    "backupVersionLabel": "Versi cadangan: {version}",
-    "backupVersionTooltip": "Versi cadangan kunci saat ini di server",
     "backupWordCount": "{count} kata",
     "backupYourRecoveryKeyTitle": "Kunci pemulihan kamu",
     "basedOnFluffyChat": "Berdasarkan FluffyChat",

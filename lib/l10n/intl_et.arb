@@ -741,8 +741,6 @@
     "backupUnlocksHistoryTooltip": "Sinu taastevõti avab su krüptitud vestlusajaloo",
     "backupUpdatedLabel": "Värskendatud {time}",
     "backupUploadsContinuouslyNote": "Varundus laeb üles pidevalt.",
-    "backupVersionLabel": "Varunduse versioon: {version}",
-    "backupVersionTooltip": "Praegune võtme varundusversioon serveris",
     "backupWordCount": "{count, plural, one {{count} sõna} other {{count} sõna}}",
     "backupYourRecoveryKeyTitle": "Sinu taastevõti",
     "basedOnFluffyChat": "Põhineb FluffyChatil",

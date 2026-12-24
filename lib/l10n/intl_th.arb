@@ -575,8 +575,6 @@
     "backupUnlocksHistoryTooltip": "คีย์กู้คืนของคุณจะปลดล็อกประวัติแชทที่เข้ารหัสของคุณ",
     "backupUpdatedLabel": "อัปเดต {time}",
     "backupUploadsContinuouslyNote": "การสำรองข้อมูลจะอัปโหลดอย่างต่อเนื่อง",
-    "backupVersionLabel": "เวอร์ชันการสำรองข้อมูล: {version}",
-    "backupVersionTooltip": "เวอร์ชันการสำรองคีย์ปัจจุบันบนเซิร์ฟเวอร์",
     "backupWordCount": "{count} คำ",
     "backupYourRecoveryKeyTitle": "คีย์กู้คืนของคุณ",
     "banned": "ถูกแบน",

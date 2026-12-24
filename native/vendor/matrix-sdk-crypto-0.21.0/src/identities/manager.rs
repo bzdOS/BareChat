@@ -298,23 +298,6 @@ impl IdentityManager {
         store: Store,
         device_keys: DeviceKeys,
     ) -> StoreResult<DeviceChange> {
-        // START_HYBRID_RECEIVE_VERIFY
-        // Mandatory BareChat hybrid check on received device keys. Foreign /
-        // Element devices (no BareChat marker) return Ok(()) and pass through
-        // untouched; a marked BareChat device whose hybrid signature is missing
-        // or invalid is rejected (not stored).
-        if let Some(hook) = crate::hybrid_hook::current() {
-            if let Err(error) = hook.verify_incoming_device(&device_keys) {
-                tracing::warn!(
-                    user_id = ?device_keys.user_id,
-                    device_id = ?device_keys.device_id,
-                    error = ?error,
-                    "Rejecting device: mandatory BareChat hybrid signature check failed",
-                );
-                return Ok(DeviceChange::None);
-            }
-        }
-        // END_HYBRID_RECEIVE_VERIFY
         let old_device =
             store.get_device_data(&device_keys.user_id, &device_keys.device_id).await?;
 
@@ -890,23 +873,6 @@ impl IdentityManager {
             else {
                 continue;
             };
-
-            // START_HYBRID_MASTER_VERIFY
-            // Mandatory BareChat hybrid check on a received master key. An
-            // Element/foreign master key (no BareChat signature entry) passes
-            // untouched; a BareChat entry that is broken or invalid skips the
-            // identity instead of storing a downgraded key.
-            if let Some(hook) = crate::hybrid_hook::current() {
-                if let Err(error) = hook.verify_incoming_master(master_key.as_ref()) {
-                    tracing::warn!(
-                        user_id = ?user_id,
-                        error = ?error,
-                        "Skipping identity: mandatory BareChat hybrid master-key check failed",
-                    );
-                    continue;
-                }
-            }
-            // END_HYBRID_MASTER_VERIFY
 
             let key_set_info = KeySetInfo { user_id: user_id.clone(), master_key, self_signing };
 

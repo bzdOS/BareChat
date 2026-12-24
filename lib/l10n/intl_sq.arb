@@ -702,8 +702,6 @@
     "backupUnlocksHistoryTooltip": "Çelësi yt i rikuperimit shkyç historikun tënd të enkriptuar të bisedës",
     "backupUpdatedLabel": "U përditësua {time}",
     "backupUploadsContinuouslyNote": "Kopja rezervë ngarkohet vazhdimisht.",
-    "backupVersionLabel": "Versioni i kopjes rezervë: {version}",
-    "backupVersionTooltip": "Versioni aktual i kopjes rezervë të çelësit në server",
     "backupWordCount": "{count, plural, one {{count} fjalë} other {{count} fjalë}}",
     "backupYourRecoveryKeyTitle": "Çelësi yt i rikuperimit",
     "banned": "I përjashtuar",

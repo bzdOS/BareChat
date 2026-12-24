@@ -594,8 +594,6 @@
     "backupUnlocksHistoryTooltip": "Binubuksan ng recovery key mo ang naka-encrypt na chat history mo",
     "backupUpdatedLabel": "Na-update {time}",
     "backupUploadsContinuouslyNote": "Patuloy na nag-a-upload ang backup.",
-    "backupVersionLabel": "Bersyon ng backup: {version}",
-    "backupVersionTooltip": "Kasalukuyang bersyon ng key backup sa server",
     "backupWordCount": "{count, plural, one {{count} salita} other {{count} salita}}",
     "backupYourRecoveryKeyTitle": "Ang recovery key mo",
     "basedOnFluffyChat": "Base sa FluffyChat",

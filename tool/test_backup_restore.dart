@@ -30,15 +30,15 @@ typedef _GetMessagesN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf
 typedef _GetMessagesD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int);
 typedef _BackupStateN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _BackupStateD = Pointer<Utf8> Function(Pointer<Void>);
-typedef _EnableBackupN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
-typedef _EnableBackupD = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnableBackupN = Int32 Function(Pointer<Void>);
+typedef _EnableBackupD = int Function(Pointer<Void>);
 typedef _GetRecoveryKeyN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRecoveryKeyD = Pointer<Utf8> Function(Pointer<Void>);
 
 String ptrStr(Pointer<Utf8> p) => p == nullptr ? 'null' : p.toDartString();
 void freeP(Pointer<Utf8> p) { if (p != nullptr) malloc.free(p); }
 
-Future<String> awaitAuth(Pointer<void> h, AuthPollD poll) async {
+Future<String> awaitAuth(Pointer<Void> h, _AuthPollD poll) async {
   for (var i = 0; i < 200; i++) {
     final p = poll(h);
     final s = ptrStr(p); freeP(p);
@@ -48,7 +48,7 @@ Future<String> awaitAuth(Pointer<void> h, AuthPollD poll) async {
   return '{"error":"timeout"}';
 }
 
-Future<String> awaitJob(Pointer<void> h, JobPollD poll, String op) async {
+Future<String> awaitJob(Pointer<Void> h, _JobPollD poll, String op) async {
   final opPtr = op.toNativeUtf8(allocator: malloc);
   try {
     for (var i = 0; i < 200; i++) {
@@ -126,9 +126,7 @@ void main() async {
   freeStr(bs);
   
   // Enable backup — rc only (i32) since the ABI dropped its string return
-  final ebAlg = 'v1'.toNativeUtf8(allocator: malloc);
-  final ebResult = enableBackup(h1, ebAlg);
-  malloc.free(ebAlg);
+  final ebResult = enableBackup(h1);
   print('Enable backup rc: $ebResult');
   
   // Get recovery key
@@ -164,12 +162,11 @@ void main() async {
   
   // Try to recover backup
   final recResult = recoverBackup(h2, hsPtr);
-  print('Recover result: ${ptrStr(recResult).substring(0, ptrStr(recResult).length.clamp(0, 120))}');
-  freeStr(recResult);
+  print('Recover result: $recResult');
   
   // Poll for recovery completion
   for (var i = 0; i < 20; i++) {
-    final rj = awaitJob(h2, jobPoll, 'recover_backup');
+    final rj = await awaitJob(h2, jobPoll, 'recover_backup');
     if (!rj.contains('timeout')) {
       print('Recover job: ${rj.substring(0, rj.length.clamp(0, 120))}');
       break;
@@ -180,7 +177,7 @@ void main() async {
   // Check if messages are readable
   final rPtr = room.toNativeUtf8(allocator: malloc);
   getMessages(h2, rPtr, nullptr, 10);
-  final mj = awaitJob(h2, jobPoll, 'messages');
+  final mj = await awaitJob(h2, jobPoll, 'messages');
   final events = (jsonDecode(mj) as Map<String, dynamic>)['events'] as List? ?? [];
   print('Restored messages: ${events.length}');
   for (final e in events) {

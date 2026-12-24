@@ -720,8 +720,6 @@
     "backupUnlocksHistoryTooltip": "کلید بازیابی شما، تاریخچه گفتگوی رمزنگاری‌شده شما را باز می‌کند",
     "backupUpdatedLabel": "به‌روزرسانی‌شده {time}",
     "backupUploadsContinuouslyNote": "پشتیبان‌گیری به‌طور پیوسته بارگذاری می‌شود.",
-    "backupVersionLabel": "نسخه پشتیبان‌گیری: {version}",
-    "backupVersionTooltip": "نسخه فعلی پشتیبان‌گیری کلید روی سرور",
     "backupWordCount": "{count, plural, one {{count} کلمه} other {{count} کلمه}}",
     "backupYourRecoveryKeyTitle": "کلید بازیابی شما",
     "basedOnFluffyChat": "بر پایه FluffyChat",

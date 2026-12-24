@@ -740,8 +740,6 @@
     "backupUnlocksHistoryTooltip": "Dein Wiederherstellungsschlüssel schaltet deinen verschlüsselten Chatverlauf frei",
     "backupUpdatedLabel": "Aktualisiert {time}",
     "backupUploadsContinuouslyNote": "Die Sicherung lädt kontinuierlich hoch.",
-    "backupVersionLabel": "Sicherungsversion: {version}",
-    "backupVersionTooltip": "Die aktuelle Schlüsselsicherungsversion auf dem Server",
     "backupWordCount": "{count, plural, one {{count} Wörter} other {{count} Wörter}}",
     "backupYourRecoveryKeyTitle": "Dein Wiederherstellungsschlüssel",
     "basedOnFluffyChat": "Basiert auf FluffyChat",

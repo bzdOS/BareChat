@@ -698,8 +698,6 @@
     "backupUnlocksHistoryTooltip": "مفتاح الاسترداد يفتح سجل دردشتك المشفّر",
     "backupUpdatedLabel": "آخر تحديث {time}",
     "backupUploadsContinuouslyNote": "يرفع النسخ الاحتياطي باستمرار.",
-    "backupVersionLabel": "إصدار النسخ الاحتياطي: {version}",
-    "backupVersionTooltip": "الإصدار الحالي للنسخ الاحتياطي للمفتاح على الخادم",
     "backupWordCount": "{count, plural, zero {{count} كلمة} one {{count} كلمة} two {{count} كلمة} few {{count} كلمة} many {{count} كلمة} other {{count} كلمة}}",
     "backupYourRecoveryKeyTitle": "مفتاح الاسترداد الخاص بك",
     "basedOnFluffyChat": "مبني على FluffyChat",

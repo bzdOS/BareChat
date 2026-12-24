@@ -1191,7 +1191,6 @@ functions:
   - name: barechat_enable_backup
     params:
       - {name: handle, type: pointer}
-      - {name: algorithm, type: string}
     ret: i32
     result: status
     error: "Backup enable failed"

@@ -741,8 +741,6 @@
     "backupUnlocksHistoryTooltip": "Votre clé de récupération déverrouille votre historique de discussions chiffré",
     "backupUpdatedLabel": "Mis à jour {time}",
     "backupUploadsContinuouslyNote": "La sauvegarde s'envoie en continu.",
-    "backupVersionLabel": "Version de sauvegarde : {version}",
-    "backupVersionTooltip": "La version actuelle de la sauvegarde de clés sur le serveur",
     "backupWordCount": "{count, plural, =1{1 mot} other{{count} mots}}",
     "backupYourRecoveryKeyTitle": "Votre clé de récupération",
     "basedOnFluffyChat": "Basé sur FluffyChat",

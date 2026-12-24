@@ -705,8 +705,6 @@
     "backupUnlocksHistoryTooltip": "Ваш ключ аднаўлення адкрывае вашу зашыфраваную гісторыю чата",
     "backupUpdatedLabel": "Абноўлена {time}",
     "backupUploadsContinuouslyNote": "Рэзервовае капіраванне пастаянна загружае дадзеныя.",
-    "backupVersionLabel": "Версія рэзервовай копіі: {version}",
-    "backupVersionTooltip": "Бягучая версія рэзервовага капіравання ключоў на серверы",
     "backupWordCount": "{count, plural, one {{count} слоў} few {{count} слоў} many {{count} слоў} other {{count} слоў}}",
     "backupYourRecoveryKeyTitle": "Ваш ключ аднаўлення",
     "basedOnFluffyChat": "На аснове FluffyChat",

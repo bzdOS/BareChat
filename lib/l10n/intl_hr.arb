@@ -710,8 +710,6 @@
     "backupUnlocksHistoryTooltip": "Tvoj ključ za oporavak otključava tvoju šifriranu povijest razgovora",
     "backupUpdatedLabel": "Ažurirano {time}",
     "backupUploadsContinuouslyNote": "Sigurnosna kopija se kontinuirano šalje.",
-    "backupVersionLabel": "Verzija sigurnosne kopije: {version}",
-    "backupVersionTooltip": "Trenutna verzija sigurnosne kopije ključa na poslužitelju",
     "backupWordCount": "{count, plural, one {{count} riječi} few {{count} riječi} other {{count} riječi}}",
     "backupYourRecoveryKeyTitle": "Tvoj ključ za oporavak",
     "basedOnFluffyChat": "Temeljeno na FluffyChatu",

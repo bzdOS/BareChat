@@ -699,8 +699,6 @@
     "backupUnlocksHistoryTooltip": "복구 키가 암호화된 대화 기록을 잠금 해제해요",
     "backupUpdatedLabel": "{time}에 업데이트됨",
     "backupUploadsContinuouslyNote": "백업은 계속 업로드돼요.",
-    "backupVersionLabel": "백업 버전: {version}",
-    "backupVersionTooltip": "서버의 현재 키 백업 버전",
     "backupWordCount": "{count}개 단어",
     "backupYourRecoveryKeyTitle": "내 복구 키",
     "basedOnFluffyChat": "FluffyChat 기반",

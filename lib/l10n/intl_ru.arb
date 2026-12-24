@@ -239,8 +239,6 @@
     "backupUnlocksHistoryTooltip": "Ваш ключ восстановления открывает зашифрованную историю чата",
     "backupUpdatedLabel": "Обновлено {time}",
     "backupUploadsContinuouslyNote": "Резервное копирование загружается непрерывно.",
-    "backupVersionLabel": "Версия резервной копии: {version}",
-    "backupVersionTooltip": "Текущая версия резервного копирования ключей на сервере",
     "backupWordCount": "{count, plural, one {{count} слово} few {{count} слова} many {{count} слов} other {{count} слов}}",
     "backupYourRecoveryKeyTitle": "Ваш ключ восстановления",
     "banned": "Заблокирован(а)",

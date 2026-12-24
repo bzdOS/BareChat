@@ -683,8 +683,6 @@
     "backupUnlocksHistoryTooltip": "Tasarutt-ik·im n uɣtas tettarra d ilelli amazray-ik·im n udiwenni yewguren",
     "backupUpdatedLabel": "Yettwalqem {time}",
     "backupUploadsContinuouslyNote": "Aḥraz yettwasali s wudem imezgi.",
-    "backupVersionLabel": "Lqem n uḥraz: {version}",
-    "backupVersionTooltip": "Lqem amiran n uḥraz n tsarutt ɣef uqeddac",
     "backupWordCount": "{count, plural, one {{count} n wawalen} other {{count} n wawalen}}",
     "backupYourRecoveryKeyTitle": "Tasarutt-ik·im n uɣtas",
     "basedOnFluffyChat": "Yebna ɣef FluffyChat",

@@ -708,8 +708,6 @@
     "backupUnlocksHistoryTooltip": "Tu clave de recuperation disbloca tu historia de chat cryptate",
     "backupUpdatedLabel": "Actualisate {time}",
     "backupUploadsContinuouslyNote": "Le salveguarda incarga continuemente.",
-    "backupVersionLabel": "Version del salveguarda: {version}",
-    "backupVersionTooltip": "Le version actual del salveguarda de claves sur le servitor",
     "backupWordCount": "{count, plural, one {{count} parolas} other {{count} parolas}}",
     "backupYourRecoveryKeyTitle": "Tu clave de recuperation",
     "banned": "Bannite",

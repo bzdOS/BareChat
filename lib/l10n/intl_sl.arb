@@ -580,8 +580,6 @@
     "backupUnlocksHistoryTooltip": "Tvoj obnovitveni ključ odklene tvojo šifrirano zgodovino klepeta",
     "backupUpdatedLabel": "Posodobljeno {time}",
     "backupUploadsContinuouslyNote": "Varnostna kopija se nalaga nenehno.",
-    "backupVersionLabel": "Različica varnostne kopije: {version}",
-    "backupVersionTooltip": "Trenutna različica varnostne kopije ključev na strežniku",
     "backupWordCount": "{count, plural, one {{count} besed} two {{count} besed} few {{count} besed} other {{count} besed}}",
     "backupYourRecoveryKeyTitle": "Tvoj obnovitveni ključ",
     "basedOnFluffyChat": "Temelji na FluffyChatu",

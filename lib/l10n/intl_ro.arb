@@ -671,8 +671,6 @@
     "backupUnlocksHistoryTooltip": "Cheia voastră de recuperare deblochează istoricul conversațiilor criptate",
     "backupUpdatedLabel": "Actualizat {time}",
     "backupUploadsContinuouslyNote": "Copierea de rezervă se încarcă continuu.",
-    "backupVersionLabel": "Versiunea copiei de rezervă: {version}",
-    "backupVersionTooltip": "Versiunea curentă a copiei de rezervă a cheii de pe server",
     "backupWordCount": "{count, plural, one {{count} cuvinte} few {{count} cuvinte} other {{count} cuvinte}}",
     "backupYourRecoveryKeyTitle": "Cheia voastră de recuperare",
     "basedOnFluffyChat": "Bazat pe FluffyChat",

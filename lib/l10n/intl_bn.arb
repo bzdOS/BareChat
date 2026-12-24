@@ -584,8 +584,6 @@
     "backupUnlocksHistoryTooltip": "তোমার রিকভারি কী তোমার এনক্রিপ্টেড চ্যাট ইতিহাস আনলক করে",
     "backupUpdatedLabel": "{time} আপডেট হয়েছে",
     "backupUploadsContinuouslyNote": "ব্যাকআপ ক্রমাগত আপলোড হয়।",
-    "backupVersionLabel": "ব্যাকআপ ভার্সন: {version}",
-    "backupVersionTooltip": "সার্ভারে বর্তমান কী ব্যাকআপ ভার্সন",
     "backupWordCount": "{count, plural, one {{count} শব্দ} other {{count} শব্দ}}",
     "backupYourRecoveryKeyTitle": "তোমার রিকভারি কী",
     "basedOnFluffyChat": "FluffyChat-এর উপর ভিত্তি করে",

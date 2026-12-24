@@ -891,9 +891,8 @@ abstract class MatrixBackend {
   Future<void> setOwnAvatar(String mxcUrl);
   Future<List<BCDevice>> getDevices(String userId);
   Future<String> backupState();
-  /// REQ-FEATURE "Message Persistence And Backup" (features.xml FC #2630):
-  /// `algorithm` is `v1`, the only one the core has.
-  Future<void> enableBackup(String algorithm);
+  /// REQ-FEATURE "Message Persistence And Backup" (features.xml FC #2630).
+  Future<void> enableBackup();
   Future<void> setPowerLevel(String roomId, String userId, int level);
   Future<void> forget(String roomId);
   Future<void> enableEncryption(String roomId);

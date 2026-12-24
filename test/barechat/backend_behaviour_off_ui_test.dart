@@ -68,7 +68,7 @@ void main() {
     // int-status helper, room-string helper and the i32 wrappers.
     'deleteDevice': () => backend.deleteDevice('X'),
     'renameDevice': () => backend.renameDevice('X', 'n'),
-    'enableBackup': () => backend.enableBackup('v1'),
+    'enableBackup': () => backend.enableBackup(),
     'ignoreUser': () => backend.ignoreUser('@a:s'),
     'unignoreUser': () => backend.unignoreUser('@a:s'),
     'setRoomName': () => backend.setRoomName('!r:s', 'n'),

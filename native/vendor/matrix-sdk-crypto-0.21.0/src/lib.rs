@@ -26,8 +26,6 @@ pub mod dehydrated_devices;
 mod error;
 mod file_encryption;
 mod gossiping;
-/// BareChat patch: PQ-signature hook (register externally).
-pub mod hybrid_hook;
 mod identities;
 mod machine;
 pub mod olm;

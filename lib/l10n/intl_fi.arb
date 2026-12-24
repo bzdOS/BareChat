@@ -706,8 +706,6 @@
     "backupUnlocksHistoryTooltip": "Palautusavaimesi avaa salatun keskusteluhistoriasi",
     "backupUpdatedLabel": "Päivitetty {time}",
     "backupUploadsContinuouslyNote": "Varmuuskopiointi lähettää tietoja jatkuvasti.",
-    "backupVersionLabel": "Varmuuskopioversio: {version}",
-    "backupVersionTooltip": "Palvelimen nykyinen avainten varmuuskopioversio",
     "backupWordCount": "{count, plural, one {{count} sanaa} other {{count} sanaa}}",
     "backupYourRecoveryKeyTitle": "Palautusavaimesi",
     "basedOnFluffyChat": "Perustuu FluffyChatiin",

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The core has one key-backup algorithm, so the page offers no other and
-// shows no switch: enabling asks for `v1`.
+// shows no switch: one tap enables it.
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/backup_page.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show BackupKeys;
@@ -19,10 +19,11 @@ void main() {
 
   tearDown(BareChatBackend.resetBackend);
 
-  testWidgets('enabling asks for v1 and the page has no switch', (
+  testWidgets('one tap enables backup and the page has no switch', (
     tester,
   ) async {
     final mock = MockMatrixBackend();
+    when(() => mock.enableBackup()).thenAnswer((_) async {});
     when(() => mock.backupState()).thenAnswer((_) async =>
         '{"enabled": false, "state": "Unknown", "exists_on_server": false}');
     BareChatBackend.injectTestBackend(mock);
@@ -42,11 +43,8 @@ void main() {
     expect(find.byType(SwitchListTile), findsNothing);
 
     await tester.tap(find.byKey(BackupKeys.backupEnable));
-    await tester.pumpAndSettle();
-    expect(
-      verify(() => mock.enableBackup(captureAny())).captured,
-      ['v1'],
-    );
+    await tester.pump();
+    verify(() => mock.enableBackup()).called(1);
     await tester.pumpWidget(const SizedBox());
   });
 }
