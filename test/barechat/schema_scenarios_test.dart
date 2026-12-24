@@ -2646,6 +2646,9 @@ final Map<String, Fixture> fixtures = {
   // presence: the backup page in its default state, no backup active
   'backup-presence': Fixture((tester) async {
     _bigView(tester, const Size(1200, 12000));
+    // The core always answers with the flag; without a backend the page knows
+    // neither state and rightly shows no chip.
+    BareChatBackend.injectTestBackend(_BackupBackend());
     await tester.pumpWidget(
       const MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
