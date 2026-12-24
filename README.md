@@ -240,13 +240,17 @@ Remove with the same package manager.
 
 You need [Flutter](https://flutter.dev) `3.44.7` (the version pinned in
 [`.tool_versions.yaml`](.tool_versions.yaml)) and a [Rust](https://www.rust-lang.org/tools/install)
-stable toolchain. The Rust core is built automatically as part of the Flutter
-build on Android, Linux, and Windows — you do not need to run `cargo` yourself.
+stable toolchain. The Rust core lives in `native/barechat_core`. To have the
+Flutter build compile it, set `BARECHAT_CORE_BUILD_FROM_SOURCE=1`; without it the
+build takes a library that `scripts/build-core.sh` has built beforehand and stops
+if there is none. Everything else it needs is in this repository or downloaded
+from public package registries and GitHub releases.
 
 ```bash
 git clone https://github.com/bzdOS/BareChat.git
 cd BareChat
 flutter pub get
+export BARECHAT_CORE_BUILD_FROM_SOURCE=1   # PowerShell: $env:BARECHAT_CORE_BUILD_FROM_SOURCE="1"
 flutter run           # debug, on whatever device is attached
 ```
 
@@ -286,22 +290,15 @@ assembly backend requires it.
 flutter build windows --release
 ```
 
-`windows/CMakeLists.txt` drives `cargo build` and installs `barechat_core.dll`
+With `BARECHAT_CORE_BUILD_FROM_SOURCE=1` set, `windows/CMakeLists.txt` drives
+`cargo build` and installs `barechat_core.dll`
 next to the executable, so no separate Rust step is needed. For zip / installer
 / MSIX packaging see [`windows/README-packaging.md`](windows/README-packaging.md).
 
-### iOS / iPadOS
+### macOS and iOS / iPadOS
 
-* A Mac with Xcode, set up for Xcode-managed app signing
-* For automatic install to connected devices, Apple Configurator with the
-  Automation Tools (`cfgutil`) enabled
-* Environment variables:
-    * `FLUFFYCHAT_NEW_TEAM` — the Apple Developer team your certificates live under
-    * `FLUFFYCHAT_NEW_GROUP` — the group App IDs live under (e.g. `com.example.barechat`)
-    * `FLUFFYCHAT_INSTALL_IPA` — set to `1` to deploy the IPA to connected devices
-* Run `./scripts/build-ios.sh`
-
-Untested on this fork — see the platform table above.
+A Mac with Xcode. `scripts/build-macos.sh` makes an ad-hoc signed macOS app;
+`scripts/build-ios.sh` builds the iOS project with your own signing settings.
 
 ### Web (not supported)
 
