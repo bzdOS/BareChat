@@ -1242,6 +1242,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     }
   }
 
+  /// Loads the core from a thread other than the window's: the first open of
+  /// the library reads and relocates tens of megabytes. Later opens find it.
+  static Future<void> preload() => Isolate.run(() {
+    _tryLoadLibrary();
+  });
+
   static DynamicLibrary? _tryLoadLibrary() {
     loadFailures.clear();
     if (Platform.isLinux) {

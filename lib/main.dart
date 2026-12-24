@@ -17,6 +17,7 @@ import 'dart:io';
 
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/app/app_output.dart';
+import 'package:barechat/barechat/app/first_frame.dart';
 import 'package:barechat/barechat/app/sign_out.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
@@ -33,6 +34,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/devtools/input_trace.dart';
 import 'package:barechat/barechat/devtools/semantics_trace.dart';
 import 'package:barechat/barechat/devtools/textinput_outgoing_probe.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/diag_trace.dart';
@@ -50,7 +52,6 @@ import 'package:barechat/barechat/startup.dart';
 import 'package:barechat/barechat/features/edge_to_edge_navbar.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
 import 'package:barechat/barechat/features/long_press_timeout.dart';
-import 'package:barechat/barechat/features/oled_theme.dart';
 import 'package:barechat/barechat/features/screen_security.dart';
 import 'package:barechat/barechat/features/share_intent_handler.dart';
 import 'package:barechat/barechat/features/temp_cleanup.dart';
@@ -220,14 +221,6 @@ Future<void> _start(List<String> args) async {
   // for network/sync errors).
   installGlobalErrorHandling();
 
-  // REQ-L10N-003/REQ-SMALL-003: load intl's locale data for every bundled
-  // locale (no argument = all of them) up front. Without this, `DateFormat`
-  // (now used for message timestamps in message_bubble.dart — see
-  // BCMessageBubble._fullTimestamp/_relativeTime) throws a
-  // LocaleDataException for every locale except the compiled-in default the
-  // first time it's asked to format for it.
-  await initializeDateFormatting();
-
   // REQ-THEME-002 (#51): peek at the persisted theme preference *before*
   // the first frame renders, so the splash itself shows in the user's
   // configured theme instead of Flutter's default light ThemeData. This is
@@ -245,6 +238,17 @@ Future<void> _start(List<String> args) async {
         (m) => m.name == prefs.getString(PrefKeys.themeMode),
       ) ??
       ThemeMode.system;
+  final splashOledMode = bcReadBool(prefs, SettingKeys.oledMode);
+
+  // Show splash immediately — prevents black screen on desktop (#3312) —
+  // now themed to match the persisted preference so dark-theme users never
+  // see a light flash first (#51).
+  debugPrint('BAREMAIN 5 before runApp splash');
+  runApp(BCSplashScreen(themeMode: splashThemeMode, oledMode: splashOledMode));
+  // The first frame waits for nothing: what the splash does not need starts
+  // once it is drawn.
+  await frameDrawn();
+
   // Debug-only introspection (see features/dev_diagnostics.dart). Registered
   // against this same SharedPreferences handle deliberately: a dump should
   // report what the *app* currently sees, not what a re-read of the file
@@ -267,13 +271,17 @@ Future<void> _start(List<String> args) async {
   // lib/barechat/features/dev_inspect_server.dart for the protocol.
   unawaited(DevInspectServer.start());
 
-  final splashOledMode = bcReadBool(prefs, SettingKeys.oledMode);
+  // REQ-L10N-003/REQ-SMALL-003: load intl's locale data for every bundled
+  // locale (no argument = all of them) up front. Without this, `DateFormat`
+  // (now used for message timestamps in message_bubble.dart — see
+  // BCMessageBubble._fullTimestamp/_relativeTime) throws a
+  // LocaleDataException for every locale except the compiled-in default the
+  // first time it's asked to format for it.
+  await initializeDateFormatting();
 
-  // Show splash immediately — prevents black screen on desktop (#3312) —
-  // now themed to match the persisted preference so dark-theme users never
-  // see a light flash first (#51).
-  debugPrint('BAREMAIN 5 before runApp splash');
-  runApp(_SplashApp(themeMode: splashThemeMode, oledMode: splashOledMode));
+  loadFonts();
+  await RustSdkBackend.preload();
+  await frameDrawn();
 
   debugPrint('BAREMAIN 6 splash up, entering settings init');
   final settingsError = await runStartupSteps([
@@ -314,10 +322,12 @@ Future<void> _start(List<String> args) async {
 
   final initError = await runStartupSteps(
     [
+      frameDrawn,
       () => startupStep(
         () async => AppState().init(dbPath: dbPath),
         timeout: appInitStepTimeout,
       ),
+      frameDrawn,
       () => startupStep(() async => AccountManager().load(docsDir: docs)),
     ],
     () => main(const []),
@@ -638,44 +648,3 @@ Future<void> _pruneMediaCaches() async {
   } catch (_) {}
 }
 
-class _SplashApp extends StatelessWidget {
-  final ThemeMode themeMode;
-  final bool oledMode;
-
-  const _SplashApp({required this.themeMode, required this.oledMode});
-
-  // Design system 0.9: the splash uses the token colours of the brightness.
-  static ThemeData _theme(Brightness brightness) {
-    final palette = brightness == Brightness.dark
-        ? BCTokens.dark
-        : BCTokens.light;
-    return ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      fontFamily: BCTokens.fontText,
-      scaffoldBackgroundColor: palette.bg,
-      colorScheme:
-          ColorScheme.fromSeed(
-            brightness: brightness,
-            seedColor: palette.acc,
-          ).copyWith(
-            primary: palette.acc,
-            onPrimary: palette.accInk,
-            surface: palette.bg,
-            onSurface: palette.ink,
-          ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final darkTheme = _theme(Brightness.dark);
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      themeMode: themeMode,
-      theme: _theme(Brightness.light),
-      darkTheme: oledMode ? BareChatTheme.oledDark(darkTheme) : darkTheme,
-      home: BCSplashScreen(message: 'Starting BareChat...'),
-    );
-  }
-}

@@ -9,6 +9,8 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/config/app_config.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -149,6 +151,13 @@ abstract class FluffyThemes {
       // app asset (pubspec.yaml's `fonts:` section, assets/fonts/Inter/) so
       // every platform renders the same typeface and nothing is fetched.
       fontFamily: BCTokens.fontText,
+      // Material's Linux typography lists Ubuntu, Cantarell, DejaVu and more
+      // behind the face, each looked up in the system on the window's thread.
+      // A character Inter lacks is still found by the engine's own fallback.
+      // Other platforms keep their lists.
+      fontFamilyFallback: defaultTargetPlatform == TargetPlatform.linux
+          ? const <String>[]
+          : null,
       textTheme: textTheme,
       scaffoldBackgroundColor: palette.bg,
       extensions: <ThemeExtension<dynamic>>[palette],
