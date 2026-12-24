@@ -10,6 +10,7 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -180,6 +181,60 @@ void main() {
       expect(selectedRow(tester, 'Room 2'), isTrue);
       expect(selectedRow(tester, 'Room 1'), isFalse);
       handle.dispose();
+    });
+
+    /// The rows built by what [act] does, by the name of their room.
+    Future<List<String>> rowsBuilt(
+      WidgetTester tester,
+      Future<void> Function() act,
+    ) async {
+      final built = <String>[];
+      final previous = debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (element, builtOnce) {
+        final w = element.widget;
+        if (w is BCChatListItem) built.add(w.room.displayName);
+      };
+      try {
+        await act();
+      } finally {
+        debugOnRebuildDirtyWidget = previous;
+      }
+      return built..sort();
+    }
+
+    testWidgets('(c) opening a room builds only the row that loses the '
+        'selection and the one that gets it', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpAt(tester, const Size(1600, 1000), app());
+      expect(find.bySemanticsIdentifier(ChatlistIds.roomRow), findsNWidgets(3));
+      Future<void> open(int i) async {
+        await tester.tap(find.byKey(ChatlistKeys.roomTooltip(rooms[i].id)));
+        await tester.pumpAndSettle();
+      }
+
+      expect(await rowsBuilt(tester, () => open(1)), ['Room 1']);
+      expect(await rowsBuilt(tester, () => open(2)), [
+        'Room 1',
+        'Room 2',
+      ]);
+      handle.dispose();
+    });
+
+    testWidgets('(c) room data that changes one room builds that row only', (
+      tester,
+    ) async {
+      BareChatBackend.injectTestBackend(B3ChatBackend());
+      addTearDown(BareChatBackend.resetBackend);
+      await pumpAt(tester, const Size(1600, 1000), app());
+      final before = rooms[0];
+      addTearDown(() => rooms[0] = before);
+      final built = await rowsBuilt(tester, () async {
+        rooms[0] = BCRoom('!r0:s.org', name: 'Room 0', notificationCount: 3);
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        BareChatBackend().notifyListeners();
+        await tester.pumpAndSettle();
+      });
+      expect(built, ['Room 0']);
     });
 
     testWidgets('(b) phone: no row is selected', (tester) async {

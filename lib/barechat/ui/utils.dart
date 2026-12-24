@@ -688,21 +688,21 @@ String displayNameFor(
 
 /// FC #63/#3302: detect if a string is predominantly RTL (Arabic, Hebrew, etc.)
 bool isRtlText(String text) {
-  final rtlRanges = [
-    RegExp(
-      r'[\u0590-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]',
-    ), // Hebrew, Arabic, Persian, Urdu
-  ];
-  if (text.isEmpty) return false;
+  // Asked of every bubble's body as it is built: one pass over the code
+  // units, nothing allocated. Every range is below the surrogates, so a
+  // character outside the basic plane counts as neither.
   var rtl = 0, ltr = 0;
-  for (final rune in text.runes) {
-    for (final range in rtlRanges) {
-      final ch = String.fromCharCode(rune);
-      if (range.hasMatch(ch)) {
-        rtl++;
-      }
+  for (var i = 0; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if ((c >= 0x0590 && c <= 0x08FF) || // Hebrew, Arabic, Persian, Urdu
+        (c >= 0xFB1D && c <= 0xFDFD) ||
+        (c >= 0xFE70 && c <= 0xFEFC)) {
+      rtl++;
+    } else if ((c >= 0x30 && c <= 0x39) ||
+        (c >= 0x41 && c <= 0x5A) ||
+        (c >= 0x61 && c <= 0x7A)) {
+      ltr++;
     }
-    if (RegExp(r'[a-zA-Z0-9]').hasMatch(String.fromCharCode(rune))) ltr++;
   }
   return rtl > 0 && rtl > ltr;
 }

@@ -1212,6 +1212,7 @@ class BCChatListController extends BCChatListState
       }
     }
     _coreStale = true;
+    _rows.clear();
     if (mounted) setState(() {});
   }
 
@@ -1358,48 +1359,49 @@ class BCChatListController extends BCChatListState
 
   /// Cheap hash of everything a chat row shows (order, names, previews,
   /// unread counts, membership); equal hashes mean the list looks the same.
-  int _roomsSignature() => Object.hashAll([
-    for (final r in rooms)
-      Object.hash(
-        r.id,
-        r.name,
-        r.avatarUrl,
-        r.membership,
-        r.notificationCount,
-        r.highlightCount,
-        r.unreadCount,
-        r.hasNewMessages,
-        r.isMarkedUnread,
-        r.isEncrypted,
-        r.latestEventTime,
-        r.activityTime,
-        r.latestEvent?.id,
-        r.latestEvent?.body,
-        r.latestEvent?.redacted,
-        Object.hashAll(r.tags.entries.map((e) => Object.hash(e.key, e.value))),
-        Object.hashAll(r.spaceChildren),
-        Object.hash(
-          r.displayName,
-          r.isDirectChat,
-          r.joinRule,
-          r.memberCount,
-          r.isMuted,
-          r.isFavourite,
-          r.isArchived,
-          Object.hashAll(r.typingUserIds),
-        ),
-        Object.hash(
-          r.latestEvent?.status,
-          r.latestEvent?.senderId,
-          r.latestEvent?.senderName,
-          r.latestEvent?.messageType,
-          r.latestEvent?.eventType,
-          r.latestEvent?.formattedBody,
-          r.latestEvent?.utdReason,
-          r.latestEvent?.originServerTs,
-        ),
-      ),
-  ]);
+  int _roomsSignature() =>
+      Object.hashAll([for (final r in rooms) _roomSignature(r)]);
+
+  /// What one row shows of its room.
+  int _roomSignature(BCRoom r) => Object.hash(
+    r.id,
+    r.name,
+    r.avatarUrl,
+    r.membership,
+    r.notificationCount,
+    r.highlightCount,
+    r.unreadCount,
+    r.hasNewMessages,
+    r.isMarkedUnread,
+    r.isEncrypted,
+    r.latestEventTime,
+    r.activityTime,
+    r.latestEvent?.id,
+    r.latestEvent?.body,
+    r.latestEvent?.redacted,
+    Object.hashAll(r.tags.entries.map((e) => Object.hash(e.key, e.value))),
+    Object.hashAll(r.spaceChildren),
+    Object.hash(
+      r.displayName,
+      r.isDirectChat,
+      r.joinRule,
+      r.memberCount,
+      r.isMuted,
+      r.isFavourite,
+      r.isArchived,
+      Object.hashAll(r.typingUserIds),
+    ),
+    Object.hash(
+      r.latestEvent?.status,
+      r.latestEvent?.senderId,
+      r.latestEvent?.senderName,
+      r.latestEvent?.messageType,
+      r.latestEvent?.eventType,
+      r.latestEvent?.formattedBody,
+      r.latestEvent?.utdReason,
+      r.latestEvent?.originServerTs,
+    ),
+  );
 
   void _applyData() {
     if (!_coreReadSinceNotify) _coreStale = true;
@@ -2312,6 +2314,11 @@ class BCChatListController extends BCChatListState
     // and go as the search text or the filter changes.
     final disambiguators = roomDisambiguators(rooms);
     var previousWasRead = true;
+    final shared = _sharedByRows();
+    // A room that left the account takes its kept row with it.
+    final present = {for (final r in rooms) r.id};
+    _rows.removeWhere((id, _) => !present.contains(id));
+    _rowRooms.removeWhere((id, _) => !present.contains(id));
     final core = _coreState;
     final byId = {for (final r in rooms) r.id: r};
     final favIds = {for (final v in core.favourites) v.id};
@@ -2344,7 +2351,7 @@ class BCChatListController extends BCChatListState
       if (unread && previousWasRead) {
         items.add(const _NewActivityDivider());
       }
-      items.add(_roomRow(room, disambiguators));
+      items.add(_roomRow(room, disambiguators, shared));
       previousWasRead = !unread;
     }
     final inactive = [
@@ -2365,16 +2372,77 @@ class BCChatListController extends BCChatListState
       );
       if (_inactiveExpanded) {
         for (final room in inactive) {
-          items.add(_roomRow(room, disambiguators));
+          items.add(_roomRow(room, disambiguators, shared));
         }
       }
     }
     return items;
   }
 
-  Widget _roomRow(BCRoom room, Map<String, String> disambiguators) {
-    final isInvite = room.membership == BCMembership.invite;
+  // START_CHAT_LIST_ROW_CACHE
+  /// The rows as last built, each under a hash of everything it shows. The
+  /// same instance handed back is a row the framework does not build again:
+  /// opening a room builds the row that lost the selection and the one that
+  /// got it, not every row on screen. A changed setting drops them all
+  /// ([_onAppState]); theme and language reach a kept row through its own
+  /// inherited lookups.
+  final Map<String, (int, Widget)> _rows = {};
+
+  /// The room behind each row as of the last build: a kept row answers its
+  /// taps with it.
+  final Map<String, BCRoom> _rowRooms = {};
+
+  /// What every row shows alike, read once for a build of the list: the
+  /// signed-in user (a call into the core), the language, the day.
+  int _sharedByRows() {
+    final now = DateTime.now();
+    return Object.hash(
+      _backend.userId,
+      L10n.of(context).chatListOpenChatTooltip,
+      // A time of today is written as hours, an older one as a date.
+      now.year * 10000 + now.month * 100 + now.day,
+    );
+  }
+
+  Widget _roomRow(
+    BCRoom room,
+    Map<String, String> disambiguators,
+    int shared,
+  ) {
     final unread = _isUnread(room);
+    final shows = Object.hash(
+      _roomSignature(room),
+      room.latestRepeat,
+      room.latestEvent?.caption,
+      HiddenMessages.isHidden(room.id, room.latestEvent?.id),
+      unread,
+      _app.unreadRooms.contains(room.id),
+      _searchQuery,
+      room.isSpace ? _notificationCountFor(room) : null,
+      _app.folderOf(room.id),
+      room.id == _highlightedSearchRoomId,
+      _dmPresence[room.id],
+      disambiguators[room.id],
+      room.id == openPaneRoomId,
+      shared,
+    );
+    _rowRooms[room.id] = room;
+    final kept = _rows[room.id];
+    if (kept != null && kept.$1 == shows) return kept.$2;
+    final row = _buildRoomRow(room.id, unread, disambiguators);
+    _rows[room.id] = (shows, row);
+    return row;
+  }
+  // END_CHAT_LIST_ROW_CACHE
+
+  Widget _buildRoomRow(
+    String id,
+    bool unread,
+    Map<String, String> disambiguators,
+  ) {
+    final room = _rowRooms[id]!;
+    final isInvite = room.membership == BCMembership.invite;
+    BCRoom current() => _rowRooms[id]!;
     return Tooltip(
       key: ChatlistKeys.roomTooltip(room.id),
       message: L10n.of(context).chatListOpenChatTooltip,
@@ -2385,13 +2453,13 @@ class BCChatListController extends BCChatListState
       child: BCChatListItem(
         key: ValueKey(room.id),
         room: room,
-        onTap: () => onChatTap(room),
-        onLongPress: isInvite ? null : () => _showRoomMenu(room),
+        onTap: () => onChatTap(current()),
+        onLongPress: isInvite ? null : () => _showRoomMenu(current()),
         manuallyUnread: _app.unreadRooms.contains(room.id),
         highlight: _searchQuery,
-        onAccept: isInvite ? () => _acceptInvite(room) : null,
-        onDecline: isInvite ? () => _declineInvite(room) : null,
-        onInviteInfo: isInvite ? () => _showInviteInfo(room) : null,
+        onAccept: isInvite ? () => _acceptInvite(current()) : null,
+        onDecline: isInvite ? () => _declineInvite(current()) : null,
+        onInviteInfo: isInvite ? () => _showInviteInfo(current()) : null,
         notificationCountOverride:
             room.isSpace ? _notificationCountFor(room) : null,
         hasUnreadOverride: room.isSpace ? unread : null,
@@ -2595,10 +2663,17 @@ class BCChatListController extends BCChatListState
     if (_manualOrder) {
       return [SliverList.list(children: _ownRows()), _reorderableList()];
     }
+    // A row that changed place (a divider came or went, a new message moved
+    // it) is found by its key and moved, not built anew.
+    final places = {
+      for (final (index, item) in listItems.indexed)
+        ?item.key: index,
+    };
     return [
       SliverList.builder(
         itemCount: listItems.length,
         itemBuilder: (context, index) => listItems[index],
+        findChildIndexCallback: (key) => places[key],
       ),
     ];
   }
