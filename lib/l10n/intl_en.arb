@@ -3759,6 +3759,8 @@
         }
     },
     "spaceIsEmpty": "This space is empty",
+    "stateCheckFailed": "couldn't check",
+    "stateChecking": "checking…",
     "stateOff": "off",
     "stateOn": "on",
     "status": "Status",

@@ -2451,6 +2451,8 @@
         }
     },
     "spaceIsEmpty": "Пространство пусто",
+    "stateCheckFailed": "не удалось узнать",
+    "stateChecking": "проверяем…",
     "stateOff": "Выключено",
     "stateOn": "Включено",
     "status": "Статус",

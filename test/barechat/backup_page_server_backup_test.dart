@@ -3,6 +3,9 @@
 //
 // BCBackupPage on a device that lacks the key of a backup that exists on the
 // server: it must not read as "backup is off" and must not offer "Enable".
+// The same holds while the state is not known.
+import 'dart:async';
+
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/backup_page.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -70,4 +73,58 @@ void main() {
     expect(find.textContaining('A backup exists on your server'), findsNothing);
     expect(find.text('Restore on this device'), findsOneWidget);
   });
+
+  late L10n en;
+  setUpAll(() async => en = await L10n.delegate.load(const Locale('en')));
+
+  void expectNeverOff() {
+    expect(find.textContaining(en.backupStateLabel(en.stateOff)), findsNothing);
+    expect(
+      find.textContaining(en.backupStateValueLabel(en.stateOff)),
+      findsNothing,
+    );
+    expect(find.text(en.backupIsOffLabel), findsNothing);
+    expect(find.text(en.backupOffChip), findsNothing);
+  }
+
+  testWidgets('status not answered yet: no "off" anywhere', (tester) async {
+    final answer = Completer<String>();
+    when(() => mock.backupState()).thenAnswer((_) => answer.future);
+    BareChatBackend.injectTestBackend(mock);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCBackupPage(),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expectNeverOff();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('status failed: says it could not check, not "off"', (
+    tester,
+  ) async {
+    await pumpPage(tester, '{"error": "not logged in"}');
+    expectNeverOff();
+    expect(
+      find.textContaining(en.backupStateValueLabel(en.stateCheckFailed)),
+      findsWidgets,
+    );
+  });
+
+  for (final state in ['Creating', 'Enabling', 'Resuming', 'Downloading']) {
+    testWidgets('core state $state reads as checking, not "off"', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        '{"enabled": false, "state": "$state", "exists_on_server": false}',
+      );
+      expectNeverOff();
+      expect(find.textContaining(en.stateChecking), findsWidgets);
+      expect(find.text('Enable backup'), findsNothing);
+    });
+  }
 }
