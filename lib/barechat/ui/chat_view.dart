@@ -48,6 +48,7 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette, BCTokens;
 import 'package:barechat/barechat/ui/widgets/composer_focus_ring.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_data.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_picker.dart';
@@ -426,6 +427,10 @@ String lennyText(String args) =>
 /// REQ-CHAT-015 (FluffyChat #281): same as [lennyText], for `/shrug`.
 String shrugText(String args) =>
     args.isEmpty ? r'¯\_(ツ)_/¯' : '$args ¯\\_(ツ)_/¯';
+
+/// Heights of the reference's chat screen.
+const double _wideHeaderHeight = 64;
+const double _encryptionStripHeight = 26;
 
 /// Whether a horizontal drag on the chat screen is a real room-switch swipe:
 /// a fast fling that also travelled a real distance. A bare click that
@@ -5535,7 +5540,11 @@ class BCChatViewController extends BCChatViewState
     );
     roomHeaderNamePainter.dispose();
     // The leading slot holds back + avatar; the name moved into the title.
-    const roomHeaderLeadingWidth = 48.0 + 48.0;
+    // Beside the chat list there is nothing to go back to: the leading slot
+    // is the avatar alone and the bar is the reference's 64.
+    final wideHeader = FluffyThemes.isColumnMode(context);
+    final headerHeight = wideHeader ? _wideHeaderHeight : null;
+    final roomHeaderLeadingWidth = wideHeader ? 48.0 + 16.0 : 48.0 + 48.0;
     // ux-finding: below this viewport width the room-header actions move
     // into a horizontally-scrollable tray (see the actions: site below).
     final roomHeaderNarrow = MediaQuery.sizeOf(context).width < 600;
@@ -7012,8 +7021,12 @@ class BCChatViewController extends BCChatViewState
             // 48dp topic target (plus alias/typing/media lines); a fixed 56dp
             // toolbar centred that column and pushed the room name above the
             // screen edge. Grow the toolbar to hold it.
+            backgroundColor: BCPalette.of(context).sur,
+            shape: Border(
+              bottom: BorderSide(color: BCPalette.of(context).bd),
+            ),
             toolbarHeight: c.selectionMode || !_headerExpanded
-                ? null
+                ? headerHeight
                 : () {
                     var h = 48.0;
                     if (_roomAlias != null &&
@@ -7030,7 +7043,8 @@ class BCChatViewController extends BCChatViewState
                       h += 16;
                     }
                     if (mediaTotal > 0) h += 32;
-                    return h < kToolbarHeight ? kToolbarHeight : h;
+                    final base = headerHeight ?? kToolbarHeight;
+                    return h < base ? base : h;
                   }(),
             title: Semantics(
               header: true,
@@ -7057,8 +7071,7 @@ class BCChatViewController extends BCChatViewState
                           l10n.chatViewTapToSelectHint,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: BCTokens.meta.copyWith(
                             color: Theme.of(
                               context,
                             ).colorScheme.onSurfaceVariant,
@@ -7107,10 +7120,7 @@ class BCChatViewController extends BCChatViewState
                                           key: ChatKeys.chatHeaderRoomName,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 16,
-                                          ),
+                                          style: BCTokens.title,
                                         ),
                                       ),
                                       // One subtitle line: member count, message count, unread, encryption.
@@ -7121,8 +7131,7 @@ class BCChatViewController extends BCChatViewState
                                           key: ChatKeys.chatHeaderSubtitle,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11,
+                                          style: BCTokens.meta.copyWith(
                                             color: theme
                                                 .colorScheme
                                                 .onSurfaceVariant,
@@ -7170,8 +7179,7 @@ class BCChatViewController extends BCChatViewState
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11,
+                                          style: BCTokens.meta.copyWith(
                                             color: theme
                                                 .colorScheme
                                                 .onSurfaceVariant,
@@ -7205,8 +7213,7 @@ class BCChatViewController extends BCChatViewState
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11,
+                                          style: BCTokens.meta.copyWith(
                                             color: Theme.of(
                                               context,
                                             ).colorScheme.primary,
@@ -7214,8 +7221,7 @@ class BCChatViewController extends BCChatViewState
                                         ),
                                       ),
                                       BCTypingDots(
-                                        style: TextStyle(
-                                          fontSize: 11,
+                                        style: BCTokens.meta.copyWith(
                                           color: Theme.of(
                                             context,
                                           ).colorScheme.primary,
@@ -7252,8 +7258,7 @@ class BCChatViewController extends BCChatViewState
                                               '$_syncingPrefix$_sendingPrefix${c.roomTopic}',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 11,
+                                              style: BCTokens.meta.copyWith(
                                                 color: Theme.of(
                                                   context,
                                                 ).colorScheme.onSurfaceVariant,
@@ -7278,8 +7283,7 @@ class BCChatViewController extends BCChatViewState
                                     '$_syncingPrefix$_sendingPrefix',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
+                                    style: BCTokens.meta.copyWith(
                                       color: Theme.of(
                                         context,
                                       ).colorScheme.onSurfaceVariant,
@@ -7371,8 +7375,7 @@ class BCChatViewController extends BCChatViewState
                                     )
                                     ? l10n.chatViewEditingCaption
                                     : l10n.chatViewEditingLabel,
-                                style: TextStyle(
-                                  fontSize: 11,
+                                style: BCTokens.meta.copyWith(
                                   color: Theme.of(
                                     context,
                                   ).colorScheme.onPrimaryContainer,
@@ -7390,35 +7393,38 @@ class BCChatViewController extends BCChatViewState
             leading: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                withHoverTooltip(
-                  l10n.chatViewShortcutBackToRooms,
-                  Semantics(
-                    button: true,
-                    // REQ-THEME-036: no shortcut text to preserve, so the label
-                    // reuses the tooltip's own words.
-                    label: l10n.chatViewShortcutBackToRooms,
-                    tooltip: l10n.chatViewShortcutBackToRooms,
-                    excludeSemantics: true,
-                    // REQ-PLAT-058: `excludeSemantics: true` above drops the
-                    // descendant's OWN tap action along with its label, so without an
-                    // explicit onTap this node is named and reachable but inert -- worse
-                    // than unnamed, and invisible to any check that only looks for
-                    // missing names. Measured on a running desktop build: this control
-                    // reported actions=- and `activate "Back to rooms"` failed with
-                    // "exposes no tap/longPress action". The action below is the SAME
-                    // call the child runs, so the two cannot drift apart.
-                    onTap: () => closeChat(context),
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: IconButton(
-                        icon: const Icon(Icons.arrow_back),
-                        tooltip: l10n.chatViewShortcutBackToRooms,
-                        onPressed: () => closeChat(context),
+                if (wideHeader)
+                  const SizedBox(width: 16)
+                else
+                  withHoverTooltip(
+                    l10n.chatViewShortcutBackToRooms,
+                    Semantics(
+                      button: true,
+                      // REQ-THEME-036: no shortcut text to preserve, so the label
+                      // reuses the tooltip's own words.
+                      label: l10n.chatViewShortcutBackToRooms,
+                      tooltip: l10n.chatViewShortcutBackToRooms,
+                      excludeSemantics: true,
+                      // REQ-PLAT-058: `excludeSemantics: true` above drops the
+                      // descendant's OWN tap action along with its label, so without an
+                      // explicit onTap this node is named and reachable but inert -- worse
+                      // than unnamed, and invisible to any check that only looks for
+                      // missing names. Measured on a running desktop build: this control
+                      // reported actions=- and `activate "Back to rooms"` failed with
+                      // "exposes no tap/longPress action". The action below is the SAME
+                      // call the child runs, so the two cannot drift apart.
+                      onTap: () => closeChat(context),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: IconButton(
+                          icon: const Icon(Icons.arrow_back),
+                          tooltip: l10n.chatViewShortcutBackToRooms,
+                          onPressed: () => closeChat(context),
+                        ),
                       ),
                     ),
                   ),
-                ),
                 Tooltip(
                   message: l10n.chatViewOpenRoomSettingsTooltip,
                   child: Semantics(
@@ -7509,6 +7515,8 @@ class BCChatViewController extends BCChatViewState
               top: false,
               child: Column(
                 children: [
+                  if (c.isEncrypted && !c.selectionMode)
+                    _EncryptionStrip(wide: wideHeader),
                       c.isConfirmedUnencrypted && !_unencryptedBannerDismissed
                         ? Semantics(
                           container: true,
@@ -10266,6 +10274,69 @@ class RecordingStatusLine extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The reference's strip under the header of an encrypted room: what protects
+/// the conversation and, where a pointer is precise enough for a 26dp target,
+/// the way to the devices whose keys can be checked.
+class _EncryptionStrip extends StatelessWidget {
+  const _EncryptionStrip({required this.wide});
+
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BCPalette.of(context);
+    final l10n = L10n.of(context);
+    final style = BCTokens.meta.copyWith(
+      color: palette.acc,
+      fontWeight: FontWeight.w600,
+    );
+    return Container(
+      color: palette.accSoft,
+      constraints: const BoxConstraints(minHeight: _encryptionStripHeight),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, size: 13, color: palette.acc),
+          const SizedBox(width: 8),
+          Expanded(
+            child: withSemanticsId(
+              ChatIds.encryptionStrip,
+              Text(
+                l10n.roomSettingsEndToEndEncrypted,
+                key: ChatKeys.encryptionStrip,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+          ),
+          if (wide)
+            Semantics(
+              identifier: ChatIds.checkKeys,
+              button: true,
+              label: l10n.chatViewCheckKeys,
+              excludeSemantics: true,
+              onTap: () => context.push('/bc/settings/devices'),
+              child: InkWell(
+                key: ChatKeys.checkKeys,
+                onTap: () => context.push('/bc/settings/devices'),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: _encryptionStripHeight,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(l10n.chatViewCheckKeys, style: style),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

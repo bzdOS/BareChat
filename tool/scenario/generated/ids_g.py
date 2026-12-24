@@ -109,6 +109,8 @@ SEMANTICS_IDS = {
         'acl-add': 'room-settings.acl-add',
     },
     'chat': {
+        'encryption-strip': 'chat.encryption-strip',
+        'check-keys': 'chat.check-keys',
         'message-list': 'chat.message-list',
         'message-bubble': 'chat.message-bubble',
         'quick-reaction': 'chat.quick-reaction',

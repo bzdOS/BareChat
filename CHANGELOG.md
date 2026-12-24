@@ -7,7 +7,43 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Changelog
 
-## Unreleased
+## 0.7.1
+
+A redesigned hub page and themes, AI chats and reminders moved into encrypted
+storage, and fixes for people with more than one account. Update if you switch
+accounts.
+
+### Upgrading from 0.7.0
+
+- 0.7.0 has no button to schedule a message. If messages scheduled by an older
+  build are still waiting, they are no longer sent by themselves: they were saved
+  without the account they belong to. Open the list of scheduled messages and
+  send each one from the right account, or cancel it.
+
+### Added
+
+- **The hub page is a board.** Work columns with review marks, the people and
+  what they are doing, pace, machines, the morning report and what is new, the
+  task graph, laws and the project journal. A tapped task tells its history.
+- **Resources of the hub.** The most linked resource and its neighbours beside
+  the projects, and a screen of all resource cards by kind with a search and the
+  links of a chosen card.
+
+- **Start over when a key is lost.** If the key of the encrypted store of AI
+  chats and reminders is lost, the chat offers to start over after a
+  confirmation. The old file stays on the device, unread.
+
+### Changed
+
+- **New design.** A light theme with a white work area, one layout of surfaces
+  in both themes, and settings with sections beside the page in a wide window.
+- **AI chats, reminders, their histories and nicknames are stored encrypted**,
+  in the same way as messages; they were kept as plain text in the app
+  preferences. What you had moves once, by itself.
+- One's own reaction is shown as final at once, and a refused add or removal
+  is said.
+- Text contrast on the hub page is higher in both themes; the room menu and
+  the attach button are tidied on a phone width.
 
 ### Removed
 
@@ -15,6 +51,54 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   version of the app ever turned either on: key backup is and was the standard
   Matrix one, and backups and local stores made by 0.6 and 0.7.0 open and restore
   as before. The post-quantum key exchange of TLS stays.
+
+### Fixed
+
+- A deletion of a selected message that the server refuses is now said.
+- An Android device without a UnifiedPush distributor could stand for seconds at
+  start.
+- The key backup page no longer says "off" while its state is not yet known.
+- A failed call now shows its error.
+- A chat that was open when you switched accounts stayed on screen, and what you
+  typed in it was sent by the account you had switched to. The screens of the
+  previous account now close before the other one opens.
+- An action started on a screen (after picking a file, answering a dialog or a
+  timer) could be carried out by another account. It now runs only for the
+  account the screen was opened under, and fails with an error otherwise.
+- Declining an invite, leaving a room, removing or banning a member or deleting
+  a message during an account switch, a sign-out or the closing of the window
+  crashed the app. The action is now refused and you are told it was not done.
+- A scheduled message (left from an older build) was sent by whichever account
+  was active when its time came, could be queued twice and was lost if sending
+  failed. It now waits for its own account and is handed over once; a permanent
+  refusal stays in the list with its reason and can be retried or cancelled.
+- A file being sent could be lost on an account switch, a restart or the closing
+  of the window. It now stays in its chat: sent, or shown as not sent with retry
+  and cancel. Signing out erases the store, so you are told first how many files
+  would be lost.
+- A reply or "mark as read" from a notification now goes from the account the
+  notification was shown for. A reply that cannot be sent stays as a draft.
+- Calls, live location and the agent's reading tools no longer carry over to
+  another account, and calls arrive for the account you switched to.
+- With an encrypted store, the other accounts' sync in the background, replies
+  from a notification and push registration opened it without its key and
+  failed without saying so.
+- The devices page now marks the device you are using.
+- Tapping "Not sent — tap to retry" now sends the message again. It did nothing
+  in 0.7.0 either.
+- Messages that piled up for more than 12 hours arrive as one notification.
+
+### Known
+
+- On Linux without OpenGL ES the deb and rpm packages stop at start: install
+  `libgles2` (Debian, Ubuntu) or `libglvnd-gles` (Fedora).
+- Once in many test runs a 20 MB file did not go out by itself during an account
+  switch; the cause is not found. The file stays in the chat as not sent, with
+  retry.
+- Retrying can post a second copy if the server had accepted the first and does
+  not recognise repeats (mrgd 0.1.0 does not; 0.1.1 does).
+- Unsent text is kept separately for each account and room. Signing out of an
+  account erases its drafts and its scheduled messages.
 
 ## 0.7.0
 

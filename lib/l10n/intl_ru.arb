@@ -302,6 +302,7 @@
     "bugReportTitleFieldLabel": "Заголовок",
     "bugReportVersionAndPlatform": "Версия приложения {version} · {platform}",
     "changesSaved": "Изменения сохранены",
+    "chatViewCheckKeys": "Проверить ключи",
     "failedToSaveChanges": "Не удалось сохранить изменения",
     "calculatingEllipsis": "Вычисление...",
     "callScreenAcceptCall": "Принять звонок",

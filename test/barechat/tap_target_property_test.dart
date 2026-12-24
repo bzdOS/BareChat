@@ -84,7 +84,6 @@ const _targetLabels = [
   'Emoji and stickers',
   'Attach a file',
   'Formatting',
-  'Back to rooms',
   'Room avatar — open room settings',
   'Search messages',
   // Voice call left the header row for the room-options menu (11b6bb3c).

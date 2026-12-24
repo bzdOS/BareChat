@@ -656,13 +656,8 @@ class BCInputBar extends StatefulWidget {
 const double _composerWideMinWidth = 560;
 
 class _BCInputBarState extends State<BCInputBar> {
-  /// The composer field is a filled pill with no outline in any state; the
-  /// theme's own states must not add a coloured frame around it.
-  static final InputBorder _composerBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(20),
-    borderSide: BorderSide.none,
-  );
-
+  /// The composer field has one quiet frame in every state; focus is shown by
+  /// the line under the row (ComposerFocusRing), never by a second colour here.
   _PrimaryAction get _primaryAction {
     if (widget.isRecording) return _PrimaryAction.stopRecording;
     // A staged attachment is sent as is, with or without a caption.
@@ -728,9 +723,20 @@ class _BCInputBarState extends State<BCInputBar> {
           child: IconButton(
             key: widget.sendKey ?? ChatKeys.chatSendButton,
             icon: Icon(icon),
-            color: action == _PrimaryAction.stopRecording
-                ? BCPalette.of(context).red
-                : Theme.of(context).colorScheme.primary,
+            style: IconButton.styleFrom(
+              backgroundColor: action == _PrimaryAction.stopRecording
+                  ? BCPalette.of(context).red
+                  : Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              disabledBackgroundColor: BCPalette.of(context).sur2,
+              disabledForegroundColor: BCPalette.of(context).ink3,
+              shape: const CircleBorder(),
+              // A 38 circle inside the 48 target.
+              fixedSize: const Size.square(38),
+              minimumSize: const Size.square(38),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              visualDensity: VisualDensity.standard,
+            ),
             onPressed: onTap,
           ),
         ),
@@ -847,8 +853,8 @@ class _BCInputBarState extends State<BCInputBar> {
     );
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+        color: BCPalette.of(context).sur,
+        border: Border(top: BorderSide(color: BCPalette.of(context).bd)),
       ),
       // REQ-THEME-014: `MediaQuery.paddingOf` (not `MediaQuery.of(context)
       // .padding`) — `MediaQuery.of(context)` depends on the WHOLE
@@ -1208,16 +1214,8 @@ class _BCInputBarState extends State<BCInputBar> {
                                   // placeholder). Capping the hint keeps the empty field's
                                   // height governed by `minLines: 1` as intended.
                                   hintMaxLines: 1,
-                                  border: _composerBorder,
-                                  enabledBorder: _composerBorder,
-                                  focusedBorder: _composerBorder,
-                                  disabledBorder: _composerBorder,
-                                  errorBorder: _composerBorder,
-                                  focusedErrorBorder: _composerBorder,
                                   filled: true,
-                                  fillColor: Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainerLowest,
+                                  fillColor: BCPalette.of(context).bg1,
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 16,
                                     vertical: 10,

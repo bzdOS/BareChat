@@ -18,6 +18,9 @@ import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
 import 'package:barechat/config/routes.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/ui/chat_view.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,19 +126,16 @@ void main() {
 
     final start = mark();
     if (settingsPath == 'roomBack') {
-      // Scenario step "chat -> back to the list": the chat header's back
-      // control ("Back to rooms") does context.go('/bc/rooms').
+      // Scenario step "chat -> back to the list". Beside the list there is no
+      // back control; Esc in the composer closes the chat.
       final m = mark();
-      final back = find.byTooltip('Back to rooms');
-      expect(back, findsWidgets);
-      final bc = tester.getCenter(back.first);
-      await tester.sendEventToBinding(mouse.hover(bc));
-      await tester.pump(const Duration(milliseconds: 700));
-      await tester.sendEventToBinding(mouse.down(bc));
-      await tester.sendEventToBinding(mouse.up());
+      await tester.tap(find.byKey(ChatKeys.chatComposerField).first);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(15);
-      step('chat back to rooms (button at $bc)', m);
+      step('chat back to rooms (Esc)', m);
       expect(find.byType(ShellFrame), findsOneWidget);
+      expect(find.byType(BCChatView), findsNothing);
     } else if (settingsRoundTrip && settingsPath == 'app') {
       var m = mark();
       unawaited(router.push('/bc/settings/app'));

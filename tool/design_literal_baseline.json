@@ -20,7 +20,7 @@
   },
   "lib/barechat/ui/chat_view.dart": {
    "color": 7,
-   "fontSize": 66,
+   "fontSize": 57,
    "inputBorder": 5,
    "radius": 23
   },
@@ -157,8 +157,7 @@
   },
   "lib/barechat/ui/widgets/chat_input.dart": {
    "fontSize": 9,
-   "inputBorder": 1,
-   "radius": 3
+   "radius": 2
   },
   "lib/barechat/ui/widgets/emoji_picker.dart": {
    "fontSize": 4,

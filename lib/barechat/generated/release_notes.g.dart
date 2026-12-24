@@ -13,6 +13,72 @@ class BcReleaseNote {
 
 /// Notes by exact app version (generated).
 const Map<String, List<BcReleaseNote>> kReleaseNotes = {
+  '0.7.1': [
+    BcReleaseNote(
+      en: 'If the key of the AI chat store is lost, you can start over; the old file stays on the device.',
+      ru: 'Если ключ хранилища переписки с ИИ потерян, можно начать заново; прежний файл остаётся на устройстве.',
+    ),
+    BcReleaseNote(
+      en: 'The hub page is a board: work with review marks, people, pace, machines, reports, the task graph, laws and the journal.',
+      ru: 'Страница хаба стала доской: работа с отметками проверки, люди, темп, машины, отчёты, граф задач, законы и журнал.',
+    ),
+    BcReleaseNote(
+      en: 'Resource cards of the hub and the links between them, on the page and on a screen with a search.',
+      ru: 'Карточки ресурсов хаба и связи между ними: на странице и на отдельном экране с поиском.',
+    ),
+    BcReleaseNote(
+      en: 'A new design: a light theme, and settings with sections in a wide window.',
+      ru: 'Новый дизайн: светлая тема и настройки с разделами в широком окне.',
+    ),
+    BcReleaseNote(
+      en: 'AI chats, reminders and nicknames are now stored encrypted.',
+      ru: 'Переписка с ИИ, напоминания и прозвища теперь хранятся в зашифрованном виде.',
+    ),
+    BcReleaseNote(
+      en: 'Tapping "Not sent — tap to retry" now sends the message again.',
+      ru: 'Нажатие по «не отправлено, нажмите, чтобы повторить» теперь повторяет отправку.',
+    ),
+    BcReleaseNote(
+      en: 'After switching accounts, the previous account\'s screens close, so nothing typed or started there is sent by the other account.',
+      ru: 'После смены учётной записи экраны прежней закрываются: набранное или начатое в них не уйдёт от другой записи.',
+    ),
+    BcReleaseNote(
+      en: 'The app no longer crashes if you decline, leave, remove, ban or delete while an account is switching or signing out.',
+      ru: 'Приложение больше не падает, если отклонить, выйти, исключить, заблокировать или удалить во время смены записи или выхода.',
+    ),
+    BcReleaseNote(
+      en: 'Messages left scheduled by an older version are no longer sent by themselves or by another account: check the list and send them yourself.',
+      ru: 'Отложенные в старых версиях сообщения больше не уходят сами и от другой записи: проверьте список и отправьте их сами.',
+    ),
+    BcReleaseNote(
+      en: 'A file being sent is no longer lost on an account switch, a restart or closing the window: it is sent or stays in the chat with retry.',
+      ru: 'Отправляемый файл больше не теряется при смене записи, перезапуске и закрытии окна: он уходит или остаётся в чате с повтором.',
+    ),
+    BcReleaseNote(
+      en: 'A reply or mark as read from a notification goes from the account it was shown for.',
+      ru: 'Ответ и «прочитано» из уведомления уходят от той записи, которой оно показано.',
+    ),
+    BcReleaseNote(
+      en: 'Calls and location sharing no longer carry over to another account.',
+      ru: 'Звонок и показ места не переходят на другую запись.',
+    ),
+    BcReleaseNote(
+      en: 'Other accounts now sync in the background with an encrypted store too.',
+      ru: 'Фоновые записи открываются и при зашифрованном хранилище.',
+    ),
+    BcReleaseNote(
+      en: 'The devices page marks the current device correctly.',
+      ru: 'На экране устройств верно отмечено текущее.',
+    ),
+    BcReleaseNote(
+      en: 'Messages missed over a long time arrive as one notification.',
+      ru: 'Пропущенные за долгое время сообщения приходят одним уведомлением.',
+    ),
+    BcReleaseNote(
+      en: 'Known: rarely a large file does not send by itself on an account switch and waits in the chat for a retry; a retry can post a copy on a server that does not recognise repeats.',
+      ru: 'Известное: редко большой файл не уходит сам при смене записи и ждёт повтора в чате; повтор может дать копию на сервере, который их не отсеивает.',
+    ),
+  ],
   '0.7.0': [
     BcReleaseNote(
       en: 'The task hub is part of the app: projects and tasks without an account or anything else to install, opened from the chat list or the sign-in screen.',

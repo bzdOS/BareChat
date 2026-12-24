@@ -194,6 +194,8 @@ abstract final class RoomSettingsKeys {
 }
 
 abstract final class ChatIds {
+  static const encryptionStrip = 'chat.encryption-strip';
+  static const checkKeys = 'chat.check-keys';
   static const messageList = 'chat.message-list';
   static const messageBubble = 'chat.message-bubble';
   static const quickReaction = 'chat.quick-reaction';
@@ -242,6 +244,8 @@ abstract final class ChatIds {
 }
 
 abstract final class ChatKeys {
+  static const encryptionStrip = ValueKey<String>('encryption_strip');
+  static const checkKeys = ValueKey<String>('check_keys');
   static const messageRetryWords = ValueKey<String>('message_retry_words');
   static ValueKey<String> urlPreviewStack(String url) =>
       ValueKey<String>('bc-url-preview-stack-$url');

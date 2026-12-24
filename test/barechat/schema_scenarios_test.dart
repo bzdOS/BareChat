@@ -1496,7 +1496,7 @@ Fixture _urlPreviewFixture() {
           '<html><head><title>Example page</title></head></html>', 200)));
 }
 
-Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false}) {
+Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false, bool wide = false}) {
   final backend = _WakingChatBackend();
   final armed = PickerArm();
   FilePicker? savedPicker;
@@ -1523,7 +1523,8 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
       addTearDown(() { if (dir.existsSync()) dir.deleteSync(recursive: true); });
       await SentFileHistory.record(f.path, 'recent.txt', 'text/plain');
     }
-    _bigView(tester, const Size(800, 1600));
+    // wide: two columns, the chat beside the list
+    _bigView(tester, Size(wide ? 1200 : 800, 1600));
     BareChatBackend.injectTestBackend(backend);
     await BareChatBackend().startSync();
     if (exitGuard) {
@@ -2583,6 +2584,7 @@ final Map<String, Fixture> fixtures = {
   'receive-after-restore': _chatListToRoomFixture(canEmit: true),
   'send-after-restore': _chatListToRoomFixture(),
   'offline-send': _chatListToRoomFixture(canEmit: true, pickers: true),
+  'chat-encryption-strip': _chatListToRoomFixture(wide: true),
   'send-retry-words': _chatListToRoomFixture(canEmit: true, pickers: true),
   'cancel-upload': _chatListToRoomFixture(canEmit: true, pickers: true),
   // a saved session: the real route table opens the chat list, not the login

@@ -385,6 +385,7 @@
         }
     },
     "changesSaved": "Changes saved",
+    "chatViewCheckKeys": "Check keys",
     "failedToSaveChanges": "Could not save changes",
     "calculatingEllipsis": "Calculating…",
     "callScreenAcceptCall": "Accept call",
