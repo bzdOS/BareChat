@@ -42,6 +42,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HG_FLUTTER="${HG_FLUTTER:-flutter}"
 HG_PYTHON="${HG_PYTHON:-python3}"
 HG_CORE_BUILD_CMD="${HG_CORE_BUILD_CMD:-cargo build --offline --release --lib}"
+# The app tests load the debug library from the tree itself (native_core_present,
+# the FFI roundtrip); nothing else of a run without core tests builds it.
+HG_CORE_DEBUG_BUILD_CMD="${HG_CORE_DEBUG_BUILD_CMD:-cargo build --offline --lib}"
 HG_CORE_TARGET_DIR="${HG_CORE_TARGET_DIR:-${CARGO_TARGET_DIR:-$ROOT/native/barechat_core/target}}"
 HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matrix-hs}}"
 HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console}"
@@ -122,6 +125,19 @@ build_core_lib() {
     CORE_LIB_ERR="core library build failed: $(tail -n 1 "$OUT/core-lib-build.log" | cut -c1-160)"
   elif [ ! -f "$lib" ]; then
     CORE_LIB_ERR="core library missing after build: $lib"
+  fi
+  [ -z "$CORE_LIB_ERR" ] || return 0
+  local dir="${HG_CORE_DEBUG_TARGET_DIR:-$ROOT/native/barechat_core/target}"
+  lib="$dir/debug/libbarechat_core.so"
+  # shellcheck disable=SC2086
+  (cd "$ROOT/native/barechat_core" && CARGO_TARGET_DIR="$dir" \
+    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" "${PREFIX[@]}" $HG_CORE_DEBUG_BUILD_CMD) \
+    >"$OUT/core-debug-build.log" 2>&1
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    CORE_LIB_ERR="debug core library build failed: $(tail -n 1 "$OUT/core-debug-build.log" | cut -c1-160)"
+  elif [ ! -f "$lib" ]; then
+    CORE_LIB_ERR="debug core library missing after build: $lib"
   fi
 }
 

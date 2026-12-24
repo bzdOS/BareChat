@@ -24,7 +24,7 @@ def fake(path, code=0, out=""):
     return log
 
 
-def fake_build(path, create=True, code=0, out=""):
+def fake_build(path, create=True, code=0, out="", profile="release"):
     """Stub core build: records its call, optionally creates the .so under $CARGO_TARGET_DIR."""
     log = str(path) + ".argv"
     with open(path, "w") as f:
@@ -32,7 +32,8 @@ def fake_build(path, create=True, code=0, out=""):
         if out:
             f.write("echo '%s'\n" % out)
         if create:
-            f.write('mkdir -p "$CARGO_TARGET_DIR/release" && : > "$CARGO_TARGET_DIR/release/libbarechat_core.so"\n')
+            f.write('mkdir -p "$CARGO_TARGET_DIR/%s" && : > "$CARGO_TARGET_DIR/%s/libbarechat_core.so"\n'
+                    % (profile, profile))
         f.write("exit %d\n" % code)
     os.chmod(path, 0o755)
     return log
@@ -152,18 +153,22 @@ def fake_hs(path):
 
 
 def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, console_build=None,
-        core_tests=(0, GREEN_TESTS)):
+        core_tests=(0, GREEN_TESTS), debug_build=None):
     fl, py, bd, cb, ct = (tmp_path / "fflutter", tmp_path / "fpython", tmp_path / "fbuild",
                          tmp_path / "fconbuild", tmp_path / "ftests")
     tb = tmp_path / "ftestsbin"
     logs = {"flutter": fake(fl, *flutter), "python": fake(py, *python),
             "build": fake_build(bd, **(build or {})),
+            "debug_build": fake_build(tmp_path / "fdebugbuild", profile="debug", **(debug_build or {})),
+            "debug_target": str(tmp_path / "debug-target"),
             "console_build": fake_console_build(cb, **(console_build or {})),
             "tests": fake_tests(ct, *core_tests),
             "tests_bin_build": fake_tests_bin_build(tb),
             "target": str(tmp_path / "target")}
     e = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
          "HG_CORE_BUILD_CMD": str(bd), "HG_CONSOLE_BUILD_CMD": str(cb),
+         "HG_CORE_DEBUG_BUILD_CMD": str(tmp_path / "fdebugbuild"),
+         "HG_CORE_DEBUG_TARGET_DIR": logs["debug_target"],
          "HG_CORE_TESTS_CMD": str(ct), "HG_CORE_TESTS_BIN_CMD": str(tb),
          "HG_CORE_EXPORTS_CMD": "true",
          "HG_CORE_TARGET_DIR": logs["target"],
@@ -289,10 +294,25 @@ def test_core_lib_missing_after_build(tmp_path):
     assert argv(logs["flutter"]) is None
 
 
+def test_app_without_core_tests_still_gets_the_debug_library(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip", "--core-tests", "skip"])
+    assert p.returncode == 0, p.stdout
+    assert os.path.exists(logs["debug_target"] + "/debug/libbarechat_core.so")
+
+
+def test_debug_library_build_failure_is_named_flutter_not_run(tmp_path):
+    p, logs = run(tmp_path, ["--core", "skip", "--core-tests", "skip"],
+                  debug_build=dict(create=False, code=101, out="error: no debug"))
+    assert p.returncode == 1
+    assert "debug core library build failed: error: no debug" in last(p)
+    assert argv(logs["flutter"]) is None
+
+
 def test_app_skip_builds_nothing(tmp_path):
     p, logs = run(tmp_path, ["--app", "skip", "--core", "skip"])
     assert p.returncode == 0
     assert argv(logs["build"]) is None
+    assert argv(logs["debug_build"]) is None
 
 
 def test_console_builds_from_tree_and_runs_that_binary(tmp_path):
