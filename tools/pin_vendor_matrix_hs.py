@@ -30,7 +30,7 @@ def git(*args):
 commit = git("rev-parse", "--verify", os.environ.get("COMMIT", "HEAD") + "^{commit}").decode().strip()
 # keep only the vendored unit: the helper's workspace and the hub the app carries
 keep_prefixes = (
-    "src/", "vendor/", "plugins/hub/",
+    "src/", "vendor/", "crates/hub-rooms/",
     "crates/bus/", "crates/hub-contract/", "crates/mrgd-core/",
     "crates/mrgd-repl/", "crates/mrgd-server/", "crates/runtime/",
 )
@@ -67,7 +67,7 @@ print("# Checked by scripts/check_vendor_matrix_hs.py. Regenerate with tools/pin
 print("#")
 print("# The vendored unit is the matrix-hs source needed to build the mrgd:// git")
 print("# remote helper (src/git_remote_mrgd.rs, entry by argv[0] basename) and the")
-print("# hub the app carries (crates/runtime, plugins/hub) at the pinned upstream")
+print("# hub the app carries (crates/runtime) at the pinned upstream")
 print("# commit. The copy must stay byte-identical to that commit.")
 print("#")
 print("crate matrix-hs mrgd")

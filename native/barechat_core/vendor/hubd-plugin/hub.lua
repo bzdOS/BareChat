@@ -383,14 +383,14 @@ local function offered()
         {
             id = "task_add",
             on = "project",
-            label = words("New task", "Новая задача"),
+            label = words("New task", "\u{041D}\u{043E}\u{0432}\u{0430}\u{044F} \u{0437}\u{0430}\u{0434}\u{0430}\u{0447}\u{0430}"),
             fields = {
-                { name = "title", label = words("Title", "Название"), kind = "text", required = true },
+                { name = "title", label = words("Title", "\u{041D}\u{0430}\u{0437}\u{0432}\u{0430}\u{043D}\u{0438}\u{0435}"), kind = "text", required = true },
                 {
                     name = "priority",
-                    label = words("Priority", "Важность"),
+                    label = words("Priority", "\u{0412}\u{0430}\u{0436}\u{043D}\u{043E}\u{0441}\u{0442}\u{044C}"),
                     kind = "choice",
-                    options = { choice("normal", "Normal", "Обычная"), choice("high", "High", "Высокая") },
+                    options = { choice("normal", "Normal", "\u{041E}\u{0431}\u{044B}\u{0447}\u{043D}\u{0430}\u{044F}"), choice("high", "High", "\u{0412}\u{044B}\u{0441}\u{043E}\u{043A}\u{0430}\u{044F}") },
                 },
             },
             writes = true,
@@ -398,19 +398,19 @@ local function offered()
         {
             id = "task_set",
             on = "task",
-            label = words("Status", "Статус"),
+            label = words("Status", "\u{0421}\u{0442}\u{0430}\u{0442}\u{0443}\u{0441}"),
             fields = {
                 {
                     name = "status",
-                    label = words("Status", "Статус"),
+                    label = words("Status", "\u{0421}\u{0442}\u{0430}\u{0442}\u{0443}\u{0441}"),
                     kind = "choice",
                     required = true,
                     options = {
-                        choice("open", "Open", "Открыта"),
-                        choice("in_progress", "In progress", "В работе"),
-                        choice("blocked", "Blocked", "Ждёт"),
-                        choice("done", "Done", "Сделана"),
-                        choice("closed", "Closed", "Закрыта"),
+                        choice("open", "Open", "\u{041E}\u{0442}\u{043A}\u{0440}\u{044B}\u{0442}\u{0430}"),
+                        choice("in_progress", "In progress", "\u{0412} \u{0440}\u{0430}\u{0431}\u{043E}\u{0442}\u{0435}"),
+                        choice("blocked", "Blocked", "\u{0416}\u{0434}\u{0451}\u{0442}"),
+                        choice("done", "Done", "\u{0421}\u{0434}\u{0435}\u{043B}\u{0430}\u{043D}\u{0430}"),
+                        choice("closed", "Closed", "\u{0417}\u{0430}\u{043A}\u{0440}\u{044B}\u{0442}\u{0430}"),
                     },
                 },
             },
@@ -602,6 +602,50 @@ function ACTIONS.task_list(args)
         end
     end
     return { total = cards.total, open = cards.open, items = items }
+end
+
+-- task_get:start
+--   purpose: One task in full: the card cuts a title and keeps one line of it.
+--            Folds the raw events of hub_tasks (the newest ones of the scope,
+--            oldest first), so what they say is the current text. A task none
+--            of them gives a text for answers with its card's title and
+--            complete = false when that title is at the card's limit.
+--   input:   id, project (optional slug or room id; narrows the events read)
+--   output:  { id, title?, text?, status?, assignee?, complete }
+--   sideEffects: none (reads only)
+-- task_get:end
+local CARD_TITLE_CHARS = 160
+local TASK_FIELDS = { "title", "text" }
+local NOT_FIELDS = { attempt = true, review = true, retro = true, del = true }
+
+function ACTIONS.task_get(args)
+    local id = required(args, "id")
+    local card = hub_task_card(id)
+    if not card then
+        error("unknown task " .. id, 0)
+    end
+    local out = { id = id }
+    for _, ev in ipairs(hub_tasks(named_project(args) or "!hubd-hub:hubd")) do
+        if (ev.id or ev.task) == id and not NOT_FIELDS[ev.ev] then
+            local of = type(ev.t) == "table" and ev.t
+                or type(ev.patch) == "table" and ev.patch
+                or ev
+            for _, key in ipairs(TASK_FIELDS) do
+                if type(of[key]) == "string" and of[key] ~= "" then
+                    out[key] = of[key]
+                end
+            end
+        end
+    end
+    out.complete = true
+    if not (out.title or out.text) then
+        out.title = card.title
+        local _, chars = card.title:gsub("[^\128-\191]", "")
+        out.complete = chars < CARD_TITLE_CHARS
+    end
+    out.status = card.status
+    out.assignee = card.assignee
+    return out
 end
 
 function ACTIONS.report(args)

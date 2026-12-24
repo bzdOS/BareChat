@@ -549,7 +549,7 @@ k2_two_devices() {
 #   a widget type the built-in view never has.
 # output: one "k2 hub view: <case>: OK|FAIL" line per case.
 # sideEffects: a repository and a device hub of its own in the fixture dir.
-K2_PLUGIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/native/barechat_core/vendor/matrix-hs/plugins/hub"
+K2_PLUGIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/native/barechat_core/vendor/hubd-plugin"
 K2_VIEW_ROOM='!hub-life:hubd'
 
 # The hub side takes what the devices sent, adds a change and publishes main.
@@ -563,9 +563,9 @@ k2_publish_change() {  # <message>
 k2_publish_package() {  # <version> <tail of hub.lua>
   local to="$K2_LIFE/merge/plugins/hub"
   mkdir -p "$to"
-  sed "s/^version = \"1\"\$/version = \"$1\"/" "$K2_PLUGIN/manifest.toml" > "$to/manifest.toml"
+  sed "s/^version = \".*\"\$/version = \"$1\"/" "$K2_PLUGIN/manifest.toml" > "$to/manifest.toml"
   if ! grep -qx "version = \"$1\"" "$to/manifest.toml"; then
-    echo "k2 fixture: the built-in manifest has no 'version = \"1\"' to raise" >&2
+    echo "k2 fixture: the built-in manifest has no version line to raise" >&2
     exit 1
   fi
   { cat "$K2_PLUGIN/hub.lua"; printf '\n%s\n' "$2"; } > "$to/hub.lua"
@@ -641,14 +641,14 @@ k2_hub_view_cases() {
   printf 'notes\n' > "$K2_LIFE/merge/notes.md"
   k2_publish_change "k2 notes"
   status="$(k2_plugin_after_sync)"
-  k2_view_wants "no package" "$status" app 1
+  k2_view_wants "no package" "$status" app 2
   if [ "$(k2_view)" != "$built" ] || [ -n "$(k2_result plugin.reason "$status")" ]; then
     echo "k2 hub view: no package: the view or the reason changed: $status" >&2
     K2_CASE_OK=0
   fi
   k2_view_verdict "no package, the view stays"
 
-  k2_publish_package 2 'local built = hub_widget_view
+  k2_publish_package 3 'local built = hub_widget_view
 function hub_widget_view(room_id)
   local view = built(room_id)
   view.widgets[#view.widgets + 1] =
@@ -657,7 +657,7 @@ function hub_widget_view(room_id)
 end'
   status="$(k2_plugin_after_sync)"
   view="$(k2_view)"
-  k2_view_wants "newer package" "$status" hub 2
+  k2_view_wants "newer package" "$status" hub 3
   if k2_has_widget "$built" MetricSpark || ! k2_has_widget "$view" MetricSpark; then
     echo "k2 hub view: newer package: the view does not show the package's widget: ${view:0:400}" >&2
     K2_CASE_OK=0
@@ -669,11 +669,11 @@ end'
   k2_view_verdict "newer package from git, same binary"
 
   # A package with an error in its code: what ran before keeps running.
-  k2_publish_package 3 'this is not lua ('
+  k2_publish_package 4 'this is not lua ('
   status="$(k2_plugin_after_sync)"
   reason="$(k2_result plugin.reason "$status")"
-  k2_view_wants "broken package" "$status" hub 2
-  if [ "$(k2_view)" != "$view" ] || [[ "$reason" != *"version 3"* ]]; then
+  k2_view_wants "broken package" "$status" hub 3
+  if [ "$(k2_view)" != "$view" ] || [[ "$reason" != *"version 4"* ]]; then
     echo "k2 hub view: broken package: the view changed or the reason does not name it: '$reason'" >&2
     K2_CASE_OK=0
   fi

@@ -1,0 +1,11 @@
+# Pin of the vendored hub plugin against upstream hubd (plugin/ and LICENSE).
+# Checked by scripts/check_vendor_hubd_plugin.py. Regenerate with tools/pin_vendor_hubd_plugin.py.
+#
+crate hubd-plugin hubd
+source plugin
+commit 89a099cb453f402cc72411780fe543af908ed4b3
+file 94c606329d42a14a0e3642c905ff17acf79f0387154c6e0a0109fb25f42a8ae3  LICENSE
+file 0bb88e42663089b8973b3ceffa5e588a880f38c1cd334601898a192c69822cb9  README.md
+file 2c91e6a3d634c37af8486a8c883bb3ada524f66c1d67235cbe3550a71c23e133  hub.lua
+file fdd54690442725c4beb698c1535a799a565b54408f0951b238a0d2a0c72def5a  manifest.toml
+file d53720fe66e252d6e2b411752c7c68a91026a44dbdddac05fdfa2913f47b5b4b  widgets.md

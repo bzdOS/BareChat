@@ -39,7 +39,10 @@ it waits for a disk, a server or a busy core.
   The hub runs inside the app core as a plugin of the mrgd library and keeps its
   history with a git implementation built into the app: there is no `git` to
   install, and every device holds its own copy that is readable without a
-  network.
+  network. The plugin is [hubd](https://github.com/bzdOS/hubd)'s own, carried
+  by the build and replaced at run time by a newer one the hub brings.
+- **A tapped task shows its text**, with its number, assignee and time of
+  the last change above the statuses.
 - **Your own hub repository.** The hub can be connected over ssh to a repository
   served by a [hubd](https://github.com/bzdOS/hubd) hub: `scripts/device-gate.sh`
   there issues the connection code, and a hubd node merges what the device sends.

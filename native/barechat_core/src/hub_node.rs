@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::UNIX_EPOCH;
 
 use ffi_core::{to_c_string, try_cstr};
-use runtime::embed::{HubError, HubNode};
+use runtime::embed::{HubError, HubNode, PluginPackage};
 use runtime::hub_sync::HubSync;
 use serde_json::{json, Value};
 
@@ -31,6 +31,19 @@ struct Open {
     store_key: Option<[u8; 32]>,
     node: Arc<HubNode>,
 }
+
+// START_HUB_NODE_PLUGIN
+/// purpose: the hub plugin this build carries: a copy of hubd's `plugin/`,
+///   pinned in vendor/hubd-plugin.sha256. A hub that carries a newer version
+///   of the package takes over at run time.
+fn plugin() -> PluginPackage {
+    PluginPackage {
+        manifest: include_str!("../vendor/hubd-plugin/manifest.toml").to_owned(),
+        module: include_str!("../vendor/hubd-plugin/hub.lua").to_owned(),
+        vocab: include_str!("../vendor/hubd-plugin/widgets.md").to_owned(),
+    }
+}
+// END_HUB_NODE_PLUGIN
 
 static HUB: Mutex<Option<Open>> = Mutex::new(None);
 
@@ -84,7 +97,7 @@ pub fn open(dir: &Path, store_key: Option<[u8; 32]>) -> Result<String, HubError>
         *hub = Some(Open {
             dir: dir.to_owned(),
             store_key,
-            node: Arc::new(HubNode::open_with_store_key(dir, &node, store_key)?),
+            node: Arc::new(HubNode::open_with_store_key(dir, &node, store_key, plugin())?),
         });
     }
     Ok(json!({ "node": node }).to_string())

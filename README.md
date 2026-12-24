@@ -160,7 +160,10 @@ MCP exists on desktop only.
 The app carries a task hub inside its core, with no account on a server of ours
 and no other program to install: the *Hub* row in the chat list and on the login
 screen, or the hub button in the agent chat, opens your projects and their tasks.
-Each device keeps its own copy, readable without a network.
+Each device keeps its own copy, readable without a network. What the hub does
+is its plugin, hubd's `plugin/`: the build carries a pinned copy
+([`vendor/hubd-plugin`](native/barechat_core/vendor/hubd-plugin)), and a newer
+version that the hub itself carries takes over at run time.
 
 The hub can be connected over ssh to a repository served by a
 [hubd](https://github.com/bzdOS/hubd) hub: `scripts/device-gate.sh` there issues

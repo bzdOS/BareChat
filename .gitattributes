@@ -12,3 +12,5 @@
 /native/barechat_core/** -text
 /native/ffi-core/** -text
 /native/vendor/** -text
+# pinned by sha256 as well (scripts/check_vendor_hubd_plugin.py)
+/native/barechat_core/vendor/hubd-plugin/** -text

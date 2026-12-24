@@ -421,6 +421,7 @@ path = [
     # Same for the matrix-hs vendored source (separate location).
     "native/barechat_core/vendor/matrix-hs/VENDOR-PATCH.md",
     "native/barechat_core/vendor/matrix-hs.sha256",
+    "native/barechat_core/vendor/hubd-plugin.sha256",
     "third_party/flutter_onnxruntime/PATCH.md",
     "third_party/receive_sharing_intent/PATCH.md"
 ]
@@ -445,6 +446,14 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 path = "flatpak/vendor/precompiled-e150673d77a4fd6654b60843c3cbb22d.tar.xz"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2022 Superlist, Matej Knopp and the contributors"
+SPDX-License-Identifier = "MIT"
+
+# The hub plugin, copied from hubd at a pinned commit (hubd is MIT, its LICENSE
+# is copied beside it).
+[[annotations]]
+path = "native/barechat_core/vendor/hubd-plugin/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Andrey Bodrov and Contributors"
 SPDX-License-Identifier = "MIT"
 
 # Vendored matrix-hs (mrgd:// git-remote helper) source pinned to an upstream
