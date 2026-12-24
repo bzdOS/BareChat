@@ -984,6 +984,17 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.depGraph);
   static Finder get progress =>
       find.bySemanticsIdentifier(HubOverviewIds.progress);
+  static Finder get columnReview =>
+      find.bySemanticsIdentifier(HubOverviewIds.columnReview);
+  static Finder get reviewMarks =>
+      find.bySemanticsIdentifier(HubOverviewIds.reviewMarks);
+  static Finder get tempo => find.bySemanticsIdentifier(HubOverviewIds.tempo);
+  static Finder get machines =>
+      find.bySemanticsIdentifier(HubOverviewIds.machines);
+  static Finder get morningReport =>
+      find.bySemanticsIdentifier(HubOverviewIds.morningReport);
+  static Finder get whatsNew =>
+      find.bySemanticsIdentifier(HubOverviewIds.whatsNew);
   static Finder get taskStatus =>
       find.bySemanticsIdentifier(HubOverviewIds.taskStatus);
   static Finder get taskMeta =>

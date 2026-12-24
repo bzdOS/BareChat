@@ -10,7 +10,11 @@
 
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
+import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
+import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+
+part 'hub_report_widgets.dart';
 
 // START_HUB_PALETTE
 /// purpose: the hub widgets' colours as the roles of the app's colour scheme,
@@ -101,6 +105,7 @@ class HubTaskCard extends StatelessWidget {
     this.dep,
     this.depText,
     this.live = false,
+    this.checks = const <String>[],
     this.onOpen,
   });
 
@@ -119,6 +124,9 @@ class HubTaskCard extends StatelessWidget {
   /// What the task waits for, ready to show.
   final String? depText;
   final bool live;
+
+  /// Review marks, one per project that must rule.
+  final List<String> checks;
   final VoidCallback? onOpen;
 
   @override
@@ -226,6 +234,7 @@ class HubTaskCard extends StatelessWidget {
                   ),
                 if (depText case final text? when text.isNotEmpty)
                   _HubTag(text, p.ink2),
+                if (checks.isNotEmpty) HubReviewMarks(checks),
                 if (updated case final when_? when when_.isNotEmpty)
                   _field(
                     HubOverviewIds.cardUpdated,

@@ -164,7 +164,12 @@ const double _boardFrom = 680;
 
 // START_HUB_BOARD_SPLIT
 /// The columns of the board, left to right.
-const List<String> _boardColumns = <String>['open', 'work', 'closed'];
+const List<String> _boardColumns = <String>[
+  'open',
+  'work',
+  'review',
+  'closed',
+];
 
 /// purpose: the package's kanban as the board's columns: a card of the open
 ///   column that the plugin put in `work` (else: has a live worker or is in
@@ -201,23 +206,32 @@ _Board? _splitBoard(Object? entries, int? openCount) {
       if (items is! List) continue;
       for (final item in items) {
         final card = item is Map ? item : <Object?, Object?>{'id': item};
+        final review = column == 'open' && card['column'] == 'review';
         final work =
+            !review &&
             column == 'open' &&
             (card['column'] == 'work' ||
                 card['live'] == true ||
                 card['status'] == 'in_progress');
-        cards[work ? 'work' : column]!.add(card);
+        cards[review
+                ? 'review'
+                : work
+                ? 'work'
+                : column]!
+            .add(card);
       }
     }
   }
   if (!found) return null;
   final open = cards['open']!.length, work = cards['work']!.length;
   final closed = cards['closed']!.length;
+  final review = cards['review']!.length;
   int atLeast(int? known, int shown) =>
       known != null && known > shown ? known : shown;
   return _Board(cards, rest, <String, int>{
-    'open': atLeast(openCount == null ? null : openCount - work, open),
+    'open': atLeast(openCount == null ? null : openCount - work - review, open),
     'work': work,
+    'review': review,
     'closed': atLeast(
       total != null && openCount != null ? total - openCount : null,
       closed,
@@ -243,11 +257,15 @@ class HubViewBoard extends StatefulWidget {
 
   /// The room's open tasks, when counted.
   final int? openCount;
+
+  /// Unix seconds of the last exchange that got through; null before one.
+  final int? exchangedAt;
   const HubViewBoard({
     super.key,
     required this.package,
     this.onTask,
     this.openCount,
+    this.exchangedAt,
   });
 
   @override
@@ -282,6 +300,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
   void didUpdateWidget(HubViewBoard old) {
     super.didUpdateWidget(old);
     if (old.openCount != widget.openCount ||
+        old.exchangedAt != widget.exchangedAt ||
         !identical(old.package, widget.package) &&
             jsonEncode(widget.package) != _drawn) {
       _load();
@@ -325,7 +344,19 @@ class _HubViewBoardState extends State<HubViewBoard> {
         ]);
       }
       for (final entry in board.rest) {
-        if (entry is Map) add('${entry['type']}', _calls([entry]));
+        if (entry is! Map) continue;
+        var shown = entry;
+        // without an exchange there is nothing to say about the machines
+        if (entry['type'] == 'MachinesPlate') {
+          final at = widget.exchangedAt;
+          final data = entry['data'];
+          if (at == null || data is! Map) continue;
+          shown = <Object?, Object?>{
+            ...entry,
+            'data': <Object?, Object?>{...data, 'at': at},
+          };
+        }
+        add('${entry['type']}', _calls([shown]));
       }
     }
     _count = calls.length;
@@ -391,6 +422,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
     return switch (column) {
           'open' => l10n?.hubOpenTasks,
           'work' => l10n?.hubStatusInProgress,
+          'review' => l10n?.hubReviewColumn,
           _ => l10n?.hubClosedTasks,
         } ??
         column;
@@ -399,6 +431,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
   static const Map<String, String> _columnIds = <String, String>{
     'open': HubOverviewIds.columnOpen,
     'work': HubOverviewIds.columnWork,
+    'review': HubOverviewIds.columnReview,
     'closed': HubOverviewIds.columnClosed,
   };
 
@@ -407,6 +440,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
     final scheme = Theme.of(context).colorScheme;
     return switch (column) {
       'work' => scheme.secondary,
+      'review' => scheme.tertiary,
       'closed' => scheme.primary,
       _ => scheme.outline,
     };
@@ -513,7 +547,23 @@ class _HubViewBoardState extends State<HubViewBoard> {
     for (final i in _slots[type] ?? const <int>[]) _padded(i),
   ];
 
+  /// A column of review stands only when something is under review.
+  List<String> get _columns => [
+    for (final c in _boardColumns)
+      if (c != 'review' || (_slots[c]?.isNotEmpty ?? false)) c,
+  ];
+
+  /// The report buttons, side by side.
+  List<Widget> _reports() {
+    final buttons = [..._slot('MorningReport'), ..._slot('WhatsNew')];
+    return [if (buttons.isNotEmpty) Wrap(spacing: 8, children: buttons)];
+  }
+
   static const List<String> _placed = <String>[
+    'MorningReport',
+    'WhatsNew',
+    'TempoLine',
+    'MachinesPlate',
     ..._boardColumns,
     'PresenceStrip',
     'GraphView',
@@ -533,7 +583,13 @@ class _HubViewBoardState extends State<HubViewBoard> {
   ///   and journal on its right. A short window scrolls the whole board.
   Widget _wide(BuildContext context, _Board board, double height) {
     final graph = _slot('GraphView');
-    final side = [..._slot('LawsCard'), ..._slot('JournalRow'), ..._others()];
+    final side = [
+      ..._slot('TempoLine'),
+      ..._slot('LawsCard'),
+      ..._slot('JournalRow'),
+      ..._others(),
+      ..._slot('MachinesPlate'),
+    ];
     final least = 620 * MediaQuery.textScalerOf(context).scale(1);
     return SingleChildScrollView(
       child: SizedBox(
@@ -543,17 +599,16 @@ class _HubViewBoardState extends State<HubViewBoard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              ..._reports(),
               ..._slot('PresenceStrip'),
               Expanded(
                 flex: 5,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (var i = 0; i < _boardColumns.length; i++) ...[
+                    for (final (i, column) in _columns.indexed) ...[
                       if (i > 0) const SizedBox(width: 12),
-                      Expanded(
-                        child: _boardColumn(context, board, _boardColumns[i]),
-                      ),
+                      Expanded(child: _boardColumn(context, board, column)),
                     ],
                   ],
                 ),
@@ -588,7 +643,10 @@ class _HubViewBoardState extends State<HubViewBoard> {
   ///   laws and journal.
   Widget _narrow(BuildContext context, _Board board) {
     bool has(String c) => _slots[c]?.isNotEmpty ?? false;
-    final chosen = _column ?? (has('open') || !has('work') ? 'open' : 'work');
+    final chosen =
+        _column ??
+        const ['open', 'work', 'review'].where(has).firstOrNull ??
+        'open';
     Widget pill(String column) {
       final chip = FilterChip(
         showCheckmark: false,
@@ -622,6 +680,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
           sliver: SliverList.list(
             children: [
+              ..._reports(),
               // one line, scrolled sideways: the cards start high on a phone
               for (final strip in _slot('PresenceStrip'))
                 SingleChildScrollView(
@@ -634,7 +693,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
-                children: [for (final c in _boardColumns) pill(c)],
+                children: [for (final c in _columns) pill(c)],
               ),
             ],
           ),
@@ -655,9 +714,11 @@ class _HubViewBoardState extends State<HubViewBoard> {
           sliver: SliverList.list(
             children: [
               ..._slot('GraphView'),
+              ..._slot('TempoLine'),
               ..._slot('LawsCard'),
               ..._slot('JournalRow'),
               ..._others(),
+              ..._slot('MachinesPlate'),
             ],
           ),
         ),

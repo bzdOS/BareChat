@@ -375,6 +375,12 @@ pub mod hub_overview {
     pub const COLUMN_WORK: &str = "hub-overview.column-work";
     pub const DEP_GRAPH: &str = "hub-overview.dep-graph";
     pub const PROGRESS: &str = "hub-overview.progress";
+    pub const COLUMN_REVIEW: &str = "hub-overview.column-review";
+    pub const REVIEW_MARKS: &str = "hub-overview.review-marks";
+    pub const TEMPO: &str = "hub-overview.tempo";
+    pub const MACHINES: &str = "hub-overview.machines";
+    pub const MORNING_REPORT: &str = "hub-overview.morning-report";
+    pub const WHATS_NEW: &str = "hub-overview.whats-new";
     pub const TASK_STATUS: &str = "hub-overview.task-status";
     pub const TASK_META: &str = "hub-overview.task-meta";
     pub const TASK_TEXT: &str = "hub-overview.task-text";

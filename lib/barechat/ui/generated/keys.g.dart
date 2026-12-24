@@ -716,6 +716,12 @@ abstract final class HubOverviewIds {
   static const columnWork = 'hub-overview.column-work';
   static const depGraph = 'hub-overview.dep-graph';
   static const progress = 'hub-overview.progress';
+  static const columnReview = 'hub-overview.column-review';
+  static const reviewMarks = 'hub-overview.review-marks';
+  static const tempo = 'hub-overview.tempo';
+  static const machines = 'hub-overview.machines';
+  static const morningReport = 'hub-overview.morning-report';
+  static const whatsNew = 'hub-overview.whats-new';
   static const taskStatus = 'hub-overview.task-status';
   static const taskMeta = 'hub-overview.task-meta';
   static const taskText = 'hub-overview.task-text';

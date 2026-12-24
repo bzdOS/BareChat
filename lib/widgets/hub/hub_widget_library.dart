@@ -127,6 +127,7 @@ Widget _taskCard(
       _ => null,
     },
     live: source.v<bool>([...at, 'live']) ?? false,
+    checks: _stringList(source, [...at, 'checks']),
     onOpen: source.voidHandler(['onOpen'], <String, Object>{'id': id}),
   );
 }
@@ -344,6 +345,15 @@ Widget _graph(BuildContext context, DataSource source) {
 }
 // END_HUB_LIST_SHAPES
 
+/// purpose: the journal lines of a report, in the order they were read.
+List<String> _digestLines(DataSource source) => [
+  for (var i = 0; i < source.length(['rows']); i++)
+    [
+      ?source.v<String>(['rows', i, 'agent']),
+      source.v<String>(['rows', i, 'text']) ?? '',
+    ].join(': '),
+];
+
 /// Builds the hub LocalWidgetLibrary (`ui.widgets`).
 LocalWidgetLibrary createHubWidgetLibrary() {
   return LocalWidgetLibrary(<String, LocalWidgetBuilder>{
@@ -427,6 +437,43 @@ LocalWidgetLibrary createHubWidgetLibrary() {
         ),
       );
     },
+
+    'TempoLine': (BuildContext context, DataSource source) => HubTempoLine(
+      closed: source.v<int>(['closed']) ?? 0,
+      total: source.v<int>(['total']) ?? 0,
+      perDay: source.v<String>(['per_day']) ?? '',
+      span: source.v<int>(['span']) ?? 0,
+      days: _numList(source, ['days']),
+    ),
+
+    'MachinesPlate': (BuildContext context, DataSource source) =>
+        HubMachinesPlate(
+          source.v<int>(['n']) ?? 0,
+          source.v<int>(['at']) ?? 0,
+        ),
+
+    'MorningReport': (BuildContext context, DataSource source) {
+      final l10n = Localizations.of<L10n>(context, L10n);
+      final today = source.v<int>(['closed_today']);
+      final blocked = source.v<int>(['blocked']);
+      final path = source.v<int>(['critical_path']) ?? 0;
+      return HubDigestButton(
+        semanticsId: HubOverviewIds.morningReport,
+        title: l10n?.hubMorningReport ?? '',
+        lines: [
+          if (today != null) l10n?.hubClosedToday(today) ?? '$today',
+          if (blocked != null) l10n?.hubBlockedCount(blocked) ?? '$blocked',
+          if (path > 1) l10n?.hubCriticalPath(path) ?? '$path',
+          ..._digestLines(source),
+        ],
+      );
+    },
+
+    'WhatsNew': (BuildContext context, DataSource source) => HubDigestButton(
+      semanticsId: HubOverviewIds.whatsNew,
+      title: Localizations.of<L10n>(context, L10n)?.hubWhatsNew ?? '',
+      lines: _digestLines(source),
+    ),
 
     'TaskStepper': (BuildContext context, DataSource source) {
       return HubTaskStepper(

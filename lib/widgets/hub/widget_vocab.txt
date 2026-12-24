@@ -15,3 +15,7 @@
 `HubList`
 `KanbanColumn`
 `GraphView`
+`TempoLine`
+`MachinesPlate`
+`MorningReport`
+`WhatsNew`

@@ -31,6 +31,10 @@
 | `HubList` | container | `children:List<Widget>`, `gap:num?` | — | list container |
 | `KanbanColumn` | container | `title:String`, `count:int`, `tasks:List`, `onOpenTask` `{id}` | `onOpenTask` `{id}` | kanban column; no drag |
 | `GraphView` | wrapper+data | `nodes[] {id,label,state}`, `edges[] {from,to,kind}`, `criticalPath[]`, `trajectory{}`, `onSelectNode`, `onFocusCriticalPath` | `onSelectNode`, `onFocusCriticalPath` | local canvas; drawing on host, no rfw gestures/custom painter |
+| `TempoLine` | data | `closed:int`, `total:int`, `per_day:String`, `span:int`, `days[]` | — | pace of closing |
+| `MachinesPlate` | data | `n:int`, `at:int` | — | machines that write the hub; no plate before an exchange |
+| `MorningReport` | wrapper+data | `closed_today:int`, `blocked:int`, `critical_path:int`, `rows[] {agent,text}` | — | button, report in a window |
+| `WhatsNew` | wrapper+data | `rows[] {agent,text}` | — | button, newest journal lines in a window |
 
 ## Not in this step (next order)
 Thread/AttemptList, Gates/Market placeholders.

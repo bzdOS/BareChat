@@ -726,6 +726,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                 key: ValueKey(_viewRoom),
                 package: view,
                 onTask: _pickStatus,
+                exchangedAt: _sync.at,
                 openCount: _rooms
                     .where((r) => r.id == _viewRoom)
                     .firstOrNull
