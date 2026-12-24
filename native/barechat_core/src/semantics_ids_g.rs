@@ -390,6 +390,7 @@ pub mod hub_overview {
     pub const TASK_META: &str = "hub-overview.task-meta";
     pub const TASK_TEXT: &str = "hub-overview.task-text";
     pub const TASK_TEXT_PARTIAL: &str = "hub-overview.task-text-partial";
+    pub const TASK_HISTORY: &str = "hub-overview.task-history";
     pub const INVITE: &str = "hub-overview.invite";
     pub const CONNECT: &str = "hub-overview.connect";
     pub const SYNC_STATE: &str = "hub-overview.sync-state";
