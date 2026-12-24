@@ -21,6 +21,8 @@ import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
+import 'package:barechat/barechat/features/whats_new.dart';
+import 'package:barechat/barechat/generated/release_notes.g.dart';
 import 'package:barechat/barechat/agent/domain/room_access.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
@@ -1799,6 +1801,41 @@ Fixture _userSettingsPresenceFixture() {
   });
 }
 
+/// The account settings page under a router, on a version that has notes.
+Fixture _whatsNewFixture() {
+  final backend = _UnavailableProfileBackend();
+  return Fixture((tester) async {
+    _bigView(tester, const Size(1200, 12000));
+    BareChatBackend.injectTestBackend(backend);
+    PackageInfo.setMockInitialValues(
+      appName: 'BareChat',
+      packageName: 'barechat',
+      version: kReleaseNotes.keys.first,
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    await tester.pumpWidget(
+      MaterialApp.router(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        routerConfig: GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => const Scaffold(body: BCUserSettings()),
+            ),
+            GoRoute(
+              path: '/bc/whatsnew',
+              builder: (_, _) => const WhatsNewSheet(),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, finish: backend.dispose);
+}
+
 /// Presence: the app settings page, semantics ids only.
 Fixture _appSettingsPresenceFixture() {
   return Fixture((tester) async {
@@ -2430,6 +2467,8 @@ final Map<String, Fixture> fixtures = {
   'chatlist-presence': _chatListPresenceFixture(),
   // presence: settings screens (account, app, media) and the wide shell, ids only
   'user-settings-presence': _userSettingsPresenceFixture(),
+  // the settings entry for the release notes of the installed version
+  'whats-new': _whatsNewFixture(),
   'app-settings-presence': _appSettingsPresenceFixture(),
   'media-settings-presence': _mediaSettingsPresenceFixture(),
   'adaptive-shell-presence': _adaptiveShellPresenceFixture(),

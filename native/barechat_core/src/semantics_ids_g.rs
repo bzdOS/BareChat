@@ -31,6 +31,7 @@ pub mod user_settings {
     pub const CUSTOM_FIELDS_TIMED_OUT: &str = "user-settings.custom-fields-timed-out";
     pub const DANGER_ZONE: &str = "user-settings.danger-zone";
     pub const APP_SETTINGS: &str = "user-settings.app-settings";
+    pub const WHATS_NEW: &str = "user-settings.whats-new";
 }
 
 pub mod chatlist {
@@ -192,6 +193,12 @@ pub mod member_list {
     pub const MEMBER_ROW: &str = "member-list.member-row";
     pub const IGNORE_USER: &str = "member-list.ignore-user";
     pub const UNIGNORE_USER: &str = "member-list.unignore-user";
+}
+
+pub mod whats_new {
+    pub const NOTES: &str = "whats-new.notes";
+    pub const NOTE: &str = "whats-new.note";
+    pub const CLOSE: &str = "whats-new.close";
 }
 
 pub mod story_viewer {

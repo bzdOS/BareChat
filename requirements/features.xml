@@ -8,8 +8,8 @@
   becomes true, and keep its text a plain sentence a user would read as
   a feature announcement.
 
-  tool/gen.dart turns this into lib/barechat/generated/features.g.dart,
-  which powers the What's New sheet.
+  tool/gen.dart turns this into lib/barechat/generated/features.g.dart. It is
+  not shown to people: the What's New sheet reads release_notes.xml.
 -->
 <module name="features">
   <feature version="0.6.0" issue="FC #300" icon="login" title="Account Creation">

@@ -16,6 +16,7 @@
 // `_maybeShowWhatsNew` postFrameCallback, varying only the seeded
 // `whats_new_seen_version` SharedPreferences value, exactly the way that
 // file's own setUp already documents this call reading it.
+import 'package:barechat/barechat/generated/release_notes.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -29,13 +30,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // the sheet opens only for a version that has release notes
+  final noted = kReleaseNotes.keys.first;
+
   setUpAll(() async {
     // Same ordering precedent as chat_list_di_seam_test.dart: prefs mock
     // BEFORE backend init, in the same callback.
     PackageInfo.setMockInitialValues(
       appName: 'BareChat',
       packageName: 'chat.barechat.barechat',
-      version: 'test-version',
+      version: noted,
       buildNumber: '1',
       buildSignature: '',
     );
@@ -74,7 +78,7 @@ void main() {
         GoRoute(
           path: '/bc/whatsnew',
           builder: (context, state) =>
-              const Scaffold(body: Text('fake whatsnew screen')),
+              const Scaffold(key: Key('fake-whatsnew')),
         ),
       ],
     );
@@ -103,9 +107,9 @@ void main() {
 
         await pump(tester);
 
-        expect(find.text('fake whatsnew screen'), findsNothing);
+        expect(find.byKey(const Key('fake-whatsnew')), findsNothing);
         final p = await SharedPreferences.getInstance();
-        expect(p.getString('whats_new_seen_version'), 'test-version');
+        expect(p.getString('whats_new_seen_version'), noted);
       },
     );
 
@@ -118,21 +122,42 @@ void main() {
 
       await pump(tester);
 
-      expect(find.text('fake whatsnew screen'), findsOneWidget);
+      expect(find.byKey(const Key('fake-whatsnew')), findsOneWidget);
       final p = await SharedPreferences.getInstance();
-      expect(p.getString('whats_new_seen_version'), 'test-version');
+      expect(p.getString('whats_new_seen_version'), noted);
+    });
+
+    testWidgets('an upgrade to a version without notes — sheet stays closed', (
+      tester,
+    ) async {
+      PackageInfo.setMockInitialValues(
+        appName: 'BareChat',
+        packageName: 'chat.barechat.barechat',
+        version: 'no-notes',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      SharedPreferences.setMockInitialValues({
+        'whats_new_seen_version': 'old-version',
+      });
+
+      await pump(tester);
+
+      expect(find.byKey(const Key('fake-whatsnew')), findsNothing);
+      final p = await SharedPreferences.getInstance();
+      expect(p.getString('whats_new_seen_version'), 'no-notes');
     });
 
     testWidgets(
       'the current version already recorded (already seen this build) — sheet stays closed',
       (tester) async {
         SharedPreferences.setMockInitialValues({
-          'whats_new_seen_version': 'test-version',
+          'whats_new_seen_version': noted,
         });
 
         await pump(tester);
 
-        expect(find.text('fake whatsnew screen'), findsNothing);
+        expect(find.byKey(const Key('fake-whatsnew')), findsNothing);
       },
     );
   });

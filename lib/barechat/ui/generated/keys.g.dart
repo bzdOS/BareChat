@@ -47,6 +47,7 @@ abstract final class UserSettingsIds {
   static const customFieldsTimedOut = 'user-settings.custom-fields-timed-out';
   static const dangerZone = 'user-settings.danger-zone';
   static const appSettings = 'user-settings.app-settings';
+  static const whatsNew = 'user-settings.whats-new';
 }
 
 abstract final class UserSettingsKeys {
@@ -334,6 +335,12 @@ abstract final class MemberListIds {
 abstract final class MemberListKeys {
   static const ignoreUser = ValueKey<String>('member_list_ignore_user');
   static const unignoreUser = ValueKey<String>('member_list_unignore_user');
+}
+
+abstract final class WhatsNewIds {
+  static const notes = 'whats-new.notes';
+  static const note = 'whats-new.note';
+  static const close = 'whats-new.close';
 }
 
 abstract final class StoryViewerIds {

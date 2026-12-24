@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-whats-new	tap	user-settings.whats-new	-	-	-	-	-	yes
+expect-notes	expect-present	whats-new.notes	-	-	-	-	-	yes
+touch-first-note	tap	whats-new.note	-	-	-	nth:0	-	yes
+close-notes	tap	whats-new.close	-	-	-	-	-	yes
+expect-closed	expect-absent	whats-new.notes	-	-	-	-	-	yes

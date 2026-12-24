@@ -6,6 +6,7 @@
 /// purpose: The user settings screen: profile, account, security, privacy
 ///   and story visibility entries for the signed-in account.
 // END_USER_SETTINGS
+import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
@@ -1920,14 +1921,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: OutlinedButton.icon(
-                        onPressed: () => context.push('/bc/whatsnew'),
-                        icon: const Icon(Icons.new_releases),
-                        label: Text(l10n.userSettingsWhatsNew),
-                      ),
+                    WhatsNewButton(
+                      onPressed: () => context.push('/bc/whatsnew'),
                     ),
                     _sectionHeader(
                       theme,

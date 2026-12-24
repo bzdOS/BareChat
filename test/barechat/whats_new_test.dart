@@ -1,103 +1,140 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The release Windows build showed the Theme settings OLED switch's
-// subtitle rendered verbatim as "FC #2766" — an upstream FluffyChat issue
-// number leaking into user-facing UI. Investigating from that screenshot
-// found the same defect class in the What's New sheet: every one of
-// kFeatures' generated entries carries an `issue:` field (upstream issue
-// provenance, legitimate in the generated data), and the sheet used to
-// interpolate it straight into the visible subtitle
-// ('${f.description}\n${f.issue}') for every row. It also claimed "New in
-// this version" while iterating the *entire* historical kFeatures list,
-// which would misrepresent every future release once features.g.dart grows
-// entries for versions other than the one currently running.
-//
-// This test asserts the rendered subtitle text never contains an issue
-// reference, and that only the newest version group in kFeatures (the
-// group sharing kFeatures.first.version, since the list is generated
-// newest-first) is shown — not the full historical list.
+// The What's New sheet used to list the internal feature titles of
+// requirements/features.xml (hundreds of English lines written for developers).
+// It now shows the release notes of the installed version, from
+// requirements/release_notes.xml, and a version without notes has no entry.
+import 'dart:io';
+
 import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/generated/features.g.dart';
+import 'package:barechat/barechat/generated/release_notes.g.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:xml/xml.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> pumpWhatsNew(WidgetTester tester) async {
-    // Tall enough that every ListTile fits inside the viewport without
-    // scrolling — otherwise the sliver list only builds elements for rows
-    // near the viewport/cache extent, and find.byType(ListTile) would
-    // undercount even a correctly-rendered list. A plain ListView(children:
-    // [...]) (used here, not .builder) still lazily builds only the
-    // on/near-screen slice of a SliverList — the fixed list of Widget
-    // *configurations* existing up front doesn't mean Elements exist for
-    // off-screen ones. 30000px (the previous bound) was enough for the
-    // ~330 features of an earlier pass but not for today's 379 (~80px/row
-    // means ~379 rows already exceeds 30000px) — silently missing exactly
-    // the last 10 rows, caught via requirements/map's own regeneration in
-    // the REQ-MEDIA-039 pass, not a scrolling/rendering bug in the widget
-    // itself. Raised well past features_test.dart's own 390 ceiling's
-    // headroom (390 rows x ~80px is still well under 60000px) rather than
-    // to the bare minimum, so the next reasonable amount of real growth
-    // doesn't silently trip this same undercount again.
-    tester.view.physicalSize = const Size(800, 60000);
+  void installed(String version) => PackageInfo.setMockInitialValues(
+    appName: 'BareChat',
+    packageName: 'barechat',
+    version: version,
+    buildNumber: '1',
+    buildSignature: '',
+  );
+
+  Future<void> pump(WidgetTester tester, String language, Widget home) async {
+    tester.view.physicalSize = const Size(800, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    // the localizations are deferred libraries: load them outside the fake clock
+    await tester.runAsync(() => L10n.delegate.load(Locale(language)));
     await tester.pumpWidget(
       MaterialApp(
+        locale: Locale(language),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: const WhatsNewSheet(),
+        home: home,
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  group("What's New sheet does not leak upstream issue numbers", () {
-    testWidgets('no rendered text contains an issue reference like "FC #"', (
+  List<String> shownUnder(String id) => [
+    for (final element
+        in find
+            .descendant(
+              of: find.bySemanticsIdentifier(id),
+              matching: find.byType(Text),
+            )
+            .evaluate())
+      (element.widget as Text).data ?? '',
+  ];
+
+  for (final language in ['en', 'ru']) {
+    testWidgets(
+      'the sheet shows the notes of the installed version ($language)',
+      (tester) async {
+        installed('0.7.0');
+        await pump(tester, language, const WhatsNewSheet());
+
+        final expected = [
+          for (final note in releaseNotesFor('0.7.0'))
+            language == 'ru' ? note.ru : note.en,
+        ];
+        expect(expected, isNotEmpty);
+        expect(
+          find.bySemanticsIdentifier(WhatsNewIds.note),
+          findsNWidgets(expected.length),
+        );
+        expect(shownUnder(WhatsNewIds.note), expected);
+
+        final internal = {
+          for (final f in kFeatures) ...[f.title, f.description, f.issue],
+        };
+        expect(
+          shownUnder(WhatsNewIds.notes).where(internal.contains),
+          isEmpty,
+          reason: 'strings of features.xml must not reach the screen',
+        );
+      },
+    );
+  }
+
+  for (final (version, entries) in [('0.0.1', 0), ('0.7.0', 1)]) {
+    testWidgets('settings entry for version $version: $entries', (
       tester,
     ) async {
-      await pumpWhatsNew(tester);
-
-      final issuePattern = RegExp(r'FC #\d+|#\d+');
-      final leaked = <String>[];
-      for (final element in find.byType(Text).evaluate()) {
-        final widget = element.widget as Text;
-        final data = widget.data;
-        if (data != null && issuePattern.hasMatch(data)) {
-          leaked.add(data);
-        }
-      }
-      expect(
-        leaked,
-        isEmpty,
-        reason:
-            'An upstream issue reference leaked into a visible Text '
-            'widget: $leaked',
+      installed(version);
+      await pump(
+        tester,
+        'en',
+        Scaffold(body: WhatsNewButton(onPressed: () {})),
       );
-
-      // Sanity: kFeatures genuinely does carry issue text that would have
-      // matched the pattern above, so a passing test above is not
-      // vacuously true — this proves the pattern is meaningful.
-      expect(kFeatures.any((f) => issuePattern.hasMatch(f.issue)), isTrue);
+      expect(
+        find.bySemanticsIdentifier(UserSettingsIds.whatsNew),
+        findsNWidgets(entries),
+      );
     });
+  }
 
-    testWidgets(
-      'only the current-version feature group is listed, not all of kFeatures',
-      (tester) async {
-        await pumpWhatsNew(tester);
+  test('every note is in both languages, without internal numbers', () {
+    final internal = RegExp(r'#\d|FC |REQ-');
+    for (final notes in kReleaseNotes.values) {
+      for (final note in notes) {
+        expect(note.en, isNotEmpty);
+        expect(note.ru, matches(RegExp('[а-яё]')));
+        expect(internal.hasMatch('${note.en} ${note.ru}'), isFalse);
+      }
+    }
+  });
 
-        final expectedCount = kFeatures.isEmpty
-            ? 0
-            : kFeatures
-                  .where((f) => f.version == kFeatures.first.version)
-                  .length;
-
-        expect(find.byType(ListTile), findsNWidgets(expectedCount));
+  test('release_notes.g.dart matches release_notes.xml', () {
+    final xml = XmlDocument.parse(
+      File('requirements/release_notes.xml').readAsStringSync(),
+    );
+    expect(
+      {
+        for (final release in xml.rootElement.findElements('release'))
+          release.getAttribute('version')!: [
+            for (final note in release.findElements('note'))
+              [
+                note.getElement('en')!.innerText.trim(),
+                note.getElement('ru')!.innerText.trim(),
+              ],
+          ],
+      },
+      {
+        for (final entry in kReleaseNotes.entries)
+          entry.key: [
+            for (final note in entry.value) [note.en, note.ru],
+          ],
       },
     );
   });

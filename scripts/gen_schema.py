@@ -385,7 +385,7 @@ DRIVER_ONLY_SCENARIOS = {"empty-account-rows", "hub-find-project-narrow", "hub-f
                          "agent-outward-confirm", "agent-hub-task-refused", "agent-chat-manage", "agent-setup", "shell-wide",
                          "new-group", "access-token", "backup-recovery-key", "backup-unsaved-key", "backup-lost-key", "login-wide",
                          "peer-edit-history",
-                         "hub-row-status", "hub-key-revoked",
+                         "hub-row-status", "hub-key-revoked", "whats-new",
                          "open-room", "send-message", "receive-message", "reaction", "restart",
                          "exit-guard", "switch-account",
                          "delete-own", "attach-preparing", "send-file", "send-image", "receive-file", "receive-image",

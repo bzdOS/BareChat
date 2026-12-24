@@ -9,6 +9,7 @@
 // Limitation: tap-target nodes that are descendants of an already-tappable
 // ancestor >=48x48 (insideBigTap) are excluded from the red-list, since
 // their effective tap area is the ancestor's.
+import 'package:barechat/barechat/generated/release_notes.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/config/setting_keys.dart';
@@ -245,6 +246,14 @@ void main() {
 
   testWidgets('user_settings fixed-icons lock (14 buttons)', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    // the What's New button is there only for a version with release notes
+    PackageInfo.setMockInitialValues(
+      appName: 'BareChat',
+      packageName: 'barechat',
+      version: kReleaseNotes.keys.first,
+      buildNumber: '1',
+      buildSignature: '',
+    );
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final mock = MockMatrixBackend();
     mock.fakeLogin('alice', 'https://example.org');

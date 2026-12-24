@@ -30,6 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="custom-fields-timed-out" kind="text" semantics-id="user-settings.custom-fields-timed-out" key="user_settings_custom_fields_timed_out" l10n-key="userSettingsCustomFieldsTimedOut" />
     <widget id="danger-zone" kind="text" semantics-id="user-settings.danger-zone" key="user_settings_danger_zone" l10n-key="userSettingsDangerZone" />
     <widget id="app-settings" kind="button" semantics-id="user-settings.app-settings" key="app_settings_button" />
+    <widget id="whats-new" kind="button" semantics-id="user-settings.whats-new" l10n-key="userSettingsWhatsNew" />
   </screen>
 
   <screen id="chatlist">
@@ -191,6 +192,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="member-row" kind="list" semantics-id="member-list.member-row" />
     <widget id="ignore-user" kind="button" semantics-id="member-list.ignore-user" key="member_list_ignore_user" l10n-key="devicesIgnoreButton" />
     <widget id="unignore-user" kind="button" semantics-id="member-list.unignore-user" key="member_list_unignore_user" l10n-key="memberListUnignore" />
+  </screen>
+
+  <screen id="whats-new">
+    <widget id="notes" kind="list" semantics-id="whats-new.notes" />
+    <widget id="note" kind="list" semantics-id="whats-new.note" />
+    <widget id="close" kind="button" semantics-id="whats-new.close" l10n-key="whatsNewDismissTooltip" />
   </screen>
 
   <frame id="01-start-a" screen="login" />
@@ -1998,4 +2005,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <inspect-endpoint id="set-text" path="/setText" method="POST" />
   <inspect-endpoint id="login" path="/login" method="POST" />
   <inspect-endpoint id="trace" path="/trace" method="GET" />
+
+  <!-- The settings entry exists for a version that has release notes; it opens them and closes back. -->
+  <scenario id="whats-new">
+    <step id="open-whats-new" action="tap" semantics-id="user-settings.whats-new" platforms="headless" />
+    <step id="expect-notes" action="expect-present" semantics-id="whats-new.notes" platforms="headless" />
+    <step id="touch-first-note" action="tap" semantics-id="whats-new.note" value="nth:0" platforms="headless" />
+    <step id="close-notes" action="tap" semantics-id="whats-new.close" platforms="headless" />
+    <step id="expect-closed" action="expect-absent" semantics-id="whats-new.notes" platforms="headless" />
+  </scenario>
 </barechat>

@@ -1,26 +1,74 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:barechat/barechat/generated/features.g.dart';
-import 'package:barechat/barechat/ui/icon_map.dart';
+import 'package:barechat/barechat/generated/release_notes.g.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 
-/// What's New sheet — lists features shipped in the current build's version
-/// (codegen, see kFeatures, generated newest-first from
-/// requirements/features.xml). Only the newest version group is shown: older
-/// entries stay in kFeatures as a historical record but are not "new" any
-/// more, so they must not be displayed here.
-class WhatsNewSheet extends StatelessWidget {
+/// Release notes of [version]; empty when that version has none.
+List<BcReleaseNote> releaseNotesFor(String version) =>
+    kReleaseNotes[version] ?? const [];
+
+/// The "What's New" entry of the settings screen. It is there only when the
+/// installed version has release notes.
+class WhatsNewButton extends StatefulWidget {
+  const WhatsNewButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  State<WhatsNewButton> createState() => _WhatsNewButtonState();
+}
+
+class _WhatsNewButtonState extends State<WhatsNewButton> {
+  final _version = PlatformInfos.getVersion();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: _version,
+    builder: (context, snapshot) {
+      if (releaseNotesFor(snapshot.data ?? '').isEmpty) {
+        return const SizedBox.shrink();
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: withSemanticsId(
+            UserSettingsIds.whatsNew,
+            OutlinedButton.icon(
+              onPressed: widget.onPressed,
+              icon: const Icon(Icons.new_releases),
+              label: Text(L10n.of(context).userSettingsWhatsNew),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// What's New sheet: the release notes of the installed version, in Russian for
+/// a Russian interface and in English otherwise (requirements/release_notes.xml).
+class WhatsNewSheet extends StatefulWidget {
   const WhatsNewSheet({super.key});
 
-  /// Features belonging to the most recent version group in kFeatures
-  /// (the list is generated newest-first, so the first entry's version is
-  /// the current one).
-  static List<BcFeature> get _currentVersionFeatures {
-    if (kFeatures.isEmpty) return const [];
-    final latestVersion = kFeatures.first.version;
-    return kFeatures.where((f) => f.version == latestVersion).toList();
+  @override
+  State<WhatsNewSheet> createState() => _WhatsNewSheetState();
+}
+
+class _WhatsNewSheetState extends State<WhatsNewSheet> {
+  List<BcReleaseNote> _notes = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    PlatformInfos.getVersion().then((version) {
+      if (mounted) setState(() => _notes = releaseNotesFor(version));
+    });
   }
 
   @override
@@ -28,7 +76,7 @@ class WhatsNewSheet extends StatelessWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final features = _currentVersionFeatures;
+    final russian = Localizations.localeOf(context).languageCode == 'ru';
     return Scaffold(
       appBar: AppBar(
         title: Semantics(
@@ -38,7 +86,7 @@ class WhatsNewSheet extends StatelessWidget {
             children: [
               Text(l10n.userSettingsWhatsNew),
               Text(
-                l10n.whatsNewFeatureCount(features.length),
+                l10n.whatsNewFeatureCount(_notes.length),
                 style: TextStyle(fontSize: 12, color: muted),
               ),
             ],
@@ -53,41 +101,49 @@ class WhatsNewSheet extends StatelessWidget {
           // nodes outside chat_view/chat_input. `excludeSemantics: true`
           // collapses the subtree into one real-labeled node without
           // touching the visual hover tooltip or keyboard activation.
-          Semantics(
-            button: true,
-            label: l10n.whatsNewDismissTooltip,
-            tooltip: l10n.whatsNewDismissTooltip,
-            excludeSemantics: true,
-            child: Tooltip(
-              message: l10n.whatsNewDismissTooltip,
-              child: IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
+          withSemanticsId(
+            WhatsNewIds.close,
+            Semantics(
+              button: true,
+              label: l10n.whatsNewDismissTooltip,
+              tooltip: l10n.whatsNewDismissTooltip,
+              excludeSemantics: true,
+              child: Tooltip(
+                message: l10n.whatsNewDismissTooltip,
+                child: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
               ),
             ),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(
-              l10n.whatsNewInThisVersion,
-              style: TextStyle(fontSize: 13, color: muted),
-            ),
-          ),
-          for (final f in features)
-            ListTile(
-              leading: Icon(bcIcon(f.icon), color: theme.colorScheme.primary),
-              title: Text(f.title),
-              subtitle: Text(
-                f.description,
-                style: const TextStyle(fontSize: 12),
+      body: withSemanticsId(
+        WhatsNewIds.notes,
+        ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                l10n.whatsNewInThisVersion,
+                style: TextStyle(fontSize: 13, color: muted),
               ),
             ),
-        ],
+            for (final note in _notes)
+              withSemanticsId(
+                WhatsNewIds.note,
+                ListTile(
+                  leading: Icon(
+                    Icons.check_circle_outline,
+                    color: theme.colorScheme.primary,
+                  ),
+                  title: Text(russian ? note.ru : note.en),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

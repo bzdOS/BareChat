@@ -25,6 +25,7 @@ SEMANTICS_IDS = {
         'custom-fields-timed-out': 'user-settings.custom-fields-timed-out',
         'danger-zone': 'user-settings.danger-zone',
         'app-settings': 'user-settings.app-settings',
+        'whats-new': 'user-settings.whats-new',
     },
     'chatlist': {
         'room-tooltip': 'chatlist.room-tooltip',
@@ -177,6 +178,11 @@ SEMANTICS_IDS = {
         'member-row': 'member-list.member-row',
         'ignore-user': 'member-list.ignore-user',
         'unignore-user': 'member-list.unignore-user',
+    },
+    'whats-new': {
+        'notes': 'whats-new.notes',
+        'note': 'whats-new.note',
+        'close': 'whats-new.close',
     },
     'story-viewer': {
         'story-media': 'story-viewer.story-media',

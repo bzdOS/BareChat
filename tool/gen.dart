@@ -36,6 +36,8 @@ void main() {
             generated['settings.g.dart'] = _genSettings(f, root);
           case 'features':
             generated['features.g.dart'] = _genFeatures(f, root);
+          case 'release_notes':
+            generated['release_notes.g.dart'] = _genReleaseNotes(f, root);
           default:
             stdout.writeln('skip: unknown module "$moduleName" in ${f.path}');
         }
@@ -190,6 +192,47 @@ String _genFeatures(File src, XmlElement root) {
   }
 
   buf.writeln('];');
+  return '${_header(src)}$buf';
+}
+
+String _genReleaseNotes(File src, XmlElement root) {
+  String text(XmlElement note, String lang) => note
+      .getElement(lang)!
+      .innerText
+      .trim()
+      .replaceAll('\\', r'\\')
+      .replaceAll('\'', r"\'")
+      .replaceAll(r'$', r'\$');
+
+  final buf = StringBuffer()
+    ..writeln('// GENERATED CODE — DO NOT EDIT BY HAND.')
+    ..writeln('// Source: ${src.path}')
+    ..writeln('// Regenerate with: dart run tool/gen.dart')
+    ..writeln('// ignore_for_file: type=lint,public_member_api_docs')
+    ..writeln()
+    ..writeln(
+      '/// One line of release notes (generated from release_notes.xml).',
+    )
+    ..writeln('class BcReleaseNote {')
+    ..writeln('  final String en;')
+    ..writeln('  final String ru;')
+    ..writeln('  const BcReleaseNote({required this.en, required this.ru});')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('/// Notes by exact app version (generated).')
+    ..writeln('const Map<String, List<BcReleaseNote>> kReleaseNotes = {');
+  for (final release in root.findElements('release')) {
+    buf.writeln("  '${release.getAttribute('version')!}': [");
+    for (final note in release.findElements('note')) {
+      buf
+        ..writeln('    BcReleaseNote(')
+        ..writeln("      en: '${text(note, 'en')}',")
+        ..writeln("      ru: '${text(note, 'ru')}',")
+        ..writeln('    ),');
+    }
+    buf.writeln('  ],');
+  }
+  buf.writeln('};');
   return '${_header(src)}$buf';
 }
 

@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1234,7 +1235,11 @@ class BCChatListController extends BCChatListState
       if (seen == current) return;
       final isGenuineFirstInstall = seen == null;
       await p.setString('whats_new_seen_version', current);
-      if (!isGenuineFirstInstall && mounted) context.push('/bc/whatsnew');
+      if (!isGenuineFirstInstall &&
+          releaseNotesFor(current).isNotEmpty &&
+          mounted) {
+        context.push('/bc/whatsnew');
+      }
     } catch (e) {
       // Purely cosmetic ("show the What's New sheet once per version") —
       // a failure here costs nothing but a missed one-time announcement,

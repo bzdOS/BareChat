@@ -72,6 +72,8 @@ abstract final class UserSettingsFinders {
       find.bySemanticsIdentifier(UserSettingsIds.appSettings);
   static Finder get appSettingsByKey =>
       find.byKey(UserSettingsKeys.appSettings);
+  static Finder get whatsNew =>
+      find.bySemanticsIdentifier(UserSettingsIds.whatsNew);
 }
 
 abstract final class ChatlistFinders {
@@ -466,6 +468,12 @@ abstract final class MemberListFinders {
       find.bySemanticsIdentifier(MemberListIds.unignoreUser);
   static Finder get unignoreUserByKey =>
       find.byKey(MemberListKeys.unignoreUser);
+}
+
+abstract final class WhatsNewFinders {
+  static Finder get notes => find.bySemanticsIdentifier(WhatsNewIds.notes);
+  static Finder get note => find.bySemanticsIdentifier(WhatsNewIds.note);
+  static Finder get close => find.bySemanticsIdentifier(WhatsNewIds.close);
 }
 
 abstract final class StoryViewerFinders {

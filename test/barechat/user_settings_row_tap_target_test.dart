@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'package:barechat/barechat/generated/release_notes.g.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/config/setting_keys.dart' as cfg;
@@ -57,6 +59,14 @@ void main() {
 
   testWidgets('settings section rows are at least 48 logical px tall',
       (tester) async {
+    // the What's New row is there only for a version with release notes
+    PackageInfo.setMockInitialValues(
+      appName: 'BareChat',
+      packageName: 'barechat',
+      version: kReleaseNotes.keys.first,
+      buildNumber: '1',
+      buildSignature: '',
+    );
     tester.view.physicalSize = const Size(800, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

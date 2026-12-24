@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Release notes: what a person notices in one released version, in plain
+  words, English and Russian. The What's New sheet shows the notes of the
+  installed version (exact version string); a version without notes has no
+  menu entry. No requirement or issue numbers, no internal names, and nothing
+  that is not in the build.
+
+  tool/gen.dart turns this into lib/barechat/generated/release_notes.g.dart.
+-->
+<module name="release_notes">
+  <release version="0.7.0">
+    <note>
+      <en>The task hub is part of the app: projects and tasks without an account or anything else to install, opened from the chat list or the sign-in screen.</en>
+      <ru>Хаб задач теперь внутри приложения: проекты и задачи без аккаунта и установки других программ, открывается из списка чатов и с экрана входа.</ru>
+    </note>
+    <note>
+      <en>The hub can be connected to your own git repository over ssh. Your devices then share the same tasks, each with its own copy that works offline.</en>
+      <ru>Хаб можно подключить по ssh к своему git-репозиторию: задачи общие для ваших устройств, и на каждом есть копия, доступная без сети.</ru>
+    </note>
+    <note>
+      <en>The agent works with the hub: it reads projects and tasks, and asks before it adds or changes anything.</en>
+      <ru>Агент работает с хабом: читает проекты и задачи и спрашивает, прежде чем что-то добавить или изменить.</ru>
+    </note>
+    <note>
+      <en>New direct chats and rooms are encrypted by default.</en>
+      <ru>Новые личные чаты и комнаты шифруются по умолчанию.</ru>
+    </note>
+    <note>
+      <en>Sending is more reliable: an offline message says at once that it is queued, a delivered one no longer looks queued, and a deleted one stays deleted.</en>
+      <ru>Отправка надёжнее: без сети сразу видно, что сообщение в очереди, доставленное в ней не висит, а удалённое не возвращается.</ru>
+    </note>
+    <note>
+      <en>A message that arrives just as the network drops is no longer lost.</en>
+      <ru>Сообщение, пришедшее в момент обрыва сети, больше не теряется.</ru>
+    </note>
+    <note>
+      <en>Showing or checking your recovery key no longer replaces it. If you opened it more than once before, only the last key you saw works.</en>
+      <ru>Просмотр и проверка ключа восстановления больше не меняют его. Если раньше вы открывали его несколько раз, действует только последний показанный.</ru>
+    </note>
+    <note>
+      <en>The app stops less while it waits for a disk or a server, for example when you switch accounts or open a room.</en>
+      <ru>Приложение реже замирает, ожидая диск или сервер, например при переключении аккаунтов и открытии комнаты.</ru>
+    </note>
+    <note>
+      <en>At start the chat list shows what your device has saved, and a long chat fills in after its first screen.</en>
+      <ru>При запуске список чатов сразу показывает сохранённое на устройстве, а длинная переписка догружается после первого экрана.</ru>
+    </note>
+    <note>
+      <en>While the files you picked are being prepared, the chat says so and lets you cancel.</en>
+      <ru>Пока выбранные файлы готовятся к отправке, чат говорит об этом и даёт отменить.</ru>
+    </note>
+    <note>
+      <en>Signing out ends the session on the server first, and the screen says that it is under way.</en>
+      <ru>При выходе из аккаунта сеанс сначала завершается на сервере, и видно, что выход идёт.</ru>
+    </note>
+    <note>
+      <en>Calls no longer use a default third-party server: handing a group call over is off until you set one.</en>
+      <ru>Для звонков больше нет стороннего сервера по умолчанию: передача группового звонка выключена, пока вы не укажете свой.</ru>
+    </note>
+    <note>
+      <en>If no model is chosen, the agent asks you to pick one before the first message.</en>
+      <ru>Если модель не выбрана, агент предложит выбрать её перед первым сообщением.</ru>
+    </note>
+    <note>
+      <en>The key backup has an optional hybrid mode that resists quantum computers. Only BareChat of this version can read such a backup.</en>
+      <ru>У резервной копии ключей появился необязательный гибридный режим, стойкий к квантовым компьютерам. Такую копию прочитает только BareChat этой версии.</ru>
+    </note>
+  </release>
+</module>
