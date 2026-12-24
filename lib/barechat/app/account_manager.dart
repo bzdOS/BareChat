@@ -238,6 +238,8 @@ class AccountManager extends ChangeNotifier {
 
   Future<void> beginAddAccount() async {
     _pendingHandoffUserId = BareChatBackend().userId;
+    await AppState().endLiveSessions();
+    _keptFiles += await BareChatBackend().keepUnsentMedia();
     await BareChatBackend().init(dbPath: await _freshDbPath());
   }
 
@@ -378,6 +380,10 @@ class AccountManager extends ChangeNotifier {
     final watch = Stopwatch()..start();
     Object? failure;
     try {
+      if (oldUserId != target.userId) {
+        await AppState().endLiveSessions();
+        _keptFiles += await b.keepUnsentMedia();
+      }
       await _stopBackgroundSession(target.userId);
       _activeIndex = index;
       await _persist();
@@ -573,6 +579,15 @@ class AccountManager extends ChangeNotifier {
   }
 
   final Set<String> _starting = {};
+
+  int _keptFiles = 0;
+
+  /// Files kept unsent by the switches since this was last asked, to be told.
+  int takeKeptFiles() {
+    final n = _keptFiles;
+    _keptFiles = 0;
+    return n;
+  }
 
   Future<void> _stopBackgroundSession(String userId) async {
     final session = _background.remove(userId);

@@ -18,6 +18,7 @@ import 'dart:collection' show ListBase;
 import 'dart:math' show Random;
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/app/outgoing_files.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart' show RustSdkBackend;
@@ -2585,6 +2586,59 @@ class ChatController extends ChangeNotifier {
   /// for every call site that has no caption UI (batch file/GIF sends), in
   /// which case the pre-existing filename-as-body behavior is unchanged.
   Future<String?> sendMedia(
+    List<int> bytes,
+    String mimeType,
+    String filename,
+    String msgtype, {
+    List<int>? thumbnailBytes,
+    String? thumbnailMimeType,
+    int? thumbnailWidth,
+    int? thumbnailHeight,
+    int? width,
+    int? height,
+    int? durationMs,
+    String? caption,
+    bool videoNote = false,
+  }) async {
+    // From here to the core the file is only in memory: it is on the list an
+    // account switch waits for and keeps.
+    final listed = OutgoingFiles.count(roomId, filename);
+    if (listed == 0) {
+      OutgoingFiles.expect(
+        OutgoingFile(
+          roomId,
+          filename,
+          mimeType,
+          () async => bytes,
+          caption: caption ?? '',
+        ),
+      );
+    }
+    try {
+      return await _sendMedia(
+        bytes,
+        mimeType,
+        filename,
+        msgtype,
+        thumbnailBytes: thumbnailBytes,
+        thumbnailMimeType: thumbnailMimeType,
+        thumbnailWidth: thumbnailWidth,
+        thumbnailHeight: thumbnailHeight,
+        width: width,
+        height: height,
+        durationMs: durationMs,
+        caption: caption,
+        videoNote: videoNote,
+      );
+    } finally {
+      // Still listed: it never reached the core and never will from here.
+      if (OutgoingFiles.count(roomId, filename) == (listed == 0 ? 1 : listed)) {
+        OutgoingFiles.done(roomId, filename);
+      }
+    }
+  }
+
+  Future<String?> _sendMedia(
     List<int> bytes,
     String mimeType,
     String filename,

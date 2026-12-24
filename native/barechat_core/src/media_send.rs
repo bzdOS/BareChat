@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::outbox::HeldMediaSource;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 /// REQ-CHAT-064/065's own recorded gap ("media/voice sends still go through
 /// their own upload+send path, unchanged by this fix"): routes media/voice
@@ -386,7 +387,10 @@ pub(crate) struct MediaHold {
     db: String,
     key: Option<[u8; 32]>,
     /// Set for a first attempt: what to store if it fails before the queue.
-    source: Option<HeldMediaSource>,
+    source: Option<Arc<HeldMediaSource>>,
+    /// Set for a first attempt: its entry among the sends the queue does not
+    /// hold yet, through which it can be kept from outside.
+    ticket: Option<Ticket>,
     /// Set for a retry: the transaction id of the held row, also the id the queue gets.
     txn: Option<ruma_common::OwnedTransactionId>,
 }
@@ -394,10 +398,12 @@ pub(crate) struct MediaHold {
 impl MediaHold {
     /// None when the account has no store directory (nothing can be kept then).
     pub(crate) fn first(db: Option<&str>, key: Option<&[u8; 32]>, source: HeldMediaSource) -> Option<Self> {
-        Some(Self { db: db?.to_owned(), key: key.copied(), source: Some(source), txn: None })
+        let (db, key, source) = (db?.to_owned(), key.copied(), Arc::new(source));
+        let ticket = Some(Ticket::register(&db, key, source.clone()));
+        Some(Self { db, key, source: Some(source), ticket, txn: None })
     }
     pub(crate) fn existing(db: &str, key: Option<&[u8; 32]>, txn: &str) -> Self {
-        Self { db: db.to_owned(), key: key.copied(), source: None, txn: Some(txn.to_owned().into()) }
+        Self { db: db.to_owned(), key: key.copied(), source: None, ticket: None, txn: Some(txn.to_owned().into()) }
     }
 }
 
@@ -410,7 +416,13 @@ pub(crate) fn hold_media_failure(hold: Option<&MediaHold>, e: String) -> Result<
     let Some(h) = hold else { return Err(e) };
     if let Some(txn) = &h.txn { return Ok(MediaSendOutcome::Failed(txn.to_string(), e)); }
     let Some(src) = &h.source else { return Err(e) };
-    match crate::outbox::held_media_store(&h.db, h.key.as_ref(), src) {
+    let stored = match &h.ticket {
+        // Already kept from outside, under this id.
+        Some(t) if t.held() => Ok(t.txn.to_string()),
+        Some(t) => crate::outbox::held_media_store_as(&h.db, h.key.as_ref(), src, t.txn.as_str()),
+        None => crate::outbox::held_media_store(&h.db, h.key.as_ref(), src),
+    };
+    match stored {
         Ok(txn) => Ok(MediaSendOutcome::Failed(txn, e)),
         Err(_) => Err(e),
     }
@@ -422,8 +434,24 @@ pub(crate) fn hold_media_failure(hold: Option<&MediaHold>, e: String) -> Result<
 /// the event). For a retry the row and its bytes are dropped as soon as the
 /// queue holds the request or the send ended.
 pub(crate) async fn run_media_send_held(state: &AccountState, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration, hold: Option<&MediaHold>) -> Result<MediaSendOutcome, String> {
+    let res = run_media_send_noted(state, room, args, wait, setup_pause, hold).await;
+    if let Some(h) = hold
+        && let Some(t) = &h.ticket
+    {
+        crate::media_reconcile::unmark(&h.db, t.txn.as_str());
+    }
+    res
+}
+
+async fn run_media_send_noted(state: &AccountState, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration, hold: Option<&MediaHold>) -> Result<MediaSendOutcome, String> {
+    // Noted until the send ends: a client closed in the middle leaves the note,
+    // and the next opening of the store finishes the story.
+    let noted = hold.and_then(|h| Some((h, h.ticket.as_ref()?, h.source.as_ref()?)));
+    if let Some((h, t, src)) = noted {
+        crate::media_reconcile::mark(&h.db, h.key.as_ref(), t.txn.as_str(), src);
+    }
     let mut queued = false;
-    let res = run_media_send_inner(state, room, args, wait, setup_pause, hold.and_then(|h| h.txn.clone()), &mut queued).await;
+    let res = run_media_send_inner(state, room, args, wait, setup_pause, hold.and_then(|h| h.txn.clone()), hold.and_then(|h| h.ticket.as_ref()), &mut queued).await;
     match res {
         Err(e) if !queued => hold_media_failure(hold, e),
         other => {
@@ -443,7 +471,7 @@ pub(crate) async fn run_media_send_held(state: &AccountState, room: Room, args: 
 // unnamed `send_raw` (what a vendor bump without `send_raw_with_txn` compiles to)
 // must fail check_core_lints, not pass it and leave the wait watching an id no
 // request was stored under.
-async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration, retry_txn: Option<ruma_common::OwnedTransactionId>, queued: &mut bool) -> Result<MediaSendOutcome, String> {
+async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration, retry_txn: Option<ruma_common::OwnedTransactionId>, ticket: Option<&Ticket>, queued: &mut bool) -> Result<MediaSendOutcome, String> {
     let MediaSendArgs { fname, mime, data: data_vec, config, note, send_token } = args;
     let room_id = room.room_id().to_string();
     let _inflight = send_token.as_ref().map(|t| InflightGuard::register(t, &room_id));
@@ -462,7 +490,9 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
         // The id is chosen here, never learned from the room's update channel
         // (see START_TEXT_SEND_OWN_TXN in timeline.rs).
         let first = retry_txn.is_none();
-        let txn_id = retry_txn.unwrap_or_else(|| ruma_common::TransactionId::new().to_owned());
+        let txn_id = retry_txn
+            .or_else(|| ticket.map(|t| t.txn.clone()))
+            .unwrap_or_else(|| ruma_common::TransactionId::new().to_owned());
         let preparing = first.then(|| PreparingMedia::register(&room_id, &fname, txn_id.clone()));
         // The idle bound of the wait starts only after the guard: its device
         // refresh (own bounds) is setup, not a send standing still.
@@ -520,11 +550,17 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
             // Cancelled during the uploads: nothing was queued, so nothing is sent.
             if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
             note_content = Some(content);
+            if ticket.is_some_and(|t| !t.claim_for_queue()) {
+                return Ok(MediaSendOutcome::Failed(txn_id.to_string(), KEPT_UNSENT.to_string()));
+            }
             #[allow(clippy::disallowed_methods)]
             let handle = queue.send_raw_with_txn(raw, "m.room.message".to_string(), Some(txn_id.clone())).await.map_err(|e| e.to_string())?;
             handle
         } else {
             if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
+            if ticket.is_some_and(|t| !t.claim_for_queue()) {
+                return Ok(MediaSendOutcome::Failed(txn_id.to_string(), KEPT_UNSENT.to_string()));
+            }
             let config = config.txn_id(txn_id.clone());
             queue
                 .send_attachment(fname, mime, data_vec, config)
@@ -532,6 +568,12 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
                 .map_err(|e| e.to_string())?
         };
         *queued = true;
+        if ticket.is_some_and(Ticket::finish) {
+            if let Err(e) = _send_handle.abort().await {
+                tracing::warn!("kept send not taken back from the queue: {e}");
+            }
+            return Ok(MediaSendOutcome::Failed(txn_id.to_string(), KEPT_UNSENT.to_string()));
+        }
         drop(preparing);
         // The queue has the request: the idle bound counts from here. The queue
         // wake and a video note upload above wait on the network before that and
@@ -579,6 +621,144 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
             MediaWaitEnd::Failed(e) => Ok(MediaSendOutcome::Failed(txn_id.to_string(), e)),
             MediaWaitEnd::Queued(idle) => Ok(MediaSendOutcome::Queued(txn_id.to_string(), idle, setup_took)),
         }
+}
+
+/// Why a send kept from outside did not go to the queue.
+const KEPT_UNSENT: &str = "kept unsent: the account was left";
+
+const PREPARING: u8 = 0;
+/// The queue is writing the file to the store: not safe yet.
+const QUEUING: u8 = 1;
+const HELD: u8 = 2;
+
+/// A media send the queue does not hold yet: until it does, closing the client
+/// would lose the file, so it can be written out as a held send instead.
+struct Unqueued {
+    db: String,
+    key: Option<[u8; 32]>,
+    txn: ruma_common::OwnedTransactionId,
+    src: Arc<HeldMediaSource>,
+    state: Arc<AtomicU8>,
+}
+
+static UNQUEUED: std::sync::Mutex<Vec<Unqueued>> = std::sync::Mutex::new(Vec::new());
+/// Signalled when a send leaves [UNQUEUED].
+static UNQUEUED_LEFT: std::sync::Condvar = std::sync::Condvar::new();
+
+/// The send's own side of its [Unqueued] entry.
+pub(crate) struct Ticket {
+    txn: ruma_common::OwnedTransactionId,
+    state: Arc<AtomicU8>,
+}
+
+impl Ticket {
+    fn register(db: &str, key: Option<[u8; 32]>, src: Arc<HeldMediaSource>) -> Self {
+        let txn = ruma_common::TransactionId::new().to_owned();
+        let state = Arc::new(AtomicU8::new(PREPARING));
+        UNQUEUED.lock().unwrap().push(Unqueued { db: db.to_owned(), key, txn: txn.clone(), src, state: state.clone() });
+        Self { txn, state }
+    }
+    /// False when the send has been kept from outside: it must not be queued too.
+    fn claim_for_queue(&self) -> bool {
+        self.state.compare_exchange(PREPARING, QUEUING, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+    }
+    fn held(&self) -> bool {
+        self.state.load(Ordering::SeqCst) == HELD
+    }
+    /// Takes the entry off; true when a held copy had been written meanwhile.
+    fn finish(&self) -> bool {
+        self.forget();
+        self.held()
+    }
+    fn forget(&self) {
+        UNQUEUED.lock().unwrap().retain(|e| e.txn != self.txn);
+        UNQUEUED_LEFT.notify_all();
+    }
+}
+
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        self.forget();
+    }
+}
+
+/// `txn` is a send of this process the queue does not hold yet.
+pub(crate) fn is_unqueued(txn: &str) -> bool {
+    UNQUEUED.lock().unwrap().iter().any(|e| e.txn.as_str() == txn)
+}
+
+/// Returns once the queue holds every media send of `db`, or after `limit`.
+pub(crate) fn wait_queued(db: &str, limit: Duration) {
+    let entries = UNQUEUED.lock().unwrap();
+    let _ = UNQUEUED_LEFT.wait_timeout_while(entries, limit, |e| {
+        e.iter().any(|e| e.db == db && e.state.load(Ordering::SeqCst) != HELD)
+    });
+}
+
+/// Writes out every media send of `db` still before the queue as a held send:
+/// it stays listed in its chat, unsent, to be retried or discarded. Returns how
+/// many were kept.
+pub(crate) fn hold_unqueued(db: &str) -> usize {
+    let entries = UNQUEUED.lock().unwrap();
+    let mut kept = 0;
+    for e in entries.iter().filter(|e| e.db == db) {
+        let before = e.state.swap(HELD, Ordering::SeqCst);
+        if before == HELD {
+            continue;
+        }
+        match crate::outbox::held_media_store_as(&e.db, e.key.as_ref(), &e.src, e.txn.as_str()) {
+            Ok(_) => kept += 1,
+            Err(err) => {
+                e.state.store(before, Ordering::SeqCst);
+                tracing::warn!("media send not kept: {err}");
+            }
+        }
+    }
+    kept
+}
+
+/// Before the store is closed: waits up to `wait_ms` for the media sends to
+/// reach the queue, then keeps the rest. Returns how many were kept. Blocks.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_hold_unqueued_media(handle: *mut BareChatClient, wait_ms: i32) -> i32 {
+    let bc = handle_ref!(handle, -1);
+    bc.db_path.as_deref().map_or(0, |db| {
+        wait_queued(db, Duration::from_millis(wait_ms.max(0) as u64));
+        hold_unqueued(db) as i32
+    })
+}
+
+/// Keeps a file the person sent that never reached a send: listed unsent in
+/// its chat, to be retried or discarded. 0 when kept.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_hold_media(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    data: *const u8,
+    len: i32,
+    mime_type: *const c_char,
+    filename: *const c_char,
+    caption: *const c_char,
+) -> i32 {
+    let bc = handle_ref!(handle, -1);
+    let bytes = if data.is_null() { Vec::new() }
+        else { unsafe { std::slice::from_raw_parts(data, len.max(0) as usize) }.to_vec() };
+    let src = HeldMediaSource {
+        room_id: ffi_core::cstr_arg!(bc, room_id).to_owned(),
+        fname: ffi_core::cstr_arg!(bc, filename).to_owned(),
+        mime: ffi_core::cstr_arg!(bc, mime_type).to_owned(),
+        caption: ffi_core::cstr_arg!(bc, caption).to_owned(),
+        reply_event_id: String::new(),
+        info_json: "{}".to_string(),
+        thumb_mime: String::new(),
+        data: bytes,
+        thumb: None,
+    };
+    let Some(db) = bc.db_path.as_deref() else { return -1 };
+    match crate::outbox::held_media_store(db, bc.store_key.as_ref(), &src) {
+        Ok(_) => 0,
+        Err(e) => { set_err(bc, e); -1 }
+    }
 }
 
 /// How the wait for one media send ended.
@@ -868,5 +1048,30 @@ pub extern "C" fn barechat_cancel_send(
     match bc.rt.block_on(cancel_send(&client, db.as_deref(), &rid, local)) {
         Ok(o) => to_c_string(&o.to_json()),
         Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+#[cfg(test)]
+mod keep_wait_tests {
+    use super::*;
+
+    #[test]
+    fn the_wait_ends_when_the_send_has_left() {
+        let src = Arc::new(HeldMediaSource {
+            room_id: "!r:x".into(), fname: "f".into(), mime: "text/plain".into(), caption: String::new(),
+            reply_event_id: String::new(), info_json: "{}".into(), thumb_mime: String::new(), data: vec![1], thumb: None,
+        });
+        let ticket = Ticket::register("wait-test", None, src);
+        let at = std::time::Instant::now();
+        wait_queued("wait-test", Duration::from_millis(100));
+        assert!(at.elapsed() >= Duration::from_millis(100), "it is still on its way");
+        let leaves = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            drop(ticket);
+        });
+        let at = std::time::Instant::now();
+        wait_queued("wait-test", Duration::from_secs(20));
+        assert!(at.elapsed() < Duration::from_secs(10), "woken, not timed out");
+        leaves.join().unwrap();
     }
 }

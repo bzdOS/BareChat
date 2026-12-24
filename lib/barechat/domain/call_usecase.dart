@@ -89,8 +89,20 @@ class CallUseCase {
   /// constructor call working — just returning the same instance every
   /// time — avoids touching those call sites.
   static CallUseCase? _instance;
-  factory CallUseCase(MatrixBackend backend) =>
-      _instance ??= CallUseCase._(backend);
+  /// One per core: a switch of account brings another core, and the engine of
+  /// the one left is put away.
+  factory CallUseCase(MatrixBackend backend) {
+    final old = _instance;
+    if (old != null && identical(old._backend, backend)) return old;
+    if (old != null) {
+      unawaited(old._signalSub?.cancel());
+      if (old._activeCall != null) unawaited(old._teardown(notifyEnded: true));
+    }
+    return _instance = CallUseCase._(backend);
+  }
+
+  /// The engine in use, if a call was ever possible in this run.
+  static CallUseCase? get current => _instance;
 
   CallUseCase._(this._backend);
 

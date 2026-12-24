@@ -934,6 +934,9 @@
         case '':
           rc = lib.lookupFunction<Int32 Function(Pointer<Void>),
               int Function(Pointer<Void>)>(symbol)(handle);
+        case 'i':
+          rc = lib.lookupFunction<_HoldUnqueuedMediaC,
+              _HoldUnqueuedMediaDart>(symbol)(handle, args[0] as int);
         case 's':
           rc = lib.lookupFunction<_DeleteDeviceC, _DeleteDeviceDart>(symbol)(
               handle, ptrs[0]);
@@ -2329,6 +2332,39 @@
   }
 
   @override
+  Future<int> holdUnqueuedMedia(Duration wait) async {
+    if (_handle == nullptr) return 0;
+    final address = _liveAddress;
+    // Not on a write lane: a write still waiting there must not delay this.
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_hold_unqueued_media', address, [wait.inMilliseconds]));
+    final n = int.tryParse(r[0]) ?? 0;
+    return n < 0 ? 0 : n;
+  }
+
+  @override
+  bool holdMedia(
+    String roomId,
+    List<int> data,
+    String mimeType,
+    String filename,
+    String caption,
+  ) {
+    if (_handle == nullptr) return false;
+    final r = _toUtf8(roomId);
+    final mime = _toUtf8(mimeType);
+    final name = _toUtf8(filename);
+    final cap = _toUtf8(caption);
+    final ptr = _mallocBytes(data);
+    try {
+      return _holdMedia(_handle, r, ptr, data.length, mime, name, cap) == 0;
+    } finally {
+      malloc.free(r); malloc.free(mime); malloc.free(name); malloc.free(cap);
+      malloc.free(ptr);
+    }
+  }
+
+  @override
   Future<String?> sendMessageOnce(
       String roomId, String jsonContent, String transactionId) async {
     _check();
@@ -2431,9 +2467,11 @@
   /// text the blocking call's `{"error": ...}` carried. Same 5-minute cap as
   /// _awaitJob.
   Future<Map<String, dynamic>> _pollSendJob(String op, String what) async {
+    final mine = _handle;
     final po = _toUtf8(op);
     try {
       for (var i = 0; i < 15000; i++) {
+        if (_handle != mine) throw const SessionClosedError();
         final ptr = _jobPoll(_handle, po);
         final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
         if (data.isNotEmpty) return data;

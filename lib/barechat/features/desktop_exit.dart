@@ -93,6 +93,9 @@ class DesktopExitController {
       }
       // Background sessions first: each holds its own native client, and the
       // active one is the last to go.
+      await BareChatBackend().keepUnsentMedia(
+        limit: const Duration(seconds: 5),
+      );
       AccountManager().disposeBackgroundSessions();
       BareChatBackend().dispose();
     } catch (e) {

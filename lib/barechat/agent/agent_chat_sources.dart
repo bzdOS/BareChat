@@ -20,7 +20,11 @@ const agentChatUser = 'me';
 const agentChatAgent = 'agent';
 
 class AgentChatSources {
-  AgentChatSources({required this.store, required this.currentConversation});
+  AgentChatSources({required this.store, required this.currentConversation})
+    : _session = BareChatBackend().session;
+
+  /// The account the tools were offered under: after it is left they see none.
+  final int _session;
 
   final AgentStore store;
 
@@ -34,7 +38,7 @@ class AgentChatSources {
   /// messages and sending into them do, so without one there are none to list,
   /// read or search, and the tools say so instead of returning what the
   /// previous session left in the room store.
-  bool get signedIn => _backend.isLoggedIn;
+  bool get signedIn => _backend.session == _session && _backend.isLoggedIn;
 
   BCRoom? _joined(String id) {
     if (!signedIn) return null;

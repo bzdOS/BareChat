@@ -32,6 +32,8 @@ class _Proxy {
   final Uri target;
   final _client = HttpClient()..autoUncompress = false;
   bool refuseSends = false;
+  /// Sync answers wait while set: what is new on the server has not arrived.
+  bool holdSync = false;
   int loseAnswers = 0;
   int lost = 0;
 
@@ -63,6 +65,9 @@ class _Proxy {
       });
       await out.addStream(request);
       final reply = await out.close();
+      while (holdSync && request.uri.path.endsWith('/sync')) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
       if (send && loseAnswers > 0) {
         loseAnswers--;
         await reply.drain<void>();
@@ -210,8 +215,9 @@ class _Stand {
     await dir.delete(recursive: true);
   }
 
+  /// In the core's own store: the list shows a created room before sync does.
   Future<void> _hasRoom(String what) =>
-      _until(() async => backend.rooms.any((r) => r.id == roomId), what);
+      _until(() async => await backend.getRoom(roomId) != null, what);
 
   /// Closing and opening the app, as far as the store and the core go.
   Future<void> restart() async {
@@ -298,6 +304,27 @@ void main() {
       stand.proxy.refuseSends = false;
       await stand.restart();
       await stand.holds(1, 'the core held it across a restart');
+    },
+    skip: noServer ? 'BC_WIRE_HS is not set' : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'a message scheduled into a room sync has not brought yet waits for it',
+    () async {
+      final stand = await _Stand.open(hs!);
+      stand.proxy.holdSync = true;
+      stand.roomId = (await stand.backend.createRoom(name: 'new'))!;
+      final sent = stand.due('early');
+      await Future<void>.delayed(const Duration(seconds: 5));
+      expect(
+        stand._prefs.getStringList('scheduled_messages')?.join() ?? '',
+        isNot(contains('failure')),
+        reason: 'not having the room yet is not being refused',
+      );
+      stand.proxy.holdSync = false;
+      await sent;
+      await stand.holds(1, 'scheduled into a new room');
     },
     skip: noServer ? 'BC_WIRE_HS is not set' : false,
     timeout: const Timeout(Duration(minutes: 5)),

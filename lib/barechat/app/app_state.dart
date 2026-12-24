@@ -12,14 +12,15 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/push_usecase.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/notification_decision.dart';
 import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
@@ -76,8 +77,9 @@ class AppState extends ChangeNotifier {
   /// REQ-CALL-001/002/003: real WebRTC call engine — single instance
   /// (enforced by [CallUseCase]'s own singleton factory too), so an
   /// incoming-call subscription set up once here survives navigation.
-  CallUseCase? _calls;
-  CallUseCase get calls => _calls ??= CallUseCase(backend.backend);
+  CallUseCase get calls => backend.isInitialized
+      ? CallUseCase(backend.backend)
+      : CallUseCase.current ?? CallUseCase(backend.backend);
 
   /// REQ-CHAT-047: local "Send Later" scheduler — single instance, started
   /// from [init] once the backend is available.
@@ -93,8 +95,26 @@ class AppState extends ChangeNotifier {
   /// restarts (see location_beacon_usecase.dart's doc comment for the
   /// documented process-liveness scope this implies).
   LocationBeaconUseCase? _locationBeacon;
-  LocationBeaconUseCase get locationBeacon =>
-      _locationBeacon ??= LocationBeaconUseCase(backend.backend);
+  MatrixBackend? _beaconCore;
+  LocationBeaconUseCase get locationBeacon {
+    final core = backend.isInitialized ? backend.backend : _beaconCore;
+    if (_locationBeacon == null || !identical(core, _beaconCore)) {
+      _beaconCore = core ?? backend.backend;
+      _locationBeacon = LocationBeaconUseCase(_beaconCore!);
+    }
+    return _locationBeacon!;
+  }
+
+  /// What goes on by itself under the open account ends before it is left: a
+  /// call is hung up and live location stops, both still as that account.
+  Future<void> endLiveSessions() async {
+    try {
+      await CallUseCase.current?.hangUp().timeout(const Duration(seconds: 3));
+    } catch (e) {
+      debugPrint('Call not hung up before leaving the account: $e');
+    }
+    await _locationBeacon?.stopAll();
+  }
 
   // ── settings cache (generated from requirements/settings.xml) ──────
   final Map<String, bool> _bools = {};

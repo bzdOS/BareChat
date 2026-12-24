@@ -8,23 +8,42 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:barechat/barechat/app/account_drafts.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/notification_target.dart';
 import 'package:barechat/barechat/domain/notification_strings.dart';
 
-const _key = 'unsent_replies';
+const _kind = 'unsent_reply';
+
+/// Where 0.7.1 kept them.
+const _oldPrefsKey = 'unsent_replies';
+
+/// Account, room and text of each, oldest first.
+Future<Map<String, String>> _kept() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  await DeviceRecords.instance.movePrefs(prefs, _kind, [_oldPrefsKey], () {
+    final old = prefs.getStringList(_oldPrefsKey) ?? const [];
+    return [
+      for (final (i, entry) in old.indexed)
+        RecordOp.put(_kind, '0/${'$i'.padLeft(6, '0')}', entry),
+    ];
+  });
+  return DeviceRecords.instance.list(_kind);
+}
 
 /// A reply typed into a notification that could not be sent: the text waits as
 /// a draft of that chat, and a notification with it says it was not sent. It
-/// may come from a background isolate, so it goes through preferences.
+/// may come from a background isolate, so it goes through the device records.
 Future<void> keepUnsentReply(NotificationTarget target, String text) async {
   try {
     final account = target.account;
     if (account != null) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.reload();
-      await prefs.setStringList(_key, [
-        ...?prefs.getStringList(_key),
-        jsonEncode([account, target.roomId, text]),
+      await DeviceRecords.instance.apply([
+        RecordOp.put(
+          _kind,
+          '${DateTime.now().microsecondsSinceEpoch}',
+          jsonEncode([account, target.roomId, text]),
+        ),
       ]);
     }
   } catch (e) {
@@ -56,12 +75,12 @@ Future<void> keepUnsentReply(NotificationTarget target, String text) async {
 /// typed there; true when there was something. A chat asks as it opens.
 Future<bool> takeUnsentReplies() async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    final kept = prefs.getStringList(_key);
-    if (kept == null || kept.isEmpty) return false;
-    await prefs.remove(_key);
-    for (final entry in kept) {
+    final kept = await _kept();
+    if (kept.isEmpty) return false;
+    await DeviceRecords.instance.apply([
+      for (final id in kept.keys) RecordOp.delete(_kind, id),
+    ]);
+    for (final entry in kept.values) {
       final [account, room, text] = (jsonDecode(entry) as List).cast<String>();
       AccountDrafts.add(account, room, text);
     }
@@ -75,13 +94,11 @@ Future<bool> takeUnsentReplies() async {
 /// A signed-out account leaves no reply behind.
 Future<void> forgetUnsentReplies(String userId) async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    final kept = prefs.getStringList(_key);
-    if (kept == null) return;
-    await prefs.setStringList(_key, [
-      for (final entry in kept)
-        if ((jsonDecode(entry) as List).first != userId) entry,
+    final kept = await _kept();
+    await DeviceRecords.instance.apply([
+      for (final entry in kept.entries)
+        if ((jsonDecode(entry.value) as List).first == userId)
+          RecordOp.delete(_kind, entry.key),
     ]);
   } catch (e) {
     debugPrint('Unsent replies not removed: ${e.runtimeType}');

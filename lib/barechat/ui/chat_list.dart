@@ -2200,7 +2200,7 @@ class BCChatListController extends BCChatListState
     final confirm = await confirmDialog(
       context,
       title: l10n.logout,
-      message: l10n.areYouSureYouWantToLogout,
+      message: logoutQuestion(l10n),
       confirmLabel: l10n.logout,
       destructive: true,
     );
@@ -2228,7 +2228,7 @@ class BCChatListController extends BCChatListState
     final confirm = await confirmDialog(
       context,
       title: l10n.logout,
-      message: l10n.areYouSureYouWantToLogout,
+      message: logoutQuestion(l10n),
       confirmLabel: l10n.logout,
       destructive: true,
     );

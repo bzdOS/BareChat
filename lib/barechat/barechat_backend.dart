@@ -11,6 +11,8 @@
 /// END_BARECHAT_BACKEND
 
 import 'dart:async';
+import 'package:barechat/barechat/app/outgoing_files.dart';
+import 'package:barechat/barechat/domain/keeps_media.dart';
 import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/session_backend.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
@@ -121,6 +123,7 @@ class BareChatBackend extends ChangeNotifier {
   @visibleForTesting
   static void injectTestBackend(MatrixBackend mock) {
     _instance._backend = mock;
+    OutgoingFiles.clear();
     _instance._resetUploadLimit();
     _testBackend = mock;
     _instance._dbPath = null;
@@ -151,6 +154,7 @@ class BareChatBackend extends ChangeNotifier {
     _instance._syncOrNull?.stop();
     _instance._roomLive = false;
     _instance._backend = null;
+    OutgoingFiles.clear();
     _instance._resetUploadLimit();
     _instance._auth = null;
     _instance._hasSynced = false;
@@ -993,24 +997,65 @@ class BareChatBackend extends ChangeNotifier {
     int? thumbnailWidth,
     int? thumbnailHeight,
     String? sendToken,
-  }) => _backend!.sendMedia(
-    roomId,
-    data,
-    mimeType,
-    filename,
-    caption: caption,
-    replyEventId: replyEventId,
-    width: width,
-    height: height,
-    durationMs: durationMs,
-    isVoice: isVoice,
-    videoNote: videoNote,
-    thumbnailBytes: thumbnailBytes,
-    thumbnailMimeType: thumbnailMimeType,
-    thumbnailWidth: thumbnailWidth,
-    thumbnailHeight: thumbnailHeight,
-    sendToken: sendToken,
-  );
+  }) {
+    // Kept unsent while it was waiting for its turn: it must not go twice.
+    if (!OutgoingFiles.hand(roomId, filename)) {
+      return Future.error(const MessageCancelledException());
+    }
+    OutgoingFiles.sending++;
+    return _backend!
+        .sendMedia(
+          roomId,
+          data,
+          mimeType,
+          filename,
+          caption: caption,
+          replyEventId: replyEventId,
+          width: width,
+          height: height,
+          durationMs: durationMs,
+          isVoice: isVoice,
+          videoNote: videoNote,
+          thumbnailBytes: thumbnailBytes,
+          thumbnailMimeType: thumbnailMimeType,
+          thumbnailWidth: thumbnailWidth,
+          thumbnailHeight: thumbnailHeight,
+          sendToken: sendToken,
+        )
+        .whenComplete(OutgoingFiles.sent);
+  }
+
+  /// Before this account's store is closed: waits up to [limit] for the files
+  /// being sent to be safe in the send queue, then keeps the rest unsent in
+  /// their chats. Returns how many were kept, and so are not on their way.
+  Future<int> keepUnsentMedia({
+    Duration limit = const Duration(seconds: 10),
+  }) async {
+    final b = _backend;
+    if (b is! KeepsUnsentMedia) return 0;
+    final keeper = b as KeepsUnsentMedia;
+    final waited = Stopwatch()..start();
+    if (!OutgoingFiles.isEmpty) {
+      await OutgoingFiles.drained().timeout(limit, onTimeout: () {});
+    }
+    final rest = limit - waited.elapsed;
+    var kept = await keeper.holdUnqueuedMedia(
+      rest.isNegative ? Duration.zero : rest,
+    );
+    for (final file in OutgoingFiles.takeAll()) {
+      final data = await file.bytes();
+      if (keeper.holdMedia(
+        file.roomId,
+        data,
+        file.mime,
+        file.name,
+        file.caption,
+      )) {
+        kept++;
+      }
+    }
+    return kept;
+  }
   Future<bool> cancelSend(String roomId, String localId) =>
       _backend!.cancelSend(roomId, localId);
   Future<Map<String, dynamic>?> prepareStickerMedia(

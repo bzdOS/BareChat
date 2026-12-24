@@ -234,6 +234,23 @@ functions:
       - {name: op, type: string}
       - {name: send_token, type: string}
     ret: i32
+  # Media sends the queue does not hold yet, asked before a store is closed
+  # (account switch, window close), and the ways to keep them.
+  - name: barechat_hold_unqueued_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: wait_ms, type: i32}
+    ret: i32
+  - name: barechat_hold_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: data, type: bytes}
+      - {name: len, type: i32}
+      - {name: mime_type, type: string}
+      - {name: filename, type: string}
+      - {name: caption, type: string}
+    ret: i32
   # barechat_send_message_start under a transaction id the caller keeps: asked
   # again with it, the core answers queued for what it already holds and the
   # server drops what it already has. Used by sendMessageOnce (scheduled send).

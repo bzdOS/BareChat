@@ -260,6 +260,41 @@ class SyncUseCase {
   /// the narrower `MatrixBackend` interface. Null on platforms/tests that
   /// don't wire it; avatar-in-notification (#664) then just degrades to no
   /// large icon.
+  /// A message older than this is not news on its own: the rooms holding such
+  /// are told in one notification with their count. The same for the open
+  /// account and for those behind it.
+  static const Duration freshFor = Duration(hours: 12);
+
+  final Set<String> _missedRooms = {};
+
+  bool _isMissed(BCEvent ev) =>
+      ev.originServerTs > 0 &&
+      DateTime.now().millisecondsSinceEpoch - ev.originServerTs >
+          freshFor.inMilliseconds;
+
+  Future<void> _showMissed() async {
+    try {
+      final l10n = await loadNotificationL10n();
+      final id = 'missed:${_accountKey ?? _backend.userId}'.hashCode;
+      await noteNotificationShown(id);
+      await _notifPlugin?.show(
+        id: id,
+        title: l10n.notificationMissedTitle,
+        body: l10n.notificationMissedRooms(_missedRooms.length),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'messages',
+            l10n.messages,
+            importance: Importance.defaultImportance,
+          ),
+          iOS: const DarwinNotificationDetails(),
+        ),
+      );
+    } catch (e) {
+      debugPrint('missed messages not announced: $e');
+    }
+  }
+
   SyncUseCase(
     this._backend, {
     void Function(NotificationResponse)? onNotificationResponse,
@@ -447,6 +482,7 @@ class SyncUseCase {
     int gen,
   ) async {
     try {
+      var missed = false;
       for (final (room, ev) in candidates) {
         try {
           if (gen != _loopGen) break;
@@ -459,11 +495,16 @@ class SyncUseCase {
             isNotice: ev.messageType == 'm.notice',
           );
           if (!notify || gen != _loopGen) continue;
+          if (_isMissed(ev)) {
+            if (_missedRooms.add(room.id)) missed = true;
+            continue;
+          }
           await _showRoomNotification(room, ev);
         } catch (e) {
           debugPrint('notification failed for ${room.id}: $e');
         }
       }
+      if (missed && gen == _loopGen) await _showMissed();
     } catch (e) {
       debugPrint('notification batch failed: $e');
     }

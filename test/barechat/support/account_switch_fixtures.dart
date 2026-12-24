@@ -144,6 +144,18 @@ class SwitchCore implements RustSdkBackend {
     'ok': true,
   };
 
+  // Nothing is being sent through the scripted core.
+  @override
+  Future<int> holdUnqueuedMedia(Duration wait) async => 0;
+  @override
+  bool holdMedia(
+    String roomId,
+    List<int> data,
+    String mimeType,
+    String filename,
+    String caption,
+  ) => false;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

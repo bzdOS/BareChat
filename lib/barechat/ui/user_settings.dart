@@ -673,7 +673,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
     final confirm = await confirmDialog(
       context,
       title: l10n.logout,
-      message: l10n.userSettingsLogoutConfirm(account),
+      message: logoutQuestion(l10n, l10n.userSettingsLogoutConfirm(account)),
       confirmLabel: l10n.logout,
       cancelLabel: l10n.cancel,
       destructive: true,

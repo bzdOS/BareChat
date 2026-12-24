@@ -564,6 +564,20 @@ pub(crate) async fn re_drive_recoverable_echoes(client: &Client, room_ids: &[rum
     }
 }
 
+/// The SDK respawns sending only for rooms with a request of their own. One
+/// whose upload has gone and whose event is still a dependent request (the
+/// client closed between the two) would wait for the next send in that room:
+/// opening its queue sends it.
+pub(crate) async fn open_queues_with_dependents(client: &Client) {
+    for room in client.joined_rooms() {
+        let store = client.state_store();
+        let waiting = store.load_dependent_queued_requests(room.room_id()).await.is_ok_and(|d| !d.is_empty());
+        if waiting {
+            let _ = room.send_queue().subscribe().await;
+        }
+    }
+}
+
 /// A failed outbox row of `room_id` (see [FAILED_BEFORE_QUEUE]) by its transaction id:
 /// (content JSON, event type), or None when there is none.
 pub(crate) fn failed_outbox_row(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str) -> Option<(String, String)> {
@@ -882,7 +896,22 @@ fn held_msgtype(mime: &str) -> &'static str {
 /// (so a row never exists without its bytes). Returns the transaction id; on
 /// any error nothing is left behind.
 pub(crate) fn held_media_store(db: &str, key: Option<&[u8; 32]>, src: &HeldMediaSource) -> Result<String, String> {
-    let txn = ruma_common::TransactionId::new().to_string();
+    held_media_store_as(db, key, src, ruma_common::TransactionId::new().as_str())
+}
+
+/// The unsent entry of a file whose bytes are gone: named in its chat, with
+/// nothing to retry.
+pub(crate) fn held_entry_without_file(db: &str, key: Option<&[u8; 32]>, src: &HeldMediaSource, txn: &str) -> Result<String, String> {
+    let body = if src.caption.is_empty() { src.fname.clone() } else { src.caption.clone() };
+    let content = serde_json::json!({"body": body, "msgtype": held_msgtype(&src.mime), "filename": src.fname});
+    outbox_insert_typed(db, &src.room_id, &content.to_string(), Some(txn), key, HELD_MEDIA_EVENT_TYPE)?;
+    outbox_mark_failed(db, txn, FAILED_BEFORE_QUEUE)?;
+    Ok(txn.to_owned())
+}
+
+/// [held_media_store] under a transaction id already chosen for the send.
+pub(crate) fn held_media_store_as(db: &str, key: Option<&[u8; 32]>, src: &HeldMediaSource, txn: &str) -> Result<String, String> {
+    let txn = txn.to_owned();
     let result = (|| {
         write_held_file(db, &txn, &src.room_id, "bin", &src.data, key)?;
         if let Some(t) = &src.thumb { write_held_file(db, &txn, &src.room_id, "thumb", t, key)?; }

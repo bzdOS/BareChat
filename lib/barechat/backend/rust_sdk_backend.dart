@@ -10,6 +10,7 @@ import 'package:barechat/barechat/domain/chat_list_event_sink.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
+import 'package:barechat/barechat/domain/keeps_media.dart';
 import 'package:barechat/barechat/domain/sends_once.dart';
 import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/domain/latest_wins_sender.dart';
@@ -129,6 +130,12 @@ typedef _SendMessageStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Point
 
 typedef _SendMessageTokenStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendMessageTokenStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _HoldUnqueuedMediaC = Int32 Function(Pointer<Void>, Int32);
+typedef _HoldUnqueuedMediaDart = int Function(Pointer<Void>, int);
+
+typedef _HoldMediaC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _HoldMediaDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _SendMessageTxnStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendMessageTxnStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
@@ -600,7 +607,7 @@ typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
 /// purpose: The real backend over the Rust SDK's C ABI: owns the native
 /// handle, drives sync jobs, and reports the session end to the router.
-class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource, SendsOnce {
+class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource, SendsOnce, KeepsUnsentMedia {
   DynamicLibrary? _lib;
   // Set only by withLookup: native symbols come from it before the library.
   Function? Function(String symbol)? _fakeLookup;
@@ -638,6 +645,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _GetRoomStartDart _getRoomStart;
   late final _SendMessageStartDart _sendMessageStart;
   late final _SendMessageTokenStartDart _sendMessageTokenStart;
+  late final _HoldMediaDart _holdMedia;
   late final _SendMessageTxnStartDart _sendMessageTxnStart;
   late final _SendEventStartDart _sendEventStart;
   late final _SendReactionStartDart _sendReactionStart;
@@ -783,6 +791,10 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _getRoomStart = PerfTrace.w3('get_room_start', _native<_GetRoomStartDart>('barechat_get_room_start', () => _lib!.lookupFunction<_GetRoomStartC, _GetRoomStartDart>('barechat_get_room_start')));
     _sendMessageStart = PerfTrace.w4('send_message_start', _native<_SendMessageStartDart>('barechat_send_message_start', () => _lib!.lookupFunction<_SendMessageStartC, _SendMessageStartDart>('barechat_send_message_start')));
     _sendMessageTokenStart = PerfTrace.w5('send_message_token_start', _native<_SendMessageTokenStartDart>('barechat_send_message_token_start', () => _lib!.lookupFunction<_SendMessageTokenStartC, _SendMessageTokenStartDart>('barechat_send_message_token_start')));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_HoldUnqueuedMediaC, _HoldUnqueuedMediaDart>('barechat_hold_unqueued_media');
+    _holdMedia = PerfTrace.w7('hold_media', _native<_HoldMediaDart>('barechat_hold_media', () => _lib!.lookupFunction<_HoldMediaC, _HoldMediaDart>('barechat_hold_media')));
     _sendMessageTxnStart = PerfTrace.w5('send_message_txn_start', _native<_SendMessageTxnStartDart>('barechat_send_message_txn_start', () => _lib!.lookupFunction<_SendMessageTxnStartC, _SendMessageTxnStartDart>('barechat_send_message_txn_start')));
     _sendEventStart = PerfTrace.w6('send_event_start', _native<_SendEventStartDart>('barechat_send_event_start', () => _lib!.lookupFunction<_SendEventStartC, _SendEventStartDart>('barechat_send_event_start')));
     // Resolved here only so a core missing this symbol fails at init; the
@@ -1183,6 +1195,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// Waits on a Rust wake callback (NativeCallable.listener) when available;
   /// falls back to 100ms polling. Timeout safety kept (maxIters * 100ms).
   Future<Map<String, dynamic>> _awaitJob(String op, {String action = 'Job', int maxIters = 3000}) async {
+    final mine = _handle;
     final reg = _jobRegisterWake;
     NativeCallable<Void Function(Int32)>? callable;
     Completer<void>? completer;
@@ -1199,6 +1212,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     }
     try {
       for (var i = 0; i < maxIters; i++) {
+        if (_handle != mine) throw const SessionClosedError();
         final p = _toUtf8(op);
         final ptr = _jobPoll(_handle, p);
         malloc.free(p);
@@ -2253,6 +2267,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         case '':
           rc = lib.lookupFunction<Int32 Function(Pointer<Void>),
               int Function(Pointer<Void>)>(symbol)(handle);
+        case 'i':
+          rc = lib.lookupFunction<_HoldUnqueuedMediaC,
+              _HoldUnqueuedMediaDart>(symbol)(handle, args[0] as int);
         case 's':
           rc = lib.lookupFunction<_DeleteDeviceC, _DeleteDeviceDart>(symbol)(
               handle, ptrs[0]);
@@ -3971,6 +3988,39 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   @override
+  Future<int> holdUnqueuedMedia(Duration wait) async {
+    if (_handle == nullptr) return 0;
+    final address = _liveAddress;
+    // Not on a write lane: a write still waiting there must not delay this.
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_hold_unqueued_media', address, [wait.inMilliseconds]));
+    final n = int.tryParse(r[0]) ?? 0;
+    return n < 0 ? 0 : n;
+  }
+
+  @override
+  bool holdMedia(
+    String roomId,
+    List<int> data,
+    String mimeType,
+    String filename,
+    String caption,
+  ) {
+    if (_handle == nullptr) return false;
+    final r = _toUtf8(roomId);
+    final mime = _toUtf8(mimeType);
+    final name = _toUtf8(filename);
+    final cap = _toUtf8(caption);
+    final ptr = _mallocBytes(data);
+    try {
+      return _holdMedia(_handle, r, ptr, data.length, mime, name, cap) == 0;
+    } finally {
+      malloc.free(r); malloc.free(mime); malloc.free(name); malloc.free(cap);
+      malloc.free(ptr);
+    }
+  }
+
+  @override
   Future<String?> sendMessageOnce(
       String roomId, String jsonContent, String transactionId) async {
     _check();
@@ -4073,9 +4123,11 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// text the blocking call's `{"error": ...}` carried. Same 5-minute cap as
   /// _awaitJob.
   Future<Map<String, dynamic>> _pollSendJob(String op, String what) async {
+    final mine = _handle;
     final po = _toUtf8(op);
     try {
       for (var i = 0; i < 15000; i++) {
+        if (_handle != mine) throw const SessionClosedError();
         final ptr = _jobPoll(_handle, po);
         final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
         if (data.isNotEmpty) return data;

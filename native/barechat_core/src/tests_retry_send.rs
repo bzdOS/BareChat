@@ -28,6 +28,8 @@ mod retry_pending_send_tests {
         uploads: std::sync::Mutex<usize>,
         send_status: AtomicU16,
         upload_status: AtomicU16,
+        hold_send: std::sync::atomic::AtomicBool,
+        hold_upload: std::sync::atomic::AtomicBool,
     }
     type State = Arc<Mock>;
 
@@ -93,6 +95,7 @@ mod retry_pending_send_tests {
                         sync_body()
                     } else if method == "PUT" && path.contains("/send/") {
                         st.puts.lock().unwrap().push(path.clone());
+                        if st.hold_send.load(Ordering::SeqCst) { std::future::pending::<()>().await; }
                         let code = st.send_status.load(Ordering::SeqCst);
                         if code != 200 {
                             status = status_line(code);
@@ -110,16 +113,19 @@ mod retry_pending_send_tests {
                         "{\"m.upload.size\":52428800}".to_string()
                     } else if method == "POST" && path.contains("/media/") && path.contains("/upload") {
                         *st.uploads.lock().unwrap() += 1;
+                        if st.hold_upload.load(Ordering::SeqCst) { std::future::pending::<()>().await; }
                         let code = st.upload_status.load(Ordering::SeqCst);
                         if code != 200 {
                             status = status_line(code);
                             "{\"errcode\":\"M_TOO_LARGE\",\"error\":\"too big\"}".to_string()
                         } else {
-                            "{\"content_uri\":\"mxc://localhost/uploaded\"}".to_string()
+                            format!("{{\"content_uri\":\"mxc://localhost/uploaded{}\"}}", *st.uploads.lock().unwrap())
                         }
                     } else if (path.contains("/state/") || path.contains("/account_data/")) && method == "GET" {
                         status = "404 Not Found";
                         "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"not found\"}".to_string()
+                    } else if path.contains("/joined_rooms") {
+                        serde_json::json!({"joined_rooms": [ROOM, "!later:localhost"]}).to_string()
                     } else if path.contains("/keys/upload") {
                         "{\"one_time_key_counts\":{}}".to_string()
                     } else if path.contains("/keys/query") {
@@ -221,6 +227,309 @@ mod retry_pending_send_tests {
                 Err(_) => panic!("no local echo"),
             }
         }
+    }
+
+    /// The app closed after the upload went and before its event was made a
+    /// request: the room is left with a dependent request only. After the
+    /// restart the resume of the queue sends it, with nothing sent by hand.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_send_left_as_a_dependent_request_goes_after_a_restart() {
+        use matrix_sdk_base::store::SentRequestKey;
+        init_logging();
+        let (addr, store, server, st) = setup("dep", 200, 200).await;
+        let dir = store.clone();
+        tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+                room.send_queue().set_enabled(false);
+                queue_media(&room).await;
+                // What the queue writes when the upload has gone.
+                let db = c.state_store();
+                let requests = db.load_send_queue_requests(room.room_id()).await.unwrap();
+                assert_eq!(requests.len(), 1, "the upload");
+                let upload = requests[0].transaction_id.clone();
+                let sent: SentRequestKey = serde_json::from_value(serde_json::json!({
+                    "Media": {"file": {"url": "mxc://localhost/uploaded"}, "thumbnail": null}
+                })).unwrap();
+                db.mark_dependent_queued_requests_as_ready(room.room_id(), &upload, sent).await.unwrap();
+                db.remove_send_queue_request(room.room_id(), &upload).await.unwrap();
+                assert_eq!(db.load_dependent_queued_requests(room.room_id()).await.unwrap().len(), 1);
+            });
+            barechat_destroy(addr as *mut BareChatClient);
+        }).await.unwrap();
+        assert!(st.puts.lock().unwrap().is_empty());
+        let addr = tokio::task::spawn_blocking(move || {
+            let db = CString::new(dir.as_str()).unwrap();
+            barechat_init(db.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        let st2 = st.clone();
+        let puts = tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                crate::e2ee_guard::enable_send_queue(&AccountState::shared(), &c, false).await;
+                for _ in 0..100 {
+                    if !st2.puts.lock().unwrap().is_empty() { break; }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                st2.puts.lock().unwrap().len()
+            })
+        }).await.unwrap();
+        assert_eq!(puts, 1, "the event of the uploaded file was not sent");
+        teardown(addr, store, server).await;
+    }
+
+    /// The server is out of reach while the file uploads: the queue stops, and
+    /// its next resume sends the file, with nothing retried by hand.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn an_upload_cut_by_the_network_goes_at_the_next_resume() {
+        init_logging();
+        let (addr, store, server, st) = setup("net", 200, 500).await;
+        let st2 = st.clone();
+        let (stopped, puts) = tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            rt.block_on(async {
+                let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+                queue_media(&room).await;
+                for _ in 0..600 {
+                    if !room.send_queue().is_enabled() { break; }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                let stopped = !room.send_queue().is_enabled();
+                st2.upload_status.store(200, Ordering::SeqCst);
+                crate::e2ee_guard::enable_send_queue(&AccountState::shared(), &c, false).await;
+                for _ in 0..100 {
+                    if !st2.puts.lock().unwrap().is_empty() { break; }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                (stopped, st2.puts.lock().unwrap().len())
+            })
+        }).await.unwrap();
+        assert!(stopped, "the queue never stopped on the failing upload");
+        assert_eq!(puts, 1, "the file did not go after the resume");
+        teardown(addr, store, server).await;
+    }
+
+    /// A send under a transaction id into a room the account is not in: once
+    /// synced, the answer says it is refused for good, under that id.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_send_to_a_room_the_account_is_not_in_is_refused_for_good() {
+        let (addr, store, server, st) = setup("notin", 200, 200).await;
+        let st2 = st.clone();
+        tokio::task::spawn_blocking(move || {
+            let b = addr as *mut BareChatClient;
+            let json = CString::new("{\"body\":\"x\"}").unwrap();
+            let txn = CString::new("bc-gone").unwrap();
+            let answer_for = |room: &str, op: &str| {
+                let room = CString::new(room).unwrap();
+                let op = CString::new(op).unwrap();
+                assert_eq!(crate::timeline::barechat_send_message_txn_start(b, room.as_ptr(), json.as_ptr(), op.as_ptr(), txn.as_ptr()), 0);
+                (0..100).find_map(|_| {
+                    std::thread::sleep(Duration::from_millis(50));
+                    let p = crate::barechat_job_poll(b, op.as_ptr());
+                    let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
+                    (s != "{}").then_some(s)
+                }).expect("an answer")
+            };
+            // Listed by the server, not yet brought by sync: try later.
+            let early = answer_for("!later:localhost", "send_message:1");
+            assert!(early.contains("room not found") && !early.contains("failed\":true"), "{early}");
+            let answer = answer_for("!elsewhere:localhost", "send_message:2");
+            let v: serde_json::Value = serde_json::from_str(&answer).unwrap();
+            assert_eq!((&v["failed"], &v["local_id"]), (&serde_json::json!(true), &serde_json::json!("bc-gone")), "{answer}");
+            assert!(st2.puts.lock().unwrap().is_empty());
+        }).await.unwrap();
+        teardown(addr, store, server).await;
+    }
+
+    /// Where the client may be closed between pressing Send and the server's
+    /// answer, as the store is left at that moment.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Point {
+        NotedOnly,
+        UploadRequestOnly,
+        Queued,
+        Uploading,
+        UploadMarkedRequestStays,
+        UploadDone,
+        RequestGoneDependentWaits,
+        RequestGoneUnnoted,
+        EventQueuedDependentStays,
+        SendingEvent,
+        KeptWhileQueued,
+        KeptWhileSendingEvent,
+    }
+
+    const POINTS: [Point; 12] = [
+        Point::NotedOnly, Point::UploadRequestOnly, Point::Queued, Point::Uploading,
+        Point::UploadMarkedRequestStays, Point::UploadDone, Point::RequestGoneDependentWaits,
+        Point::RequestGoneUnnoted, Point::EventQueuedDependentStays, Point::SendingEvent,
+        Point::KeptWhileQueued, Point::KeptWhileSendingEvent,
+    ];
+
+    fn source() -> crate::outbox::HeldMediaSource {
+        crate::outbox::HeldMediaSource {
+            room_id: ROOM.into(), fname: "pic.png".into(), mime: "image/png".into(),
+            caption: String::new(), reply_event_id: String::new(), info_json: "{}".into(),
+            thumb_mime: String::new(), data: vec![7u8; 2048], thumb: None,
+        }
+    }
+
+    async fn until(mut done: impl FnMut() -> bool) -> bool {
+        for _ in 0..150 {
+            if done() { return true; }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        false
+    }
+
+    /// Brings the store to `point` and closes the client there.
+    async fn close_at(point: Point, addr: usize, st: State, txn: &'static str) {
+        tokio::task::spawn_blocking(move || {
+            let (c, rt) = client_of(addr);
+            let db = unsafe { &*(addr as *mut BareChatClient) }.db_path.clone().expect("db");
+            rt.block_on(async {
+                use matrix_sdk_base::store::SentRequestKey;
+                let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+                let id: ruma_common::OwnedTransactionId = txn.to_string().into();
+                let kept = matches!(point, Point::KeptWhileQueued | Point::KeptWhileSendingEvent);
+                if point != Point::RequestGoneUnnoted {
+                    crate::media_reconcile::mark(&db, None, txn, &source());
+                }
+                if point == Point::NotedOnly { return; }
+                let queue = room.send_queue();
+                let network = matches!(point, Point::Uploading | Point::SendingEvent | Point::KeptWhileSendingEvent);
+                st.hold_upload.store(point == Point::Uploading, Ordering::SeqCst);
+                st.hold_send.store(network, Ordering::SeqCst);
+                if !network { queue.set_enabled(false); }
+                queue.send_attachment("pic.png", mime::IMAGE_PNG, vec![7u8; 2048],
+                    AttachmentConfig::new().txn_id(id.clone())).await.expect("queued");
+                if network {
+                    let reached = until(|| if point == Point::Uploading {
+                        *st.uploads.lock().unwrap() > 0
+                    } else {
+                        !st.puts.lock().unwrap().is_empty()
+                    }).await;
+                    assert!(reached, "{point:?}: the server was not reached");
+                } else if point != Point::Queued && point != Point::KeptWhileQueued {
+                    let records = c.state_store();
+                    let upload = records.load_send_queue_requests(room.room_id()).await.unwrap()[0]
+                        .transaction_id.clone();
+                    if point == Point::UploadRequestOnly {
+                        for d in records.load_dependent_queued_requests(room.room_id()).await.unwrap() {
+                            records.remove_dependent_queued_request(room.room_id(), &d.own_transaction_id).await.unwrap();
+                        }
+                        return;
+                    }
+                    if !matches!(point, Point::RequestGoneDependentWaits | Point::RequestGoneUnnoted) {
+                        let sent: SentRequestKey = serde_json::from_value(serde_json::json!({
+                            "Media": {"file": {"url": "mxc://localhost/uploaded"}, "thumbnail": null}
+                        })).unwrap();
+                        records.mark_dependent_queued_requests_as_ready(room.room_id(), &upload, sent).await.unwrap();
+                    }
+                    if point != Point::UploadMarkedRequestStays {
+                        records.remove_send_queue_request(room.room_id(), &upload).await.unwrap();
+                    }
+                    if point == Point::EventQueuedDependentStays {
+                        queue.send_raw_with_txn(text_content("pic.png"), "m.room.message".into(), Some(id.clone()))
+                            .await.expect("event queued");
+                    }
+                }
+                if kept {
+                    crate::outbox::held_media_store_as(&db, None, &source(), txn).expect("kept");
+                }
+            });
+            barechat_destroy(addr as *mut BareChatClient);
+        }).await.unwrap();
+    }
+
+    fn listed(addr: usize, dir: &str) -> Vec<serde_json::Value> {
+        let (c, rt) = client_of(addr);
+        rt.block_on(async {
+            let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+            crate::timeline::pending_sends_json_with_outbox(&c, &room, Some(dir), None).await.unwrap()
+        })
+    }
+
+    /// The transaction ids the server was asked to send.
+    fn asked(st: &State) -> std::collections::BTreeSet<String> {
+        st.puts.lock().unwrap().iter()
+            .map(|p| p.split('?').next().unwrap().rsplit('/').next().unwrap().to_owned())
+            .collect()
+    }
+
+    /// Whatever the moment the client was closed, the next opening either
+    /// sends the file (under its one transaction id) or shows it unsent; it
+    /// never stays "sending" with nothing to send it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_client_closed_at_any_point_of_a_file_send_leaves_no_stuck_entry() {
+        init_logging();
+        const TXN: &str = "txn-point";
+        let mut wrong = Vec::new();
+        for point in POINTS {
+            let (addr, store, server, st) = setup("points", 200, 200).await;
+            close_at(point, addr, st.clone(), TXN).await;
+            st.hold_send.store(false, Ordering::SeqCst);
+            st.hold_upload.store(false, Ordering::SeqCst);
+            let dir = store.clone();
+            let st2 = st.clone();
+            let (addr, verdict) = tokio::task::spawn_blocking(move || {
+                let db = CString::new(dir.as_str()).unwrap();
+                let addr = barechat_init(db.as_ptr(), std::ptr::null()) as usize;
+                let before = st2.puts.lock().unwrap().len();
+                assert_eq!(barechat_sync_start(addr as *mut BareChatClient, std::ptr::null()), 0);
+                let unsent = matches!(point, Point::NotedOnly | Point::UploadRequestOnly
+                    | Point::RequestGoneDependentWaits | Point::RequestGoneUnnoted
+                    | Point::KeptWhileQueued | Point::KeptWhileSendingEvent);
+                let settled = (0..150).any(|_| {
+                    std::thread::sleep(Duration::from_millis(100));
+                    let now = listed(addr, &dir);
+                    if unsent { now.iter().any(|e| e["wedged"] == true) }
+                    else { st2.puts.lock().unwrap().len() > before && now.is_empty() }
+                });
+                std::thread::sleep(Duration::from_millis(500));
+                let now = listed(addr, &dir);
+                let mut said = String::new();
+                if !settled { said = format!("not settled: asked={:?} listed={now:?}", asked(&st2)); }
+                else if unsent {
+                    let retry = point != Point::NotedOnly;
+                    if now.len() != 1 || now[0]["transaction_id"] != TXN || now[0]["can_retry"] != retry {
+                        said = format!("listed={now:?}");
+                    } else if point != Point::KeptWhileSendingEvent && !asked(&st2).is_empty() {
+                        said = format!("sent without being asked: {:?}", asked(&st2));
+                    } else if retry {
+                        let room = CString::new(ROOM).unwrap();
+                        let txn = CString::new(TXN).unwrap();
+                        let out = barechat_retry_pending_send(addr as *mut BareChatClient, room.as_ptr(), txn.as_ptr());
+                        let out = unsafe { CStr::from_ptr(out) }.to_string_lossy().into_owned();
+                        let went = (0..150).any(|_| {
+                            std::thread::sleep(Duration::from_millis(100));
+                            asked(&st2).contains(TXN) && listed(addr, &dir).is_empty()
+                        });
+                        // The one id: a server that had already taken the
+                        // first try drops the second.
+                        if !went || asked(&st2).len() != 1 {
+                            let (c, rt) = client_of(addr);
+                            let queue = rt.block_on(async {
+                                let records = c.state_store();
+                                let id = RoomId::parse(ROOM).unwrap();
+                                format!("enabled={} requests={:?} dependents={:?}",
+                                    c.get_room(&id).unwrap().send_queue().is_enabled(),
+                                    records.load_send_queue_requests(&id).await.unwrap(),
+                                    records.load_dependent_queued_requests(&id).await.unwrap())
+                            });
+                            said = format!("retry {out}: puts={:?} uploads={} listed={:?} {queue}", st2.puts.lock().unwrap(), *st2.uploads.lock().unwrap(), listed(addr, &dir));
+                        }
+                    }
+                } else if asked(&st2) != [TXN.to_owned()].into() {
+                    said = format!("asked={:?}", asked(&st2));
+                }
+                (addr, said)
+            }).await.unwrap();
+            if !verdict.is_empty() { wrong.push(format!("{point:?}: {verdict}")); }
+            teardown(addr, store, server).await;
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     /// (a) 403 on /send wedges; the pending entry says so and can be retried;

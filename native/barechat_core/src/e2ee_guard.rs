@@ -1205,6 +1205,7 @@ pub async fn enable_send_queue(state: &AccountState, client: &Client, after_outa
         tracing::info!("queue_resume: held rooms={} woke after budget", held.len());
     }
     client.send_queue().set_enabled(true).await;
+    crate::outbox::open_queues_with_dependents(client).await;
     // Recoverable re-drive after a plain resume (mechanism A): на plain-resume (after_outage=false) refresh дошёл только до
     // самоотключённых recoverable-комнат (only_stopped=true); после global wake передёргиваем их
     // pending/dependent отправки тем же re-drive, что ручной retry. Outage-resume и running-очередь

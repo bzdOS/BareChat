@@ -169,6 +169,17 @@ class LocationBeaconUseCase extends ChangeNotifier {
     }
   }
 
+  /// Ends every share of this device, telling each room it is over.
+  Future<void> stopAll() async {
+    for (final roomId in _sessions.keys.toList()) {
+      try {
+        await stop(roomId).timeout(const Duration(seconds: 3));
+      } catch (e) {
+        debugPrint('Live location not stopped in $roomId: $e');
+      }
+    }
+  }
+
   Future<void> _sample(String roomId) async {
     final session = _sessions[roomId];
     if (session == null) return;

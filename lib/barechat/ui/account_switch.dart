@@ -61,8 +61,11 @@ Future<void> switchAccountFromUi(
     }
   }
   router?.go(BareChatBackend().isLoggedIn ? '/bc/rooms' : '/bc/login');
+  final kept = accounts.takeKeptFiles();
   final said = failure != null
       ? l10n.userSettingsCouldNotSwitchAccount(friendlyError(failure, l10n))
+      : kept > 0
+      ? l10n.accountSwitchKeptFiles(kept)
       : done;
   if (said != null) {
     messenger?.showSnackBar(SnackBar(content: Text(said)));

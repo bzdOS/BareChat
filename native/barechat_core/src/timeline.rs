@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use matrix_sdk::config::RequestConfig;
+use matrix_sdk::ruma::api::client::membership::joined_rooms;
 use super::*;
 
 // ──────────────── messages ────────────────
@@ -690,13 +692,32 @@ fn send_message_start_typed(
     // already finds it.
     let token = if send_token.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, send_token).to_owned() };
     let inflight = if token.is_empty() { None } else { Some(crate::media_send::InflightGuard::register(&token, &rid)) };
-    let room = match RoomId::parse(&rid) {
-        Ok(r) => match bc.client.as_ref().and_then(|c| c.get_room(&r)) {
-            Some(room) => room,
-            None => { set_err(bc, "room not found"); return -1; }
-        },
-        Err(_) => { set_err(bc, "invalid room id"); return -1; }
-    };
+    let Ok(room_id) = RoomId::parse(&rid) else { set_err(bc, "invalid room id"); return -1; };
+    let room = bc.client.as_ref().and_then(|c| c.get_room(&room_id));
+    // A send under a transaction id is kept by its caller and tried again, so
+    // "no later try can go through" is said only on the server's word. Not
+    // having the room here is none: one just created or joined arrives with a
+    // later sync.
+    if let (Some(txn), Some(client)) = (&txn, bc.client.clone()) {
+        if room.as_ref().is_none_or(|r| r.state() != matrix_sdk::RoomState::Joined) {
+            let txn = txn.clone();
+            spawn_async_job(bc, &op_name, async move {
+                let joined = client
+                    .send(joined_rooms::v3::Request::new())
+                    .with_request_config(RequestConfig::short_retry())
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .joined_rooms;
+                if joined.contains(&room_id) {
+                    Err("room not found".to_owned())
+                } else {
+                    Ok(refused(&txn, "not a member of the room"))
+                }
+            });
+            return 0;
+        }
+    }
+    let Some(room) = room else { set_err(bc, "room not found"); return -1; };
     let val = match normalize_event_content(&event_type, json) {
         Ok(v) => v,
         Err(e) => { set_err(bc, e); return -1; }
@@ -707,13 +728,24 @@ fn send_message_start_typed(
     spawn_async_job(bc, &op_name, async move {
         let _inflight = inflight;
         let tok = if token.is_empty() { None } else { Some(token.as_str()) };
-        match send_event_under_txn(&account, db_path.as_deref(), store_key.as_ref(), &room, &event_type, val, tok, txn).await? {
+        let kept = txn.clone();
+        let sent = send_event_under_txn(&account, db_path.as_deref(), store_key.as_ref(), &room, &event_type, val, tok, txn).await;
+        let sent = match (sent, kept) {
+            (Err(e), Some(txn)) if e.contains("M_FORBIDDEN") => return Ok(refused(&txn, &e)),
+            (sent, _) => sent?,
+        };
+        match sent {
             Some(SendOutcome::Sent(event_id)) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
             Some(SendOutcome::Queued(txn_id)) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
             Some(SendOutcome::Failed(txn_id, e)) => Ok(serde_json::json!({"failed": true, "local_id": txn_id, "reason": e}).to_string()),
             None => Ok(serde_json::json!({"cancelled": true}).to_string()),
         }
     })
+}
+
+/// The job answer of a send that no later try can get through.
+fn refused(txn: &str, reason: &str) -> String {
+    serde_json::json!({"failed": true, "local_id": txn, "reason": reason}).to_string()
 }
 
 /// The actual body of `barechat_send_message`, factored out of the `extern

@@ -164,6 +164,7 @@ mod sync_loop;
 mod sync_state;
 mod room_list;
 mod timeline;
+mod media_reconcile;
 mod media_send;
 mod agent_http;
 #[cfg(test)]

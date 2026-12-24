@@ -1131,7 +1131,13 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
     count_live_loop(&loop_key, true);
     tracing::info!("sync loop start id={loop_id}");
     sync_status_update(&state, |s| s.loop_started());
+    let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
     let task = bc.rt.spawn(async move {
+        // Before the loop wakes the send queue.
+        if let Some(db) = db_path.as_deref() {
+            crate::media_reconcile::reconcile(db, store_key.as_ref(), &client).await;
+        }
         let loop_guard = loop_guard;
         // REQ-PUSH-008: `Client::latest_events()`'s `listen_to_room` below only
         // ever gets fed real data if the `EventCache` is actually subscribed to

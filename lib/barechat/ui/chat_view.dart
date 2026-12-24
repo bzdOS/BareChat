@@ -10,6 +10,7 @@
 /// controller. Failures the controller reports without a bubble (a failed edit
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
+import 'package:barechat/barechat/app/outgoing_files.dart';
 import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/app/account_drafts.dart';
@@ -4445,6 +4446,41 @@ class BCChatViewController extends BCChatViewState
     final pendingFiles = _pendingFiles;
     if (pendingImage == null && pendingFiles.isEmpty && text.isEmpty) return;
     _textController.clear();
+    // Listed at once, all of them: they go one by one, and an account switch
+    // meanwhile must wait for them or keep them.
+    final removeMetadata = _removeMetadata;
+    final listed = <OutgoingFile>[];
+    void expectFile(
+      String name,
+      String mime,
+      List<int> bytes, [
+      String caption = '',
+    ]) => listed.add(
+      OutgoingFiles.expect(
+        OutgoingFile(
+        widget.roomId,
+        name,
+        mime,
+        () async => prepareOutgoingBytes(
+          Uint8List.fromList(bytes),
+          mime,
+          removeMetadata: removeMetadata,
+        ),
+        caption: caption,
+        ),
+      ),
+    );
+    for (final att in pendingFiles) {
+      expectFile(att.filename, att.mimeType, att.bytes);
+    }
+    if (pendingImage != null) {
+      expectFile(
+        pendingImage.filename,
+        pendingImage.mimeType,
+        pendingImage.bytes,
+        text,
+      );
+    }
     // REQ-MEDIA-030/042: everything staged in the multi-file bar goes out
     // first, one message per file — there's no shared caption UI for a
     // batch (unlike the single-staged-image case below), so the typed text,
@@ -4459,6 +4495,7 @@ class BCChatViewController extends BCChatViewState
       try {
         for (final att in pendingFiles) {
           await _sendStaged(att);
+          OutgoingFiles.drop(listed.removeAt(0));
           if (mounted) setState(() => _uploadDone++);
         }
       } finally {
@@ -4501,6 +4538,7 @@ class BCChatViewController extends BCChatViewState
         if (mounted)
           showError(e, label: L10n.of(context).chatViewLabelUploadFailed);
       } finally {
+        listed.forEach(OutgoingFiles.drop);
         if (mounted) setState(() => _uploading = false);
       }
       return;

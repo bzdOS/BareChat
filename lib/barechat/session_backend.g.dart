@@ -5,6 +5,8 @@
 // ignore_for_file: unused_import, invalid_use_of_visible_for_testing_member
 
 import 'dart:async';
+import 'package:barechat/barechat/app/outgoing_files.dart';
+import 'package:barechat/barechat/domain/keeps_media.dart';
 import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/session_backend.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
@@ -622,6 +624,14 @@ class SessionBackend implements BareChatBackend {
       thumbnailHeight: thumbnailHeight,
       sendToken: sendToken,
     );
+  }
+
+  @override
+  Future<int> keepUnsentMedia({
+    Duration limit = const Duration(seconds: 10),
+  }) async {
+    _own();
+    return _real.keepUnsentMedia(limit: limit);
   }
 
   @override

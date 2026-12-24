@@ -165,17 +165,15 @@ void main() {
     next.dispose();
   });
 
-  test('a room the account left is a refusal for good', () async {
+  test('only the core says a send is refused for good', () async {
     SharedPreferences.setMockInitialValues({
-      'scheduled_messages': [_entry('gone', account: '@a:localhost')],
+      'scheduled_messages': [_entry('later', account: '@a:localhost')],
     });
-    final facade = _Facade()
-      ..refuse = true
-      ..member = false;
+    final facade = _Facade()..refuse = true;
     final queue = ScheduledSendUseCase(facade);
     await queue.init();
     await _settle();
-    expect(queue.forRoom('!r').single.failure, isNotNull);
+    expect(queue.forRoom('!r').single.failure, isNull);
     queue.dispose();
   });
 

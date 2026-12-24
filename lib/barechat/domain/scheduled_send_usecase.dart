@@ -24,7 +24,6 @@ import 'dart:convert';
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
-import 'package:barechat/barechat/domain/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -271,8 +270,6 @@ class ScheduledSendUseCase extends ChangeNotifier {
       return;
     } catch (e) {
       debugPrint('Scheduled send failed for ${m.id}: $e');
-      final refused = _refusedForGood(m.roomId, e);
-      if (refused != null) return _giveUp(m, refused);
       final attempts = _attempts[m.id] = (_attempts[m.id] ?? 0) + 1;
       _notBefore[m.id] = DateTime.now().add(pauseAfter(attempts));
       return;
@@ -280,15 +277,6 @@ class ScheduledSendUseCase extends ChangeNotifier {
     _pending.removeWhere((q) => q.id == m.id);
     await _persist();
     notifyListeners();
-  }
-
-  /// Why no later attempt can go through, or null when one can.
-  String? _refusedForGood(String roomId, Object error) {
-    if (error.toString().contains('M_FORBIDDEN')) return 'M_FORBIDDEN';
-    final member = _backend.rooms.any(
-      (r) => r.id == roomId && r.membership == BCMembership.join,
-    );
-    return _backend.hasSynced && !member ? 'not a member of the room' : null;
   }
 
   Future<void> _giveUp(ScheduledMessage m, String reason) async {

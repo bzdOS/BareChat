@@ -12,6 +12,7 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/app/outgoing_files.dart';
 import 'package:barechat/barechat/app/sign_out.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show DialogIds;
 import 'package:barechat/l10n/l10n.dart';
@@ -98,4 +99,12 @@ class _SigningOutNoteState extends State<_SigningOutNote> {
       ),
     );
   }
+}
+
+/// What is asked before signing out; files still being sent are named, since
+/// signing out erases the store they are in.
+String logoutQuestion(L10n l10n, [String? question]) {
+  final asked = question ?? l10n.areYouSureYouWantToLogout;
+  final n = OutgoingFiles.unsent;
+  return n == 0 ? asked : '$asked\n\n${l10n.logoutDiscardsFiles(n)}';
 }

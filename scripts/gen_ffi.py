@@ -21,12 +21,13 @@ class GenConfig:
     lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
     prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
     class_name: str = 'RustSdkBackend'
-    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource, SendsOnce'
+    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, PublicRoomsSource, PusherSource, SessionEndedSource, StartupProgressSource, SyncStateSource, ChatListLatestEventSink, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender, SyncWakeSource, SendsOnce, KeepsUnsentMedia'
     import_paths: list = field(default_factory=lambda: [
         'package:barechat/barechat/domain/chat_list_event_sink.dart',
         'package:barechat/barechat/domain/core_error_kind.dart',
         'package:barechat/barechat/domain/core_log_source.dart',
         'package:barechat/barechat/domain/history_backup_capable.dart',
+        'package:barechat/barechat/domain/keeps_media.dart',
         'package:barechat/barechat/domain/sends_once.dart',
         'package:barechat/barechat/domain/store_key.dart',
         'package:barechat/barechat/domain/latest_wins_sender.dart',
@@ -120,6 +121,7 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}auth_poll', f'{p}send_message_start',  # called only by sendMessage's override
         f'{p}send_reaction_start', f'{p}send_edit_start', f'{p}send_reply_start',  # likewise
         f'{p}send_media_start', f'{p}send_state_event_start', f'{p}redact_start',  # likewise
+        f'{p}hold_unqueued_media', f'{p}hold_media',  # a blocking wait and bytes; the overrides
         f'{p}agent_http_start', f'{p}agent_http_cancel',  # REQ-MISC-035: called only by the agentHttp override
         f'{p}get_room_start', f'{p}get_members_start', f'{p}get_state_event_start',  # called only by the room-read overrides
         f'{p}get_ignored_users_start',  # likewise
@@ -393,6 +395,9 @@ def _lookup_only(fn, cfg):
     its generated body calls `<name>_start`; the blocking symbol is kept for
     other callers of the core and only checked here."""
     if fn.get('job'):
+        return True
+    # A blocking wait, run on a background isolate.
+    if fn['name'] == f'{cfg.prefix}hold_unqueued_media':
         return True
     return fn['name'] in (f'{cfg.prefix}media_upload_limit',
                           f'{cfg.prefix}wipe_store',
@@ -686,6 +691,7 @@ _AWAIT_JOB = r'''  /// Poll a background Rust job (upload, pagination) until don
   /// Waits on a Rust wake callback (NativeCallable.listener) when available;
   /// falls back to 100ms polling. Timeout safety kept (maxIters * 100ms).
   Future<Map<String, dynamic>> _awaitJob(String op, {String action = 'Job', int maxIters = 3000}) async {
+    final mine = _handle;
     final reg = _jobRegisterWake;
     NativeCallable<Void Function(Int32)>? callable;
     Completer<void>? completer;
@@ -702,6 +708,7 @@ _AWAIT_JOB = r'''  /// Poll a background Rust job (upload, pagination) until don
     }
     try {
       for (var i = 0; i < maxIters; i++) {
+        if (_handle != mine) throw const SessionClosedError();
         final p = _toUtf8(op);
         final ptr = _jobPoll(_handle, p);
         malloc.free(p);
