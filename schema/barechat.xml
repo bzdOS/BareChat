@@ -1557,17 +1557,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-empty" action="expect-text" semantics-id="hub-overview.empty-hint" l10n-key="hubEmptyHint" platforms="headless" />
     <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
     <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
-    <step id="expect-open" action="expect-text" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
-    <step id="expect-status" action="expect-text" semantics-id="hub-overview.card-status" by="key" param="t1" l10n-key="hubStatusInProgress" platforms="headless" />
+    <step id="expect-open" action="expect-text" semantics-id="hub-overview.column-work" value="write the report" platforms="headless" />
     <step id="expect-priority" action="expect-text" semantics-id="hub-overview.card-priority" by="key" param="t1" l10n-key="hubPriorityHigh" platforms="headless" />
     <step id="expect-assignee" action="expect-text" semantics-id="hub-overview.card-assignee" by="key" param="t1" value="writer" platforms="headless" />
     <step id="expect-updated" action="expect-present" semantics-id="hub-overview.card-updated" by="key" param="t1" platforms="headless" />
+    <step id="expect-progress" action="expect-present" semantics-id="hub-overview.progress" platforms="headless" />
     <step id="expect-none-closed" action="expect-absent" semantics-id="hub-overview.column-closed" platforms="headless" />
-    <step id="open-card" action="tap" semantics-id="hub-overview.column-open" value="write the report" platforms="headless" />
+    <step id="open-card" action="tap" semantics-id="hub-overview.column-work" value="write the report" platforms="headless" />
     <step id="close-task" action="tap" semantics-id="hub-overview.task-status" value="Closed" platforms="headless" />
     <step id="show-closed" action="tap" semantics-id="hub-overview.closed-toggle" platforms="headless" />
     <step id="expect-closed" action="expect-text" semantics-id="hub-overview.column-closed" value="write the report" platforms="headless" />
     <step id="expect-none-open" action="expect-absent" semantics-id="hub-overview.column-open" platforms="headless" />
+    <step id="expect-none-work" action="expect-absent" semantics-id="hub-overview.column-work" platforms="headless" />
   </scenario>
 
   <!-- Connecting a fleet hub without an account: the connection code is pasted and
