@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stands where tool/linux/stand_session.sh starts `Xvfb`, when the display it asks for is already up
+# (screen_gpu.py): the script gets a process to keep and to stop, and starts no second X server.
+exec sleep 2147483647

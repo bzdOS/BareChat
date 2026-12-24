@@ -8,6 +8,7 @@ abstract final class InspectEndpoints {
   static const int port = 9770;
   static const String state = '/state';
   static const String semantics = '/semantics';
+  static const String widgets = '/widgets';
   static const String screenshot = '/screenshot';
   static const String activate = '/activate';
   static const String scroll = '/scroll';
@@ -17,6 +18,7 @@ abstract final class InspectEndpoints {
   static const List<String> all = <String>[
     state,
     semantics,
+    widgets,
     screenshot,
     activate,
     scroll,

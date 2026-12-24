@@ -20,6 +20,7 @@ the matrix server is matrix-hs from PATH or MATRIX_HS_BIN)"""
 import argparse
 import collections
 import glob
+import hashlib
 import json
 import os
 import random
@@ -37,7 +38,9 @@ import bad_net
 import peer_core
 import perf_frames
 import perf_switch
+import screen_gpu
 import seed_rooms
+import x_input
 from generated import ids_g, inspect_g
 
 IDS = ids_g.SEMANTICS_IDS
@@ -76,6 +79,21 @@ def app_env(runtime):
                 XDG_RUNTIME_DIR=runtime)
 
 
+def _wait_thread(pid, suffix, secs):
+    """Until the process has a thread whose name ends in `suffix`."""
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
+        for comm in glob.glob("/proc/%d/task/*/comm" % pid):
+            try:
+                with open(comm) as f:
+                    if f.read().strip().endswith(suffix):
+                        return
+            except OSError:
+                continue
+        time.sleep(0.05)
+    raise SystemExit("perf_soak: the app started no %s thread" % suffix)
+
+
 # START_MAKE_RUNTIME
 # purpose: The run's own directory in memory, in which the session bus may not start the document portal.
 # output: its path. The portal mounts runtime/doc; a run killed with its session leaves that mount dead in
@@ -97,6 +115,7 @@ class Run:
         self.home = os.path.join(work, "home")
         self.runtime = make_runtime()
         self.app = perf_switch.Inspect()
+        self.ui = x_input.XInput(self.app, a.display)
         self.session = {}
         self.events = []
         self.tails = {}
@@ -108,6 +127,7 @@ class Run:
         self.opened = set()
         self.down = True
         self.launches = 0
+        self.semantics = False
         self.sampling = threading.Event()
         self.ui_seen = None
         self.idle = []
@@ -130,10 +150,13 @@ class Run:
         line = dict(w.split("=", 1) for w in out.stdout.split() if "=" in w)
         self.session = {k: int(line[k]) for k in ("pid", "drs", "dbus", "keyring", "xvfb")}
         if self.a.perf:
+            # A recorder attached while the engine is still making its threads can miss one, and all it starts.
+            _wait_thread(self.session["pid"], ".rast", 120)
             data = os.path.join(self.work, "perf.%d.data" % self.launches)
             self.recorder = subprocess.Popen(
                 [self.a.perf, "record", "-q", "-k", "CLOCK_MONOTONIC", "-F", "99", "-g", "-p",
                  str(self.session["pid"]), "-o", data], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.ui.reset()
         self.sampling.set()
         self.ui_seen = None
         self.sampler = threading.Thread(target=self._sample, args=(self.session["pid"],), daemon=True)
@@ -148,6 +171,7 @@ class Run:
             return 0
         self.sampling.clear()
         self.collect()
+        self.semantics = self.semantics or bool(self.ui.view.get("semantics"))
         pid = self.session["pid"]
         started = time.monotonic()
         _kill(pid)
@@ -261,66 +285,32 @@ class Run:
     doing = "start"
 
     def nodes(self):
-        return self.app.request(inspect_g.INSPECT_SEMANTICS)[1].get("nodes", [])
+        return self.ui.nodes()
 
     def wait_for(self, identifier, secs):
-        end = time.monotonic() + secs
-        while True:
-            nodes = self.nodes()
-            if any(n.get("identifier") == identifier for n in nodes):
-                return nodes
-            if time.monotonic() > end:
-                return None
-            time.sleep(1.5)
+        return self.ui.wait(identifier, secs)
 
     def tap(self, identifier, index=0):
-        status, _ = self.app.request(inspect_g.INSPECT_ACTIVATE,
-                                     {"identifier": identifier, "index": index, "action": "tap"})
-        if status != 200:
-            self.failures["tap %s: HTTP %d" % (identifier, status)] += 1
-        return status == 200
+        if not self.ui.tap(identifier, index):
+            self.failures["tap %s: not on screen" % identifier] += 1
+            return False
+        return True
 
     # START_SCROLL
-    # purpose: Scroll the list that holds (or is) the element `identifier`. input: nodes of /semantics; forward —
-    #   towards later rows. output: True when a scroll action was sent.
+    # purpose: Wheel over the list that holds (or is) the element `identifier`. forward — towards later rows.
+    #   output: False when the list did not move: it is at that end, and the caller turns round.
     # END_SCROLL
-    def scroll(self, identifier, forward, nodes=None, times=1):
-        nodes = nodes or self.nodes()
-        # At an end the list offers only the way back: False then, and the caller turns round.
-        action = "scrollUp" if forward else "scrollDown"
-        # By geometry: the dump leaves unnamed nodes out, so parent links do not reach the list.
-        points = [((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
-                  for r in (n["rect"] for n in nodes if n.get("identifier") == identifier)]
-
-        def holds(n):
-            left, top, right, bottom = n["rect"]
-            return any(left <= x <= right and top <= y <= bottom for x, y in points)
-
-        candidates = sorted((n for n in nodes if holds(n)),
-                            key=lambda n: (n["rect"][2] - n["rect"][0]) * (n["rect"][3] - n["rect"][1]))
-        for n in candidates:
-            if action in n.get("actions", []):
-                for _ in range(times):
-                    self.app.request(inspect_g.INSPECT_SCROLL, {"id": n["id"], "action": action})
-                    time.sleep(0.4)
-                self.counts["scrolls"] += times
-                return True
-        return False
+    def scroll(self, identifier, forward, times=1):
+        moved = self.ui.scroll(identifier, forward, times)
+        if moved:
+            self.counts["scrolls"] += times
+        return moved
 
     def rows(self, nodes):
         """[(index among room rows, room name)] of the rows on screen."""
-        children = collections.defaultdict(list)
-        for n in nodes:
-            children[n.get("parent")].append(n)
-
-        def text(n):
-            yield n.get("label", "")
-            for c in children[n["id"]]:
-                yield from text(c)
-
         out = []
-        for i, row in enumerate(n for n in nodes if n.get("identifier") == ROOM_ROW):
-            m = ROOM_NAME.search(" ".join(text(row)))
+        for i, row in enumerate(n for n in nodes if n["identifier"] == ROOM_ROW):
+            m = ROOM_NAME.search(row["text"])
             out.append((i, m.group(0) if m else None))
         return out
 
@@ -343,34 +333,21 @@ class Run:
                 self.opened.add(name)
                 self.counts["rooms opened"] += 1
                 return True
-            if not self.scroll(ROOM_ROW, self.down, nodes):
+            if not self.scroll(ROOM_ROW, self.down):
                 self.down = not self.down
         self.failures["no unopened room found"] += 1
         return False
 
     def send(self):
-        nodes = self.wait_for(COMPOSER, 60)
-        if nodes is None:
+        if self.wait_for(COMPOSER, 60) is None:
             self.failures["no composer in 60 s"] += 1
             return
-        by_id = {n["id"]: n for n in nodes}
-        field = None
-        for n in nodes:
-            p = n
-            while p:
-                if p.get("identifier") == COMPOSER and "textField" in n.get("flags", []):
-                    field = n
-                p = by_id.get(p.get("parent"))
-        if field is None:
-            field = next((n for n in nodes if n.get("identifier") == COMPOSER), None)
         self.doing = "send"
-        status, _ = self.app.request(inspect_g.INSPECT_SET_TEXT,
-                                     {"id": field["id"], "text": "soak %d" % self.counts["sent"]})
-        if status != 200:
-            self.failures["setText: HTTP %d" % status] += 1
+        if not self.ui.type_into(COMPOSER, "soak %d" % self.counts["sent"]):
+            self.failures["no composer to type into"] += 1
             return
-        time.sleep(0.5)
-        if self.tap(SEND):
+        # The button comes with the frame after the text.
+        if self.wait_for(SEND, 10) is not None and self.tap(SEND):
             self.counts["sent"] += 1
 
     def switch(self, row):
@@ -476,6 +453,28 @@ def our_classes(tree):
 # input: run; perf — the perf binary or None. output: (explain() results with phase of the run,
 #   explain_silence() results).
 # END_ATTRIBUTE
+# START_PROVENANCE
+# purpose: Which code a run measured. input: bundle directory, commit (None: the SHA file the autobuild keeps
+#   beside its bundle, or the bundle's BASE.txt). output: {"commit", "core sha256"}; SystemExit when either is
+#   unknown: numbers of an unknown build are not a measurement.
+# END_PROVENANCE
+def provenance(bundle, commit=None):
+    for path, pattern in ((os.path.join(bundle, "..", "SHA"), r"^([0-9a-f]{40})$"),
+                          (os.path.join(bundle, "BASE.txt"), r"^commit:\s*([0-9a-f]{40})")):
+        if not commit and os.path.isfile(path):
+            with open(path) as f:
+                found = re.search(pattern, f.read(), re.M)
+            commit = found and found.group(1)
+    core = os.path.join(bundle, "lib", "libbarechat_core.so")
+    if not commit or not os.path.isfile(core):
+        raise SystemExit("perf_soak: unknown build: give --commit and a bundle with lib/libbarechat_core.so")
+    digest = hashlib.sha256()
+    with open(core, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return {"commit": commit, "core sha256": digest.hexdigest()}
+
+
 def attribute(run, perf, symbols):
     frames = sorted((e for e in perf_frames.slow_frames(run.events) if e["phase"] != "setup"),
                     key=lambda f: f["startUs"])
@@ -539,7 +538,10 @@ def main(argv=None):
     ap.add_argument("--bad", type=int, default=3600, help="seconds on a bad network")
     ap.add_argument("--scene", choices=("full", "switch"), default="full",
                     help="switch: only account switching and opening rooms")
+    ap.add_argument("--commit", help="full sha the --bundle was built from (default: read beside the bundle)")
     ap.add_argument("--display", default=":93")
+    ap.add_argument("--screen", choices=("xvfb", "gpu"), default="xvfb",
+                    help="gpu: draw on the graphics card (screen_gpu.py; needs the render group)")
     ap.add_argument("--perf", default=next(iter(sorted(glob.glob("/usr/lib/linux-tools-*/perf"))), shutil.which("perf")))
     ap.add_argument("--symbols", default="build/symbols/app.linux-x64.symbols", help="Dart symbols of the bundle")
     ap.add_argument("--out", help="directory for the report, traces and logs (default: a new temporary one)")
@@ -552,10 +554,19 @@ def main(argv=None):
                        env=dict(os.environ, BARECHAT_CORE_BUILD_FROM_SOURCE="1"))
         a.bundle = os.path.join(root, "build", "linux", "x64", "release", "bundle")
         a.symbols = os.path.join(root, "build", "symbols", "app.linux-x64.symbols")
+        git = lambda *args: subprocess.run(["git", "-C", root] + list(args), check=True, capture_output=True,
+                                           text=True).stdout.strip()
+        a.commit = git("rev-parse", "HEAD") + ("+dirty" if git("status", "--porcelain", "-uno") else "")
     if not a.server_bin:
         ap.error("no matrix-hs binary: give --server-bin or MATRIX_HS_BIN")
+    measured = provenance(a.bundle, a.commit)
+    print("measuring commit %s, core %s" % (measured["commit"], measured["core sha256"]))
     work = a.out or tempfile.mkdtemp(prefix="bc-soak-")
     os.makedirs(work, exist_ok=True)
+    screen = None
+    if a.screen == "gpu":
+        screen = screen_gpu.GpuScreen(a.display, work).start()
+        os.environ["PATH"] = screen_gpu.path_entry() + os.pathsep + os.environ["PATH"]
     run = Run(a, work)
     if run.app.request(inspect_g.INSPECT_STATE, timeout=5)[0]:
         raise SystemExit("perf_soak: port %d is already taken by another app" % inspect_g.INSPECT_PORT)
@@ -575,13 +586,13 @@ def main(argv=None):
         with open(accounts) as f:
             pairs = [line.rstrip("\n").split("=", 1) for line in f]
         run.start_app()
-        run.app.wait(perf_switch.LOGIN_FIELD)
-        run.app.login(front, *pairs[0])
-        run.app.wait(ROOM_ROW, 900)
+        run.wait_for(perf_switch.LOGIN_FIELD, 180)
+        run.ui.login(front, *pairs[0])
+        run.wait_for(ROOM_ROW, 900)
         run.tap(perf_switch.SWITCH_BUTTON)
-        run.app.wait(perf_switch.LOGIN_FIELD, 60)
-        run.app.login(front, *pairs[1])
-        run.app.wait(ROOM_ROW, 900)
+        run.wait_for(perf_switch.LOGIN_FIELD, 60)
+        run.ui.login(front, *pairs[1])
+        run.wait_for(ROOM_ROW, 900)
         run.collect()
         try:
             run.run_phase("good", a.good, net)
@@ -593,6 +604,7 @@ def main(argv=None):
                 f.writelines(json.dumps(e) + "\n" for e in run.events)
             frames, silent = attribute(run, a.perf, a.symbols)
             report = {"phases": {p: run.summary(p) for p in ("setup", "good", "bad")},
+                      **measured, "screen": a.screen, "semantics on": run.semantics,
                       "rooms opened distinct": len(run.opened), "network": net.stats, "launches": run.launches,
                       "slow frame causes": {p: collections.Counter(
                           f["cause"] for f in frames if f["net"] == p).most_common() for p in ("good", "bad")},
@@ -625,6 +637,8 @@ def main(argv=None):
     finally:
         quiet.set()
         run.stop_app()
+        if screen is not None:
+            screen.stop()
         # Ours by make_runtime; gvfs may still hold its mount point there, which then stays behind.
         shutil.rmtree(run.runtime, ignore_errors=True)
         if net is not None and net.port:

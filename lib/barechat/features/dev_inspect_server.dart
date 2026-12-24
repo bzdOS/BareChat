@@ -70,6 +70,7 @@ import 'package:barechat/barechat/features/generated/inspect_endpoints.g.dart';
 import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
+import 'package:barechat/barechat/features/dev_inspect_widgets.dart';
 import 'package:barechat/config/build_info.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -102,16 +103,6 @@ class DevInspectServer {
     if (!kInspectMode || _started) return;
     _started = true;
     try {
-      // Force the semantics tree to exist even with no screen reader
-      // attached. This is the same handle [DevVmService.start] holds in
-      // debug builds; for a release build with BARECHAT_INSPECT=true
-      // there is no other reason for a SemanticsOwner to ever be built,
-      // so without this every /semantics request returns "no semantics
-      // tree available". Holding the handle for the app's lifetime is
-      // what an attached screen reader would do — except this is gated
-      // on kInspectMode and so cannot fire in production.
-      SemanticsBinding.instance.ensureSemantics();
-
       _server = await HttpServer.bind(
         InternetAddress.loopbackIPv4,
         kInspectPort,
@@ -140,6 +131,17 @@ class DevInspectServer {
     }
   }
 
+  static SemanticsHandle? _semantics;
+
+  /// The semantics tree, built from the first request that needs it on, not
+  /// from the start: a user without a screen reader has none, and a
+  /// measurement that drives the app through /widgets must not add one.
+  static Future<void> _needSemantics() async {
+    if (_semantics != null) return;
+    _semantics = SemanticsBinding.instance.ensureSemantics();
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
   static Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
     try {
@@ -147,16 +149,23 @@ class DevInspectServer {
         case InspectEndpoints.state:
           await _replyJson(req, DevCtl.instance.snapshot());
         case InspectEndpoints.semantics:
+          await _needSemantics();
           await _replyJson(req, _dumpSemantics());
+        case InspectEndpoints.widgets:
+          await _replyJson(req, dumpWidgets());
         case InspectEndpoints.screenshot:
           await _handleScreenshot(req);
         case InspectEndpoints.activate:
+          await _needSemantics();
           await _handleActivate(req);
         case InspectEndpoints.scroll:
+          await _needSemantics();
           await _handleScroll(req);
         case InspectEndpoints.setText:
+          await _needSemantics();
           await _handleSetText(req);
         case InspectEndpoints.login:
+          await _needSemantics();
           await _handleLogin(req);
         case InspectEndpoints.trace:
           await _replyJson(req, PerfTrace.snapshot());

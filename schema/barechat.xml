@@ -2296,6 +2296,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <inspect-port value="9770" />
   <inspect-endpoint id="state" path="/state" method="GET" />
   <inspect-endpoint id="semantics" path="/semantics" method="GET" />
+  <inspect-endpoint id="widgets" path="/widgets" method="GET" />
   <inspect-endpoint id="screenshot" path="/screenshot" method="GET" />
   <inspect-endpoint id="activate" path="/activate" method="POST" />
   <inspect-endpoint id="scroll" path="/scroll" method="POST" />
