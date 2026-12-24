@@ -26,8 +26,9 @@ it waits for a disk, a server or a busy core.
   a new key each time, so a previously saved key stopped working. Only the key
   shown last is valid. 0.7 cannot show it again: on the key backup page use
   "Test recovery key" to check the one you have, or "Create a new key" (on a
-  device that still holds your encryption keys) if you do not have it. Viewing
-  and testing no longer change the key.
+  device that still holds your encryption keys) if you do not have it. 0.6 did
+  not show the key it made at sign-in: if you never opened that page, create a
+  new one.
 - Windows: close the app, then run `BareChat-Setup-0.7.0.exe`, or unpack the
   portable zip over your copy; your data is kept in the user profile, not beside
   the program.
@@ -67,8 +68,11 @@ it waits for a disk, a server or a busy core.
 
 ### Fixed
 
-- A message sent to you while the network was down could be lost from the chat
-  for good if it arrived just as a sync round timed out or restarted.
+- **A message is no longer lost when the network drops.** One that arrived just as
+  a sync round timed out or restarted could disappear from the chat for good.
+- **The recovery key stays the same** when you look at the backup page or test the
+  key. A new key is kept in the platform secure storage until you say you have
+  saved it.
 - **The app no longer freezes while it waits.** Switching accounts, opening a
   room, clearing the local data, importing and building the chat list, and calls
   that wait for the server or a lock moved off the thread that draws the screen.
