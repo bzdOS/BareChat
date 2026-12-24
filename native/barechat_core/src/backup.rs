@@ -104,17 +104,95 @@ pub extern "C" fn barechat_recover_backup(
 }
 
 // ──────────────── recovery key ────────────────
+//
+// The recovery key is handed out only by the call that creates the secret
+// storage (`ensure_history_backup_for_client`, the lost-key reset and
+// `new_recovery_key_for_client`); the app keeps no copy, so there is no call
+// that returns the key of an existing storage.
+
+/// Whether `key` opens the account's secret storage. Reads account data only:
+/// nothing changes on the server or on this device.
+///
+/// JSON: {"state":"valid"|"wrong_key"|"no_storage"} or
+/// {"state":"error","error":str}. The key is never echoed.
+pub async fn check_recovery_key_for_client(client: &matrix_sdk::Client, key: &str) -> String {
+    use matrix_sdk::encryption::secret_storage::SecretStorageError as E;
+    match client.encryption().secret_storage().open_secret_store(key.trim()).await {
+        Ok(_) => serde_json::json!({"state": "valid"}),
+        Err(E::SecretStorageKey(_)) => serde_json::json!({"state": "wrong_key"}),
+        Err(E::MissingKeyInfo { .. }) => serde_json::json!({"state": "no_storage"}),
+        Err(e) => serde_json::json!({"state": "error", "error": e.to_string()}),
+    }
+    .to_string()
+}
+
+/// Gives the account a NEW recovery key on the user's request; the old one
+/// stops working. The key backup and the messages in it stay: only the secret
+/// storage gets a new key and receives this device's secrets again. A device
+/// that does not hold all of them must not do this (the new storage would lack
+/// them): it gets {"state":"needs_recovery_key"} and nothing is changed.
+///
+/// JSON: {"state":"created","recovery_key":str}, {"state":"needs_recovery_key"}
+/// or {"state":"error","error_kind":"create_new_key","error":str}.
+pub async fn new_recovery_key_for_client(client: &matrix_sdk::Client) -> String {
+    use matrix_sdk::encryption::recovery::RecoveryState as S;
+    let failed = |e: String| reset_backup_json(Err(("create_new_key", e)));
+    client.encryption().wait_for_e2ee_initialization_tasks().await;
+    let recovery = client.encryption().recovery();
+    let res = match recovery.state() {
+        // No secret storage yet, so there is nothing to overwrite; `enable`
+        // itself refuses when a backup on the server is not this device's.
+        S::Disabled => recovery.enable().await,
+        S::Unknown => return serde_json::json!({"state": "needs_recovery_key"}).to_string(),
+        S::Enabled | S::Incomplete => match holds_all_secrets(client).await {
+            Ok(true) => recovery.reset_key().await,
+            Ok(false) => return serde_json::json!({"state": "needs_recovery_key"}).to_string(),
+            Err(e) => return failed(e),
+        },
+    };
+    match res {
+        Ok(key) => reset_backup_json(Ok(key)),
+        Err(e) => failed(e.to_string()),
+    }
+}
+
+/// Whether this device can fill a new secret storage with everything the old
+/// one is for: the backup key, and the cross-signing keys when the account has
+/// a cross-signing identity. An account without one (the app sets it up only
+/// on request) has no such keys to lose, although the SDK calls its recovery
+/// `Incomplete`.
+async fn holds_all_secrets(client: &matrix_sdk::Client) -> Result<bool, String> {
+    if !client.encryption().backups().are_enabled().await {
+        return Ok(false);
+    }
+    let complete = client.encryption().cross_signing_status().await
+        .is_some_and(|s| s.is_complete());
+    if complete {
+        return Ok(true);
+    }
+    let own = client.user_id().ok_or("not logged in")?;
+    let identity = client.encryption().request_user_identity(own).await
+        .map_err(|e| e.to_string())?;
+    Ok(identity.is_none())
+}
 
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_get_recovery_key(handle: *mut BareChatClient) -> *mut c_char {
+pub extern "C" fn barechat_check_recovery_key(
+    handle: *mut BareChatClient,
+    recovery_key: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let key = ffi_core::cstr_arg!(bc, recovery_key).to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return err_json("not logged in") };
+    let json = bc.rt.block_on(check_recovery_key_for_client(&client, &key));
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_new_recovery_key(handle: *mut BareChatClient) -> *mut c_char {
     let bc = handle_mut!(handle, err_json("null client handle"));
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return err_json("not logged in") };
-    let json = bc.rt.block_on(async {
-        match client.encryption().recovery().enable().await {
-            Ok(key) => serde_json::to_string(&serde_json::json!({"recovery_key": key})).unwrap_or_default(),
-            Err(e) => serde_json::to_string(&serde_json::json!({"error": e.to_string()})).unwrap_or_default(),
-        }
-    });
+    let json = bc.rt.block_on(new_recovery_key_for_client(&client));
     CString::new(json).unwrap_or_default().into_raw()
 }
 

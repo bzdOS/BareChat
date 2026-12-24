@@ -313,6 +313,7 @@ abstract final class DialogIds {
   static const cancel = 'dialog.cancel';
   static const close = 'dialog.close';
   static const recoveryClose = 'dialog.recovery-close';
+  static const secretCopy = 'dialog.secret-copy';
   static const newGroupEncryptSwitch = 'dialog.new-group-encrypt-switch';
   static const reportReasonField = 'dialog.report-reason-field';
   static const reportConfirm = 'dialog.report-confirm';
@@ -560,12 +561,33 @@ abstract final class BackupIds {
   static const backupHybridToggle = 'backup.backup-hybrid-toggle';
   static const backupHybridWarning = 'backup.backup-hybrid-warning';
   static const backupEnable = 'backup.backup-enable';
+  static const backupKeyNote = 'backup.backup-key-note';
+  static const backupKeyUnsavedNote = 'backup.backup-key-unsaved-note';
+  static const backupShowKey = 'backup.backup-show-key';
+  static const backupCopyKey = 'backup.backup-copy-key';
+  static const backupKeySaved = 'backup.backup-key-saved';
+  static const backupCheckKey = 'backup.backup-check-key';
+  static const backupCheckInput = 'backup.backup-check-input';
+  static const backupCheckConfirm = 'backup.backup-check-confirm';
+  static const backupCheckResult = 'backup.backup-check-result';
+  static const backupNewKey = 'backup.backup-new-key';
 }
 
 abstract final class BackupKeys {
   static const backupHybridToggle = ValueKey<String>('backup_hybrid_toggle');
   static const backupHybridWarning = ValueKey<String>('backup_hybrid_warning');
   static const backupEnable = ValueKey<String>('backup_enable');
+  static const backupKeyNote = ValueKey<String>('backup_key_note');
+  static const backupKeyUnsavedNote =
+      ValueKey<String>('backup_key_unsaved_note');
+  static const backupShowKey = ValueKey<String>('backup_show_key');
+  static const backupCopyKey = ValueKey<String>('backup_copy_key');
+  static const backupKeySaved = ValueKey<String>('backup_key_saved');
+  static const backupCheckKey = ValueKey<String>('backup_check_key');
+  static const backupCheckInput = ValueKey<String>('backup_check_input');
+  static const backupCheckConfirm = ValueKey<String>('backup_check_confirm');
+  static const backupCheckResult = ValueKey<String>('backup_check_result');
+  static const backupNewKey = ValueKey<String>('backup_new_key');
 }
 
 abstract final class AgentListEntryIds {

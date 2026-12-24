@@ -1037,7 +1037,18 @@ abstract class MatrixBackend {
   /// Renames [deviceId] server-side (not just a local display override) so
   /// the new name is visible to every other client — REQ-E2EE-009.
   Future<void> renameDevice(String deviceId, String displayName);
-  Future<String?> getRecoveryKey();
+
+  /// Whether [key] opens the account's secret storage. Changes nothing, on the
+  /// server or here. `state`: `valid`, `wrong_key`, `no_storage` or `error`
+  /// (with `error`). No call returns the key of an existing storage: it is
+  /// handed out once, when it is created.
+  Future<Map<String, dynamic>> checkRecoveryKey(String key);
+
+  /// A NEW recovery key on the user's request; the old one stops working.
+  /// `state`: `created` (then `recovery_key` is present, once),
+  /// `needs_recovery_key` (this device lacks secrets; nothing changed) or
+  /// `error`.
+  Future<Map<String, dynamic>> newRecoveryKey();
   Future<Map<String, dynamic>> crossSigningStatus();
 
   /// Throws [UiaRequiredException] if the homeserver requires a password

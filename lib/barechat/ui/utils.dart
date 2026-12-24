@@ -1693,15 +1693,18 @@ Future<void> showRevealableSecretDialog(
                     : L10n.of(ctx).devicesRevealButton,
               ),
             ),
-            TextButton(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: secret));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(copiedMessage)));
-              },
-              child: Text(L10n.of(context).copy),
+            Semantics(
+              identifier: DialogIds.secretCopy,
+              child: TextButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: secret));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(copiedMessage)));
+                },
+                child: Text(L10n.of(context).copy),
+              ),
             ),
           ],
         ),

@@ -16,6 +16,7 @@ import 'dart:convert';
 
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
+import 'package:barechat/barechat/app/recovery_key_keeper.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/backend/room_core_order.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
@@ -370,6 +371,21 @@ class BareChatBackend extends ChangeNotifier {
 
   StoreKeyService get _storeKeys => storeKeys;
 
+  /// The recovery key the user has not confirmed as saved, per account.
+  @visibleForTesting
+  RecoveryKeyKeeper recoveryKeys = RecoveryKeyKeeper();
+
+  /// Keeps a newly created [key] for the account at [path] (the current one
+  /// when not given). False when there is no secure storage to take it.
+  Future<bool> keepRecoveryKey(String key, {String? path}) =>
+      recoveryKeys.keep(path ?? _dbPath ?? '', key);
+
+  Future<String?> unsavedRecoveryKey() =>
+      recoveryKeys.unsaved(_dbPath ?? '');
+
+  Future<bool> forgetRecoveryKey({String? path}) =>
+      recoveryKeys.forget(path ?? _dbPath ?? '');
+
   static void enableTestMode() {
     _testMode = true;
   }
@@ -600,6 +616,9 @@ class BareChatBackend extends ChangeNotifier {
         'itself is wiped, but a stale key may remain in secure storage',
       );
     }
+    // Never waited for: a keyring that does not answer must not hold the
+    // sign-out (the keeper reports its own failure).
+    unawaited(recoveryKeys.forget(path));
     // 3. Reopen a fresh backend against the same path so the next
     //    [login] starts with an empty store, not the previous session.
     //    `_resolveStoreKey` will mint a new key (no key on disk,
@@ -1215,7 +1234,9 @@ class BareChatBackend extends ChangeNotifier {
       _backend!.deleteDeviceWithPassword(deviceId, password);
   Future<void> renameDevice(String deviceId, String displayName) =>
       _backend!.renameDevice(deviceId, displayName);
-  Future<String?> getRecoveryKey() => _backend!.getRecoveryKey();
+  Future<Map<String, dynamic>> checkRecoveryKey(String key) =>
+      _backend!.checkRecoveryKey(key);
+  Future<Map<String, dynamic>> newRecoveryKey() => _backend!.newRecoveryKey();
   Future<String?> getEvent(String roomId, String eventId) =>
       _backend!.getEvent(roomId, eventId);
   Future<String?> getStateEvent(String roomId, String eventType) =>

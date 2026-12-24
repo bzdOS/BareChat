@@ -1603,17 +1603,28 @@
     return data;
   }
 
-  /// Enabling recovery waits on the server inside the core; off the UI isolate
-  /// like [backupState]. Null when the core answered nothing.
+  /// Reads the secret storage on the server inside the core: off the UI
+  /// isolate like [backupState].
   @override
-  Future<String?> getRecoveryKey() async {
+  Future<Map<String, dynamic>> checkRecoveryKey(String key) async {
     _check();
     final address = _handle.address;
-    final json = await _guardedOffIsolate(
-        () => _stringArgsIsolate('barechat_get_recovery_key', address, const []));
-    if (json.isEmpty) return null;
-    final data = decodeCoreJson(json) as Map<String, dynamic>;
-    return data['recovery_key']?.toString();
+    final json = await _guardedOffIsolate(() =>
+        _stringArgsIsolate('barechat_check_recovery_key', address, [key]));
+    if (json.isEmpty) throw Exception('check recovery key failed');
+    return decodeCoreJson(json) as Map<String, dynamic>;
+  }
+
+  /// Rewrites the secret storage on the server inside the core: off the UI
+  /// isolate like [backupState].
+  @override
+  Future<Map<String, dynamic>> newRecoveryKey() async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() =>
+        _stringArgsIsolate('barechat_new_recovery_key', address, const []));
+    if (json.isEmpty) throw Exception('new recovery key failed');
+    return decodeCoreJson(json) as Map<String, dynamic>;
   }
 
   /// The ignore list is read from and written to the server's account data

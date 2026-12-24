@@ -182,6 +182,7 @@ pub mod dialog {
     pub const CANCEL: &str = "dialog.cancel";
     pub const CLOSE: &str = "dialog.close";
     pub const RECOVERY_CLOSE: &str = "dialog.recovery-close";
+    pub const SECRET_COPY: &str = "dialog.secret-copy";
     pub const NEW_GROUP_ENCRYPT_SWITCH: &str = "dialog.new-group-encrypt-switch";
     pub const REPORT_REASON_FIELD: &str = "dialog.report-reason-field";
     pub const REPORT_CONFIRM: &str = "dialog.report-confirm";
@@ -295,6 +296,16 @@ pub mod backup {
     pub const BACKUP_HYBRID_TOGGLE: &str = "backup.backup-hybrid-toggle";
     pub const BACKUP_HYBRID_WARNING: &str = "backup.backup-hybrid-warning";
     pub const BACKUP_ENABLE: &str = "backup.backup-enable";
+    pub const BACKUP_KEY_NOTE: &str = "backup.backup-key-note";
+    pub const BACKUP_KEY_UNSAVED_NOTE: &str = "backup.backup-key-unsaved-note";
+    pub const BACKUP_SHOW_KEY: &str = "backup.backup-show-key";
+    pub const BACKUP_COPY_KEY: &str = "backup.backup-copy-key";
+    pub const BACKUP_KEY_SAVED: &str = "backup.backup-key-saved";
+    pub const BACKUP_CHECK_KEY: &str = "backup.backup-check-key";
+    pub const BACKUP_CHECK_INPUT: &str = "backup.backup-check-input";
+    pub const BACKUP_CHECK_CONFIRM: &str = "backup.backup-check-confirm";
+    pub const BACKUP_CHECK_RESULT: &str = "backup.backup-check-result";
+    pub const BACKUP_NEW_KEY: &str = "backup.backup-new-key";
 }
 
 pub mod agent_list_entry {

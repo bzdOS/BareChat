@@ -307,7 +307,7 @@ void main() async {
   final bootstrapCrossSigning = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_bootstrap_cross_signing');
   final bootstrapCrossSigningWithPassword = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_bootstrap_cross_signing_with_password');
   final enableBackup = lib.lookupFunction<_EnableBackupN, _EnableBackupD>('barechat_enable_backup');
-  final getRecoveryKey = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_get_recovery_key');
+  final getRecoveryKey = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_ensure_history_backup');
   final _recoverBackupRaw = lib.lookupFunction<_RecoverBackupRawN, _RecoverBackupRawD>('barechat_recover_backup');
   // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
   // old fixed name, so its job_poll calls stay as they were.

@@ -257,6 +257,7 @@ class AccountManager extends ChangeNotifier {
       // The client of [db] closes in the background: deleting under it fails
       // on Windows and would leave the store, messages included, on disk.
       await RustSdkBackend.storeClosed(db);
+      unawaited(BareChatBackend().forgetRecoveryKey(path: db));
       final type = FileSystemEntity.typeSync(db);
       if (type == FileSystemEntityType.directory) {
         Directory(db).deleteSync(recursive: true);
@@ -401,6 +402,7 @@ class AccountManager extends ChangeNotifier {
     // registration for the account that's no longer signed in — best-effort,
     // never blocks removal on it.
     unawaited(AppState().push.unregisterAccountInstance(removed.userId));
+    unawaited(BareChatBackend().forgetRecoveryKey(path: removed.dbPath));
     if (_activeIndex >= _accounts.length) _activeIndex = _accounts.length - 1;
     await _persist();
     notifyListeners();

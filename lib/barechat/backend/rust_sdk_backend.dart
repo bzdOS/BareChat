@@ -326,14 +326,17 @@ typedef _SendEditStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<
 typedef _SendReplyStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendReplyStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _GetRecoveryKeyC = Pointer<Utf8> Function(Pointer<Void>);
-typedef _GetRecoveryKeyDart = Pointer<Utf8> Function(Pointer<Void>);
-
 typedef _EnsureHistoryBackupC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _EnsureHistoryBackupDart = Pointer<Utf8> Function(Pointer<Void>);
 
 typedef _ResetHistoryBackupC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _ResetHistoryBackupDart = Pointer<Utf8> Function(Pointer<Void>);
+
+typedef _CheckRecoveryKeyC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _CheckRecoveryKeyDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+
+typedef _NewRecoveryKeyC = Pointer<Utf8> Function(Pointer<Void>);
+typedef _NewRecoveryKeyDart = Pointer<Utf8> Function(Pointer<Void>);
 
 typedef _RecoverBackupC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _RecoverBackupDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
@@ -916,9 +919,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _pruneMediaCache = PerfTrace.w3('prune_media_cache', _native<_PruneMediaCacheDart>('barechat_prune_media_cache', () => _lib!.lookupFunction<_PruneMediaCacheC, _PruneMediaCacheDart>('barechat_prune_media_cache')));
     _sendEditStart = PerfTrace.w8('send_edit_start', _native<_SendEditStartDart>('barechat_send_edit_start', () => _lib!.lookupFunction<_SendEditStartC, _SendEditStartDart>('barechat_send_edit_start')));
     _sendReplyStart = PerfTrace.w6('send_reply_start', _native<_SendReplyStartDart>('barechat_send_reply_start', () => _lib!.lookupFunction<_SendReplyStartC, _SendReplyStartDart>('barechat_send_reply_start')));
-    // Resolved here only so a core missing this symbol fails at init; the
-    // call site looks it up again on the background isolate that uses it.
-    _lib!.lookupFunction<_GetRecoveryKeyC, _GetRecoveryKeyDart>('barechat_get_recovery_key');
     // _startupProgress and _syncState resolved off-isolate in their isolate helpers.
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
@@ -926,6 +926,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_ResetHistoryBackupC, _ResetHistoryBackupDart>('barechat_reset_history_backup');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_CheckRecoveryKeyC, _CheckRecoveryKeyDart>('barechat_check_recovery_key');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_NewRecoveryKeyC, _NewRecoveryKeyDart>('barechat_new_recovery_key');
     _recoverBackup = PerfTrace.w3('recover_backup', _native<_RecoverBackupDart>('barechat_recover_backup', () => _lib!.lookupFunction<_RecoverBackupC, _RecoverBackupDart>('barechat_recover_backup')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
@@ -2903,17 +2909,28 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     return data;
   }
 
-  /// Enabling recovery waits on the server inside the core; off the UI isolate
-  /// like [backupState]. Null when the core answered nothing.
+  /// Reads the secret storage on the server inside the core: off the UI
+  /// isolate like [backupState].
   @override
-  Future<String?> getRecoveryKey() async {
+  Future<Map<String, dynamic>> checkRecoveryKey(String key) async {
     _check();
     final address = _handle.address;
-    final json = await _guardedOffIsolate(
-        () => _stringArgsIsolate('barechat_get_recovery_key', address, const []));
-    if (json.isEmpty) return null;
-    final data = decodeCoreJson(json) as Map<String, dynamic>;
-    return data['recovery_key']?.toString();
+    final json = await _guardedOffIsolate(() =>
+        _stringArgsIsolate('barechat_check_recovery_key', address, [key]));
+    if (json.isEmpty) throw Exception('check recovery key failed');
+    return decodeCoreJson(json) as Map<String, dynamic>;
+  }
+
+  /// Rewrites the secret storage on the server inside the core: off the UI
+  /// isolate like [backupState].
+  @override
+  Future<Map<String, dynamic>> newRecoveryKey() async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() =>
+        _stringArgsIsolate('barechat_new_recovery_key', address, const []));
+    if (json.isEmpty) throw Exception('new recovery key failed');
+    return decodeCoreJson(json) as Map<String, dynamic>;
   }
 
   /// The ignore list is read from and written to the server's account data

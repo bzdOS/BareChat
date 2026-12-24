@@ -443,6 +443,8 @@ abstract final class DialogFinders {
   static Finder get close => find.bySemanticsIdentifier(DialogIds.close);
   static Finder get recoveryClose =>
       find.bySemanticsIdentifier(DialogIds.recoveryClose);
+  static Finder get secretCopy =>
+      find.bySemanticsIdentifier(DialogIds.secretCopy);
   static Finder get newGroupEncryptSwitch =>
       find.bySemanticsIdentifier(DialogIds.newGroupEncryptSwitch);
   static Finder get newGroupEncryptSwitchByKey =>
@@ -770,6 +772,42 @@ abstract final class BackupFinders {
   static Finder get backupEnable =>
       find.bySemanticsIdentifier(BackupIds.backupEnable);
   static Finder get backupEnableByKey => find.byKey(BackupKeys.backupEnable);
+  static Finder get backupKeyNote =>
+      find.bySemanticsIdentifier(BackupIds.backupKeyNote);
+  static Finder get backupKeyNoteByKey => find.byKey(BackupKeys.backupKeyNote);
+  static Finder get backupKeyUnsavedNote =>
+      find.bySemanticsIdentifier(BackupIds.backupKeyUnsavedNote);
+  static Finder get backupKeyUnsavedNoteByKey =>
+      find.byKey(BackupKeys.backupKeyUnsavedNote);
+  static Finder get backupShowKey =>
+      find.bySemanticsIdentifier(BackupIds.backupShowKey);
+  static Finder get backupShowKeyByKey => find.byKey(BackupKeys.backupShowKey);
+  static Finder get backupCopyKey =>
+      find.bySemanticsIdentifier(BackupIds.backupCopyKey);
+  static Finder get backupCopyKeyByKey => find.byKey(BackupKeys.backupCopyKey);
+  static Finder get backupKeySaved =>
+      find.bySemanticsIdentifier(BackupIds.backupKeySaved);
+  static Finder get backupKeySavedByKey =>
+      find.byKey(BackupKeys.backupKeySaved);
+  static Finder get backupCheckKey =>
+      find.bySemanticsIdentifier(BackupIds.backupCheckKey);
+  static Finder get backupCheckKeyByKey =>
+      find.byKey(BackupKeys.backupCheckKey);
+  static Finder get backupCheckInput =>
+      find.bySemanticsIdentifier(BackupIds.backupCheckInput);
+  static Finder get backupCheckInputByKey =>
+      find.byKey(BackupKeys.backupCheckInput);
+  static Finder get backupCheckConfirm =>
+      find.bySemanticsIdentifier(BackupIds.backupCheckConfirm);
+  static Finder get backupCheckConfirmByKey =>
+      find.byKey(BackupKeys.backupCheckConfirm);
+  static Finder get backupCheckResult =>
+      find.bySemanticsIdentifier(BackupIds.backupCheckResult);
+  static Finder get backupCheckResultByKey =>
+      find.byKey(BackupKeys.backupCheckResult);
+  static Finder get backupNewKey =>
+      find.bySemanticsIdentifier(BackupIds.backupNewKey);
+  static Finder get backupNewKeyByKey => find.byKey(BackupKeys.backupNewKey);
 }
 
 abstract final class AgentListEntryFinders {
@@ -1204,6 +1242,16 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   BackupIds.backupHybridToggle: BackupKeys.backupHybridToggle,
   BackupIds.backupHybridWarning: BackupKeys.backupHybridWarning,
   BackupIds.backupEnable: BackupKeys.backupEnable,
+  BackupIds.backupKeyNote: BackupKeys.backupKeyNote,
+  BackupIds.backupKeyUnsavedNote: BackupKeys.backupKeyUnsavedNote,
+  BackupIds.backupShowKey: BackupKeys.backupShowKey,
+  BackupIds.backupCopyKey: BackupKeys.backupCopyKey,
+  BackupIds.backupKeySaved: BackupKeys.backupKeySaved,
+  BackupIds.backupCheckKey: BackupKeys.backupCheckKey,
+  BackupIds.backupCheckInput: BackupKeys.backupCheckInput,
+  BackupIds.backupCheckConfirm: BackupKeys.backupCheckConfirm,
+  BackupIds.backupCheckResult: BackupKeys.backupCheckResult,
+  BackupIds.backupNewKey: BackupKeys.backupNewKey,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
   AgentListEntryIds.agentListNewChat: AgentListEntryKeys.agentListNewChat,

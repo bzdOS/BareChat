@@ -12,11 +12,12 @@ import 'dart:async';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys, DialogIds;
 import 'package:barechat/barechat/ui/login.dart';
 import 'package:barechat/config/setting_keys.dart' as cfg;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,15 +45,30 @@ class _Backend extends MockMatrixBackend implements HistoryBackupCapable {
       throw UnimplementedError('not used by the sign-in tests');
 }
 
+/// A keyring that takes no recovery key.
+class _NoKeyStorage extends TestFlutterSecureStoragePlatform {
+  _NoKeyStorage(super.data);
+
+  @override
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) async {
+    if (key.startsWith('recovery_key_')) throw Exception('no secure storage');
+    await super.write(key: key, value: value, options: options);
+  }
+}
+
 Future<_Backend> _signIn(
   WidgetTester tester,
-  Future<Map<String, dynamic>> Function() onEnsure,
-) async {
+  Future<Map<String, dynamic>> Function() onEnsure, {
+  TestFlutterSecureStoragePlatform? storage,
+}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   await cfg.AppSettings.init(loadWebConfigFile: false);
-  FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
-    <String, String>{},
-  );
+  FlutterSecureStoragePlatform.instance =
+      storage ?? TestFlutterSecureStoragePlatform(<String, String>{});
   BareChatBackend.enableTestMode();
   final backend = _Backend(onEnsure);
   when(() => backend.discoverHomeserver(any())).thenAnswer(
@@ -126,29 +142,52 @@ void main() {
     expect(find.text(_key), findsNothing);
   });
 
-  testWidgets('a newly created recovery key is shown once, copyable',
-      (tester) async {
+  testWidgets('a newly created recovery key is kept and the notice leads to '
+      'the backup page', (tester) async {
     final b = await _signIn(
       tester,
       () async => {'state': 'created', 'recovery_key': _key},
     );
     expect(b.ensureCalls, 1);
-    // Prod (lib/barechat/ui/history_backup_prompt.dart:47-72): on 'created'
-    // it shows a non-blocking SnackBar notice (l10n.historyBackupCreatedNotice,
-    // intl_en.arb "historyBackupCreatedNotice") with action
-    // l10n.backupShowKeyButton opening the backup page; it never shows a
-    // recovery-key dialog and never surfaces the key in the notice.
+    expect(await BareChatBackend().unsavedRecoveryKey(), _key);
+    // A non-blocking notice, no dialog unasked and no key in it.
     expect(
       find.text(
         'A key backup was created. Save your recovery key: without it your earlier messages will not open on a new device.',
       ),
       findsOneWidget,
     );
-    expect(find.text('Show recovery key'), findsOneWidget);
     expect(find.text(_key), findsNothing);
+    expect(find.bySemanticsIdentifier(DialogIds.secretCopy), findsNothing);
     await tester.tap(find.text('Show recovery key'));
     await tester.pumpAndSettle();
     expect(find.text('RECOVER_SCREEN'), findsOneWidget);
+  });
+
+  testWidgets('with no secure storage the new key is shown at once, copyable',
+      (tester) async {
+    final held = <String, String>{};
+    await _signIn(
+      tester,
+      () async => {'state': 'created', 'recovery_key': _key},
+      storage: _NoKeyStorage(held),
+    );
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.tap(find.bySemanticsIdentifier(DialogIds.secretCopy));
+    await tester.pumpAndSettle();
+    expect(copied, [_key]);
+    expect(held.values, isNot(contains(_key)));
   });
 
   testWidgets('an existing backup shows nothing', (tester) async {

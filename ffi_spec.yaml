@@ -836,12 +836,6 @@ functions:
       - {name: mentions_json, type: string}
       - {name: op, type: string}
     ret: i32
-  - name: barechat_get_recovery_key
-    params:
-      - {name: handle, type: pointer}
-    ret: string
-    result: recovery_key
-    nullable_ptr: true
   - name: barechat_startup_progress
     params:
       - {name: handle, type: pointer}
@@ -855,6 +849,15 @@ functions:
       - {name: handle, type: pointer}
     ret: string
   - name: barechat_reset_history_backup
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_check_recovery_key
+    params:
+      - {name: handle, type: pointer}
+      - {name: recovery_key, type: string}
+    ret: string
+  - name: barechat_new_recovery_key
     params:
       - {name: handle, type: pointer}
     ret: string

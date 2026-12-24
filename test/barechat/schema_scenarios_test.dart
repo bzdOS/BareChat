@@ -66,6 +66,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -2195,9 +2197,49 @@ class _LostKeyBackend extends _BackupBackend implements HistoryBackupCapable {
   }
 }
 
+/// An account whose key backup is active on this device.
+class _KeyBackend extends _BackupBackend {
+  @override
+  Future<String> backupState() async => '{"enabled":true,"state":"Enabled"}';
+
+  @override
+  Future<Map<String, dynamic>> checkRecoveryKey(String key) async {
+    calls.add('checkRecoveryKey:$key');
+    return {'state': 'valid'};
+  }
+
+  @override
+  Future<Map<String, dynamic>> newRecoveryKey() async {
+    calls.add('newRecoveryKey');
+    return {'state': 'created', 'recovery_key': 'EsTn NEW0 KEY0 0000'};
+  }
+}
+
+Fixture _recoveryKeyFixture() {
+  final backend = _KeyBackend();
+  return Fixture((tester) async {
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      <String, String>{},
+    );
+    _bigView(tester, const Size(1200, 12000));
+    BareChatBackend.injectTestBackend(backend);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCBackupPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }, _settle, calls: () => backend.calls, finish: backend.dispose);
+}
+
 Fixture _lostKeyFixture() {
   final backend = _LostKeyBackend();
   return Fixture((tester) async {
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      <String, String>{},
+    );
     _bigView(tester, const Size(1200, 12000));
     BareChatBackend.injectTestBackend(backend);
     await tester.pumpWidget(
@@ -2244,6 +2286,7 @@ final Map<String, Fixture> fixtures = {
   'new-group': _shellFixture(const Size(800, 1600)),
   'access-token': _accessTokenFixture(),
   'backup-lost-key': _lostKeyFixture(),
+  'backup-recovery-key': _recoveryKeyFixture(),
   'login-wide': _wideLoginFixture(),
   'peer-edit-history': _chatListToRoomFixture(canEmit: true),
   // wrong password: the sign-in call is refused by the stub backend

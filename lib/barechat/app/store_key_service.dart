@@ -142,9 +142,14 @@ class StoreKeyService {
   /// prefix is replaced by a fixed marker before encoding; other paths are
   /// encoded unchanged.
   @visibleForTesting
-  static String secureStorageKeyFor(String dbPath) {
+  static String secureStorageKeyFor(String dbPath) =>
+      'store_key_${storeId(dbPath)}';
+
+  /// The part of a secure-storage name that says which store directory an
+  /// entry belongs to.
+  static String storeId(String dbPath) {
     final stable = dbPath.replaceFirst(_iosContainerPrefix, '/ios-container');
-    return 'store_key_${base64Url.encode(utf8.encode(stable))}';
+    return base64Url.encode(utf8.encode(stable));
   }
 
   /// purpose: Read the stored key for [dbPath], falling back to the legacy

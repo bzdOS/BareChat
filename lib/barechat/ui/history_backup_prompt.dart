@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_HISTORY_BACKUP_PROMPT
-// purpose: Post-login history-backup prompts — ensure a backup after sign-in, tell with a non-blocking notice that a backup was created (its action opens the backup page, which shows the recovery key; no dialog covers the chat list after login), offer the restore screen when this device lacks the key, and the lost-key reset path whose new key is shown once in a dialog (Close identified as dialog.recovery-close).
+// purpose: Post-login history-backup prompts — ensure a backup after sign-in, tell with a non-blocking notice that a backup was created (its action opens the backup page, which shows the key until the user says it is saved; with no secure storage to keep it, the key is shown at once), offer the restore screen when this device lacks the key, and the lost-key reset path whose new key is shown once in a dialog (Close identified as dialog.recovery-close).
 // END_HISTORY_BACKUP_PROMPT
 
 import 'dart:async';
 
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show DialogIds;
 import 'package:barechat/barechat/ui/utils.dart';
@@ -20,11 +21,12 @@ const String historyBackupRecoverRoute = '/bc/settings/backup';
 
 /// purpose: after a sign-in, makes sure the account has a history backup so a
 /// later device can read earlier encrypted history. When a backup was just
-/// created a non-blocking snack bar says so and its action opens the backup
-/// page, where the recovery key is shown (no modal dialog over the chat list);
+/// created its key is kept in secure storage and a non-blocking snack bar says
+/// so, its action opening the backup page; without secure storage the key is
+/// shown at once;
 /// when a backup exists but this device lacks its secrets a snack bar offers
 /// the existing recover-backup screen. Neither leaves the chat list. The key
-/// is never read here, put in the notice or logged. Never throws. [context] must outlive the login screen (use the root
+/// is never put in the notice text or logged. Never throws. [context] must outlive the login screen (use the root
 /// navigator's context); [backend] is any backend, only one that is
 /// [HistoryBackupCapable] takes part.
 Future<void> runHistoryBackupAfterLogin(
@@ -33,8 +35,17 @@ Future<void> runHistoryBackupAfterLogin(
 ) async {
   if (backend is! HistoryBackupCapable) return;
   try {
+    // The account asked about: the user may switch while the core works.
+    final path = BareChatBackend().dbPath;
     final result = await backend.ensureHistoryBackup();
     final state = result['state'];
+    // Kept before anything else can go wrong: this is the only copy.
+    final key = state == 'created'
+        ? (result['recovery_key']?.toString() ?? '')
+        : '';
+    final kept =
+        key.isNotEmpty &&
+        await BareChatBackend().keepRecoveryKey(key, path: path);
     // The sign-in navigation is still being applied when the core answers
     // fast; a route pushed before that frame would be swept away with it.
     if (state == 'created' || state == 'needs_recovery_key') {
@@ -42,7 +53,12 @@ Future<void> runHistoryBackupAfterLogin(
     }
     if (state == 'created') {
       if (!context.mounted) return;
-      _showCreatedNotice(context);
+      if (key.isNotEmpty && !kept) {
+        // No secure storage: show it now or nobody ever sees it.
+        await showNewRecoveryKey(context, key);
+      } else {
+        _showCreatedNotice(context);
+      }
     } else if (state == 'needs_recovery_key') {
       if (!context.mounted) return;
       _offerRestore(context);
@@ -56,8 +72,9 @@ Future<void> runHistoryBackupAfterLogin(
 }
 
 /// Shows the "backup created, save the recovery key" notice for 30 seconds
-/// with an action that opens the backup page (which can show the key). The
-/// key is not part of the notice. Does nothing when there is no messenger.
+/// with an action that opens the backup page, where the kept key can be shown
+/// and copied until the user says it is saved. The key is not part of the
+/// notice. Does nothing when there is no messenger.
 void _showCreatedNotice(BuildContext context) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) {
@@ -76,6 +93,20 @@ void _showCreatedNotice(BuildContext context) {
         onPressed: () => unawaited(router.push(historyBackupRecoverRoute)),
       ),
     ),
+  );
+}
+
+/// Shows a recovery key, masked, with reveal and copy. The only way a key is
+/// ever put on screen.
+Future<void> showNewRecoveryKey(BuildContext context, String key) {
+  final l10n = L10n.of(context);
+  return showRevealableSecretDialog(
+    context,
+    title: l10n.backupYourRecoveryKeyTitle,
+    secret: key,
+    warning: l10n.historyBackupCreatedMessage,
+    copiedMessage: l10n.backupRecoveryKeyCopied,
+    closeId: DialogIds.recoveryClose,
   );
 }
 
@@ -144,15 +175,9 @@ Future<bool> runLostKeyReset(BuildContext context, Object backend) async {
       );
       return false;
     }
+    await BareChatBackend().keepRecoveryKey(key);
     if (!context.mounted) return false;
-    await showRevealableSecretDialog(
-      context,
-      title: l10n.backupYourRecoveryKeyTitle,
-      secret: key,
-      warning: l10n.historyBackupCreatedMessage,
-      copiedMessage: l10n.backupRecoveryKeyCopied,
-      closeId: DialogIds.recoveryClose,
-    );
+    await showNewRecoveryKey(context, key);
     return true;
   } catch (e) {
     // The error text could in principle echo secrets: log only the type.

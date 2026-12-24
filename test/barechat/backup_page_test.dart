@@ -18,9 +18,12 @@
 // checked at tablet-class widths for clipping/overlap.
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/backup_page.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -75,20 +78,11 @@ void main() {
     });
 
     // covers: REQ-E2EE-011
-    group('REQ-E2EE-011: recovery key display and clipboard handling', () {
-      // 20 chars: mask keeps the first/last 4, dots the middle 12 —
-      // BareChatBackend.injectTestBackend (a real @visibleForTesting seam,
-      // barechat_backend.dart) lets a mock MatrixBackend answer
-      // backupState()/getRecoveryKey() so this reaches the real dialog
-      // without a live session.
-      const testKey = 'AbCdEfGhIjKlMnOpQrSt';
-      const maskedKey = 'AbCd••••••••••••QrSt';
+    group('REQ-E2EE-011: the recovery key is never read back', () {
+      const newKey = 'AbCdEfGhIjKlMnOpQrSt';
       late MockMatrixBackend mock;
       // Captured rather than read back via Clipboard.getData: in this
-      // sandbox (no display server) that read never returns, hanging the
-      // test until its timeout — same gotcha and same fix
-      // revealable_secret_test.dart already documents for its own copy
-      // button.
+      // sandbox (no display server) that read never returns.
       final clipboardWrites = <String>[];
 
       setUp(() {
@@ -96,8 +90,19 @@ void main() {
         when(
           () => mock.backupState(),
         ).thenAnswer((_) async => '{"enabled": true}');
-        when(() => mock.getRecoveryKey()).thenAnswer((_) async => testKey);
+        when(() => mock.checkRecoveryKey(any())).thenAnswer(
+          (i) async => {
+            'state': i.positionalArguments.first == 'saved key'
+                ? 'valid'
+                : 'wrong_key',
+          },
+        );
+        when(() => mock.newRecoveryKey()).thenAnswer(
+          (_) async => {'state': 'created', 'recovery_key': newKey},
+        );
         BareChatBackend.injectTestBackend(mock);
+        FlutterSecureStoragePlatform.instance =
+            TestFlutterSecureStoragePlatform(<String, String>{});
 
         clipboardWrites.clear();
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -115,93 +120,148 @@ void main() {
             .setMockMethodCallHandler(SystemChannels.platform, null);
       });
 
-      testWidgets(
-        'the recovery key dialog shows it masked by default, not as raw plaintext',
-        (tester) async {
-          await tester.pumpWidget(
-            const MaterialApp(
-              localizationsDelegates: L10n.localizationsDelegates,
-              supportedLocales: L10n.supportedLocales,
-              home: BCBackupPage(),
-            ),
-          );
-          await tester.pumpAndSettle();
+      Future<void> open(WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1200, 12000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: BCBackupPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
 
-          await tester.dragUntilVisible(
-            find.text('Show recovery key'),
-            find.byType(ListView),
-            const Offset(0, -200),
-          );
-          await tester.ensureVisible(find.text('Show recovery key'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Show recovery key'));
-          await tester.pumpAndSettle();
+      Future<void> tapId(WidgetTester tester, String id) async {
+        await tester.tap(find.bySemanticsIdentifier(id));
+        await tester.pumpAndSettle();
+      }
 
-          expect(find.text(maskedKey), findsOneWidget);
-          expect(find.text(testKey), findsNothing);
-        },
-      );
+      Future<String?> check(WidgetTester tester, String typed) async {
+        await tapId(tester, BackupIds.backupCheckKey);
+        await tester.enterText(find.byKey(BackupKeys.backupCheckInput), typed);
+        await tapId(tester, BackupIds.backupCheckConfirm);
+        return tester
+            .widget<Text>(find.byKey(BackupKeys.backupCheckResult))
+            .data;
+      }
 
-      testWidgets(
-        '"Reveal full key" shows the raw key; toggling back re-masks it',
-        (tester) async {
-          await tester.pumpWidget(
-            const MaterialApp(
-              localizationsDelegates: L10n.localizationsDelegates,
-              supportedLocales: L10n.supportedLocales,
-              home: BCBackupPage(),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await tester.dragUntilVisible(
-            find.text('Show recovery key'),
-            find.byType(ListView),
-            const Offset(0, -200),
-          );
-          await tester.ensureVisible(find.text('Show recovery key'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Show recovery key'));
-          await tester.pumpAndSettle();
+      testWidgets('an unsaved key can be shown and copied, the same one, '
+          'until the user says it is saved', (tester) async {
+        await BareChatBackend().keepRecoveryKey('saved key');
+        await open(tester);
+        for (var i = 0; i < 2; i++) {
+          await tapId(tester, BackupIds.backupCopyKey);
+        }
+        await tapId(tester, BackupIds.backupShowKey);
+        await tapId(tester, DialogIds.secretCopy);
+        expect(clipboardWrites, ['saved key', 'saved key', 'saved key']);
+        verifyNever(() => mock.newRecoveryKey());
 
-          await tester.tap(find.text('Reveal full key'));
-          await tester.pumpAndSettle();
-          expect(find.text(testKey), findsOneWidget);
-          expect(find.text(maskedKey), findsNothing);
+        await tapId(tester, BackupIds.backupKeySaved);
+        await tapId(tester, DialogIds.cancel);
+        expect(await BareChatBackend().unsavedRecoveryKey(), 'saved key');
+        await tapId(tester, BackupIds.backupKeySaved);
+        await tapId(tester, DialogIds.confirm);
+        expect(await BareChatBackend().unsavedRecoveryKey(), isNull);
+        expect(
+          find.bySemanticsIdentifier(BackupIds.backupShowKey),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier(BackupIds.backupKeyNote),
+          findsOneWidget,
+        );
+      });
 
-          await tester.tap(find.text('Hide key'));
-          await tester.pumpAndSettle();
-          expect(find.text(testKey), findsNothing);
-          expect(find.text(maskedKey), findsOneWidget);
-        },
-      );
+      testWidgets('a kept key another device has replaced is dropped, not '
+          'offered', (tester) async {
+        await BareChatBackend().keepRecoveryKey('stale key');
+        await open(tester);
+        await tapId(tester, BackupIds.backupCopyKey);
+        expect(clipboardWrites, isEmpty);
+        expect(await BareChatBackend().unsavedRecoveryKey(), isNull);
+        expect(
+          find.bySemanticsIdentifier(BackupIds.backupCopyKey),
+          findsNothing,
+        );
+      });
 
-      testWidgets(
-        'tapping "Copy" on the recovery key dialog puts the raw key on the clipboard',
-        (tester) async {
-          await tester.pumpWidget(
-            const MaterialApp(
-              localizationsDelegates: L10n.localizationsDelegates,
-              supportedLocales: L10n.supportedLocales,
-              home: BCBackupPage(),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await tester.dragUntilVisible(
-            find.text('Show recovery key'),
-            find.byType(ListView),
-            const Offset(0, -200),
-          );
-          await tester.ensureVisible(find.text('Show recovery key'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Show recovery key'));
-          await tester.pumpAndSettle();
+      testWidgets('with no key held here (an earlier version, or already '
+          'saved) there is nothing to show and nothing is asked of the core', (tester) async {
+        await open(tester);
+        expect(
+          find.bySemanticsIdentifier(BackupIds.backupKeyNote),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier(BackupIds.backupShowKey),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier(BackupIds.backupCopyKey),
+          findsNothing,
+        );
+        verifyNever(() => mock.newRecoveryKey());
+        verifyNever(() => mock.checkRecoveryKey(any()));
+      });
 
-          await tester.tap(find.text('Copy'));
-          await tester.pumpAndSettle();
+      testWidgets('checking says yes or no and creates nothing', (
+        tester,
+      ) async {
+        await open(tester);
+        final l10n = L10n.of(tester.element(find.byType(BCBackupPage)));
+        expect(await check(tester, ' saved key '), l10n.backupCheckKeyValid);
+        verify(() => mock.checkRecoveryKey('saved key')).called(1);
+        ScaffoldMessenger.of(
+          tester.element(find.byType(BCBackupPage)),
+        ).removeCurrentSnackBar();
+        await tester.pumpAndSettle();
+        expect(await check(tester, 'other key'), l10n.backupCheckKeyWrong);
+        verifyNever(() => mock.newRecoveryKey());
+      });
 
-          expect(clipboardWrites, [testKey]);
-        },
-      );
+      testWidgets('cancelling a check or a new key changes nothing', (
+        tester,
+      ) async {
+        await open(tester);
+        await tapId(tester, BackupIds.backupCheckKey);
+        await tapId(tester, DialogIds.cancel);
+        await tapId(tester, BackupIds.backupNewKey);
+        await tapId(tester, DialogIds.cancel);
+        verifyNever(() => mock.checkRecoveryKey(any()));
+        verifyNever(() => mock.newRecoveryKey());
+      });
+
+      testWidgets('a new key is made only after the warning and copied from '
+          'the dialog that shows it', (tester) async {
+        await open(tester);
+        await tapId(tester, BackupIds.backupNewKey);
+        verifyNever(() => mock.newRecoveryKey());
+        await tapId(tester, DialogIds.confirm);
+        verify(() => mock.newRecoveryKey()).called(1);
+        await tapId(tester, DialogIds.secretCopy);
+        expect(clipboardWrites, [newKey]);
+        expect(await BareChatBackend().unsavedRecoveryKey(), newKey);
+      });
+
+      testWidgets('a device without the secrets is told so and shows no key', (
+        tester,
+      ) async {
+        when(
+          () => mock.newRecoveryKey(),
+        ).thenAnswer((_) async => {'state': 'needs_recovery_key'});
+        await open(tester);
+        await tapId(tester, BackupIds.backupNewKey);
+        await tapId(tester, DialogIds.confirm);
+        expect(
+          find.bySemanticsIdentifier(DialogIds.recoveryClose),
+          findsNothing,
+        );
+      });
     });
 
     // A failed backupState() fetch used to be swallowed by a bare

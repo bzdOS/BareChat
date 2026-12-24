@@ -63,7 +63,7 @@ void main() async {
   final freeStr = lib.lookupFunction<_FreeN, _FreeD>('barechat_free_string');
   final backupStateFn = lib.lookupFunction<_BackupStateN, _BackupStateD>('barechat_backup_state');
   final enableBackupFn = lib.lookupFunction<_EnableBackupN, _EnableBackupD>('barechat_enable_backup');
-  final getRecoveryKeyFn = lib.lookupFunction<_GetRecoveryKeyN, _GetRecoveryKeyD>('barechat_get_recovery_key');
+  final getRecoveryKeyFn = lib.lookupFunction<_GetRecoveryKeyN, _GetRecoveryKeyD>('barechat_ensure_history_backup');
   final _recoverBackupFnRaw = lib.lookupFunction<_RecoverBackupFnRawN, _RecoverBackupFnRawD>('barechat_recover_backup');
   // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
   // old fixed name, so its job_poll calls stay as they were.

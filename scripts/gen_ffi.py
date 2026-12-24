@@ -135,7 +135,7 @@ def _auto_exclude(cfg: GenConfig) -> set:
         # Account calls that wait on the server: hand-written overrides in the
         # template that run the call off the UI isolate.
         f'{p}backup_state', f'{p}enable_backup',
-        f'{p}get_recovery_key', f'{p}ignore_user', f'{p}unignore_user',
+        f'{p}check_recovery_key', f'{p}new_recovery_key', f'{p}ignore_user', f'{p}unignore_user',
         f'{p}delete_device_with_password', f'{p}rename_device',
         # More account/space/profile calls that wait on the server: overrides on
         # the template that run the call off the UI isolate.
@@ -475,7 +475,8 @@ def _lookup_only(fn, cfg):
                           f'{cfg.prefix}enable_backup',
                           f'{cfg.prefix}ensure_history_backup',
                           f'{cfg.prefix}reset_history_backup',
-                          f'{cfg.prefix}get_recovery_key',
+                          f'{cfg.prefix}check_recovery_key',
+                          f'{cfg.prefix}new_recovery_key',
                           f'{cfg.prefix}ignore_user',
                           f'{cfg.prefix}unignore_user',
                           # Profile fields, SSO / password-reset / verification

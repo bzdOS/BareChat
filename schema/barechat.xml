@@ -181,6 +181,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="cancel" kind="button" semantics-id="dialog.cancel" />
     <widget id="close" kind="button" semantics-id="dialog.close" l10n-key="close" />
     <widget id="recovery-close" kind="button" semantics-id="dialog.recovery-close" l10n-key="close" />
+    <widget id="secret-copy" kind="button" semantics-id="dialog.secret-copy" l10n-key="copy" />
     <widget id="new-group-encrypt-switch" kind="toggle" semantics-id="dialog.new-group-encrypt-switch" key="newGroupEncryptSwitch" l10n-key="newGroupEncryptLabel" />
     <widget id="report-reason-field" kind="text-field" semantics-id="dialog.report-reason-field" l10n-key="chatViewReportReasonHint" />
     <widget id="report-confirm" kind="button" semantics-id="dialog.report-confirm" key="dialog_report_confirm" l10n-key="report" />
@@ -1418,6 +1419,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="backup-hybrid-toggle" kind="toggle" semantics-id="backup.backup-hybrid-toggle" key="backup_hybrid_toggle" l10n-key="backupHybridToggleLabel" />
     <widget id="backup-hybrid-warning" kind="text" semantics-id="backup.backup-hybrid-warning" key="backup_hybrid_warning" l10n-key="backupHybridV2Warning" />
     <widget id="backup-enable" kind="button" semantics-id="backup.backup-enable" key="backup_enable" l10n-key="backupEnableButton" />
+    <widget id="backup-key-note" kind="text" semantics-id="backup.backup-key-note" key="backup_key_note" l10n-key="backupKeyShownOnlyAtCreation" />
+    <widget id="backup-key-unsaved-note" kind="text" semantics-id="backup.backup-key-unsaved-note" key="backup_key_unsaved_note" l10n-key="backupKeyNotSavedYet" />
+    <widget id="backup-show-key" kind="button" semantics-id="backup.backup-show-key" key="backup_show_key" l10n-key="backupShowKeyButton" />
+    <widget id="backup-copy-key" kind="button" semantics-id="backup.backup-copy-key" key="backup_copy_key" l10n-key="backupCopyKeyButton" />
+    <widget id="backup-key-saved" kind="button" semantics-id="backup.backup-key-saved" key="backup_key_saved" l10n-key="backupKeySavedButton" />
+    <widget id="backup-check-key" kind="button" semantics-id="backup.backup-check-key" key="backup_check_key" l10n-key="backupTestKeyButton" />
+    <widget id="backup-check-input" kind="text-field" semantics-id="backup.backup-check-input" key="backup_check_input" l10n-key="backupRecoveryKeyFieldLabel" />
+    <widget id="backup-check-confirm" kind="button" semantics-id="backup.backup-check-confirm" key="backup_check_confirm" l10n-key="ok" />
+    <widget id="backup-check-result" kind="text" semantics-id="backup.backup-check-result" key="backup_check_result" l10n-key="backupCheckKeyValid" />
+    <widget id="backup-new-key" kind="button" semantics-id="backup.backup-new-key" key="backup_new_key" l10n-key="backupNewKeyButton" />
   </screen>
 
   <screen id="agent-list-entry">
@@ -1832,6 +1843,25 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-masked" action="expect-absent" value="syt_scripted_access_token_value" platforms="headless" />
     <step id="close-token" action="tap" semantics-id="dialog.close" platforms="headless" />
     <step id="expect-closed" action="expect-absent" semantics-id="dialog.close" platforms="headless" />
+  </scenario>
+
+  <!-- The saved key: the page shows and copies no key; checking asks the core
+       once and creates nothing; a new key only after the warning. -->
+  <scenario id="backup-recovery-key">
+    <step id="expect-note" action="expect-present" semantics-id="backup.backup-key-note" platforms="headless" />
+    <step id="ask-check" action="tap" semantics-id="backup.backup-check-key" platforms="headless" />
+    <step id="type-key" action="enter-text" semantics-id="backup.backup-check-input" value="EsTx SAVED KEY" platforms="headless" />
+    <step id="check" action="tap" semantics-id="backup.backup-check-confirm" platforms="headless" />
+    <step id="expect-checked" action="expect-backend-call" value="count:checkRecoveryKey=1" platforms="headless" />
+    <step id="expect-nothing-made" action="expect-backend-call" value="count:newRecoveryKey=0" platforms="headless" />
+    <step id="ask-new" action="tap" semantics-id="backup.backup-new-key" platforms="headless" />
+    <step id="refuse" action="tap" semantics-id="dialog.cancel" platforms="headless" />
+    <step id="expect-kept" action="expect-backend-call" value="count:newRecoveryKey=0" platforms="headless" />
+    <step id="ask-again" action="tap" semantics-id="backup.backup-new-key" platforms="headless" />
+    <step id="agree" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-made" action="expect-backend-call" value="count:newRecoveryKey=1" platforms="headless" />
+    <step id="close-key" action="tap" semantics-id="dialog.recovery-close" platforms="headless" />
+    <step id="expect-closed" action="expect-absent" semantics-id="dialog.recovery-close" platforms="headless" />
   </scenario>
 
   <!-- A lost recovery key: cancel keeps the backup; after a confirmation the new key is shown once. -->

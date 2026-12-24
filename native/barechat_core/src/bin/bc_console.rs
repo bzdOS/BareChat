@@ -1118,6 +1118,31 @@ async fn cmd_reset_backup(hs: &str, user: &str, pass: &str, device_id: Option<&s
     Ok(())
 }
 
+/// Same logic as `barechat_check_recovery_key`: says whether the key opens the
+/// secret storage; changes nothing. The key is never printed.
+async fn cmd_check_key(hs: &str, user: &str, pass: &str, device_id: Option<&str>, key_arg: &str) -> Result<(), String> {
+    let key = resolve_secret(key_arg, &mut std::io::stdin().lock()).map_err(|e| e.replace("password", "recovery key"))?;
+    let client = authed_client(hs, user, pass, device_id).await?;
+    first_sync(&client).await?;
+    let json = barechat_core::check_recovery_key_for_client(&client, &key).await;
+    let v: serde_json::Value = serde_json::from_str(&json).map_err(|_| "bad core json".to_string())?;
+    let state = v.get("state").and_then(|s| s.as_str()).unwrap_or("error");
+    let mut o = serde_json::json!({"ok": state == "valid", "op": "check-key", "state": state});
+    if let Some(e) = v.get("error").and_then(|e| e.as_str()) { o["error"] = serde_json::json!(scrub(e, &key)); }
+    out(&o);
+    Ok(())
+}
+
+/// Same logic as `barechat_new_recovery_key`: a new key on request, the old one
+/// stops working. The NEW key goes to the file.
+async fn cmd_new_key(hs: &str, user: &str, pass: &str, device_id: Option<&str>, key_file: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    first_sync(&client).await?;
+    let json = barechat_core::new_recovery_key_for_client(&client).await;
+    out(&backup_report("new-key", &json, key_file)?);
+    Ok(())
+}
+
 /// Restore room keys from the server-side backup with the recovery key held in
 /// `key_arg` (`@FILE`, `-` for stdin, literal kept only for symmetry with the
 /// password slot).
@@ -1137,12 +1162,14 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|burst|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|burst|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|check-key|new-key|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     eprintln!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     eprintln!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
+    eprintln!("  check-key <user> <pass> @KEYFILE: says whether the recovery key opens the secret storage; changes nothing");
+    eprintln!("  new-key <user> <pass> <key-file>: a new recovery key on a device that holds the secrets; the old key stops working, the NEW key goes to the file");
     eprintln!("  prune-devices <user> <pass> [--older-than-hours N] [--dry-run] [--logout-self]: deletes the account's other devices not seen for N hours (default 24; UIA password answer), never the running session; prints counts and ids");
     eprintln!("  prune-rooms <user> <pass> [--older-than-hours N] [--peer <user>]... [--dry-run] [--logout-self]: leaves and forgets joined or invited rooms created by the account or a named peer with no activity for N hours (default 24); other people's rooms are never touched; prints counts only");
     eprintln!("  send-file <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--mime TYPE] [--duration-ms N] [--dims WxH] [--thumb PATH] [--wait SECS]: sends a file through the app's media path; prints one JSON line with event_id, kind, name, size, sha256 (exit 1 with queued:true when not confirmed in time)");
@@ -1160,7 +1187,7 @@ fn usage() -> ! {
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|burst|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
+    println!("usage: bc-console <versions|register|login|ignore|unignore|form-login|create-room|invite|join|send|burst|send-file|fetch-media|react|redact|sync|timeline|rooms|hub-view|hub-local|chat-list|view|e2ee-status|ensure-backup|reset-backup|recover-backup|check-key|new-key|first-sync|open-room|roundtrip|revoke-check|prune-devices|prune-rooms|logout-devices> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  hub-view: READ-ONLY, the hub catalog at BC_HUB_DIR (space, project rooms, agent contacts) as JSON; no BARECHAT_HS, no login");
     println!("  hub-local: the hub inside the app in BC_HUB_DIR (made when empty): rooms | view <room> | call <tool> <args-json> | join <-|@FILE> | sync | status | serve (these, one per stdin line, on one open hub); no BARECHAT_HS, no login");
@@ -2078,6 +2105,8 @@ async fn real_main() {
         "logout-devices" => cmd_logout_devices(&hs, get(0, "user"), get(1, "pass"), device_id).await,
         "ensure-backup" => cmd_ensure_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
         "reset-backup" => cmd_reset_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
+        "check-key" => cmd_check_key(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key")).await,
+        "new-key" => cmd_new_key(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
         "recover-backup" => cmd_recover_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key")).await,
         "e2ee-status" => cmd_e2ee(&hs, get(0, "user"), get(1, "pass"), device_id).await,
         _ => usage(),

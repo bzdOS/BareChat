@@ -116,7 +116,10 @@ Two honest limitations:
   (a Linux session with no keyring daemon, for instance), the app logs that
   loudly and creates the store unencrypted rather than refusing to start.
 
-The secure storage also holds the app-lock PIN.
+The secure storage also holds the app-lock PIN, and a newly created recovery
+key until you confirm that you have saved it: then, and on sign-out or data
+reset, it is deleted. Where there is no secure storage the key is shown once
+and kept nowhere.
 
 Session *exports* (the explicit "export session" action) are a separate matter
 and are always encrypted: PBKDF2-HMAC-SHA256 over a user-supplied passphrase

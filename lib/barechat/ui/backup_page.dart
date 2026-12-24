@@ -11,7 +11,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
-    show BackupIds, BackupKeys;
+    show BackupIds, BackupKeys, DialogIds;
 import 'package:barechat/barechat/ui/history_backup_prompt.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
@@ -36,10 +36,12 @@ class _BCBackupPageState extends State<BCBackupPage>
   bool _busy = false;
   bool _hybridV2 = false;
   bool _keyTested = false;
-  bool _copied = false;
   Timer? _autoRefresh;
   DateTime? _backupEnabledSince;
-  String? _recoveryKey;
+
+  /// The key still to be saved by the user; null once confirmed (or never
+  /// held here).
+  String? _unsavedKey;
 
   /// REQ-E2EE-*: set when the last [BareChatBackend.backupState] call threw.
   /// Backup status is a security-relevant fact (is my message history
@@ -98,11 +100,10 @@ class _BCBackupPageState extends State<BCBackupPage>
     if (_status?['enabled'] == true && _backupEnabledSince == null) {
       _backupEnabledSince = DateTime.now();
     }
-    if (mounted)
-      setState(() {
-        _loading = false;
-        _copied = false;
-      });
+    if (mounted) setState(() => _loading = false);
+    // The page does not wait for the keyring: it may be asking to be unlocked.
+    final unsaved = await _backend.unsavedRecoveryKey();
+    if (mounted) setState(() => _unsavedKey = unsaved);
   }
 
   Future<void> _refresh() async {
@@ -121,145 +122,145 @@ class _BCBackupPageState extends State<BCBackupPage>
     );
   }
 
-  String _maskRecoveryKey(String key) {
-    if (key.length <= 8) return key;
-    return key.substring(0, 4) +
-        '•' * (key.length - 8) +
-        key.substring(key.length - 4);
+  /// The kept key, unless another device has replaced it since: a key that no
+  /// longer opens the storage is dropped instead of being offered for saving.
+  /// An answer that could not be got leaves it on offer.
+  Future<String?> _keptKey() async {
+    final l10n = L10n.of(context);
+    final key = await _backend.unsavedRecoveryKey();
+    if (key == null) return null;
+    try {
+      if ((await _backend.checkRecoveryKey(key))['state'] != 'wrong_key') {
+        return key;
+      }
+    } catch (e) {
+      debugPrint('recovery-key: not checked (${e.runtimeType})');
+      return key;
+    }
+    await _backend.forgetRecoveryKey();
+    if (!mounted) return null;
+    setState(() => _unsavedKey = null);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.backupKeyReplacedElsewhere)));
+    return null;
   }
 
-  Future<void> _showRecoveryKey() async {
+  Future<void> _showKeptKey() async {
+    final key = await _keptKey();
+    if (key != null && mounted) await showNewRecoveryKey(context, key);
+  }
+
+  Future<void> _copyKeptKey() async {
     final l10n = L10n.of(context);
-    try {
-      final key = await _backend.getRecoveryKey();
-      if (!mounted) return;
-      if (key == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.backupRecoveryKeyUnavailable)),
-        );
-        return;
-      }
-      if (_recoveryKey != key) setState(() => _recoveryKey = key);
-      showDialog(
-        context: context,
-        builder: (ctx) {
-          var revealed = false;
-          return StatefulBuilder(
-            builder: (ctx, setDialogState) => AlertDialog(
-              title: Text(l10n.backupYourRecoveryKeyTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SelectableText(
-                    revealed ? key : _maskRecoveryKey(key),
-                    style: const TextStyle(fontFamily: 'monospace'),
-                  ),
-                  const SizedBox(height: 4),
-                  Tooltip(
-                    message: l10n.backupWordsInKeyTooltip,
-                    child: Text(
-                      l10n.backupWordCount(
-                        key.trim().isEmpty
-                            ? 0
-                            : key.trim().split(RegExp(r'\s+')).length,
-                      ),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.backupKeyGroupsNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.backupStoreSecurelyNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(l10n.close),
-                ),
-                TextButton(
-                  onPressed: () => setDialogState(() => revealed = !revealed),
-                  child: Text(
-                    revealed ? l10n.backupHideKey : l10n.backupRevealFullKey,
-                  ),
-                ),
-                Tooltip(
-                  message: l10n.backupCopyKeyTooltip,
-                  child: TextButton(
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: key));
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.backupRecoveryKeyCopied)),
-                      );
-                    },
-                    child: Text(l10n.copy),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      );
-    } catch (e) {
-      if (mounted) showError(e);
+    final key = await _keptKey();
+    if (key == null) return;
+    await Clipboard.setData(ClipboardData(text: key));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.backupRecoveryKeyCopied)));
+  }
+
+  /// "I have saved the key": only then does the app drop its copy.
+  Future<void> _confirmKeySaved() async {
+    final l10n = L10n.of(context);
+    final ok = await confirmDialog(
+      context,
+      title: l10n.backupKeySavedButton,
+      message: l10n.backupKeySavedMessage,
+      confirmLabel: l10n.backupKeySavedButton,
+    );
+    if (!ok || !mounted) return;
+    final removed = await _backend.forgetRecoveryKey();
+    if (!mounted) return;
+    if (removed) {
+      setState(() => _unsavedKey = null);
+    } else {
+      showError(Exception(l10n.backupKeyNotRemoved));
     }
   }
 
-  Future<void> _copyRecoveryKey() async {
+  /// "Check my key": the user types the key they saved; the core only says
+  /// whether it opens the secret storage.
+  Future<void> _checkRecoveryKey() async {
     final l10n = L10n.of(context);
+    final key = await showDialog<String>(
+      context: context,
+      builder: (_) => const _CheckKeyDialog(),
+    );
+    if (key == null || key.trim().isEmpty || !mounted) return;
     try {
-      final key = await _backend.getRecoveryKey();
+      final result = await _backend.checkRecoveryKey(key.trim());
       if (!mounted) return;
-      if (key == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.backupRecoveryKeyUnavailable)),
-        );
-        return;
-      }
-      if (_recoveryKey != key) setState(() => _recoveryKey = key);
-      await Clipboard.setData(ClipboardData(text: key));
-      if (!mounted) return;
-      setState(() => _copied = true);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.backupRecoveryKeyCopied)));
-    } catch (e) {
-      if (mounted) showError(e);
-    }
-  }
-
-  Future<void> _testRecoveryKey() async {
-    final l10n = L10n.of(context);
-    try {
-      final key = await _backend.getRecoveryKey();
-      if (!mounted) return;
-      if (key != null) setState(() => _keyTested = true);
+      final state = result['state'];
+      setState(() => _keyTested = state == 'valid');
+      final answer = switch (state) {
+        'valid' => l10n.backupCheckKeyValid,
+        'wrong_key' => l10n.backupCheckKeyWrong,
+        'no_storage' => l10n.backupCheckKeyNoStorage,
+        _ => l10n.backupCheckKeyFailed(
+          result['error']?.toString() ?? 'unknown',
+        ),
+      };
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            key == null ? l10n.backupNoRecoveryKey : l10n.backupRecoveryKeyOk,
+          content: withSemanticsId(
+            BackupIds.backupCheckResult,
+            Text(answer, key: BackupKeys.backupCheckResult),
           ),
         ),
       );
     } catch (e) {
       if (mounted) showError(e);
+    }
+  }
+
+  /// "Create a new key": only after the warning that the old one stops
+  /// working; the new key is shown right away, once.
+  Future<void> _createNewKey() async {
+    final l10n = L10n.of(context);
+    final ok = await confirmDialog(
+      context,
+      title: l10n.backupNewKeyTitle,
+      message: l10n.backupResetKeyMessage,
+      confirmLabel: l10n.backupNewKeyButton,
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _backend.newRecoveryKey();
+      if (!mounted) return;
+      final key = result['state'] == 'created'
+          ? (result['recovery_key']?.toString() ?? '')
+          : '';
+      setState(() {
+        _busy = false;
+        _keyTested = false;
+      });
+      if (key.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result['state'] == 'needs_recovery_key'
+                  ? l10n.backupNewKeyNeedsKey
+                  : l10n.backupNewKeyFailed(
+                      result['error']?.toString() ?? 'unknown',
+                    ),
+            ),
+          ),
+        );
+        return;
+      }
+      await _backend.keepRecoveryKey(key);
+      if (!mounted) return;
+      await showNewRecoveryKey(context, key);
+      await _load();
+    } catch (e) {
+      if (mounted) showError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -344,23 +345,6 @@ class _BCBackupPageState extends State<BCBackupPage>
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Future<void> _resetRecoveryKey() async {
-    final l10n = L10n.of(context);
-    final ok = await confirmDialog(
-      context,
-      title: l10n.resetRecoveryKey,
-      message: l10n.backupResetKeyMessage,
-      confirmLabel: l10n.reset,
-    );
-    if (!ok || !mounted) return;
-    if (!await _bootstrapWithUiaPrompt()) return;
-    await _load();
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.backupKeyResetMessage)));
   }
 
   /// Recovery key lost: replace the account's key backup (see
@@ -803,14 +787,6 @@ class _BCBackupPageState extends State<BCBackupPage>
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            Text(
-                              l10n.backupKeyNotStoredNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
                           ],
                           if (_serverBackupNotHere) ...[
                             const SizedBox(height: 8),
@@ -870,15 +846,6 @@ class _BCBackupPageState extends State<BCBackupPage>
                                   fontSize: 12,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
-                              ),
-                            ),
-                            Text(
-                              l10n.backupNewKeyNewVersionNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.8),
                               ),
                             ),
                           ],
@@ -1195,24 +1162,6 @@ class _BCBackupPageState extends State<BCBackupPage>
                               Expanded(child: Text(l10n.backupReadyLabel)),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Icon(
-                                _status?['enabled'] == true
-                                    ? Icons.check_circle
-                                    : Icons.error_outline,
-                                size: 18,
-                                color: _status?['enabled'] == true
-                                    ? BCPalette.of(context).acc
-                                    : BCPalette.of(context).amberHi,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(l10n.backupKeyAvailableLabel),
-                              ),
-                            ],
-                          ),
                           if (_keyTested) ...[
                             const SizedBox(height: 8),
                             Row(
@@ -1466,7 +1415,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                       ),
                     ),
                 ],
-                if (_status?['enabled'] == true) ...[
+                if (_status?['enabled'] == true || _unsavedKey != null) ...[
                   const SizedBox(height: 8),
                   Tooltip(
                     message: l10n.backupKeyUsedToRestoreTooltip,
@@ -1478,143 +1427,73 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Tooltip(
-                          message: l10n.backupViewKeyTooltip,
-                          child: OutlinedButton.icon(
-                            onPressed: _showRecoveryKey,
-                            icon: const Icon(Icons.visibility),
-                            label: Text(l10n.backupShowKeyButton),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Tooltip(
-                        message: l10n.backupCopyKeyClipboardTooltip,
-                        child: TextButton.icon(
-                          onPressed: _copyRecoveryKey,
-                          icon: const Icon(Icons.copy),
-                          label: Text(l10n.backupCopyKeyButton),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.backupCopyingSavesNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Tooltip(
-                    message: l10n.backupRestoresEverythingTooltip,
-                    child: Text(
-                      l10n.backupFortyEightWordNote,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
+                  if (_unsavedKey != null) ...[
+                    withSemanticsId(
+                      BackupIds.backupKeyUnsavedNote,
+                      Text(
+                        l10n.backupKeyNotSavedYet,
+                        key: BackupKeys.backupKeyUnsavedNote,
+                        style: TextStyle(color: theme.colorScheme.error),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.backupCaseSensitiveNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.backupShownOnceNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (_copied) ...[
                     const SizedBox(height: 8),
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: BCPalette.of(context).acc.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.check_circle,
-                              size: 16,
-                              color: BCPalette.of(context).acc,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              l10n.backupCopiedBadge,
-                              style: TextStyle(
-                                color: BCPalette.of(context).acc,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
+                    withSemanticsId(
+                      BackupIds.backupShowKey,
+                      OutlinedButton.icon(
+                        key: BackupKeys.backupShowKey,
+                        onPressed: _showKeptKey,
+                        icon: const Icon(Icons.visibility),
+                        label: Text(l10n.backupShowKeyButton),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    withSemanticsId(
+                      BackupIds.backupCopyKey,
+                      OutlinedButton.icon(
+                        key: BackupKeys.backupCopyKey,
+                        onPressed: _copyKeptKey,
+                        icon: const Icon(Icons.copy),
+                        label: Text(l10n.backupCopyKeyButton),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    withSemanticsId(
+                      BackupIds.backupKeySaved,
+                      OutlinedButton.icon(
+                        key: BackupKeys.backupKeySaved,
+                        onPressed: _confirmKeySaved,
+                        icon: const Icon(Icons.done),
+                        label: Text(l10n.backupKeySavedButton),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ] else ...[
+                    withSemanticsId(
+                      BackupIds.backupKeyNote,
+                      Text(
+                        l10n.backupKeyShownOnlyAtCreation,
+                        key: BackupKeys.backupKeyNote,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                   ],
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.backupNeverShareNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
+                  withSemanticsId(
+                    BackupIds.backupCheckKey,
+                    OutlinedButton.icon(
+                      key: BackupKeys.backupCheckKey,
+                      onPressed: _busy ? null : _checkRecoveryKey,
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: Text(l10n.backupTestKeyButton),
                     ),
                   ),
-                  if (_recoveryKey != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.backupSaveSomewhereSafeNote,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.backupFortyEightCharNote,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.backupKeepMultiplePlacesNote,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 8),
-                  Tooltip(
-                    message: l10n.backupGenerateNewKeyTooltip,
-                    child: OutlinedButton.icon(
-                      onPressed: _resetRecoveryKey,
+                  withSemanticsId(
+                    BackupIds.backupNewKey,
+                    OutlinedButton.icon(
+                      key: BackupKeys.backupNewKey,
+                      onPressed: _busy ? null : _createNewKey,
                       icon: const Icon(Icons.key_off),
-                      label: Text(l10n.resetRecoveryKey),
+                      label: Text(l10n.backupNewKeyButton),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1627,72 +1506,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    l10n.backupResettingResetsHistoryNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.backupVersionChangesResetNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Tooltip(
-                    message: l10n.backupCheckSavedCopyTooltip,
-                    child: TextButton.icon(
-                      onPressed: _busy ? null : _testRecoveryKey,
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: Text(l10n.backupTestKeyButton),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.backupTestAnytimeNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.backupTestingChecksOnlyNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.backupKeyTestVerifiesNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.backupTestingConfirmsNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.backupTestOnNewDeviceNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.backupSaveKeySomewhereSafeNote2,
+                    l10n.backupNeverShareNote,
                     style: TextStyle(
                       fontSize: 12,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -1731,6 +1545,70 @@ class _BCBackupPageState extends State<BCBackupPage>
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Asks for the saved recovery key; pops the typed text, or null on cancel.
+/// The value stays out of the semantics tree and is obscured.
+class _CheckKeyDialog extends StatefulWidget {
+  const _CheckKeyDialog();
+
+  @override
+  State<_CheckKeyDialog> createState() => _CheckKeyDialogState();
+}
+
+class _CheckKeyDialogState extends State<_CheckKeyDialog> {
+  final _controller = TextEditingController();
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return AlertDialog(
+      title: Text(l10n.backupTestKeyButton),
+      content: withSemanticsId(
+        BackupIds.backupCheckInput,
+        hideValueFromSemantics(
+          label: l10n.backupRecoveryKeyFieldLabel,
+          tapFocuses: _focusNode,
+          child: TextField(
+            key: BackupKeys.backupCheckInput,
+            controller: _controller,
+            focusNode: _focusNode,
+            autofocus: true,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: l10n.backupRecoveryKeyFieldLabel,
+            ),
+            onSubmitted: (v) => Navigator.pop(context, v),
+          ),
+        ),
+      ),
+      actions: [
+        Semantics(
+          identifier: DialogIds.cancel,
+          child: TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+        ),
+        withSemanticsId(
+          BackupIds.backupCheckConfirm,
+          FilledButton(
+            key: BackupKeys.backupCheckConfirm,
+            onPressed: () => Navigator.pop(context, _controller.text),
+            child: Text(l10n.ok),
+          ),
+        ),
+      ],
     );
   }
 }

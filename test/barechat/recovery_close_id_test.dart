@@ -15,6 +15,8 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,6 +39,11 @@ class _Backup implements HistoryBackupCapable {
 }
 
 void main() {
+  setUp(() {
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      <String, String>{},
+    );
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   // Every node carrying [id]; a merged-up child is part of its parent's node.

@@ -158,14 +158,7 @@
             }
         }
     },
-    "backupCaseSensitiveNote": "Recovery key words are case-sensitive.",
-    "backupCheckSavedCopyTooltip": "Check your saved copy",
     "backupContinuesInAppTooltip": "Backup continues while you use the app",
-    "backupCopiedBadge": "Copied",
-    "backupCopyKeyButton": "Copy recovery key",
-    "backupCopyKeyClipboardTooltip": "Copy the key to your clipboard",
-    "backupCopyKeyTooltip": "Copy the recovery key to your clipboard",
-    "backupCopyingSavesNote": "Copying saves the key to your clipboard — paste it somewhere safe.",
     "backupCrossSigningReadyLabel": "Cross-signing: ready",
     "backupCrossSigningVerifyOthersNote": "Cross-signing lets you verify new devices from any of your others.",
     "backupCurrentStateTooltip": "Current backup state from your homeserver",
@@ -188,10 +181,6 @@
     "backupEncryptionKeysNote": "Back up your encryption keys to restore history on new devices.",
     "backupEncryptsKeysNote": "Backup encrypts a copy of your keys so you can restore chat history on a new device.",
     "backupEverythingGreenNote": "Everything below must be green to restore.",
-    "backupFortyEightCharNote": "Your recovery key is a 48-character phrase of words. You'll be asked for it to restore.",
-    "backupFortyEightWordNote": "Your recovery key is a 48-word phrase.",
-    "backupGenerateNewKeyTooltip": "Generate a new key",
-    "backupHideKey": "Hide key",
     "backupHomeserverCantReadNote": "Your homeserver can't read your messages — only your key unlocks them.",
     "backupHowItWorksExplanation": "Backup encrypts a copy of your encryption keys and stores it on your homeserver, so you can restore your chat history on a new device. Only keys are backed up — your messages stay on your homeserver.",
     "backupHowItWorksHeading": "How it works",
@@ -202,17 +191,11 @@
     "backupItemDeviceVerificationKeys": "Device verification keys",
     "backupItemEncryptedKeys": "Encrypted message keys",
     "backupItemRestorable": "Restorable on a new device",
-    "backupKeepMultiplePlacesNote": "Keep your recovery key in more than one place — devices break.",
     "backupKeepsHistorySafeNote": "Backup keeps your history safe.",
     "backupKeepsRecoverableNote": "Backup keeps your chat history recoverable.",
-    "backupKeyAvailableLabel": "Recovery key: available",
     "backupKeyBackupSettingsTooltip": "Key backup settings",
     "backupKeyBackupTooltip": "Key backup",
-    "backupKeyGroupsNote": "The key is shown in groups of four words for easy copying.",
     "backupKeyNeverLeavesDeviceNote": "Your key never leaves your device.",
-    "backupKeyNotStoredNote": "Your key is not stored on this device after it's shown — keep a copy.",
-    "backupKeyResetMessage": "Recovery key reset — see the new key",
-    "backupKeyTestVerifiesNote": "Key test verifies the copy.",
     "backupKeyUsedToRestoreTooltip": "Key used to restore",
     "backupKeyVerifiedJustNowLabel": "Recovery key verified just now",
     "backupKeysEncryptedUploadNote": "Keys are encrypted before upload — the server only ever sees ciphertext.",
@@ -220,9 +203,7 @@
     "backupLostKeyNote": "Lost your key? Without it, encrypted history can't be restored.",
     "backupMayTakeMinutesNote": "Backup may take a few minutes to appear on the server.",
     "backupNeverShareNote": "Never share your recovery key — anyone with it can decrypt your messages.",
-    "backupNewKeyNewVersionNote": "A new key creates a new backup version on the server.",
     "backupNewMessagesAutoNote": "New messages are backed up automatically as you chat.",
-    "backupNoRecoveryKey": "No recovery key",
     "backupNotRecoverableUntilEnabledNote": "New messages won't be recoverable until you enable backup.",
     "backupOnServerEnterKeyNote": "A backup exists on your server. Enter your recovery key to read earlier messages on this device.",
     "backupOnServerOnlyLabel": "Backup exists on your server",
@@ -238,13 +219,10 @@
     "backupReadyLabel": "Backup: ready",
     "backupRecoveryKeyCopied": "Recovery key copied",
     "backupRecoveryKeyFieldLabel": "Recovery key",
-    "backupRecoveryKeyOk": "Recovery key OK",
     "backupRecoveryKeyRestoresHistoryNote": "A recovery key restores your history.",
-    "backupRecoveryKeyUnavailable": "Recovery key not available",
     "backupRefreshStatusTooltip": "Refresh status",
     "backupResetKeyMessage": "This will generate a new recovery key. Your old key will no longer work.",
     "backupResettingGeneratesNote": "Resetting generates a new key — the old one stops working.",
-    "backupResettingResetsHistoryNote": "Resetting the key also resets backup history on the server.",
     "backupRestoreAnyDeviceNote": "You can restore this backup on any of your devices.",
     "backupRestoreAnyDeviceNote2": "You can restore backup on any device.",
     "backupRestoreButton": "Restore",
@@ -261,19 +239,14 @@
     "backupRestoreOnDeviceDescription": "Signed in on a new device? Enter the recovery key from your other device to decrypt your existing chat history here.",
     "backupRestoreOnDeviceTitle": "Restore on this device",
     "backupRestoredMessage": "Restored — your encrypted history should now be readable.",
-    "backupRestoresEverythingTooltip": "The recovery key restores everything",
     "backupRestoringHandledSignInNote": "Restoring is handled when you sign in on a new device.",
     "backupResumesReconnectTooltip": "Backup resumes automatically when you reconnect",
-    "backupRevealFullKey": "Reveal full key",
     "backupRunsBackgroundNote": "Backup runs in the background.",
     "backupRunsQuietlyNote": "Backup runs quietly in the background.",
     "backupSafetyNetNote": "Your recovery key is your safety net. Copy it and store it offline.",
-    "backupSaveKeySomewhereSafeNote2": "Save this key somewhere safe — it can restore your chat history on a new device.",
-    "backupSaveSomewhereSafeNote": "Save this key somewhere safe — it's shown only once.",
     "backupSetupCrossSigningDeviceTooltip": "Set up cross-signing for device verification",
     "backupSetupCrossSigningKeyBackupsNote": "Set up cross-signing for key backups and verification",
     "backupShowKeyButton": "Show recovery key",
-    "backupShownOnceNote": "The recovery key is shown once.",
     "backupStartsImmediatelyNote": "Backup starts as soon as you enable it.",
     "backupStateLabel": "Backup {state}",
     "@backupStateLabel": {
@@ -318,16 +291,11 @@
     "backupStep1": "1. Enable backup to generate a recovery key",
     "backupStep2": "2. Save the key somewhere safe",
     "backupStep3": "3. Use it to restore on a new device",
-    "backupStoreSecurelyNote": "Store this securely — it's the only way to recover your encrypted history.",
     "backupStoredEncryptedNote": "Backups are stored encrypted on your homeserver.",
     "backupStoredOnHomeserverNote": "Backup is stored on your homeserver.",
     "backupStoresKeysSafelyNote": "This stores your encryption keys safely.",
     "backupSyncsOnlineNote": "Backup syncs when you're online.",
-    "backupTestAnytimeNote": "You can test your key anytime from this page.",
     "backupTestKeyButton": "Test recovery key",
-    "backupTestOnNewDeviceNote": "Test your key on a new device.",
-    "backupTestingChecksOnlyNote": "Testing only checks your saved copy.",
-    "backupTestingConfirmsNote": "Testing confirms you saved the key right.",
     "backupTurnOnTooltip": "Turn on key backup",
     "backupUnlocksHistoryTooltip": "Your recovery key unlocks your encrypted chat history",
     "backupUpdatedLabel": "Updated {time}",
@@ -339,7 +307,6 @@
         }
     },
     "backupUploadsContinuouslyNote": "Backup uploads continuously.",
-    "backupVersionChangesResetNote": "Backup version changes on reset.",
     "backupVersionLabel": "Backup version: {version}",
     "@backupVersionLabel": {
         "placeholders": {
@@ -349,7 +316,6 @@
         }
     },
     "backupVersionTooltip": "The current key backup version on the server",
-    "backupViewKeyTooltip": "View your recovery key",
     "backupWordCount": "{count, plural, one {{count} word} other {{count} words}}",
     "@backupWordCount": {
         "placeholders": {
@@ -358,7 +324,6 @@
             }
         }
     },
-    "backupWordsInKeyTooltip": "Words in your key",
     "backupYourRecoveryKeyTitle": "Your recovery key",
     "banned": "Banned",
     "@banned": {
@@ -3249,7 +3214,6 @@
     "reset": "Reset",
     "resetAccentColorToDefaultSemantics": "Reset accent color to default",
     "resetChatBackgroundToDefault": "Reset chat background to default",
-    "resetRecoveryKey": "Reset recovery key",
     "resetThemeConfirmMessage": "Reset all theme settings to their defaults?",
     "resetThemeTitle": "Reset theme",
     "resetToDefaultAccentColorTooltip": "Reset to default accent color",
@@ -5123,5 +5087,34 @@
     "hubConnectTitle": "Fleet hub connection",
     "hubLaws": "Laws",
     "@hubOpenCount": {"placeholders": {"count": {"type": "int"}}},
-    "@hubChanged": {"placeholders": {"when": {"type": "String"}}}
+    "@hubChanged": {"placeholders": {"when": {"type": "String"}}},
+    "backupKeyShownOnlyAtCreation": "The key in force is the last one you were shown. The app does not keep it, so it cannot show it again: check your copy or create a new key.",
+    "backupNewKeyButton": "Create a new key",
+    "backupNewKeyTitle": "Create a new recovery key?",
+    "backupNewKeyNeedsKey": "This device does not hold all the keys. Enter your recovery key under Restore first.",
+    "backupNewKeyFailed": "Could not create a new key: {error}",
+    "@backupNewKeyFailed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "backupCheckKeyValid": "The key is correct.",
+    "backupCheckKeyWrong": "This is not the recovery key of this account.",
+    "backupCheckKeyNoStorage": "This account has no recovery key yet.",
+    "backupCheckKeyFailed": "Could not check the key: {error}",
+    "@backupCheckKeyFailed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "backupKeyNotSavedYet": "You have not saved this key yet. It stays on this device, in secure storage, until you say you have saved it.",
+    "backupCopyKeyButton": "Copy recovery key",
+    "backupKeySavedButton": "I have saved the key",
+    "backupKeySavedMessage": "The app will delete its copy of the key. It cannot be shown again after that.",
+    "backupKeyNotRemoved": "Could not delete the key from secure storage.",
+    "backupKeyReplacedElsewhere": "This key no longer works: a newer one was created on another device."
 }

@@ -1,0 +1,16 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-note	expect-present	backup.backup-key-note	-	-	-	-	-	yes
+ask-check	tap	backup.backup-check-key	-	-	-	-	-	yes
+type-key	enter-text	backup.backup-check-input	-	-	-	EsTx SAVED KEY	-	yes
+check	tap	backup.backup-check-confirm	-	-	-	-	-	yes
+expect-checked	expect-backend-call	-	-	-	-	count:checkRecoveryKey=1	-	yes
+expect-nothing-made	expect-backend-call	-	-	-	-	count:newRecoveryKey=0	-	yes
+ask-new	tap	backup.backup-new-key	-	-	-	-	-	yes
+refuse	tap	dialog.cancel	-	-	-	-	-	yes
+expect-kept	expect-backend-call	-	-	-	-	count:newRecoveryKey=0	-	yes
+ask-again	tap	backup.backup-new-key	-	-	-	-	-	yes
+agree	tap	dialog.confirm	-	-	-	-	-	yes
+expect-made	expect-backend-call	-	-	-	-	count:newRecoveryKey=1	-	yes
+close-key	tap	dialog.recovery-close	-	-	-	-	-	yes
+expect-closed	expect-absent	dialog.recovery-close	-	-	-	-	-	yes

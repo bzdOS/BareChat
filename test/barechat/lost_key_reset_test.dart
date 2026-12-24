@@ -10,6 +10,8 @@ import 'package:barechat/barechat/domain/history_backup_capable.dart';
 import 'package:barechat/barechat/ui/history_backup_prompt.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _newKey = 'EsTc NEW1 KEY2 abcd';
@@ -53,6 +55,11 @@ Future<bool?> _open(WidgetTester tester, _Backend backend) async {
 }
 
 void main() {
+  setUp(
+    () => FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      <String, String>{},
+    ),
+  );
   testWidgets('cancelling the confirmation resets nothing', (tester) async {
     final b = _Backend(() => {'state': 'created', 'recovery_key': _newKey});
     await _open(tester, b);

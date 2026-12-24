@@ -105,7 +105,7 @@ Future<void> main(List<String> args) async {
   final search = lib.lookupFunction<_SearchN, _SearchD>('barechat_search_messages');
   final joinRoom = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_join_room');
   final enableBackup = lib.lookupFunction<_EnableBackupN, _EnableBackupD>('barechat_enable_backup');
-  final getRecoveryKey = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_get_recovery_key');
+  final getRecoveryKey = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_ensure_history_backup');
   final _uploadForRoomRaw = lib.lookupFunction<_UploadForRoomRawN, _UploadForRoomRawD>('barechat_upload_media_for_room');
   // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
   // old fixed name, so its job_poll calls stay as they were.
@@ -417,7 +417,7 @@ Future<void> main(List<String> args) async {
     freeStr(keyPtr);
     // Either a recovery key or "already exists" error — both prove the
     // FFI path works end-to-end.
-    check('backup: get_recovery_key path works', keyStr.isNotEmpty, 'key=$keyStr');
+    check('backup: ensure_history_backup path works', keyStr.isNotEmpty, 'key=$keyStr');
 
     destroy(c);
   }
