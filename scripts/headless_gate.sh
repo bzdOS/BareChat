@@ -331,6 +331,7 @@ run_console_selfcontained() {
   trap 'cleanup; exit 143' TERM
 
   MATRIX_HS_LISTEN="127.0.0.1:0" MATRIX_HS_DATA_DIR="$data_dir" MATRIX_HS_SERVER_NAME="localhost" \
+    MATRIX_HS_REGISTRATION=open \
     setsid nohup "$hs_bin" >"$data_dir/hs.log" 2>&1 </dev/null &
   pid=$!
   echo "$pid" > "$pidf"

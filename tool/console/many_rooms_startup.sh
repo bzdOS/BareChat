@@ -289,7 +289,7 @@ export RUN N HSP PXP PW UA UB HS_DIRECT="http://127.0.0.1:$HSP" HS_PROXY="http:/
 step_ms() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }
 
 t=$(date +%s%N)
-"${niceN[@]}" "$HS_START" >"$RUN/start.out" 2>&1 || { echo "FAIL: server start: $(mask <"$RUN/start.out")" >&2; exit 2; }
+MATRIX_HS_REGISTRATION=open "${niceN[@]}" "$HS_START" >"$RUN/start.out" 2>&1 || { echo "FAIL: server start: $(mask <"$RUN/start.out")" >&2; exit 2; }
 started=1; ms_start=$(step_ms "$t")
 
 t=$(date +%s%N)

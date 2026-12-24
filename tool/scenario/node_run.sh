@@ -112,6 +112,10 @@ hs_ensure() {
   # the supervising shell reads the token secret (a file the env file names), starts the server and stays until it ends
   bash "$here/run_unit.sh" --unit "${FR_HS_UNIT:-run-barechat-hs}" ${as:+--as "$as"} --detach --mem 2G --nice 0 -- bash -c '
     [ -z "${WL_HS_TOKEN_SECRET_FILE:-}" ] || export MATRIX_HS_TOKEN_SECRET="$(cat "$WL_HS_TOKEN_SECRET_FILE")"
+    case "$WL_HS_URL ${TESTHS_ADDR:-127.0.0.1:}" in
+      http://127.0.0.1:*" 127.0.0.1:"*|http://localhost:*" 127.0.0.1:"*)
+        [ -n "${MATRIX_HS_REGISTRATION_TOKEN_FILE:-}" ] || export MATRIX_HS_REGISTRATION=open ;;
+    esac
     "$WL_HS_DIR/start.sh" >/dev/null
     port="${WL_HS_URL##*:}"; port="${port%%/*}"; pid=""; t=$SECONDS
     while [ -z "$pid" ] && [ $((SECONDS - t)) -lt "${WL_HS_WAIT:-60}" ]; do

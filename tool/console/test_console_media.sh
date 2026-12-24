@@ -37,7 +37,7 @@ trap 'exit 130' INT TERM
 port=""; for p in $(seq 18600 18699); do ss -ltn 2>/dev/null | grep -q "127.0.0.1:$p " || { port=$p; break; }; done
 [ -n "$port" ] || fail_early "no free port in 18600-18699"
 export TESTHS_ADDR="127.0.0.1:$port"; HS="http://127.0.0.1:$port"
-"$root/tool/linux/tesths/start.sh" >/dev/null || fail_early "private homeserver did not start (see $RUN/hs/hs.log)"
+MATRIX_HS_REGISTRATION=open "$root/tool/linux/tesths/start.sh" >/dev/null || fail_early "private homeserver did not start (see $RUN/hs/hs.log)"
 
 PW="$(openssl rand -hex 12)"; printf '%s\n' "$PW" >"$RUN/pw"; chmod 600 "$RUN/pw"
 U_A="cma$$"; U_B="cmb$$"

@@ -64,6 +64,7 @@ one_store_server() {
   fi
   mkdir -p "$HUB_FIXTURE_DIR/hs"
   MATRIX_HS_LISTEN="127.0.0.1:0" MATRIX_HS_DATA_DIR="$HUB_FIXTURE_DIR/hs" MATRIX_HS_SERVER_NAME="localhost" \
+    MATRIX_HS_REGISTRATION=open \
     "$bin" > "$HUB_FIXTURE_DIR/hs.log" 2>&1 < /dev/null &
   ONE_HS=$!
   trap 'rc=$?; kill "$ONE_HS" 2>/dev/null || true; wait "$ONE_HS" 2>/dev/null || true; hub_fixture_teardown "$rc"' EXIT INT TERM
