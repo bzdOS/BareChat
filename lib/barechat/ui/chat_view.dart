@@ -7393,7 +7393,103 @@ class BCChatViewController extends BCChatViewState
             // needed on the content itself, not just the composer below it.
             child: SafeArea(
               top: false,
-              child: Center(
+              child: Column(
+                children: [
+                      c.isConfirmedUnencrypted && !_unencryptedBannerDismissed
+                        ? Semantics(
+                          container: true,
+                          explicitChildNodes: true,
+                          child: Padding(
+                            padding: EdgeInsets.zero,
+                            child: Tooltip(
+                              message: l10n.chatViewUnencryptedBannerText,
+                              child: Container(
+                                width: double.infinity,
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  // REQ-THEME-037 (desktop audit): this banner's background
+                                  // was half transparent, so the timeline scrolling
+                                  // underneath showed through it and the notice read as
+                                  // lying ON TOP of the first message -- the top of the
+                                  // bubble looked cut in half by it. A notice about the room
+                                  // is not a scrim over the conversation, so it is opaque now.
+                                  color:
+                                      theme.colorScheme.surfaceContainerHighest,
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: theme.dividerColor,
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.lock_open,
+                                      size: 14,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        l10n.chatViewUnencryptedBannerText,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    Semantics(
+                                      label: l10n.chatViewGotIt,
+                                      button: true,
+                                      onTap: _dismissUnencryptedBanner,
+                                      excludeSemantics: true,
+                                      child: InkWell(
+                                        onTap: _dismissUnencryptedBanner,
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minWidth: 48,
+                                            minHeight: 48,
+                                          ),
+                                          child: Center(
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                  ),
+                                              child: ExcludeSemantics(
+                                                child: Text(
+                                                  l10n.chatViewGotIt,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        : const SizedBox.shrink(),
+                  Expanded(child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 800),
                   child: Column(
@@ -7509,102 +7605,6 @@ class BCChatViewController extends BCChatViewState
                             ),
                           ),
                         ),
-                      if (c.isConfirmedUnencrypted &&
-                          !_unencryptedBannerDismissed)
-                        Semantics(
-                          container: true,
-                          explicitChildNodes: true,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                            child: Tooltip(
-                              message: l10n.chatViewUnencryptedBannerText,
-                              child: Container(
-                                width: double.infinity,
-                                constraints: const BoxConstraints(
-                                  minHeight: 48,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  // REQ-THEME-037 (desktop audit): this banner's background
-                                  // was half transparent, so the timeline scrolling
-                                  // underneath showed through it and the notice read as
-                                  // lying ON TOP of the first message -- the top of the
-                                  // bubble looked cut in half by it. A notice about the room
-                                  // is not a scrim over the conversation, so it is opaque now.
-                                  color:
-                                      theme.colorScheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.lock_open,
-                                      size: 14,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.chatViewUnencryptedBannerText,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                    Semantics(
-                                      label: l10n.chatViewGotIt,
-                                      button: true,
-                                      onTap: _dismissUnencryptedBanner,
-                                      excludeSemantics: true,
-                                      child: InkWell(
-                                        onTap: _dismissUnencryptedBanner,
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                            minWidth: 48,
-                                            minHeight: 48,
-                                          ),
-                                          child: Center(
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                  ),
-                                              child: ExcludeSemantics(
-                                                child: Text(
-                                                  l10n.chatViewGotIt,
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      // REQ-THEME-037: the gap that makes "content starts below the
-                      // banner" true regardless of where the timeline happens to be
-                      // scrolled. Six pixels of nothing, no other layout effect.
-                      if (c.isConfirmedUnencrypted &&
-                          !_unencryptedBannerDismissed)
-                        const SizedBox(height: 6),
                       if (c.searchMode)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
@@ -9347,6 +9347,8 @@ class BCChatViewController extends BCChatViewState
                     ],
                   ),
                 ),
+              )),
+                ],
               ),
             ),
           ),

@@ -126,6 +126,15 @@ def generate(xml, xsd):
     out.append("\n")
     for rid, value in radii:
         out.append("  static const double radius%s = %s;\n" % (cap(rid), num(value)))
+    hues = root.find("hues")
+    for name, tint, ink in (("Light", "light", "lightInk"), ("Dark", "dark", "darkInk")):
+        if hues is None:
+            break
+        out.append("\n  /// Avatar tints of people and the letter on each.\n")
+        out.append("  static const List<(Color, Color)> hues%s = [\n" % name)
+        for h in hues:
+            out.append("    (%s, %s),\n" % (dart_color(h.get(tint)), dart_color(h.get(ink))))
+        out.append("  ];\n")
     out.append("}\n\n")
 
     names = [c[0] for c in colors]

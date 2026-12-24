@@ -91,4 +91,13 @@ lib/barechat/generated/design_tokens.g.dart.
     <radius id="bubble" value="16"/>
     <radius id="pill" value="999"/>
   </radii>
+  <!-- avatars of people: a tint and the letter on it, one pair per person -->
+  <hues>
+    <hue light="#E3EFE7" lightInk="#3D7A57" dark="#1E3328" darkInk="#7FC79E"/>
+    <hue light="#E4EAF4" lightInk="#4A6494" dark="#1E2836" darkInk="#8FA9D6"/>
+    <hue light="#F1E9DF" lightInk="#8A6540" dark="#332A1E" darkInk="#D0A878"/>
+    <hue light="#EBE5F4" lightInk="#6E5694" dark="#2A2338" darkInk="#B49AD6"/>
+    <hue light="#E0EEF0" lightInk="#3F7C85" dark="#1B3034" darkInk="#7FC2CC"/>
+    <hue light="#F3E4E9" lightInk="#94566B" dark="#33222A" darkInk="#D698AC"/>
+  </hues>
 </design_tokens>

@@ -19,6 +19,8 @@ class BareChatTheme {
       scaffoldBackgroundColor: Colors.black,
       colorScheme: base.colorScheme.copyWith(
         surface: Colors.black,
+        // the list beside the work area is black too
+        surfaceContainerLowest: Colors.black,
         surfaceContainerLow: BCTokens.dark.oledBg1,
         surfaceContainer: BCTokens.dark.oledBg2,
         surfaceContainerHigh: BCTokens.dark.oledBg3,

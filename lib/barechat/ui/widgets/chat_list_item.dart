@@ -5,6 +5,7 @@
 // START_CHAT_LIST_ITEM
 /// purpose: One row of the chat list: avatar, name, status badges (one lock for encrypted rooms), last message and unread count.
 // END_CHAT_LIST_ITEM
+import 'package:barechat/barechat/ui/widgets/person_tint.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -293,8 +294,16 @@ class BCChatListItem extends StatelessWidget {
                                 name: displayName,
                                 resolveMxc: _backend.resolveMxc,
                               )
+                            // a person has a tint of their own, a group is
+                            // neutral, as in the design
                             : CircleAvatar(
                                 radius: 24,
+                                backgroundColor: room.isDirectChat
+                                    ? personTint(context, room.id).$1
+                                    : BCPalette.of(context).slateSoft,
+                                foregroundColor: room.isDirectChat
+                                    ? personTint(context, room.id).$2
+                                    : BCPalette.of(context).slate,
                                 child: Icon(
                                   room.isDirectChat
                                       ? Icons.person

@@ -109,6 +109,20 @@ font declared in the same file through xs:keyref.
             </xs:sequence>
           </xs:complexType>
         </xs:element>
+        <xs:element name="hues" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="hue" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="light" type="ColorValueType" use="required"/>
+                  <xs:attribute name="lightInk" type="ColorValueType" use="required"/>
+                  <xs:attribute name="dark" type="ColorValueType" use="required"/>
+                  <xs:attribute name="darkInk" type="ColorValueType" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
       </xs:sequence>
       <xs:attribute name="version" type="xs:string" use="required"/>
     </xs:complexType>

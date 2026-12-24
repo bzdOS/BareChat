@@ -160,9 +160,9 @@ abstract class FluffyThemes {
           ? const <String>[]
           : null,
       textTheme: textTheme,
-      // the work area of the design is white in the light theme; the list
-      // beside it is bg1 and the sign-in page stays on bg
-      scaffoldBackgroundColor: isDark ? palette.bg : palette.sur,
+      // one layout of surfaces for both themes, as in the design: the work
+      // area is sur, the list beside it bg1, the sign-in page bg
+      scaffoldBackgroundColor: palette.sur,
       extensions: <ThemeExtension<dynamic>>[palette],
       brightness: brightness,
       colorScheme: colorScheme,
@@ -201,9 +201,9 @@ abstract class FluffyThemes {
         selectionHandleColor: colorScheme.secondary,
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: !isDark,
-        fillColor: isDark ? null : palette.sur,
-        outlineBorder: isDark ? null : BorderSide(color: palette.bd),
+        filled: true,
+        fillColor: palette.sur,
+        outlineBorder: BorderSide(color: palette.bd),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
         ),
@@ -252,13 +252,19 @@ abstract class FluffyThemes {
         color: colorScheme.primary,
         refreshBackgroundColor: colorScheme.primaryContainer,
       ),
-      snackBarTheme: isColumnMode
-          ? const SnackBarThemeData(
-              showCloseIcon: true,
-              behavior: SnackBarBehavior.floating,
-              width: FluffyThemes.columnWidth * 1.5,
-            )
-          : const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      // in the dark theme the snack bar is a raised dark plate: the inverted
+      // light one glared over the whole design
+      snackBarTheme: SnackBarThemeData(
+        showCloseIcon: isColumnMode ? true : null,
+        behavior: SnackBarBehavior.floating,
+        width: isColumnMode ? FluffyThemes.columnWidth * 1.5 : null,
+        backgroundColor: isDark ? palette.sur2 : null,
+        contentTextStyle: isDark
+            ? BCTokens.body.copyWith(color: palette.ink)
+            : null,
+        actionTextColor: isDark ? palette.acc : null,
+        closeIconColor: isDark ? palette.ink : null,
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colorScheme.secondaryContainer,

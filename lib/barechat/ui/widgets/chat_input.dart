@@ -1217,7 +1217,7 @@ class _BCInputBarState extends State<BCInputBar> {
                                   filled: true,
                                   fillColor: Theme.of(
                                     context,
-                                  ).colorScheme.surfaceContainerHighest,
+                                  ).colorScheme.surfaceContainerLowest,
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 16,
                                     vertical: 10,

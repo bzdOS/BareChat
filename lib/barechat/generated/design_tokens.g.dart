@@ -120,6 +120,26 @@ abstract final class BCTokens {
   static const double radiusCard = 14.0;
   static const double radiusBubble = 16.0;
   static const double radiusPill = 999.0;
+
+  /// Avatar tints of people and the letter on each.
+  static const List<(Color, Color)> huesLight = [
+    (Color(0xFFE3EFE7), Color(0xFF3D7A57)),
+    (Color(0xFFE4EAF4), Color(0xFF4A6494)),
+    (Color(0xFFF1E9DF), Color(0xFF8A6540)),
+    (Color(0xFFEBE5F4), Color(0xFF6E5694)),
+    (Color(0xFFE0EEF0), Color(0xFF3F7C85)),
+    (Color(0xFFF3E4E9), Color(0xFF94566B)),
+  ];
+
+  /// Avatar tints of people and the letter on each.
+  static const List<(Color, Color)> huesDark = [
+    (Color(0xFF1E3328), Color(0xFF7FC79E)),
+    (Color(0xFF1E2836), Color(0xFF8FA9D6)),
+    (Color(0xFF332A1E), Color(0xFFD0A878)),
+    (Color(0xFF2A2338), Color(0xFFB49AD6)),
+    (Color(0xFF1B3034), Color(0xFF7FC2CC)),
+    (Color(0xFF33222A), Color(0xFFD698AC)),
+  ];
 }
 
 /// Every colour of the design system for the current brightness.

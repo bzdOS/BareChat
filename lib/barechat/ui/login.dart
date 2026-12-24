@@ -1593,9 +1593,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         .trim()
         .toLowerCase()
         .startsWith('https://');
-    final light = Theme.of(context).brightness == Brightness.light;
     return Scaffold(
-      backgroundColor: light ? BCPalette.of(context).bg : null,
+      backgroundColor: BCPalette.of(context).bg,
       appBar: AppBar(
         // Add-account mode is pushed over the signed-in app: a close button
         // returns to where the user was, with the current account untouched.
@@ -2771,7 +2770,7 @@ class _Explains extends StatelessWidget {
   Widget build(BuildContext context) => child;
 }
 
-/// purpose: the white card the sign-in form sits on in a large light window.
+/// purpose: the card the sign-in form sits on in a large window.
 ///   The tree keeps one shape at every size, so the autofill group inside is
 ///   not disposed when a keyboard resizes the window.
 class _SignInCard extends StatelessWidget {
@@ -2784,7 +2783,6 @@ class _SignInCard extends StatelessWidget {
     builder: (context, constraints) {
       final p = BCPalette.of(context);
       final card =
-          Theme.of(context).brightness == Brightness.light &&
           constraints.maxWidth >= 1000 &&
           constraints.maxHeight >= 700;
       return Padding(
