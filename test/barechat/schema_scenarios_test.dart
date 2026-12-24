@@ -2483,6 +2483,23 @@ final Map<String, Fixture> fixtures = {
         'updated': 86400,
       },
   ),
+  // a card that waits and the package's graph of what it waits for
+  'hub-board-graph': _hubLocalFixture(
+    () => FakeHub()
+      ..cardFields = const {'status': 'blocked'}
+      ..packageWidgets = const [
+        {
+          'type': 'GraphView',
+          'role': 'graph',
+          'data': {
+            'nodes': ['t1', 't2'],
+            'edges': [
+              {'from': 't1', 'to': 't2'},
+            ],
+          },
+        },
+      ],
+  ),
   // the hub without an account: connect a fleet hub by its invitation
   'hub-connect': _hubLocalFixture(
     () => FakeHub()

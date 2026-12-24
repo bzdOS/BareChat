@@ -1559,6 +1559,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-none-open" action="expect-absent" semantics-id="hub-overview.column-open" platforms="headless" />
   </scenario>
 
+  <!-- A card that waits says so, and the graph shows what waits for what. -->
+  <scenario id="hub-board-graph">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
+    <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
+    <step id="expect-status" action="expect-text" semantics-id="hub-overview.card-status" l10n-key="hubStatusBlocked" platforms="headless" />
+    <step id="expect-graph" action="expect-present" semantics-id="hub-overview.dep-graph" platforms="headless" />
+  </scenario>
+
   <scenario id="hub-local-tasks">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-project" action="expect-present" semantics-id="hub-overview.project" platforms="headless" />
