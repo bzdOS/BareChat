@@ -93,7 +93,7 @@ class BCChatListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final _backend = BareChatBackend();
+    final _backend = BareChatBackend.screen();
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
     final displayName = room.displayName;

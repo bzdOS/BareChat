@@ -74,6 +74,7 @@ class BCThreadView extends StatefulWidget {
 
 class _BCThreadViewState extends State<BCThreadView>
     with ErrorHandler<BCThreadView> {
+  final BareChatBackend _facade = BareChatBackend.screen();
   // REQ-CHAT-058 verify: "Navigate away and back; verify scroll position in
   // the thread is restored." A module-level, in-memory cache gives instant,
   // synchronous restoration within the same app session (ScrollController's
@@ -132,7 +133,7 @@ class _BCThreadViewState extends State<BCThreadView>
     try {
       final page =
           await (widget.loadPage?.call(from) ??
-              BareChatBackend().getThreadRelations(
+              _facade.getThreadRelations(
                 widget.roomId,
                 widget.rootEvent.id,
                 from: from,
@@ -172,7 +173,7 @@ class _BCThreadViewState extends State<BCThreadView>
     _lastReceiptEventId = target;
     final send =
         widget.sendThreadRead ??
-        (String id) => BareChatBackend().markThreadRead(
+        (String id) => _facade.markThreadRead(
           widget.roomId,
           widget.rootEvent.id,
           id,
@@ -457,6 +458,7 @@ void showThreadListSheet(
   Map<String, String> memberNames = const {},
   Future<String?> Function(String eventId)? resolveRootEventJson,
 }) {
+  final facade = BareChatBackend.screen();
   final resolvedRoots = <String, BCEvent>{};
   var resolveStarted = false;
 
@@ -464,7 +466,7 @@ void showThreadListSheet(
     final known = resolvedRoots[rootId];
     if (known != null) return known;
     final fetch =
-        resolveRootEventJson ?? (id) => BareChatBackend().getEvent(roomId, id);
+        resolveRootEventJson ?? (id) => facade.getEvent(roomId, id);
     final String? json;
     try {
       json = await fetch(rootId);

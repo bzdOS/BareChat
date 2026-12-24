@@ -49,7 +49,7 @@ class BCUserSettings extends StatefulWidget {
 }
 
 class BCUserSettingsState extends State<BCUserSettings> {
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
   final AppLockUseCase _appLock = AppLockUseCase();
   final BiometricUseCase _biometricUseCase = BiometricUseCase();
   final _nameCtrl = TextEditingController();
@@ -897,7 +897,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
       return false;
     }
     final fallbackUrl = Uri.parse(
-      await BareChatBackend().uiaFallbackUrl(
+      await _backend.uiaFallbackUrl(
         homeserver,
         'm.login.sso',
         session,

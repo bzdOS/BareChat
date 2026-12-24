@@ -88,7 +88,7 @@ class BCSpacesSidebar extends StatefulWidget {
 }
 
 class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
 
   /// Which space ids are currently expanded — in-memory only for this
   /// widget's lifetime, matching space_browser.dart's own

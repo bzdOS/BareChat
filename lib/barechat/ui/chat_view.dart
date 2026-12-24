@@ -543,7 +543,7 @@ abstract class BCChatViewState extends State<BCChatView>
   /// landed instead of predicting it (see [revealOffsetFor]).
   final Map<String, GlobalKey> _timelineRowKeys = <String, GlobalKey>{};
   final FocusNode _focusNode = FocusNode(debugLabel: 'chat_composer_field');
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
   late ChatController _ctrl;
 
   final _searchCtrl = TextEditingController();
@@ -612,7 +612,7 @@ abstract class BCChatViewState extends State<BCChatView>
   /// confirmed there is a backend; kept explicit so a future call site
   /// outside [build] fails as readable text rather than as a red screen.
   MatrixBackend _liveBackend() {
-    final backend = BareChatBackend();
+    final backend = _backend;
     if (!backend.isInitialized) {
       throw StateError(
         'this room was used after its session ended: no backend is left',
@@ -1449,7 +1449,7 @@ mixin ChatMediaSender on BCChatViewState {
   /// (docs/adr-local-history.md D6). Best effort; never blocks or fails a send.
   Future<void> _archiveSent(List<int> bytes) async {
     try {
-      await AppState().backend.archiveSentMedia(bytes);
+      await BareChatBackend.screen().archiveSentMedia(bytes);
     } catch (_) {}
   }
 
@@ -4737,7 +4737,7 @@ class BCChatViewController extends BCChatViewState
   Future<void> _translateEvent(BCEvent event) async {
     final text = event.body;
     if (text == null || text.isEmpty) return;
-    final b = BareChatBackend();
+    final b = _backend;
     final backend = b.isInitialized ? b.backend : null;
     final translator = Translator(
       fetch: backend is RustSdkBackend ? backend.agentHttp : null,

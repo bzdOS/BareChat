@@ -113,7 +113,7 @@ class _ShellFrameState extends State<ShellFrame> {
   /// Same steps as the chat list's new-DM menu item: pick a user, create the
   /// DM, open it.
   Future<void> _newDm() async {
-    final backend = BareChatBackend();
+    final backend = BareChatBackend.screen();
     final userId = await showDialog<String>(
       context: context,
       builder: (ctx) => BCUserSearchDialog(

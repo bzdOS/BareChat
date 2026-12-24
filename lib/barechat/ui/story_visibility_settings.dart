@@ -81,7 +81,7 @@ class _LiveStoryViewerBackend implements StoryViewerBackend {
   Future<List<Map<String, dynamic>>> listStoryViewers() async {
     // ignore: avoid_dynamic_calls — S1's real implementation lands on
     // BareChatBackend from a parallel worktree; see this file's merge note.
-    final dynamic backend = BareChatBackend();
+    final dynamic backend = BareChatBackend.screen();
     final result = await backend.listStoryViewers();
     return List<Map<String, dynamic>>.from(
       (result as List).map((v) => Map<String, dynamic>.from(v as Map)),
@@ -91,14 +91,14 @@ class _LiveStoryViewerBackend implements StoryViewerBackend {
   @override
   Future<void> inviteStoryViewer(String userId) async {
     // ignore: avoid_dynamic_calls
-    final dynamic backend = BareChatBackend();
+    final dynamic backend = BareChatBackend.screen();
     await backend.inviteStoryViewer(userId);
   }
 
   @override
   Future<void> removeStoryViewer(String userId) async {
     // ignore: avoid_dynamic_calls
-    final dynamic backend = BareChatBackend();
+    final dynamic backend = BareChatBackend.screen();
     await backend.removeStoryViewer(userId);
   }
 }
@@ -115,7 +115,7 @@ class BCStoryVisibilitySettings extends StatefulWidget {
 
 class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
     with ErrorHandler<BCStoryVisibilitySettings> {
-  final _backend = BareChatBackend();
+  final _backend = BareChatBackend.screen();
   late final StoryViewerBackend _viewerBackend =
       widget.viewerBackend ?? const _LiveStoryViewerBackend();
   List<BCStoryViewer> _viewers = [];

@@ -54,6 +54,7 @@
 /// a direct push while the setting is off still can't post one.
 import 'dart:typed_data';
 
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -93,11 +94,13 @@ abstract class StoryPoster {
 }
 
 class _LiveStoryPoster implements StoryPoster {
-  const _LiveStoryPoster();
+  _LiveStoryPoster(this._facade);
+
+  final BareChatBackend _facade;
 
   @override
   Future<String?> ensureStoryRoom() async {
-    final dynamic backend = AppState().backend;
+    final dynamic backend = _facade;
     final result = await backend.ensureStoryRoom();
     return result as String?;
   }
@@ -113,7 +116,7 @@ class _LiveStoryPoster implements StoryPoster {
     double overlayDx = -1.0,
     double overlayDy = -1.0,
   }) async {
-    final dynamic backend = AppState().backend;
+    final dynamic backend = _facade;
     final result = await backend.postStory(
       roomId,
       bytes,
@@ -157,7 +160,8 @@ class StoryComposerPage extends StatefulWidget {
 }
 
 class _StoryComposerPageState extends State<StoryComposerPage> {
-  late final StoryPoster _poster = widget.poster ?? const _LiveStoryPoster();
+  final BareChatBackend _backend = BareChatBackend.screen();
+  late final StoryPoster _poster = widget.poster ?? _LiveStoryPoster(_backend);
   late final Future<XFile?> Function(ImageSource) _pickImage =
       widget.pickImageOverride ??
       ((source) => ImagePicker().pickImage(source: source));

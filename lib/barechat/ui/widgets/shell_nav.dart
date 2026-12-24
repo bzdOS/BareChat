@@ -250,7 +250,7 @@ class _RailAvatarState extends State<_RailAvatar> {
 
   Future<void> _load() async {
     try {
-      final url = await BareChatBackend().getProfileField('avatar_url');
+      final url = await BareChatBackend.screen().getProfileField('avatar_url');
       if (mounted && url != null && url.isNotEmpty) setState(() => _url = url);
     } catch (_) {
       // No signed-in account or no avatar set: the letter fallback stays.

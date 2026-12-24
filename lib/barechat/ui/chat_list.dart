@@ -148,7 +148,7 @@ abstract class BCChatListState extends State<BCChatList>
     with ErrorHandler<BCChatList> {
   final ScrollController scrollController = ScrollController();
 
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
 
   bool _initialLoading = true;
   String? _syncError;

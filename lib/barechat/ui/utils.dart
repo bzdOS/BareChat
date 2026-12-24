@@ -1287,12 +1287,14 @@ String verificationCancelMessage(String? reason, [L10n? l10n]) {
 
 /// Pick an image from gallery and upload via backend. Returns mxc:// URI or null.
 Future<String?> pickAndUploadImage(BuildContext context) async {
+  // Taken before the picker: what it returns is uploaded by this account.
+  final facade = BareChatBackend.screen();
   final picker = ImagePicker();
   final xFile = await picker.pickImage(source: ImageSource.gallery);
   if (xFile == null) return null;
   try {
     final bytes = await xFile.readAsBytes();
-    return BareChatBackend().uploadMedia(
+    return facade.uploadMedia(
       bytes,
       'image/jpeg',
       filename: xFile.name,

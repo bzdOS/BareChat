@@ -199,7 +199,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
   }
 
   String get _roomLabel {
-    final backend = BareChatBackend();
+    final backend = BareChatBackend.screen();
     if (backend.isInitialized) {
       for (final room in backend.rooms) {
         if (room.id == widget.roomId) {

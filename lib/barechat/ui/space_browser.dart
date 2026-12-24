@@ -45,7 +45,7 @@ class BCSpaceBrowser extends StatefulWidget {
 
 class _BCSpaceBrowserState extends State<BCSpaceBrowser>
     with ErrorHandler<BCSpaceBrowser> {
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
   List<BCSpaceChild> _children = [];
   final Map<String, String> _roomNames = {};
 

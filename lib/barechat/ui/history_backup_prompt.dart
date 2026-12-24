@@ -36,7 +36,8 @@ Future<void> runHistoryBackupAfterLogin(
   if (backend is! HistoryBackupCapable) return;
   try {
     // The account asked about: the user may switch while the core works.
-    final path = BareChatBackend().dbPath;
+    final facade = BareChatBackend.screen();
+    final path = facade.dbPath;
     final result = await backend.ensureHistoryBackup();
     final state = result['state'];
     // Kept before anything else can go wrong: this is the only copy.
@@ -45,7 +46,7 @@ Future<void> runHistoryBackupAfterLogin(
         : '';
     final kept =
         key.isNotEmpty &&
-        await BareChatBackend().keepRecoveryKey(key, path: path);
+        await facade.keepRecoveryKey(key, path: path);
     // The sign-in navigation is still being applied when the core answers
     // fast; a route pushed before that frame would be swept away with it.
     if (state == 'created' || state == 'needs_recovery_key') {
@@ -143,6 +144,7 @@ void _offerRestore(BuildContext context) {
 /// created and shown. Never logs the key; a failure is shown as a snack bar.
 /// [backend] is any backend, only a [HistoryBackupCapable] one takes part.
 Future<bool> runLostKeyReset(BuildContext context, Object backend) async {
+  final facade = BareChatBackend.screen();
   if (backend is! HistoryBackupCapable) return false;
   final l10n = L10n.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -175,7 +177,7 @@ Future<bool> runLostKeyReset(BuildContext context, Object backend) async {
       );
       return false;
     }
-    await BareChatBackend().keepRecoveryKey(key);
+    await facade.keepRecoveryKey(key);
     if (!context.mounted) return false;
     await showNewRecoveryKey(context, key);
     return true;

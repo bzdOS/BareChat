@@ -86,7 +86,7 @@ class BCDevicesPage extends StatefulWidget {
 
 class _BCDevicesPageState extends State<BCDevicesPage>
     with ErrorHandler<BCDevicesPage> {
-  final _backend = BareChatBackend();
+  final _backend = BareChatBackend.screen();
   List<BCDevice> _devices = [];
   Map<String, String> _nameOverrides = {};
   bool _loading = true;

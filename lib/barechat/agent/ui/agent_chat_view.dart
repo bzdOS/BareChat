@@ -82,6 +82,8 @@ class AgentChatView extends StatefulWidget {
 }
 
 class _AgentChatViewState extends State<AgentChatView> {
+  // The account the agent's tools were offered under is the one they send as.
+  final BareChatBackend _facade = BareChatBackend.screen();
   late final AgentStore _store = widget.store ?? AgentStore.instance;
   late final AgentClient _client =
       widget.client ?? AgentClient(const CoreAgentTransport());
@@ -243,7 +245,7 @@ class _AgentChatViewState extends State<AgentChatView> {
             }
           },
           sender: (id, text) async {
-            await BareChatBackend().sendTextMessage(id, text);
+            await _facade.sendTextMessage(id, text);
           },
         ),
       ],

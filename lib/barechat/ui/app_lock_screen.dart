@@ -343,7 +343,7 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
   }
 
   Future<void> _reauthenticate() async {
-    final backend = BareChatBackend();
+    final backend = BareChatBackend.screen();
     final userId = backend.userId;
     final homeserver = backend.homeserver;
     final password = _passwordCtrl.text;

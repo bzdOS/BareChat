@@ -180,7 +180,7 @@ class BCRoomSettings extends StatefulWidget {
 
 class BCRoomSettingsState extends State<BCRoomSettings>
     with ErrorHandler<BCRoomSettings> {
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
   final _nameCtrl = TextEditingController();
   final _topicCtrl = TextEditingController();
   final _memberSearchCtrl = TextEditingController();

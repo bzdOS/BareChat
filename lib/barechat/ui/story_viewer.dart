@@ -232,14 +232,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   static Future<List<dynamic>> _defaultItemsLoader(String roomId) async {
     // ignore: avoid_dynamic_calls — see file doc comment.
-    final backend = BareChatBackend() as dynamic;
+    final backend = BareChatBackend.screen() as dynamic;
     final Object? result = await backend.getStoryItems(roomId);
     return List<dynamic>.from(result as List);
   }
 
   static Future<void> _defaultMarkSeen(String roomId, String eventId) async {
     // ignore: avoid_dynamic_calls — see file doc comment.
-    final backend = BareChatBackend() as dynamic;
+    final backend = BareChatBackend.screen() as dynamic;
     await backend.markStorySeen(roomId, eventId);
   }
 
@@ -248,7 +248,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // sibling-worktree contract gap this file's doc comment describes — so
   // this calls it directly rather than through a `dynamic` cast.
   static Future<void> _defaultDeleteStory(String roomId, String eventId) =>
-      BareChatBackend().deleteStory(roomId, eventId);
+      BareChatBackend.screen().deleteStory(roomId, eventId);
 
   // ── item navigation ───────────────────────────────────────────────
 

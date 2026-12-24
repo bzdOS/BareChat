@@ -151,7 +151,7 @@ class _StoriesBarState extends State<StoriesBar> {
 
   static Future<List<dynamic>> _defaultFeedLoader() async {
     // ignore: avoid_dynamic_calls — see file doc comment.
-    final backend = BareChatBackend() as dynamic;
+    final backend = BareChatBackend.screen() as dynamic;
     final Object? result = await backend.storyFeed();
     return List<dynamic>.from(result as List);
   }

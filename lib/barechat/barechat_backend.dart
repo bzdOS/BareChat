@@ -11,6 +11,7 @@
 /// END_BARECHAT_BACKEND
 
 import 'dart:async';
+import 'package:barechat/barechat/session_backend.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'dart:convert';
 
@@ -90,6 +91,16 @@ class BareChatBackend extends ChangeNotifier {
   /// before init() has run.
   AuthUseCase? _auth;
   late RoomUseCase _room;
+
+  /// Counts the cores released: a screen's handle ([screen]) is good while
+  /// this stands where it was when the screen was opened.
+  int _sessionNumber = 0;
+  int get session => _sessionNumber;
+
+  /// The handle a screen or widget holds, taken when it is opened and before
+  /// anything is awaited: once the account it was opened under is left, what
+  /// it asks for fails instead of running as the next one.
+  static BareChatBackend screen() => SessionBackend(_instance);
 
   /// Whether [_room] belongs to the live core. False from the release of a
   /// session (account switch, sign-out) until the next one is bound: an action
@@ -406,6 +417,7 @@ class BareChatBackend extends ChangeNotifier {
   Future<void> init({String? dbPath}) async {
     if (_backend != null) {
       _roomLive = false;
+      _sessionNumber++;
       _sync.stop();
       _backend?.dispose();
     }
@@ -605,6 +617,7 @@ class BareChatBackend extends ChangeNotifier {
     //    would otherwise survive in the rust side and reattach to a
     //    half-deleted directory on the next login.
     _roomLive = false;
+    _sessionNumber++;
     _sync.stop();
     backend.dispose();
     _backend = null;
@@ -1444,6 +1457,7 @@ class BareChatBackend extends ChangeNotifier {
     // throwing there and leaving the native client (and its runtime) alive.
     final sync = _syncOrNull;
     _roomLive = false;
+    _sessionNumber++;
     sync?.stop();
     sync?.dispose();
     _backend?.dispose();

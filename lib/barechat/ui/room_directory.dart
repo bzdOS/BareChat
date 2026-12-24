@@ -42,7 +42,7 @@ String _errorText(L10n l10n, Object error) {
 }
 
 class _BCRoomDirectoryState extends State<BCRoomDirectory> {
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
   final ScrollController _scrollController =
       ScrollController(); // FC #1938: room directory pagination
   List<Map<String, dynamic>> _rooms = [];

@@ -7099,7 +7099,7 @@ class _MessageInfoSheetState extends State<_MessageInfoSheet> {
 
   Future<void> _load() async {
     try {
-      final receipts = await BareChatBackend().getReceipts(
+      final receipts = await BareChatBackend.screen().getReceipts(
         widget.roomId,
         widget.event.id,
       );

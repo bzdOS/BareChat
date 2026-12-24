@@ -18,6 +18,7 @@ CHECKS=(
   test_check_preview_single_path.py
   test_gen_schema.py test_check_schema_xsd.py test_gen_scenario.py
   check_ffi_handle_guard.py check_no_double_free.py test_check_no_double_free.py check_arb_duplicates.py
+  check_screen_session.py test_check_screen_session.py
   ../tool/check_selectors.py ../tool/test_check_selectors.py
 )
 # Red on base but not yet fixed go here (informational unless STRICT=1). Empty since fb3.

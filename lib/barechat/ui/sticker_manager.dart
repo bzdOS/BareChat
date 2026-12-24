@@ -49,6 +49,7 @@ class BCStickerManager extends StatefulWidget {
 }
 
 class _BCStickerManagerState extends State<BCStickerManager> {
+  final BareChatBackend _facade = BareChatBackend.screen();
   final ImportPackMachine _sm = ImportPackMachine();
 
   /// REQ-EMOJI-004 (#3163/#3164/#1725): every sticker across every
@@ -161,7 +162,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     );
     if (!confirmed || !mounted) return;
     try {
-      final backend = BareChatBackend();
+      final backend = _facade;
       final service = StickerService(backend.backend);
       await service.deleteSticker(emoji.roomId, emoji.id);
       if (!mounted) return;
@@ -276,7 +277,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
 
   Future<void> _loadRoomEmoji() async {
     try {
-      final backend = BareChatBackend();
+      final backend = _facade;
       final rooms = backend.rooms
           .where((r) => r.membership == BCMembership.join)
           .map((r) => r.id)
@@ -475,7 +476,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     _sm.dispatch(ImportPackEvent.picked);
     setState(() {});
     try {
-      final backend = BareChatBackend();
+      final backend = _facade;
       final newStickers = <Map<String, String>>[];
       for (final (entryName, entryData) in entries()) {
         var mime = _stickerMime(entryName) ?? '';

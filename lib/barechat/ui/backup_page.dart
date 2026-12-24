@@ -29,7 +29,7 @@ class _BCBackupPageState extends State<BCBackupPage>
     with ErrorHandler<BCBackupPage> {
   static const _autoRefreshInterval = Duration(seconds: 30);
 
-  final _backend = BareChatBackend();
+  final _backend = BareChatBackend.screen();
   Map<String, dynamic>? _status;
   DateTime? _lastUpdated;
   bool _loading = true;

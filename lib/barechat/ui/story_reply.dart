@@ -44,9 +44,10 @@ Future<void> openDmAndReplyToStory(
   Future<String?> Function(String authorUserId)? createDm,
   void Function(String path, {Object? extra})? navigate,
 }) async {
+  final facade = BareChatBackend.screen();
   final create =
       createDm ??
-      (uid) => BareChatBackend().createRoom(isDm: true, inviteUserIds: [uid]);
+      (uid) => facade.createRoom(isDm: true, inviteUserIds: [uid]);
   final go = navigate ?? (path, {extra}) => context.push(path, extra: extra);
   try {
     final dmId = await create(authorUserId);

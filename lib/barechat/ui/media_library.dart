@@ -34,7 +34,7 @@ class BCMediaLibrary extends StatefulWidget {
 }
 
 class _BCMediaLibraryState extends State<BCMediaLibrary> {
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
   final List<BCEvent> _media = [];
   String? _nextToken;
   bool _hasMore = true;

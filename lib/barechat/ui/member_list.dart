@@ -55,7 +55,7 @@ class BCMemberList extends StatefulWidget {
 
 class BCMemberListState extends State<BCMemberList>
     with ErrorHandler<BCMemberList> {
-  final BareChatBackend _backend = BareChatBackend();
+  final BareChatBackend _backend = BareChatBackend.screen();
   List<BCUser> _members = [];
   bool _loading = true;
   bool _refreshing = false;

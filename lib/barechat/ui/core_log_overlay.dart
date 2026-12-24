@@ -41,7 +41,7 @@ bool readCoreLogOverlaySetting() {
 /// purpose: Core log lines newer than a sequence number, from the real backend
 ///   when it can provide them, else nothing.
 List<CoreLogLine> pollRealCoreLog(int afterSeq) {
-  final bc = BareChatBackend();
+  final bc = BareChatBackend.screen();
   if (!bc.isAvailable) return const [];
   return bc.pollCoreLog(afterSeq);
 }

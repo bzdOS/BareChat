@@ -27,7 +27,7 @@ class BCShareTargetPage extends StatefulWidget {
 }
 
 class _BCShareTargetPageState extends State<BCShareTargetPage> {
-  final _backend = BareChatBackend();
+  final _backend = BareChatBackend.screen();
   final _searchCtrl = TextEditingController();
   String _query = '';
   BCRoom? _sending;
