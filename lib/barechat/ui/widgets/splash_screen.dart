@@ -6,15 +6,20 @@
 /// purpose: What the window shows while the app starts (#3312: never a black
 /// window). The first frame waits for nothing: no text, so no font is looked
 /// up; no app theme; no animation, so that work on the window's thread between
-/// this frame and the app's own delays no frame.
+/// this frame and the app's own delays no frame. A start that lasts longer
+/// than [BCSplashScreen.slowAfter] gets a spinner and a line saying so.
 /// input: themeMode, oledMode — the persisted theme choice.
 /// END_SPLASH_SCREEN
 library;
 
+import 'dart:async';
+
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:flutter/material.dart';
 
-class BCSplashScreen extends StatelessWidget {
+class BCSplashScreen extends StatefulWidget {
+  static const Duration slowAfter = Duration(milliseconds: 1500);
+
   final ThemeMode themeMode;
   final bool oledMode;
   const BCSplashScreen({
@@ -24,8 +29,30 @@ class BCSplashScreen extends StatelessWidget {
   });
 
   @override
+  State<BCSplashScreen> createState() => _BCSplashScreenState();
+}
+
+class _BCSplashScreenState extends State<BCSplashScreen> {
+  Timer? _timer;
+  bool _slow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(BCSplashScreen.slowAfter, () {
+      setState(() => _slow = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final dark = switch (themeMode) {
+    final dark = switch (widget.themeMode) {
       ThemeMode.dark => true,
       ThemeMode.light => false,
       ThemeMode.system =>
@@ -34,11 +61,34 @@ class BCSplashScreen extends StatelessWidget {
     };
     final palette = dark ? BCTokens.dark : BCTokens.light;
     return ColoredBox(
-      color: dark && oledMode ? const Color(0xFF000000) : palette.bg,
-      child: Center(
-        child: CustomPaint(
-          size: const Size.square(64),
-          painter: _Bubble(palette.acc),
+      color: dark && widget.oledMode ? const Color(0xFF000000) : palette.bg,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CustomPaint(
+                size: const Size.square(64),
+                painter: _Bubble(palette.acc),
+              ),
+              if (_slow) ...[
+                const SizedBox(height: 32),
+                CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(palette.acc),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Starting BareChat...',
+                  style: TextStyle(
+                    fontFamily: BCTokens.fontText,
+                    fontSize: 13,
+                    color: palette.ink,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

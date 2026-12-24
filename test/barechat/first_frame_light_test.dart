@@ -6,8 +6,10 @@
 /// that reads a secret or loads data starts before it is drawn.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/app/first_frame.dart';
 import 'package:barechat/barechat/ui/widgets/splash_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +24,49 @@ void main() {
       expect(find.byType(EditableText), findsNothing);
       expect(tester.binding.hasScheduledFrame, isFalse);
     }
+  });
+
+  testWidgets('a start that lasts says so', (tester) async {
+    await tester.pumpWidget(const BCSplashScreen());
+    await tester.pump(BCSplashScreen.slowAfter);
+    expect(find.text('Starting BareChat...'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  /// Whether [frameDrawn] has returned without a single frame pumped.
+  Future<bool> returnsAtOnce(WidgetTester tester) async {
+    var done = false;
+    unawaited(frameDrawn().then((_) => done = true));
+    await tester.idle();
+    return done;
+  }
+
+  testWidgets('a background start waits for no frame', (tester) async {
+    resetFrameWaits();
+    addTearDown(resetFrameWaits);
+    expect(await returnsAtOnce(tester), isFalse);
+    await tester.pump();
+    startWithoutFrames();
+    expect(await returnsAtOnce(tester), isTrue);
+  });
+
+  testWidgets('a hidden window is not waited for, and a frame that does not '
+      'come ends the waiting', (tester) async {
+    resetFrameWaits();
+    addTearDown(resetFrameWaits);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(await returnsAtOnce(tester), isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    var done = false;
+    unawaited(frameDrawn().then((_) => done = true));
+    // Time passes and nothing draws.
+    await tester.binding.delayed(const Duration(milliseconds: 600));
+    await tester.idle();
+    expect(done, isTrue);
+    expect(await returnsAtOnce(tester), isTrue);
+    await tester.pump();
   });
 
   test('nothing slow starts before the splash is drawn', () {

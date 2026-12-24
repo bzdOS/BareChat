@@ -175,11 +175,23 @@ class PerfTrace {
       ? File('/proc/thread-self/schedstat')
       : null;
   static int? _waitAtEnter;
+  // The window thread's counter, kept open by [start]: opening a file of
+  // /proc can wait for the kernel for a long time (120 ms measured), reading
+  // an open one does not. Other isolates have none: they change threads.
+  static RandomAccessFile? _ownSchedstat;
 
   static int? _processorWaitNs() {
     if (!measureProcessorWait) return null;
     try {
-      final fields = _schedstat?.readAsStringSync().split(' ');
+      final kept = _ownSchedstat;
+      final String? text;
+      if (kept == null) {
+        text = _schedstat?.readAsStringSync();
+      } else {
+        kept.setPositionSync(0);
+        text = String.fromCharCodes(kept.readSync(128));
+      }
+      final fields = text?.split(' ');
       return fields == null ? null : int.tryParse(fields[1]);
     } on Object {
       return null;
@@ -766,6 +778,13 @@ class PerfTrace {
     final path = '$dir/perf-trace.jsonl';
     _path = path;
     _watchdogPath = '$dir/perf-trace-watchdog.jsonl';
+    if (measureProcessorWait) {
+      try {
+        _ownSchedstat = _schedstat?.openSync();
+      } on Object {
+        // No such counter here: the calls go on without it.
+      }
+    }
     try {
       for (final p in <String>[path, _watchdogPath!]) {
         final f = File(p);
@@ -997,6 +1016,8 @@ class PerfTrace {
 
   @visibleForTesting
   static Future<void> stop() async {
+    _ownSchedstat?.closeSync();
+    _ownSchedstat = null;
     _beat?.cancel();
     _beat = null;
     try {

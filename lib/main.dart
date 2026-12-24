@@ -172,6 +172,8 @@ Future<void> _start(List<String> args) async {
   // this is a no-op and the stock binding is created below.
   SemanticsTrace.installBindingIfEnabled();
   WidgetsFlutterBinding.ensureInitialized();
+  // A push wakes the engine with no window: no start-up step waits to draw.
+  if (args.contains(kUnifiedPushBackgroundArg)) startWithoutFrames();
   // Before the first preferences read (see desktop_prefs_store.dart).
   DesktopPrefsStore.install();
   // The desktop exit-lifecycle hook (see desktop_exit.dart): registered as
