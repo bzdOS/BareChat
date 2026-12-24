@@ -730,11 +730,15 @@ class HubMetricSpark extends StatelessWidget {
     required this.values,
     this.label,
     this.tone,
+    this.framed = true,
   });
 
   final List<double> values;
   final String? label;
   final String? tone;
+
+  /// On a card of its own; false for a graph that stands in a row.
+  final bool framed;
 
   @override
   Widget build(BuildContext context) {
@@ -742,11 +746,13 @@ class HubMetricSpark extends StatelessWidget {
     final c = _toneColor(p, tone ?? 'acc');
     return Container(
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: p.sur,
-        border: Border.all(color: p.bd),
-        borderRadius: BorderRadius.circular(BCTokens.radiusCard),
-      ),
+      decoration: framed
+          ? BoxDecoration(
+              color: p.sur,
+              border: Border.all(color: p.bd),
+              borderRadius: BorderRadius.circular(BCTokens.radiusCard),
+            )
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

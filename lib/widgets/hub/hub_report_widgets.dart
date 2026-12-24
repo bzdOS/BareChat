@@ -96,6 +96,7 @@ class HubTempoLine extends StatelessWidget {
               width: 190,
               child: HubMetricSpark(
                 values: days,
+                framed: false,
                 label: span < 7
                     ? l10n?.hubTempoShortSince(closed, total, perDay, span)
                     : l10n?.hubTempoShort(closed, total, perDay),
