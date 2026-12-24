@@ -251,7 +251,10 @@ chk "keep-one: 3 build ticks in a row -> tool called once" "$(( $(ko_calls) - be
 chk "keep-one: forced line in tick.log" "$(grep -c 'keep-one: forced after 3 ticks' "$KL")" 1
 
 # ---- after an OK verdict: branch delete, tree removal, bundles (all off until set) ----
-C2="$T/c2.git"; W2="$T/w2"; S2D="$T/c2state"; TR="$T/trees"; BU="$T/bundles"
+C2="$T/c2.git"; W2="$T/w2"; S2D="$T/c2state"; TR="$T/trees"
+# keep_one holds every path under the data disk, where a build slot puts TMPDIR: the bundles live in /tmp
+BU="$(mktemp -d /tmp/pb-bundles.XXXXXX)"
+trap 'rm -rf "$BU"; [ -n "${PB_KEEP:-}" ] || rm -rf "$T"' EXIT
 git -c init.defaultBranch=master init -q --bare "$C2"; git init -q "$W2"
 g2() { git -C "$W2" -c user.email=t@t -c user.name=t "$@"; }
 g2 commit -q --allow-empty -m base; g2 push -q "$C2" HEAD:refs/heads/master; g2 push -q "$C2" HEAD:refs/heads/task/old

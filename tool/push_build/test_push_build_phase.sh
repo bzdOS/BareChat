@@ -159,6 +159,15 @@ chk "display: the forced size is reset before the scenario" "$(awk '/^reset$/{r=
 chk "display: the forced density is reset too" "$([ -e "$T/adb5.forced.d" ] && echo n || echo y)" y
 chk "display: the run names what was forced and what it is now" "$(grep -c '^STAGE scenario display set: size 1280x800 -> 400x898, density 160 -> 156$' "$R5")" 1
 chk "display: the reset comes before the scenario" "$(awk '/^STAGE scenario display set/{a=NR} /PHASE_SCENARIO CALLED/{b=NR} END{print (a && b && a < b) ? "y" : "n"}' "$R5")" y
+# a tag (release) run builds, whatever tool/-only says: the kept package may carry this machine's path
+: > "$T/adb5.log"
+printf '%s\n' "$B5" > "$S5D/built.android"; echo 2 > "$W5/tool/forced"
+g5 add -A; g5 commit -q -m tagtool; g5 push -q "$C5" HEAD:refs/heads/master
+run5 PB_MODE=tag
+R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
+chk "tag run: no reuse of the kept package" "$(grep -c '^STAGE android REUSED build' "$R5")" 0
+chk "tag run: it builds" "$(grep -c 'SLOT BUILD CALLED' "$R5")" 1
+printf '%s\n' "$B5" > "$S5D/built.android"   # the stub build left no package: the kept one is the source again
 # the reuse source disappears after the run was planned (13.12: a concurrent run's PRUNE removed it and
 # the master run copied no APK): the run builds instead of running the scenario on a missing APK.
 # The tree's own selectors lint runs inside the reuse branch before the copy, so it removes the source.

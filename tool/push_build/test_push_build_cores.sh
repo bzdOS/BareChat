@@ -36,10 +36,11 @@ ANDROID="aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"
 
 phase() { rm -rf "$ST" "$T/built" "$T/nomarker" "$WT/.barechat-build-tree"; mkdir -p "$ST/core-store"
   for t in $ANDROID; do mkcore "$ST/core-store" "$t"; done
-  env -u PB_LINUX -u PB_WINDOWS PB_MODE=tag PB_STATE="$ST" PB_CANON=x PB_DEFAULT_TASK=t PB_HUB_CMD=x PB_PIPELINE_CMD=x PB_BUILD_TREE="$WT" \
+  env -u PB_LINUX -u PB_WINDOWS PB_MODE=tag PB_NEUTRAL_TREE="$T/neutral" PB_STATE="$ST" PB_CANON=x PB_DEFAULT_TASK=t PB_HUB_CMD=x PB_PIPELINE_CMD=x PB_BUILD_TREE="$WT" \
   PB_MEMINFO="$T/mem.ok" PB_EXTRA_PATH="$T/fb" ANDROID_HOME=x FLUTTER_ROOT=x PB_SELF_COPY=1 "$@" \
   bash "$SCRIPT" --phase-build deadbeef master "$T/pbdir" 2>&1; }
 built() { sort "$T/built" 2>/dev/null | tr '\n' ' '; }
+ln -s "$WT" "$T/neutral"; mkdir -p "$T/other"
 
 phase >/dev/null
 chk "pins: phase_build leaves a pin per target" "$(cat "$ST"/core-store/core/*/pins/run-deadbeef 2>/dev/null | sort -u)" "$ID"
@@ -61,15 +62,25 @@ chk "shared store: windows core taken" "$(printf '%s\n' "$out" | grep -c 'core x
 chk "shared store: copied into private store" "$([ -f "$ST/core-store/core/x86_64-pc-windows-gnu/$ID/MANIFEST" ] && echo y)" y
 
 # ---- tag build from a neutral path (release APK carries no build-machine path) ----
-ln -s "$WT" "$T/neutral"; mkdir -p "$T/other"
 rm -f "$T/bwd"; out="$(phase PB_ANDROID_ABIS=android-x64 PB_NEUTRAL_TREE="$T/other")"
 chk "neutral tree that is not the tree: stage fails naming the bind mount" "$(printf '%s\n' "$out" | grep -c 'STAGE android FAIL: tag build needs .*bind mount')" 1
 chk "neutral tree that is not the tree: no build ran" "$([ -e "$T/bwd" ] && echo ran || echo none)" none
 rm -f "$T/bwd"; out="$(phase PB_ANDROID_ABIS=android-x64 PB_NEUTRAL_TREE="$T/neutral")"
 chk "neutral tree that is the tree: build runs from it" "$(cat "$T/bwd" 2>/dev/null)" "$T/neutral"
 chk "neutral tree that is the tree: stage OK" "$(printf '%s\n' "$out" | grep -c 'STAGE android OK')" 1
-rm -f "$T/bwd"; out="$(phase PB_ANDROID_ABIS=android-x64)"
-chk "no PB_NEUTRAL_TREE: build runs from the tree itself" "$(cat "$T/bwd" 2>/dev/null)" "$WT"
+rm -f "$T/bwd"; out="$(phase PB_ANDROID_ABIS=android-x64 PB_NEUTRAL_TREE=)"
+chk "tag without PB_NEUTRAL_TREE: the stage fails naming it" "$(printf '%s\n' "$out" | grep -c '^STAGE android FAIL: tag build needs PB_NEUTRAL_TREE')" 1
+chk "tag without PB_NEUTRAL_TREE: nothing is built, not even the cores" "$([ -e "$T/bwd" ] && echo ran || echo none):$(built)$([ -e "$WT/.barechat-build-tree" ] && echo marked)" none:
+rm -f "$T/bwd"; out="$(phase PB_ANDROID_ABIS=android-x64 PB_NEUTRAL_TREE= PB_MODE=check PB_SHARED_STORE="$SH")"
+chk "check build without PB_NEUTRAL_TREE: runs from the tree itself" "$(cat "$T/bwd" 2>/dev/null)" "$WT"
+# the neutral path names the tree, yet the APK still carries the real path: the check of libapp.so catches it
+cp "$WT/scripts/build-android-release.sh" "$T/build.keep"
+cat >> "$WT/scripts/build-android-release.sh" <<EOF
+python3 -c 'import sys, zipfile; zipfile.ZipFile("build/app/outputs/flutter-apk/app-x86_64-release.apk", "w").writestr("lib/x86_64/libapp.so", "file://" + sys.argv[1] + "/.dart_tool")' "$(cd "$WT" && pwd -P)"
+EOF
+out="$(phase PB_ANDROID_ABIS=android-x64 PB_NEUTRAL_TREE="$WT")"
+chk "tag APK carrying the tree path: the stage fails" "$(printf '%s\n' "$out" | grep -c '^STAGE android FAIL: app-x86_64-release.apk carries the build tree path')" 1
+cp "$T/build.keep" "$WT/scripts/build-android-release.sh"
 
 # ---- lane commands see the private store ----
 C="$T/canon.git"; S2="$T/state2"

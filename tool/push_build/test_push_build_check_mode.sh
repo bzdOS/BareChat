@@ -45,7 +45,8 @@ chk "default mode asks for the stand and the phone ABI" "$(cat "$T/abis" 2>/dev/
 chk "default mode lands both APKs with mode markers" "$(ls "$T/pbdir" | grep -c '^app-\(x86_64\|arm64-v8a\)-release.apk\(\.mode\)\?$')" 4
 phase PB_MODE=check >/dev/null
 chk "check mode builds two android cores, fast profile" "$(built)" "aarch64-linux-android check-fast,x86_64-linux-android check-fast,"
-phase PB_MODE=tag >/dev/null
+ln -s "$WT" "$T/neutral"
+phase PB_MODE=tag PB_NEUTRAL_TREE="$T/neutral" >/dev/null
 chk "tag mode builds three android cores, release" "$(built)" "aarch64-linux-android release,armv7-linux-androideabi release,x86_64-linux-android release,"
 chk "tag mode asks for three ABIs" "$(cat "$T/abis" 2>/dev/null)" "abis=android-arm,android-arm64,android-x64"
 phase PB_MODE=check PB_LINUX=1 PB_WINDOWS=1 >/dev/null

@@ -1440,6 +1440,29 @@ phase_build() {
   # build-core.sh and the Android build refuse a tree without this marker (scripts/build_guard.sh);
   # $WT is the platform build tree by contract, so it is marked before the first build, not after
   # the cores: a fresh tree (a new slot, a --full-rerun tree) otherwise fails every core stage.
+  # START_ANDROID_NEUTRAL_PATH
+  # purpose: a tag (release) APK carries no path of this machine.
+  # intent: Dart AOT records the script URI as the real path the flutter build ran from
+  #   (file:///<tree>/.dart_tool/flutter_build/dart_plugin_registrant.dart in libapp.so), and
+  #   release_assets.sh refuses build-machine paths. A tag build therefore runs from
+  #   PB_NEUTRAL_TREE, which must be a bind mount of this slot's tree (slot k>=2: the path
+  #   with -k appended, like the tree itself). Without the variable, or with a path that is not
+  #   that tree, the run fails here, before anything is built. The finished APK is checked for
+  #   the real tree path in every tag build. Flutter's --filesystem-root/--filesystem-scheme do
+  #   not reach the AOT compile of "flutter build apk" (the gradle plugin takes the properties
+  #   and never passes them on).
+  # context: the bind mount is made once by root (mount --bind <tree> /work/barechat, or an
+  #   fstab line); the dispatcher runs as agent and cannot unshare or mount. A check build runs
+  #   from the tree itself: its APK is never published.
+  local bdir="."
+  if [ "$PB_MODE" = tag ]; then
+    [ -n "${PB_NEUTRAL_TREE:-}" ] \
+      || { echo "STAGE android FAIL: tag build needs PB_NEUTRAL_TREE (a bind mount of $WT), the real path would go into the APK"; return 95; }
+    bdir="$PB_NEUTRAL_TREE"; [ "${SLOT_NUM:-1}" = 1 ] || bdir="$PB_NEUTRAL_TREE-$SLOT_NUM"
+    [ -d "$bdir" ] && [ "$(stat -L -c %d:%i "$bdir" 2>/dev/null)" = "$(stat -L -c %d:%i "$WT" 2>/dev/null)" ] \
+      || { echo "STAGE android FAIL: tag build needs $bdir to be a bind mount of $WT (root: mount --bind $WT $bdir); not building from the real path, it would put it into the APK"; return 95; }
+  fi
+  # END_ANDROID_NEUTRAL_PATH
   touch "$WT/.barechat-build-tree"
   cap_dart_tool
   bash scripts/prepare_tree.sh "$WT" || { echo "STAGE prepare FAIL"; return 99; }
@@ -1483,29 +1506,12 @@ phase_build() {
   local bstore="${BARECHAT_BUNDLE_STORE:-$dir/bundle-store}"; mkdir -p "$bstore"
   # the stand installs and tests only the x86_64 APK; the tick also ships the real-phone arm64 APK
   # of the same commit. PB_ANDROID_ABIS (a flutter --target-platform list) overrides the set
-  # START_ANDROID_NEUTRAL_PATH
-  # purpose: a tag (release) APK carries no path of this machine.
-  # intent: Dart AOT records the script URI as the real path the flutter build ran from
-  #   (file:///<tree>/.dart_tool/flutter_build/dart_plugin_registrant.dart in libapp.so), and
-  #   release_assets.sh refuses build-machine paths. With PB_NEUTRAL_TREE set (tag mode) the build
-  #   runs from that path, which must be a bind mount of this slot's tree (slot k>=2: the path
-  #   with -k appended, like the tree itself); a path that is not that tree fails the stage
-  #   instead of building from the leaking one. The finished APK is then checked for the real
-  #   tree path. Flutter's --filesystem-root/--filesystem-scheme do not reach the AOT compile
-  #   of "flutter build apk" (the gradle plugin takes the properties and never passes them on).
-  # context: the bind mount is made once by root (mount --bind <tree> /work/barechat, or an
-  #   fstab line); the dispatcher runs as agent and cannot unshare or mount.
-  local bdir="."
-  if [ "$PB_MODE" = tag ] && [ -n "${PB_NEUTRAL_TREE:-}" ]; then
-    bdir="$PB_NEUTRAL_TREE"; [ "${SLOT_NUM:-1}" = 1 ] || bdir="$PB_NEUTRAL_TREE-$SLOT_NUM"
-    [ -d "$bdir" ] && [ "$(stat -L -c %d:%i "$bdir" 2>/dev/null)" = "$(stat -L -c %d:%i "$WT" 2>/dev/null)" ] \
-      || { echo "STAGE android FAIL: tag build needs $bdir to be a bind mount of $WT (root: mount --bind $WT $bdir); not building from the real path, it would put it into the APK"; return 95; }
-  fi
+  # START_ANDROID_NEUTRAL_BUILD
   ( cd "$bdir" && \
   BARECHAT_ANDROID_TARGET_PLATFORMS="${PB_ANDROID_ABIS:-$DEFAULT_ABIS}" \
   BARECHAT_CORE_STORE="$store" BARECHAT_BUNDLE_STORE="$bstore" flutter_lock scripts/build-android-release.sh > "$dir/android-build.log" 2>&1 ) \
     || { echo "STAGE android FAIL (see $dir/android-build.log)"; return 93; }
-  # END_ANDROID_NEUTRAL_PATH
+  # END_ANDROID_NEUTRAL_BUILD
   # START_ANDROID_ABIS
   # purpose: every requested target-platform lands in the run dir as its own APK with a mode marker.
   # intent: Derive the APK name from each requested platform and copy it next to a <apk>.mode file;
@@ -1526,7 +1532,7 @@ phase_build() {
     esac
     apk="$WT/build/app/outputs/flutter-apk/$name"
     [ -f "$apk" ] || { echo "STAGE android FAIL: no $apk"; return 94; }
-    if [ "$PB_MODE" = tag ] && [ -n "${PB_NEUTRAL_TREE:-}" ] \
+    if [ "$PB_MODE" = tag ] \
        && unzip -p "$apk" 'lib/*/libapp.so' 2>/dev/null | grep -aqF -- "$(cd "$WT" && pwd -P)"; then
       echo "STAGE android FAIL: $name carries the build tree path $(cd "$WT" && pwd -P)"; return 96
     fi
@@ -1942,10 +1948,11 @@ pkg_built() { # platform sha source-dir
 # rc 0 and the last built sha on stdout when every commit between the last build of the platform
 # and $2 touches only tool/ and that build's package is kept; rc 1 otherwise (build as usual). No
 # previous build, an unknown or non-ancestor sha, or no changed path at all is a rebuild.
-# PB_REUSE_BUILD=0 turns it off.
+# PB_REUSE_BUILD=0 turns it off. A tag (release) run never reuses: the kept package may come from
+# a check build or from a build without the neutral directory, and the package does not say which.
 reuse_sha() { # platform sha
   local p="$1" sha="$2" b files
-  [ "${PB_REUSE_BUILD:-1}" = 1 ] || return 1
+  [ "${PB_REUSE_BUILD:-1}" = 1 ] && [ "$PB_MODE" != tag ] || return 1
   b="$(cat "$STATE/built.$p" 2>/dev/null)"; [ -n "$b" ] || return 1
   git --git-dir="$CANON_GIT" merge-base --is-ancestor "$b" "$sha" 2>/dev/null || return 1
   if [ "$b" != "$sha" ]; then   # the same sha (a stand-down re-run) is reusable as it is; a new sha needs a tool/-only diff

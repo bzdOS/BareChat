@@ -18,6 +18,10 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import keep_one  # noqa: E402
 
+# keep_one holds every path under the data disk, and a build slot puts TMPDIR there: the fixtures
+# live in /tmp, or every "would remove" case reads "protected".
+tempfile.tempdir = "/tmp"
+
 ROLES = ["coder"]
 
 
