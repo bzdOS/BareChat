@@ -95,9 +95,9 @@ class HubNav extends StatelessWidget {
         (
           HubOverviewIds.navLaws,
           Icons.balance_outlined,
-          l10n.hubNavLaws,
+          l10n.hubLaws,
           lines.length as int?,
-          () => _show(context, l10n.hubNavLaws, lines),
+          () => _show(context, l10n.hubLaws, lines),
         ),
       if (journal case final lines? when lines.isNotEmpty)
         (

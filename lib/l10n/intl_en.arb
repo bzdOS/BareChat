@@ -5099,7 +5099,6 @@
     "@hubResourcesLinksAmong": {"placeholders": {"held": {"type": "int"}, "all": {"type": "int"}}},
     "hubResourcesNoneAmong": "Nothing found among {held} of {all} cards.",
     "@hubResourcesNoneAmong": {"placeholders": {"held": {"type": "int"}, "all": {"type": "int"}}},
-    "hubNavLaws": "Laws",
     "hubNavJournal": "Journal",
     "hubNavResources": "Resources",
   "hubMorningReport": "Morning report",
