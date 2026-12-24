@@ -777,6 +777,16 @@ impl ChatListModel {
         true
     }
 
+    /// A room this account has just created: listed at once, before a sync
+    /// tick carries it. Goes in the way a snapshot row does, so a known room
+    /// is never touched and the first tick of this room replaces it in place.
+    pub fn note_created(&mut self, mut room: RowInput, now_ms: i64) {
+        room.membership = Membership::Join;
+        room.joined_at = now_ms;
+        room.latest_event_time = now_ms;
+        self.apply_tick(vec![room], true);
+    }
+
     /// A join the core reported as ok: a still-pending invite becomes joined.
     pub fn mark_joined(&mut self, id: &str) -> bool {
         let Some(row) = self.rooms.get_mut(id) else { return false };

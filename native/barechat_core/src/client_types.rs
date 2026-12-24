@@ -205,6 +205,15 @@ impl AccountState {
         self.chat_list.lock().unwrap_or_else(|e| e.into_inner()).mark_joined(room_id)
     }
 
+    /// A room created by this account: in the chat list at once.
+    pub(crate) fn chat_list_note_created(&self, room: crate::chat_list::RowInput) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        self.chat_list.lock().unwrap_or_else(|e| e.into_inner()).note_created(room, now);
+    }
+
     /// The core confirmed enabling encryption in a room.
     pub(crate) fn chat_list_mark_encrypted(&self, room_id: &str) -> bool {
         self.chat_list.lock().unwrap_or_else(|e| e.into_inner()).mark_encrypted(room_id)

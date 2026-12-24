@@ -857,13 +857,43 @@ class BareChatBackend extends ChangeNotifier {
     bool isDm = false,
     List<String>? inviteUserIds,
     bool? encrypt,
-  }) => _backend!.createRoom(
-    name: name,
-    topic: topic,
-    isDm: isDm,
-    inviteUserIds: inviteUserIds,
-    encrypt: encrypt,
-  );
+  }) async {
+    final sync = _sync;
+    final id = await _backend!.createRoom(
+      name: name,
+      topic: topic,
+      isDm: isDm,
+      inviteUserIds: inviteUserIds,
+      encrypt: encrypt,
+    );
+    _listCreated(sync, id, name: name, topic: topic, isDm: isDm);
+    return id;
+  }
+
+  /// The one place every create goes through: the new room is listed without
+  /// waiting for sync.
+  void _listCreated(
+    SyncUseCase sync,
+    String? id, {
+    String? name,
+    String? topic,
+    bool isDm = false,
+    bool isSpace = false,
+  }) {
+    if (id == null || id.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    sync.noteCreatedRoom(
+      BCRoom(
+        id,
+        name: name,
+        topic: topic,
+        isDirectChat: isDm,
+        isSpace: isSpace,
+        latestEventTime: now,
+        joinedAtTime: now,
+      ),
+    );
+  }
   Future<String?> uploadMedia(
     List<int> data,
     String mimeType, {
@@ -1027,11 +1057,16 @@ class BareChatBackend extends ChangeNotifier {
     String? name,
     String? topic,
     List<String>? inviteUserIds,
-  }) => _space.createSpace(
-    name: name,
-    topic: topic,
-    inviteUserIds: inviteUserIds,
-  );
+  }) async {
+    final sync = _sync;
+    final id = await _space.createSpace(
+      name: name,
+      topic: topic,
+      inviteUserIds: inviteUserIds,
+    );
+    _listCreated(sync, id, name: name, topic: topic, isSpace: true);
+    return id;
+  }
   Future<List<BCSpaceChild>> getSpaceChildren(String spaceId) =>
       _space.getChildren(spaceId);
   Future<BCHierarchyPage> getSpaceHierarchy(String spaceId, {String? from}) =>

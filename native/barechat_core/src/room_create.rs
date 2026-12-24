@@ -100,6 +100,13 @@ pub(crate) async fn create_room_impl(
                 }
             }
             note_room_entered(state, response.room_id.as_str());
+            state.chat_list_note_created(crate::chat_list::RowInput {
+                id: response.room_id.to_string(),
+                name,
+                is_direct_chat: is_dm,
+                is_encrypted: encrypt.then_some(true),
+                ..Default::default()
+            });
             Ok(response.room_id.to_string())
         }
         Err(e) => {
@@ -250,6 +257,7 @@ pub extern "C" fn barechat_create_space(
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     let account = bc.account.clone();
+    let space_name = name_str.clone();
     spawn_async_job(bc, &op, async move {
         let mut creation_content = create_room::v3::CreationContent::new();
         creation_content.room_type = Some(RoomType::Space);
@@ -276,6 +284,12 @@ pub extern "C" fn barechat_create_space(
         response.send_state_event_raw(SPACE_ROOM_MARKER_TYPE, "", serde_json::json!({"marked": true})).await
             .map_err(|e| e.to_string())?;
         note_room_entered(&account, response.room_id().as_str());
+        account.chat_list_note_created(crate::chat_list::RowInput {
+            id: response.room_id().to_string(),
+            name: space_name,
+            is_space: true,
+            ..Default::default()
+        });
         Ok(serde_json::json!({"room_id": response.room_id().to_string()}).to_string())
     })
 }

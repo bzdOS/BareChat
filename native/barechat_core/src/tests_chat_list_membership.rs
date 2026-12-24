@@ -88,3 +88,24 @@ fn a_room_joined_by_sync_alone_takes_every_tick() {
     tick(&mut m, "!a:x", Membership::Invite);
     assert_eq!(invites(&m), vec!["!a:x".to_string()]);
 }
+
+#[test]
+fn created_room_is_listed_before_sync_and_yields_to_the_real_row() {
+    let mut m = model();
+    m.note_created(input("!new:x", Membership::Unknown), NOW);
+    assert_eq!(all(&m), vec!["!new:x".to_string()], "a created room waits for sync");
+    let real = RowInput { name: Some("Real".into()), ..input("!new:x", Membership::Join) };
+    m.apply_tick(vec![real], false);
+    let rows = m.state(&cfg(), NOW).sections.active;
+    assert_eq!(rows.len(), 1, "the created row is doubled");
+    assert_eq!(all(&m), vec!["!new:x".to_string()]);
+}
+
+#[test]
+fn a_tick_before_the_create_reply_leaves_one_row() {
+    let mut m = model();
+    let real = RowInput { name: Some("Real".into()), ..input("!new:x", Membership::Join) };
+    m.apply_tick(vec![real], false);
+    m.note_created(input("!new:x", Membership::Unknown), NOW);
+    assert_eq!(all(&m), vec!["!new:x".to_string()]);
+}

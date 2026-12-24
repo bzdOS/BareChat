@@ -751,6 +751,13 @@ class SyncUseCase {
     if (changed) _syncController.add(BCSyncResult('', rooms: store.rooms));
   }
 
+  /// A room this account has just created joins the store at once; the sync
+  /// batch that carries it later merges into the same entry by id.
+  void noteCreatedRoom(BCRoom room) {
+    if (store.addMissing([room]) == 0) return;
+    _syncController.add(BCSyncResult('', rooms: store.rooms));
+  }
+
   /// After a restart the SDK's in-memory latest-event cache is empty, so an
   /// encrypted room arrives from the local store with no latest event and the
   /// list would claim "no messages" although the (decryptable) history is
