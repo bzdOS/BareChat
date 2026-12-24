@@ -1575,6 +1575,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-graph" action="expect-present" semantics-id="hub-overview.dep-graph" platforms="headless" />
   </scenario>
 
+  <!-- What the package reports: review marks, pace, machines and the two reports. -->
+  <scenario id="hub-reports">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
+    <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
+    <step id="expect-review" action="expect-text" semantics-id="hub-overview.column-review" value="write the report" platforms="headless" />
+    <step id="expect-marks" action="expect-present" semantics-id="hub-overview.review-marks" platforms="headless" />
+    <step id="expect-tempo" action="expect-present" semantics-id="hub-overview.tempo" platforms="headless" />
+    <step id="expect-machines" action="expect-present" semantics-id="hub-overview.machines" platforms="headless" />
+    <step id="open-morning" action="tap" semantics-id="hub-overview.morning-report" platforms="headless" />
+    <step id="expect-morning-line" action="expect-text" value="built" platforms="headless" />
+    <step id="close-morning" action="tap-text" value="Close" platforms="headless" />
+    <step id="open-news" action="tap" semantics-id="hub-overview.whats-new" platforms="headless" />
+    <step id="expect-news-line" action="expect-text" value="shipped" platforms="headless" />
+  </scenario>
+
   <scenario id="hub-local-tasks">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-project" action="expect-present" semantics-id="hub-overview.project" platforms="headless" />

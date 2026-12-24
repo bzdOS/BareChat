@@ -2539,6 +2539,48 @@ final Map<String, Fixture> fixtures = {
         },
       ],
   ),
+  // a connected hub whose package reports: a card under review and the report parts
+  'hub-reports': _hubLocalFixture(
+    () => FakeHub()
+      ..cardFields = const {
+        'column': 'review',
+        'checks': ['agree', 'pending'],
+      }
+      ..state = {'state': 'synced', 'joined': true, 'at': 86400}
+      ..packageWidgets = const [
+        {
+          'type': 'MorningReport',
+          'role': 'morning',
+          'data': {
+            'closed_today': 2,
+            'rows': [
+              {'text': 'built'},
+            ],
+          },
+        },
+        {
+          'type': 'WhatsNew',
+          'role': 'whatsnew',
+          'data': {
+            'rows': [
+              {'text': 'shipped'},
+            ],
+          },
+        },
+        {
+          'type': 'TempoLine',
+          'role': 'tempo',
+          'data': {
+            'closed': 1,
+            'total': 3,
+            'per_day': '0.3',
+            'span': 3,
+            'days': [0, 1, 0],
+          },
+        },
+        {'type': 'MachinesPlate', 'role': 'machines', 'data': {'n': 2}},
+      ],
+  ),
   // the hub without an account: connect a fleet hub by its invitation
   'hub-connect': _hubLocalFixture(
     () => FakeHub()
