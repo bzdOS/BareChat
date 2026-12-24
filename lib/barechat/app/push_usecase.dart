@@ -5,6 +5,9 @@
 // START_PUSH_USECASE
 /// purpose: Push notification for Matrix.
 // END_PUSH_USECASE
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/app/unsent_reply.dart';
+import 'package:barechat/barechat/app/open_store.dart';
 import 'package:barechat/barechat/app/notification_target.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
@@ -776,7 +779,10 @@ class PushUseCase {
     String text,
   ) async {
     final other = _otherCore(target);
-    if (other == null && !_isOpenAccount(target)) return _openInstead(target);
+    if (other == null && !_isOpenAccount(target)) {
+      await keepUnsentReply(target, text);
+      return _openInstead(target);
+    }
     try {
       if (other != null) {
         await other.sendMessage(
@@ -787,8 +793,11 @@ class PushUseCase {
         await _backend.sendTextMessage(target.roomId, text);
       }
       cancelRoomNotification(target.roomId);
+    } on MessageQueuedException {
+      cancelRoomNotification(target.roomId);
     } catch (e) {
       debugPrint('PushUseCase: reply action failed: $e');
+      await keepUnsentReply(target, text);
     }
   }
 
@@ -932,7 +941,10 @@ Future<void> handleBackgroundNotificationResponse(
     // No session file on disk (never logged in, or logged out since), or
     // the FFI init itself failed (e.g. a corrupted db) — no-op rather than
     // crash this background isolate either way.
-    if (backend == null) return;
+    if (backend == null) {
+      await _keepBackgroundReply(target, response);
+      return;
+    }
 
     // Mirrors handleNotificationResponse/_handleMarkReadAction/
     // _handleReplyAction's exact foreground semantics, so the product
@@ -956,8 +968,11 @@ Future<void> handleBackgroundNotificationResponse(
           (cancelNotification ?? _cancelBackgroundNotification)(roomId);
         }
     }
+  } on MessageQueuedException {
+    (cancelNotification ?? _cancelBackgroundNotification)(roomId);
   } catch (e) {
     debugPrint('PushUseCase: background action failed: $e');
+    await _keepBackgroundReply(target, response);
   } finally {
     // Always release the native FFI handle opened for this one action, on
     // every exit path including the exceptions caught above — a background
@@ -969,6 +984,16 @@ Future<void> handleBackgroundNotificationResponse(
     // crypto store connections — while its own tokio runtime is still
     // alive to run that teardown).
     backend?.dispose();
+  }
+}
+
+Future<void> _keepBackgroundReply(
+  NotificationTarget target,
+  NotificationResponse response,
+) async {
+  final text = response.input?.trim();
+  if (response.actionId == 'reply' && text != null && text.isNotEmpty) {
+    await keepUnsentReply(target, text);
   }
 }
 
@@ -1008,22 +1033,7 @@ Future<MatrixBackend?> _defaultBackgroundBackend(String? account) async {
   }
   final dbPath = await notificationDbPath(dir.path, account);
   if (dbPath == null) return null;
-  final backend = RustSdkBackend();
-  try {
-    await backend.init(dbPath: dbPath);
-  } catch (e) {
-    debugPrint('PushUseCase: background backend init failed: $e');
-    return null;
-  }
-  if (!backend.isLoggedIn ||
-      (account != null && backend.userId != account)) {
-    // No stored session for barechat_init to have restored (or a stale one
-    // that no longer counts as logged in) — release the handle immediately
-    // rather than leaving it open with nothing to do.
-    backend.dispose();
-    return null;
-  }
-  return backend;
+  return (await openStoredAccount(dbPath, account: account)).$2;
 }
 
 /// purpose: Best-effort dismissal of the tray notification once a

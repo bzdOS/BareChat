@@ -9,6 +9,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:barechat/barechat/app/account_drafts.dart';
+import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/app/account_store_path.dart';
 import 'package:barechat/barechat/app/notification_target.dart';
 import 'package:barechat/barechat/app/push_usecase.dart';
@@ -64,14 +66,21 @@ void main() {
   });
 
   test('a reply to another account\'s notification is not sent', () async {
+    SharedPreferences.setMockInitialValues({});
+    AccountDrafts.clear();
     final facade = _Facade();
     final opened = <String>[];
     final push = PushUseCase(facade)
       ..onNotificationTap = (room, event) => opened.add(room);
     push.handleNotificationResponse(_reply('!r||@b:localhost', 'for b'));
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    for (var i = 0; i < 200 && opened.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
     expect(facade.sent, isEmpty);
     expect(opened, ['!r']);
+    // The text is not lost: it waits as that account's draft.
+    await takeUnsentReplies();
+    expect(AccountDrafts.of('@b:localhost', '!r'), 'for b');
     push.handleNotificationResponse(_reply('!r||@a:localhost', 'for a'));
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(facade.sent, ['for a']);

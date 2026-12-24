@@ -22,6 +22,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:barechat/barechat/app/device_records.dart';
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/generated/release_notes.g.dart';
 import 'package:barechat/barechat/agent/domain/room_access.dart';
@@ -1257,7 +1258,7 @@ class _AccountsChatBackend extends _ChatBackend {
   bool get isLoggedIn => !_loggedOut;
 
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
     active = AccountManager()
         .accounts
         .firstWhere((a) => a.dbPath == dbPath)

@@ -251,7 +251,8 @@ console_has_verbs() {
 # App tests that talk to a real homeserver. Elsewhere they skip without one; under
 # the gate they get this run's own and a skip is a failure (BC_WIRE_REQUIRED).
 WIRE_TESTS=(test/barechat/account_switch_wire_test.dart test/barechat/mrgd_wire_test.dart
-  test/barechat/multi_account_sync_test.dart test/barechat/scheduled_send_wire_test.dart)
+  test/barechat/multi_account_sync_test.dart test/barechat/scheduled_send_wire_test.dart
+  test/barechat/switch_live_wire_test.dart)
 
 # purpose: raise a matrix-hs of this run's own: 127.0.0.1, a port the system picks,
 #   an empty data dir, open registration.

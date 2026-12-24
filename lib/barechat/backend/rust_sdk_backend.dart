@@ -11,6 +11,7 @@ import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';
 import 'package:barechat/barechat/domain/history_backup_capable.dart';
 import 'package:barechat/barechat/domain/sends_once.dart';
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/domain/latest_wins_sender.dart';
 import 'package:barechat/barechat/backend/single_slot_gate.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -1377,13 +1378,13 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
     _check();
     final path = dbPath?.toNativeUtf8(allocator: malloc) ?? nullptr;
     // Empty string, not nullptr, is the "no encryption" signal the Rust side
     // documents — decode_store_key treats both the same, but passing the
     // string keeps the two arguments symmetrical.
-    final key = (storeKey ?? '').toNativeUtf8(allocator: malloc);
+    final key = (storeKey.value ?? '').toNativeUtf8(allocator: malloc);
     try {
       // A second init on a backend that still holds a live handle must not
       // overwrite it: the old native client (Client, crypto flusher, tasks,
@@ -2164,12 +2165,15 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// progress. Here it runs on a short-lived isolate and only the handle's
   /// address comes back (same contract as [_guardedOffIsolate]'s readers).
   /// Same arguments and same resulting state as [init].
-  Future<void> initOffUi({String? dbPath, String? storeKey}) async {
+  Future<void> initOffUi({
+    String? dbPath,
+    required StoreKey storeKey,
+  }) async {
     _check();
     // Same rule as [init]: never overwrite a live handle.
     _releaseLiveHandle();
     _openPath = dbPath;
-    final address = await _initIsolate(dbPath, storeKey ?? '');
+    final address = await _initIsolate(dbPath, storeKey.value ?? '');
     if (_destroyed) {
       // Disposed while the core was opening: free what it just made.
       if (address != 0) _destroy(Pointer<Void>.fromAddress(address));

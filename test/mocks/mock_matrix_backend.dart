@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -29,7 +30,7 @@ class MockMatrixBackend extends Mock implements MatrixBackend {
   }
 
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
     _isLoggedIn = false;
     _userId = '@testuser:localhost';
     _homeserver = null;

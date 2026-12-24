@@ -6,6 +6,7 @@
 /// purpose: The contract every chat backend implements (rooms, messages, auth,
 ///   encryption, devices, media) plus the exceptions it throws.
 // END_MATRIX_BACKEND
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/models.dart';
 
@@ -457,7 +458,7 @@ abstract class MatrixBackend {
   /// [storeKey]: base64 of 32 random bytes encrypting this store at rest (see
   /// StoreKeyService), or null for an unencrypted store. Check [storeState]
   /// first — the two must agree, or the store fails to open.
-  Future<void> init({String? dbPath, String? storeKey});
+  Future<void> init({String? dbPath, required StoreKey storeKey});
 
   /// What is already on disk at [dbPath]. Safe to call before [init]; it takes
   /// no client handle because its whole purpose is answering a question that

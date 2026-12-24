@@ -8,6 +8,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 
@@ -17,7 +18,7 @@ class _Sent extends MockMatrixBackend {
   final sent = <String>[];
 
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {}
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {}
   @override
   Future<void> leaveRoom(String roomId) async => sent.add(roomId);
 }

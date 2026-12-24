@@ -21,6 +21,12 @@ class AccountDrafts {
     }
   }
 
+  /// A reply that was not sent, after whatever is already typed.
+  static void add(String userId, String roomId, String text) {
+    final typed = _drafts[(userId, roomId)];
+    put(userId, roomId, typed == null ? text : '$typed\n$text');
+  }
+
   /// The draft for a chat being opened; the account is signed in again if it
   /// was left.
   static String of(String? userId, String roomId) {

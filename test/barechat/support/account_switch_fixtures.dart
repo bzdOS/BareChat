@@ -6,6 +6,7 @@
 //   between them through the app's own account sheet.
 // END_AI_HEADER
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -48,7 +49,7 @@ class SwitchCore implements RustSdkBackend {
   @override
   String? get userId => user;
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
     user = dbPath == bobDbPath ? switchBob : switchAlice;
   }
 

@@ -13,6 +13,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -29,7 +30,7 @@ class _SwitchingBackend extends MockMatrixBackend {
   final sent = <String>[];
 
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async =>
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async =>
       opening?.future;
 
   @override

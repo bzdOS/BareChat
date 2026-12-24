@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/account_store_path.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
@@ -46,7 +47,7 @@ class _Backend extends MockMatrixBackend implements SessionEndedSource {
   @override
   bool get sessionEnded => ended;
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {}
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {}
   @override
   Future<BCStoreState> storeState(String dbPath) async =>
       BCStoreState(exists: encrypted, encrypted: encrypted, needsMigration: false);

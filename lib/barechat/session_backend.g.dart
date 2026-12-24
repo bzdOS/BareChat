@@ -5,6 +5,7 @@
 // ignore_for_file: unused_import, invalid_use_of_visible_for_testing_member
 
 import 'dart:async';
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/session_backend.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'dart:convert';

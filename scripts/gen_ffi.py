@@ -28,6 +28,7 @@ class GenConfig:
         'package:barechat/barechat/domain/core_log_source.dart',
         'package:barechat/barechat/domain/history_backup_capable.dart',
         'package:barechat/barechat/domain/sends_once.dart',
+        'package:barechat/barechat/domain/store_key.dart',
         'package:barechat/barechat/domain/latest_wins_sender.dart',
         'package:barechat/barechat/backend/single_slot_gate.dart',
         'package:barechat/barechat/domain/matrix_backend.dart',

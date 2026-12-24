@@ -5179,5 +5179,6 @@
   "hubWaits": "waits for {id}",
   "@hubWaits": {"type": "String", "placeholders": {"id": {"type": "String"}}},
   "hubCriticalPath": "critical path: {count, plural, one{{count} task} other{{count} tasks}}",
-  "@hubCriticalPath": {"type": "String", "placeholders": {"count": {"type": "int"}}}
+  "@hubCriticalPath": {"type": "String", "placeholders": {"count": {"type": "int"}}},
+  "notificationReplyNotSent": "Reply not sent"
 }

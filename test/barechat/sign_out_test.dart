@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,27 +103,33 @@ void main() {
     expect(backend.isLoggedIn, isFalse);
   });
 
-  test('a server that does not confirm: signed out here, and said so', () async {
-    final backend = await signedIn();
-    logoutStatus = 403;
-    expect(await backend.signOut(), isFalse);
-    expect(sessionKept(), isFalse);
-    expect(backend.isLoggedIn, isFalse);
-  });
+  test(
+    'a server that does not confirm: signed out here, and said so',
+    () async {
+      final backend = await signedIn();
+      logoutStatus = 403;
+      expect(await backend.signOut(), isFalse);
+      expect(sessionKept(), isFalse);
+      expect(backend.isLoggedIn, isFalse);
+    },
+  );
 
-  test('closed while the server is being asked: the session is forgotten', () async {
-    final backend = RustSdkBackend();
-    await backend.init(dbPath: db());
-    await backend.login(hs(), 'out', 'pw');
-    expect(sessionKept(), isTrue);
-    hold = Completer<void>();
-    final out = backend.logout();
-    await asked.future;
-    backend.dispose();
-    hold!.complete();
-    await out;
-    expect(sessionKept(), isFalse);
-    expect(ended, ['Bearer tok-out']);
-    await RustSdkBackend.storeClosed(db());
-  });
+  test(
+    'closed while the server is being asked: the session is forgotten',
+    () async {
+      final backend = RustSdkBackend();
+      await backend.init(dbPath: db(), storeKey: const StoreKey.unencrypted());
+      await backend.login(hs(), 'out', 'pw');
+      expect(sessionKept(), isTrue);
+      hold = Completer<void>();
+      final out = backend.logout();
+      await asked.future;
+      backend.dispose();
+      hold!.complete();
+      await out;
+      expect(sessionKept(), isFalse);
+      expect(ended, ['Bearer tok-out']);
+      await RustSdkBackend.storeClosed(db());
+    },
+  );
 }

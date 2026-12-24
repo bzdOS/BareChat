@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/app/account_drafts.dart';
@@ -29,7 +30,7 @@ class _Accounts extends MockMatrixBackend {
   String? refuse;
 
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
     _events.add('init ${dbPath?.split('/').last}');
     if (refuse != null && dbPath!.endsWith(refuse!)) {
       throw StateError('the store does not open');

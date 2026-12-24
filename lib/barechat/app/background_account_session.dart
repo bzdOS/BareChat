@@ -38,6 +38,7 @@
 // END_BACKGROUND_ACCOUNT_SESSION
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:barechat/barechat/app/open_store.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart'
     show BareChatBackend;
@@ -64,12 +65,11 @@ class BackgroundAccountSession {
     required String dbPath,
     @visibleForTesting RustSdkBackend Function()? backendFactory,
   }) async {
-    final backend = (backendFactory ?? RustSdkBackend.new)();
-    await diagTraced('TL bgInit', () => backend.initOffUi(dbPath: dbPath));
-    if (!backend.isLoggedIn) {
-      backend.dispose();
-      return null;
-    }
+    final (_, backend) = await diagTraced(
+      'TL bgInit',
+      () => openStoredAccount(dbPath, offUi: true, make: backendFactory),
+    );
+    if (backend == null) return null;
     final sync = SyncUseCase(
       backend,
       accountKey: userId,

@@ -23,6 +23,9 @@
 /// see this file's git history for that design and why it left every
 /// account but the active one dark (no sync, no notifications).
 // END_ACCOUNT_MANAGER
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:barechat/barechat/app/unsent_reply.dart';
+import 'package:barechat/barechat/app/open_store.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
@@ -405,6 +408,7 @@ class AccountManager extends ChangeNotifier {
     if (index < 0 || index >= _accounts.length) return;
     final removed = _accounts.removeAt(index);
     AccountDrafts.forget(removed.userId);
+    await forgetUnsentReplies(removed.userId);
     await AppState().scheduledSend.forgetAccount(removed.userId);
     await _stopBackgroundSession(removed.userId);
     // REQ-AUTH-004/REQ-PUSH-008: undo [load]/[addAccount]'s instance
@@ -424,7 +428,14 @@ class AccountManager extends ChangeNotifier {
   /// start resumes multi-account syncing exactly like an in-session
   /// [switchTo] does, rather than leaving every account but the first dark
   /// until the user manually switches to each one.
+  /// Asked again on every return to the app: a device that was locked gives
+  /// the store key only now, and a session already running is left alone.
+  AppLifecycleListener? _onReturn;
+
   Future<void> startBackgroundSyncForOtherAccounts() async {
+    _onReturn ??= AppLifecycleListener(
+      onResume: () => unawaited(startBackgroundSyncForOtherAccounts()),
+    );
     final activeUserId = BareChatBackend().userId;
     for (final account in List<Account>.of(_accounts)) {
       if (account.userId == activeUserId) continue;
@@ -486,13 +497,12 @@ class AccountManager extends ChangeNotifier {
     if (account == null) return null;
     final live = _background[userId]?.backend;
     RustSdkBackend? throwaway;
-    final backend = live ?? (throwaway = RustSdkBackend());
+    if (live == null) {
+      throwaway = (await openStoredAccount(account.dbPath)).$2;
+      if (throwaway == null) return null;
+    }
     try {
-      if (throwaway != null) {
-        await throwaway.init(dbPath: account.dbPath);
-        if (!throwaway.isLoggedIn) return null;
-      }
-      return await backend.setPusher(request);
+      return await (live ?? throwaway!).setPusher(request);
     } finally {
       throwaway?.dispose();
     }
@@ -542,18 +552,27 @@ class AccountManager extends ChangeNotifier {
 
   Future<void> _startBackgroundSessionForUserId(String userId) async {
     if (_background.containsKey(userId)) return; // already running
+    if (_starting.contains(userId)) return; // being opened
     final account = _findByUserId(userId);
     if (account == null) return; // logged out/removed meanwhile
     // Safety net: never open the same store the active singleton is
     // currently using (see BackgroundAccountSession's own doc comment).
     if (account.dbPath == BareChatBackend().dbPath) return;
-    final session = await backgroundSessionStarter(
-      userId: account.userId,
-      homeserver: account.homeserver,
-      dbPath: account.dbPath,
-    );
+    _starting.add(userId);
+    final BackgroundAccountSession? session;
+    try {
+      session = await backgroundSessionStarter(
+        userId: account.userId,
+        homeserver: account.homeserver,
+        dbPath: account.dbPath,
+      );
+    } finally {
+      _starting.remove(userId);
+    }
     if (session != null) _background[userId] = session;
   }
+
+  final Set<String> _starting = {};
 
   Future<void> _stopBackgroundSession(String userId) async {
     final session = _background.remove(userId);

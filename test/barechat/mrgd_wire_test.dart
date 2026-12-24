@@ -16,6 +16,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -151,8 +152,11 @@ void main() {
         isTrue,
         reason: 'libbarechat_core.so must load',
       );
-      await alice.init(dbPath: dirA.path);
-      await bob.init(dbPath: dirB.path);
+      await alice.init(
+        dbPath: dirA.path,
+        storeKey: const StoreKey.unencrypted(),
+      );
+      await bob.init(dbPath: dirB.path, storeKey: const StoreKey.unencrypted());
       addTearDown(() async {
         alice.dispose();
         bob.dispose();

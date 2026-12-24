@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -150,7 +151,10 @@ void main() {
       isTrue,
       reason: 'the native core must load for this guard to mean anything',
     );
-    await backend.init(dbPath: dir.path);
+    await backend.init(
+      dbPath: dir.path,
+      storeKey: const StoreKey.unencrypted(),
+    );
     // The Dart side of login() polls the core for at most `authAnswerTimeout`
     // (30 s) and then throws "Login timed out". On a loaded host the core's
     // login round trips can outlast that, while the core itself keeps going

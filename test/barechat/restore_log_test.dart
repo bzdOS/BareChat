@@ -7,6 +7,7 @@
 // secret.
 import 'dart:io';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -47,7 +48,7 @@ class _Backend extends MockMatrixBackend {
   @override
   bool get isLoggedIn => loggedIn;
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
     if (failInit) throw Exception('cannot open sqlite');
   }
 

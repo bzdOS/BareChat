@@ -10,6 +10,7 @@
 /// controller. Failures the controller reports without a bubble (a failed edit
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
+import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
@@ -1913,6 +1914,7 @@ class BCChatViewController extends BCChatViewState
     _ctrl.addListener(_onCtrl);
     _draftAccount = _backend.userId;
     _textController.text = AccountDrafts.of(_draftAccount, widget.roomId);
+    unawaited(_offerUnsentReply());
     ThreadSeen.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
@@ -1993,6 +1995,15 @@ class BCChatViewController extends BCChatViewState
       // worth surfacing as an error this far ahead of any visible bubble.
       precacheImage(NetworkImage(resolved), context).catchError((_) {});
     }
+  }
+
+  /// A reply typed into a notification and not sent comes back into the
+  /// field, unless something has been typed there since.
+  Future<void> _offerUnsentReply() async {
+    final before = _textController.text;
+    if (!await takeUnsentReplies() || !mounted) return;
+    if (_textController.text != before) return;
+    _textController.text = AccountDrafts.of(_draftAccount, widget.roomId);
   }
 
   @override

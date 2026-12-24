@@ -11,6 +11,7 @@
 /// END_BARECHAT_BACKEND
 
 import 'dart:async';
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/session_backend.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'dart:convert';
@@ -461,10 +462,13 @@ class BareChatBackend extends ChangeNotifier {
       // Opening the store and restoring the session takes seconds on a slow
       // machine or network: on a background isolate, never on the UI one. An
       // ephemeral client has no store to open and nothing to restore.
+      final key = storeKey == null
+          ? const StoreKey.unencrypted()
+          : StoreKey(storeKey);
       if (opening is RustSdkBackend && !_testMode && restoring) {
-        await opening.initOffUi(dbPath: dbPath, storeKey: storeKey);
+        await opening.initOffUi(dbPath: dbPath, storeKey: key);
       } else {
-        await opening.init(dbPath: dbPath, storeKey: storeKey);
+        await opening.init(dbPath: dbPath, storeKey: key);
       }
     } catch (e) {
       if (restoring) restoreLog(restoreStoreOpenFailedLine(dbPath, e));

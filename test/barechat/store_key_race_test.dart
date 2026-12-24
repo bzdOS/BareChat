@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -67,8 +68,8 @@ class _SlowFirstReadStorage extends FlutterSecureStorage {
 class _KeyRecordingBackend extends MockMatrixBackend {
   String? lastStoreKey;
   @override
-  Future<void> init({String? dbPath, String? storeKey}) async {
-    lastStoreKey = storeKey;
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
+    lastStoreKey = storeKey.value;
     await super.init(dbPath: dbPath, storeKey: storeKey);
   }
 }

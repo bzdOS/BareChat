@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -65,13 +66,13 @@ void main() {
         }
       } else if (path == '/_matrix/client/v3/sync') {
         Map<String, Object> ev(String type, String key, Map content) => {
-              'type': type,
-              'state_key': key,
-              'sender': '@slow:localhost',
-              'event_id': '\$${type.replaceAll('.', '')}$key',
-              'origin_server_ts': 1000,
-              'content': content,
-            };
+          'type': type,
+          'state_key': key,
+          'sender': '@slow:localhost',
+          'event_id': '\$${type.replaceAll('.', '')}$key',
+          'origin_server_ts': 1000,
+          'content': content,
+        };
         await json(200, {
           'next_batch': 's1',
           'rooms': {
@@ -80,8 +81,9 @@ void main() {
                 'state': {
                   'events': [
                     ev('m.room.create', '', {'room_version': '10'}),
-                    ev('m.room.member', '@slow:localhost',
-                        {'membership': 'join'}),
+                    ev('m.room.member', '@slow:localhost', {
+                      'membership': 'join',
+                    }),
                     ev('m.room.power_levels', '', {
                       'users': {'@slow:localhost': 100},
                     }),
@@ -113,13 +115,21 @@ void main() {
 
     dir = Directory.systemTemp.createTempSync('bc_encoff_');
     backend = RustSdkBackend();
-    expect(backend.isAvailable, isTrue,
-        reason: 'the native core must load for this guard to mean anything');
-    await backend.init(dbPath: dir.path);
+    expect(
+      backend.isAvailable,
+      isTrue,
+      reason: 'the native core must load for this guard to mean anything',
+    );
+    await backend.init(
+      dbPath: dir.path,
+      storeKey: const StoreKey.unencrypted(),
+    );
     Object? loginError;
-    unawaited(backend
-        .login('http://127.0.0.1:${server.port}', 'slow', 'pw-123456')
-        .then<void>((_) {}, onError: (Object e) => loginError = e));
+    unawaited(
+      backend
+          .login('http://127.0.0.1:${server.port}', 'slow', 'pw-123456')
+          .then<void>((_) {}, onError: (Object e) => loginError = e),
+    );
     // Setup, not the property under test: wait until login is done and the
     // room from the first sync is known to the core.
     var ready = false;
@@ -140,8 +150,11 @@ void main() {
         }
       } catch (_) {}
     }
-    expect(ready, isTrue,
-        reason: 'login and first sync on the fake server ($loginError)');
+    expect(
+      ready,
+      isTrue,
+      reason: 'login and first sync on the fake server ($loginError)',
+    );
   });
 
   tearDown(() async {
@@ -174,9 +187,16 @@ void main() {
     'enableEncryption does not block the calling isolate',
     () async {
       final r = await counting();
-      expect(putSeen, greaterThan(0), reason: 'the PUT must reach the server (error: ${r.error})');
-      expect(r.ticks, greaterThan(0),
-          reason: 'the UI isolate was frozen for the whole request');
+      expect(
+        putSeen,
+        greaterThan(0),
+        reason: 'the PUT must reach the server (error: ${r.error})',
+      );
+      expect(
+        r.ticks,
+        greaterThan(0),
+        reason: 'the UI isolate was frozen for the whole request',
+      );
       expect(r.error, isNull);
     },
     timeout: const Timeout(Duration(minutes: 7)),

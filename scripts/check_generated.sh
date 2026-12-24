@@ -19,6 +19,7 @@ CHECKS=(
   test_gen_schema.py test_check_schema_xsd.py test_gen_scenario.py
   check_ffi_handle_guard.py check_no_double_free.py test_check_no_double_free.py check_arb_duplicates.py
   check_screen_session.py test_check_screen_session.py check_session_backend.py
+  check_store_open.py test_check_store_open.py
   ../tool/check_selectors.py ../tool/test_check_selectors.py
   check_prefs_writes.py test_check_prefs_writes.py
 )

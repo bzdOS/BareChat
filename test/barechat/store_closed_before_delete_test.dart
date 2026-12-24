@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,7 +26,7 @@ void main() {
       return;
     }
     final path = '${tmp.path}/barechat.db';
-    await b.init(dbPath: path);
+    await b.init(dbPath: path, storeKey: const StoreKey.unencrypted());
     File('$path/kept').createSync(recursive: true);
 
     final inCore = Completer<void>();
@@ -34,8 +35,7 @@ void main() {
 
     var closed = false;
     var wiped = false;
-    final waiting =
-        RustSdkBackend.storeClosed(path).then((_) => closed = true);
+    final waiting = RustSdkBackend.storeClosed(path).then((_) => closed = true);
     final wipe = b.wipeStore(path).then((_) => wiped = true);
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(closed, isFalse);
