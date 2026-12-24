@@ -22,6 +22,12 @@ it waits for a disk, a server or a busy core.
 - The new Matrix libraries convert the local store on first start. Going back to
   0.6 afterwards is not supported.
 - Before upgrading, make sure you have your recovery key.
+- Recovery key: in 0.6, showing, copying or testing it on the backup page issued
+  a new key each time, so a previously saved key stopped working. Only the key
+  shown last is valid. 0.7 cannot show it again: on the key backup page use
+  "Test recovery key" to check the one you have, or "Create a new key" (on a
+  device that still holds your encryption keys) if you do not have it. Viewing
+  and testing no longer change the key.
 - Windows: close the app, then run `BareChat-Setup-0.7.0.exe`, or unpack the
   portable zip over your copy; your data is kept in the user profile, not beside
   the program.
@@ -61,6 +67,8 @@ it waits for a disk, a server or a busy core.
 
 ### Fixed
 
+- A message sent to you while the network was down could be lost from the chat
+  for good if it arrived just as a sync round timed out or restarted.
 - **The app no longer freezes while it waits.** Switching accounts, opening a
   room, clearing the local data, importing and building the chat list, and calls
   that wait for the server or a lock moved off the thread that draws the screen.
