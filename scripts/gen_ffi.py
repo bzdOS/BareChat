@@ -1180,7 +1180,9 @@ def _auto_status_job(lines, fn, cfg, sig, marsh, nullable, arg, args, err):
             lines.append(f"    final _{n} = _toUtf8({'jsonEncode(' + n + ')' if q['type'] == 'json' else n});")
     lines.append('    final _jobOp = _toUtf8(jobOp);')
     lines.append('    try {')
-    lines.append(f'      final started = _{to_camel(name + "_start", p)}({_call_args(fn, args + ", _jobOp")});')
+    # A job starts on the UI isolate: a released handle answers as a core failure does.
+    start_args = _call_args(fn, args + ", _jobOp").replace('_handle', '_liveHandle', 1)
+    lines.append(f'      final started = _{to_camel(name + "_start", p)}({start_args});')
     lines.append(f"      if (started != 0) {'throw _coreError(' + err + ')' if fn.get('last_error') else 'throw Exception(' + err + ')'};")
     lines.append('    } finally {')
     for q in marsh:

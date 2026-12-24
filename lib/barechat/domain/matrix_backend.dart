@@ -200,6 +200,12 @@ class ReportFailed implements Exception {
   String toString() => 'Could not submit the report';
 }
 
+/// An action or a read that found its session released by an account switch or
+/// a sign-out. Nothing was sent; the person can repeat it.
+class SessionClosedError extends CoreError {
+  const SessionClosedError() : super('session closed');
+}
+
 /// A failure the core reported as `{"error": ..., "kind"?: ...}`.
 ///
 /// [kind] is the core's own classification and is null when the core did not

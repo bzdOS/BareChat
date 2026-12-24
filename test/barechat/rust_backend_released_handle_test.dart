@@ -50,6 +50,7 @@ void main() {
         .readAsLinesSync()
         .where((l) => !l.trimLeft().startsWith('//'))
         .join('\n');
-    expect('_handle.address'.allMatches(source).length, 1);
+    expect('_handle.address'.allMatches(source).length, 0);
+    expect('_liveHandle.address'.allMatches(source).length, 1);
   });
 }

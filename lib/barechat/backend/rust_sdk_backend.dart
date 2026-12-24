@@ -1748,6 +1748,14 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     return _guardedOffIsolate(
         () => Isolate.run(() => _ownProfileFieldInIsolate(which, address)));
   }
+  /// The handle for a call that acts for the person, or a failure the caller
+  /// reports: after an account switch or a sign-out released it, the action is
+  /// not done.
+  Pointer<Void> get _liveHandle {
+    if (_handle == nullptr) throw const SessionClosedError();
+    return _handle;
+  }
+
   /// The only way a call off this isolate gets the handle. An account switch
   /// releases the handle while the screens of the account that is leaving can
   /// still start a read: such a call fails here as any core call does, it never
@@ -1755,8 +1763,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// enters [_guardedOffIsolate] with no await between, so a release that comes
   /// later waits for the call (no use after free).
   int get _liveAddress {
-    if (_handle == nullptr) throw const CoreError('session closed');
-    return _handle.address;
+    return _liveHandle.address;
   }
 
   /// Runs a background FFI read under the dispose guard: a [dispose] that
@@ -3754,7 +3761,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _roomId = _toUtf8(roomId);
     final _jobOp = _toUtf8(jobOp);
     try {
-      final started = _leaveRoomStart(_handle, _roomId, _jobOp);
+      final started = _leaveRoomStart(_liveHandle, _roomId, _jobOp);
       if (started != 0) throw Exception('Leave room failed');
     } finally {
       malloc.free(_roomId);
@@ -3772,7 +3779,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _reason = reason != null ? _toUtf8(reason) : nullptr;
     final _jobOp = _toUtf8(jobOp);
     try {
-      final started = _kickUserStart(_handle, _roomId, _userId, _reason ?? nullptr, _jobOp);
+      final started = _kickUserStart(_liveHandle, _roomId, _userId, _reason ?? nullptr, _jobOp);
       if (started != 0) throw Exception('Kick failed');
     } finally {
       malloc.free(_roomId);
@@ -3792,7 +3799,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _reason = reason != null ? _toUtf8(reason) : nullptr;
     final _jobOp = _toUtf8(jobOp);
     try {
-      final started = _banUserStart(_handle, _roomId, _userId, _reason ?? nullptr, _jobOp);
+      final started = _banUserStart(_liveHandle, _roomId, _userId, _reason ?? nullptr, _jobOp);
       if (started != 0) throw Exception('Ban failed');
     } finally {
       malloc.free(_roomId);
@@ -3847,7 +3854,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _roomId = _toUtf8(roomId);
     final _jobOp = _toUtf8(jobOp);
     try {
-      final started = _forgetStart(_handle, _roomId, _jobOp);
+      final started = _forgetStart(_liveHandle, _roomId, _jobOp);
       if (started != 0) throw _coreError(_lastFfiError('Forget'));
     } finally {
       malloc.free(_roomId);
@@ -3863,7 +3870,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final _roomId = _toUtf8(roomId);
     final _jobOp = _toUtf8(jobOp);
     try {
-      final started = _setUnreadFlagStart(_handle, _roomId, unread, _jobOp);
+      final started = _setUnreadFlagStart(_liveHandle, _roomId, unread, _jobOp);
       if (started != 0) throw _coreError(_lastFfiError('SetUnreadFlag'));
     } finally {
       malloc.free(_roomId);
@@ -4430,7 +4437,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final op = 'redact:${_sendSeq++}';
     final o = _toUtf8(op);
     try {
-      final result = _redactStart(_handle, r, e, reas, o);
+      final result = _redactStart(_liveHandle, r, e, reas, o);
       // REQ-MOD-003 (bulk room-wide redact): this used to throw a bare
       // 'Redact failed' with no detail, unlike every other FFI call in this
       // file — silently discarding the real matrix-sdk error text

@@ -3323,6 +3323,7 @@
     "errorRateLimited": "Слишком много запросов — подождите",
     "errorUsernameTaken": "Это имя пользователя занято",
     "errorRequestTimedOut": "Время ожидания запроса истекло",
+    "errorSessionChanging": "Не выполнено: шла смена учётной записи или выход. Повторите.",
     "errorNetwork": "Ошибка сети — проверьте соединение",
     "verificationCancelledStatus": "Подтверждение отменено",
     "verificationFailedReason": "Подтверждение не удалось: {reason}",

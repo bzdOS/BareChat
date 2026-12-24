@@ -11,7 +11,8 @@ import 'dart:io' show File, Platform;
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
-import 'package:barechat/barechat/domain/matrix_backend.dart' show CoreError;
+import 'package:barechat/barechat/domain/matrix_backend.dart'
+    show CoreError, SessionClosedError;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
@@ -1069,6 +1070,10 @@ String friendlyError(Object e, [L10n? l10n]) {
   // The core classifies a Matrix failure (ffi_spec.yaml error_kinds, `errcode_kind`
   // in error_kinds.rs); this only turns that kind into text and never reads an
   // errcode or the server's wording. An unclassified error falls through.
+  if (e is SessionClosedError) {
+    return l10n?.errorSessionChanging ??
+        'Not done: the account was being switched or signed out. Try again.';
+  }
   if (e is CoreError) {
     switch (e.kind) {
       case CoreErrorKind.wrongPassword:
@@ -1473,6 +1478,11 @@ Future<bool> tryOrSnack(Future<void> Function() fn, {String? label}) async {
 
 /// Mixin for StatefulWidget controllers that need error handling.
 mixin ErrorHandler<T extends StatefulWidget> on State<T> {
+  /// A released session is said in words: the person can repeat the action.
+  String _said(Object e) => e is SessionClosedError
+      ? friendlyError(e, L10n.of(context))
+      : '$e';
+
   Future<bool> tryOrSnack(Future<void> Function() fn, {String? label}) async {
     try {
       await fn();
@@ -1480,7 +1490,7 @@ mixin ErrorHandler<T extends StatefulWidget> on State<T> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(label != null ? '$label: $e' : '$e')),
+          SnackBar(content: Text(label != null ? '$label: ${_said(e)}' : _said(e))),
         );
       }
       return false;
@@ -1490,7 +1500,7 @@ mixin ErrorHandler<T extends StatefulWidget> on State<T> {
   void showError(Object e, {String? label}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(label != null ? '$label: $e' : '$e')),
+      SnackBar(content: Text(label != null ? '$label: ${_said(e)}' : _said(e))),
     );
   }
 }

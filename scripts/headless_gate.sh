@@ -45,6 +45,8 @@ HG_HS_BIN="${HG_HS_BIN:-${BARECHAT_HS_BIN:-/var/lib/barechat-autobuild/bin/matri
 HG_CONSOLE_BUILD_CMD="${HG_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console}"
 HG_CORE_TESTS_CMD="${HG_CORE_TESTS_CMD:-cargo test --offline -p barechat_core --lib}"
 HG_CORE_TESTS_BIN_CMD="${HG_CORE_TESTS_BIN_CMD:-cargo build --offline --bin bc_console}"
+# Calls every export of the library the companion build leaves, with a null handle.
+HG_CORE_EXPORTS_CMD="${HG_CORE_EXPORTS_CMD:-python3 $ROOT/scripts/check_ffi_null_handle.py}"
 HG_CORE_TESTS_TIMEOUT="${HG_CORE_TESTS_TIMEOUT:-4200}"
 HG_CORE_TESTS="${HG_CORE_TESTS:-run}"
 # Remember whether the caller supplied a console binary. The fallback path below is only
@@ -157,6 +159,13 @@ run_core_tests() {
   if [ $rc -ne 0 ]; then
     CORE_TESTS_STATUS=fail
     CORE_TESTS_REASON="core tests companion bin build failed: $(tail -n 1 "$OUT/core-tests-bin-build.log" | cut -c1-160)"
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  # The library of the other platforms has another name and symbol listing: the list is read on Linux.
+  if [ "$(uname)" = Linux ] && ! $HG_CORE_EXPORTS_CMD "$HG_CORE_TARGET_DIR/debug/libbarechat_core.so" >"$OUT/core-exports.log" 2>&1; then
+    CORE_TESTS_STATUS=fail
+    CORE_TESTS_REASON="core exports: $(tail -n 1 "$OUT/core-exports.log" | cut -c1-160)"
     return 0
   fi
   # shellcheck disable=SC2086

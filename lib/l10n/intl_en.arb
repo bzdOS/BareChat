@@ -4940,6 +4940,7 @@
     "errorRateLimited": "Rate limited — slow down",
     "errorUsernameTaken": "This username is taken",
     "errorRequestTimedOut": "Request timed out",
+    "errorSessionChanging": "Not done: the account was being switched or signed out. Try again.",
     "errorNetwork": "Network error — check your connection",
     "verificationCancelledStatus": "Verification cancelled",
     "verificationFailedReason": "Verification failed: {reason}",

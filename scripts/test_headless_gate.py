@@ -146,6 +146,7 @@ def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None, build=None, c
     e = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
          "HG_CORE_BUILD_CMD": str(bd), "HG_CONSOLE_BUILD_CMD": str(cb),
          "HG_CORE_TESTS_CMD": str(ct), "HG_CORE_TESTS_BIN_CMD": str(tb),
+         "HG_CORE_EXPORTS_CMD": "true",
          "HG_CORE_TARGET_DIR": logs["target"],
          "HG_TOOL_TESTS_CMD": "true",
          "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
@@ -357,6 +358,16 @@ def test_core_tests_red_paints_line_with_first_failed(tmp_path):
     assert p.returncode == 1
     assert "HEADLESS GATE: FAIL part=core-tests" in last(p)
     assert "core test failed: beta" in last(p)
+
+
+def test_core_tests_red_when_an_export_ends_on_a_null_handle(tmp_path):
+    check = tmp_path / "exports"
+    check.write_text("#!/bin/sh\necho 'check_ffi_null_handle: 2 called, 1 offending'\nexit 1\n")
+    os.chmod(check, 0o755)
+    p, _ = run(tmp_path, ["--app", "skip", "--core", "skip"], env={"HG_CORE_EXPORTS_CMD": str(check)})
+    assert p.returncode == 1
+    assert "HEADLESS GATE: FAIL part=core-tests" in last(p)
+    assert "1 offending" in last(p)
 
 
 def test_core_tests_timeout_is_named_not_a_hang(tmp_path):

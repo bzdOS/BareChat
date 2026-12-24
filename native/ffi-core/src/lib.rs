@@ -60,6 +60,19 @@ impl NullArgRet for *mut c_char {
     fn null_arg_ret() -> Self { err_json("null string argument") }
 }
 
+/// purpose: The context behind an exported fn's handle, or the fn's error value
+///   for a null one: Dart holds null after it released the client, and reading
+///   through it ends the process. The one place a handle becomes a reference.
+#[macro_export]
+macro_rules! ctx_ref {
+    ($ctx:ty, $handle:expr) => {
+        match unsafe { ($handle as *const $ctx).as_ref() } {
+            Some(c) => c,
+            None => return $crate::NullArgRet::null_arg_ret(),
+        }
+    };
+}
+
 /// purpose: Required string argument inside an exported fn: yields &str, or
 ///   records the error on `$ctx` and returns the fn's error value on NULL.
 /// input: $ctx: an FfiContext (or reference to one), $ptr: *const c_char.
@@ -167,7 +180,7 @@ macro_rules! ffi_room_void {
             handle: *mut ::std::ffi::c_void,
             room_id: *const ::std::os::raw::c_char,
         ) -> i32 {
-            let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+            let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
             let rid = $crate::cstr_arg!(ctx, room_id);
             match ctx.room_by_id(rid) {
                 Ok(room) => $crate::result_to_status(ctx, ctx.rt().block_on($body(room))),
@@ -190,7 +203,7 @@ macro_rules! ffi_room_void {
                 room_id: *const ::std::os::raw::c_char,
                 op: *const ::std::os::raw::c_char,
             ) -> i32 {
-                let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+                let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
                 let rid = $crate::cstr_arg!(ctx, room_id).to_owned();
                 let op = $crate::cstr_arg!(ctx, op).to_owned();
                 match ctx.room_by_id(&rid) {
@@ -219,7 +232,7 @@ macro_rules! ffi_room_str {
             room_id: *const ::std::os::raw::c_char,
             param: *const ::std::os::raw::c_char,
         ) -> i32 {
-            let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+            let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
             let rid = $crate::cstr_arg!(ctx, room_id);
             let p = $crate::cstr_arg!(ctx, param).to_owned();
             match ctx.room_by_id(rid) {
@@ -242,7 +255,7 @@ macro_rules! ffi_room_str {
                 param: *const ::std::os::raw::c_char,
                 op: *const ::std::os::raw::c_char,
             ) -> i32 {
-                let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+                let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
                 let rid = $crate::cstr_arg!(ctx, room_id).to_owned();
                 let p = $crate::cstr_arg!(ctx, param).to_owned();
                 let op = $crate::cstr_arg!(ctx, op).to_owned();
@@ -271,7 +284,7 @@ macro_rules! ffi_room_str2 {
             p1: *const ::std::os::raw::c_char,
             p2: *const ::std::os::raw::c_char,
         ) -> i32 {
-            let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+            let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
             let rid = $crate::cstr_arg!(ctx, room_id);
             let a = $crate::cstr_arg!(ctx, p1).to_owned();
             let b = $crate::cstr_arg!(ctx, p2).to_owned();
@@ -297,7 +310,7 @@ macro_rules! ffi_room_kick {
             user_id: *const ::std::os::raw::c_char,
             reason: *const ::std::os::raw::c_char,
         ) -> i32 {
-            let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+            let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
             let rid = $crate::cstr_arg!(ctx, room_id);
             let uid = match ctx.parse_user_id($crate::cstr_arg!(ctx, user_id)) {
                 Ok(u) => u,
@@ -326,7 +339,7 @@ macro_rules! ffi_room_kick {
                 reason: *const ::std::os::raw::c_char,
                 op: *const ::std::os::raw::c_char,
             ) -> i32 {
-                let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+                let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
                 let rid = $crate::cstr_arg!(ctx, room_id).to_owned();
                 let uid = match ctx.parse_user_id($crate::cstr_arg!(ctx, user_id)) {
                     Ok(u) => u,
@@ -356,7 +369,7 @@ macro_rules! ffi_client_void {
         pub extern "C" fn $fn(
             handle: *mut ::std::ffi::c_void,
         ) -> i32 {
-            let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+            let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
             match ctx.client() {
                 Ok(client) => $crate::result_to_status(ctx, ctx.rt().block_on($body(client))),
                 Err(e) => e,
@@ -374,7 +387,7 @@ macro_rules! ffi_client_json {
         pub extern "C" fn $fn(
             handle: *mut ::std::ffi::c_void,
         ) -> *mut ::std::os::raw::c_char {
-            let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+            let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
             match ctx.client() {
                 Ok(client) => ctx.rt().block_on($body(client)),
                 Err(_) => $crate::err_json("not logged in"),
@@ -394,7 +407,7 @@ macro_rules! ffi_client_str {
             handle: *mut ::std::ffi::c_void,
             param: *const ::std::os::raw::c_char,
         ) -> i32 {
-            let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+            let ctx: &$ctx = $crate::ctx_ref!($ctx, handle);
             let p = $crate::cstr_arg!(ctx, param).to_owned();
             match ctx.client() {
                 Ok(client) => $crate::result_to_status(ctx, ctx.rt().block_on($body(client, p))),

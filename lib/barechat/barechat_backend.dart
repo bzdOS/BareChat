@@ -90,6 +90,13 @@ class BareChatBackend extends ChangeNotifier {
   /// before init() has run.
   AuthUseCase? _auth;
   late RoomUseCase _room;
+
+  /// Whether [_room] belongs to the live core. False from the release of a
+  /// session (account switch, sign-out) until the next one is bound: an action
+  /// taken on a screen of the leaving account must not reach the released core.
+  bool _roomLive = false;
+  RoomUseCase get _liveRoom =>
+      _roomLive ? _room : (throw const SessionClosedError());
   late SpaceUseCase _space;
 
   /// Whether [init] has assigned [_sync] yet. See [_syncOrNull].
@@ -114,6 +121,7 @@ class BareChatBackend extends ChangeNotifier {
     _instance._auth = AuthUseCase(mock);
     _instance._hasSynced = true;
     _instance._room = RoomUseCase(mock);
+    _instance._roomLive = true;
     _instance._space = SpaceUseCase(mock);
   }
 
@@ -128,6 +136,7 @@ class BareChatBackend extends ChangeNotifier {
     // [_sync] and [_auth] are assigned by [init]; stopping a sync that never
     // started is a no-op, so a reset on a fresh singleton must not throw.
     _instance._syncOrNull?.stop();
+    _instance._roomLive = false;
     _instance._backend = null;
     _instance._resetUploadLimit();
     _instance._auth = null;
@@ -396,6 +405,7 @@ class BareChatBackend extends ChangeNotifier {
 
   Future<void> init({String? dbPath}) async {
     if (_backend != null) {
+      _roomLive = false;
       _sync.stop();
       _backend?.dispose();
     }
@@ -485,6 +495,7 @@ class BareChatBackend extends ChangeNotifier {
     }
     diagTrace('B5 homeserver restore done');
     _room = RoomUseCase(_backend!);
+    _roomLive = true;
     _space = SpaceUseCase(_backend!);
     diagTrace('B6 before initNotifications');
     await _sync.initNotifications();
@@ -593,6 +604,7 @@ class BareChatBackend extends ChangeNotifier {
     // 1. Tear down the live client. The previous session's store handle
     //    would otherwise survive in the rust side and reattach to a
     //    half-deleted directory on the next login.
+    _roomLive = false;
     _sync.stop();
     backend.dispose();
     _backend = null;
@@ -868,8 +880,8 @@ class BareChatBackend extends ChangeNotifier {
     String? from,
     int limit = 30,
   }) => _room.loadMessages(roomId, from: from, limit: limit);
-  Future<void> redact(String roomId, String eventId, {String? reason}) =>
-      _room.redact(roomId, eventId, reason: reason);
+  Future<void> redact(String roomId, String eventId, {String? reason}) async =>
+      _liveRoom.redact(roomId, eventId, reason: reason);
   Future<String?> createRoom({
     String? name,
     String? topic,
@@ -1120,7 +1132,7 @@ class BareChatBackend extends ChangeNotifier {
   /// room (e.g. it never had a notification fire) or on non-Android
   /// platforms.
   Future<void> leaveRoom(String roomId) async {
-    await _room.leaveRoom(roomId);
+    await _liveRoom.leaveRoom(roomId);
     unawaited(ConversationShortcuts.remove(roomId));
   }
 
@@ -1153,10 +1165,10 @@ class BareChatBackend extends ChangeNotifier {
       _backend!.knockRoom(roomIdOrAlias, reason: reason);
   Future<void> inviteUser(String roomId, String userId) =>
       _room.inviteUser(roomId, userId);
-  Future<void> kickUser(String roomId, String userId, {String? reason}) =>
-      _room.kickUser(roomId, userId, reason: reason);
-  Future<void> banUser(String roomId, String userId, {String? reason}) =>
-      _room.banUser(roomId, userId, reason: reason);
+  Future<void> kickUser(String roomId, String userId, {String? reason}) async =>
+      _liveRoom.kickUser(roomId, userId, reason: reason);
+  Future<void> banUser(String roomId, String userId, {String? reason}) async =>
+      _liveRoom.banUser(roomId, userId, reason: reason);
   Future<void> unbanUser(String roomId, String userId) =>
       _room.unbanUser(roomId, userId);
   Future<void> setPowerLevel(String roomId, String userId, int level) =>
@@ -1431,6 +1443,7 @@ class BareChatBackend extends ChangeNotifier {
     // failed. Reading it through [_syncOrNull] keeps this teardown from
     // throwing there and leaving the native client (and its runtime) alive.
     final sync = _syncOrNull;
+    _roomLive = false;
     sync?.stop();
     sync?.dispose();
     _backend?.dispose();

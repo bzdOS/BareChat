@@ -9678,7 +9678,9 @@ class _ProfileSheetState extends State<_ProfileSheet> {
                     // re-checking the member list.
                     messenger.showSnackBar(
                       SnackBar(
-                        content: Text('${l10n.memberListFailedToKick}: $e'),
+                        content: Text(
+                          '${l10n.memberListFailedToKick}: ${friendlyError(e, l10n)}',
+                        ),
                       ),
                     );
                   }
