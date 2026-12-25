@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
+import 'package:barechat/barechat/ui/widgets/bubble/file_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 
 /// Whether this platform has a working `video_player` backend. `video_player`
@@ -33,7 +34,7 @@ bool get appleVideoBackend =>
 
 /// Whether [event] is (or very likely is) a WebM-container video, from its
 /// declared MIME type or filename extension — the same two signals
-/// [_fileTypeColor] already uses for file-type icons.
+/// [fileTypeColor] already uses for file-type icons.
 bool _isWebmVideo(BCEvent event) {
   if (fileMimeType(event) == 'video/webm') return true;
   return (event.body ?? '').toLowerCase().endsWith('.webm');
