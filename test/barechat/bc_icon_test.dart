@@ -61,6 +61,18 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a glyph builds its outline once, however often it is painted', (t) async {
+    var built = 0;
+    final glyph = BCGlyph('counted', () {
+      built++;
+      return Path()..lineTo(24, 24);
+    });
+    for (final color in const [Color(0xFF000000), Color(0xFF111111), Color(0xFF222222)]) {
+      await t.pumpWidget(MaterialApp(home: Center(child: BCIcon(glyph, color: color))));
+    }
+    expect(built, 1);
+  });
+
   testWidgets('a forced larger box does not stretch the drawing', (t) async {
     await t.pumpWidget(const MaterialApp(
       home: Center(

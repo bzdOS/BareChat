@@ -179,11 +179,11 @@ abstract final class BCIcons {
   static const smilePlus = BCGlyph('smilePlus', _smilePlusStroke, _smilePlusFill);
   static const shieldUser = BCGlyph('shieldUser', _shieldUserStroke);
   static const aspect = BCGlyph('aspect', _aspectStroke);
-  static const columnBorder = BCGlyph('columnBorder', _columnBorderStroke);
+  static const columnBorder = BCGlyph('columnBorder', _columnBorderStroke, _columnBorderFill);
   static const checklist = BCGlyph('checklist', _checklistStroke);
   static const textSize = BCGlyph('textSize', _textSizeStroke);
   static const userCheck = BCGlyph('userCheck', _userCheckStroke);
-  static const keyboard = BCGlyph('keyboard', _keyboardStroke);
+  static const keyboard = BCGlyph('keyboard', _keyboardStroke, _keyboardFill);
   static const enterKey = BCGlyph('enterKey', _enterKeyStroke);
   static const lowPriority = BCGlyph('lowPriority', _lowPriorityStroke);
   static const motionOff = BCGlyph('motionOff', _motionOffStroke);
@@ -842,9 +842,9 @@ Path _threadStroke() => Path()
 Path _moreStroke() => Path();
 
 Path _moreFill() => Path()
-  ..addOval(const Rect.fromLTWH(4.1, 10.6, 2.8, 2.8))
-  ..addOval(const Rect.fromLTWH(10.6, 10.6, 2.8, 2.8))
-  ..addOval(const Rect.fromLTWH(17.1, 10.6, 2.8, 2.8));
+  ..addOval(const Rect.fromLTWH(3.8, 10.3, 3.4, 3.4))
+  ..addOval(const Rect.fromLTWH(10.3, 10.3, 3.4, 3.4))
+  ..addOval(const Rect.fromLTWH(16.8, 10.3, 3.4, 3.4));
 
 Path _xStroke() => Path()
   ..moveTo(6, 6)
@@ -1804,9 +1804,9 @@ Path _listFill() => Path()
 Path _moreVStroke() => Path();
 
 Path _moreVFill() => Path()
-  ..addOval(const Rect.fromLTWH(10.6, 4.1, 2.8, 2.8))
-  ..addOval(const Rect.fromLTWH(10.6, 10.6, 2.8, 2.8))
-  ..addOval(const Rect.fromLTWH(10.6, 17.1, 2.8, 2.8));
+  ..addOval(const Rect.fromLTWH(10.3, 3.8, 3.4, 3.4))
+  ..addOval(const Rect.fromLTWH(10.3, 10.3, 3.4, 3.4))
+  ..addOval(const Rect.fromLTWH(10.3, 16.8, 3.4, 3.4));
 
 Path _starFillStroke() => Path()
   ..moveTo(12, 4)
@@ -2129,27 +2129,17 @@ Path _aspectStroke() => Path()
 
 Path _columnBorderStroke() => Path()
   ..moveTo(12, 4)
-  ..lineTo(12, 20)
-  ..moveTo(5, 4)
-  ..lineTo(5.5, 4)
-  ..moveTo(5, 8)
-  ..lineTo(5.5, 8)
-  ..moveTo(5, 12)
-  ..lineTo(5.5, 12)
-  ..moveTo(5, 16)
-  ..lineTo(5.5, 16)
-  ..moveTo(5, 20)
-  ..lineTo(5.5, 20)
-  ..moveTo(18.5, 4)
-  ..lineTo(19, 4)
-  ..moveTo(18.5, 8)
-  ..lineTo(19, 8)
-  ..moveTo(18.5, 12)
-  ..lineTo(19, 12)
-  ..moveTo(18.5, 16)
-  ..lineTo(19, 16)
-  ..moveTo(18.5, 20)
-  ..lineTo(19, 20);
+  ..lineTo(12, 20);
+
+Path _columnBorderFill() => Path()
+  ..addOval(const Rect.fromLTWH(3.7, 3.7, 2.6, 2.6))
+  ..addOval(const Rect.fromLTWH(3.7, 8.4, 2.6, 2.6))
+  ..addOval(const Rect.fromLTWH(3.7, 13, 2.6, 2.6))
+  ..addOval(const Rect.fromLTWH(3.7, 17.7, 2.6, 2.6))
+  ..addOval(const Rect.fromLTWH(17.7, 3.7, 2.6, 2.6))
+  ..addOval(const Rect.fromLTWH(17.7, 8.4, 2.6, 2.6))
+  ..addOval(const Rect.fromLTWH(17.7, 13, 2.6, 2.6))
+  ..addOval(const Rect.fromLTWH(17.7, 17.7, 2.6, 2.6));
 
 Path _checklistStroke() => Path()
   ..moveTo(3.5, 7)
@@ -2184,16 +2174,14 @@ Path _userCheckStroke() => Path()
 
 Path _keyboardStroke() => Path()
   ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2.5, 6.5, 19, 11), const Radius.circular(2)))
-  ..moveTo(6, 10)
-  ..lineTo(6.5, 10)
-  ..moveTo(9.7, 10)
-  ..lineTo(10.2, 10)
-  ..moveTo(13.5, 10)
-  ..lineTo(14, 10)
-  ..moveTo(17.5, 10)
-  ..lineTo(18, 10)
   ..moveTo(8, 14)
   ..lineTo(16, 14);
+
+Path _keyboardFill() => Path()
+  ..addOval(const Rect.fromLTWH(5.05, 8.85, 2.3, 2.3))
+  ..addOval(const Rect.fromLTWH(8.95, 8.85, 2.3, 2.3))
+  ..addOval(const Rect.fromLTWH(12.75, 8.85, 2.3, 2.3))
+  ..addOval(const Rect.fromLTWH(16.65, 8.85, 2.3, 2.3));
 
 Path _enterKeyStroke() => Path()
   ..moveTo(19, 6)

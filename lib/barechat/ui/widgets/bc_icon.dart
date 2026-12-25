@@ -56,20 +56,26 @@ class _GlyphPainter extends CustomPainter {
 
   const _GlyphPainter(this.glyph, this.color);
 
+  // A glyph's outline is built once and kept: the set is fixed, and a list
+  // paints the same few on every row it brings in. The two paints are reused,
+  // a canvas copies what they hold at the draw call.
+  static final _outlines = <BCGlyph, (Path, Path?)>{};
+  static final _line = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = BCIcons.strokeWidth
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+  static final _solid = Paint();
+
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / BCIcons.grid, size.height / BCIcons.grid);
-    canvas.drawPath(
+    final (stroke, solid) = _outlines[glyph] ??= (
       glyph.stroke(),
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = BCIcons.strokeWidth
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
+      glyph.fill?.call(),
     );
-    final solid = glyph.fill;
-    if (solid != null) canvas.drawPath(solid(), Paint()..color = color);
+    canvas.scale(size.width / BCIcons.grid, size.height / BCIcons.grid);
+    canvas.drawPath(stroke, _line..color = color);
+    if (solid != null) canvas.drawPath(solid, _solid..color = color);
   }
 
   @override
