@@ -1098,6 +1098,9 @@ pub async fn get_joined_members(
     Ok(Json(json!({ "joined": Value::Object(joined) })))
 }
 
+// The most messages one /messages page carries; the rest is reached by `end`.
+const MESSAGES_PAGE_MAX: usize = 1000;
+
 // MessagesParams:start
 //   purpose: Query parameters for GET /rooms/{roomId}/messages.
 //   input:  query string from client
@@ -1222,7 +1225,7 @@ pub async fn get_room_messages(
     }
 
     let backwards = params.dir.as_deref() != Some("f");
-    let limit = params.limit.unwrap_or(10).max(1);
+    let limit = params.limit.unwrap_or(10).clamp(1, MESSAGES_PAGE_MAX);
     let from = parse_messages_token(&params.from);
     // The page's place among `total` messages, oldest first.
     let range = |total: usize| {
@@ -1231,7 +1234,7 @@ pub async fn get_room_messages(
             (end.saturating_sub(limit), end)
         } else {
             let start = from.unwrap_or(0).min(total);
-            (start, (start + limit).min(total))
+            (start, start.saturating_add(limit).min(total))
         }
     };
 
@@ -1241,7 +1244,7 @@ pub async fn get_room_messages(
         .map_err(|e| HsError::Internal(e.to_string()))?;
     let entries = rt.get(&room_id).map(|v| &v[..]).unwrap_or(&[]);
     let messages = entries.iter().filter(|e| e.state_key.is_none());
-    let render = |e: &TimelineEntry| state.apply_redaction(&e.to_json(room_id.as_str()));
+    let render = |e: &TimelineEntry| state.apply_redaction(&room_id, &e.to_json(room_id.as_str()));
 
     let (mut chunk, low, high, total) = if state.timeline_max_events == 0 {
         // Only the events of the page are rendered.
@@ -1256,7 +1259,8 @@ pub async fn get_room_messages(
         let tail: Vec<Value> = messages.map(render).collect();
         drop(rt);
         let first = tail.first().and_then(|ev| ev.get("event_id")).and_then(Value::as_str);
-        let mut all = state.dropped_head_events(&room_id, first);
+        let head = state.dropped_head_events(&room_id, first);
+        let mut all: Vec<Value> = head.iter().map(|ev| state.apply_redaction(&room_id, ev)).collect();
         all.extend(tail);
         let (low, high) = range(all.len());
         (all[low..high].to_vec(), low, high, all.len())

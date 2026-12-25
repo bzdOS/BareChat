@@ -470,6 +470,19 @@ impl AppState {
         self.hub_dir.lock().ok().and_then(|dir| dir.clone())
     }
 
+    // CONTRACT: The operators set on this state, if any; None leaves the list to
+    // MATRIX_HS_HUBD_OPERATORS.
+    pub fn hub_operators_override(&self) -> Option<Vec<String>> {
+        self.hub_operators.lock().ok().and_then(|list| list.clone())
+    }
+
+    // CONTRACT: Name the operators on this state (tests, embedders).
+    pub fn set_hub_operators(&self, operators: Vec<String>) {
+        if let Ok(mut slot) = self.hub_operators.lock() {
+            *slot = Some(operators);
+        }
+    }
+
     // AppState::set_hub_dir:start
     //   purpose: Point this state at a hub mirror (tests, or a node that
     //            discovered the directory after construction).
@@ -2539,7 +2552,7 @@ pub struct AppState {
     /// exceeded, mark_redacted evicts excess entries. Eviction is safe because
     /// the map is rebuilt on replay from the room journals — evicted entries
     /// are restored on restart, so this is a memory bound, not a correctness bound.
-    pub redactions: Mutex<HashMap<String, Value>>,
+    pub redactions: Mutex<HashMap<(String, String), Value>>,
     /// GC cap for AppState.redactions — the in-memory redaction record map
     /// (event_id → redaction event JSON). 0 (default) = unlimited. When > 0,
     /// mark_redacted evicts excess entries when the map grows past it. This
@@ -2725,6 +2738,9 @@ pub struct AppState {
     /// the same directory the hubd bridge reads. None = the endpoint answers
     /// with the empty state. Set explicitly by tests; default reads the env.
     pub hub_dir: Mutex<Option<PathBuf>>,
+
+    /// Who may use /_mrgd/*, when set here instead of the environment.
+    pub hub_operators: Mutex<Option<Vec<String>>>,
 
     /// The one replication handle for `hub_dir`, shared by the node's
     /// background sync loop and the client-facing /_mrgd/hub_sync surface:
@@ -2921,6 +2937,7 @@ impl Default for AppState {
             scripting: runtime::scripting::Scripting::default(),
             hub_dir: Mutex::new(hub_dir_from_env()),
             hub_sync: Mutex::new(None),
+            hub_operators: Mutex::new(None),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),
@@ -3037,6 +3054,7 @@ impl AppState {
             scripting: runtime::scripting::Scripting::default(),
             hub_dir: Mutex::new(None),
             hub_sync: Mutex::new(None),
+            hub_operators: Mutex::new(None),
             timeline_max_events,
             roomlog_max_events,
             roomlog_ram_window,
@@ -3106,6 +3124,7 @@ impl AppState {
             scripting: runtime::scripting::Scripting::default(),
             hub_dir: Mutex::new(hub_dir_from_env()),
             hub_sync: Mutex::new(None),
+            hub_operators: Mutex::new(None),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),
@@ -3200,6 +3219,7 @@ impl AppState {
             scripting: runtime::scripting::Scripting::default(),
             hub_dir: Mutex::new(hub_dir_from_env()),
             hub_sync: Mutex::new(None),
+            hub_operators: Mutex::new(None),
             timeline_max_events: timeline_max_events_from_env(),
             roomlog_max_events: roomlog_max_events_from_env(),
             roomlog_ram_window: roomlog_ram_window_from_env(),
@@ -4848,12 +4868,13 @@ impl AppState {
     //            the current receipts recorded for `room_id`:
     //            {event_id: {receipt_type: {user_id: {"ts": ts_ms}}}} — the shape
     //            the Matrix spec requires (grouped by event_id, then receipt type).
-    //   input:  room_id
-    //   output: Some(Value::Object(...)) if any receipts exist for the room;
-    //           None if the room has no receipts yet or the lock is poisoned
+    //   input:  room_id; viewer — the user the content is built for: an
+    //           m.read.private receipt is shown to its author only
+    //   output: Some(Value::Object(...)) if the viewer has receipts to see;
+    //           None otherwise or if the lock is poisoned
     //   sideEffects: none
     // AppState::receipt_event_content:end
-    pub fn receipt_event_content(&self, room_id: &str) -> Option<Value> {
+    pub fn receipt_event_content(&self, room_id: &str, viewer: &str) -> Option<Value> {
         let guard = self.ephemeral.receipts.lock().ok()?;
         let room_map = guard.get(room_id)?;
         if room_map.is_empty() {
@@ -4867,11 +4888,17 @@ impl AppState {
         for (key, (receipt_type, event_id, ts)) in room_map.iter() {
             // key is "user_id\0receipt_type"; recover user_id (the part before \0).
             let user_id = key.split('\u{0}').next().unwrap_or(key.as_str());
+            if receipt_type == "m.read.private" && user_id != viewer {
+                continue;
+            }
             let by_type = by_event.entry(event_id.clone()).or_default();
             let by_user = by_type.entry(receipt_type.clone()).or_default();
             by_user.insert(user_id.to_string(), json!({ "ts": ts }));
         }
 
+        if by_event.is_empty() {
+            return None;
+        }
         let mut content = serde_json::Map::new();
         for (event_id, by_type) in by_event {
             let mut type_obj = serde_json::Map::new();
@@ -5093,11 +5120,13 @@ impl AppState {
 
     pub fn mark_redacted(
         &self,
+        room_id: &str,
         target_event_id: &str,
         redaction_event: Value,
     ) -> Result<(), String> {
         let mut guard = self.redactions.lock().map_err(|e| e.to_string())?;
-        guard.insert(target_event_id.to_string(), redaction_event);
+        // A redaction reaches only events of the room it was sent to.
+        guard.insert((room_id.to_string(), target_event_id.to_string()), redaction_event);
         if self.redactions_max_entries > 0 && guard.len() > self.redactions_max_entries {
             // The redactions map is rebuilt on replay from the room journals
             // (persist.rs), so evicting entries here is safe — evicted redactions
@@ -5105,7 +5134,7 @@ impl AppState {
             // which is acceptable because the cap is a memory bound, not a
             // correctness bound.
             let excess = guard.len() - self.redactions_max_entries;
-            let keys: Vec<String> = guard.keys().take(excess).cloned().collect();
+            let keys: Vec<(String, String)> = guard.keys().take(excess).cloned().collect();
             for key in &keys {
                 guard.remove(key);
             }
@@ -5123,21 +5152,22 @@ impl AppState {
     //            build_join_rooms, routes/room_state.rs get_room_messages,
     //            routes/sliding_sync.rs build_rooms — so redaction masking is
     //            applied uniformly regardless of which endpoint served the event.
-    //   input:  ev — a client-event JSON value (must have an "event_id" field to be
+    //   input:  room_id — the room the event was read from; ev — a client-event
+    //           JSON value (must have an "event_id" field to be
     //           maskable; events without one, e.g. malformed input, pass through
     //           unchanged)
     //   output: Value — ev unchanged, or a masked clone
     //   sideEffects: none (read-only; on mutex poison, fails open and returns ev
     //                unchanged rather than panicking)
     // AppState::apply_redaction:end
-    pub fn apply_redaction(&self, ev: &Value) -> Value {
+    pub fn apply_redaction(&self, room_id: &str, ev: &Value) -> Value {
         let Some(event_id) = ev.get("event_id").and_then(|v| v.as_str()) else {
             return ev.clone();
         };
         let Ok(guard) = self.redactions.lock() else {
             return ev.clone();
         };
-        let Some(redaction_event) = guard.get(event_id) else {
+        let Some(redaction_event) = guard.get(&(room_id.to_string(), event_id.to_string())) else {
             return ev.clone();
         };
 
@@ -5226,7 +5256,7 @@ impl AppState {
         // which is what makes a redaction survive a restart. The redactions lock is
         // taken and released before room_timeline is acquired; never nest them.
         if let Some(target) = Self::redaction_target(&mut ev) {
-            if let Err(e) = self.mark_redacted(&target, ev.clone()) {
+            if let Err(e) = self.mark_redacted(room_id, &target, ev.clone()) {
                 mrgd_core::wall_eprintln!("[matrix-hs] redaction of {target}: {e}");
             }
         }

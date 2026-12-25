@@ -622,37 +622,25 @@ async fn uia_password_check(
 }
 
 // post_signatures_upload:start
-//   purpose: POST /keys/signatures/upload — accept cross-signature blobs attached
-//            to devices/keys. Body shape per spec:
-//              {user_id: {key_or_device_id: {<opaque signed-key-object>}}}
-//            (a client only ever signs its OWN user_id's keys/devices, or another
-//            user's master key after verification — both land in this same shape).
-//            SCOPE (deliberately minimal): each blob is stored OPAQUELY, keyed by
-//            (uploader_user_id, key_or_device_id) via
-//            AppState::store_cross_signature. It is NOT merged into the stored
-//            device_keys / cross_signing_keys objects (which would require
-//            validating the target id actually belongs to the object being
-//            signed) — a real implementation would fold each signature into the
-//            "signatures" map of the matching device_keys or cross-signing-key
-//            JSON so keys/query naturally returns it embedded. That merge is out
-//            of scope here; this endpoint's contract is just "accept and durably
-//            remember the blob, respond success" — sufficient for a client to
-//            complete its upload flow without erroring.
-//   input:  JSON body {user_id: {key_or_device_id: {...}}}
-//           Authorization: Bearer <signed mxt_ token> (uploader's own identity;
-//           the outer user_id in the body is used as the storage key, not the
-//           caller's token identity — a verified client may upload signatures
-//           it computed over another user's master key)
+//   purpose: POST /keys/signatures/upload — fold the caller's signatures into
+//            the device or cross-signing key they name, its own or (after
+//            verification) another user's master key, so keys/query returns
+//            them. Only signatures made in the caller's name are taken. A blob
+//            for the caller's own key is also kept as supplied
+//            (AppState::store_cross_signature).
+//   input:  JSON body {user_id: {key_or_device_id: {..signed key object..}}}
+//           Authorization: Bearer <signed mxt_ token>
 //   output: JSON {"failures": {}}
 //           401 M_UNKNOWN_TOKEN on missing/invalid token
-//   sideEffects: writes to state.e2ee.cross_signatures (node-local, in-memory only)
+//   sideEffects: writes to state.e2ee.cross_signatures, device_keys and
+//                cross_signing_keys
 // post_signatures_upload:end
 pub async fn post_signatures_upload(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     body: Option<Json<Value>>,
 ) -> Result<Json<Value>, HsError> {
-    let (_caller_user_id, _caller_device_id) = authenticate(&headers, &state)?;
+    let (caller_user_id, _caller_device_id) = authenticate(&headers, &state)?;
     let body = body.map(|b| b.0).unwrap_or_else(|| json!({}));
 
     if let Some(outer) = body.as_object() {
@@ -661,17 +649,19 @@ pub async fn post_signatures_upload(
                 continue;
             };
             for (key_id, blob) in per_key_map {
-                // Keep the raw blob durably (legacy opaque store).
-                state
-                    .store_cross_signature(target_user_id, key_id, blob.clone())
-                    .map_err(HsError::Internal)?;
-                // AND fold the blob's signatures into the stored device_keys /
-                // cross_signing_keys object so keys/query returns them embedded
-                // (master key device signature etc.) — completes cross-signing
-                // bootstrap so clients' crypto identity can actually verify.
-                if let Some(sigs) = blob.get("signatures").and_then(|v| v.as_object()) {
+                if *target_user_id == caller_user_id {
                     state
-                        .merge_signature(target_user_id, key_id, sigs)
+                        .store_cross_signature(target_user_id, key_id, blob.clone())
+                        .map_err(HsError::Internal)?;
+                }
+                let own = blob
+                    .get("signatures")
+                    .and_then(|v| v.get(&caller_user_id))
+                    .filter(|v| v.is_object());
+                if let Some(own) = own {
+                    let sigs = serde_json::Map::from_iter([(caller_user_id.clone(), own.clone())]);
+                    state
+                        .merge_signature(target_user_id, key_id, &sigs)
                         .map_err(HsError::Internal)?;
                 }
             }
@@ -857,7 +847,7 @@ const CLAIM_FETCH_TIMEOUT_MS: u64 = 800;
 //            Response shape: {"one_time_keys": {user_id: {device_id: {"alg:key_id": key}}}}
 //            Key absent in response means no OTK was available anywhere (client must escalate).
 //   input:  JSON body {"one_time_keys": {user_id: {device_id: "algorithm"}}}
-//           (no auth required for claim — public operation in Matrix spec)
+//           Requires an access token, like the other key endpoints.
 //   output: JSON {"one_time_keys": {user_id: {device_id: {"alg:key_id": key_value}}}}
 //           (absent entries mean no OTK available for that (user,device,algorithm))
 //   sideEffects: removes one key per (user,device,algorithm) from device_otks —
@@ -865,8 +855,10 @@ const CLAIM_FETCH_TIMEOUT_MS: u64 = 800;
 // post_keys_claim:end
 pub async fn post_keys_claim(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     body: Option<Json<Value>>,
-) -> Json<Value> {
+) -> Result<Json<Value>, HsError> {
+    authenticate(&headers, &state)?;
     let body = body.map(|b| b.0).unwrap_or_else(|| json!({}));
 
     // result shape: {user_id: {device_id: {"alg:key_id": key}}}
@@ -874,7 +866,7 @@ pub async fn post_keys_claim(
 
     let requested = match body.get("one_time_keys").and_then(|v| v.as_object()) {
         Some(m) => m.clone(),
-        None => return Json(json!({ "one_time_keys": {} })),
+        None => return Ok(Json(json!({ "one_time_keys": {} }))),
     };
 
     #[cfg_attr(not(feature = "cluster"), allow(unused_mut, unused_variables))]
@@ -920,5 +912,5 @@ pub async fn post_keys_claim(
         }
     }
 
-    Json(json!({ "one_time_keys": Value::Object(outer) }))
+    Ok(Json(json!({ "one_time_keys": Value::Object(outer) })))
 }

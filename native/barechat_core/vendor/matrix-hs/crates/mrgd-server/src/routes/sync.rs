@@ -434,7 +434,7 @@ pub(crate) fn newest_messages(
         .rev()
         .filter(|e| e.state_key.is_none())
         .take(limit)
-        .map(|e| state.apply_redaction(&e.to_json(room_id)))
+        .map(|e| state.apply_redaction(room_id, &e.to_json(room_id)))
         .collect();
     newest.reverse();
     newest
@@ -594,7 +594,7 @@ fn build_join_rooms(
                     if entry.state_key.is_some() {
                         state_evs.push(ev);
                     } else {
-                        msgs.push(state.apply_redaction(&ev));
+                        msgs.push(state.apply_redaction(room_id, &ev));
                     }
                 }
 
@@ -619,7 +619,7 @@ fn build_join_rooms(
                         .filter(|e| e.state_key.is_none())
                         .map(|e| {
                             let j = e.to_json(room_id.as_str());
-                            state.apply_redaction(&j)
+                            state.apply_redaction(room_id, &j)
                         })
                         .collect();
                 }
@@ -679,7 +679,7 @@ fn build_join_rooms(
             .filter(|ev| !event_from_ignored_user(ev, ignored, caller_user_id))
             .collect();
 
-        let ephemeral_events = ephemeral_events_for_room(state, room_id);
+        let ephemeral_events = ephemeral_events_for_room(state, room_id, caller_user_id);
         let room_account_data: Vec<Value> = account_data_user
             .map(|uid| state.account_data_room_events(uid, room_id))
             .unwrap_or_default();
@@ -841,11 +841,11 @@ fn build_invite_rooms(
 //            on every call (ephemeral EDUs are level-triggered state, not part of
 //            the stream_pos-ordered timeline) — cheap in-memory reads, no locks
 //            held across the call boundary.
-//   input:  state — Arc<AppState>; room_id
+//   input:  state — Arc<AppState>; room_id; viewer — the syncing user
 //   output: Vec<Value> — 0, 1, or 2 ephemeral ClientEvent-shaped JSON values
 //   sideEffects: none (typing_user_ids prunes expired local entries as a side benefit)
 // ephemeral_events_for_room:end
-fn ephemeral_events_for_room(state: &Arc<AppState>, room_id: &str) -> Vec<Value> {
+fn ephemeral_events_for_room(state: &Arc<AppState>, room_id: &str, viewer: &str) -> Vec<Value> {
     let mut events = Vec::new();
 
     let typing_ids = state.typing_user_ids(room_id);
@@ -856,7 +856,7 @@ fn ephemeral_events_for_room(state: &Arc<AppState>, room_id: &str) -> Vec<Value>
         }));
     }
 
-    if let Some(content) = state.receipt_event_content(room_id) {
+    if let Some(content) = state.receipt_event_content(room_id, viewer) {
         events.push(json!({
             "type":    "m.receipt",
             "content": content
@@ -1155,7 +1155,7 @@ pub(crate) async fn drain_cluster_deltas(state: &Arc<AppState>) -> Result<(), Hs
             eprintln!("[syncwake] cluster apply arrived_redactions={} any_new={}", n_arrived_redactions, any_new);
         }
         for (target, redaction_ev) in arrived_redactions {
-            if let Err(e) = state.mark_redacted(&target, redaction_ev) {
+            if let Err(e) = state.mark_redacted(&room_id, &target, redaction_ev) {
                 mrgd_core::wall_eprintln!("[matrix-hs] remote redaction of {target}: {e}");
             }
         }
