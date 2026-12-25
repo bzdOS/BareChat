@@ -372,6 +372,47 @@ PY
 }
 # END_WIN_WIPE_GUEST
 
+# START_WIN_RESET_APP_DATA
+# purpose: give the Windows scenario an app that has never run: close the stand's barechat and
+#   remove the whole application support folder of the user logged on in the guest.
+# intent: the folder goes as one, no list of files in it: what the app keeps there belongs together
+#   (25.12 the key file was deleted alone, the device store beside it stayed and every chat with an
+#   assistant read "unavailable"), and a new file of the app must not need a change here. The profile
+#   is asked from Windows (the guest's is not under C:\Users), and nothing is removed unless the path
+#   ends in the company and product folders. Messages carry no path: the reason reaches the hub.
+#   Quoted heredoc: the shell expands nothing in the PowerShell text. Exit 0 = the folder is gone.
+win_reset_app_data() {
+  python3 - <<'PY'
+import sys
+sys.path.insert(0, 'tool/windows')
+import guest_agent as G
+rc, out = G.guest_ps(r"""$ErrorActionPreference = 'Stop'
+function Refuse($why) { Write-Output ('reset_app_data: ' + $why); exit 3 }
+$app = @(Get-Process -Name barechat -ErrorAction SilentlyContinue |
+  Where-Object { $_.Path -and $_.Path.StartsWith('E:\bc-gb\', [StringComparison]::OrdinalIgnoreCase) })
+if ($app.Count) {
+  $app | Stop-Process -Force -ErrorAction SilentlyContinue
+  $app | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+  if (@($app | Where-Object { -not $_.HasExited }).Count) { Refuse 'the stand barechat did not exit' }
+}
+$sids = @(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" |
+  ForEach-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid } | Sort-Object -Unique)
+if ($sids.Count -ne 1) { Refuse ('expected one logged-on user, found ' + $sids.Count) }
+$prof = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.SID -eq $sids[0] -and -not $_.Special })
+if ($prof.Count -ne 1 -or -not $prof[0].LocalPath) { Refuse 'no profile path for the logged-on user' }
+$dir = Join-Path $prof[0].LocalPath 'AppData\Roaming\Contributors to BareChat\BareChat'
+if (-not $dir.EndsWith('\Contributors to BareChat\BareChat', [StringComparison]::OrdinalIgnoreCase)) {
+  Refuse 'unexpected app data path, nothing removed'
+}
+if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+if (Test-Path -LiteralPath $dir) { Refuse 'the app data folder is still there after removal' }
+Write-Output 'reset_app_data: OK'""", 180)
+print(out.strip())
+sys.exit(1 if rc else 0)
+PY
+}
+# END_WIN_RESET_APP_DATA
+
 # START_WIN_BUNDLE_PRESENT
 # purpose: tell whether the guest still holds a runnable bundle (barechat.exe and data\app.so
 #   under E:\bc-gb\build\windows\x64\runner\Release); exit 0 = present.
@@ -2297,7 +2338,7 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   verdict, the journal or the Linux line; the function always returns 0.
 # context: BC_GUEST_DOMAIN must be in the environment (see guest_agent.py), else step=guest.
 #   PB_WIN_HOMESERVER: homeserver URL as the guest reaches it (STAND_HOMESERVER of the Windows scenario).
-#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_PUBSEED_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCREEN_CMD, PB_WIN_SCENARIO_CMD, PB_WIN_EXIT_GUARD_CMD (each runs in the build tree),
+#   Test seams: PB_WIN_PING_CMD, PB_WIN_AGENT_RESTART_CMD, PB_WIN_RETENTION_CMD, PB_WIN_PUBSEED_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCREEN_CMD, PB_WIN_RESET_CMD, PB_WIN_SCENARIO_CMD, PB_WIN_EXIT_GUARD_CMD (each runs in the build tree),
 #   PB_WIN_TIMEOUT (build seconds, default 6000). Logs in <branch dir>/windows/, line in windows.line.
 #   STAND-SLOW: on a failed sign-in (step=login/login_a) PB_WIN_HOMESERVER is probed from this
 #   host (/_matrix/client/versions x3, no proxy); the measurement rides in the line and any slow
@@ -2445,6 +2486,16 @@ windows_step() { # sha branch dir task
       [ -d "$bsrc" ] || say "windows: no side-B bundle after ${bw}s; scenario keeps the slot-tree path"
     fi
     [ -d "$bsrc" ] || bsrc="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}"
+    # An app that has never run (win_reset_app_data). A folder that stays is the guest's fault, not the
+    # build's: the scenario does not run, and the row reads "stand not ready" (win_prep_env).
+    if { [ -n "${PB_WIN_RESET_CMD:-}" ] || [ -n "${BC_GUEST_DOMAIN:-}" ]; } \
+       && ! ( cd "$WT" && ${PB_WIN_RESET_CMD:-win_reset_app_data} ) > "$wd/app-reset.log" 2>&1; then
+      step=reset_app
+      sline="SCENARIO: FAIL step=reset_app env: $(tail -1 "$wd/app-reset.log" | tr -d '\r\n\t' | cutc 160)"
+      reason="$sline"
+    fi
+  fi
+  if [ -z "$step" ]; then
     # the scenario on the release just built, as Android's phase_scenario does: one SCENARIO line decides
     local wt0=$SECONDS
     ( cd "$WT" && STAND_HOMESERVER="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" STAND_ACCOUNTS_FILE="$STAND_ACCOUNTS_FILE" STAND_OUT="$wd/scn" \

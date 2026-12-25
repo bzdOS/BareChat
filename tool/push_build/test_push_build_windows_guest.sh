@@ -64,6 +64,19 @@ chk "prep env: no second rerun" "$(winlog)" ""
 reset; echo loginenv > "$T/scn_mode"; newm >/dev/null; bash "$SCRIPT"
 chk "env on a step that is not preparation stays red" "$(wline)" "WINDOWS FAIL step=chat_open prune=ok"
 
+# the app data goes before the scenario; a folder that stays means no scenario, and not a red build
+printf 'echo appreset >> "%s/winlog"\nif [ -f "%s/appreset_fail" ]; then echo "reset_app_data: the app data folder is still there after removal"; exit 1; fi\necho "reset_app_data: OK"\n' "$T" "$T" > "$T/appreset.sh"
+export PB_WIN_RESET_CMD="bash $T/appreset.sh"
+reset; newm >/dev/null; bash "$SCRIPT"
+chk "app data is reset right before the scenario" "$(winlog | grep -c 'build appreset scenario')" 1
+chk "app data reset: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
+reset; : > "$T/appreset_fail"; newm >/dev/null; bash "$SCRIPT"
+chk "refused reset: not checked, not red" "$(wline)" "WINDOWS BUSY step=reset_app prune=ok"
+chk "refused reset: the scenario does not run" "$(winlog | grep -cE 'scenario|guard')" 0
+chk "refused reset: the row says why" "$(grep -c 'SCENARIO: FAIL step=reset_app env: reset_app_data: the app data folder is still there' "$S/master/windows.line")" 1
+rm -f "$T/appreset_fail"; export PB_WIN_RESET_CMD=true
+chk "exactly the company and product folders are removed" "$(grep -cF "Join-Path \$prof[0].LocalPath 'AppData\\Roaming\\Contributors to BareChat\\BareChat'" "$SCRIPT")" 1
+
 # the script never touches the guest's power
 chk "no reboot/reset/destroy/shutdown of the guest in code" "$(grep -v '^ *#' "$SCRIPT" | grep -cE 'virsh.*(reset|destroy|shutdown|reboot)|[^t]reboot ')" 0
 
