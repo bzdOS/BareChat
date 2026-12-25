@@ -173,6 +173,25 @@ abstract final class BCIcons {
   static const server = BCGlyph('server', _serverStroke, _serverFill);
   static const shieldPrivacy = BCGlyph('shieldPrivacy', _shieldPrivacyStroke);
   static const dashboard = BCGlyph('dashboard', _dashboardStroke);
+  static const smilePlus = BCGlyph('smilePlus', _smilePlusStroke, _smilePlusFill);
+  static const shieldUser = BCGlyph('shieldUser', _shieldUserStroke);
+  static const aspect = BCGlyph('aspect', _aspectStroke);
+  static const columnBorder = BCGlyph('columnBorder', _columnBorderStroke);
+  static const checklist = BCGlyph('checklist', _checklistStroke);
+  static const textSize = BCGlyph('textSize', _textSizeStroke);
+  static const userCheck = BCGlyph('userCheck', _userCheckStroke);
+  static const keyboard = BCGlyph('keyboard', _keyboardStroke);
+  static const enterKey = BCGlyph('enterKey', _enterKeyStroke);
+  static const lowPriority = BCGlyph('lowPriority', _lowPriorityStroke);
+  static const motionOff = BCGlyph('motionOff', _motionOffStroke);
+  static const corner = BCGlyph('corner', _cornerStroke);
+  static const textLines = BCGlyph('textLines', _textLinesStroke);
+  static const captions = BCGlyph('captions', _captionsStroke);
+  static const folderLines = BCGlyph('folderLines', _folderLinesStroke);
+  static const vibrate = BCGlyph('vibrate', _vibrateStroke);
+  static const videoPlus = BCGlyph('videoPlus', _videoPlusStroke);
+  static const sidebar = BCGlyph('sidebar', _sidebarStroke);
+  static const wallpaper = BCGlyph('wallpaper', _wallpaperStroke);
 
   static const List<BCGlyph> all = [
     chat,
@@ -332,6 +351,25 @@ abstract final class BCIcons {
     server,
     shieldPrivacy,
     dashboard,
+    smilePlus,
+    shieldUser,
+    aspect,
+    columnBorder,
+    checklist,
+    textSize,
+    userCheck,
+    keyboard,
+    enterKey,
+    lowPriority,
+    motionOff,
+    corner,
+    textLines,
+    captions,
+    folderLines,
+    vibrate,
+    videoPlus,
+    sidebar,
+    wallpaper,
   ];
 }
 
@@ -2047,3 +2085,220 @@ Path _dashboardStroke() => Path()
   ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(13.5, 3.5, 7, 5.5), const Radius.circular(1.5)))
   ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(13.5, 12, 7, 8.5), const Radius.circular(1.5)))
   ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(3.5, 16, 7, 4.5), const Radius.circular(1.5)));
+
+Path _smilePlusStroke() => Path()
+  ..moveTo(19.3, 11.5)
+  ..arcToPoint(const Offset(12.5, 4.7), radius: const Radius.elliptical(8, 8), rotation: 0, largeArc: true, clockwise: true)
+  ..moveTo(8.5, 14.2)
+  ..cubicTo(9.4, 15.4, 10.6, 16, 12, 16)
+  ..cubicTo(13.4, 16, 14.6, 15.4, 15.5, 14.2)
+  ..moveTo(18.5, 3)
+  ..lineTo(18.5, 9)
+  ..moveTo(15.5, 6)
+  ..lineTo(21.5, 6);
+
+Path _smilePlusFill() => Path()
+  ..addOval(const Rect.fromLTWH(8.1, 8.9, 2.2, 2.2))
+  ..addOval(const Rect.fromLTWH(13.2, 8.9, 2.2, 2.2));
+
+Path _shieldUserStroke() => Path()
+  ..moveTo(12, 3.5)
+  ..lineTo(19, 6)
+  ..lineTo(19, 11.5)
+  ..cubicTo(19, 16.1, 16, 19.1, 12, 20.5)
+  ..cubicTo(8, 19.1, 5, 16.1, 5, 11.5)
+  ..lineTo(5, 6)
+  ..lineTo(12, 3.5)
+  ..close()
+  ..addOval(const Rect.fromLTWH(9.8, 7.8, 4.4, 4.4))
+  ..moveTo(8.5, 16.3)
+  ..cubicTo(9.1, 14.6, 10.3, 13.8, 12, 13.8)
+  ..cubicTo(13.7, 13.8, 14.9, 14.6, 15.5, 16.3);
+
+Path _aspectStroke() => Path()
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(3.5, 5.5, 17, 13), const Radius.circular(2)))
+  ..moveTo(7, 12)
+  ..lineTo(7, 9)
+  ..lineTo(10, 9)
+  ..moveTo(17, 12)
+  ..lineTo(17, 15)
+  ..lineTo(14, 15);
+
+Path _columnBorderStroke() => Path()
+  ..moveTo(12, 4)
+  ..lineTo(12, 20)
+  ..moveTo(5, 4)
+  ..lineTo(5.5, 4)
+  ..moveTo(5, 8)
+  ..lineTo(5.5, 8)
+  ..moveTo(5, 12)
+  ..lineTo(5.5, 12)
+  ..moveTo(5, 16)
+  ..lineTo(5.5, 16)
+  ..moveTo(5, 20)
+  ..lineTo(5.5, 20)
+  ..moveTo(18.5, 4)
+  ..lineTo(19, 4)
+  ..moveTo(18.5, 8)
+  ..lineTo(19, 8)
+  ..moveTo(18.5, 12)
+  ..lineTo(19, 12)
+  ..moveTo(18.5, 16)
+  ..lineTo(19, 16)
+  ..moveTo(18.5, 20)
+  ..lineTo(19, 20);
+
+Path _checklistStroke() => Path()
+  ..moveTo(3.5, 7)
+  ..lineTo(5.5, 9)
+  ..lineTo(9, 5)
+  ..moveTo(3.5, 16)
+  ..lineTo(5.5, 18)
+  ..lineTo(9, 14)
+  ..moveTo(12.5, 7.5)
+  ..lineTo(20.5, 7.5)
+  ..moveTo(12.5, 16.5)
+  ..lineTo(20.5, 16.5);
+
+Path _textSizeStroke() => Path()
+  ..moveTo(3.5, 6.5)
+  ..lineTo(13.5, 6.5)
+  ..moveTo(8.5, 6.5)
+  ..lineTo(8.5, 18.5)
+  ..moveTo(13.5, 11.5)
+  ..lineTo(20.5, 11.5)
+  ..moveTo(17, 11.5)
+  ..lineTo(17, 18.5);
+
+Path _userCheckStroke() => Path()
+  ..addOval(const Rect.fromLTWH(6.1, 5.1, 6.8, 6.8))
+  ..moveTo(3.5, 19.5)
+  ..cubicTo(4.2, 16.1, 6.5, 14.5, 9.5, 14.5)
+  ..cubicTo(12.5, 14.5, 14.8, 16.1, 15.5, 19.5)
+  ..moveTo(15, 11)
+  ..lineTo(17, 13)
+  ..lineTo(21, 8.5);
+
+Path _keyboardStroke() => Path()
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2.5, 6.5, 19, 11), const Radius.circular(2)))
+  ..moveTo(6, 10)
+  ..lineTo(6.5, 10)
+  ..moveTo(9.7, 10)
+  ..lineTo(10.2, 10)
+  ..moveTo(13.5, 10)
+  ..lineTo(14, 10)
+  ..moveTo(17.5, 10)
+  ..lineTo(18, 10)
+  ..moveTo(8, 14)
+  ..lineTo(16, 14);
+
+Path _enterKeyStroke() => Path()
+  ..moveTo(19, 6)
+  ..lineTo(19, 11.5)
+  ..cubicTo(19, 12.6, 18.1, 13.5, 17, 13.5)
+  ..lineTo(5.5, 13.5)
+  ..moveTo(9, 10)
+  ..lineTo(5.5, 13.5)
+  ..lineTo(9, 17);
+
+Path _lowPriorityStroke() => Path()
+  ..moveTo(12.5, 6)
+  ..lineTo(20.5, 6)
+  ..moveTo(12.5, 12)
+  ..lineTo(20.5, 12)
+  ..moveTo(12.5, 18)
+  ..lineTo(20.5, 18)
+  ..moveTo(7, 5)
+  ..lineTo(7, 17)
+  ..moveTo(3.5, 13.5)
+  ..lineTo(7, 17)
+  ..lineTo(10.5, 13.5);
+
+Path _motionOffStroke() => Path()
+  ..addOval(const Rect.fromLTWH(8, 8, 8, 8))
+  ..moveTo(6, 7)
+  ..arcToPoint(const Offset(17, 18), radius: const Radius.elliptical(8, 8), rotation: 0, largeArc: false, clockwise: false)
+  ..moveTo(9, 4.6)
+  ..arcToPoint(const Offset(19.4, 15), radius: const Radius.elliptical(8, 8), rotation: 0, largeArc: false, clockwise: true)
+  ..moveTo(4, 4)
+  ..lineTo(20, 20);
+
+Path _cornerStroke() => Path()
+  ..moveTo(4.5, 19.5)
+  ..lineTo(4.5, 12)
+  ..arcToPoint(const Offset(12, 4.5), radius: const Radius.elliptical(7.5, 7.5), rotation: 0, largeArc: false, clockwise: true)
+  ..lineTo(19.5, 4.5);
+
+Path _textLinesStroke() => Path()
+  ..moveTo(4, 6)
+  ..lineTo(20, 6)
+  ..moveTo(4, 10)
+  ..lineTo(20, 10)
+  ..moveTo(4, 14)
+  ..lineTo(20, 14)
+  ..moveTo(4, 18)
+  ..lineTo(14, 18);
+
+Path _captionsStroke() => Path()
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(3.5, 5, 17, 14), const Radius.circular(2.5)))
+  ..moveTo(7, 14.5)
+  ..lineTo(12, 14.5)
+  ..moveTo(15, 14.5)
+  ..lineTo(17, 14.5)
+  ..moveTo(7, 11)
+  ..lineTo(9, 11)
+  ..moveTo(12, 11)
+  ..lineTo(17, 11);
+
+Path _folderLinesStroke() => Path()
+  ..moveTo(3.5, 7)
+  ..cubicTo(3.5, 6.2, 4.2, 5.5, 5, 5.5)
+  ..lineTo(9.5, 5.5)
+  ..lineTo(11.5, 8)
+  ..lineTo(19, 8)
+  ..cubicTo(19.8, 8, 20.5, 8.7, 20.5, 9.5)
+  ..lineTo(20.5, 17.5)
+  ..cubicTo(20.5, 18.3, 19.8, 19, 19, 19)
+  ..lineTo(5, 19)
+  ..cubicTo(4.2, 19, 3.5, 18.3, 3.5, 17.5)
+  ..close()
+  ..moveTo(7.5, 12)
+  ..lineTo(16.5, 12)
+  ..moveTo(7.5, 15.5)
+  ..lineTo(13.5, 15.5);
+
+Path _vibrateStroke() => Path()
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(8, 4.5, 8, 15), const Radius.circular(1.8)))
+  ..moveTo(4.5, 9)
+  ..lineTo(4.5, 15)
+  ..moveTo(19.5, 9)
+  ..lineTo(19.5, 15)
+  ..moveTo(2, 11)
+  ..lineTo(2, 13)
+  ..moveTo(22, 11)
+  ..lineTo(22, 13);
+
+Path _videoPlusStroke() => Path()
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(3, 6.5, 12.5, 11), const Radius.circular(2.5)))
+  ..moveTo(15.5, 10.5)
+  ..lineTo(21, 7.5)
+  ..lineTo(21, 16.5)
+  ..lineTo(15.5, 13.5)
+  ..moveTo(6.5, 12)
+  ..lineTo(12, 12)
+  ..moveTo(9.25, 9.25)
+  ..lineTo(9.25, 14.75);
+
+Path _sidebarStroke() => Path()
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(3.5, 5, 17, 14), const Radius.circular(2)))
+  ..moveTo(15, 5)
+  ..lineTo(15, 19);
+
+Path _wallpaperStroke() => Path()
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(3.5, 3.5, 17, 17), const Radius.circular(2.5)))
+  ..addOval(const Rect.fromLTWH(6.8, 6.8, 3.4, 3.4))
+  ..moveTo(3.5, 17)
+  ..lineTo(8.5, 12)
+  ..lineTo(12.5, 16)
+  ..lineTo(15.5, 13)
+  ..lineTo(20.5, 18);

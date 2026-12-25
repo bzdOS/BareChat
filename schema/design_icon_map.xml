@@ -18,9 +18,11 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="add_circle_outline" pair="draw" glyph="plusCircle"/>
   <icon material="add_comment_outlined" pair="none"/>
   <icon material="add_photo_alternate_outlined" pair="none"/>
-  <icon material="add_reaction" pair="none"/>
+  <icon material="add_reaction" pair="draw" glyph="smilePlus"/>
+  <icon material="add_reaction_outlined" pair="draw" glyph="smilePlus"/>
   <icon material="add_task" pair="none"/>
-  <icon material="admin_panel_settings" pair="none"/>
+  <icon material="admin_panel_settings" pair="draw" glyph="shieldUser"/>
+  <icon material="admin_panel_settings_outlined" pair="draw" glyph="shieldUser"/>
   <icon material="all_inclusive" pair="draw" glyph="infinity"/>
   <icon material="alternate_email" pair="design" glyph="at"/>
   <icon material="alternate_email_outlined" pair="design" glyph="at"/>
@@ -29,14 +31,16 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="arrow_downward" pair="draw" glyph="arrowD"/>
   <icon material="arrow_drop_down" pair="draw" glyph="chevD"/>
   <icon material="arrow_upward" pair="draw" glyph="arrowU"/>
-  <icon material="aspect_ratio" pair="none"/>
+  <icon material="aspect_ratio" pair="draw" glyph="aspect"/>
+  <icon material="aspect_ratio_outlined" pair="draw" glyph="aspect"/>
   <icon material="attach_file" pair="design" glyph="clip"/>
   <icon material="attach_file_outlined" pair="design" glyph="clip"/>
   <icon material="audiotrack_outlined" pair="draw" glyph="music"/>
   <icon material="auto_awesome" pair="design" glyph="spark"/>
   <icon material="auto_stories" pair="design" glyph="book"/>
   <icon material="auto_stories_outlined" pair="design" glyph="book"/>
-  <icon material="autorenew" pair="none"/>
+  <icon material="autorenew" pair="design" glyph="refresh"/>
+  <icon material="autorenew_outlined" pair="design" glyph="refresh"/>
   <icon material="backspace_outlined" pair="none"/>
   <icon material="backup" pair="none"/>
   <icon material="backup_outlined" pair="none"/>
@@ -46,7 +50,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="block" pair="draw" glyph="block"/>
   <icon material="bookmark_add_outlined" pair="draw" glyph="bookmark"/>
   <icon material="bookmark_outline" pair="draw" glyph="bookmark"/>
-  <icon material="border_vertical" pair="none"/>
+  <icon material="border_vertical" pair="draw" glyph="columnBorder"/>
+  <icon material="border_vertical_outlined" pair="draw" glyph="columnBorder"/>
   <icon material="brightness_1" pair="draw" glyph="circle"/>
   <icon material="brightness_auto" pair="none"/>
   <icon material="broken_image" pair="draw" glyph="imageOff"/>
@@ -65,7 +70,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="check_box" pair="draw" glyph="checkbox"/>
   <icon material="check_circle" pair="draw" glyph="checkCircle"/>
   <icon material="check_circle_outline" pair="draw" glyph="checkCircle"/>
-  <icon material="checklist" pair="none"/>
+  <icon material="checklist" pair="draw" glyph="checklist"/>
+  <icon material="checklist_outlined" pair="draw" glyph="checklist"/>
   <icon material="chevron_left" pair="design" glyph="chevL"/>
   <icon material="chevron_right" pair="design" glyph="chevR"/>
   <icon material="circle" pair="draw" glyph="circle"/>
@@ -83,7 +89,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="cloud_outlined" pair="draw" glyph="cloud"/>
   <icon material="cloud_sync_outlined" pair="draw" glyph="cloudSync"/>
   <icon material="code" pair="design" glyph="code"/>
-  <icon material="collections" pair="none"/>
+  <icon material="collections" pair="draw" glyph="album"/>
+  <icon material="collections_outlined" pair="draw" glyph="album"/>
   <icon material="collections_bookmark" pair="draw" glyph="bookmarks"/>
   <icon material="collections_bookmark_outlined" pair="draw" glyph="bookmarks"/>
   <icon material="confirmation_number_outlined" pair="none"/>
@@ -153,7 +160,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="format_bold" pair="draw" glyph="bold"/>
   <icon material="format_italic" pair="draw" glyph="italic"/>
   <icon material="format_quote" pair="draw" glyph="quote"/>
-  <icon material="format_size" pair="none"/>
+  <icon material="format_size" pair="draw" glyph="textSize"/>
+  <icon material="format_size_outlined" pair="draw" glyph="textSize"/>
   <icon material="format_strikethrough" pair="draw" glyph="strikethrough"/>
   <icon material="format_underline" pair="none"/>
   <icon material="forum" pair="design" glyph="thread"/>
@@ -174,7 +182,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="history" pair="design" glyph="history"/>
   <icon material="home" pair="none"/>
   <icon material="hourglass_empty" pair="none"/>
-  <icon material="how_to_reg" pair="none"/>
+  <icon material="how_to_reg" pair="draw" glyph="userCheck"/>
+  <icon material="how_to_reg_outlined" pair="draw" glyph="userCheck"/>
   <icon material="hub_outlined" pair="design" glyph="network"/>
   <icon material="image" pair="design" glyph="image"/>
   <icon material="image_not_supported_outlined" pair="draw" glyph="imageOff"/>
@@ -189,11 +198,13 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="key" pair="design" glyph="key"/>
   <icon material="key_off" pair="draw" glyph="keyOff"/>
   <icon material="key_off_outlined" pair="draw" glyph="keyOff"/>
-  <icon material="keyboard" pair="none"/>
+  <icon material="keyboard" pair="draw" glyph="keyboard"/>
+  <icon material="keyboard_outlined" pair="draw" glyph="keyboard"/>
   <icon material="keyboard_double_arrow_down" pair="none"/>
   <icon material="keyboard_arrow_down" pair="design" glyph="chevD"/>
   <icon material="keyboard_arrow_up" pair="draw" glyph="chevU"/>
-  <icon material="keyboard_return" pair="none"/>
+  <icon material="keyboard_return" pair="draw" glyph="enterKey"/>
+  <icon material="keyboard_return_outlined" pair="draw" glyph="enterKey"/>
   <icon material="label" pair="none"/>
   <icon material="label_outline" pair="none"/>
   <icon material="language" pair="draw" glyph="globe"/>
@@ -211,7 +222,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="lock_outline" pair="design" glyph="lock"/>
   <icon material="login" pair="draw" glyph="login"/>
   <icon material="logout" pair="draw" glyph="logout"/>
-  <icon material="low_priority" pair="none"/>
+  <icon material="low_priority" pair="draw" glyph="lowPriority"/>
+  <icon material="low_priority_outlined" pair="draw" glyph="lowPriority"/>
   <icon material="mail_outline" pair="design" glyph="envelope"/>
   <icon material="manage_accounts" pair="none"/>
   <icon material="map" pair="none"/>
@@ -225,7 +237,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="mic_off" pair="draw" glyph="micOff"/>
   <icon material="mic_outlined" pair="draw" glyph="mic"/>
   <icon material="more_vert" pair="draw" glyph="moreV"/>
-  <icon material="motion_photos_off" pair="none"/>
+  <icon material="motion_photos_off" pair="draw" glyph="motionOff"/>
+  <icon material="motion_photos_off_outlined" pair="draw" glyph="motionOff"/>
   <icon material="mouse" pair="none"/>
   <icon material="movie" pair="draw" glyph="film"/>
   <icon material="music_note" pair="draw" glyph="music"/>
@@ -288,7 +301,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="restore" pair="none"/>
   <icon material="rotate_90_degrees_ccw" pair="none"/>
   <icon material="rotate_right" pair="none"/>
-  <icon material="rounded_corner" pair="none"/>
+  <icon material="rounded_corner" pair="draw" glyph="corner"/>
+  <icon material="rounded_corner_outlined" pair="draw" glyph="corner"/>
   <icon material="save" pair="draw" glyph="save"/>
   <icon material="save_outlined" pair="draw" glyph="save"/>
   <icon material="schedule" pair="design" glyph="clock"/>
@@ -319,8 +333,10 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="sticky_note_2_outlined" pair="design" glyph="sticker"/>
   <icon material="straighten" pair="none"/>
   <icon material="subdirectory_arrow_left" pair="none"/>
-  <icon material="subject" pair="none"/>
-  <icon material="subtitles" pair="none"/>
+  <icon material="subject" pair="draw" glyph="textLines"/>
+  <icon material="subject_outlined" pair="draw" glyph="textLines"/>
+  <icon material="subtitles" pair="draw" glyph="captions"/>
+  <icon material="subtitles_outlined" pair="draw" glyph="captions"/>
   <icon material="swap_horiz" pair="draw" glyph="swapH"/>
   <icon material="swap_vert" pair="draw" glyph="swapV"/>
   <icon material="swipe" pair="none"/>
@@ -335,7 +351,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="timer" pair="none"/>
   <icon material="timer_off_outlined" pair="none"/>
   <icon material="timer_outlined" pair="none"/>
-  <icon material="topic" pair="none"/>
+  <icon material="topic" pair="draw" glyph="folderLines"/>
+  <icon material="topic_outlined" pair="draw" glyph="folderLines"/>
   <icon material="touch_app" pair="none"/>
   <icon material="translate" pair="none"/>
   <icon material="trending_up" pair="none"/>
@@ -353,13 +370,16 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="verified_user_outlined" pair="design" glyph="shieldCheck"/>
   <icon material="vertical_align_bottom" pair="none"/>
   <icon material="vertical_align_top" pair="none"/>
-  <icon material="vibration" pair="none"/>
-  <icon material="video_call" pair="none"/>
+  <icon material="vibration" pair="draw" glyph="vibrate"/>
+  <icon material="vibration_outlined" pair="draw" glyph="vibrate"/>
+  <icon material="video_call" pair="draw" glyph="videoPlus"/>
+  <icon material="video_call_outlined" pair="draw" glyph="videoPlus"/>
   <icon material="videocam" pair="draw" glyph="video"/>
   <icon material="videocam_off" pair="draw" glyph="videoOff"/>
   <icon material="videocam_outlined" pair="draw" glyph="video"/>
   <icon material="view_kanban_outlined" pair="design" glyph="hub"/>
-  <icon material="view_sidebar" pair="none"/>
+  <icon material="view_sidebar" pair="draw" glyph="sidebar"/>
+  <icon material="view_sidebar_outlined" pair="draw" glyph="sidebar"/>
   <icon material="visibility" pair="design" glyph="eye"/>
   <icon material="visibility_off" pair="design" glyph="eyeOff"/>
   <icon material="visibility_off_outlined" pair="design" glyph="eyeOff"/>
@@ -368,7 +388,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="volume_up" pair="draw" glyph="volume"/>
   <icon material="vpn_key" pair="design" glyph="key"/>
   <icon material="vpn_key_outlined" pair="design" glyph="key"/>
-  <icon material="wallpaper" pair="none"/>
+  <icon material="wallpaper" pair="draw" glyph="wallpaper"/>
+  <icon material="wallpaper_outlined" pair="draw" glyph="wallpaper"/>
   <icon material="warning" pair="draw" glyph="warn"/>
   <icon material="warning_amber_rounded" pair="draw" glyph="warn"/>
   <icon material="wb_sunny_outlined" pair="design" glyph="sun"/>
