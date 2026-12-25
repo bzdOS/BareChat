@@ -336,7 +336,6 @@
     "chatViewLabelExportFailed": "İxrac uğursuz oldu",
     "chatViewLabelFailedToCreatePoll": "Sorğu yaratmaq uğursuz oldu",
     "chatViewLabelFailedToLeave": "Tərk etmə uğursuz oldu",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi açmaq uğursuz oldu",
     "chatViewLabelFailedToOpenPrivateChat": "Şəxsi söhbəti açmaq uğursuz oldu",
     "chatViewLabelFailedToRejoin": "Yenidən qoşulma uğursuz oldu",
     "chatViewLabelFailedToSendStateEvent": "Vəziyyət hadisəsini göndərmək uğursuz oldu",

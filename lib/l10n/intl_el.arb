@@ -724,7 +724,6 @@
     "chatViewLabelExportFailed": "Η εξαγωγή απέτυχε",
     "chatViewLabelFailedToCreatePoll": "Αποτυχία δημιουργίας ψηφοφορίας",
     "chatViewLabelFailedToLeave": "Αποτυχία εξόδου",
-    "chatViewLabelFailedToOpenJitsi": "Αποτυχία ανοίγματος Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Αποτυχία ανοίγματος ιδιωτικής συνομιλίας",
     "chatViewLabelFailedToRejoin": "Αποτυχία επανασύνδεσης",
     "chatViewLabelFailedToSendStateEvent": "Αποτυχία αποστολής state event",

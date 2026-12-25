@@ -144,7 +144,8 @@ void main() {
         'info': {'mimetype': 'image/png'},
       },
     );
-    expect(MediaAutoSave.fileName(noExt, AutoSaveKind.image), 'photo.png');
+    // a body that is no file name is a caption
+    expect(MediaAutoSave.fileName(noExt, AutoSaveKind.image), 'image.png');
   });
 
   test(

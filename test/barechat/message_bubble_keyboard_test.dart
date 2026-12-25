@@ -46,6 +46,7 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 import 'support/semantics.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'support/glyph_finder.dart';
+import 'support/fake_media_download.dart';
 
 /// Same fake as message_bubble_test.dart's REQ-CHAT-037 group — real
 /// platform channels don't exist in a `flutter test` sandbox.
@@ -568,6 +569,7 @@ void main() {
       // suite runs on, so activating this falls back to the pre-existing
       // external-launch path (_openVideo) — verified via the fake launcher,
       // same as the REQ-CHAT-037 link tests elsewhere in this file/suite.
+      final media = FakeMediaDownload();
       await tester.pumpWidget(
         bubbleOf(
           event(
@@ -585,8 +587,14 @@ void main() {
       expect(await tabUntilFocusedWithin(tester, videoArea), isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(fakeLauncher.launchCalls, ['mxc://example.org/clip.mp4']);
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(media.asked, ['mxc://example.org/clip.mp4']);
+      expect(fakeLauncher.launchCalls.single, startsWith('file://'));
     });
   });
 

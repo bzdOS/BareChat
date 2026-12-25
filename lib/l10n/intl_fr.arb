@@ -887,7 +887,6 @@
     "chatViewLabelExportFailed": "Échec de l'exportation",
     "chatViewLabelFailedToCreatePoll": "Échec de la création du sondage",
     "chatViewLabelFailedToLeave": "Échec pour quitter",
-    "chatViewLabelFailedToOpenJitsi": "Échec de l'ouverture de Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Échec de l'ouverture de la discussion privée",
     "chatViewLabelFailedToRejoin": "Échec pour rejoindre à nouveau",
     "chatViewLabelFailedToSendStateEvent": "Échec de l'envoi de l'événement d'état",

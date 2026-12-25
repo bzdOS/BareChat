@@ -820,7 +820,6 @@
     "chatViewLabelExportFailed": "Export eșuat",
     "chatViewLabelFailedToCreatePoll": "Crearea sondajului a eșuat",
     "chatViewLabelFailedToLeave": "Părăsirea a eșuat",
-    "chatViewLabelFailedToOpenJitsi": "Deschiderea Jitsi a eșuat",
     "chatViewLabelFailedToOpenPrivateChat": "Deschiderea conversației private a eșuat",
     "chatViewLabelFailedToRejoin": "Realăturarea a eșuat",
     "chatViewLabelFailedToSendStateEvent": "Trimiterea evenimentului de stare a eșuat",

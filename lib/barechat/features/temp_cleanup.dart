@@ -22,6 +22,68 @@ class TempCleanup {
 
   static final RegExp _voiceFileName = RegExp(r'^voice_\d+\.(ogg|m4a)$');
 
+  static final RegExp _openedDirName = RegExp(r'^bc_open(-[^/]*)?$');
+
+  static Future<Directory>? _opened;
+  static String? _openedParent;
+
+  /// This run's directory for files handed to other programs, in [temporary]:
+  /// made new by the system, open to its owner alone (the temporary directory
+  /// is everyone's /tmp on Linux).
+  static Future<Directory> openedDir(Directory temporary) async {
+    final made = _opened;
+    if (made != null && _openedParent == temporary.path) {
+      final dir = await made;
+      if (dir.existsSync()) return dir;
+    }
+    _openedParent = temporary.path;
+    return _opened = temporary.createTemp('bc_open-').then(_close);
+  }
+
+  /// The new directory, closed to everyone but its owner: Dart makes it open
+  /// to reading. On a phone and on Windows the temporary directory is the
+  /// app's or the user's own.
+  static Directory _close(Directory dir) {
+    if (Platform.isLinux || Platform.isMacOS) {
+      final done = Process.runSync('chmod', ['700', dir.path]);
+      if (done.exitCode != 0) {
+        dir.deleteSync();
+        throw FileSystemException('cannot close the directory', dir.path);
+      }
+    }
+    return dir;
+  }
+
+  /// Removes this run's directory: what it holds belongs to the session.
+  static Future<void> forgetOpened() async {
+    final made = _opened;
+    _opened = null;
+    try {
+      (await made)?.deleteSync(recursive: true);
+    } catch (_) {}
+  }
+
+  /// Removes the directories earlier runs left in [temporary]. Another user's
+  /// cannot be removed and is left. Returns the count.
+  static Future<int> pruneOpened(Directory temporary) async {
+    var removed = 0;
+    try {
+      final current = (await _opened)?.path;
+      await for (final entity in temporary.list(followLinks: false)) {
+        if (entity is! Directory || entity.path == current) continue;
+        final name = entity.path.substring(
+          entity.path.lastIndexOf(Platform.pathSeparator) + 1,
+        );
+        if (!_openedDirName.hasMatch(name)) continue;
+        try {
+          await entity.delete(recursive: true);
+          removed++;
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return removed;
+  }
+
   /// Deletes `voice_<ts>.ogg|m4a` recordings directly in [dir] older than
   /// [maxAge] (default 24 h). Touches nothing else. Dart's FileStat has no
   /// owner uid, so files of other users in a shared /tmp cannot be told apart

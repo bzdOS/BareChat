@@ -946,7 +946,6 @@
     "chatViewLabelExportFailed": "ཕྱིར་འདོན་མ་ཐུབ།",
     "chatViewLabelFailedToCreatePoll": "བསམ་འཆར་ཚད་གཞི་བཟོ་མ་ཐུབ།",
     "chatViewLabelFailedToLeave": "སྤངས་མ་ཐུབ།",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi ཁ་འབྱེད་མ་ཐུབ།",
     "chatViewLabelFailedToOpenPrivateChat": "སྒེར་གྱི་གླེང་མོལ་ཁ་འབྱེད་མ་ཐུབ།",
     "chatViewLabelFailedToRejoin": "སླར་ཞུགས་མ་ཐུབ།",
     "chatViewLabelFailedToSendStateEvent": "state event གཏོང་མ་ཐུབ།",

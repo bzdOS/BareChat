@@ -11,14 +11,16 @@ import 'dart:io';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/download_history.dart';
 import 'package:barechat/barechat/features/gallery_integration.dart';
+import 'package:barechat/barechat/features/internet_mark.dart';
 import 'package:barechat/barechat/features/safe_file_name.dart';
+import 'package:barechat/barechat/features/temp_cleanup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Download [url] to Downloads (fallback: Documents). Returns the saved
 /// path, or throws on failure.
 Future<String> saveImageToDisk(String url) async {
-  final tmp = await AppDirs.temporary();
+  final tmp = await TempCleanup.openedDir(await AppDirs.temporary());
   final dest = '${tmp.path}/bc_media_${DateTime.now().microsecondsSinceEpoch}';
   final response = await BareChatBackend().downloadMedia({
     'url': url,
@@ -32,6 +34,8 @@ Future<String> saveImageToDisk(String url) async {
   final filename = _resolvedFilename(url, contentType);
   final file = uniqueFileFor(dir.path, filename);
   await File(dest).copy(file.path);
+  await File(dest).delete();
+  await markFromInternet(file.path);
   // REQ-MEDIA-037 (issues #3214/#3331): record every successful save so it
   // can be revisited and re-opened from a download-history screen later.
   await DownloadHistory.record(
@@ -153,6 +157,7 @@ Future<String> saveLocalFileToDisk(
   final dir = await AppDirs.downloads() ?? await AppDirs.documents();
   final dest = uniqueFileFor(dir.path, name);
   await File(path).copy(dest.path);
+  await markFromInternet(dest.path);
   // REQ-MEDIA-037: see saveImageToDisk's identical call for why. No
   // Content-Type header to read here (this is a local-to-local copy, not a
   // network response) — the download-history UI falls back to the

@@ -5,6 +5,7 @@
 // START_BUBBLE_LINK_CARDS
 /// purpose: The collapsed "Show preview" row and its minimal card.
 // END_BUBBLE_LINK_CARDS
+import 'package:barechat/barechat/ui/open_media.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 
@@ -14,9 +15,9 @@ import 'package:flutter/material.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 
 /// Collapsed link-preview toggle: when the room 'linkPreviews' setting is off,
 /// a message with a URL shows a small muted hint row ('Show preview') instead
@@ -154,8 +155,7 @@ class _MinimalLinkCard extends StatelessWidget {
     return InkWell(
       onTap: () async {
         final target = url.startsWith('matrix.to') ? 'https://$url' : url;
-        if (await canLaunchUrl(Uri.parse(target)))
-          await launchUrl(Uri.parse(target));
+        await sayIfNotOpened(context, openWebAddress(target));
       },
       borderRadius: BorderRadius.circular(8),
       child: Container(

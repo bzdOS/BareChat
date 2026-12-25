@@ -673,5 +673,8 @@ Future<void> _pruneMediaCaches() async {
   try {
     await TempCleanup.pruneVoiceTemp(Directory.systemTemp);
   } catch (_) {}
+  try {
+    await TempCleanup.pruneOpened(await AppDirs.temporary());
+  } catch (_) {}
 }
 

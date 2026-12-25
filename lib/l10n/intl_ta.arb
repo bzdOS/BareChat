@@ -853,7 +853,6 @@
     "chatViewLabelExportFailed": "ஏற்றுமதி தோல்வியடைந்தது",
     "chatViewLabelFailedToCreatePoll": "கருத்துக்கணிப்பை உருவாக்க முடியவில்லை",
     "chatViewLabelFailedToLeave": "வெளியேற முடியவில்லை",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi-யைத் திறக்க முடியவில்லை",
     "chatViewLabelFailedToOpenPrivateChat": "தனிப்பட்ட அரட்டையைத் திறக்க முடியவில்லை",
     "chatViewLabelFailedToRejoin": "மீண்டும் சேர முடியவில்லை",
     "chatViewLabelFailedToSendStateEvent": "நிலை நிகழ்வை அனுப்ப முடியவில்லை",

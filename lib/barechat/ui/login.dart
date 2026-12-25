@@ -5,6 +5,8 @@
 // START_LOGIN
 /// purpose: Login and registration screen — server check, credentials, SSO.
 // END_LOGIN
+import 'package:barechat/barechat/ui/open_media.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:async';
@@ -28,7 +30,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
@@ -629,9 +630,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       );
       if (!mounted) return;
       final uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
+      await sayIfNotOpened(context, openOutside(uri));
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -1407,14 +1406,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
             child: Text(l10n.cancel),
           ),
           TextButton(
-            onPressed: () async {
-              if (await canLaunchUrl(fallbackUrl)) {
-                await launchUrl(
-                  fallbackUrl,
-                  mode: LaunchMode.externalApplication,
-                );
-              }
-            },
+            onPressed: () =>
+                sayIfNotOpened(context, openOutside(fallbackUrl)),
             child: Text(l10n.loginOpenInBrowser),
           ),
           FilledButton(

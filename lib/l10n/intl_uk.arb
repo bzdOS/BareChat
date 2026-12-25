@@ -907,7 +907,6 @@
     "chatViewLabelExportFailed": "Експорт не вдався",
     "chatViewLabelFailedToCreatePoll": "Не вдалося створити опитування",
     "chatViewLabelFailedToLeave": "Не вдалося покинути",
-    "chatViewLabelFailedToOpenJitsi": "Не вдалося відкрити Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Не вдалося відкрити особистий чат",
     "chatViewLabelFailedToRejoin": "Не вдалося повторно приєднатися",
     "chatViewLabelFailedToSendStateEvent": "Не вдалося надіслати подію стану",

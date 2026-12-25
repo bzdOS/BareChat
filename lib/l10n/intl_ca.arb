@@ -866,7 +866,6 @@
     "chatViewLabelExportFailed": "Ha fallat l'exportació",
     "chatViewLabelFailedToCreatePoll": "No s'ha pogut crear l'enquesta",
     "chatViewLabelFailedToLeave": "No s'ha pogut sortir",
-    "chatViewLabelFailedToOpenJitsi": "No s'ha pogut obrir Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "No s'ha pogut obrir el xat privat",
     "chatViewLabelFailedToRejoin": "No s'ha pogut tornar a unir",
     "chatViewLabelFailedToSendStateEvent": "No s'ha pogut enviar l'esdeveniment d'estat",

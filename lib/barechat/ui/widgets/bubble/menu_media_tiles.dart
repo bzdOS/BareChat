@@ -5,21 +5,20 @@
 // START_BUBBLE_MENU_MEDIA_TILES
 
 import 'package:barechat/barechat/app/app_state.dart';
-import 'package:barechat/barechat/features/encrypted_media.dart';
-import 'package:barechat/barechat/features/image_download.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/facts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/location_content.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/features/open_external.dart';
+import 'package:barechat/barechat/ui/open_media.dart';
 
 extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
   /// Image, sticker, voice, video and location actions.
@@ -236,27 +235,12 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
               // actions) instead of only handing the URL off to the
               // OS/browser via launchUrl.
               try {
-                final String path;
-                final file = event.content?['file'];
-                if (file is Map) {
-                  final decryptedPath =
-                      await EncryptedMediaCache.resolve(
-                        event.id,
-                        file.cast<String, dynamic>(),
-                      );
-                  if (decryptedPath == null)
-                    throw Exception('decrypt failed');
-                  path = await saveLocalFileToDisk(
-                    decryptedPath,
-                    extensionHint: '.mp4',
-                    suggestedName: event.body,
-                  );
-                } else {
-                  final url = resolveMxc(
-                    event.content?['url']?.toString() ?? '',
-                  );
-                  path = await saveImageToDisk(url);
-                }
+                final path = await saveEventMedia(
+                  event.id,
+                  event.content,
+                  name: event.body,
+                  extensionHint: '.mp4',
+                );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(Localizations.of<L10n>(context, L10n)?.imagePreviewSavedTo(path) ?? 'Saved to $path')),
@@ -381,7 +365,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           title: Text(l10n?.openInMaps ?? 'Open in Maps'),
           onTap: () {
             Navigator.pop(ctx);
-            openOsm(menuGeoUri);
+            openOsm(context, menuGeoUri);
           },
         ),
       ],
@@ -421,20 +405,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           title: Text(l10n?.open ?? 'Open'),
           onTap: () async {
             Navigator.pop(ctx);
-            final file = event.content?['file'];
-            if (file is Map) {
-              final path = await EncryptedMediaCache.resolve(
-                event.id,
-                file.cast<String, dynamic>(),
-              );
-              if (path != null) await launchUrl(Uri.file(path));
-              return;
-            }
-            final url = resolveMxc(
-              event.content?['url']?.toString() ?? '',
-            );
-            if (await canLaunchUrl(Uri.parse(url)))
-              await launchUrl(Uri.parse(url));
+            await openMediaOrSay(context, event.id, event.content, name: event.body);
           },
         ),
         Tooltip(
@@ -447,26 +418,11 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
             onTap: () async {
               Navigator.pop(ctx);
               try {
-                final String path;
-                final file = event.content?['file'];
-                if (file is Map) {
-                  final decryptedPath =
-                      await EncryptedMediaCache.resolve(
-                        event.id,
-                        file.cast<String, dynamic>(),
-                      );
-                  if (decryptedPath == null)
-                    throw Exception('decrypt failed');
-                  path = await saveLocalFileToDisk(
-                    decryptedPath,
-                    suggestedName: event.body,
-                  );
-                } else {
-                  final url = resolveMxc(
-                    event.content?['url']?.toString() ?? '',
-                  );
-                  path = await saveImageToDisk(url);
-                }
+                final path = await saveEventMedia(
+                  event.id,
+                  event.content,
+                  name: event.body,
+                );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(Localizations.of<L10n>(context, L10n)?.imagePreviewSavedTo(path) ?? 'Saved to $path')),

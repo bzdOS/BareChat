@@ -866,7 +866,6 @@
     "chatViewLabelExportFailed": "خروجی‌گرفتن ناموفق بود",
     "chatViewLabelFailedToCreatePoll": "ایجاد نظرسنجی ناموفق بود",
     "chatViewLabelFailedToLeave": "ترک‌کردن ناموفق بود",
-    "chatViewLabelFailedToOpenJitsi": "باز کردن Jitsi ناموفق بود",
     "chatViewLabelFailedToOpenPrivateChat": "باز کردن گفتگوی خصوصی ناموفق بود",
     "chatViewLabelFailedToRejoin": "پیوستن دوباره ناموفق بود",
     "chatViewLabelFailedToSendStateEvent": "فرستادن رویداد وضعیت ناموفق بود",

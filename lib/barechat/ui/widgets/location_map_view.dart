@@ -49,6 +49,8 @@ library;
 
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/open_media.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart' show BCSyncResult;
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
@@ -56,7 +58,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
@@ -93,14 +94,18 @@ class BCGeoPosition {
 /// logic" this feature's tests exercise directly as a plain function, no
 /// widget pump (and therefore no tile fetch) required.
 BCGeoPosition? parseGeoUri(String geoUri) {
+  // RFC 5870: an altitude and further parameters may follow, unused here.
   final match = RegExp(
-    r'^geo:(-?[0-9.]+),(-?[0-9.]+)(?:;u=([0-9.]+))?$',
+    r'^geo:(-?[0-9.]+),(-?[0-9.]+)(?:,-?[0-9.]+)?((?:;[^;?#]*)*)$',
   ).firstMatch(geoUri.trim());
   if (match == null) return null;
   final lat = double.tryParse(match.group(1)!);
   final lon = double.tryParse(match.group(2)!);
   if (lat == null || lon == null) return null;
-  final uncertainty = match.group(3);
+  if (lat.abs() > 90 || lon.abs() > 180) return null;
+  final uncertainty = RegExp(
+    r';u=([0-9.]+)(?:;|$)',
+  ).firstMatch(match.group(3)!)?.group(1);
   return BCGeoPosition(
     lat: lat,
     lon: lon,
@@ -286,10 +291,10 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
     setState(() => _tileErrorCount++);
   }
 
-  Future<void> _openExternally() async {
-    final uri = Uri.parse(osmUrlFor(_position));
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
-  }
+  Future<void> _openExternally() => sayIfNotOpened(
+    context,
+    openOutside(Uri.parse(osmUrlFor(_position))),
+  );
 
   void _copyCoordinates() {
     final position = _position;
@@ -427,12 +432,12 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
               attributions: [
                 TextSourceAttribution(
                   'OpenStreetMap contributors',
-                  onTap: () async {
-                    final uri = Uri.parse(
-                      'https://openstreetmap.org/copyright',
-                    );
-                    if (await canLaunchUrl(uri)) await launchUrl(uri);
-                  },
+                  onTap: () => sayIfNotOpened(
+                    context,
+                    openOutside(
+                      Uri.parse('https://openstreetmap.org/copyright'),
+                    ),
+                  ),
                 ),
               ],
             ),

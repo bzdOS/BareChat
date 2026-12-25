@@ -848,7 +848,6 @@
     "chatViewLabelExportFailed": "Falha na exportação",
     "chatViewLabelFailedToCreatePoll": "Falha ao criar enquete",
     "chatViewLabelFailedToLeave": "Falha ao sair",
-    "chatViewLabelFailedToOpenJitsi": "Falha ao abrir o Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Falha ao abrir conversa privada",
     "chatViewLabelFailedToRejoin": "Falha ao reentrar",
     "chatViewLabelFailedToSendStateEvent": "Falha ao enviar evento de estado",

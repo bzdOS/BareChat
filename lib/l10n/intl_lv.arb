@@ -870,7 +870,6 @@
     "chatViewLabelExportFailed": "Eksportēšana neizdevās",
     "chatViewLabelFailedToCreatePoll": "Neizdevās izveidot aptauju",
     "chatViewLabelFailedToLeave": "Neizdevās pamest",
-    "chatViewLabelFailedToOpenJitsi": "Neizdevās atvērt Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Neizdevās atvērt privāto tērzēšanu",
     "chatViewLabelFailedToRejoin": "Neizdevās pievienoties atkārtoti",
     "chatViewLabelFailedToSendStateEvent": "Neizdevās sūtīt stāvokļa notikumu",

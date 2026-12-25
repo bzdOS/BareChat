@@ -887,7 +887,6 @@
     "chatViewLabelExportFailed": "导出失败",
     "chatViewLabelFailedToCreatePoll": "创建投票失败",
     "chatViewLabelFailedToLeave": "离开失败",
-    "chatViewLabelFailedToOpenJitsi": "打开 Jitsi 失败",
     "chatViewLabelFailedToOpenPrivateChat": "打开私聊失败",
     "chatViewLabelFailedToRejoin": "重新加入失败",
     "chatViewLabelFailedToSendStateEvent": "发送状态事件失败",

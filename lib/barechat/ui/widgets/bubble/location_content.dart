@@ -7,6 +7,7 @@
 // END_BUBBLE_LOCATION_CONTENT
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/open_media.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -17,26 +18,21 @@ import 'package:go_router/go_router.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/features/open_external.dart';
+import 'package:barechat/barechat/ui/widgets/location_map_view.dart';
 
 /// OpenStreetMap URL for a Matrix geo-uri (e.g. 'geo:lat,lon'), or the
 /// OSM homepage when the uri can't be parsed.
 String osmUrl(String geoUri) {
-  final match = RegExp(r'geo:([-0-9.]+),([-0-9.]+)').firstMatch(geoUri);
-  if (match != null) {
-    return 'https://www.openstreetmap.org/?mlat=${match.group(1)}&mlon=${match.group(2)}#map=15/${match.group(1)}/${match.group(2)}';
-  }
-  return 'https://www.openstreetmap.org/';
+  return osmUrlFor(parseGeoUri(geoUri));
 }
 
 /// Open the OpenStreetMap page for a geo-uri in the external browser.
-Future<void> openOsm(String geoUri) async {
-  final url = osmUrl(geoUri);
-  if (await canLaunchUrl(Uri.parse(url))) await launchUrl(Uri.parse(url));
-}
+Future<void> openOsm(BuildContext context, String geoUri) =>
+    sayIfNotOpened(context, openWebAddress(osmUrl(geoUri)));
 
 /// REQ-CHAT-046/REQ-MISC-006: renders one `m.beacon_info` state-event
 /// change — "X started/stopped sharing their live location" — with a
@@ -169,9 +165,9 @@ class _LocationContent extends StatelessWidget {
     final color = outgoing
         ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurface;
-    final match = RegExp(r'geo:([-0-9.]+),([-0-9.]+)').firstMatch(geoUri);
-    final label = match != null
-        ? '${match.group(1)}, ${match.group(2)}'
+    final position = parseGeoUri(geoUri);
+    final label = position != null
+        ? '${position.lat}, ${position.lon}'
         : geoUri.isEmpty
         ? (maybeL10n(context)?.locationNoCoordinates ?? 'No coordinates')
         : (maybeL10n(context)?.location ?? 'Location');
@@ -259,7 +255,7 @@ class _LocationContent extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (match != null) ...[
+                  if (position != null) ...[
                     Tooltip(
                       message:
                           l10n?.chatViewOpenInMapsAppTooltip ??
@@ -280,10 +276,10 @@ class _LocationContent extends StatelessWidget {
                           minWidth: 48,
                           minHeight: 48,
                         ),
-                        onPressed: () async {
-                          final uri = Uri.parse(geoUri);
-                          if (await canLaunchUrl(uri)) await launchUrl(uri);
-                        },
+                        onPressed: () => sayIfNotOpened(
+                          context,
+                          openMapPosition(position.lat, position.lon),
+                        ),
                       ),
                     ),
                     Tooltip(
@@ -370,7 +366,7 @@ class _LocationContent extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (match != null)
+                  if (position != null)
                     Padding(
                       padding: const EdgeInsets.only(top: BCTokens.space2),
                       child: Text(

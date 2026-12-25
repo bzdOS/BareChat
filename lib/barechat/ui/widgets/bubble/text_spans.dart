@@ -7,6 +7,7 @@
 // END_BUBBLE_TEXT_SPANS
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/open_media.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
@@ -19,12 +20,12 @@ import 'package:go_router/go_router.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/location_content.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/text_widgets.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 
 // REQ-CHAT-037: `geo:` and a bare email-address alternative sit before
 // the `@mention` alternative. Regex alternation with `.allMatches` always
@@ -69,10 +70,8 @@ String hostOf(String url) {
 
 /// Open the device's mail client for a bare email address found in
 /// message text (REQ-CHAT-037).
-Future<void> _openEmail(String email) async {
-  final uri = Uri(scheme: 'mailto', path: email);
-  if (await canLaunchUrl(uri)) await launchUrl(uri);
-}
+Future<void> _openEmail(BuildContext context, String email) =>
+    sayIfNotOpened(context, openMailAddress(email));
 
 List<TextSpan> highlightSpans(
   String text,
@@ -357,9 +356,9 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
           child: InkWell(
             onTap: () {
               if (isGeo) {
-                openOsm(token);
+                openOsm(context, token);
               } else if (isEmail) {
-                _openEmail(token);
+                _openEmail(context, token);
               } else {
                 _openUrl(context, token);
               }
@@ -435,7 +434,6 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
       );
       return;
     }
-    if (await canLaunchUrl(Uri.parse(target)))
-      await launchUrl(Uri.parse(target));
+    await sayIfNotOpened(context, openWebAddress(target));
   }
 }

@@ -848,7 +848,6 @@
     "chatViewLabelExportFailed": "Az exportálás nem sikerült",
     "chatViewLabelFailedToCreatePoll": "A szavazás létrehozása nem sikerült",
     "chatViewLabelFailedToLeave": "A kilépés nem sikerült",
-    "chatViewLabelFailedToOpenJitsi": "A Jitsi megnyitása nem sikerült",
     "chatViewLabelFailedToOpenPrivateChat": "A privát csevegés megnyitása nem sikerült",
     "chatViewLabelFailedToRejoin": "A visszacsatlakozás nem sikerült",
     "chatViewLabelFailedToSendStateEvent": "Az állapotesemény küldése nem sikerült",

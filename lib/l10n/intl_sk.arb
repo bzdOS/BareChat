@@ -774,7 +774,6 @@
     "chatViewLabelExportFailed": "Export zlyhal",
     "chatViewLabelFailedToCreatePoll": "Anketu sa nepodarilo vytvoriť",
     "chatViewLabelFailedToLeave": "Opustenie zlyhalo",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi sa nepodarilo otvoriť",
     "chatViewLabelFailedToOpenPrivateChat": "Súkromný chat sa nepodarilo otvoriť",
     "chatViewLabelFailedToRejoin": "Opätovné pripojenie zlyhalo",
     "chatViewLabelFailedToSendStateEvent": "Stavovú udalosť sa nepodarilo odoslať",

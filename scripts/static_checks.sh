@@ -24,7 +24,7 @@ CHECKS=(
   check_store_open.py test_check_store_open.py
   ../tool/check_selectors.py ../tool/test_check_selectors.py ../tool/check_1024_no_alpha.py
   check_prefs_writes.py test_check_prefs_writes.py check_pref_key_literals.py
-  check_ui_file_size.py test_check_ui_file_size.py check_ui_logic.py check_media_requests.py test_check_media_requests.py test_share_intake_kotlin.py
+  check_ui_file_size.py test_check_ui_file_size.py check_ui_logic.py check_media_requests.py test_check_media_requests.py check_external_open.py test_check_external_open.py test_share_intake_kotlin.py
   check_design_literals.py test_check_design_literals.py check_theme_contrast.py
   check_static_ui_lint.py
   test_gen_design_icons.py

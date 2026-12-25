@@ -879,7 +879,6 @@
     "chatViewLabelExportFailed": "Ekspor gagal",
     "chatViewLabelFailedToCreatePoll": "Gagal membuat polling",
     "chatViewLabelFailedToLeave": "Gagal keluar",
-    "chatViewLabelFailedToOpenJitsi": "Gagal membuka Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Gagal membuka obrolan pribadi",
     "chatViewLabelFailedToRejoin": "Gagal bergabung kembali",
     "chatViewLabelFailedToSendStateEvent": "Gagal mengirim event status",

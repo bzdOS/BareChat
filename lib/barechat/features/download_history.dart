@@ -11,6 +11,7 @@
 /// call site in the app (fullscreen viewer, message bubble's "Save
 /// image"/"Save file") — so every successful save is automatically
 /// recorded with no per-call-site wiring needed.
+import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:barechat/barechat/features/record_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:open_filex/open_filex.dart';
@@ -93,6 +94,8 @@ class DownloadHistory {
   /// on any failure — a missing/moved file, no app registered for the
   /// type, or the shell-out itself failing.
   static Future<bool> open(String path) async {
+    // entries recorded before names were checked on saving
+    if (!isOpenableName(path.split(RegExp(r'[/\\]')).last)) return false;
     try {
       final result = await OpenFilex.open(path);
       return result.type == ResultType.done;

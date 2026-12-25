@@ -870,7 +870,6 @@
     "chatViewLabelExportFailed": "Error al exportar",
     "chatViewLabelFailedToCreatePoll": "Error al crear la encuesta",
     "chatViewLabelFailedToLeave": "Error al salir",
-    "chatViewLabelFailedToOpenJitsi": "Error al abrir Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Error al abrir el chat privado",
     "chatViewLabelFailedToRejoin": "Error al volver a unirse",
     "chatViewLabelFailedToSendStateEvent": "Error al enviar el evento de estado",

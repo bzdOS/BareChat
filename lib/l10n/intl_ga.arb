@@ -885,7 +885,6 @@
     "chatViewLabelExportFailed": "Theip ar an onnmhairiú",
     "chatViewLabelFailedToCreatePoll": "Theip ar chruthú na pobalbhreithe",
     "chatViewLabelFailedToLeave": "Theip ar fhágáil",
-    "chatViewLabelFailedToOpenJitsi": "Theip ar Jitsi a oscailt",
     "chatViewLabelFailedToOpenPrivateChat": "Theip ar oscailt an chomhrá phríobháidigh",
     "chatViewLabelFailedToRejoin": "Theip ar athdhul isteach",
     "chatViewLabelFailedToSendStateEvent": "Theip ar sheoladh an imeachta staide",

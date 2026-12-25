@@ -806,7 +806,6 @@
   "chatViewLabelExportFailed": "A exportação falhou",
   "chatViewLabelFailedToCreatePoll": "Não foi possível criar a sondagem",
   "chatViewLabelFailedToLeave": "Não foi possível sair",
-  "chatViewLabelFailedToOpenJitsi": "Não foi possível abrir o Jitsi",
   "chatViewLabelFailedToOpenPrivateChat": "Não foi possível abrir a conversa privada",
   "chatViewLabelFailedToRejoin": "Não foi possível voltar a entrar",
   "chatViewLabelFailedToSendStateEvent": "Não foi possível enviar o evento de estado",

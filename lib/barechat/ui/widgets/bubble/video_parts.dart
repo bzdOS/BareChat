@@ -9,7 +9,6 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 
 import 'package:barechat/barechat/domain/models.dart';
-import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
 import 'package:flutter/material.dart';
@@ -19,12 +18,12 @@ import 'package:go_router/go_router.dart';
 // throughout this file for RTL/LTR text rendering).
 import 'package:barechat/barechat/features/video_note.dart' show isVideoNoteContent;
 import 'package:barechat/barechat/ui/widgets/video_note_bubble.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/image_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/pending_media.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/video_content.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/video_platform.dart';
+import 'package:barechat/barechat/ui/open_media.dart';
 
 /// Seconds from the video `info.duration` (ms), or null when absent —
 /// used to append a '· Ns' label to the video caption.
@@ -37,25 +36,12 @@ int? videoDurationSeconds(BCEvent event) {
 }
 
 extension BubbleVideoParts on BCMessageBubbleInputs {
-  /// Open the video content URL in the external browser. This is the
-  /// fallback used on platforms with no `video_player` backend (Linux,
-  /// Windows — see [inAppVideoAvailable]); everywhere else the fullscreen
-  /// in-app player is used instead (FC #667, #916, #979, #1809).
-  ///
-  /// For an encrypted video there is no plaintext URL to open — the OS's
-  /// default player can't decrypt a `content.file` attachment — so this
-  /// decrypts to a local temp file first (same EncryptedMediaCache path the
-  /// in-app player uses) and opens that instead.
-  Future<void> _openVideo() async {
-    final videoFile = _videoFile();
-    final uri = videoFile != null
-        ? await EncryptedMediaCache.resolve(
-            event.id,
-            videoFile,
-          ).then((path) => path != null ? Uri.file(path) : null)
-        : Uri.parse(resolveMxc(event.content?['url']?.toString() ?? ''));
-    if (uri != null && await canLaunchUrl(uri)) await launchUrl(uri);
-  }
+  /// Opens the video in the system's player: the fallback on platforms with no
+  /// `video_player` backend (Linux, Windows, see [inAppVideoAvailable]);
+  /// everywhere else the fullscreen in-app player is used (FC #667, #916,
+  /// #979, #1809).
+  Future<void> _openVideo(BuildContext context) =>
+      openMediaOrSay(context, event.id, event.content, name: event.body);
 
   /// Resolved poster-frame URL for an `m.video` message (FC #518), or null
   /// when the sender didn't attach one (older client, or a platform without
@@ -109,7 +95,7 @@ extension BubbleVideoParts on BCMessageBubbleInputs {
   void _openVideoFullscreen(BuildContext context) {
     if (!inAppVideoAvailable ||
         webmNeedsFallback(appleVideoBackend, event)) {
-      _openVideo();
+      _openVideo(context);
       return;
     }
     final videoFile = _videoFile();

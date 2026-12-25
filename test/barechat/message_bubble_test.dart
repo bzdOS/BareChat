@@ -39,6 +39,7 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 import 'support/semantics.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'support/glyph_finder.dart';
+import 'support/fake_media_download.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// REQ-CHAT-037: fake url_launcher backend (real platform channels don't
@@ -2844,15 +2845,16 @@ void main() {
       });
 
       testWidgets(
-        'tapping an m.file attachment launches its resolved URL directly, with no save-prompt dialog',
+        'tapping an m.file attachment opens its downloaded file, with no save-prompt dialog',
         (tester) async {
+          final media = FakeMediaDownload();
           await tester.pumpWidget(
             bubbleOf(
               event(
                 '1',
                 body: 'report.pdf',
                 msgType: 'm.file',
-                content: {'url': 'https://example.invalid/report.pdf'},
+                content: {'url': 'mxc://example.invalid/report'},
               ),
             ),
           );
@@ -2869,15 +2871,19 @@ void main() {
           );
           expect(inkWell.onTap, isNotNull);
           inkWell.onTap!();
-          await tester.pump();
-          await tester.pump();
+          for (var i = 0; i < 5; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)),
+            );
+            await tester.pump();
+          }
 
           // FC #2009: opens straight in the platform's default handler...
+          expect(media.asked, ['mxc://example.invalid/report']);
           expect(
-            fakeLauncher.launchCalls,
-            ['https://example.invalid/report.pdf'],
-            reason:
-                'tapping the file must call launchUrl on the resolved URL directly',
+            fakeLauncher.launchCalls.single,
+            endsWith('/report.pdf'),
+            reason: 'the local file is opened, not an address of the message',
           );
           // ...never through an intermediate "Save file?" dialog.
           expect(

@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/internet_mark.dart';
 import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gal/gal.dart';
@@ -111,12 +112,12 @@ class MediaAutoSave {
     return null;
   }
 
-  /// A safe file name: the event body when it carries an extension, else a
-  /// name built from the event id and the mimetype.
+  /// A safe file name: the one the message gave ([sentFileName]) when it carries
+  /// an extension, else one with an extension after the mimetype.
   static String fileName(BCEvent ev, AutoSaveKind kind) {
-    final body = (ev.content?['filename'] ?? ev.body ?? '').toString();
+    final sent = sentFileName(ev.content, ev.body, msgtype: ev.messageType);
     final clean = safeFileName(
-      body,
+      sent ?? '',
       fallback: '',
     ).replaceAll(RegExp(r'^\.+'), '');
     if (RegExp(r'\.[A-Za-z0-9]{2,5}$').hasMatch(clean)) return clean;
@@ -260,7 +261,8 @@ class PlatformAutoSaveSink implements AutoSaveSink, AutoSaveAccess {
     final base = await _downloadsDir();
     final dir = Directory('${base.path}/$album');
     await dir.create(recursive: true);
-    await File(path).copy(uniquePath(dir.path, name));
+    final saved = await File(path).copy(uniquePath(dir.path, name));
+    await markFromInternet(saved.path);
     return true;
   }
 

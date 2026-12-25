@@ -813,7 +813,6 @@
     "chatViewLabelExportFailed": "エクスポートに失敗しました",
     "chatViewLabelFailedToCreatePoll": "投票の作成に失敗しました",
     "chatViewLabelFailedToLeave": "退出に失敗しました",
-    "chatViewLabelFailedToOpenJitsi": "Jitsiを開けませんでした",
     "chatViewLabelFailedToOpenPrivateChat": "プライベートチャットを開けませんでした",
     "chatViewLabelFailedToRejoin": "再参加に失敗しました",
     "chatViewLabelFailedToSendStateEvent": "ステートイベントの送信に失敗しました",

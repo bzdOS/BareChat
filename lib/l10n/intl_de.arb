@@ -886,7 +886,6 @@
     "chatViewLabelExportFailed": "Export fehlgeschlagen",
     "chatViewLabelFailedToCreatePoll": "Umfrage konnte nicht erstellt werden",
     "chatViewLabelFailedToLeave": "Verlassen fehlgeschlagen",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi konnte nicht geöffnet werden",
     "chatViewLabelFailedToOpenPrivateChat": "Privater Chat konnte nicht geöffnet werden",
     "chatViewLabelFailedToRejoin": "Erneutes Beitreten fehlgeschlagen",
     "chatViewLabelFailedToSendStateEvent": "Status-Ereignis konnte nicht gesendet werden",

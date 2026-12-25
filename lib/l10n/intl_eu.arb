@@ -875,7 +875,6 @@
     "chatViewLabelExportFailed": "Esportazioak huts egin du",
     "chatViewLabelFailedToCreatePoll": "Inkesta sortzeak huts egin du",
     "chatViewLabelFailedToLeave": "Uzteak huts egin du",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi irekitzeak huts egin du",
     "chatViewLabelFailedToOpenPrivateChat": "Txat pribatua irekitzeak huts egin du",
     "chatViewLabelFailedToRejoin": "Berriro batzeak huts egin du",
     "chatViewLabelFailedToSendStateEvent": "Egoera-gertaera bidaltzeak huts egin du",

@@ -10,6 +10,7 @@
 /// controller. Failures the controller reports without a bubble (a failed edit
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/ui/widgets/day_divider.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
@@ -76,7 +77,6 @@ import 'package:go_router/go_router.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' as intl;
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show ChatIds, ChatKeys, DialogIds, DialogKeys;
@@ -3842,20 +3842,11 @@ class BCChatViewController extends BCChatViewState
     );
     if (!confirm || !mounted) return;
     final uri = Uri.parse('https://$domain/$slug');
-    try {
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
+    if (!await openOutside(uri) && mounted) {
+      showError(
+        L10n.of(context).chatViewCouldNotOpenJitsi,
+        label: L10n.of(context).chatViewLabelGroupCall,
       );
-      if (!launched && mounted) {
-        showError(
-          L10n.of(context).chatViewCouldNotOpenJitsi,
-          label: L10n.of(context).chatViewLabelGroupCall,
-        );
-      }
-    } catch (e) {
-      if (mounted)
-        showError(e, label: L10n.of(context).chatViewLabelFailedToOpenJitsi);
     }
   }
 

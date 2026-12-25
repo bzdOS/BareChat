@@ -852,7 +852,6 @@
     "chatViewLabelExportFailed": "Vienti epäonnistui",
     "chatViewLabelFailedToCreatePoll": "Kyselyn luonti epäonnistui",
     "chatViewLabelFailedToLeave": "Poistuminen epäonnistui",
-    "chatViewLabelFailedToOpenJitsi": "Jitsin avaaminen epäonnistui",
     "chatViewLabelFailedToOpenPrivateChat": "Yksityiskeskustelun avaaminen epäonnistui",
     "chatViewLabelFailedToRejoin": "Uudelleenliittyminen epäonnistui",
     "chatViewLabelFailedToSendStateEvent": "Tilatapahtuman lähetys epäonnistui",

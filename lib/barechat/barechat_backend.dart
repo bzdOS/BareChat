@@ -27,6 +27,7 @@ import 'package:barechat/barechat/backend/room_core_order.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
+import 'package:barechat/barechat/features/temp_cleanup.dart';
 import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
 import 'package:barechat/barechat/features/media_request.dart';
@@ -1118,6 +1119,7 @@ class BareChatBackend extends ChangeNotifier {
   void _forgetSessionMedia() {
     OutgoingPreview.clear();
     EncryptedMediaCache.forgetSession();
+    unawaited(TempCleanup.forgetOpened());
   }
 
   void _resetUploadLimit() {

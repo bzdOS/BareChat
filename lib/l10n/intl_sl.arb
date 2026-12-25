@@ -729,7 +729,6 @@
     "chatViewLabelExportFailed": "Izvoz ni uspel",
     "chatViewLabelFailedToCreatePoll": "Ankete ni bilo mogoče ustvariti",
     "chatViewLabelFailedToLeave": "Zapustitev ni uspela",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi ni bilo mogoče odpreti",
     "chatViewLabelFailedToOpenPrivateChat": "Zasebnega klepeta ni bilo mogoče odpreti",
     "chatViewLabelFailedToRejoin": "Ponovna pridružitev ni uspela",
     "chatViewLabelFailedToSendStateEvent": "Dogodka stanja ni bilo mogoče poslati",

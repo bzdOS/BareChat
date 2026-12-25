@@ -14,13 +14,14 @@
 // END_BUG_REPORT_PAGE
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/open_media.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/config/app_config.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
@@ -115,11 +116,8 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
     );
   }
 
-  Future<void> _browseExisting() async {
-    final uri = Uri.parse(AppConfig.supportUrl);
-    if (await canLaunchUrl(uri))
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
+  Future<void> _browseExisting() =>
+      sayIfNotOpened(context, openOutside(Uri.parse(AppConfig.supportUrl)));
 
   Future<void> _submit() async {
     if (_descCtrl.text.trim().isEmpty) {
@@ -145,14 +143,20 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
           duration: const Duration(seconds: 5),
         ),
       );
-      final blank = AppConfig.newIssueUrl;
-      if (await canLaunchUrl(blank))
-        await launchUrl(blank, mode: LaunchMode.externalApplication);
+      final opened = await openOutside(AppConfig.newIssueUrl);
+      if (!opened && mounted) {
+        // in place of the message about the long report: it is copied already
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(L10n.of(context).bugReportCouldNotOpenBrowser),
+            ),
+          );
+      }
       return;
     }
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
+    if (!await openOutside(uri)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(L10n.of(context).bugReportCouldNotOpenBrowser)),

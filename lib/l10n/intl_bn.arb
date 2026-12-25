@@ -737,7 +737,6 @@
     "chatViewLabelExportFailed": "এক্সপোর্ট ব্যর্থ হয়েছে",
     "chatViewLabelFailedToCreatePoll": "জরিপ তৈরি করা ব্যর্থ হয়েছে",
     "chatViewLabelFailedToLeave": "ছেড়ে যাওয়া ব্যর্থ হয়েছে",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi খোলা ব্যর্থ হয়েছে",
     "chatViewLabelFailedToOpenPrivateChat": "ব্যক্তিগত চ্যাট খোলা ব্যর্থ হয়েছে",
     "chatViewLabelFailedToRejoin": "আবার যোগ দেওয়া ব্যর্থ হয়েছে",
     "chatViewLabelFailedToSendStateEvent": "স্টেট ইভেন্ট পাঠানো ব্যর্থ হয়েছে",

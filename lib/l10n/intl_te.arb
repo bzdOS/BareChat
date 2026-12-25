@@ -859,7 +859,6 @@
     "chatViewLabelExportFailed": "ఎగుమతి విఫలమైంది",
     "chatViewLabelFailedToCreatePoll": "పోల్‌ను సృష్టించడం విఫలమైంది",
     "chatViewLabelFailedToLeave": "వదిలివెళ్లడం విఫలమైంది",
-    "chatViewLabelFailedToOpenJitsi": "Jitsiని తెరవడం విఫలమైంది",
     "chatViewLabelFailedToOpenPrivateChat": "ప్రైవేట్ చాట్‌ను తెరవడం విఫలమైంది",
     "chatViewLabelFailedToRejoin": "తిరిగి చేరడం విఫలమైంది",
     "chatViewLabelFailedToSendStateEvent": "స్టేట్ ఈవెంట్‌ను పంపడం విఫలమైంది",

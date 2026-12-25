@@ -9,6 +9,7 @@
 import 'dart:async' show Completer, Timer;
 import 'dart:io' show File, Platform;
 
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart'
@@ -27,7 +28,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' as intl;
-import 'package:url_launcher/url_launcher.dart' as html_launcher;
 
 /// REQ-FIND-005 (#57): what pressing Tab inside a search field with live
 /// results should do — shared by in-chat search (chat_view.dart, jumping
@@ -215,10 +215,7 @@ TapGestureRecognizer _htmlLinkRecognizer(Uri uri) {
   final existing = _htmlLinkRecognizers.remove(key);
   final r = existing ??
       (TapGestureRecognizer()
-        ..onTap = () => html_launcher.launchUrl(
-          uri,
-          mode: html_launcher.LaunchMode.externalApplication,
-        ));
+        ..onTap = () => openOutside(uri));
   _htmlLinkRecognizers[key] = r; // re-insert: most recently used last
   if (_htmlLinkRecognizers.length > 256) {
     _htmlLinkRecognizers.remove(_htmlLinkRecognizers.keys.first);

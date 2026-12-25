@@ -6,6 +6,8 @@
 /// purpose: The user settings screen: profile, account, security, privacy
 ///   entries for the signed-in account.
 // END_USER_SETTINGS
+import 'package:barechat/barechat/ui/open_media.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/ui/account_switch.dart';
@@ -34,7 +36,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
@@ -889,14 +890,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
             child: Text(l10n.cancel),
           ),
           TextButton(
-            onPressed: () async {
-              if (await canLaunchUrl(fallbackUrl)) {
-                await launchUrl(
-                  fallbackUrl,
-                  mode: LaunchMode.externalApplication,
-                );
-              }
-            },
+            onPressed: () =>
+                sayIfNotOpened(context, openOutside(fallbackUrl)),
             child: Text(l10n.loginOpenInBrowser),
           ),
           FilledButton(

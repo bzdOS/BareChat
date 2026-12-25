@@ -9,6 +9,8 @@
 /// App settings hub — addresses 30+ FC issues in one place.
 /// All values live in AppState (single source of truth).
 /// Rows are generated from requirements/settings.xml (see kSettings).
+import 'package:barechat/barechat/ui/open_media.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AppSettingsIds, AppSettingsKeys;
@@ -24,7 +26,6 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
@@ -230,10 +231,6 @@ class _BCAppSettingsState extends State<BCAppSettings> {
     );
   }
 
-  Future<void> _openUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _openUrl(String url) =>
+      sayIfNotOpened(context, openOutside(Uri.parse(url)));
 }

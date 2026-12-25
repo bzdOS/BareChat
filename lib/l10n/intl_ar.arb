@@ -844,7 +844,6 @@
     "chatViewLabelExportFailed": "فشل التصدير",
     "chatViewLabelFailedToCreatePoll": "فشل إنشاء الاستطلاع",
     "chatViewLabelFailedToLeave": "فشلت المغادرة",
-    "chatViewLabelFailedToOpenJitsi": "فشل فتح Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "فشل فتح الدردشة الخاصة",
     "chatViewLabelFailedToRejoin": "فشلت إعادة الانضمام",
     "chatViewLabelFailedToSendStateEvent": "فشل إرسال حدث الحالة",

@@ -742,7 +742,6 @@
     "chatViewLabelExportFailed": "Nabigo ang pag-export",
     "chatViewLabelFailedToCreatePoll": "Nabigo ang paggawa ng poll",
     "chatViewLabelFailedToLeave": "Nabigo ang pag-alis",
-    "chatViewLabelFailedToOpenJitsi": "Nabigo ang pagbukas ng Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Nabigo ang pagbukas ng private chat",
     "chatViewLabelFailedToRejoin": "Nabigo ang muling pagsali",
     "chatViewLabelFailedToSendStateEvent": "Nabigo ang pagpapadala ng state event",

@@ -858,7 +858,6 @@
     "chatViewLabelExportFailed": "Eksportimi dështoi",
     "chatViewLabelFailedToCreatePoll": "Krijimi i pyetësorit dështoi",
     "chatViewLabelFailedToLeave": "Largimi dështoi",
-    "chatViewLabelFailedToOpenJitsi": "Hapja e Jitsi dështoi",
     "chatViewLabelFailedToOpenPrivateChat": "Hapja e bisedës private dështoi",
     "chatViewLabelFailedToRejoin": "Ribashkimi dështoi",
     "chatViewLabelFailedToSendStateEvent": "Dërgimi i ngjarjes së gjendjes dështoi",

@@ -733,7 +733,6 @@
     "chatViewLabelExportFailed": "ექსპორტი ვერ მოხერხდა",
     "chatViewLabelFailedToCreatePoll": "გამოკითხვის შექმნა ვერ მოხერხდა",
     "chatViewLabelFailedToLeave": "დატოვება ვერ მოხერხდა",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi-ის გახსნა ვერ მოხერხდა",
     "chatViewLabelFailedToOpenPrivateChat": "პირადი ჩატის გახსნა ვერ მოხერხდა",
     "chatViewLabelFailedToRejoin": "ხელახლა გაწევრება ვერ მოხერხდა",
     "chatViewLabelFailedToSendStateEvent": "სტატუსის მოვლენის გაგზავნა ვერ მოხერხდა",

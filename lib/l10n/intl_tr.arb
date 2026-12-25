@@ -843,7 +843,6 @@
     "chatViewLabelExportFailed": "Dışa aktarma başarısız oldu",
     "chatViewLabelFailedToCreatePoll": "Anket oluşturulamadı",
     "chatViewLabelFailedToLeave": "Ayrılma başarısız oldu",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi açılamadı",
     "chatViewLabelFailedToOpenPrivateChat": "Özel sohbet açılamadı",
     "chatViewLabelFailedToRejoin": "Yeniden katılma başarısız oldu",
     "chatViewLabelFailedToSendStateEvent": "Durum olayı gönderilemedi",

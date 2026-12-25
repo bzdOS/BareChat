@@ -5,12 +5,13 @@
 
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/open_media.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 import '../config/app_config.dart';
 
@@ -71,7 +72,10 @@ abstract class PlatformInfos {
       children: [
         Text(l10n.versionWithNumber(version)),
         TextButton.icon(
-          onPressed: () => launchUrlString(AppConfig.sourceCodeUrl),
+          onPressed: () => sayIfNotOpened(
+            context,
+            openOutside(Uri.parse(AppConfig.sourceCodeUrl)),
+          ),
           icon: const Icon(Icons.source_outlined),
           label: Text(l10n.sourceCode),
         ),

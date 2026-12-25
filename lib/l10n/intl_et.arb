@@ -887,7 +887,6 @@
     "chatViewLabelExportFailed": "Eksport ebaõnnestus",
     "chatViewLabelFailedToCreatePoll": "Küsitluse loomine ebaõnnestus",
     "chatViewLabelFailedToLeave": "Lahkumine ebaõnnestus",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi avamine ebaõnnestus",
     "chatViewLabelFailedToOpenPrivateChat": "Privaatvestluse avamine ebaõnnestus",
     "chatViewLabelFailedToRejoin": "Uuesti liitumine ebaõnnestus",
     "chatViewLabelFailedToSendStateEvent": "Olekusündmuse saatmine ebaõnnestus",

@@ -621,6 +621,8 @@
     "chatViewCopyTopic": "Скопировать тему",
     "chatViewCopyVideoUrlAction": "Скопировать ссылку на видео",
     "chatViewCouldNotExportContact": "Не удалось экспортировать этот контакт",
+    "chatViewCouldNotOpenFile": "Не удалось скачать этот файл",
+    "chatViewFileTypeNotOpened": "Такие файлы из чата не открываются. Его можно сохранить.",
     "chatViewCouldNotOpenJitsi": "Не удалось открыть Jitsi",
     "chatViewCreatePollTitle": "Создать опрос",
     "chatViewCustomStateEventDesc": "Продвинутая функция для разработчиков. Отправляет в эту комнату необработанное событие состояния Matrix — другие клиенты тоже его получат. Требуется достаточный уровень прав в этой комнате.",
@@ -714,7 +716,6 @@
     "chatViewLabelExportFailed": "Не удалось экспортировать",
     "chatViewLabelFailedToCreatePoll": "Не удалось создать опрос",
     "chatViewLabelFailedToLeave": "Не удалось покинуть",
-    "chatViewLabelFailedToOpenJitsi": "Не удалось открыть Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Не удалось открыть личный чат",
     "chatViewLabelFailedToRejoin": "Не удалось повторно присоединиться",
     "chatViewLabelFailedToSendStateEvent": "Не удалось отправить событие состояния",
@@ -1148,6 +1149,7 @@
         "placeholders": {}
     },
     "couldNotPrepareStoryRoom": "Не удалось подготовить комнату истории",
+    "couldNotOpenLink": "Не удалось открыть ссылку",
     "couldNotReadSelectedFile": "Не удалось прочитать выбранный файл",
     "countParticipants": "{count} участника(ов)",
     "@countParticipants": {

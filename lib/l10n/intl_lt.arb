@@ -833,7 +833,6 @@
     "chatViewLabelExportFailed": "Eksportuoti nepavyko",
     "chatViewLabelFailedToCreatePoll": "Nepavyko sukurti apklausos",
     "chatViewLabelFailedToLeave": "Nepavyko palikti",
-    "chatViewLabelFailedToOpenJitsi": "Nepavyko atverti Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Nepavyko atverti asmeninio pokalbio",
     "chatViewLabelFailedToRejoin": "Nepavyko iš naujo prisijungti",
     "chatViewLabelFailedToSendStateEvent": "Nepavyko išsiųsti būsenos įvykio",

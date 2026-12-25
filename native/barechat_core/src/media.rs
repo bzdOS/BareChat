@@ -654,12 +654,24 @@ pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".{}-{n}.part", std::process::id()));
     let part = path.with_file_name(name);
-    std::fs::write(&part, bytes)
+    write_private(&part, bytes)
         .and_then(|()| std::fs::rename(&part, path))
         .map_err(|e| {
             let _ = std::fs::remove_file(&part);
             e.to_string()
         })
+}
+
+/// Writes a new file its owner alone can read: what the core puts on disk may
+/// land in a directory other users of the machine can reach.
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let _ = std::fs::remove_file(path);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)?.write_all(bytes)
 }
 
 pub(crate) fn media_plain_dir(bc: &BareChatClient) -> std::path::PathBuf {
@@ -1197,5 +1209,34 @@ mod media_download_tests {
         )
         .is_err());
         assert!(media_mxc_from_url("https://example.com/foo").is_err());
+    }
+}
+
+#[cfg(test)]
+mod media_file_tests {
+    use super::{sanitize_cache_key, write_whole};
+
+    // The working copy of an encrypted attachment is named after its address,
+    // which the sender chooses: it must never come out as a runnable name.
+    #[test]
+    fn a_working_copy_name_has_no_extension() {
+        for url in ["mxc://s/x.exe", "mxc://a.b/../c.desktop", "local:/p/q.bat"] {
+            assert!(!sanitize_cache_key(url).contains(['.', '/', '\\']), "{url}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_written_file_is_the_owners_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("private_t_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("f");
+        std::fs::write(&p, b"old").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_whole(&p, b"new").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"new");
+        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

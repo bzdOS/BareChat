@@ -887,7 +887,6 @@
     "chatViewLabelExportFailed": "Eksport nie powiódł się",
     "chatViewLabelFailedToCreatePoll": "Nie udało się utworzyć ankiety",
     "chatViewLabelFailedToLeave": "Nie udało się opuścić",
-    "chatViewLabelFailedToOpenJitsi": "Nie udało się otworzyć Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Nie udało się otworzyć czatu prywatnego",
     "chatViewLabelFailedToRejoin": "Nie udało się ponownie dołączyć",
     "chatViewLabelFailedToSendStateEvent": "Nie udało się wysłać zdarzenia stanu",

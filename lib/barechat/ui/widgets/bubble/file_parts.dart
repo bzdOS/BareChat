@@ -8,7 +8,6 @@
 import 'dart:async';
 
 import 'package:barechat/barechat/domain/models.dart';
-import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -17,11 +16,11 @@ import 'package:flutter/services.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/open_media.dart';
 
 String extBadge(String? name) {
   if (name == null) return '';
@@ -105,19 +104,8 @@ Color? fileTypeColor(
 
 extension BubbleFileParts on BCMessageBubbleInputs {
   /// Opens an m.file attachment in the platform's default handler (FC #2009).
-  Future<void> _openFileAttachment() async {
-    final file = event.content?['file'];
-    if (file is Map) {
-      final path = await EncryptedMediaCache.resolve(
-        event.id,
-        file.cast<String, dynamic>(),
-      );
-      if (path != null) await launchUrl(Uri.file(path));
-      return;
-    }
-    final url = resolveMxc(event.content?['url']?.toString() ?? '');
-    if (await canLaunchUrl(Uri.parse(url))) await launchUrl(Uri.parse(url));
-  }
+  Future<void> _openFileAttachment(BuildContext context) =>
+      openMediaOrSay(context, event.id, event.content, name: event.body);
 
   /// An m.file message: icon, name, type, size.
   Widget fileBody(BuildContext context, {required ThemeData theme, required L10n? l10n, required String fileMeta, required String fileExt, required String mimeType, required String fileSizeText, required Color fileIconColor, required bool isMediaFile}) =>
@@ -137,9 +125,9 @@ extension BubbleFileParts on BCMessageBubbleInputs {
           // Also on the labelled node itself: it is the
           // one a screen reader focuses, the InkWell's
           // own tap node is a separate sibling.
-          onTap: _openFileAttachment,
+          onTap: () => _openFileAttachment(context),
           child: InkWell(
-            onTap: _openFileAttachment,
+            onTap: () => _openFileAttachment(context),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

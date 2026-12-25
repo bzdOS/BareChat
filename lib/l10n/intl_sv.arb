@@ -855,7 +855,6 @@
     "chatViewLabelExportFailed": "Export misslyckades",
     "chatViewLabelFailedToCreatePoll": "Det gick inte att skapa omröstningen",
     "chatViewLabelFailedToLeave": "Det gick inte att lämna",
-    "chatViewLabelFailedToOpenJitsi": "Det gick inte att öppna Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Det gick inte att öppna privat chatt",
     "chatViewLabelFailedToRejoin": "Det gick inte att gå med igen",
     "chatViewLabelFailedToSendStateEvent": "Det gick inte att skicka tillståndshändelsen",

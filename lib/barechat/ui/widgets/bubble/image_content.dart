@@ -30,6 +30,9 @@ class ImageContent extends StatefulWidget {
   final String eventId;
   final bool autoLoad;
   final String displayBody;
+
+  /// What the picture is saved as ([displayBody] is its caption).
+  final String? fileName;
   final String? alt;
   final num? size;
   final int imageCount;
@@ -74,6 +77,7 @@ class ImageContent extends StatefulWidget {
     required this.eventId,
     required this.autoLoad,
     required this.displayBody,
+    this.fileName,
     this.alt,
     this.size,
     this.imageCount = 1,
@@ -290,7 +294,7 @@ class _ImageContentState extends State<ImageContent> {
                           throw Exception('decrypt failed');
                         saved = await saveLocalFileToDisk(
                           decryptedPath,
-                          suggestedName: widget.displayBody,
+                          suggestedName: widget.fileName,
                         );
                       } else {
                         saved = await saveImageToDisk(widget.imageUrl!);

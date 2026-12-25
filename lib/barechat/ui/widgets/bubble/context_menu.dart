@@ -15,13 +15,13 @@ import 'package:flutter/services.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/reactions.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/system_bodies.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/open_media.dart';
 
 extension BubbleContextMenu on BCMessageBubbleInputs {
   /// Desktop right-click context menu at the cursor (FC #2870).
@@ -213,8 +213,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       case 'copysenderid':
         Clipboard.setData(ClipboardData(text: event.senderId ?? ''));
       case 'open':
-        final url = resolveMxc(event.content?['url']?.toString() ?? '');
-        if (await canLaunchUrl(Uri.parse(url))) await launchUrl(Uri.parse(url));
+        await openMediaOrSay(context, event.id, event.content, name: event.body);
       case 'copyurl':
         Clipboard.setData(
           ClipboardData(

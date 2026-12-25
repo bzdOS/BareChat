@@ -864,7 +864,6 @@
     "chatViewLabelExportFailed": "Exportation fallite",
     "chatViewLabelFailedToCreatePoll": "Falta al crear le sondage",
     "chatViewLabelFailedToLeave": "Falta al abandonar",
-    "chatViewLabelFailedToOpenJitsi": "Falta al aperir Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Falta al aperir chat private",
     "chatViewLabelFailedToRejoin": "Falta al readherer",
     "chatViewLabelFailedToSendStateEvent": "Falta al inviar le evento de stato",

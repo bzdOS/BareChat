@@ -5,6 +5,8 @@
 /// entry that launches the platform's own default app for that file type.
 import 'dart:io';
 
+import 'package:barechat/barechat/features/open_external.dart';
+import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:barechat/barechat/features/download_history.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
@@ -46,6 +48,15 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
           SnackBar(
             content: Text(L10n.of(context).fileNoLongerExistsAtSavedLocation),
           ),
+        );
+      }
+      return;
+    }
+    // a kind the system could run is shown in its folder, not opened
+    if (!isOpenableName(entry.path.split(RegExp(r'[/\\]')).last)) {
+      if (!await showFolderOf(entry.path) && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(L10n.of(context).chatViewFileTypeNotOpened)),
         );
       }
       return;

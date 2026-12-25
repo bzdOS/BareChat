@@ -886,7 +886,6 @@
     "chatViewLabelExportFailed": "Exporteren mislukt",
     "chatViewLabelFailedToCreatePoll": "Peiling maken mislukt",
     "chatViewLabelFailedToLeave": "Verlaten mislukt",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi openen mislukt",
     "chatViewLabelFailedToOpenPrivateChat": "Privéchat openen mislukt",
     "chatViewLabelFailedToRejoin": "Opnieuw deelnemen mislukt",
     "chatViewLabelFailedToSendStateEvent": "Statusgebeurtenis verzenden mislukt",

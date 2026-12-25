@@ -778,7 +778,6 @@
     "chatViewLabelExportFailed": "הייצוא נכשל",
     "chatViewLabelFailedToCreatePoll": "יצירת הסקר נכשלה",
     "chatViewLabelFailedToLeave": "העזיבה נכשלה",
-    "chatViewLabelFailedToOpenJitsi": "פתיחת Jitsi נכשלה",
     "chatViewLabelFailedToOpenPrivateChat": "פתיחת הצ'אט הפרטי נכשלה",
     "chatViewLabelFailedToRejoin": "ההצטרפות מחדש נכשלה",
     "chatViewLabelFailedToSendStateEvent": "שליחת אירוע המצב נכשלה",

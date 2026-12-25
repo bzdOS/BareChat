@@ -798,7 +798,6 @@
     "chatViewLabelExportFailed": "Извоз није успео",
     "chatViewLabelFailedToCreatePoll": "Није успело прављење анкете",
     "chatViewLabelFailedToLeave": "Напуштање није успело",
-    "chatViewLabelFailedToOpenJitsi": "Отварање Jitsi није успело",
     "chatViewLabelFailedToOpenPrivateChat": "Отварање приватног ћаскања није успело",
     "chatViewLabelFailedToRejoin": "Поновно придруживање није успело",
     "chatViewLabelFailedToSendStateEvent": "Слање state догађаја није успело",

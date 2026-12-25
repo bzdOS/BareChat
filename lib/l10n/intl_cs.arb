@@ -851,7 +851,6 @@
     "chatViewLabelExportFailed": "Export selhal",
     "chatViewLabelFailedToCreatePoll": "Vytvoření ankety selhalo",
     "chatViewLabelFailedToLeave": "Opuštění selhalo",
-    "chatViewLabelFailedToOpenJitsi": "Otevření Jitsi selhalo",
     "chatViewLabelFailedToOpenPrivateChat": "Otevření soukromého chatu selhalo",
     "chatViewLabelFailedToRejoin": "Opětovné vstoupení selhalo",
     "chatViewLabelFailedToSendStateEvent": "Odeslání state události selhalo",

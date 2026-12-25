@@ -733,6 +733,8 @@
     "chatViewCopyTopic": "Copy topic",
     "chatViewCopyVideoUrlAction": "Copy video URL",
     "chatViewCouldNotExportContact": "Could not export this contact",
+    "chatViewCouldNotOpenFile": "Could not download this file",
+    "chatViewFileTypeNotOpened": "This kind of file isn't opened from the chat. You can save it.",
     "chatViewCouldNotOpenJitsi": "Could not open Jitsi",
     "chatViewCreatePollTitle": "Create poll",
     "chatViewCustomStateEventDesc": "Advanced/developer feature. Sends a raw Matrix state event to this room — other clients will receive it too. Requires sufficient power level in this room.",
@@ -927,7 +929,6 @@
     "chatViewLabelExportFailed": "Export failed",
     "chatViewLabelFailedToCreatePoll": "Failed to create poll",
     "chatViewLabelFailedToLeave": "Failed to leave",
-    "chatViewLabelFailedToOpenJitsi": "Failed to open Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Failed to open private chat",
     "chatViewLabelFailedToRejoin": "Failed to rejoin",
     "chatViewLabelFailedToSendStateEvent": "Failed to send state event",
@@ -1760,6 +1761,11 @@
         "placeholders": {}
     },
     "couldNotPrepareStoryRoom": "Could not prepare your story room",
+    "couldNotOpenLink": "Could not open the link",
+    "@couldNotOpenLink": {
+        "type": "String",
+        "placeholders": {}
+    },
     "couldNotReadSelectedFile": "Could not read the selected file",
     "countParticipants": "{count, plural, =1{1 participant} other{{count} participants}}",
     "@countParticipants": {

@@ -802,7 +802,6 @@
     "chatViewLabelExportFailed": "Eksporto malsukcesis",
     "chatViewLabelFailedToCreatePoll": "Ne eblis krei enketon",
     "chatViewLabelFailedToLeave": "Ne eblis forlasi",
-    "chatViewLabelFailedToOpenJitsi": "Ne eblis malfermi Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Ne eblis malfermi privatan babilon",
     "chatViewLabelFailedToRejoin": "Ne eblis realiĝi",
     "chatViewLabelFailedToSendStateEvent": "Ne eblis sendi stat-eventon",

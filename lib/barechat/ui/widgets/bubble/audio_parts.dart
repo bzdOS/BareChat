@@ -273,6 +273,8 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
                         '',
                   )
                 : null,
+            content: event.content,
+            body: event.body,
             file: event.content?['file'] is Map
                 ? Map<String, dynamic>.from(
                     event.content!['file'] as Map,

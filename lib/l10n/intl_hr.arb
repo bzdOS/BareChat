@@ -856,7 +856,6 @@
     "chatViewLabelExportFailed": "Izvoz nije uspio",
     "chatViewLabelFailedToCreatePoll": "Stvaranje ankete nije uspjelo",
     "chatViewLabelFailedToLeave": "Napuštanje nije uspjelo",
-    "chatViewLabelFailedToOpenJitsi": "Otvaranje Jitsija nije uspjelo",
     "chatViewLabelFailedToOpenPrivateChat": "Otvaranje privatnog razgovora nije uspjelo",
     "chatViewLabelFailedToRejoin": "Ponovno pridruživanje nije uspjelo",
     "chatViewLabelFailedToSendStateEvent": "Slanje state eventa nije uspjelo",

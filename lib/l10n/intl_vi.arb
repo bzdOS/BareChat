@@ -743,7 +743,6 @@
     "chatViewLabelExportFailed": "Xuất thất bại",
     "chatViewLabelFailedToCreatePoll": "Tạo khảo sát thất bại",
     "chatViewLabelFailedToLeave": "Rời khỏi thất bại",
-    "chatViewLabelFailedToOpenJitsi": "Mở Jitsi thất bại",
     "chatViewLabelFailedToOpenPrivateChat": "Mở trò chuyện riêng thất bại",
     "chatViewLabelFailedToRejoin": "Tham gia lại thất bại",
     "chatViewLabelFailedToSendStateEvent": "Gửi sự kiện trạng thái thất bại",

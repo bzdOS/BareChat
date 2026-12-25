@@ -835,7 +835,6 @@
     "chatViewLabelExportFailed": "Eksport amalga oshmadi",
     "chatViewLabelFailedToCreatePoll": "So'rovnoma yaratib bo'lmadi",
     "chatViewLabelFailedToLeave": "Chiqib bo'lmadi",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi ochib bo'lmadi",
     "chatViewLabelFailedToOpenPrivateChat": "Shaxsiy suhbatni ochib bo'lmadi",
     "chatViewLabelFailedToRejoin": "Qayta qo'shilib bo'lmadi",
     "chatViewLabelFailedToSendStateEvent": "Holat hodisasini yuborib bo'lmadi",

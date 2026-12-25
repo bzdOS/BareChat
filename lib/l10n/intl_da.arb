@@ -718,7 +718,6 @@
     "chatViewLabelExportFailed": "Eksport mislykkedes",
     "chatViewLabelFailedToCreatePoll": "Kunne ikke oprette afstemning",
     "chatViewLabelFailedToLeave": "Kunne ikke forlade",
-    "chatViewLabelFailedToOpenJitsi": "Kunne ikke åbne Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "Kunne ikke åbne privat chat",
     "chatViewLabelFailedToRejoin": "Kunne ikke deltage igen",
     "chatViewLabelFailedToSendStateEvent": "Kunne ikke sende tilstandshændelse",

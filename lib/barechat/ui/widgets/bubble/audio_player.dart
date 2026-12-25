@@ -19,9 +19,9 @@ import 'package:flutter/material.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/open_media.dart';
 
 /// purpose: Location bubble (FC #2018): shows coordinates and a map link.
 /// In-app voice message player (FC #3125): play/pause + progress bar.
@@ -31,6 +31,10 @@ class AudioMessagePlayer extends StatefulWidget {
   /// just m.audio, subject to the exact same encrypted-attachment fix as
   /// image/video/file).
   final String? url;
+
+  /// The message's content and body, for opening the attachment outside.
+  final Map<String, dynamic>? content;
+  final String? body;
   final Map<String, dynamic>? file;
   final String? jobId;
   final String duration;
@@ -40,6 +44,8 @@ class AudioMessagePlayer extends StatefulWidget {
   final String sizeText;
   const AudioMessagePlayer({super.key, 
     this.url,
+    this.content,
+    this.body,
     this.file,
     this.jobId,
     required this.duration,
@@ -602,20 +608,12 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
                 size: 18,
                 color: color.withValues(alpha: 0.8),
               ),
-              onPressed: () async {
-                // Encrypted attachment: there is no plaintext URL to open
-                // externally — decrypt to a local temp file first (same
-                // EncryptedMediaCache path playback itself uses) and open that.
-                final file = widget.file;
-                final uri = file != null
-                    ? await EncryptedMediaCache.resolve(
-                        widget.jobId ?? file['url']?.toString() ?? '',
-                        file,
-                      ).then((path) => path != null ? Uri.file(path) : null)
-                    : Uri.parse(widget.url ?? '');
-                if (uri != null && await canLaunchUrl(uri))
-                  await launchUrl(uri);
-              },
+              onPressed: () => openMediaOrSay(
+                context,
+                widget.jobId ?? widget.file?['url']?.toString() ?? '',
+                widget.content ?? {'file': widget.file},
+                name: widget.body,
+              ),
             ),
           )),
           if (_total != null && _total!.inSeconds > 0) ...[

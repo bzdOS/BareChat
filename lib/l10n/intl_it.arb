@@ -850,7 +850,6 @@
     "chatViewLabelExportFailed": "Esportazione non riuscita",
     "chatViewLabelFailedToCreatePoll": "Creazione del sondaggio non riuscita",
     "chatViewLabelFailedToLeave": "Uscita non riuscita",
-    "chatViewLabelFailedToOpenJitsi": "Apertura di Jitsi non riuscita",
     "chatViewLabelFailedToOpenPrivateChat": "Apertura della chat privata non riuscita",
     "chatViewLabelFailedToRejoin": "Rientro non riuscito",
     "chatViewLabelFailedToSendStateEvent": "Invio dell'evento di stato non riuscito",

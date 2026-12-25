@@ -723,7 +723,6 @@
     "chatViewLabelExportFailed": "匯出失敗",
     "chatViewLabelFailedToCreatePoll": "開唔到投票",
     "chatViewLabelFailedToLeave": "走唔到",
-    "chatViewLabelFailedToOpenJitsi": "開唔到Jitsi",
     "chatViewLabelFailedToOpenPrivateChat": "開唔到私人偈傾",
     "chatViewLabelFailedToRejoin": "重新Join唔到",
     "chatViewLabelFailedToSendStateEvent": "送唔到狀態事件",

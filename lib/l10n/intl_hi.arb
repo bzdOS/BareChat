@@ -718,7 +718,6 @@
     "chatViewLabelExportFailed": "निर्यात विफल",
     "chatViewLabelFailedToCreatePoll": "पोल बनाने में विफल",
     "chatViewLabelFailedToLeave": "छोड़ने में विफल",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi खोलने में विफल",
     "chatViewLabelFailedToOpenPrivateChat": "प्राइवेट चैट खोलने में विफल",
     "chatViewLabelFailedToRejoin": "फिर से जॉइन करने में विफल",
     "chatViewLabelFailedToSendStateEvent": "स्टेट इवेंट भेजने में विफल",

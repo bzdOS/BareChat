@@ -4,6 +4,7 @@
 
 // START_BUBBLE_IMAGE_PARTS
 
+import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -243,6 +244,11 @@ extension BubbleImageParts on BCMessageBubbleInputs {
                 eventId: event.id,
                 autoLoad: autoLoadImage,
                 displayBody: displayBody,
+                fileName: sentFileName(
+                  event.content,
+                  event.body,
+                  msgtype: event.messageType,
+                ),
                 mimeType: mimeType,
                 // REQ-MEDIA-044: this is the actual on-screen caption row
                 // under the image — gated by 'showCaptions' (the tooltip a
@@ -262,7 +268,11 @@ extension BubbleImageParts on BCMessageBubbleInputs {
                     'url': imageUrl,
                     'file': imageFile,
                     'hero': 'img-${event.id}',
-                    'filename': event.body,
+                    'filename': sentFileName(
+                      event.content,
+                      event.body,
+                      msgtype: event.messageType,
+                    ),
                   },
                 ),
                 // REQ-CHAT-026: no `hero` tag — the double-tap-to-zoom entry
@@ -275,7 +285,11 @@ extension BubbleImageParts on BCMessageBubbleInputs {
                   extra: {
                     'url': imageUrl,
                     'file': imageFile,
-                    'filename': event.body,
+                    'filename': sentFileName(
+                      event.content,
+                      event.body,
+                      msgtype: event.messageType,
+                    ),
                     'zoom': true,
                   },
                 ),

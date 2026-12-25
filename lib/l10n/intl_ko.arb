@@ -845,7 +845,6 @@
     "chatViewLabelExportFailed": "내보내기 실패",
     "chatViewLabelFailedToCreatePoll": "투표 생성 실패",
     "chatViewLabelFailedToLeave": "나가기 실패",
-    "chatViewLabelFailedToOpenJitsi": "Jitsi 열기 실패",
     "chatViewLabelFailedToOpenPrivateChat": "개인 채팅 열기 실패",
     "chatViewLabelFailedToRejoin": "재참가 실패",
     "chatViewLabelFailedToSendStateEvent": "상태 이벤트 전송 실패",
