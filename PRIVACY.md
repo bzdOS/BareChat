@@ -46,7 +46,9 @@ before the first login.
 While something is waiting to be sent, and after a sync request that the server
 did not answer, the app also asks your homeserver a small question
 (`/_matrix/client/versions`) on a new connection, to notice that the way to it
-is back. It carries none of your content and goes to nobody else.
+is back. It carries none of your content and goes to nobody else. After such a
+break or a sleep the app also asks your homeserver again for the list of devices
+of a room's members before it encrypts the next message to them.
 
 The Matrix protocol layer is [`matrix-rust-sdk`](https://github.com/matrix-org/matrix-rust-sdk),
 not a reimplementation in this repository.
@@ -115,8 +117,9 @@ send and receive in a permanent archive next to the store, encrypted with the
 same key. Where there is no platform secure storage, the archive's key is a file
 in the same directory, which protects nothing from someone who can read that
 directory. To play, share or open a file the app writes a plain, unencrypted
-working copy; these copies are removed when the app next starts and when you
-clear the media cache. *Settings → Media* can delete the archive.
+working copy. These copies are removed when you sign out, switch accounts or
+close the app, and when you clear the media cache; if the app ended before it
+could remove them, they are removed at the next start. *Settings → Media* can delete the archive.
 
 **Deletion by the other side.** A deletion or an edit is a request. Unless you
 turn on *Allow erase / no history*, what another person deleted or edited may

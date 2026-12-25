@@ -74,7 +74,11 @@ accounts.
 - A message waiting to be sent now leaves within seconds once the server is
   reachable again, instead of waiting out the old connection.
 - In encrypted rooms, a device the recipient had only just added could be unable
-  to read a message.
+  to read a message. It now can, including one typed without a network.
+- A photo or a video being sent is shown at once instead of "Image
+  unavailable".
+- A large file being uploaded no longer starts from the beginning after a short
+  break in the connection.
 - Linux packages name every library the app needs to start.
 - On a system without root certificates the app says so instead of crashing;
   plain http and the local agent keep working.
