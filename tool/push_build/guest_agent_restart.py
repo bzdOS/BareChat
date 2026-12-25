@@ -29,7 +29,8 @@
 # output:
 #   stdout: `ORPHANS guest_agent_restart: ...` when orphans were found or the
 #     search failed (never changes the exit code); then one line `OK guest_agent_restart: pid A -> B in Ns` or
-#     `FAIL guest_agent_restart: <reason>`; exit 0 / 1
+#     `FAIL guest_agent_restart: <reason>`; exit 0 / 1. Every answer of the guest that could
+#     not be used is printed before it as `ANSWER guest: ...` with exit code and text
 # sideEffects:
 #   - taskkill /T /F of orphaned guest process trees
 #   - guest-exec of a detached PowerShell that runs Restart-Service QEMU-GA
@@ -47,6 +48,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "windows"))
 import guest_agent as G  # noqa: E402
+import guest_answer as A  # noqa: E402
 
 POWERSHELL = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
 SERVICE = "QEMU-GA"
@@ -88,9 +90,8 @@ def host_alive(pid):
 # tags: [io]
 def stop_orphans(agent=None, alive=host_alive):
     try:
-        rc, out = G.run_encoded_ps(LIST_PS, POWERSHELL, 60, agent_fn=agent)
-        if rc != 0:
-            return "process list failed rc=%s" % rc
+        out = A.ask(LIST_PS, lambda s: G.run_encoded_ps(s, POWERSHELL, 60, agent_fn=agent),
+                    "process list")
         pids = []
         for line in (out or "").splitlines():
             head = line.split(None, 1)
@@ -109,15 +110,15 @@ def stop_orphans(agent=None, alive=host_alive):
 # END_STOP_ORPHANS
 
 
-# CONTRACT: -> agent PowerShell -> service process id (int) | None when the
-#   agent does not answer or the text is no number
-def agent_pid(agent=None, timeout=30):
+# CONTRACT: -> agent PowerShell -> service process id (int) | None when no usable
+#   answer came in `tries` tries (the restart loop asks once: the agent is down)
+def agent_pid(agent=None, timeout=30, tries=1, sleep=time.sleep, log=lambda line: None):
     try:
-        rc, out = G.run_encoded_ps(PID_PS, POWERSHELL, timeout, agent_fn=agent)
-    except Exception:   # agent down while it restarts
+        return int(A.ask(PID_PS, lambda s: G.run_encoded_ps(s, POWERSHELL, timeout, agent_fn=agent),
+                         "%s process id" % SERVICE, good=lambda t: t.strip().isdigit(),
+                         tries=tries, sleep=sleep, log=log).strip())
+    except A.NoAnswer:
         return None
-    text = (out or "").strip()
-    return int(text) if rc == 0 and text.isdigit() else None
 
 
 # CONTRACT: `sc qfailure` text (English or Russian Windows) -> True when a
@@ -136,15 +137,17 @@ def has_restart_action(text):
 # tags: [io]
 def restart_agent(agent=None, wait=120, clock=time.time, sleep=time.sleep):
     t0 = clock()
-    old = agent_pid(agent)
+    old = agent_pid(agent, tries=3, sleep=sleep, log=None)
     if old is None:
-        return False, "no %s process id before the restart" % SERVICE
+        return False, "no answer from the guest: %s process id before the restart" % SERVICE
     # without the SCM's restart action an ended agent stays down: never end it then
     try:
-        _, failure = G.run_encoded_ps(FAILURE_PS, POWERSHELL, 30, agent_fn=agent)
-    except Exception as exc:
-        return False, "sc qfailure %s: %s" % (SERVICE, exc)
+        failure = A.ask(FAILURE_PS, lambda s: G.run_encoded_ps(s, POWERSHELL, 30, agent_fn=agent),
+                        "sc qfailure %s" % SERVICE, good=lambda t: SERVICE in t, sleep=sleep)
+    except A.NoAnswer as exc:
+        return False, "%s; not ended" % exc
     if not has_restart_action(failure):
+        print("ANSWER guest: sc qfailure %s: %r" % (SERVICE, failure[:1500]))
         return False, "%s has no restart failure action; not ended" % SERVICE
     try:
         G.run_encoded_ps(KILL_PS, POWERSHELL, 30, agent_fn=agent)

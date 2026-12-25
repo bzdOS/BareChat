@@ -35,11 +35,13 @@ import argparse
 import io
 import os
 import sys
+import time
 import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "windows"))
 import guest_agent as G  # noqa: E402
+import guest_answer as A  # noqa: E402
 
 POWERSHELL = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
 # the cache build.ps1 points PUB_CACHE at
@@ -97,16 +99,22 @@ def pack(cache, pkgs):
 # START_SEED
 # CONTRACT: (lock text, host cache, run=run_encoded_ps, write=guest_write,
 #   tmp=guest tmp dir) -> (ok, text). Lists the guest cache, sends only what
-#   is missing; FAIL when the guest cannot be listed, a missing package is not
-#   in the host cache, or unpacking does not leave every package in place.
-def seed(lock_text, cache, run=None, write=None, tmp=None):
+#   is missing; FAIL when the guest gives no complete listing, a missing package
+#   is not in the host cache, or a second listing after unpacking does not name
+#   every package.
+def seed(lock_text, cache, run=None, write=None, tmp=None, sleep=time.sleep):
     run = run or G.run_encoded_ps
     write = write or G.guest_write
     need = lock_hosted(lock_text)
-    rc, out = run(LIST_PS, POWERSHELL, 120)
-    if rc != 0:
-        return False, "cannot list the guest pub cache (rc=%s): %s" % (rc, " ".join(out.split())[:120])
-    have = {x.strip() for x in out.splitlines() if x.strip()}
+
+    def cached():
+        out = A.ask(LIST_PS, lambda s: run(s, POWERSHELL, 120), "guest pub cache list", sleep=sleep)
+        return {x.strip() for x in out.splitlines() if x.strip()}
+
+    try:
+        have = cached()
+    except A.NoAnswer as e:
+        return False, "cannot list the guest pub cache: %s" % e
     missing = [p for p in need if p not in have]
     if not missing:
         return True, "nothing missing (%d hosted packages in the lock)" % len(need)
@@ -115,16 +123,18 @@ def seed(lock_text, cache, run=None, write=None, tmp=None):
         return False, "not in the host pub cache: %s" % ",".join(absent)
     dst = "%s\\bc-pub-seed-%d.zip" % (tmp or G.guest_tmp(), os.getpid())
     write(dst, blob)
-    names = ",".join("'%s'" % p for p in missing)
     rc, out = run(
         "$ErrorActionPreference='Stop'\n"
         "Expand-Archive -LiteralPath '%s' -DestinationPath '%s' -Force\n"
-        "Remove-Item -LiteralPath '%s'\n"
-        "foreach ($p in @(%s)) { if (-not (Test-Path ('%s\\hosted\\pub.dev\\' + $p))) { 'MISSING ' + $p } }\n"
-        % (dst, GUEST_CACHE, dst, names, GUEST_CACHE), POWERSHELL, 600)
-    left = [x.split(" ", 1)[1].strip() for x in out.splitlines() if x.startswith("MISSING ")]
-    if rc != 0 or left:
-        return False, "unpacking in the guest failed (rc=%s): %s" % (rc, ",".join(left) or " ".join(out.split())[:120])
+        "Remove-Item -LiteralPath '%s'\n" % (dst, GUEST_CACHE, dst), POWERSHELL, 600)
+    if rc != 0:
+        return False, "unpacking in the guest failed (rc=%s): %s" % (rc, " ".join(out.split())[:120])
+    try:
+        left = [p for p in missing if p not in cached()]
+    except A.NoAnswer as e:
+        return False, "cannot check the unpacked packages: %s" % e
+    if left:
+        return False, "unpacking in the guest failed: still missing %s" % ",".join(left)
     return True, "seeded %d: %s" % (len(missing), ",".join(missing))
 # END_SEED
 

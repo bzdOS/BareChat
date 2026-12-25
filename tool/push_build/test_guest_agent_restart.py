@@ -8,7 +8,8 @@
 # intent: Covers: the agent is ended only when the service has a restart failure action
 #   (English and Russian sc output); OK needs a new service process id, an answer of the
 #   old agent is not taken for the new one; a process id that never changes is FAIL with
-#   the old id; no process id before the restart is FAIL and nothing is ended.
+#   the old id; no process id before the restart is FAIL and nothing is ended. An empty, failed or
+#   foreign answer is asked again and, three times over, is "no answer", not a missing setting.
 #   stop_orphans ends only the trees whose host pid is dead, never raises, and main runs it.
 # context: Usage: python3 tool/push_build/test_guest_agent_restart.py; one summary line.
 # END_TEST_GUEST_AGENT_RESTART
@@ -34,15 +35,19 @@ class Guest:
         self.calls = []
 
     def run(self, script, powershell, timeout, agent_fn=None, **kw):
-        if script == M.PID_PS:
+        if script == M.A.marked(M.PID_PS):
             self.calls.append("pid")
             p = self.pids.pop(0) if self.pids else None
             if p is None:
                 raise M.G.GuestError("guest agent is not connected")
-            return 0, "%d\r\n" % p
-        if script == M.FAILURE_PS:
+            return 0, "%d\r\nEND|\r\n" % p
+        if script == M.A.marked(M.FAILURE_PS):
             self.calls.append("qfailure")
-            return 0, self.failure
+            answers = self.failure if isinstance(self.failure, list) else [self.failure]
+            text = answers.pop(0) if len(answers) > 1 else answers[0]
+            if isinstance(text, tuple):
+                return text
+            return 0, text + "END|\r\n" if text else ""
         if script == M.KILL_PS:
             self.calls.append("kill")
             raise M.G.GuestError("guest agent is not connected")
@@ -99,7 +104,22 @@ chk("pid unchanged: reason names the old pid", "pid 40 unchanged" in text, True)
 
 ok, text, calls = run([None], FAILURE_EN)
 chk("no pid before: FAIL", ok, False)
-chk("no pid before: nothing ended", calls, ["pid"])
+chk("no pid before: asked three times, nothing ended", calls, ["pid"] * 3)
+chk("no pid before: reason", text.startswith("no answer from the guest"), True)
+
+ok, text, calls = run([50, 51], ["", FAILURE_RU])
+chk("empty answer, then the full one: OK", (ok, calls.count("qfailure")), (True, 2))
+
+ok, text, calls = run([60], ["", "", ""])
+chk("three empty answers: FAIL, never ended", (ok, calls.count("qfailure"), "kill" in calls), (False, 3, False))
+chk("three empty answers: the reason says no answer", text.startswith("no answer from the guest"), True)
+chk("three empty answers: not reported as a missing setting", "no restart failure action" in text, False)
+
+ok, text, calls = run([70], [(1, "[SC] OpenService FAILED 1060\r\nEND|\r\n")])
+chk("failed sc: no answer, exit code in the reason", (ok, "rc=1" in text, calls.count("qfailure")), (False, True, 3))
+
+ok, text, calls = run([80], ["SERVICE_NAME: other\n"])
+chk("answer about another service: no answer", (ok, text.startswith("no answer")), (False, True))
 
 chk("restart check: English and Russian", (M.has_restart_action(FAILURE_EN), M.has_restart_action(FAILURE_RU), M.has_restart_action(FAILURE_NONE)), (True, True, False))
 
@@ -111,10 +131,10 @@ killed = []
 
 def guest_procs(listing):
     def run_ps(script, powershell, timeout, agent_fn=None, **kw):
-        if script == M.LIST_PS:
+        if script == M.A.marked(M.LIST_PS):
             if listing is None:
                 raise M.G.GuestError("guest agent is not connected")
-            return 0, listing
+            return 0, listing + "END|\r\n"
         killed.append(script)
         return 0, ""
     M.G.run_encoded_ps = run_ps

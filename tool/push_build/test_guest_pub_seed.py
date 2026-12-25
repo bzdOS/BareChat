@@ -80,7 +80,8 @@ def chk(name, got, want):
 class Guest:
     """Fake run_encoded_ps / guest_write: a set of package dirs, unpacks written zips."""
 
-    def __init__(self, have, list_rc=0, unpack=True):
+    def __init__(self, have, list_rc=0, unpack=True, empty=0):
+        self.empty = empty
         self.have = set(have)
         self.list_rc = list_rc
         self.unpack = unpack
@@ -88,8 +89,11 @@ class Guest:
         self.written = []
 
     def run(self, script, powershell, timeout, **kw):
-        if script == M.LIST_PS:
-            return self.list_rc, "\r\n".join(sorted(self.have)) + "\r\n"
+        if script == M.A.marked(M.LIST_PS):
+            if self.empty:
+                self.empty -= 1
+                return 0, ""
+            return self.list_rc, "\r\n".join(sorted(self.have)) + "\r\nEND|\r\n"
         if self.unpack:
             for path, blob in self.files.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as z:
@@ -97,8 +101,7 @@ class Guest:
                         if n.startswith(M.HOSTED + "/"):
                             self.have.add(n.split("/")[2])
             self.files.clear()
-        out = "".join("MISSING %s\r\n" % p for p in M.lock_hosted(LOCK) if p not in self.have)
-        return 0, out
+        return 0, ""
 
     def write(self, path, blob):
         self.written.append((path, zipfile.ZipFile(io.BytesIO(blob)).namelist()))
@@ -141,8 +144,16 @@ g = Guest({"args-2.7.0"}, unpack=False)
 ok, text = M.seed(LOCK, host_cache(["rfw-2.0.0"]), run=g.run, write=g.write, tmp="C:\\t")
 chk("still absent after unpacking: FAIL", (ok, text.startswith("unpacking in the guest failed")), (False, True))
 
+g = Guest({"args-2.7.0", "rfw-2.0.0"}, empty=1)
+ok, text = M.seed(LOCK, host_cache([]), run=g.run, write=g.write, tmp="C:\\t", sleep=lambda s: None)
+chk("empty listing, then the full one: nothing sent", (ok, g.written), (True, []))
+
+g = Guest({"args-2.7.0"}, empty=3)
+ok, text = M.seed(LOCK, host_cache(["rfw-2.0.0"]), run=g.run, write=g.write, tmp="C:\\t", sleep=lambda s: None)
+chk("three empty listings: no answer, nothing sent", (ok, "no answer from the guest" in text, g.written), (False, True, []))
+
 g = Guest(set(), list_rc=1)
-ok, text = M.seed(LOCK, host_cache(["rfw-2.0.0"]), run=g.run, write=g.write, tmp="C:\\t")
+ok, text = M.seed(LOCK, host_cache(["rfw-2.0.0"]), run=g.run, write=g.write, tmp="C:\\t", sleep=lambda s: None)
 chk("guest cannot be listed: FAIL, nothing written", (ok, g.written), (False, []))
 
 print("%d pass, %d fail" % (passed, failed))
