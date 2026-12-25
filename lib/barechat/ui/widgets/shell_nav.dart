@@ -16,6 +16,8 @@
 // END_SHELL_NAV
 import 'dart:async';
 
+import 'dart:math' as math;
+
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
@@ -109,25 +111,34 @@ class _ShellDestination extends StatelessWidget {
                 children: [
                   mark,
                   const SizedBox(height: 2),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: MediaQuery.withClampedTextScaling(
-                      // the bar has one height; past this the word would not fit
-                      maxScaleFactor: 1.3,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
+                  MediaQuery.withClampedTextScaling(
+                    // the bar has one height; past this the word would not fit
+                    maxScaleFactor: 1.3,
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final style = BCTokens.caption.copyWith(
+                          fontSize: BCTokens.sizeMeta,
+                          letterSpacing: 0,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: color,
+                        );
+                        return Text(
                           label,
                           maxLines: 1,
-                          style: BCTokens.caption.copyWith(
-                            fontSize: BCTokens.sizeMeta,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: color,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: TextScaler.noScaling,
+                          style: style.copyWith(
+                            fontSize: _captionSize(
+                              context,
+                              label,
+                              style,
+                              box.maxWidth,
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -163,6 +174,31 @@ class _ShellDestination extends StatelessWidget {
         ? withSemanticsId(id, node)
         : withSemanticsIdAndTooltip(id, label, node);
   }
+}
+
+/// The size of the word under a tab: as large as the system asks while it fits
+/// [maxWidth], and never smaller than the design's [style].
+double _captionSize(
+  BuildContext context,
+  String label,
+  TextStyle style,
+  double maxWidth,
+) {
+  final base = style.fontSize!;
+  final wanted = MediaQuery.textScalerOf(context).scale(base);
+  final painter = TextPainter(
+    text: TextSpan(
+      text: label,
+      style: DefaultTextStyle.of(
+        context,
+      ).style.merge(style.copyWith(fontSize: wanted)),
+    ),
+    textDirection: Directionality.of(context),
+    maxLines: 1,
+  )..layout();
+  final over = painter.width / maxWidth;
+  painter.dispose();
+  return over > 1 ? math.max(base, (wanted / over).floorToDouble()) : wanted;
 }
 
 /// The wide-window rail: the account on top, then chats, hub and discover;

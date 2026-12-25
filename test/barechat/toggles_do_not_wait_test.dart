@@ -45,6 +45,8 @@ const _swept = {
   'lib/barechat/ui/room_settings.dart',
   'lib/barechat/ui/theme_settings.dart',
   'lib/barechat/ui/user_settings.dart',
+  // the language picker of the user settings page
+  'lib/barechat/ui/widgets/language_picker.dart',
 };
 
 /// Files whose controls are not swept, with how many they hold: a new one

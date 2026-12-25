@@ -209,7 +209,7 @@ void main() {
       (tester) async {
         await pumpFullMenu(tester);
 
-        // Every DropdownMenuItem's Row includes a LocaleReviewBadge
+        // Every DropdownMenuItem's Wrap includes a LocaleReviewBadge
         // unconditionally -- the widget itself decides internally whether
         // to render the tag or SizedBox.shrink(). So the RIGHT sliver-
         // undercount assertion is against the total locale count
@@ -253,7 +253,7 @@ void main() {
         // Kabyle ('kab') carries no override in kLocaleReviewStatus, so it
         // takes the default: unreviewed, badge visible.
         final kabRow = find
-            .ancestor(of: find.text('Taqbaylit'), matching: find.byType(Row))
+            .ancestor(of: find.text('Taqbaylit'), matching: find.byType(Wrap))
             .first;
         expect(
           find.descendant(of: kabRow, matching: find.byType(LocaleReviewBadge)),
@@ -276,7 +276,7 @@ void main() {
         // translation) -- its row must carry no badge and no "Unreviewed"
         // text at all.
         final enRow = find
-            .ancestor(of: find.text('English'), matching: find.byType(Row))
+            .ancestor(of: find.text('English'), matching: find.byType(Wrap))
             .first;
         expect(
           find.descendant(of: enRow, matching: find.byType(LocaleReviewBadge)),

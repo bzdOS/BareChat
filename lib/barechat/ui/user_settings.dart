@@ -23,11 +23,10 @@ import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
-import 'package:barechat/barechat/features/locale_names.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
-import 'package:barechat/barechat/ui/widgets/locale_review_badge.dart';
+import 'package:barechat/barechat/ui/widgets/language_picker.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
@@ -1909,55 +1908,12 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     LayoutBuilder(
                       builder: (context, box) {
-                        final languagePicker = DropdownButton<String>(
-                          icon: const BCIcon(BCIcons.chevD),
-                          isExpanded: true,
-                          value: AppState().locale.isEmpty
-                              ? 'system'
-                              : AppState().locale,
-                          // REQ-L10N-001: offer every locale BareChat ships a
-                          // translation for, not just System/English/Russian —
-                          // labeled with each language's own native name so a
-                          // user can find it without already reading English.
-                          // REQ-L10N-005: every locale translates 100% of the
-                          // template's keys, but that was produced by
-                          // translation agents, not reviewed by a speaker —
-                          // LocaleReviewBadge marks the ones nobody has read
-                          // yet so the picker doesn't show them identically
-                          // to a genuinely reviewed one.
-                          items: [
-                            DropdownMenuItem(
-                              value: 'system',
-                              child: Text(l10n.systemTheme),
-                            ),
-                            for (final l in L10n.supportedLocales)
-                              DropdownMenuItem(
-                                value: l.toString(),
-                                // Scaled down rather than overflowing: the
-                                // name and its badge do not fit 140 dp for
-                                // every language and font.
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(localeNativeName(l)),
-                                      LocaleReviewBadge(locale: l),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null)
-                              storeChoice(
-                                context,
-                                () => AppState().setLocale(
-                                  v == 'system' ? '' : v,
-                                ),
-                              );
-                          },
+                        final languagePicker = BCLanguagePicker(
+                          value: AppState().locale,
+                          onChanged: (code) => storeChoice(
+                            context,
+                            () => AppState().setLocale(code),
+                          ),
                         );
                         // Beside the title the picker may only take what the
                         // tile can spare: at 266 dp the title was squeezed to a

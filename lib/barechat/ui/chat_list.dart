@@ -44,6 +44,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/domain/startup_progress.dart';
+import 'package:barechat/barechat/ui/widgets/primary_filter_chips.dart';
 import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/barechat/ui/room_directory.dart';
@@ -1980,7 +1981,6 @@ class BCChatListController extends BCChatListState
     final spaces = rooms.where((r) => r.isSpace).length;
     final direct = rooms.where((r) => r.isDirectChat && !r.isSpace).length;
     final groups = rooms.where((r) => !r.isDirectChat && !r.isSpace).length;
-    final fav = rooms.where((r) => r.isFavourite).length;
     final archived = _coreState.counts.archived;
     final unread = _unreadCount;
     // BCChatFilter.all deliberately has no entry here: its chip label
@@ -2015,79 +2015,39 @@ class BCChatListController extends BCChatListState
     };
     String filterLabel(BCChatFilter x) =>
         filterLabels[x] ?? (x.name[0].toUpperCase() + x.name.substring(1));
-    final texts = <BCChatFilter, String>{};
-    final chips = BCChatFilter.values.map((f) {
-      final selected = f == _filter;
-      final icons = {
-        BCChatFilter.all: BCIcons.infinity,
-        BCChatFilter.unread: BCIcons.envelope,
-        BCChatFilter.invites: BCIcons.userPlus,
-        BCChatFilter.spaces: BCIcons.fleet,
-        BCChatFilter.direct: BCIcons.user,
-        BCChatFilter.groups: BCIcons.users,
-        BCChatFilter.mentions: BCIcons.at,
-        BCChatFilter.muted: BCIcons.bellOff,
-        BCChatFilter.fav: BCIcons.starFill,
-        BCChatFilter.archived: BCIcons.archive,
-      };
-      final chipText = f == BCChatFilter.unread && unread > 0
-          ? '${filterLabel(BCChatFilter.unread)} ($unread)'
-          : f == BCChatFilter.invites && invites > 0
-          ? l10n.chatListFilterInvitesTotal(invites)
-          : f == BCChatFilter.muted && muted > 0
-          ? '${filterLabel(BCChatFilter.muted)} ($muted)'
-          : f == BCChatFilter.spaces && spaces > 0
-          ? l10n.chatListFilterSpacesTotal(spaces)
-          : f == BCChatFilter.direct && direct > 0
-          ? l10n.chatListFilterDirectTotal(direct)
-          : f == BCChatFilter.groups && groups > 0
-          ? '${filterLabel(BCChatFilter.groups)} ($groups)'
-          : f == BCChatFilter.archived && archived > 0
-          ? '${filterLabel(BCChatFilter.archived)} ($archived)'
-          : filterLabel(f);
-      texts[f] = chipText;
-      final chip = SizedBox(
-        height: 48,
-        child: FilterChip(
-        // Scale down rather than clip when even a full-width row cannot hold
-        // the label (long translation, large text scale).
-        label: FittedBox(fit: BoxFit.scaleDown, child: Text(chipText)),
-        avatar: f == BCChatFilter.fav && fav > 0
-            ? Badge(
-                label: Text('$fav'),
-                isLabelVisible: true,
-                child: BCIcon(icons[f]!, size: 16),
-              )
-            : f == BCChatFilter.invites
-            ? Tooltip(
-                message: L10n.of(context).chatListInvitesWaitingTooltip,
-                child: BCIcon(icons[f]!, size: 16),
-              )
-            : BCIcon(icons[f]!, size: 16),
-        selected: selected,
-        onSelected: (_) => setState(() {
-          _filter = f;
-          unawaited(_app.setRoomListFilter(f.name));
-        }),
-        visualDensity: VisualDensity.standard,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-      ),
-      );
-      return Padding(
-        padding: const EdgeInsets.only(right: 6),
-        // BCChatFilter.all has no Tooltip: its own chip label already reads
-        // "All (N total)", and a 'Show all chats' tooltip only restated that
-        // in different words — a second, synonymous accessible name for the
-        // same chip (device accessibility-tree pass on the Android test device). Every
-        // other filter's tooltip carries information the label doesn't.
-        child: f == BCChatFilter.all
-            ? chip
-            : Tooltip(
-                message: chipTooltips[f] ?? l10n.chatListChipTipGeneric(filterLabel(f)),
-                child: chip,
-              ),
-      );
-    }).toList();
+    final texts = <BCChatFilter, String>{
+      for (final f in BCChatFilter.values)
+        f: f == BCChatFilter.unread && unread > 0
+            ? '${filterLabel(BCChatFilter.unread)} ($unread)'
+            : f == BCChatFilter.invites && invites > 0
+            ? l10n.chatListFilterInvitesTotal(invites)
+            : f == BCChatFilter.muted && muted > 0
+            ? '${filterLabel(BCChatFilter.muted)} ($muted)'
+            : f == BCChatFilter.spaces && spaces > 0
+            ? l10n.chatListFilterSpacesTotal(spaces)
+            : f == BCChatFilter.direct && direct > 0
+            ? l10n.chatListFilterDirectTotal(direct)
+            : f == BCChatFilter.groups && groups > 0
+            ? '${filterLabel(BCChatFilter.groups)} ($groups)'
+            : f == BCChatFilter.archived && archived > 0
+            ? '${filterLabel(BCChatFilter.archived)} ($archived)'
+            : filterLabel(f),
+    };
+    BCFilterChipData chip(BCChatFilter f, BCGlyph icon, {String short = ''}) =>
+        BCFilterChipData(
+          icon: icon,
+          text: texts[f]!,
+          short: short,
+          // All has no tooltip: its own word already names it, and 'Show all
+          // chats' was a second, synonymous accessible name for the same chip
+          // (device accessibility-tree pass on the Android test device).
+          tooltip: chipTooltips[f],
+          selected: f == _filter,
+          onSelect: () => setState(() {
+            _filter = f;
+            unawaited(_app.setRoomListFilter(f.name));
+          }),
+        );
     // UX242 (1): the filter row is ONE line at every window size and is never
     // a scroll viewport (REQ-THEME-037: a viewport clips whichever chip
     // straddles its edge, leaving it unaddressable). All and Unread stay as
@@ -2171,16 +2131,18 @@ class BCChatListController extends BCChatListState
     ));
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      // The filter row must stay on one line (UX242 (1)): a Row whose chips
-      // are Flexible, so a long translation shrinks the chip label (it is a
-      // scale-down FittedBox) rather than pushing the More button onto a
-      // second line at phone width.
-      child: Row(
-        children: [
-          for (final f in BCChatFilter.values.where(primary.contains))
-            Flexible(child: chips[BCChatFilter.values.indexOf(f)]),
-          SizedBox(width: 48, height: 48, child: more),
+      // One line (UX242 (1)) with the labels at their own size: a narrow row
+      // costs the chips padding and icons, never the size of their text.
+      child: BCPrimaryFilterChips(
+        chips: [
+          chip(BCChatFilter.all, BCIcons.infinity),
+          chip(
+            BCChatFilter.unread,
+            BCIcons.envelope,
+            short: unread > 0 ? '$unread' : '',
+          ),
         ],
+        trailing: more,
       ),
     );
   }

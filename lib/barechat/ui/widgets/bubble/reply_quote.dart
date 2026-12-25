@@ -243,101 +243,105 @@ extension BubbleReplyQuote on BCMessageBubbleInputs {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // The whole header line scales down (never ellipsizes the
-                  // sender) when sender + timestamp exceed a narrow bubble.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  // Sender and time share a line while they fit; in a narrow
+                  // bubble the time takes a line of its own, both at full size.
+                  Wrap(
+                    spacing: 5,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Tooltip(
-                        message:
-                            l10n?.chatViewReplyTapToJumpTooltip ??
-                            'This message is a reply — tap to jump',
-                        child: Text(
-                          '↪',
-                          style: TextStyle(
-                            fontSize: BCTokens.sizeBodySmall,
-                            color: outgoing
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Tooltip(
-                        message: shortSenderId(original.senderId ?? ''),
-                        child: Container(
-                          padding: const EdgeInsets.all(1),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: senderColor(original.senderId, BCPalette.of(context)),
-                              width: 2,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Tooltip(
+                            message:
+                                l10n?.chatViewReplyTapToJumpTooltip ??
+                                'This message is a reply — tap to jump',
+                            child: Text(
+                              '↪',
+                              style: TextStyle(
+                                fontSize: BCTokens.sizeBodySmall,
+                                color: outgoing
+                                    ? theme.colorScheme.onPrimary
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
-                          child: BCAvatar(
-                            radius: 8,
-                            name: avatarInitialName(original.senderName, original.senderId),
-                            resolveMxc: resolveMxc,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      // REQ-THEME-019: NOT converted this pass — same
-                      // onLongPress-only shape as the header sender-name copy
-                      // above, and the same reasoning applies: InkWell's
-                      // keyboard Enter/Space activation only ever invokes
-                      // `onTap` (see Flutter's InkResponse.simulateTap), never
-                      // `onLongPress`, so wrapping this in InkWell as-is would
-                      // make it Tab-focusable but silently do nothing on
-                      // Enter/Space — a discoverable dead end, arguably worse
-                      // than today's status quo. Wiring `onTap` to the same
-                      // copy action to fix that would mean a plain tap on this
-                      // reply-quote sender name — inside the swipe-to-reply/
-                      // tap-to-select gesture region — no longer falls through
-                      // to the ancestor's tap handling, a real behavior change
-                      // this pass isn't confident enough to make without
-                      // deeper testing. See REQ-THEME-019.
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 160),
-                        child: Tooltip(
-                        message: original.senderId ?? '',
-                        child: GestureDetector(
-                          onLongPress: () {
-                            bcHapticFeedback(); // REQ-PLAT-020
-                            Clipboard.setData(
-                              ClipboardData(text: original.senderId ?? ''),
-                            );
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    l10n?.chatViewSenderIdCopiedMessage ??
-                                        'Sender ID copied',
-                                  ),
-                                  duration: Duration(seconds: 2),
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: shortSenderId(original.senderId ?? ''),
+                            child: Container(
+                              padding: const EdgeInsets.all(1),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: senderColor(original.senderId, BCPalette.of(context)),
+                                  width: 2,
                                 ),
-                              );
-                          },
-                          child: Text(
-                            sender,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: BCTokens.sizeMeta,
-                              fontWeight: FontWeight.w700,
-                              color: outgoing
-                                  ? theme.colorScheme.primary
-                                  : senderColor(original.senderId, BCPalette.of(context)),
+                              ),
+                              child: BCAvatar(
+                                radius: 8,
+                                name: avatarInitialName(original.senderName, original.senderId),
+                                resolveMxc: resolveMxc,
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 5),
+                          // REQ-THEME-019: NOT converted this pass — same
+                          // onLongPress-only shape as the header sender-name copy
+                          // above, and the same reasoning applies: InkWell's
+                          // keyboard Enter/Space activation only ever invokes
+                          // `onTap` (see Flutter's InkResponse.simulateTap), never
+                          // `onLongPress`, so wrapping this in InkWell as-is would
+                          // make it Tab-focusable but silently do nothing on
+                          // Enter/Space — a discoverable dead end, arguably worse
+                          // than today's status quo. Wiring `onTap` to the same
+                          // copy action to fix that would mean a plain tap on this
+                          // reply-quote sender name — inside the swipe-to-reply/
+                          // tap-to-select gesture region — no longer falls through
+                          // to the ancestor's tap handling, a real behavior change
+                          // this pass isn't confident enough to make without
+                          // deeper testing. See REQ-THEME-019.
+                          Flexible(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 160),
+                              child: Tooltip(
+                                message: original.senderId ?? '',
+                                child: GestureDetector(
+                                  onLongPress: () {
+                                    bcHapticFeedback(); // REQ-PLAT-020
+                                    Clipboard.setData(
+                                      ClipboardData(text: original.senderId ?? ''),
+                                    );
+                                    ScaffoldMessenger.of(context)
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            l10n?.chatViewSenderIdCopiedMessage ??
+                                                'Sender ID copied',
+                                          ),
+                                          duration: Duration(seconds: 2),
+                                        ),
+                                      );
+                                  },
+                                  child: Text(
+                                    sender,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: BCTokens.sizeMeta,
+                                      fontWeight: FontWeight.w700,
+                                      color: outgoing
+                                          ? theme.colorScheme.primary
+                                          : senderColor(original.senderId, BCPalette.of(context)),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      ),
-                      const SizedBox(width: 5),
                       Tooltip(
                         message:
                             l10n?.chatViewOriginalTimeTooltip ?? 'Original time',
@@ -355,7 +359,6 @@ extension BubbleReplyQuote on BCMessageBubbleInputs {
                         ),
                       ),
                     ],
-                  ),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,

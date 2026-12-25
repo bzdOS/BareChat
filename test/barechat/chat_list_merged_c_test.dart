@@ -135,11 +135,10 @@ void main() {
       expect(find.text('Все'), findsOneWidget);
       expect(find.textContaining('Непрочитанные'), findsOneWidget);
       // Labels are shown at natural size, not scaled down to fit.
-      for (final t in tester.widgetList<FittedBox>(
+      expect(
         find.descendant(of: chips, matching: find.byType(FittedBox)),
-      )) {
-        expect(t.fit, BoxFit.scaleDown);
-      }
+        findsNothing,
+      );
       final more = tester.getRect(find.byKey(ChatlistKeys.moreFilters));
       expect(more.top, lessThan(a.bottom), reason: 'More button wrapped');
     });
