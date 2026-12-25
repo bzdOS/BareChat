@@ -122,10 +122,6 @@ UNREACHED = {
     'lib/barechat/ui/story_composer.dart StoryComposerPage': "opened only from the stories feed",
     'lib/barechat/ui/story_visibility_settings.dart BCStoryVisibilitySettings':
         "stories: its entry and route are out of the settings; the code is kept (25.12)",
-    'lib/barechat/ui/chat_view.dart _showScheduleSendSheet':
-        "Send later: the button returns with the new composer",
-    'lib/barechat/ui/widgets/chat_input.dart BCInputBar.onScheduleSend':
-        "Send later: the button returns with the new composer",
     'lib/barechat/ui/widgets/bubble/inputs.dart BCMessageBubbleInputs.onSelectableTap':
         "only compared with null for a tooltip and passed by nobody",
     'lib/barechat/ui/image_editor.dart BCImageEditor':
