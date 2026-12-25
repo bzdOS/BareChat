@@ -3225,11 +3225,20 @@ Future<void> runStep(
       case 'expect-count':
         expect(_find(s, sid!), findsNWidgets(int.parse(_text(s, english))));
       case 'expect-text':
-        final text = find.text(_text(s, english));
-        expect(
-          sid == null ? text : find.descendant(of: _find(s, sid), matching: text),
-          findsWidgets,
-        );
+        final word = _text(s, english);
+        var shown = sid == null
+            ? find.text(word)
+            : find.descendant(of: _find(s, sid), matching: find.text(word));
+        // an element drawn as a picture says its word as the accessible name
+        if (sid != null && shown.evaluate().isEmpty) {
+          shown = find.descendant(
+            of: _find(s, sid),
+            matching: find.byWidgetPredicate(
+              (w) => w is Icon && w.semanticLabel == word,
+            ),
+          );
+        }
+        expect(shown, findsWidgets);
       case 'check':
         final el = _find(s, sid!);
         expect(el, findsWidgets);
