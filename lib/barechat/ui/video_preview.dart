@@ -153,21 +153,23 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
     final chosen = await showModalBottomSheet<double>(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final speed in _speeds)
-              ListTile(
-                leading: BCIcon(
-                  speed == _speed ? BCIcons.checkCircle : BCIcons.gauge,
-                  color: speed == _speed
-                      ? Theme.of(ctx).colorScheme.primary
-                      : null,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final speed in _speeds)
+                ListTile(
+                  leading: BCIcon(
+                    speed == _speed ? BCIcons.checkCircle : BCIcons.gauge,
+                    color: speed == _speed
+                        ? Theme.of(ctx).colorScheme.primary
+                        : null,
+                  ),
+                  title: Text(_speedLabel(speed)),
+                  onTap: () => Navigator.pop(ctx, speed),
                 ),
-                title: Text(_speedLabel(speed)),
-                onTap: () => Navigator.pop(ctx, speed),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

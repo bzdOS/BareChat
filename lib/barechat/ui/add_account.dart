@@ -32,5 +32,8 @@ Future<T?> showAdaptiveSheet<T>(
       ),
     );
   }
-  return showModalBottomSheet<T>(context: context, builder: builder);
+  return showModalBottomSheet<T>(
+    context: context,
+    builder: (ctx) => SingleChildScrollView(child: builder(ctx)),
+  );
 }

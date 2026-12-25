@@ -857,28 +857,30 @@ class _BCInputBarState extends State<BCInputBar> {
     final selected = await showModalBottomSheet<Duration>(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            withSemanticsId(ChatIds.selfDestructOff, ListTile(
-              leading: const Icon(Icons.timer_off_outlined),
-              title: Text(Localizations.of<L10n>(ctx, L10n)?.stateOff ?? 'Off'),
-              selected: widget.selfDestructTimer == null,
-              onTap: () => Navigator.pop(ctx, _selfDestructOff),
-            )),
-            for (final d in kSelfDestructPresets)
-              ListTile(
-                leading: const Icon(Icons.timer_outlined),
-                title: Text(
-                  Localizations.of<L10n>(ctx, L10n)?.selfDestructDisappearsAfter(
-                        selfDestructDurationLabel(d, Localizations.of<L10n>(ctx, L10n)),
-                      ) ??
-                      'Disappears after ${selfDestructDurationLabel(d)}',
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              withSemanticsId(ChatIds.selfDestructOff, ListTile(
+                leading: const Icon(Icons.timer_off_outlined),
+                title: Text(Localizations.of<L10n>(ctx, L10n)?.stateOff ?? 'Off'),
+                selected: widget.selfDestructTimer == null,
+                onTap: () => Navigator.pop(ctx, _selfDestructOff),
+              )),
+              for (final d in kSelfDestructPresets)
+                ListTile(
+                  leading: const Icon(Icons.timer_outlined),
+                  title: Text(
+                    Localizations.of<L10n>(ctx, L10n)?.selfDestructDisappearsAfter(
+                          selfDestructDurationLabel(d, Localizations.of<L10n>(ctx, L10n)),
+                        ) ??
+                        'Disappears after ${selfDestructDurationLabel(d)}',
+                  ),
+                  selected: widget.selfDestructTimer == d,
+                  onTap: () => Navigator.pop(ctx, d),
                 ),
-                selected: widget.selfDestructTimer == d,
-                onTap: () => Navigator.pop(ctx, d),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

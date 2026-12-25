@@ -82,102 +82,104 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
     ).toLocal();
     final receipts = _receipts ?? const <Map<String, dynamic>>[];
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(BCTokens.space16, BCTokens.space16, BCTokens.space16, BCTokens.space16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n?.messageInfo ?? 'Message Info',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                BCIcon(BCIcons.send, size: 16, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  l10n?.chatViewMessageInfoSentAt(
-                        fullTimestamp(sentTs, locale),
-                      ) ??
-                      'Sent · ${fullTimestamp(sentTs, locale)}',
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n?.chatViewReadByLabel ?? 'Read by',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(BCTokens.space16, BCTokens.space16, BCTokens.space16, BCTokens.space16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n?.messageInfo ?? 'Message Info',
+                style: theme.textTheme.titleMedium,
               ),
-            ),
-            const SizedBox(height: 4),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: BCTokens.space8),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            else if (receipts.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                child: Text(
-                  l10n?.chatViewNoReadReceiptsLabel ??
-                      'No one has read this message yet.',
-                  style: TextStyle(
-                    fontStyle: FontStyle.italic,
-                    color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  BCIcon(BCIcons.send, size: 16, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Text(
+                    l10n?.chatViewMessageInfoSentAt(
+                          fullTimestamp(sentTs, locale),
+                        ) ??
+                        'Sent · ${fullTimestamp(sentTs, locale)}',
                   ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n?.chatViewReadByLabel ?? 'Read by',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-              )
-            else
-              ...receipts.map((r) {
-                final uid = r['user_id']?.toString() ?? '';
-                final ts = (r['ts'] as num?)?.toInt() ?? 0;
-                final tsLabel = ts > 0
-                    ? fullTimestamp(
-                        DateTime.fromMillisecondsSinceEpoch(ts).toLocal(),
-                        locale,
-                      )
-                    : 'unknown time';
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space2),
-                  child: Row(
-                    children: [
-                      BCIcon(
-                        BCIcons.checks,
-                        size: 14,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '${shortSenderId(uid)} · $tsLabel',
-                          style: const TextStyle(fontSize: BCTokens.sizeBody),
-                          overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: BCTokens.space8),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else if (receipts.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
+                  child: Text(
+                    l10n?.chatViewNoReadReceiptsLabel ??
+                        'No one has read this message yet.',
+                    style: TextStyle(
+                      fontStyle: FontStyle.italic,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              else
+                ...receipts.map((r) {
+                  final uid = r['user_id']?.toString() ?? '';
+                  final ts = (r['ts'] as num?)?.toInt() ?? 0;
+                  final tsLabel = ts > 0
+                      ? fullTimestamp(
+                          DateTime.fromMillisecondsSinceEpoch(ts).toLocal(),
+                          locale,
+                        )
+                      : 'unknown time';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space2),
+                    child: Row(
+                      children: [
+                        BCIcon(
+                          BCIcons.checks,
+                          size: 14,
+                          color: theme.colorScheme.primary,
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            const SizedBox(height: 10),
-            Text(
-              l10n?.chatViewDeliveredExplanationNote ??
-                  'Matrix has no separate "delivered" state beyond the homeserver '
-                      'accepting the message (Sent, above) — only public read '
-                      'receipts are shown here.',
-              style: TextStyle(
-                fontSize: BCTokens.sizeChip,
-                fontStyle: FontStyle.italic,
-                color: theme.colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${shortSenderId(uid)} · $tsLabel',
+                            style: const TextStyle(fontSize: BCTokens.sizeBody),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              const SizedBox(height: 10),
+              Text(
+                l10n?.chatViewDeliveredExplanationNote ??
+                    'Matrix has no separate "delivered" state beyond the homeserver '
+                        'accepting the message (Sent, above) — only public read '
+                        'receipts are shown here.',
+                style: TextStyle(
+                  fontSize: BCTokens.sizeChip,
+                  fontStyle: FontStyle.italic,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

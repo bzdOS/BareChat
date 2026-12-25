@@ -78,18 +78,20 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final d in _distributors)
-              ListTile(
-                title: Text(d),
-                trailing: d == _currentDistributor
-                    ? const BCIcon(BCIcons.checkCircle)
-                    : null,
-                onTap: () => Navigator.pop(ctx, d),
-              ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final d in _distributors)
+                ListTile(
+                  title: Text(d),
+                  trailing: d == _currentDistributor
+                      ? const BCIcon(BCIcons.checkCircle)
+                      : null,
+                  onTap: () => Navigator.pop(ctx, d),
+                ),
+            ],
+          ),
         ),
       ),
     );

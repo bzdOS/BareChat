@@ -4067,35 +4067,37 @@ class BCChatViewController extends BCChatViewState
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 12, bottom: 4),
-                child: Text(
-                  L10n.of(ctx).roomSettingsTopicLabel,
-                  style: Theme.of(ctx).textTheme.titleMedium,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, bottom: 4),
+                  child: Text(
+                    L10n.of(ctx).roomSettingsTopicLabel,
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              SelectableText(topic, style: Theme.of(ctx).textTheme.bodyLarge),
-              const SizedBox(height: 8),
-              ListTile(
-                leading: const BCIcon(BCIcons.copy),
-                title: Text(L10n.of(ctx).chatViewCopyTopic),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: topic));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(L10n.of(context).chatViewTopicCopied),
-                    ),
-                  );
-                },
-              ),
-            ],
+                SelectableText(topic, style: Theme.of(ctx).textTheme.bodyLarge),
+                const SizedBox(height: 8),
+                ListTile(
+                  leading: const BCIcon(BCIcons.copy),
+                  title: Text(L10n.of(ctx).chatViewCopyTopic),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: topic));
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(L10n.of(context).chatViewTopicCopied),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -4700,74 +4702,76 @@ class BCChatViewController extends BCChatViewState
           final scheduled = AppState().scheduledSend.forRoom(widget.roomId);
           final unavailable = AppState().scheduledSend.unavailable;
           return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    L10n.of(context).chatViewScheduledMessagesTitle,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                for (final account in unavailable)
-                  withSemanticsId(
-                    ChatIds.scheduledUnavailable,
-                    ListTile(
-                      leading: const BCIcon(BCIcons.lock),
-                      title: Text(
-                        account.isEmpty
-                            ? L10n.of(context).chatViewScheduledUnavailable
-                            : L10n.of(
-                                context,
-                              ).chatViewScheduledUnavailableOf(account),
-                        key: ChatKeys.scheduledUnavailable(account),
-                      ),
-                    ),
-                  ),
-                if (scheduled.isEmpty && unavailable.isEmpty)
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: withSemanticsId(
-                      ChatIds.scheduledEmpty,
-                      Text(
-                        L10n.of(context).chatViewNoScheduledMessages,
-                        key: ChatKeys.scheduledEmpty,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Text(
+                      L10n.of(context).chatViewScheduledMessagesTitle,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  for (final account in unavailable)
+                    withSemanticsId(
+                      ChatIds.scheduledUnavailable,
+                      ListTile(
+                        leading: const BCIcon(BCIcons.lock),
+                        title: Text(
+                          account.isEmpty
+                              ? L10n.of(context).chatViewScheduledUnavailable
+                              : L10n.of(
+                                  context,
+                                ).chatViewScheduledUnavailableOf(account),
+                          key: ChatKeys.scheduledUnavailable(account),
+                        ),
                       ),
                     ),
-                  )
-                else if (scheduled.isNotEmpty)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 320),
-                    key: ChatKeys.scheduledList,
-                    child: Semantics(identifier: ChatIds.scheduledList, explicitChildNodes: true, child: ListView(
-                      shrinkWrap: true,
-                      children: [
-                        for (final m in scheduled)
-                          Semantics(identifier: ChatIds.scheduledRow, explicitChildNodes: true, child: ListTile(
-                            key: ChatKeys.scheduledRow(m.id),
-                            leading: const Icon(Icons.schedule_send_outlined),
-                            title: Text(
-                              m.text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: _scheduledStatus(context, m),
-                            trailing: withSemanticsId(ChatIds.scheduledCancel, IconButton(
-                              key: ChatKeys.scheduledCancel(m.id),
-                              icon: const BCIcon(BCIcons.x),
-                              tooltip: L10n.of(
-                                context,
-                              ).chatViewCancelScheduledTooltip,
-                              onPressed: () =>
-                                  AppState().scheduledSend.cancel(m.id),
+                  if (scheduled.isEmpty && unavailable.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: withSemanticsId(
+                        ChatIds.scheduledEmpty,
+                        Text(
+                          L10n.of(context).chatViewNoScheduledMessages,
+                          key: ChatKeys.scheduledEmpty,
+                        ),
+                      ),
+                    )
+                  else if (scheduled.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 320),
+                      key: ChatKeys.scheduledList,
+                      child: Semantics(identifier: ChatIds.scheduledList, explicitChildNodes: true, child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final m in scheduled)
+                            Semantics(identifier: ChatIds.scheduledRow, explicitChildNodes: true, child: ListTile(
+                              key: ChatKeys.scheduledRow(m.id),
+                              leading: const Icon(Icons.schedule_send_outlined),
+                              title: Text(
+                                m.text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: _scheduledStatus(context, m),
+                              trailing: withSemanticsId(ChatIds.scheduledCancel, IconButton(
+                                key: ChatKeys.scheduledCancel(m.id),
+                                icon: const BCIcon(BCIcons.x),
+                                tooltip: L10n.of(
+                                  context,
+                                ).chatViewCancelScheduledTooltip,
+                                onPressed: () =>
+                                    AppState().scheduledSend.cancel(m.id),
+                              )),
                             )),
-                          )),
-                      ],
-                    )),
-                  ),
-              ],
+                        ],
+                      )),
+                    ),
+                ],
+              ),
             ),
           );
         },
@@ -9717,114 +9721,116 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     final m = _member;
     final l10n = L10n.of(context);
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BCAvatar(
-              radius: 32,
-              avatarUrl: m?.avatarUrl,
-              name: avatarInitialName(m?.displayName, widget.userId),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              m?.displayName ?? widget.userId,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            Text(
-              widget.userId,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BCAvatar(
+                radius: 32,
+                avatarUrl: m?.avatarUrl,
+                name: avatarInitialName(m?.displayName, widget.userId),
               ),
-            ),
-            const SizedBox(height: 16),
-            ListTile(
-              leading: const BCIcon(BCIcons.copy),
-              title: Text(l10n.memberListCopyUserId),
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: widget.userId));
-                Navigator.pop(context);
-              },
-            ),
-            ListTile(
-              leading: const BCIcon(BCIcons.thread),
-              title: Text(l10n.chatViewDirectMessage),
-              onTap: () async {
-                final dmId = await widget.backend.createRoom(
-                  isDm: true,
-                  inviteUserIds: [widget.userId],
-                );
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                if (dmId != null) context.push(roomLocation(dmId));
-              },
-            ),
-            // REQ-PLAT-014 / FC #715: export this Matrix contact to the OS
-            // address book. Desktop-only — Linux (GNOME Contacts etc.) and
-            // macOS (Contacts.app) both have a standard .vcf handler; that's
-            // not something meaningfully exercised/expected on mobile here.
-            if (!kIsWeb &&
-                (Platform.isLinux || Platform.isMacOS || Platform.isWindows))
+              const SizedBox(height: 8),
+              Text(
+                m?.displayName ?? widget.userId,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text(
+                widget.userId,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 16),
               ListTile(
-                leading: const Icon(Icons.contact_page_outlined),
-                title: Text(l10n.chatViewSaveToContacts),
-                onTap: () async {
-                  final navigator = Navigator.of(context);
-                  final messenger = ScaffoldMessenger.of(context);
-                  final ok = await exportUserToContacts(
-                    userId: widget.userId,
-                    displayName: m?.displayName,
-                  );
-                  if (!context.mounted) return;
-                  navigator.pop();
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        ok
-                            ? l10n.chatViewOpeningContactCard
-                            : l10n.chatViewCouldNotExportContact,
-                      ),
-                    ),
-                  );
+                leading: const BCIcon(BCIcons.copy),
+                title: Text(l10n.memberListCopyUserId),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: widget.userId));
+                  Navigator.pop(context);
                 },
               ),
-            if (m?.membership == 'join' || m?.membership == null)
               ListTile(
-                leading: const BCIcon(BCIcons.block),
-                title: Text(l10n.memberListKick),
+                leading: const BCIcon(BCIcons.thread),
+                title: Text(l10n.chatViewDirectMessage),
                 onTap: () async {
-                  final ok = await confirmDialog(
-                    context,
-                    title: l10n.chatViewKickUserTitle,
-                    message: l10n.chatViewRemoveFromRoomMessage(
-                      m?.displayName ?? widget.userId,
-                    ),
-                    confirmLabel: l10n.memberListKick,
-                    destructive: true,
+                  final dmId = await widget.backend.createRoom(
+                    isDm: true,
+                    inviteUserIds: [widget.userId],
                   );
-                  if (!ok || !context.mounted) return;
-                  final messenger = ScaffoldMessenger.of(context);
+                  if (!context.mounted) return;
                   Navigator.pop(context);
-                  try {
-                    await widget.backend.kickUser(widget.roomId, widget.userId);
-                  } catch (e) {
-                    // This sheet is already dismissed by the time the kick
-                    // round trip fails, so without this the user has no way to
-                    // learn the member is still in the room short of
-                    // re-checking the member list.
+                  if (dmId != null) context.push(roomLocation(dmId));
+                },
+              ),
+              // REQ-PLAT-014 / FC #715: export this Matrix contact to the OS
+              // address book. Desktop-only — Linux (GNOME Contacts etc.) and
+              // macOS (Contacts.app) both have a standard .vcf handler; that's
+              // not something meaningfully exercised/expected on mobile here.
+              if (!kIsWeb &&
+                  (Platform.isLinux || Platform.isMacOS || Platform.isWindows))
+                ListTile(
+                  leading: const Icon(Icons.contact_page_outlined),
+                  title: Text(l10n.chatViewSaveToContacts),
+                  onTap: () async {
+                    final navigator = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
+                    final ok = await exportUserToContacts(
+                      userId: widget.userId,
+                      displayName: m?.displayName,
+                    );
+                    if (!context.mounted) return;
+                    navigator.pop();
                     messenger.showSnackBar(
                       SnackBar(
                         content: Text(
-                          '${l10n.memberListFailedToKick}: ${friendlyError(e, l10n)}',
+                          ok
+                              ? l10n.chatViewOpeningContactCard
+                              : l10n.chatViewCouldNotExportContact,
                         ),
                       ),
                     );
-                  }
-                },
-              ),
-          ],
+                  },
+                ),
+              if (m?.membership == 'join' || m?.membership == null)
+                ListTile(
+                  leading: const BCIcon(BCIcons.block),
+                  title: Text(l10n.memberListKick),
+                  onTap: () async {
+                    final ok = await confirmDialog(
+                      context,
+                      title: l10n.chatViewKickUserTitle,
+                      message: l10n.chatViewRemoveFromRoomMessage(
+                        m?.displayName ?? widget.userId,
+                      ),
+                      confirmLabel: l10n.memberListKick,
+                      destructive: true,
+                    );
+                    if (!ok || !context.mounted) return;
+                    final messenger = ScaffoldMessenger.of(context);
+                    Navigator.pop(context);
+                    try {
+                      await widget.backend.kickUser(widget.roomId, widget.userId);
+                    } catch (e) {
+                      // This sheet is already dismissed by the time the kick
+                      // round trip fails, so without this the user has no way to
+                      // learn the member is still in the room short of
+                      // re-checking the member list.
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            '${l10n.memberListFailedToKick}: ${friendlyError(e, l10n)}',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );
