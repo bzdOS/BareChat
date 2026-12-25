@@ -26,7 +26,9 @@ def mutated(old, new):
     return GOOD.replace(old, new, 1)
 
 
-WAKE = "    client.send_queue().set_enabled(true).await;\n"
+GLOBAL = "        client.send_queue().set_enabled(true).await;\n"
+STOP = "        room.send_queue().set_enabled(false);\n"
+ONE = "if let Some(room) = client.get_room(room_id) { room.send_queue().set_enabled(true); }"
 fails = 0
 def expect(name, code, got):
     global fails
@@ -36,11 +38,14 @@ def expect(name, code, got):
 
 expect("untouched source passes", 0, run(GOOD))
 expect("set_enabled in another file", 1, run(GOOD, "fn f(c: &C) { c.send_queue().set_enabled(true); }\n"))
-expect("global wake only when nothing is held", 1, run(mutated(WAKE, "    if held.is_empty() { client.send_queue().set_enabled(true).await; }\n")))
-expect("no retry loop", 1, run(mutated("while !held.is_empty() {", "while false {")))
-expect("a second, per-room wake", 1, run(mutated("    if !held.is_empty() {\n        tracing::info!", "    for r in client.joined_rooms() { r.send_queue().set_enabled(true); }\n    if !held.is_empty() {\n        tracing::info!")))
-expect("ready without the device check", 1, run(mutated("if report.all_ok() && every_member_has_a_device {", "if report.all_ok() {")))
-expect("wake before the refresh", 1, run(mutated("    let (mut held,", WAKE + "    let (mut held,")))
+expect("global wake whatever is unanswered", 1, run(mutated("    if unanswered.is_empty() {\n        ResumeEpisode::end", "    client.send_queue().set_enabled(true).await;\n    if unanswered.is_empty() {\n        ResumeEpisode::end")))
+expect("global wake in the branch that holds rooms", 1, run(mutated(ONE, "client.send_queue().set_enabled(true).await;")))
+expect("a room woken though unanswered", 1, run(mutated(".filter(|r| !unanswered.contains(r))", "")))
+expect("wake before the refresh", 1, run(mutated("    let episode = ResumeEpisode::enter", GLOBAL + "    let episode = ResumeEpisode::enter")))
+expect("a queue not stopped before the query", 1, run(mutated(STOP, "")))
+expect("a wake while only stopping is due", 1, run(mutated(STOP, STOP.replace("false", "true"))))
+expect("a wake in a third function", 1, run(GOOD + "\nasync fn sneaky0(r: &Room) { r.send_queue().set_enabled(true); }\n"))
+expect("a hold without a limit", 1, run(mutated(">= QUEUE_RESUME_HOLD_LIMIT", ">= Duration::MAX")))
 expect("get_user_devices in another file", 1, run(GOOD, "fn f(c: &C) { c.encryption().get_user_devices(u); }\n"))
 expect("get_user_ids in another file", 1, run(GOOD, "fn f(c: &C) { c.state_store().get_user_ids(r, m); }\n"))
 expect("get_user_devices read elsewhere in e2ee_guard", 1, run(GOOD + "\nasync fn sneaky(c: &Client, u: &UserId) -> usize { c.encryption().get_user_devices(u).await.map(|d| d.devices().count()).unwrap_or(0) }\n"))

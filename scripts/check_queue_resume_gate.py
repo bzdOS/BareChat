@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Lint: the Rust core wakes the send queue in ONE place, and that place holds
-back every room whose recipients are not verified.
+"""Lint: who stops and wakes the send queue in the Rust core.
 
-Parsed as data (the source text of native/barechat_core/src, no build):
-  1. `set_enabled(` is called only inside `fn enable_send_queue` of e2ee_guard.rs
-     (test files tests_*.rs are fixtures and are skipped).
-  2. enable_send_queue calls `refresh_rooms_before_queue_resume(` BEFORE its
-     only `set_enabled(`, retries the held rooms in a `while !held.is_empty()`
-     loop bounded by the deadline and QUEUE_RESUME_RETRY_PAUSE, and wakes the
-     queue globally ONCE after that loop, unconditionally (no `held.is_empty()`
-     condition around it: held rooms must not stall the account's sending).
-  3. refresh_rooms_before_queue_resume marks a room ready only under
-     `report.all_ok() && every_member_has_a_device` (the retry's criterion).
-  4. Reading a user's devices and listing a room's members each go through ONE
+Parsed as data (the source text of native/barechat_core/src, no build). Only the
+shape is checked here; the behaviour is held by the core tests named below
+(tests_send_queue_resume.rs).
+  1. `set_enabled(` is called only in e2ee_guard.rs, in two functions:
+     refresh_rooms_before_queue_resume stops a room's queue (`false`) before the
+     first device query, enable_send_queue wakes (`true`).
+     Test: nothing_queued_is_encrypted_before_the_device_list_answers.
+  2. Every wake comes after refresh_rooms_before_queue_resume.
+     Test: restore_does_not_wake_persisted_requests_before_the_recipients_are_refreshed.
+  3. A wake of one room is in a loop that leaves out `unanswered`; the global
+     wake is only under `if unanswered.is_empty()`.
+     Tests: a_dependent_only_room_goes_while_another_room_is_held (the others
+     go), a_device_list_that_never_arrives_holds_the_queue_no_longer_than_the_limit
+     (the unanswered room waits), member_without_any_device_does_not_block_the_queue_after_the_budget
+     (a room without devices does not stall the account).
+  4. The hold has an end: enable_send_queue compares with QUEUE_RESUME_HOLD_LIMIT.
+     Test: a_device_list_that_never_arrives_holds_the_queue_no_longer_than_the_limit.
+  5. Reading a user's devices and listing a room's members each go through ONE
      function of e2ee_guard.rs: `.get_user_devices(` only inside
      `read_user_devices`, `.get_user_ids(` only inside `active_members`, and
      both bodies log a WARN on the error (no silent `if let Ok` / unwrap_or_default).
@@ -53,33 +59,53 @@ for p in sorted(src.rglob("*.rs")):
         if p.name != OWNER and re.search(pat, text):
             bad.append(f"{p.relative_to(root)}: {call} outside e2ee_guard::{fn}")
     if p.name != OWNER and re.search(r"\.set_enabled\(", text):
-        bad.append(f"{p.relative_to(root)}: set_enabled outside e2ee_guard::enable_send_queue")
+        bad.append(f"{p.relative_to(root)}: set_enabled outside e2ee_guard.rs")
 owner = (src / OWNER).read_text(encoding="utf-8")
 owner_nc = re.sub(r"//[^\n]*", "", owner)
+
+
+def blocks(text, header):
+    """(start, end) of the brace block each match of `header` (ending in `{`) opens."""
+    for m in re.finditer(header, text):
+        depth, j = 0, m.end() - 1
+        while j < len(text):
+            depth += {"{": 1, "}": -1}.get(text[j], 0)
+            if depth == 0:
+                yield m.end(), j
+                break
+            j += 1
+
+
+def within(pos, text, header):
+    return any(a <= pos < b for a, b in blocks(text, header))
+
+
 body = fn_body(owner_nc, "enable_send_queue")
-if body is None:
-    bad.append(f"{OWNER}: fn enable_send_queue not found")
-else:
-    total = len(re.findall(r"\.set_enabled\(", owner_nc))
-    if total != len(re.findall(r"\.set_enabled\(", body)):
-        bad.append(f"{OWNER}: set_enabled outside enable_send_queue")
-    r = body.find("refresh_rooms_before_queue_resume(")
-    first = body.find(".set_enabled(")
-    if r < 0 or (first >= 0 and r > first):
-        bad.append(f"{OWNER}: enable_send_queue wakes the queue before refresh_rooms_before_queue_resume")
-    loop_m = re.search(r"while !held\.is_empty\(\) \{.*?\n    \}\n", body, re.S)
-    if not loop_m or "QUEUE_RESUME_RETRY_PAUSE" not in loop_m.group(0) or "deadline" not in loop_m.group(0):
-        bad.append(f"{OWNER}: no retry loop over the held rooms bounded by the deadline")
-    elif ".set_enabled(" in loop_m.group(0) or body.find(".set_enabled(") < loop_m.end():
-        bad.append(f"{OWNER}: the wake must come once, after the retry loop")
-    if re.search(r"if\s+held\.is_empty\(\)\s*\{[^}]*set_enabled", body) or re.search(r"if\s+[^{]*\{[^}]*set_enabled", body):
-        bad.append(f"{OWNER}: the wake is conditional (a held room could stall sending)")
-    if len(re.findall(r"\.set_enabled\(", body)) != 1:
-        bad.append(f"{OWNER}: enable_send_queue must hold exactly one wake")
 refresh = fn_body(owner_nc, "refresh_rooms_before_queue_resume")
-if refresh is None or "if report.all_ok() && every_member_has_a_device {" not in refresh \
-        or not re.search(r"if report\.all_ok\(\) && every_member_has_a_device \{\s*ready\.lock\(\)", refresh):
-    bad.append(f"{OWNER}: a room becomes ready without all_ok() && every_member_has_a_device")
+if body is None or refresh is None:
+    bad.append(f"{OWNER}: fn enable_send_queue or refresh_rooms_before_queue_resume not found")
+else:
+    calls = lambda t: len(re.findall(r"\.set_enabled\(", t))
+    if calls(owner_nc) != calls(body) + calls(refresh):
+        bad.append(f"{OWNER}: set_enabled outside the two functions that may call it")
+    stops = [m.start() for m in re.finditer(r"\.set_enabled\(false\)", refresh)]
+    query = refresh.find("refresh_recipient_devices(")
+    if calls(refresh) != len(stops) or not stops or query < 0 or min(stops) > query:
+        bad.append(f"{OWNER}: refresh_rooms_before_queue_resume must only stop queues, before the first query")
+    wakes = [m.start() for m in re.finditer(r"\.set_enabled\(true\)", body)]
+    if calls(body) != len(wakes) or not wakes:
+        bad.append(f"{OWNER}: enable_send_queue must only wake, and must wake")
+    first = body.find("refresh_rooms_before_queue_resume(")
+    if first < 0 or any(w < first for w in wakes):
+        bad.append(f"{OWNER}: the queue is woken before refresh_rooms_before_queue_resume")
+    for w in wakes:
+        if body[:w].rstrip().endswith("client.send_queue()"):
+            if not within(w, body, r"if unanswered\.is_empty\(\) \{"):
+                bad.append(f"{OWNER}: the global wake is not limited to an empty `unanswered`")
+        elif not within(w, body, r"for [^{}]*!unanswered\.contains\([^{}]*\{"):
+            bad.append(f"{OWNER}: a room is woken without leaving out `unanswered`")
+    if not re.search(r">=\s*QUEUE_RESUME_HOLD_LIMIT", body):
+        bad.append(f"{OWNER}: the hold of an unanswered room has no limit")
 for call, fn in (("get_user_devices", "read_user_devices"), ("get_user_ids", "active_members")):
     pat = r"\.\s*" + call + r"\s*\("
     fb = fn_body(owner_nc, fn)
