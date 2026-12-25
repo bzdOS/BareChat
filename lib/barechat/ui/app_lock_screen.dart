@@ -406,15 +406,7 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
   bool _needsNewPin = false;
 
   /// Without a signed-in account there is no password to ask for.
-  late final bool _noAccount = _readNoAccount();
-
-  static bool _readNoAccount() {
-    try {
-      return !BareChatBackend.screen().isLoggedIn;
-    } catch (_) {
-      return false; // no core to ask: the password, as before
-    }
-  }
+  late final bool _noAccount = !BareChatBackend().isLoggedIn;
 
   @override
   void dispose() {
