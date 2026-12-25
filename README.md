@@ -73,7 +73,7 @@ configured, and PRIVACY.md says exactly what, and how to keep it from happening.
 - 🌙 Light and dark themes, OLED pure black, 🎨 your own accent color, custom wallpapers
 - 🧭 A side rail in a wide window, tabs on a phone: chats, hub, discover, settings
 - 😄 Custom emotes and sticker packs
-- 🔒 App lock with biometrics
+- 🔒 App lock with biometrics (Android, iOS and macOS; none on Windows and Linux)
 - 🤖 Built-in AI agents with your own key: several providers and models, reminders,
   reading chats you open to them, sending only after you confirm — see [Agents](#agents)
 - 🗂️ A task hub inside the app: a board of projects and tasks on your own device,

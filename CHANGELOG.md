@@ -78,7 +78,8 @@ AI chats and reminders, and fixes for people with more than one account.
 - Day labels in threads.
 - A new app icon.
 - The app lock: a growing pause after wrong PINs; a forgotten PIN can be
-  replaced without an account after the device confirms it is you.
+  replaced without an account after the device confirms it is you. The app lock
+  exists on phones and Mac; Windows and Linux have none.
 - The devices page says why another person cannot be verified before
   cross-signing is set up.
 
