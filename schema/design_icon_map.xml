@@ -1,0 +1,379 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Which icon of the design (schema/design_icons.xml) stands for each Material
+icon the application names. pair="design": the set has it. pair="draw": the
+set has none, the glyph is to be drawn on the same grid. pair="none": it stays
+the outlined Material icon. The pass that replaces Icons.* reads this file.
+-->
+<iconMap>
+  <icon material="account_box" pair="design" glyph="user"/>
+  <icon material="account_tree" pair="none"/>
+  <icon material="account_tree_outlined" pair="none"/>
+  <icon material="add" pair="design" glyph="plus"/>
+  <icon material="add_box_outlined" pair="none"/>
+  <icon material="add_circle_outline" pair="draw" glyph="plusCircle"/>
+  <icon material="add_comment_outlined" pair="none"/>
+  <icon material="add_photo_alternate_outlined" pair="none"/>
+  <icon material="add_reaction" pair="none"/>
+  <icon material="add_task" pair="none"/>
+  <icon material="admin_panel_settings" pair="none"/>
+  <icon material="all_inclusive" pair="draw" glyph="infinity"/>
+  <icon material="alternate_email" pair="design" glyph="at"/>
+  <icon material="alternate_email_outlined" pair="design" glyph="at"/>
+  <icon material="archive_outlined" pair="design" glyph="archive"/>
+  <icon material="arrow_back" pair="draw" glyph="arrowL"/>
+  <icon material="arrow_downward" pair="draw" glyph="arrowD"/>
+  <icon material="arrow_drop_down" pair="draw" glyph="chevD"/>
+  <icon material="arrow_upward" pair="draw" glyph="arrowU"/>
+  <icon material="aspect_ratio" pair="none"/>
+  <icon material="attach_file" pair="design" glyph="clip"/>
+  <icon material="attach_file_outlined" pair="design" glyph="clip"/>
+  <icon material="audiotrack_outlined" pair="none"/>
+  <icon material="auto_awesome" pair="design" glyph="spark"/>
+  <icon material="auto_stories" pair="design" glyph="book"/>
+  <icon material="auto_stories_outlined" pair="design" glyph="book"/>
+  <icon material="autorenew" pair="none"/>
+  <icon material="backspace_outlined" pair="none"/>
+  <icon material="backup" pair="none"/>
+  <icon material="backup_outlined" pair="none"/>
+  <icon material="badge" pair="none"/>
+  <icon material="badge_outlined" pair="none"/>
+  <icon material="balance_outlined" pair="design" glyph="scale"/>
+  <icon material="block" pair="draw" glyph="block"/>
+  <icon material="bookmark_add_outlined" pair="draw" glyph="bookmark"/>
+  <icon material="bookmark_outline" pair="draw" glyph="bookmark"/>
+  <icon material="border_vertical" pair="none"/>
+  <icon material="brightness_1" pair="draw" glyph="circle"/>
+  <icon material="brightness_auto" pair="none"/>
+  <icon material="broken_image" pair="draw" glyph="imageOff"/>
+  <icon material="broken_image_outlined" pair="draw" glyph="imageOff"/>
+  <icon material="bug_report" pair="none"/>
+  <icon material="build_outlined" pair="none"/>
+  <icon material="calendar_today" pair="none"/>
+  <icon material="call" pair="draw" glyph="handset"/>
+  <icon material="camera_alt" pair="draw" glyph="camera"/>
+  <icon material="cancel" pair="draw" glyph="xCircle"/>
+  <icon material="cancel_outlined" pair="draw" glyph="xCircle"/>
+  <icon material="chat" pair="design" glyph="chat"/>
+  <icon material="chat_bubble" pair="design" glyph="chat"/>
+  <icon material="chat_bubble_outline" pair="design" glyph="chat"/>
+  <icon material="check" pair="design" glyph="check"/>
+  <icon material="check_box" pair="draw" glyph="checkbox"/>
+  <icon material="check_circle" pair="draw" glyph="checkCircle"/>
+  <icon material="check_circle_outline" pair="draw" glyph="checkCircle"/>
+  <icon material="checklist" pair="none"/>
+  <icon material="chevron_left" pair="design" glyph="chevL"/>
+  <icon material="chevron_right" pair="design" glyph="chevR"/>
+  <icon material="circle" pair="draw" glyph="circle"/>
+  <icon material="circle_outlined" pair="draw" glyph="circle"/>
+  <icon material="cleaning_services" pair="none"/>
+  <icon material="cleaning_services_outlined" pair="none"/>
+  <icon material="clear" pair="design" glyph="x"/>
+  <icon material="close" pair="design" glyph="x"/>
+  <icon material="cloud" pair="draw" glyph="cloud"/>
+  <icon material="cloud_done" pair="none"/>
+  <icon material="cloud_done_outlined" pair="none"/>
+  <icon material="cloud_download_outlined" pair="none"/>
+  <icon material="cloud_off" pair="draw" glyph="cloudOff"/>
+  <icon material="cloud_off_outlined" pair="draw" glyph="cloudOff"/>
+  <icon material="cloud_outlined" pair="draw" glyph="cloud"/>
+  <icon material="cloud_sync_outlined" pair="none"/>
+  <icon material="code" pair="design" glyph="code"/>
+  <icon material="collections" pair="none"/>
+  <icon material="collections_bookmark" pair="none"/>
+  <icon material="collections_bookmark_outlined" pair="none"/>
+  <icon material="confirmation_number_outlined" pair="none"/>
+  <icon material="contact_page_outlined" pair="none"/>
+  <icon material="copy" pair="design" glyph="copy"/>
+  <icon material="copy_all" pair="design" glyph="copy"/>
+  <icon material="crop" pair="none"/>
+  <icon material="crop_free" pair="none"/>
+  <icon material="dark_mode" pair="design" glyph="moon"/>
+  <icon material="dashboard_customize_outlined" pair="none"/>
+  <icon material="delete" pair="design" glyph="trash"/>
+  <icon material="delete_forever" pair="design" glyph="trash"/>
+  <icon material="delete_forever_outlined" pair="design" glyph="trash"/>
+  <icon material="delete_outline" pair="design" glyph="trash"/>
+  <icon material="delete_sweep" pair="none"/>
+  <icon material="delete_sweep_outlined" pair="none"/>
+  <icon material="desktop_windows" pair="design" glyph="monitor"/>
+  <icon material="developer_mode" pair="none"/>
+  <icon material="devices" pair="draw" glyph="devices"/>
+  <icon material="dns" pair="none"/>
+  <icon material="dns_outlined" pair="none"/>
+  <icon material="do_not_disturb" pair="draw" glyph="block"/>
+  <icon material="done" pair="design" glyph="check"/>
+  <icon material="done_all" pair="draw" glyph="checks"/>
+  <icon material="done_all_outlined" pair="draw" glyph="checks"/>
+  <icon material="download" pair="design" glyph="download"/>
+  <icon material="download_outlined" pair="design" glyph="download"/>
+  <icon material="drag_handle" pair="draw" glyph="grip"/>
+  <icon material="edit" pair="design" glyph="pencil"/>
+  <icon material="edit_location_alt" pair="none"/>
+  <icon material="edit_off_outlined" pair="none"/>
+  <icon material="edit_outlined" pair="design" glyph="pencil"/>
+  <icon material="email_outlined" pair="design" glyph="envelope"/>
+  <icon material="emoji_emotions" pair="draw" glyph="smile"/>
+  <icon material="emoji_emotions_outlined" pair="draw" glyph="smile"/>
+  <icon material="error_outline" pair="draw" glyph="alert"/>
+  <icon material="exit_to_app" pair="draw" glyph="logout"/>
+  <icon material="expand_less" pair="draw" glyph="chevU"/>
+  <icon material="expand_more" pair="design" glyph="chevD"/>
+  <icon material="explore" pair="design" glyph="compass"/>
+  <icon material="explore_outlined" pair="design" glyph="compass"/>
+  <icon material="extension" pair="none"/>
+  <icon material="extension_outlined" pair="none"/>
+  <icon material="face" pair="design" glyph="user"/>
+  <icon material="fact_check" pair="none"/>
+  <icon material="favorite" pair="draw" glyph="heart"/>
+  <icon material="favorite_border" pair="draw" glyph="heart"/>
+  <icon material="fiber_new" pair="none"/>
+  <icon material="file_download" pair="design" glyph="download"/>
+  <icon material="file_open" pair="design" glyph="file"/>
+  <icon material="file_open_outlined" pair="design" glyph="file"/>
+  <icon material="file_upload_outlined" pair="draw" glyph="upload"/>
+  <icon material="filter" pair="none"/>
+  <icon material="filter_alt" pair="draw" glyph="filter"/>
+  <icon material="filter_alt_off" pair="none"/>
+  <icon material="filter_list" pair="draw" glyph="filter"/>
+  <icon material="fingerprint" pair="design" glyph="fingerprint"/>
+  <icon material="first_page" pair="none"/>
+  <icon material="flag" pair="design" glyph="flag"/>
+  <icon material="flag_outlined" pair="design" glyph="flag"/>
+  <icon material="flash_on" pair="design" glyph="zap"/>
+  <icon material="folder" pair="design" glyph="fleet"/>
+  <icon material="folder_off_outlined" pair="none"/>
+  <icon material="folder_open" pair="none"/>
+  <icon material="folder_open_outlined" pair="none"/>
+  <icon material="folder_outlined" pair="design" glyph="fleet"/>
+  <icon material="format_bold" pair="none"/>
+  <icon material="format_italic" pair="none"/>
+  <icon material="format_quote" pair="draw" glyph="quote"/>
+  <icon material="format_size" pair="none"/>
+  <icon material="format_strikethrough" pair="none"/>
+  <icon material="format_underline" pair="none"/>
+  <icon material="forum" pair="design" glyph="thread"/>
+  <icon material="forum_outlined" pair="design" glyph="thread"/>
+  <icon material="forward" pair="draw" glyph="forward"/>
+  <icon material="forward_10" pair="none"/>
+  <icon material="fullscreen" pair="design" glyph="expand"/>
+  <icon material="functions" pair="none"/>
+  <icon material="gavel" pair="design" glyph="scale"/>
+  <icon material="gif_box" pair="none"/>
+  <icon material="gif_outlined" pair="none"/>
+  <icon material="graphic_eq" pair="none"/>
+  <icon material="group" pair="design" glyph="users"/>
+  <icon material="group_add" pair="draw" glyph="userPlus"/>
+  <icon material="group_outlined" pair="design" glyph="users"/>
+  <icon material="headset" pair="none"/>
+  <icon material="help_outline" pair="draw" glyph="help"/>
+  <icon material="history" pair="design" glyph="history"/>
+  <icon material="home" pair="none"/>
+  <icon material="hourglass_empty" pair="none"/>
+  <icon material="how_to_reg" pair="none"/>
+  <icon material="hub_outlined" pair="design" glyph="network"/>
+  <icon material="image" pair="design" glyph="image"/>
+  <icon material="image_not_supported_outlined" pair="draw" glyph="imageOff"/>
+  <icon material="image_outlined" pair="design" glyph="image"/>
+  <icon material="inbox_outlined" pair="none"/>
+  <icon material="info" pair="design" glyph="info"/>
+  <icon material="info_outline" pair="design" glyph="info"/>
+  <icon material="insert_drive_file" pair="design" glyph="file"/>
+  <icon material="insert_drive_file_outlined" pair="design" glyph="file"/>
+  <icon material="inventory_2_outlined" pair="design" glyph="box"/>
+  <icon material="ios_share" pair="none"/>
+  <icon material="key" pair="design" glyph="key"/>
+  <icon material="key_off" pair="draw" glyph="keyOff"/>
+  <icon material="key_off_outlined" pair="draw" glyph="keyOff"/>
+  <icon material="keyboard" pair="none"/>
+  <icon material="keyboard_arrow_down" pair="design" glyph="chevD"/>
+  <icon material="keyboard_arrow_up" pair="draw" glyph="chevU"/>
+  <icon material="keyboard_return" pair="none"/>
+  <icon material="label" pair="none"/>
+  <icon material="label_outline" pair="none"/>
+  <icon material="language" pair="draw" glyph="globe"/>
+  <icon material="light_mode" pair="design" glyph="sun"/>
+  <icon material="lightbulb" pair="none"/>
+  <icon material="link" pair="design" glyph="link"/>
+  <icon material="list" pair="draw" glyph="list"/>
+  <icon material="list_alt" pair="none"/>
+  <icon material="location_history" pair="none"/>
+  <icon material="location_off" pair="draw" glyph="mapPinOff"/>
+  <icon material="location_off_outlined" pair="draw" glyph="mapPinOff"/>
+  <icon material="location_on" pair="draw" glyph="mapPin"/>
+  <icon material="lock" pair="design" glyph="lock"/>
+  <icon material="lock_open" pair="draw" glyph="lockOpen"/>
+  <icon material="lock_outline" pair="design" glyph="lock"/>
+  <icon material="login" pair="draw" glyph="login"/>
+  <icon material="logout" pair="draw" glyph="logout"/>
+  <icon material="low_priority" pair="none"/>
+  <icon material="mail_outline" pair="design" glyph="envelope"/>
+  <icon material="manage_accounts" pair="none"/>
+  <icon material="map" pair="none"/>
+  <icon material="mark_chat_read" pair="draw" glyph="chatCheck"/>
+  <icon material="mark_email_read" pair="draw" glyph="envelopeCheck"/>
+  <icon material="mark_email_unread" pair="draw" glyph="envelopeDot"/>
+  <icon material="markunread" pair="design" glyph="envelope"/>
+  <icon material="markunread_mailbox" pair="none"/>
+  <icon material="menu_book_outlined" pair="design" glyph="book"/>
+  <icon material="mic" pair="draw" glyph="mic"/>
+  <icon material="mic_off" pair="draw" glyph="micOff"/>
+  <icon material="mic_outlined" pair="draw" glyph="mic"/>
+  <icon material="more_vert" pair="draw" glyph="moreV"/>
+  <icon material="motion_photos_off" pair="none"/>
+  <icon material="mouse" pair="none"/>
+  <icon material="movie" pair="none"/>
+  <icon material="music_note" pair="none"/>
+  <icon material="my_location" pair="none"/>
+  <icon material="navigation" pair="none"/>
+  <icon material="new_releases" pair="none"/>
+  <icon material="north" pair="draw" glyph="arrowU"/>
+  <icon material="notes" pair="none"/>
+  <icon material="notifications" pair="design" glyph="bell"/>
+  <icon material="notifications_active" pair="draw" glyph="bell"/>
+  <icon material="notifications_none" pair="design" glyph="bell"/>
+  <icon material="notifications_off" pair="draw" glyph="bellOff"/>
+  <icon material="notifications_outlined" pair="design" glyph="bell"/>
+  <icon material="open_in_new" pair="design" glyph="external"/>
+  <icon material="palette" pair="none"/>
+  <icon material="palette_outlined" pair="none"/>
+  <icon material="password" pair="design" glyph="key"/>
+  <icon material="pause" pair="draw" glyph="pause"/>
+  <icon material="pause_circle_outline" pair="draw" glyph="pauseCircle"/>
+  <icon material="people" pair="design" glyph="users"/>
+  <icon material="people_outline" pair="design" glyph="users"/>
+  <icon material="perm_media" pair="none"/>
+  <icon material="perm_media_outlined" pair="none"/>
+  <icon material="person" pair="design" glyph="user"/>
+  <icon material="person_add" pair="draw" glyph="userPlus"/>
+  <icon material="person_add_alt_1" pair="draw" glyph="userPlus"/>
+  <icon material="person_outline" pair="design" glyph="user"/>
+  <icon material="person_remove_outlined" pair="draw" glyph="userMinus"/>
+  <icon material="person_search" pair="none"/>
+  <icon material="phone" pair="draw" glyph="handset"/>
+  <icon material="phone_disabled" pair="none"/>
+  <icon material="phone_iphone" pair="design" glyph="phone"/>
+  <icon material="photo_camera" pair="draw" glyph="camera"/>
+  <icon material="photo_library" pair="none"/>
+  <icon material="photo_library_outlined" pair="none"/>
+  <icon material="photo_outlined" pair="design" glyph="image"/>
+  <icon material="picture_as_pdf_outlined" pair="none"/>
+  <icon material="pin_outlined" pair="none"/>
+  <icon material="play_arrow" pair="draw" glyph="play"/>
+  <icon material="play_circle" pair="draw" glyph="playCircle"/>
+  <icon material="play_circle_fill" pair="draw" glyph="playCircle"/>
+  <icon material="playlist_add_check" pair="none"/>
+  <icon material="poll" pair="none"/>
+  <icon material="poll_outlined" pair="none"/>
+  <icon material="privacy_tip" pair="none"/>
+  <icon material="privacy_tip_outlined" pair="none"/>
+  <icon material="public" pair="draw" glyph="globe"/>
+  <icon material="push_pin" pair="draw" glyph="pin"/>
+  <icon material="push_pin_outlined" pair="draw" glyph="pin"/>
+  <icon material="radio_button_unchecked" pair="draw" glyph="circle"/>
+  <icon material="refresh" pair="design" glyph="refresh"/>
+  <icon material="remove_circle_outline" pair="draw" glyph="minusCircle"/>
+  <icon material="reorder" pair="none"/>
+  <icon material="repeat" pair="none"/>
+  <icon material="replay" pair="none"/>
+  <icon material="replay_10" pair="none"/>
+  <icon material="reply" pair="design" glyph="reply"/>
+  <icon material="report" pair="draw" glyph="alert"/>
+  <icon material="restart_alt" pair="none"/>
+  <icon material="restore" pair="none"/>
+  <icon material="rotate_90_degrees_ccw" pair="none"/>
+  <icon material="rotate_right" pair="none"/>
+  <icon material="rounded_corner" pair="none"/>
+  <icon material="save" pair="draw" glyph="save"/>
+  <icon material="save_outlined" pair="draw" glyph="save"/>
+  <icon material="schedule" pair="design" glyph="clock"/>
+  <icon material="schedule_outlined" pair="design" glyph="clock"/>
+  <icon material="schedule_send_outlined" pair="none"/>
+  <icon material="sd_storage_outlined" pair="design" glyph="database"/>
+  <icon material="search" pair="design" glyph="search"/>
+  <icon material="search_off" pair="none"/>
+  <icon material="security" pair="design" glyph="shield"/>
+  <icon material="select_all" pair="none"/>
+  <icon material="send" pair="design" glyph="send"/>
+  <icon material="send_outlined" pair="design" glyph="send"/>
+  <icon material="sentiment_satisfied" pair="draw" glyph="smile"/>
+  <icon material="settings" pair="draw" glyph="gear"/>
+  <icon material="shield" pair="design" glyph="shield"/>
+  <icon material="shield_outlined" pair="design" glyph="shield"/>
+  <icon material="smart_toy_outlined" pair="draw" glyph="bot"/>
+  <icon material="sms_outlined" pair="none"/>
+  <icon material="sort" pair="none"/>
+  <icon material="source" pair="none"/>
+  <icon material="source_outlined" pair="none"/>
+  <icon material="space_bar" pair="none"/>
+  <icon material="space_dashboard" pair="none"/>
+  <icon material="space_dashboard_outlined" pair="none"/>
+  <icon material="speed" pair="design" glyph="gauge"/>
+  <icon material="star" pair="draw" glyph="star"/>
+  <icon material="star_border" pair="draw" glyph="star"/>
+  <icon material="sticky_note_2_outlined" pair="design" glyph="sticker"/>
+  <icon material="straighten" pair="none"/>
+  <icon material="subdirectory_arrow_left" pair="none"/>
+  <icon material="subject" pair="none"/>
+  <icon material="subtitles" pair="none"/>
+  <icon material="swap_horiz" pair="draw" glyph="swapH"/>
+  <icon material="swap_vert" pair="draw" glyph="swapV"/>
+  <icon material="swipe" pair="none"/>
+  <icon material="swipe_up" pair="none"/>
+  <icon material="sync" pair="design" glyph="refresh"/>
+  <icon material="sync_problem" pair="none"/>
+  <icon material="tag" pair="draw" glyph="hash"/>
+  <icon material="task_alt" pair="draw" glyph="checkCircle"/>
+  <icon material="text_fields" pair="none"/>
+  <icon material="text_snippet" pair="none"/>
+  <icon material="thumb_up" pair="none"/>
+  <icon material="timer" pair="none"/>
+  <icon material="timer_off_outlined" pair="none"/>
+  <icon material="timer_outlined" pair="none"/>
+  <icon material="topic" pair="none"/>
+  <icon material="touch_app" pair="none"/>
+  <icon material="translate" pair="none"/>
+  <icon material="trending_up" pair="none"/>
+  <icon material="tune" pair="design" glyph="sliders"/>
+  <icon material="unarchive" pair="none"/>
+  <icon material="unarchive_outlined" pair="none"/>
+  <icon material="unfold_less" pair="draw" glyph="unfoldLess"/>
+  <icon material="unfold_more" pair="draw" glyph="unfoldMore"/>
+  <icon material="update" pair="none"/>
+  <icon material="upgrade" pair="none"/>
+  <icon material="upload_file" pair="draw" glyph="upload"/>
+  <icon material="upload_file_outlined" pair="draw" glyph="upload"/>
+  <icon material="verified" pair="design" glyph="shieldCheck"/>
+  <icon material="verified_user" pair="design" glyph="shieldCheck"/>
+  <icon material="verified_user_outlined" pair="design" glyph="shieldCheck"/>
+  <icon material="vertical_align_bottom" pair="none"/>
+  <icon material="vertical_align_top" pair="none"/>
+  <icon material="vibration" pair="none"/>
+  <icon material="video_call" pair="none"/>
+  <icon material="videocam" pair="draw" glyph="video"/>
+  <icon material="videocam_off" pair="draw" glyph="videoOff"/>
+  <icon material="videocam_outlined" pair="draw" glyph="video"/>
+  <icon material="view_kanban_outlined" pair="design" glyph="hub"/>
+  <icon material="view_sidebar" pair="none"/>
+  <icon material="visibility" pair="design" glyph="eye"/>
+  <icon material="visibility_off" pair="design" glyph="eyeOff"/>
+  <icon material="visibility_off_outlined" pair="design" glyph="eyeOff"/>
+  <icon material="visibility_outlined" pair="design" glyph="eye"/>
+  <icon material="volume_off" pair="draw" glyph="volumeOff"/>
+  <icon material="volume_up" pair="draw" glyph="volume"/>
+  <icon material="vpn_key" pair="design" glyph="key"/>
+  <icon material="vpn_key_outlined" pair="design" glyph="key"/>
+  <icon material="wallpaper" pair="none"/>
+  <icon material="warning" pair="draw" glyph="warn"/>
+  <icon material="warning_amber_rounded" pair="draw" glyph="warn"/>
+  <icon material="wb_sunny_outlined" pair="design" glyph="sun"/>
+  <icon material="wifi" pair="design" glyph="wifi"/>
+  <icon material="workspaces_outline" pair="none"/>
+  <icon material="workspaces_outlined" pair="none"/>
+  <icon material="zoom_in" pair="none"/>
+  <icon material="zoom_out" pair="none"/>
+</iconMap>
