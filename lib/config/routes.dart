@@ -125,6 +125,16 @@ String? ignoreForeignUriRedirect(Uri target, String? currentLocation) {
   return currentLocation ?? '/';
 }
 
+/// purpose: whether a start with no session shows the sign-in form first: not
+/// the shell without an account ([localMode]), not an app holding other
+/// accounts, not a launch by a link. Only then may the store open beside the
+/// first screen: every other first screen asks the core at once.
+bool signInFormIsFirst({
+  required bool localMode,
+  required bool hasAccounts,
+  required String launchRoute,
+}) => !localMode && !hasAccounts && launchRoute == '/';
+
 /// purpose: the route `/` leads to. Signed in: the chat list. Signed out: the
 /// chat shell without an account when the user chose to continue without one
 /// ([localMode]), else the sign-in form. Both signed-out starts are logged, so a

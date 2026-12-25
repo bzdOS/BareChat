@@ -91,6 +91,19 @@ Widget startupErrorFor(
   );
 }
 
+/// purpose: a store left opening beside the first screen ([ready]) that fails
+/// ends on the start-up error screen: [steps] builds it, [show] puts it up.
+Future<void> showStoreFailure(
+  Future<void> ready,
+  Future<Widget?> Function(List<Future<void> Function()> steps) steps,
+  void Function(Widget screen) show,
+) async {
+  final failed = await steps([
+    () => startupStep(() => ready, timeout: appInitStepTimeout),
+  ]);
+  if (failed != null) show(failed);
+}
+
 /// purpose: Run start-up [steps] in order; on any exception return the error
 /// screen to show, otherwise null.
 Future<Widget?> runStartupSteps(

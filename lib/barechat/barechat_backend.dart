@@ -1214,7 +1214,12 @@ class BareChatBackend extends ChangeNotifier {
 
   /// Prunes [decryptMedia]'s on-disk cache (see [MatrixBackend.pruneMediaCache]).
   Future<int> pruneMediaCache({int maxAgeSecs = 0, int maxTotalMb = 0}) =>
-      _backend!.pruneMediaCache(maxAgeSecs: maxAgeSecs, maxTotalMb: maxTotalMb);
+      _onStore(
+        () => _backend!.pruneMediaCache(
+          maxAgeSecs: maxAgeSecs,
+          maxTotalMb: maxTotalMb,
+        ),
+      );
 
   // ───── Spaces (REQ-ROOM-001/002/004/007/013) ─────
   Future<String?> createSpace({

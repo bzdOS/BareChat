@@ -14,11 +14,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/store_key.dart';
+import 'package:barechat/barechat/startup.dart';
+import 'package:barechat/barechat/startup_error_app.dart';
 import 'package:barechat/barechat/ui/login.dart';
+import 'package:barechat/config/routes.dart';
 import 'package:barechat/config/setting_keys.dart' as cfg;
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/widgets/fluffy_chat_app.dart';
 
 import '../mocks/mock_matrix_backend.dart';
 
@@ -38,6 +46,35 @@ class _SlowStoreKeys extends StoreKeyService {
         if (fails) throw TimeoutException('keystore');
         return 'a2V5';
       });
+}
+
+/// A core that writes down every call made before it was opened: the members
+/// [MockMatrixBackend] answers itself (session getters, store state, init) are
+/// the allowed ones, everything else lands in [early].
+class _GuardBackend extends MockMatrixBackend {
+  bool opened = false;
+  final List<String> early = <String>[];
+  final List<String> calls = <String>[];
+
+  @override
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
+    await super.init(dbPath: dbPath, storeKey: storeKey);
+    opened = true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    final name = invocation.memberName
+        .toString()
+        .replaceAll('Symbol("', '')
+        .replaceAll('")', '');
+    calls.add(name);
+    // init() releases the handle it is about to replace: not a question.
+    if (!opened && !_noCore.contains(name)) early.add(name);
+    return super.noSuchMethod(invocation);
+  }
+
+  static const _noCore = <String>{'dispose'};
 }
 
 void main() {
@@ -140,5 +177,125 @@ void main() {
     expect(ready, isA<StoreKeyUnavailableException>());
     expect(signIn, isA<StoreKeyUnavailableException>());
     verifyNever(() => backend.login(any(), any(), any()));
+  });
+
+  testWidgets('the whole app over the form asks the core nothing until the '
+      'store is open', (tester) async {
+    final guard = _GuardBackend();
+    BareChatBackend.injectTestBackend(guard);
+    BareChatBackend().storeKeys = _SlowStoreKeys();
+    guard.calls.clear();
+    guard.early.clear();
+
+    BareChatBackend().openSignedOutStoreBeside = signInFormIsFirst(
+      localMode: false,
+      hasAccounts: false,
+      launchRoute: '/',
+    );
+    var started = false;
+    AppState()
+        .init(dbPath: '${dir.path}/barechat.db')
+        .then((_) => AccountManager().load(docsDir: dir.path))
+        .then((_) => started = true);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(started, isTrue);
+    AccountManager().startBackgroundSyncForOtherAccounts();
+    BareChatBackend().pruneMediaCache().catchError((Object _) => 0);
+    await tester.pumpWidget(const App());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(BCLogin), findsOneWidget);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(seconds: 15));
+    expect(guard.opened, isFalse);
+    expect(guard.early, isEmpty);
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(guard.opened, isTrue);
+    expect(guard.calls, contains('pruneMediaCache'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 60));
+  });
+
+  testWidgets('without an account: nothing is shown and the core is not asked '
+      'before the store is open', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      PrefKeys.localMode: true,
+    });
+    final guard = _GuardBackend();
+    BareChatBackend.injectTestBackend(guard);
+    BareChatBackend().storeKeys = _SlowStoreKeys();
+    guard.early.clear();
+
+    BareChatBackend().openSignedOutStoreBeside = signInFormIsFirst(
+      localMode: true,
+      hasAccounts: false,
+      launchRoute: '/',
+    );
+    var started = false;
+    BareChatBackend()
+        .init(dbPath: '${dir.path}/barechat.db')
+        .then((_) => started = true);
+    await tester.pump(const Duration(seconds: 19));
+    expect(started, isFalse);
+    expect(guard.early, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(started, isTrue);
+    expect(guard.opened, isTrue);
+  });
+
+  test(
+    'the store opens beside the first screen only when that is the form',
+    () {
+      bool first({
+        bool local = false,
+        bool accounts = false,
+        String route = '/',
+      }) => signInFormIsFirst(
+        localMode: local,
+        hasAccounts: accounts,
+        launchRoute: route,
+      );
+      expect(first(), isTrue);
+      expect(first(local: true), isFalse);
+      expect(first(accounts: true), isFalse);
+      expect(first(route: '/bc/rooms/!a:b'), isFalse);
+    },
+  );
+
+  testWidgets('a store that fails behind the form ends on the start-up error '
+      'screen with a retry', (tester) async {
+    BareChatBackend().storeKeys = _SlowStoreKeys(fails: true);
+    await start(tester);
+    expect(find.byType(BCLogin), findsOneWidget);
+    Widget? screen;
+    var retried = 0;
+    showStoreFailure(
+      BareChatBackend().storeReady,
+      (steps) => runStartupSteps(steps, () => retried++),
+      (shown) => screen = shown,
+    );
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    expect(screen, isA<StartupErrorApp>());
+    await tester.pumpWidget(screen!);
+    await tester.pumpAndSettle();
+    expect(find.byType(BCLogin), findsNothing);
+    await tester.tap(find.byType(ElevatedButton));
+    expect(retried, 1);
   });
 }

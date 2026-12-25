@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/app/app_output.dart';
 import 'package:barechat/barechat/app/first_frame.dart';
@@ -343,7 +344,12 @@ Future<void> _start(List<String> args) async {
       );
   // With no session there is nothing to restore: the sign-in form does not
   // wait for secure storage, a sign-in pressed early does.
-  BareChatBackend().openSignedOutStoreBeside = true;
+  BareChatBackend().openSignedOutStoreBeside = signInFormIsFirst(
+    localMode: prefs.getBool(PrefKeys.localMode) ?? false,
+    hasAccounts:
+        prefs.getStringList(kAccountRecordsPrefKey)?.isNotEmpty ?? false,
+    launchRoute: PlatformDispatcher.instance.defaultRouteName,
+  );
   final initError = await storeSteps([
       frameDrawn,
       () => startupStep(
@@ -447,14 +453,7 @@ Future<void> _start(List<String> args) async {
   // A store left opening beside the sign-in form that fails ends on the same
   // start-up error screen.
   unawaited(
-    storeSteps([
-      () => startupStep(
-        () => BareChatBackend().storeReady,
-        timeout: appInitStepTimeout,
-      ),
-    ]).then((failed) {
-      if (failed != null) runApp(failed);
-    }),
+    showStoreFailure(BareChatBackend().storeReady, storeSteps, runApp),
   );
   // REQ-AUTH-013 (hard logout, no requirement of its own): server-ended session (hard logout) -> same local cleanup as
   // the explicit logout, then the sign-in screen with a short notice.
