@@ -83,8 +83,9 @@ void main(List<String> args) {
       .whereType<ImportDirective>()
       .map((d) => d.toSource())
       .join('\n');
-  // Formatted beside the target, so both get the same language version.
-  final out = check ? '$target.check.dart' : target;
+  // Formatted inside the package, so both get the same language version, and
+  // outside lib/: lints running beside this check read every file there.
+  final out = check ? '.dart_tool/session_backend.check.dart' : target;
   File(out).writeAsStringSync('''
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
