@@ -1240,6 +1240,7 @@
     "devicesWaitingConfirm": "بانتظار تأكيد الجهاز الآخر…",
     "devicesWhatVerificationMeansTooltip": "ماذا يعني التحقق",
     "devicesWhyVerifyCount": "لماذا التوثيق؟ ({count})",
+    "loginSsoStartAgain": "لم يعد تسجيل الدخول عبر المتصفح صالحًا. ابدأ تسجيل الدخول من جديد.",
     "messageArrivedUnencrypted": "غير مشفّرة",
     "devicesWhyVerifyScopeNote": "يمكن للأجهزة غير الموثّقة أيضًا قراءة الرسائل الجديدة. يؤكد التوثيق أن الجهاز لك؛ وإذا لم تتعرّف على جهاز، فسجّل خروجه.",
     "devicesWhyVerifyTitle": "لماذا التوثيق؟",

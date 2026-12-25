@@ -1269,6 +1269,7 @@
     "devicesWaitingConfirm": "Duke pritur që pajisja tjetër të konfirmojë…",
     "devicesWhatVerificationMeansTooltip": "Çfarë do të thotë verifikimi",
     "devicesWhyVerifyCount": "Pse të verifikosh? ({count})",
+    "loginSsoStartAgain": "Kjo hyrje përmes shfletuesit nuk vlen më. Filloni hyrjen nga e para.",
     "messageArrivedUnencrypted": "E pashifruar",
     "devicesWhyVerifyScopeNote": "Edhe pajisjet e paverifikuara mund të lexojnë mesazhet e reja. Verifikimi vërteton se pajisja është juaja; dilni nga ajo që nuk e njihni.",
     "devicesWhyVerifyTitle": "Pse të verifikosh?",

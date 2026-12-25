@@ -1264,6 +1264,7 @@
     "devicesWaitingConfirm": "Esperando a que el otro dispositivo confirme…",
     "devicesWhatVerificationMeansTooltip": "Qué significa la verificación",
     "devicesWhyVerifyCount": "¿Por qué verificar? ({count})",
+    "loginSsoStartAgain": "Este inicio de sesión por el navegador ya no es válido. Vuelve a iniciar sesión.",
     "messageArrivedUnencrypted": "Sin cifrar",
     "devicesWhyVerifyScopeNote": "Los dispositivos sin verificar también pueden leer los mensajes nuevos. La verificación confirma que un dispositivo es tuyo; si no reconoces alguno, cierra su sesión.",
     "devicesWhyVerifyTitle": "¿Por qué verificar?",

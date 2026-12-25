@@ -1250,6 +1250,7 @@
     "devicesWaitingConfirm": "Čeka se da drugi uređaj potvrdi…",
     "devicesWhatVerificationMeansTooltip": "Što znači potvrđivanje",
     "devicesWhyVerifyCount": "Zašto potvrditi? ({count})",
+    "loginSsoStartAgain": "Ova prijava putem preglednika više ne vrijedi. Započnite prijavu ponovno.",
     "messageArrivedUnencrypted": "Nije šifrirano",
     "devicesWhyVerifyScopeNote": "I neprovjereni uređaji mogu čitati nove poruke. Provjera potvrđuje da je uređaj vaš; odjavite uređaj koji ne prepoznajete.",
     "devicesWhyVerifyTitle": "Zašto potvrditi?",

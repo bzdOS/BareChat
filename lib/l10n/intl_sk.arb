@@ -1176,6 +1176,7 @@
     "devicesWaitingConfirm": "Čaká sa, kým druhé zariadenie potvrdí…",
     "devicesWhatVerificationMeansTooltip": "Čo znamená overenie",
     "devicesWhyVerifyCount": "Prečo overiť? ({count})",
+    "loginSsoStartAgain": "Toto prihlásenie cez prehliadač už neplatí. Začnite sa prihlasovať znova.",
     "messageArrivedUnencrypted": "Nešifrované",
     "devicesWhyVerifyScopeNote": "Aj neoverené zariadenia môžu čítať nové správy. Overenie potvrdzuje, že zariadenie je vaše; neznáme zariadenie odhláste.",
     "devicesWhyVerifyTitle": "Prečo overiť?",

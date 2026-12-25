@@ -1342,6 +1342,7 @@
     "devicesWaitingConfirm": "Ожидание подтверждения другим устройством…",
     "devicesWhatVerificationMeansTooltip": "Что означает подтверждение",
     "devicesWhyVerifyCount": "Зачем подтверждать? ({count})",
+    "loginSsoStartAgain": "Вход через браузер больше не действителен. Начните вход заново.",
     "messageArrivedUnencrypted": "Не зашифровано",
     "devicesWhyVerifyScopeNote": "Новые сообщения читаются и на неподтверждённых устройствах. Подтверждение показывает, что устройство действительно ваше; незнакомое устройство отключите.",
     "devicesWhyVerifyTitle": "Зачем подтверждать?",

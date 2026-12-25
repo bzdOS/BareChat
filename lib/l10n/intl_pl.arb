@@ -1281,6 +1281,7 @@
     "devicesWaitingConfirm": "Oczekiwanie na potwierdzenie drugiego urządzenia…",
     "devicesWhatVerificationMeansTooltip": "Co oznacza weryfikacja",
     "devicesWhyVerifyCount": "Dlaczego weryfikować? ({count})",
+    "loginSsoStartAgain": "To logowanie przez przeglądarkę jest już nieważne. Zacznij logowanie od nowa.",
     "messageArrivedUnencrypted": "Nieszyfrowane",
     "devicesWhyVerifyScopeNote": "Niezweryfikowane urządzenia też mogą czytać nowe wiadomości. Weryfikacja potwierdza, że urządzenie jest Twoje; wyloguj nieznane urządzenie.",
     "devicesWhyVerifyTitle": "Dlaczego weryfikować?",

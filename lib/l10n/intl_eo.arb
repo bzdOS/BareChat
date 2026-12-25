@@ -1201,6 +1201,7 @@
     "devicesWaitingConfirm": "Atendante ke la alia aparato konfirmu…",
     "devicesWhatVerificationMeansTooltip": "Kion kontrolo signifas",
     "devicesWhyVerifyCount": "Kial kontroli? ({count})",
+    "loginSsoStartAgain": "Ĉi tiu ensaluto per retumilo ne plu validas. Komencu ensaluti denove.",
     "messageArrivedUnencrypted": "Ne ĉifrita",
     "devicesWhyVerifyScopeNote": "Ankaŭ nekontrolitaj aparatoj povas legi novajn mesaĝojn. Kontrolo konfirmas, ke aparato estas via; elsalutigu nekonatan aparaton.",
     "devicesWhyVerifyTitle": "Kial kontroli?",

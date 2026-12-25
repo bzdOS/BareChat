@@ -1209,6 +1209,7 @@
     "devicesWaitingConfirm": "相手のデバイスが確認するのを待っています…",
     "devicesWhatVerificationMeansTooltip": "検証の意味について",
     "devicesWhyVerifyCount": "なぜ検証するのですか？（{count}）",
+    "loginSsoStartAgain": "ブラウザーでのこのログインは無効になりました。もう一度ログインを始めてください。",
     "messageArrivedUnencrypted": "暗号化されていません",
     "devicesWhyVerifyScopeNote": "未認証の端末でも新しいメッセージを読めます。認証はその端末があなたのものであることを確認します。見覚えのない端末はサインアウトしてください。",
     "devicesWhyVerifyTitle": "なぜ検証するのですか？",

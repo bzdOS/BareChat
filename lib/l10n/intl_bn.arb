@@ -1143,6 +1143,7 @@
     "devicesWaitingConfirm": "অন্য ডিভাইসের নিশ্চিত করার অপেক্ষায়…",
     "devicesWhatVerificationMeansTooltip": "যাচাই মানে কী",
     "devicesWhyVerifyCount": "কেন যাচাই করবে? ({count})",
+    "loginSsoStartAgain": "ব্রাউজারের এই সাইন-ইন আর বৈধ নয়। আবার সাইন ইন শুরু করুন।",
     "messageArrivedUnencrypted": "এনক্রিপ্ট করা নয়",
     "devicesWhyVerifyScopeNote": "যাচাই না করা ডিভাইসও নতুন বার্তা পড়তে পারে। যাচাইকরণ নিশ্চিত করে যে ডিভাইসটি আপনার; কোনো ডিভাইস চিনতে না পারলে সেটি সাইন আউট করুন।",
     "devicesWhyVerifyTitle": "কেন যাচাই করবে?",

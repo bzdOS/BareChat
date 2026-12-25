@@ -1204,6 +1204,7 @@
     "devicesWaitingConfirm": "Atendente que li altri aparate confirma…",
     "devicesWhatVerificationMeansTooltip": "Quo li verification significa",
     "devicesWhyVerifyCount": "Pro quo verificar? ({count})",
+    "loginSsoStartAgain": "Ti login per li navigator ne es plu valid. Recomensa li login.",
     "messageArrivedUnencrypted": "Ne ciffrat",
     "devicesWhyVerifyScopeNote": "Anc ne-verificat apparates posse leer nov missages. Li verification confirma que un apparate es li vor; desconecte un apparate quel vu ne reconosse.",
     "devicesWhyVerifyTitle": "Pro quo verificar?",

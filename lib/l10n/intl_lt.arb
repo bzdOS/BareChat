@@ -1231,6 +1231,7 @@
     "devicesWaitingConfirm": "Laukiama, kol kitas įrenginys patvirtins…",
     "devicesWhatVerificationMeansTooltip": "Ką reiškia patvirtinimas",
     "devicesWhyVerifyCount": "Kodėl patvirtinti? ({count})",
+    "loginSsoStartAgain": "Šis prisijungimas per naršyklę nebegalioja. Pradėkite jungtis iš naujo.",
     "messageArrivedUnencrypted": "Nešifruota",
     "devicesWhyVerifyScopeNote": "Naujas žinutes gali skaityti ir nepatvirtinti įrenginiai. Patvirtinimas parodo, kad įrenginys yra jūsų; neatpažintą įrenginį atjunkite.",
     "devicesWhyVerifyTitle": "Kodėl patvirtinti?",

@@ -1134,6 +1134,7 @@
     "devicesWaitingConfirm": "等緊另一部裝置Confirm…",
     "devicesWhatVerificationMeansTooltip": "驗證即係咩意思",
     "devicesWhyVerifyCount": "點解要驗證？（{count}）",
+    "loginSsoStartAgain": "呢次瀏覽器登入已經失效。請重新開始登入。",
     "messageArrivedUnencrypted": "未加密",
     "devicesWhyVerifyScopeNote": "未驗證嘅裝置一樣睇到新訊息。驗證係確認部裝置係你嘅；唔認得嘅裝置請登出佢。",
     "devicesWhyVerifyTitle": "點解要驗證？",

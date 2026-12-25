@@ -1281,6 +1281,7 @@
     "devicesWaitingConfirm": "En attente que l'autre appareil confirme…",
     "devicesWhatVerificationMeansTooltip": "Ce que signifie la vérification",
     "devicesWhyVerifyCount": "Pourquoi vérifier ? ({count})",
+    "loginSsoStartAgain": "Cette connexion par le navigateur n'est plus valable. Recommencez la connexion.",
     "messageArrivedUnencrypted": "Non chiffré",
     "devicesWhyVerifyScopeNote": "Les appareils non vérifiés peuvent aussi lire les nouveaux messages. La vérification confirme qu'un appareil est le vôtre ; déconnectez tout appareil que vous ne reconnaissez pas.",
     "devicesWhyVerifyTitle": "Pourquoi vérifier ?",

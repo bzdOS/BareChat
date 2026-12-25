@@ -1244,6 +1244,7 @@
     "devicesWaitingConfirm": "Várakozás a másik eszköz megerősítésére…",
     "devicesWhatVerificationMeansTooltip": "Mit jelent az ellenőrzés",
     "devicesWhyVerifyCount": "Miért ellenőrizzen? ({count})",
+    "loginSsoStartAgain": "Ez a böngészős bejelentkezés már nem érvényes. Kezdd újra a bejelentkezést.",
     "messageArrivedUnencrypted": "Nem titkosított",
     "devicesWhyVerifyScopeNote": "A nem ellenőrzött eszközök is olvashatják az új üzeneteket. Az ellenőrzés azt igazolja, hogy az eszköz a tiéd; az ismeretlen eszközt jelentkeztesd ki.",
     "devicesWhyVerifyTitle": "Miért ellenőrizzen?",

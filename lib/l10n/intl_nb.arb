@@ -1260,6 +1260,7 @@
     "devicesWaitingConfirm": "Venter på at den andre enheten skal bekrefte…",
     "devicesWhatVerificationMeansTooltip": "Hva bekreftelse betyr",
     "devicesWhyVerifyCount": "Hvorfor bekrefte? ({count})",
+    "loginSsoStartAgain": "Denne innloggingen via nettleseren er ikke lenger gyldig. Start innloggingen på nytt.",
     "messageArrivedUnencrypted": "Ikke kryptert",
     "devicesWhyVerifyScopeNote": "Uverifiserte enheter kan også lese nye meldinger. Verifisering bekrefter at en enhet er din; logg ut en enhet du ikke kjenner igjen.",
     "devicesWhyVerifyTitle": "Hvorfor bekrefte?",

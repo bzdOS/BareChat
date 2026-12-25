@@ -8,6 +8,7 @@
 // END_DEEP_LINKS
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'package:barechat/barechat/features/sso_attempt.dart';
 import 'package:app_links/app_links.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/foundation.dart';
@@ -109,7 +110,34 @@ class DeepLinkHandler {
   Stream<Uri> get ssoCallbacks => _ssoCallbackController.stream;
 
   @visibleForTesting
-  void debugDeliverSsoCallback(Uri uri) => _ssoCallbackController.add(uri);
+  void debugDeliverSsoCallback(Uri uri) => _deliverSsoCallback(uri);
+
+  /// Opens a sign-in screen over a signed-in app, for an answer to the adding
+  /// of an account that arrived with no such screen.
+  void Function()? resumeSignIn;
+  Uri? _unheardSsoCallback;
+
+  /// The answer that arrived before anything listened, once.
+  Uri? takeUnheardSsoCallback() {
+    final uri = _unheardSsoCallback;
+    _unheardSsoCallback = null;
+    return uri;
+  }
+
+  /// A link that started the app arrives before the sign-in screen exists, so
+  /// it is kept for that screen.
+  Future<void> _deliverSsoCallback(Uri uri) async {
+    if (_ssoCallbackController.hasListener) {
+      _ssoCallbackController.add(uri);
+      return;
+    }
+    if (!_isLoggedIn) {
+      _unheardSsoCallback = uri;
+    } else if (await SsoAttempt.pending()) {
+      _unheardSsoCallback = uri;
+      resumeSignIn?.call();
+    }
+  }
 
   bool _isSsoCallback(Uri uri) =>
       uri.scheme == 'im.barechat' && uri.host == 'login-callback';
@@ -182,7 +210,7 @@ class DeepLinkHandler {
           .getInitialLink()
           .then((uri) {
             if (uri != null && _isSsoCallback(uri)) {
-              _ssoCallbackController.add(uri);
+              _deliverSsoCallback(uri);
               return;
             }
             final target = uri == null ? null : targetFromUri(uri);
@@ -212,7 +240,7 @@ class DeepLinkHandler {
     void Function(String roomId, [String? eventId]) navigate,
   ) {
     if (_isSsoCallback(uri)) {
-      _ssoCallbackController.add(uri);
+      _deliverSsoCallback(uri);
       return;
     }
     final target = targetFromUri(uri);

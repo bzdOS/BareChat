@@ -1249,6 +1249,7 @@
     "devicesWaitingConfirm": "Väntar på att den andra enheten ska bekräfta…",
     "devicesWhatVerificationMeansTooltip": "Vad verifiering innebär",
     "devicesWhyVerifyCount": "Varför verifiera? ({count})",
+    "loginSsoStartAgain": "Den här inloggningen via webbläsaren gäller inte längre. Börja om med inloggningen.",
     "messageArrivedUnencrypted": "Inte krypterat",
     "devicesWhyVerifyScopeNote": "Även overifierade enheter kan läsa nya meddelanden. Verifiering bekräftar att en enhet är din; logga ut en enhet du inte känner igen.",
     "devicesWhyVerifyTitle": "Varför verifiera?",

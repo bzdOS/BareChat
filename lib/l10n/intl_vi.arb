@@ -1145,6 +1145,7 @@
     "devicesWaitingConfirm": "Đang chờ thiết bị kia xác nhận…",
     "devicesWhatVerificationMeansTooltip": "Xác minh có nghĩa là gì",
     "devicesWhyVerifyCount": "Tại sao phải xác minh? ({count})",
+    "loginSsoStartAgain": "Lần đăng nhập qua trình duyệt này không còn hiệu lực. Hãy đăng nhập lại từ đầu.",
     "messageArrivedUnencrypted": "Chưa mã hóa",
     "devicesWhyVerifyScopeNote": "Thiết bị chưa xác minh cũng đọc được tin nhắn mới. Việc xác minh xác nhận thiết bị là của bạn; hãy đăng xuất thiết bị bạn không nhận ra.",
     "devicesWhyVerifyTitle": "Tại sao phải xác minh?",

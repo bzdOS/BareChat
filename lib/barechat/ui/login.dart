@@ -310,6 +310,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     // redirects back with a loginToken (im.barechat://login-callback — see
     // lib/barechat/features/deep_links.dart).
     _ssoSub = DeepLinkHandler.instance.ssoCallbacks.listen(_handleSsoCallback);
+    final unheard = DeepLinkHandler.instance.takeUnheardSsoCallback();
+    if (unheard != null) _handleSsoCallback(unheard);
   }
 
   @override
@@ -623,7 +625,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       // hand control back to the app — REQ-AUTH-020/010.
       final url = await BareChatBackend().getSsoUrl(
         normalizedHs,
-        SsoAttempt.begin(normalizedHs),
+        await SsoAttempt.begin(normalizedHs),
       );
       if (!mounted) return;
       final uri = Uri.parse(url);
@@ -653,8 +655,17 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     if (token == null || token.isEmpty || _loading) return;
     // Only the answer to a sign-in this run asked for, on the server it was
     // asked of, whatever the address field holds now.
-    final hs = SsoAttempt.take(uri);
-    if (hs == null) return;
+    final hs = await SsoAttempt.take(uri);
+    if (!mounted) return;
+    if (hs == null) {
+      if (!SsoAttempt.isRepeat(uri)) {
+        setState(() {
+          _error = L10n.of(context).loginSsoStartAgain;
+          _errorKind = null;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;

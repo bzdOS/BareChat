@@ -1281,6 +1281,7 @@
     "devicesWaitingConfirm": "Ootan teise seadme kinnitust…",
     "devicesWhatVerificationMeansTooltip": "Mida kinnitamine tähendab",
     "devicesWhyVerifyCount": "Miks kinnitada? ({count})",
+    "loginSsoStartAgain": "See brauseri kaudu sisselogimine ei kehti enam. Alusta sisselogimist uuesti.",
     "messageArrivedUnencrypted": "Krüptimata",
     "devicesWhyVerifyScopeNote": "Ka verifitseerimata seadmed saavad uusi sõnumeid lugeda. Verifitseerimine kinnitab, et seade on sinu; tundmatu seade logi välja.",
     "devicesWhyVerifyTitle": "Miks kinnitada?",

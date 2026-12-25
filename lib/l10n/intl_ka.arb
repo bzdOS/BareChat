@@ -1132,6 +1132,7 @@
     "devicesWaitingConfirm": "ველოდები სხვა მოწყობილობის დადასტურებას…",
     "devicesWhatVerificationMeansTooltip": "რას ნიშნავს ვერიფიკაცია",
     "devicesWhyVerifyCount": "რატომ დავადასტურო? ({count})",
+    "loginSsoStartAgain": "ბრაუზერით ეს შესვლა აღარ არის მოქმედი. დაიწყეთ შესვლა თავიდან.",
     "messageArrivedUnencrypted": "დაუშიფრავი",
     "devicesWhyVerifyScopeNote": "დაუდასტურებელ მოწყობილობებსაც შეუძლიათ ახალი შეტყობინებების წაკითხვა. დადასტურება ადასტურებს, რომ მოწყობილობა თქვენია; უცნობი მოწყობილობა გათიშეთ.",
     "devicesWhyVerifyTitle": "რატომ დავადასტურო?",

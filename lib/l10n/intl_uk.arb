@@ -1311,6 +1311,7 @@
     "devicesWaitingConfirm": "Очікування підтвердження іншим пристроєм…",
     "devicesWhatVerificationMeansTooltip": "Що означає перевірка",
     "devicesWhyVerifyCount": "Навіщо перевіряти? ({count})",
+    "loginSsoStartAgain": "Цей вхід через браузер більше не дійсний. Почніть вхід заново.",
     "messageArrivedUnencrypted": "Не зашифровано",
     "devicesWhyVerifyScopeNote": "Неперевірені пристрої також можуть читати нові повідомлення. Перевірка підтверджує, що пристрій ваш; незнайомий пристрій від'єднайте.",
     "devicesWhyVerifyTitle": "Навіщо перевіряти?",

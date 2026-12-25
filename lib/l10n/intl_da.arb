@@ -1129,6 +1129,7 @@
     "devicesWaitingConfirm": "Venter på, at den anden enhed bekræfter…",
     "devicesWhatVerificationMeansTooltip": "Hvad verifikation betyder",
     "devicesWhyVerifyCount": "Hvorfor verificere? ({count})",
+    "loginSsoStartAgain": "Dette login via browseren er ikke længere gyldigt. Start forfra.",
     "messageArrivedUnencrypted": "Ikke krypteret",
     "devicesWhyVerifyScopeNote": "Ubekræftede enheder kan også læse nye beskeder. Bekræftelse viser, at en enhed er din; log en ukendt enhed ud.",
     "devicesWhyVerifyTitle": "Hvorfor verificere?",

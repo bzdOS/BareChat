@@ -1141,6 +1141,7 @@
     "devicesWaitingConfirm": "Naghihintay na kumpirmahin ito ng ibang device…",
     "devicesWhatVerificationMeansTooltip": "Ano ang ibig sabihin ng verification",
     "devicesWhyVerifyCount": "Bakit mag-verify? ({count})",
+    "loginSsoStartAgain": "Hindi na balido ang sign-in na ito sa browser. Simulan muli ang pag-sign in.",
     "messageArrivedUnencrypted": "Hindi naka-encrypt",
     "devicesWhyVerifyScopeNote": "Nababasa rin ng mga hindi beripikadong device ang mga bagong mensahe. Kinukumpirma ng beripikasyon na sa iyo ang device; i-sign out ang hindi mo nakikilala.",
     "devicesWhyVerifyTitle": "Bakit mag-verify?",

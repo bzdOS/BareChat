@@ -1280,6 +1280,7 @@
     "devicesWaitingConfirm": "Wachten tot het andere apparaat bevestigt…",
     "devicesWhatVerificationMeansTooltip": "Wat verificatie betekent",
     "devicesWhyVerifyCount": "Waarom verifiëren? ({count})",
+    "loginSsoStartAgain": "Deze aanmelding via de browser is niet meer geldig. Begin opnieuw met aanmelden.",
     "messageArrivedUnencrypted": "Niet versleuteld",
     "devicesWhyVerifyScopeNote": "Ook niet-geverifieerde apparaten kunnen nieuwe berichten lezen. Verificatie bevestigt dat een apparaat van jou is; meld een onbekend apparaat af.",
     "devicesWhyVerifyTitle": "Waarom verifiëren?",

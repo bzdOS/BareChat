@@ -1280,6 +1280,7 @@
     "devicesWaitingConfirm": "Warte darauf, dass das andere Gerät bestätigt…",
     "devicesWhatVerificationMeansTooltip": "Was Verifizierung bedeutet",
     "devicesWhyVerifyCount": "Warum verifizieren? ({count})",
+    "loginSsoStartAgain": "Diese Anmeldung über den Browser ist nicht mehr gültig. Starte die Anmeldung erneut.",
     "messageArrivedUnencrypted": "Nicht verschlüsselt",
     "devicesWhyVerifyScopeNote": "Auch nicht verifizierte Geräte können neue Nachrichten lesen. Die Verifizierung bestätigt, dass ein Gerät dir gehört; melde ein unbekanntes Gerät ab.",
     "devicesWhyVerifyTitle": "Warum verifizieren?",

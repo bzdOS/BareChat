@@ -1246,6 +1246,7 @@
     "devicesWaitingConfirm": "Odotetaan, että toinen laite vahvistaa…",
     "devicesWhatVerificationMeansTooltip": "Mitä vahvistus tarkoittaa",
     "devicesWhyVerifyCount": "Miksi vahvistaa? ({count})",
+    "loginSsoStartAgain": "Tämä selaimen kautta tehty kirjautuminen ei ole enää voimassa. Aloita kirjautuminen uudelleen.",
     "messageArrivedUnencrypted": "Ei salattu",
     "devicesWhyVerifyScopeNote": "Myös vahvistamattomat laitteet voivat lukea uusia viestejä. Vahvistus osoittaa, että laite on sinun; kirjaa tuntematon laite ulos.",
     "devicesWhyVerifyTitle": "Miksi vahvistaa?",

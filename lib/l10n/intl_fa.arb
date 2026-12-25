@@ -1260,6 +1260,7 @@
     "devicesWaitingConfirm": "در انتظار تأیید توسط دستگاه دیگر…",
     "devicesWhatVerificationMeansTooltip": "تأیید به چه معناست",
     "devicesWhyVerifyCount": "چرا تأیید کنیم؟ ({count})",
+    "loginSsoStartAgain": "این ورود از طریق مرورگر دیگر معتبر نیست. ورود را از نو آغاز کنید.",
     "messageArrivedUnencrypted": "رمزنگاری‌نشده",
     "devicesWhyVerifyScopeNote": "دستگاه‌های تأییدنشده هم می‌توانند پیام‌های جدید را بخوانند. تأیید نشان می‌دهد دستگاه متعلق به شماست؛ اگر دستگاهی را نمی‌شناسید، آن را خارج کنید.",
     "devicesWhyVerifyTitle": "چرا تأیید کنیم؟",

@@ -1239,6 +1239,7 @@
     "devicesWaitingConfirm": "Diğer aygıtın onaylaması bekleniyor…",
     "devicesWhatVerificationMeansTooltip": "Doğrulama ne anlama gelir",
     "devicesWhyVerifyCount": "Neden doğrulanmalı? ({count})",
+    "loginSsoStartAgain": "Tarayıcıyla yapılan bu oturum açma artık geçerli değil. Oturum açmaya yeniden başlayın.",
     "messageArrivedUnencrypted": "Şifrelenmemiş",
     "devicesWhyVerifyScopeNote": "Doğrulanmamış cihazlar da yeni iletileri okuyabilir. Doğrulama, cihazın size ait olduğunu onaylar; tanımadığınız cihazın oturumunu kapatın.",
     "devicesWhyVerifyTitle": "Neden doğrulanmalı?",

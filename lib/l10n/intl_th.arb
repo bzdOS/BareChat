@@ -1139,6 +1139,7 @@
     "devicesWaitingConfirm": "กำลังรออุปกรณ์อีกเครื่องยืนยัน…",
     "devicesWhatVerificationMeansTooltip": "การยืนยันหมายถึงอะไร",
     "devicesWhyVerifyCount": "ทำไมต้องยืนยัน? ({count})",
+    "loginSsoStartAgain": "การเข้าสู่ระบบผ่านเบราว์เซอร์นี้ใช้ไม่ได้แล้ว โปรดเริ่มเข้าสู่ระบบใหม่",
     "messageArrivedUnencrypted": "ไม่ได้เข้ารหัส",
     "devicesWhyVerifyScopeNote": "อุปกรณ์ที่ยังไม่ได้ยืนยันก็อ่านข้อความใหม่ได้ การยืนยันเป็นการรับรองว่าอุปกรณ์เป็นของคุณ หากพบอุปกรณ์ที่ไม่รู้จัก ให้ออกจากระบบอุปกรณ์นั้น",
     "devicesWhyVerifyTitle": "ทำไมต้องยืนยัน?",

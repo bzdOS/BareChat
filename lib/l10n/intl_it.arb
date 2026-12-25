@@ -1246,6 +1246,7 @@
     "devicesWaitingConfirm": "In attesa che l'altro dispositivo confermi…",
     "devicesWhatVerificationMeansTooltip": "Cosa significa la verifica",
     "devicesWhyVerifyCount": "Perché verificare? ({count})",
+    "loginSsoStartAgain": "Questo accesso tramite browser non è più valido. Ricomincia l'accesso.",
     "messageArrivedUnencrypted": "Non cifrato",
     "devicesWhyVerifyScopeNote": "Anche i dispositivi non verificati possono leggere i nuovi messaggi. La verifica conferma che un dispositivo è tuo; disconnetti quelli che non riconosci.",
     "devicesWhyVerifyTitle": "Perché verificare?",

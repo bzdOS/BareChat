@@ -1269,6 +1269,7 @@
     "devicesWaitingConfirm": "Beste gailuak berresteko zain…",
     "devicesWhatVerificationMeansTooltip": "Zer esan nahi duen egiaztapenak",
     "devicesWhyVerifyCount": "Zergatik egiaztatu? ({count})",
+    "loginSsoStartAgain": "Nabigatzaile bidezko saio-hasiera hau ez da jada baliozkoa. Hasi berriro.",
     "messageArrivedUnencrypted": "Zifratu gabe",
     "devicesWhyVerifyScopeNote": "Egiaztatu gabeko gailuek ere irakur ditzakete mezu berriak. Egiaztapenak gailua zurea dela berresten du; ezagutzen ez baduzu, itxi haren saioa.",
     "devicesWhyVerifyTitle": "Zergatik egiaztatu?",

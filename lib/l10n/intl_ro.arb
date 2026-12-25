@@ -1218,6 +1218,7 @@
     "devicesWaitingConfirm": "Se așteaptă ca celălalt dispozitiv să confirme…",
     "devicesWhatVerificationMeansTooltip": "Ce înseamnă verificarea",
     "devicesWhyVerifyCount": "De ce să verificați? ({count})",
+    "loginSsoStartAgain": "Această autentificare prin navigator nu mai este valabilă. Începeți din nou.",
     "messageArrivedUnencrypted": "Necriptat",
     "devicesWhyVerifyScopeNote": "Și dispozitivele neverificate pot citi mesajele noi. Verificarea confirmă că un dispozitiv este al dvs.; deconectați-l pe cel pe care nu îl recunoașteți.",
     "devicesWhyVerifyTitle": "De ce să verificați?",

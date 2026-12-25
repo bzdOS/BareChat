@@ -1281,6 +1281,7 @@
     "devicesWaitingConfirm": "等待另一台设备确认…",
     "devicesWhatVerificationMeansTooltip": "验证意味着什么",
     "devicesWhyVerifyCount": "为什么要验证？（{count}）",
+    "loginSsoStartAgain": "本次浏览器登录已失效。请重新开始登录。",
     "messageArrivedUnencrypted": "未加密",
     "devicesWhyVerifyScopeNote": "未验证的设备同样可以读取新消息。验证用于确认设备属于你；不认识的设备请将其登出。",
     "devicesWhyVerifyTitle": "为什么要验证？",

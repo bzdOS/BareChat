@@ -1132,6 +1132,7 @@
     "devicesWaitingConfirm": "Čakanje, da druga naprava potrdi…",
     "devicesWhatVerificationMeansTooltip": "Kaj pomeni preverjanje",
     "devicesWhyVerifyCount": "Zakaj preveriti? ({count})",
+    "loginSsoStartAgain": "Ta prijava prek brskalnika ni več veljavna. Začnite prijavo znova.",
     "messageArrivedUnencrypted": "Ni šifrirano",
     "devicesWhyVerifyScopeNote": "Tudi nepreverjene naprave lahko berejo nova sporočila. Preverjanje potrdi, da je naprava vaša; neznano napravo odjavite.",
     "devicesWhyVerifyTitle": "Zakaj preveriti?",

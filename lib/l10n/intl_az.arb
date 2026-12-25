@@ -747,6 +747,7 @@
     "devicesWaitingConfirm": "Digər cihazın təsdiqləməsi gözlənilir…",
     "devicesWhatVerificationMeansTooltip": "Doğrulama nə deməkdir",
     "devicesWhyVerifyCount": "Niyə doğrulama? ({count})",
+    "loginSsoStartAgain": "Brauzerlə bu giriş artıq etibarlı deyil. Girişə yenidən başlayın.",
     "messageArrivedUnencrypted": "Şifrələnməyib",
     "devicesWhyVerifyScopeNote": "Təsdiqlənməmiş cihazlar da yeni mesajları oxuya bilər. Təsdiqləmə cihazın sizə məxsus olduğunu göstərir; tanımadığınız cihazdan çıxış edin.",
     "devicesWhyVerifyTitle": "Niyə doğrulama?",

@@ -1243,6 +1243,7 @@
     "devicesWaitingConfirm": "Aguardando o outro dispositivo confirmar…",
     "devicesWhatVerificationMeansTooltip": "O que significa a verificação",
     "devicesWhyVerifyCount": "Por que verificar? ({count})",
+    "loginSsoStartAgain": "Este login pelo navegador não é mais válido. Comece o login novamente.",
     "messageArrivedUnencrypted": "Não criptografada",
     "devicesWhyVerifyScopeNote": "Dispositivos não verificados também podem ler mensagens novas. A verificação confirma que um dispositivo é seu; desconecte o que você não reconhecer.",
     "devicesWhyVerifyTitle": "Por que verificar?",

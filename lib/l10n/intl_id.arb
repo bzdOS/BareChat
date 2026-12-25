@@ -1273,6 +1273,7 @@
     "devicesWaitingConfirm": "Menunggu perangkat lain mengonfirmasi…",
     "devicesWhatVerificationMeansTooltip": "Apa arti verifikasi",
     "devicesWhyVerifyCount": "Mengapa verifikasi? ({count})",
+    "loginSsoStartAgain": "Proses masuk lewat peramban ini sudah tidak berlaku. Mulai lagi dari awal.",
     "messageArrivedUnencrypted": "Tidak terenkripsi",
     "devicesWhyVerifyScopeNote": "Perangkat yang belum diverifikasi juga bisa membaca pesan baru. Verifikasi memastikan perangkat itu milik Anda; keluarkan perangkat yang tidak Anda kenali.",
     "devicesWhyVerifyTitle": "Mengapa verifikasi?",

@@ -1229,6 +1229,7 @@
     "devicesWaitingConfirm": "Boshqa qurilma tasdiqlashini kutmoqda…",
     "devicesWhatVerificationMeansTooltip": "Tasdiqlash nimani anglatadi",
     "devicesWhyVerifyCount": "Nega tasdiqlash kerak? ({count})",
+    "loginSsoStartAgain": "Brauzer orqali bu kirish endi yaroqsiz. Kirishni qaytadan boshlang.",
     "messageArrivedUnencrypted": "Shifrlanmagan",
     "devicesWhyVerifyScopeNote": "Tasdiqlanmagan qurilmalar ham yangi xabarlarni oʻqiy oladi. Tasdiqlash qurilma sizniki ekanini koʻrsatadi; notanish qurilmadan chiqing.",
     "devicesWhyVerifyTitle": "Nega tasdiqlash kerak?",

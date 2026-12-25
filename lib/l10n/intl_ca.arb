@@ -1260,6 +1260,7 @@
     "devicesWaitingConfirm": "Esperant que l'altre dispositiu confirmi…",
     "devicesWhatVerificationMeansTooltip": "Què significa la verificació",
     "devicesWhyVerifyCount": "Per què verificar? ({count})",
+    "loginSsoStartAgain": "Aquest inici de sessió pel navegador ja no és vàlid. Torneu a començar.",
     "messageArrivedUnencrypted": "No xifrat",
     "devicesWhyVerifyScopeNote": "Els dispositius no verificats també poden llegir els missatges nous. La verificació confirma que un dispositiu és vostre; si no en reconeixeu algun, tanqueu-ne la sessió.",
     "devicesWhyVerifyTitle": "Per què verificar?",

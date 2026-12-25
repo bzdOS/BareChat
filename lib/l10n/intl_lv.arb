@@ -1264,6 +1264,7 @@
     "devicesWaitingConfirm": "Gaida, kad cita ierīce apstiprinās…",
     "devicesWhatVerificationMeansTooltip": "Ko nozīmē pārbaude",
     "devicesWhyVerifyCount": "Kāpēc pārbaudīt? ({count})",
+    "loginSsoStartAgain": "Šī pieteikšanās pārlūkā vairs nav derīga. Sāciet pieteikšanos no jauna.",
     "messageArrivedUnencrypted": "Nav šifrēts",
     "devicesWhyVerifyScopeNote": "Arī neverificētas ierīces var lasīt jaunas ziņas. Verifikācija apstiprina, ka ierīce ir jūsu; nepazīstamu ierīci izrakstiet.",
     "devicesWhyVerifyTitle": "Kāpēc pārbaudīt?",

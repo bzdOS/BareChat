@@ -1275,6 +1275,7 @@
     "devicesWaitingConfirm": "Attendente que le altere apparato confirma…",
     "devicesWhatVerificationMeansTooltip": "Que significa le verification",
     "devicesWhyVerifyCount": "Proque verificar? ({count})",
+    "loginSsoStartAgain": "Iste accesso per le navigator non es plus valide. Recomencia le accesso.",
     "messageArrivedUnencrypted": "Non cryptate",
     "devicesWhyVerifyScopeNote": "Le apparatos non verificate pote etiam leger nove messages. Le verification confirma que un apparato es le vostre; disconnecte un apparato que vos non recognosce.",
     "devicesWhyVerifyTitle": "Proque verificar?",

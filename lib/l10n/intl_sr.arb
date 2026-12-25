@@ -1198,6 +1198,7 @@
     "devicesWaitingConfirm": "Чекање да други уређај потврди…",
     "devicesWhatVerificationMeansTooltip": "Шта значи верификација",
     "devicesWhyVerifyCount": "Зашто верификовати? ({count})",
+    "loginSsoStartAgain": "Ова пријава преко прегледача више не важи. Започните пријаву поново.",
     "messageArrivedUnencrypted": "Није шифровано",
     "devicesWhyVerifyScopeNote": "И непроверени уређаји могу да читају нове поруке. Провера потврђује да је уређај ваш; одјавите уређај који не препознајете.",
     "devicesWhyVerifyTitle": "Зашто верификовати?",

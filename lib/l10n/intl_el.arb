@@ -1133,6 +1133,7 @@
     "devicesWaitingConfirm": "Αναμονή επιβεβαίωσης από την άλλη συσκευή…",
     "devicesWhatVerificationMeansTooltip": "Τι σημαίνει η επαλήθευση",
     "devicesWhyVerifyCount": "Γιατί να επαληθεύσω; ({count})",
+    "loginSsoStartAgain": "Αυτή η σύνδεση μέσω προγράμματος περιήγησης δεν ισχύει πια. Ξεκινήστε ξανά τη σύνδεση.",
     "messageArrivedUnencrypted": "Μη κρυπτογραφημένο",
     "devicesWhyVerifyScopeNote": "Και οι μη επαληθευμένες συσκευές μπορούν να διαβάζουν νέα μηνύματα. Η επαλήθευση επιβεβαιώνει ότι μια συσκευή είναι δική σας· αποσυνδέστε όποια δεν αναγνωρίζετε.",
     "devicesWhyVerifyTitle": "Γιατί να επαληθεύσω;",

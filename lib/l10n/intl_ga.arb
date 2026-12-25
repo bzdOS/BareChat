@@ -1279,6 +1279,7 @@
     "devicesWaitingConfirm": "Ag fanacht go ndeimhneoidh an gléas eile…",
     "devicesWhatVerificationMeansTooltip": "Cad is brí le fíorú",
     "devicesWhyVerifyCount": "Cén fáth fíorú? ({count})",
+    "loginSsoStartAgain": "Níl an síniú isteach seo tríd an mbrabhsálaí bailí a thuilleadh. Tosaigh arís.",
     "messageArrivedUnencrypted": "Gan chriptiú",
     "devicesWhyVerifyScopeNote": "Is féidir le gléasanna neamhfhíoraithe teachtaireachtaí nua a léamh freisin. Deimhníonn fíorú gur leatsa an gléas; logáil amach aon ghléas nach n-aithníonn tú.",
     "devicesWhyVerifyTitle": "Cén fáth fíorú?",

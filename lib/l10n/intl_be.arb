@@ -1286,6 +1286,7 @@
     "devicesWaitingConfirm": "Чаканне пацвярджэння іншай прыладай…",
     "devicesWhatVerificationMeansTooltip": "Што азначае праверка",
     "devicesWhyVerifyCount": "Чаму варта праверыць? ({count})",
+    "loginSsoStartAgain": "Гэты ўваход праз браўзер больш несапраўдны. Пачніце ўваход нанова.",
     "messageArrivedUnencrypted": "Не зашыфравана",
     "devicesWhyVerifyScopeNote": "Неправераныя прылады таксама могуць чытаць новыя паведамленні. Праверка пацвярджае, што прылада ваша; незнаёмую прыладу адключыце.",
     "devicesWhyVerifyTitle": "Чаму варта праверыць?",
