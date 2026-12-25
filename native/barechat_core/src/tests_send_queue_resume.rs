@@ -97,6 +97,8 @@ mod send_queue_resume_tests {
         /// /keys/query names our own user too, as a homeserver does; without
         /// it every encryption waits 5 s for that query.
         answers_own_devices: AtomicBool,
+        /// How long the answer to a message /send is held.
+        send_hold_ms: AtomicUsize,
         /// Requests swallowed by a dead link.
         swallowed: AtomicUsize,
     }
@@ -288,6 +290,7 @@ mod send_queue_resume_tests {
                 status = "403 Forbidden";
                 json!({"errcode": "M_FORBIDDEN", "error": "no"}).to_string()
             } else if method == "PUT" && path.contains("/send/") {
+                tokio::time::sleep(Duration::from_millis(hs.send_hold_ms.load(Ordering::SeqCst) as u64)).await;
                 let txn = path.rsplit('/').next().unwrap_or("x");
                 json!({"event_id": format!("$sent_{txn}:localhost")}).to_string()
             } else if method == "GET" && (path.contains("/state/") || path.contains("/account_data/")) {
@@ -1108,6 +1111,68 @@ mod send_queue_resume_tests {
     async fn resume_time_after_long_dead_link_encrypted() { timed_resume(Cut::Dead(50), true).await; }
     #[tokio::test(flavor = "multi_thread")]
     async fn resume_time_after_old_connections_gone() { timed_resume(Cut::OldConnectionsGone, false).await; }
+    /// The local address is looked at every 5 s, then the send follows.
+    const MOVED_BOUND: Duration = Duration::from_secs(7);
+
+    /// The link stays dead long enough for the probes to slow down, then the
+    /// device gets another address on a live network.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resume_time_after_a_long_silence_and_a_new_address() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let at = |last: u8| {
+            crate::link_watch::TEST_LOCAL_ADDR.lock().unwrap()
+                .insert(srv.port, std::net::IpAddr::from([10, 0, 0, last]));
+        };
+        at(1);
+        crate::link_watch::TEST_SILENT_FAST.lock().unwrap().insert(srv.port, Duration::from_secs(4));
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        hs.blackhole.store(true, Ordering::SeqCst);
+        assert_eq!(start_text(h, "t_off", "text while dead"), 0);
+        tokio::time::sleep(Duration::from_secs(45)).await;
+        hs.blackhole.store(false, Ordering::SeqCst);
+        at(2);
+        let back = std::time::Instant::now();
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await;
+        let took = back.elapsed();
+        eprintln!("[resume time] new address after a slowed watch sent={ok} took={}ms", took.as_millis());
+        destroy(h).await;
+        srv.stop();
+        crate::link_watch::TEST_LOCAL_ADDR.lock().unwrap().remove(&srv.port);
+        crate::link_watch::TEST_SILENT_FAST.lock().unwrap().remove(&srv.port);
+        assert!(ok && took <= MOVED_BOUND, "the text waited {took:?} after the new address (sent={ok})");
+    }
+
+    /// A server that takes 4 s over a message while it answers everything
+    /// else: the message is asked once more, not again and again, under the
+    /// same transaction id, so a homeserver holds one event.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_slow_send_is_repeated_once_with_the_same_transaction() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.send_hold_ms.store(4_000, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_slow", "a slow server"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await);
+        // long enough for the answer and for a further repeat to show
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        let paths: Vec<String> = hs.log.lock().unwrap().iter()
+            .filter(|(m, p, _)| m == "PUT" && p.contains("/send/m.room.message/"))
+            .map(|(_, p, _)| p.clone()).collect();
+        let events: std::collections::BTreeSet<&String> = paths.iter().collect();
+        eprintln!("[slow send] puts={} events={}", paths.len(), events.len());
+        destroy(h).await;
+        srv.stop();
+        assert_eq!(paths.len(), 2, "one request and one repeat: {paths:?}");
+        assert_eq!(events.len(), 1, "one transaction id, one event: {paths:?}");
+    }
+
     fn probes(hs: &Hs) -> usize { hs.count(|_, p, _| p.ends_with("/versions")) }
 
     /// A file in flight when the address changes: the connection it went out on
@@ -1139,7 +1204,7 @@ mod send_queue_resume_tests {
         destroy(h).await;
         srv.stop();
         crate::link_watch::TEST_LOCAL_ADDR.lock().unwrap().remove(&srv.port);
-        assert!(ok && took <= RESUME_BOUND, "the file waited {took:?} after the address change (sent={ok})");
+        assert!(ok && took <= MOVED_BOUND, "the file waited {took:?} after the address change (sent={ok})");
     }
 
     /// The watch costs nothing while nothing waits, and while the link is dead
