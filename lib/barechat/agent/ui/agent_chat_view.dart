@@ -14,6 +14,7 @@ import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/ui/agent_no_model_bar.dart';
 import 'package:barechat/barechat/agent/ui/agent_step_row.dart';
 import 'package:barechat/barechat/agent/ui/model_picker.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
@@ -421,24 +422,15 @@ class _AgentChatViewState extends State<AgentChatView>
   /// (with the reason when the list could not be loaded).
   Future<void> _pickModel() async {
     final provider = _client.provider;
-    var models = <String>[];
-    var failed = false;
     String? note;
+    Future<List<String>> Function()? load;
     final needKey = L10n.of(context).agentModelNeedKey;
-    try {
-      final key = await _store.readKey(provider, _client.customBase);
-      if (key == null && provider.wire != AgentWire.anthropicMessages) {
-        note = needKey;
-      }
-      if (key != null || provider.wire == AgentWire.anthropicMessages) {
-        models = await _client.listModels(
-          provider,
-          key ?? '',
-          customBase: _client.customBase,
-        );
-      }
-    } catch (_) {
-      failed = true;
+    final key = await _store.readKey(provider, _client.customBase);
+    if (key == null && provider.wire != AgentWire.anthropicMessages) {
+      note = needKey;
+    } else {
+      final base = _client.customBase;
+      load = () => _client.listModels(provider, key ?? '', customBase: base);
     }
     if (!mounted) return;
     final noKey = <AgentProvider>{};
@@ -449,9 +441,8 @@ class _AgentChatViewState extends State<AgentChatView>
     AgentProvider? switchTo;
     final picked = await showAgentModelPicker(
       context,
-      models: models,
+      load: load,
       current: _client.model,
-      failed: failed,
       note: note,
       effort: _client.effort,
       onEffort: (e) {
@@ -949,6 +940,7 @@ class _AgentChatViewState extends State<AgentChatView>
                 ),
               ),
             )),
+          if (_client.model.isEmpty) AgentNoModelBar(onChoose: _pickModel),
           if (_busy) const AgentTypingPill(),
           if (_unavailable)
             withSemanticsId(

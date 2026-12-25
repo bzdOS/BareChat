@@ -514,7 +514,7 @@ void main() {
       // Prod (lib/barechat/agent/ui/agent_chat_view.dart:441-446): when the
       // model is empty the send opens the model picker (not an error line) so
       // the user can resolve it. The picker loads the model list.
-      expect(find.text('Choose model'), findsOneWidget);
+      expect(find.byKey(AgentChatKeys.agentModelManual), findsOneWidget);
       expect(r.reqs.single.url.toString(), 'https://api.z.ai/api/paas/v4/models');
       await t.tap(find.byKey(AgentChatKeys.agentModelOption('glm-4.6')));
       await t.pumpAndSettle();

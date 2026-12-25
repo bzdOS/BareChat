@@ -2954,6 +2954,7 @@
     "agentModelLabel": "Модель",
     "agentModelLoad": "Загрузить модели",
     "agentModelNotSet": "модель не выбрана",
+    "agentModelMissing": "Модель не выбрана.",
     "agentModelPickTitle": "Выбор модели",
     "agentModelFreeSection": "Бесплатные",
     "agentModelManual": "Или введите название модели",

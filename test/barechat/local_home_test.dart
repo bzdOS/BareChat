@@ -10,6 +10,7 @@
 import 'package:barechat/barechat/agent/domain/agent_client.dart'
     show AgentMessage;
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
+import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -173,6 +174,43 @@ void main() {
     of: find.byType(AppBar),
     matching: find.text('Chats'),
   );
+
+  Future<void> chooseNoModel(String provider) async {
+    const base = 'https://models.example.org/v1';
+    final p = AgentProvider.byId(provider);
+    await AgentStore.instance.saveKey('sk-test-fake', p, base);
+    await AgentStore.instance.saveSelection(p, '', base);
+    await AppState().setLocalMode(true);
+  }
+
+  group('a new dialog with the agent and no model chosen', () {
+    for (final size in [_phone, const Size(1400, 900)]) {
+      for (final provider in ['openrouter', 'custom']) {
+        scenario('$provider ${size.width.toInt()}: from the list', (t) async {
+          await chooseNoModel(provider);
+          await open(t, size: size);
+          await t.tap(find.byKey(AgentListEntryKeys.agentListEntry));
+          await t.pumpAndSettle();
+          expect(find.byKey(AgentChatKeys.agentInput), findsOneWidget);
+          expect(find.byKey(AgentChatKeys.agentNoModel), findsOneWidget);
+          expect(find.byKey(AgentChatKeys.agentChooseModel), findsOneWidget);
+        });
+      }
+    }
+
+    for (final provider in ['openrouter', 'custom']) {
+      scenario('$provider: from the empty screen, by the rail button', (
+        t,
+      ) async {
+        await chooseNoModel(provider);
+        await open(t, size: const Size(1400, 900));
+        await t.tap(find.byKey(AppShellKeys.railNewChat));
+        await t.pumpAndSettle();
+        expect(find.byKey(AgentChatKeys.agentNoModel), findsOneWidget);
+        expect(find.byKey(AgentChatKeys.agentChooseModel), findsOneWidget);
+      });
+    }
+  });
 
   group('start-up', () {
     scenario('no session and the choice not made: the sign-in form', (t) async {

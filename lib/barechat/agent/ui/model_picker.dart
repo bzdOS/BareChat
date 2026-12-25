@@ -7,12 +7,16 @@
 // intent: Same picker for the settings page and the chat header; manual entry is always available because a provider's list call can fail.
 // END_AGENT_MODEL_PICKER
 
+import 'dart:async';
+
+import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AgentChatIds, AgentChatKeys;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
@@ -42,15 +46,27 @@ String _effortOptionId(AgentEffort e) => switch (e) {
   AgentEffort.max => AgentChatIds.agentEffortOptionMax,
 };
 
+/// purpose: Why the model list did not come, in the words the chat uses for a
+///   failed send; null when the error does not say.
+String? _failureReason(L10n l10n, Object e) => switch (e) {
+  AgentException(kind: AgentErrorKind.badKey) => l10n.agentErrorBadKey,
+  AgentException(kind: AgentErrorKind.network) => l10n.agentErrorNetwork,
+  AgentException(kind: AgentErrorKind.http, :final status) =>
+    l10n.agentErrorHttp(status ?? 0),
+  AgentException(kind: AgentErrorKind.noSubscription) =>
+    l10n.agentErrorNoSubscription,
+  _ => null,
+};
+
 /// purpose: Ask the user for a model name.
-/// input: context; models: ids to offer (may be empty); current: preselected id; failed: show the "list could not be loaded" note; note: other reason text shown above the manual field (e.g. no key saved); provider/onProvider/noKey: when [onProvider] is given the dialog also offers every provider (those in [noKey] marked "no key"); choosing one calls [onProvider] and closes the dialog with null so the caller can reopen it for the new provider.
+/// input: context; models: ids to offer (may be empty); load: fetches the ids while the dialog is already open (a failure shows why and a retry); current: preselected id; note: other reason text shown above the manual field (e.g. no key saved); provider/onProvider/noKey: when [onProvider] is given the dialog also offers every provider (those in [noKey] marked "no key"); choosing one calls [onProvider] and closes the dialog with null so the caller can reopen it for the new provider.
 /// output: `Future<String?>` - chosen model id, null when dismissed or the provider was changed.
 /// sideEffects: shows a dialog.
 Future<String?> showAgentModelPicker(
   BuildContext context, {
-  required List<String> models,
+  List<String> models = const [],
+  Future<List<String>> Function()? load,
   String? current,
-  bool failed = false,
   String? note,
   AgentEffort? effort,
   void Function(AgentEffort)? onEffort,
@@ -64,13 +80,40 @@ Future<String?> showAgentModelPicker(
   // The field opens with the current model in it; the list is filtered only
   // by what the user types, so every model is offered until then.
   var typed = false;
+  // The dialog never waits for the network: a provider that is slow or cannot
+  // be reached must not leave the tap with nothing to show for it.
+  var list = models;
+  var loading = false;
+  Object? failure;
+  StateSetter? update;
+  BuildContext? dialog;
+  void refresh() {
+    if (dialog?.mounted ?? false) update?.call(() {});
+  }
+
+  Future<void> fetch() async {
+    loading = true;
+    failure = null;
+    refresh();
+    try {
+      list = await load!();
+    } catch (e) {
+      failure = e;
+    }
+    loading = false;
+    refresh();
+  }
+
+  if (load != null) unawaited(fetch());
   return showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
+        update = setState;
+        dialog = ctx;
         final q = typed ? controller.text.trim().toLowerCase() : '';
         final shown = [
-          for (final m in models)
+          for (final m in list)
             if (q.isEmpty || m.toLowerCase().contains(q)) m,
         ];
         final free = [
@@ -135,7 +178,29 @@ Future<String?> showAgentModelPicker(
                       ),
                     ),
                   ),
-                if (failed) Text(l10n.agentModelLoadFailed),
+                if (loading) const LinearProgressIndicator(),
+                if (failure case final e?) ...[
+                  withSemanticsId(
+                    AgentChatIds.agentModelFailed,
+                    Text(
+                      l10n.agentModelLoadFailed,
+                      key: AgentChatKeys.agentModelFailed,
+                    ),
+                  ),
+                  if (_failureReason(l10n, e) case final why?)
+                    withSemanticsId(
+                      AgentChatIds.agentModelFailedWhy,
+                      Text(why, key: AgentChatKeys.agentModelFailedWhy),
+                    ),
+                  withSemanticsId(
+                    AgentChatIds.agentModelRetry,
+                    TextButton(
+                      key: AgentChatKeys.agentModelRetry,
+                      onPressed: fetch,
+                      child: Text(l10n.retry),
+                    ),
+                  ),
+                ],
                 if (note != null) Text(note),
                 if (onEffort != null)
                   InputDecorator(

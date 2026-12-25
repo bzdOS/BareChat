@@ -29,6 +29,7 @@ import 'package:audioplayers_platform_interface/audioplayers_platform_interface.
 import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/generated/release_notes.g.dart';
+import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/room_access.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
@@ -1790,6 +1791,68 @@ class _AgentCoreBackend extends RustSdkBackend {
   }) => _core.send(request, abort: abort);
 }
 
+/// A provider that names no default model; its model list is refused once and
+/// given the second time.
+class _ListingAgentBackend extends RustSdkBackend {
+  var _listed = 0;
+
+  late final AgentTransport _core = fakeCore(
+    MockClient((req) async {
+      if (req.method == 'GET') {
+        if (_listed++ == 0) return http.Response('no', 500);
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 'vendor/listed-model'},
+            ],
+          }),
+          200,
+        );
+      }
+      final model = (jsonDecode(req.body) as Map<String, dynamic>)['model'];
+      return http.Response(
+        jsonEncode({
+          'choices': [
+            {
+              'message': {'content': 'answer from $model'},
+            },
+          ],
+        }),
+        200,
+      );
+    }),
+  );
+
+  @override
+  Future<Map<String, dynamic>> agentHttp(
+    Map<String, dynamic> request, {
+    Future<void>? abort,
+  }) => _core.send(request, abort: abort);
+}
+
+Fixture _agentNoModelFixture() {
+  final secure = _MemSecure()..m['agent_api_key_openrouter_v1'] = 'sk-test-fake';
+  final savedStore = AgentStore.instance;
+  return Fixture(
+    (tester) async {
+      _bigView(tester, const Size(800, 1600));
+      BareChatBackend.injectTestBackend(_ListingAgentBackend());
+      AgentStore.instance = AgentStore(secure: secure);
+      await AgentStore.instance.saveSelection(AgentProvider.openrouter, '', null);
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(body: SingleChildScrollView(child: AgentListEntry())),
+        ),
+      );
+      await tester.pumpAndSettle();
+    },
+    _settle,
+    finish: () => AgentStore.instance = savedStore,
+  );
+}
+
 /// An unencrypted room whose encryption the user can switch on; the call is
 /// recorded.
 class _PlainRoomBackend extends _MembersChatBackend {
@@ -2748,6 +2811,7 @@ final Map<String, Fixture> fixtures = {
   'member-sheets-phone': _memberListFixture(size: const Size(360, 640), textScale: 1.6),
   // the agent's rows in the chat list; the model request goes to a scripted core
   'agent-model-switch': _agentFixture(),
+  'agent-new-dialog-no-model': _agentNoModelFixture(),
   'agent-conversation-kept': _agentFixture(),
   'agent-store-unavailable': _agentFixture(unreachable: true),
   'agent-store-start-over': _agentFixture(unreachable: true),

@@ -667,6 +667,25 @@ abstract final class AgentChatFinders {
       find.bySemanticsIdentifier(AgentChatIds.agentConfirmText);
   static Finder get agentConfirmTextByKey =>
       find.byKey(AgentChatKeys.agentConfirmText);
+  static Finder get agentNoModel =>
+      find.bySemanticsIdentifier(AgentChatIds.agentNoModel);
+  static Finder get agentNoModelByKey => find.byKey(AgentChatKeys.agentNoModel);
+  static Finder get agentChooseModel =>
+      find.bySemanticsIdentifier(AgentChatIds.agentChooseModel);
+  static Finder get agentChooseModelByKey =>
+      find.byKey(AgentChatKeys.agentChooseModel);
+  static Finder get agentModelFailed =>
+      find.bySemanticsIdentifier(AgentChatIds.agentModelFailed);
+  static Finder get agentModelFailedByKey =>
+      find.byKey(AgentChatKeys.agentModelFailed);
+  static Finder get agentModelFailedWhy =>
+      find.bySemanticsIdentifier(AgentChatIds.agentModelFailedWhy);
+  static Finder get agentModelFailedWhyByKey =>
+      find.byKey(AgentChatKeys.agentModelFailedWhy);
+  static Finder get agentModelRetry =>
+      find.bySemanticsIdentifier(AgentChatIds.agentModelRetry);
+  static Finder get agentModelRetryByKey =>
+      find.byKey(AgentChatKeys.agentModelRetry);
   static Finder get agentModelChip =>
       find.bySemanticsIdentifier(AgentChatIds.agentModelChip);
   static Finder get agentModelChipByKey =>
@@ -1386,6 +1405,11 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentNewChat: AgentChatKeys.agentNewChat,
   AgentChatIds.agentMcp: AgentChatKeys.agentMcp,
   AgentChatIds.agentConfirmText: AgentChatKeys.agentConfirmText,
+  AgentChatIds.agentNoModel: AgentChatKeys.agentNoModel,
+  AgentChatIds.agentChooseModel: AgentChatKeys.agentChooseModel,
+  AgentChatIds.agentModelFailed: AgentChatKeys.agentModelFailed,
+  AgentChatIds.agentModelFailedWhy: AgentChatKeys.agentModelFailedWhy,
+  AgentChatIds.agentModelRetry: AgentChatKeys.agentModelRetry,
   AgentChatIds.agentModelChip: AgentChatKeys.agentModelChip,
   AgentChatIds.agentProviderSelect: AgentChatKeys.agentProviderSelect,
   AgentChatIds.agentModelManual: AgentChatKeys.agentModelManual,

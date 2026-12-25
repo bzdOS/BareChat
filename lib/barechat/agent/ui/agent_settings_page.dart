@@ -166,21 +166,15 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
         setState(() => _loadError = L10n.of(context).agentModelNeedKey);
       return;
     }
-    var models = <String>[];
-    var failed = false;
-    try {
-      models = await AgentClient(
-        widget.transport ?? const CoreAgentTransport(),
-      ).listModels(_provider, key, customBase: _baseController.text);
-    } catch (_) {
-      failed = true;
-    }
     if (!mounted) return;
+    final provider = _provider;
+    final base = _baseController.text;
     final picked = await showAgentModelPicker(
       context,
-      models: models,
+      load: () => AgentClient(
+        widget.transport ?? const CoreAgentTransport(),
+      ).listModels(provider, key, customBase: base),
       current: _modelController.text,
-      failed: failed,
       provider: _provider,
     );
     if (picked != null) {

@@ -272,6 +272,11 @@ pub mod agent_chat {
     pub const AGENT_NEW_CHAT: &str = "agent-chat.agent-new-chat";
     pub const AGENT_MCP: &str = "agent-chat.agent-mcp";
     pub const AGENT_CONFIRM_TEXT: &str = "agent-chat.agent-confirm-text";
+    pub const AGENT_NO_MODEL: &str = "agent-chat.agent-no-model";
+    pub const AGENT_CHOOSE_MODEL: &str = "agent-chat.agent-choose-model";
+    pub const AGENT_MODEL_FAILED: &str = "agent-chat.agent-model-failed";
+    pub const AGENT_MODEL_FAILED_WHY: &str = "agent-chat.agent-model-failed-why";
+    pub const AGENT_MODEL_RETRY: &str = "agent-chat.agent-model-retry";
     pub const AGENT_MODEL_CHIP: &str = "agent-chat.agent-model-chip";
     pub const AGENT_PROVIDER_SELECT: &str = "agent-chat.agent-provider-select";
     pub const AGENT_MODEL_OPTION: &str = "agent-chat.agent-model-option";

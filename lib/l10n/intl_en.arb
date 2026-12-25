@@ -4499,6 +4499,7 @@
     "agentModelLabel": "Model",
     "agentModelLoad": "Load models",
     "agentModelNotSet": "no model",
+    "agentModelMissing": "No model selected yet.",
     "agentModelPickTitle": "Choose model",
     "agentModelFreeSection": "Free",
     "@agentModelFreeSection": {"description": "Heading of the section of the model picker that lists the models the provider marks as free"},

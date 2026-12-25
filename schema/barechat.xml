@@ -614,6 +614,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <step id="open-room-options" action="tap" semantics-id="chat.room-options" by="key" platforms="headless" /><step id="expect-menu-room-settings" action="expect-present" semantics-id="chat.menu-room-settings" by="key" platforms="headless" /></scenario>
 
   
+  <scenario id="agent-new-dialog-no-model">
+    <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
+    <step id="expect-no-model" action="expect-present" semantics-id="agent-chat.agent-no-model" platforms="headless" />
+    <step id="write-before-choosing" action="enter-text" semantics-id="agent-chat.agent-input" value="kept words" platforms="headless" />
+    <step id="choose-model" action="tap" semantics-id="agent-chat.agent-choose-model" platforms="headless" />
+    <step id="expect-picker" action="expect-present" semantics-id="agent-chat.agent-model-picker" platforms="headless" />
+    <step id="expect-list-failed" action="expect-present" semantics-id="agent-chat.agent-model-failed" platforms="headless" />
+    <step id="expect-reason" action="expect-text" semantics-id="agent-chat.agent-model-failed-why" value="The service returned an error (HTTP 500). Try again later." platforms="headless" />
+    <step id="retry-list" action="tap" semantics-id="agent-chat.agent-model-retry" platforms="headless" />
+    <step id="pick-listed-model" action="tap" semantics-id="agent-chat.agent-model-option" value="vendor/listed-model" platforms="headless" />
+    <step id="expect-model-in-chip" action="expect-text" semantics-id="agent-chat.agent-model-chip" value="OpenRouter · vendor/listed-model" platforms="headless" />
+    <step id="expect-no-model-gone" action="expect-absent" semantics-id="agent-chat.agent-no-model" platforms="headless" />
+    <step id="send-kept-words" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
+    <step id="expect-kept-words-sent" action="expect-text" semantics-id="agent-chat.agent-user-message" value="kept words" platforms="headless" />
+    <step id="expect-reply" action="expect-text" semantics-id="agent-chat.agent-reply" value="answer from vendor/listed-model" platforms="headless" />
+  </scenario>
   <scenario id="agent-model-switch">
     <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
     <step id="expect-default-model-in-chip" action="expect-text" semantics-id="agent-chat.agent-model-chip" value="Anthropic · claude-sonnet-5-5" platforms="headless" />
@@ -1514,6 +1530,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-new-chat" kind="button" semantics-id="agent-chat.agent-new-chat" key="agent_new_chat" />
     <widget id="agent-mcp" kind="button" semantics-id="agent-chat.agent-mcp" key="agent_mcp" />
     <widget id="agent-confirm-text" kind="text" semantics-id="agent-chat.agent-confirm-text" key="agent_confirm_text" />
+    <widget id="agent-no-model" kind="text" semantics-id="agent-chat.agent-no-model" key="agent_no_model" l10n-key="agentModelMissing" />
+    <widget id="agent-choose-model" kind="button" semantics-id="agent-chat.agent-choose-model" key="agent_choose_model" />
+    <widget id="agent-model-failed" kind="text" semantics-id="agent-chat.agent-model-failed" key="agent_model_failed" />
+    <widget id="agent-model-failed-why" kind="text" semantics-id="agent-chat.agent-model-failed-why" key="agent_model_failed_why" />
+    <widget id="agent-model-retry" kind="button" semantics-id="agent-chat.agent-model-retry" key="agent_model_retry" />
     <widget id="agent-model-chip" kind="button" semantics-id="agent-chat.agent-model-chip" key="agent_model_chip" />
     <widget id="agent-provider-select" kind="button" semantics-id="agent-chat.agent-provider-select" key="agent_chat_provider_select" />
     <widget id="agent-model-option" kind="list" semantics-id="agent-chat.agent-model-option" key="agent_model_option_" param="model" />

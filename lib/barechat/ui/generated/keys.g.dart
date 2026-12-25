@@ -466,6 +466,11 @@ abstract final class AgentChatIds {
   static const agentNewChat = 'agent-chat.agent-new-chat';
   static const agentMcp = 'agent-chat.agent-mcp';
   static const agentConfirmText = 'agent-chat.agent-confirm-text';
+  static const agentNoModel = 'agent-chat.agent-no-model';
+  static const agentChooseModel = 'agent-chat.agent-choose-model';
+  static const agentModelFailed = 'agent-chat.agent-model-failed';
+  static const agentModelFailedWhy = 'agent-chat.agent-model-failed-why';
+  static const agentModelRetry = 'agent-chat.agent-model-retry';
   static const agentModelChip = 'agent-chat.agent-model-chip';
   static const agentProviderSelect = 'agent-chat.agent-provider-select';
   static const agentModelOption = 'agent-chat.agent-model-option';
@@ -517,6 +522,11 @@ abstract final class AgentChatKeys {
   static const agentNewChat = ValueKey<String>('agent_new_chat');
   static const agentMcp = ValueKey<String>('agent_mcp');
   static const agentConfirmText = ValueKey<String>('agent_confirm_text');
+  static const agentNoModel = ValueKey<String>('agent_no_model');
+  static const agentChooseModel = ValueKey<String>('agent_choose_model');
+  static const agentModelFailed = ValueKey<String>('agent_model_failed');
+  static const agentModelFailedWhy = ValueKey<String>('agent_model_failed_why');
+  static const agentModelRetry = ValueKey<String>('agent_model_retry');
   static const agentModelChip = ValueKey<String>('agent_model_chip');
   static const agentProviderSelect =
       ValueKey<String>('agent_chat_provider_select');
