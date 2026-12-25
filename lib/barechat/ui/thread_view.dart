@@ -295,6 +295,7 @@ class _BCThreadViewState extends State<BCThreadView>
       event: event,
       roomId: widget.roomId,
       outgoing: outgoing,
+      notEncrypted: widget.controller.eventCameInClear(event),
       canRedactOthers: widget.controller.canRedactOthers,
       isDirectRoom: widget.isDirectRoom,
       senderDisplayName: widget.memberNames[event.senderId],

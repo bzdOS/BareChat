@@ -355,7 +355,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.devicesWhyVerifyTitle),
-        content: Text(l10n.devicesWhyVerifyExplanation),
+        content: Text(l10n.devicesWhyVerifyScopeNote),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.ok)),
         ],

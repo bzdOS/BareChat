@@ -405,7 +405,9 @@ pub(crate) async fn messages_page_json_in(state: &AccountState, client: &Client,
             let mut events: Vec<serde_json::Value> = response.chunk.iter().map(|raw| {
                 let event_id = raw.get_field::<String>("event_id").ok().flatten().unwrap_or_default();
                 let sender = raw.get_field::<String>("sender").ok().flatten().unwrap_or_default();
-                raw_timeline_to_json(raw.json().get(), &event_id, &sender)
+                let mut json = raw_timeline_to_json(raw.json().get(), &event_id, &sender);
+                crate::room_json::mark_arrival(&mut json, false);
+                json
             }).collect();
             crate::timeline_view::tag_room_events(state, room_id.as_str(), &mut events);
             Ok(serde_json::json!({

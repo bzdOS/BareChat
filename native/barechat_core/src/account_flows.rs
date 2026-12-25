@@ -255,6 +255,11 @@ async fn resolve_homeserver_within(input: &str, limit: Duration) -> Result<Strin
         Ok(Err(e)) => return Err(describe_build_error(&e)),
         Ok(Ok(client)) => client.homeserver().to_string(),
     };
+    if !input.starts_with("http://")
+        && reqwest::Url::parse(&resolved).is_ok_and(|u| crate::client_build::is_remote_plain_http(&u))
+    {
+        return Err(crate::client_build::plain_http_refusal(&resolved));
+    }
     if !typed_full {
         return Ok(resolved);
     }
@@ -299,9 +304,9 @@ fn looks_like_schemeless_host_port(hs: &str) -> bool {
 }
 
 // START_HOMESERVER_CANDIDATES
-/// purpose: The ordered addresses to try for what the user typed: HTTPS
-///   first, then one plain-HTTP retry, only for a scheme-less host:port shape
-///   (never a silent downgrade of an explicit scheme or of a bare domain).
+/// purpose: The ordered addresses to try for what the user typed: HTTPS, and
+///   for a scheme-less address of this machine one plain-HTTP retry. Any other
+///   server is reached over plain http only when the user types `http://`.
 /// input: the raw text of the homeserver field.
 /// output: one address (a full URL, a bare name or empty text: itself) or two.
 /// sideEffects: none.
@@ -312,7 +317,13 @@ pub(crate) fn homeserver_candidates(input: &str) -> Vec<String> {
         return vec![t.to_string()];
     }
     if looks_like_schemeless_host_port(t) {
-        return vec![format!("https://{t}"), format!("http://{t}")];
+        let https = format!("https://{t}");
+        let local = reqwest::Url::parse(&https).is_ok_and(|u| crate::client_build::is_loopback_url(&u));
+        let mut tries = vec![https];
+        if local {
+            tries.push(format!("http://{t}"));
+        }
+        return tries;
     }
     vec![t.to_string()]
 }
@@ -692,7 +703,15 @@ pub extern "C" fn barechat_request_registration_token_msisdn(
 pub(crate) async fn submit_verification_token(
     url: &str, sid: &str, client_secret: &str, token: &str,
 ) -> Result<(), String> {
-    let http = crate::client_build::build_http(url, || reqwest::Client::builder().user_agent(USER_AGENT))?;
+    // The code is submitted over https, or to this machine.
+    let safe = reqwest::Url::parse(url)
+        .is_ok_and(|u| u.scheme() == "https" || crate::client_build::is_loopback_url(&u));
+    if !safe {
+        return Err("The server gave an address without https for the code".to_string());
+    }
+    let http = crate::client_build::build_http(url, || {
+        reqwest::Client::builder().user_agent(USER_AGENT).redirect(reqwest::redirect::Policy::none())
+    })?;
     let resp = http.post(url)
         .json(&serde_json::json!({"sid": sid, "client_secret": client_secret, "token": token}))
         .send().await.map_err(|e| e.to_string())?;
@@ -780,6 +799,39 @@ mod submit_verification_token_tests {
         assert_eq!(sent["sid"], "sid123");
         assert_eq!(sent["client_secret"], "secret456");
         assert_eq!(sent["token"], "654321");
+    }
+
+    #[tokio::test]
+    async fn a_code_is_not_posted_over_http_to_another_machine() {
+        let err = submit_verification_token("http://192.0.2.1/submit", "sid", "secret", "1")
+            .await
+            .expect_err("refused");
+        assert!(err.contains("without https"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_code_is_not_carried_on_by_a_redirect() {
+        let target = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let target_url = format!("http://{}/submit", target.local_addr().unwrap());
+        let captured: Arc<Mutex<Option<serde_json::Value>>> = Arc::new(Mutex::new(None));
+        let second = tokio::spawn(serve_one(target, captured.clone(), r#"{"success":true}"#));
+        let first = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = first.local_addr().unwrap();
+        let redirect = tokio::spawn(async move {
+            let (mut socket, _) = first.accept().await.expect("accept");
+            let mut buf = vec![0u8; 8192];
+            let _ = socket.read(&mut buf).await;
+            let out = format!("HTTP/1.1 307 Temporary Redirect\r\nLocation: {target_url}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            let _ = socket.write_all(out.as_bytes()).await;
+        });
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            submit_verification_token(&format!("http://{addr}/submit"), "sid", "secret", "1"),
+        ).await.expect("in time");
+        redirect.abort();
+        second.abort();
+        assert!(result.is_err(), "{result:?}");
+        assert!(captured.lock().unwrap().is_none(), "the second address got the request");
     }
 
     #[tokio::test]
@@ -950,6 +1002,10 @@ mod homeserver_input_tests {
         assert_eq!(homeserver_candidates("  localhost:8008 "), ["https://localhost:8008", "http://localhost:8008"]);
         assert_eq!(homeserver_candidates("localhost"), ["https://localhost", "http://localhost"]);
         assert_eq!(homeserver_candidates("127.0.0.1"), ["https://127.0.0.1", "http://127.0.0.1"]);
+        // Another machine: https only, the user types http:// himself.
+        for typed in ["192.0.2.1:8448", "203.0.113.5", "matrix.example:8008", "127.example.org:8448"] {
+            assert_eq!(homeserver_candidates(typed), [format!("https://{typed}")]);
+        }
         assert_eq!(homeserver_candidates("//127.0.0.1:8449"), ["https:////127.0.0.1:8449", "http:////127.0.0.1:8449"]);
         assert_eq!(homeserver_candidates("http://127.0.0.1:8449"), ["http://127.0.0.1:8449"]);
         assert_eq!(homeserver_candidates("https://matrix.org"), ["https://matrix.org"]);
@@ -971,7 +1027,7 @@ mod homeserver_input_tests {
     /// (b) every candidate fails: the error is the LAST candidate's, with its kind.
     #[tokio::test]
     async fn all_candidates_failing_returns_the_last_error_kind() {
-        let err = walk_homeserver_candidates("10.0.0.1:8448", Duration::from_secs(5), |c| async move {
+        let err = walk_homeserver_candidates("localhost:8448", Duration::from_secs(5), |c| async move {
             if c.starts_with("https://") {
                 Err("dns error: failed to lookup address".to_string())
             } else {

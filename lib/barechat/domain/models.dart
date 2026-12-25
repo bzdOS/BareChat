@@ -632,9 +632,14 @@ class BCEvent {
   final String? utdReason;
 
   /// True when the core decrypted this event (`was_encrypted`): proof that its
-  /// room is encrypted, whatever the room's own flag says. Absent (false) on
-  /// plain, undecryptable and locally made events.
+  /// room is encrypted, whatever the room's own flag says. False on plain,
+  /// undecryptable and locally made events.
   final bool wasEncrypted;
+
+  /// True when the core says this message came from the server in clear
+  /// (`was_encrypted: false`). False for a decrypted one and for everything
+  /// with no such word: an own send under way, a state or undecryptable event.
+  final bool arrivedPlain;
 
   /// The transaction id the sending device gave this event, as the core
   /// reports it (`transaction_id`) on the own account's events. It names the
@@ -666,6 +671,7 @@ class BCEvent {
     this.content,
     this.utdReason,
     this.wasEncrypted = false,
+    this.arrivedPlain = false,
     this.highlight = false,
     this.transactionId,
     this.canRetry = false,
@@ -719,6 +725,7 @@ class BCEvent {
     content: content,
     utdReason: utdReason,
     wasEncrypted: wasEncrypted,
+    arrivedPlain: arrivedPlain,
     highlight: highlight,
     transactionId: transactionId,
     canRetry: canRetry,
@@ -931,6 +938,7 @@ class BCEvent {
           ? json['utd_reason'] as String
           : null,
       wasEncrypted: json['was_encrypted'] == true,
+      arrivedPlain: json['was_encrypted'] == false,
       highlight: json['highlight'] == true,
       transactionId: json['transaction_id'] is String
           ? json['transaction_id'] as String

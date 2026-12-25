@@ -108,7 +108,7 @@ pub fn to_c_string(s: &str) -> *mut c_char {
 /// output: *mut c_char — JSON string `{"error":"..."}`, must be freed by the caller.
 /// sideEffects: allocates on the C heap.
 pub fn err_json(msg: &str) -> *mut c_char {
-    to_c_string(&format!(r#"{{"error":"{}"}}"#, msg))
+    to_c_string(&serde_json::json!({"error": msg}).to_string())
 }
 
 /// purpose: Build a JSON success response with event_id field.
@@ -116,7 +116,7 @@ pub fn err_json(msg: &str) -> *mut c_char {
 /// output: *mut c_char — JSON string `{"event_id":"..."}`, must be freed by the caller.
 /// sideEffects: allocates on the C heap.
 pub fn ok_json(event_id: &str) -> *mut c_char {
-    to_c_string(&format!(r#"{{"event_id":"{}"}}"#, event_id))
+    to_c_string(&serde_json::json!({"event_id": event_id}).to_string())
 }
 
 /// purpose: Trait for FFI handles that carry a tokio runtime and can resolve

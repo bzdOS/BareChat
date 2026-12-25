@@ -108,6 +108,9 @@ class DeepLinkHandler {
   final _ssoCallbackController = StreamController<Uri>.broadcast();
   Stream<Uri> get ssoCallbacks => _ssoCallbackController.stream;
 
+  @visibleForTesting
+  void debugDeliverSsoCallback(Uri uri) => _ssoCallbackController.add(uri);
+
   bool _isSsoCallback(Uri uri) =>
       uri.scheme == 'im.barechat' && uri.host == 'login-callback';
 

@@ -2123,7 +2123,8 @@
             }
         }
     },
-    "devicesWhyVerifyExplanation": "Verifying devices proves they belong to you. Verified devices can decrypt your encrypted messages; unverified ones may be an attacker.",
+    "messageArrivedUnencrypted": "Not encrypted",
+    "devicesWhyVerifyScopeNote": "Unverified devices can read new messages too. Verification confirms that a device is yours; if you don't recognise one, sign it out.",
     "devicesWhyVerifyTitle": "Why verify?",
     "devicesYourAccessTokenTitle": "Your access token",
     "disableAppLock": "Disable app lock",

@@ -148,6 +148,8 @@ pub extern "C" fn barechat_init(
         let path = unsafe { cstr(db_path) }.to_owned();
         if !path.is_empty() {
             path_opt = Some(path.clone());
+            let _ = std::fs::create_dir_all(&path);
+            crate::client_build::make_private_dir(&path);
             // The store and its key exist from the first init, saved session or
             // not: barechat_store_state reports it and the records kept beside
             // the store open with that key.

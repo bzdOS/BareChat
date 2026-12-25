@@ -233,6 +233,10 @@ pub extern "C" fn barechat_sync(
                             let preview_events = crate::room_json::preview_events_without_ignored(
                                 &new_events_json, &ignored,
                             );
+                            let preview_events = crate::room_json::preview_events_of_room(
+                                preview_events,
+                                room.encryption_state().is_encrypted(),
+                            );
                             if let Some(last) = preview_event_from_delta(&preview_events) {
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
@@ -286,7 +290,7 @@ pub extern "C" fn barechat_sync(
                         "rooms": rooms,
                     }).to_string())
                 }
-                Err(e) => to_c_string(&format!(r#"{{"error":"{}"}}"#, e)),
+                Err(e) => to_c_string(&serde_json::json!({"error": e.to_string()}).to_string()),
             }}),
         None => to_c_string(r#"{"error":"not logged in"}"#),
     }
@@ -1352,6 +1356,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             let ignored = crate::social::ignored_user_ids(&account, &client).await;
                             let preview_events = crate::room_json::preview_events_without_ignored(
                                 &new_events_json, &ignored,
+                            );
+                            let preview_events = crate::room_json::preview_events_of_room(
+                                preview_events,
+                                room.encryption_state().is_encrypted(),
                             );
                             if let Some(last) = preview_event_from_delta(&preview_events) {
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);

@@ -115,7 +115,9 @@ pub(crate) async fn run_agent_http(request_json: String) -> String {
         return failure(AgentHttpErrorKind::Network, None, "bad request");
     };
     // A local agent over http:// works on a system without root certificates.
-    let client = match crate::client_build::build_http(&req.url, reqwest::Client::builder) {
+    // A redirect is returned as the answer, not followed.
+    let builder = || reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
+    let client = match crate::client_build::build_http(&req.url, builder) {
         Ok(client) => client,
         Err(why) => return failure(AgentHttpErrorKind::Network, None, &why),
     };

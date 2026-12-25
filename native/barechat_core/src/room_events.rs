@@ -177,6 +177,22 @@ where
     out
 }
 
+/// purpose: `was_encrypted` on a relations page: an event of the answer that
+///   was sent as `m.room.encrypted` and no longer is, has been decrypted.
+pub(crate) fn mark_relations_arrival(
+    page: &mut serde_json::Value,
+    sent: &[ruma::serde::Raw<ruma::events::AnyMessageLikeEvent>],
+    read: &[ruma::serde::Raw<ruma::events::AnyMessageLikeEvent>],
+) {
+    let encrypted = |raw: &ruma::serde::Raw<ruma::events::AnyMessageLikeEvent>| {
+        raw.get_field::<String>("type").ok().flatten().as_deref() == Some("m.room.encrypted")
+    };
+    let Some(events) = page.get_mut("events").and_then(|e| e.as_array_mut()) else { return };
+    for ((event, sent), read) in events.iter_mut().zip(sent).zip(read) {
+        crate::room_json::mark_arrival(event, encrypted(sent) && !encrypted(read));
+    }
+}
+
 /// purpose: The thread replies of a thread root, from
 ///   `GET /_matrix/client/v1/rooms/{roomId}/relations/{eventId}/m.thread`
 ///   through the same matrix-sdk client as everything else. Blocks until the
@@ -220,7 +236,9 @@ pub extern "C" fn barechat_get_thread_relations(
                     }
                 };
                 let chunk = decrypt_relations_chunk(&resp.chunk, decrypt).await;
-                Ok(relations_to_json(&chunk, resp.next_batch.as_deref(), resp.prev_batch.as_deref()))
+                let mut page = relations_to_json(&chunk, resp.next_batch.as_deref(), resp.prev_batch.as_deref());
+                mark_relations_arrival(&mut page, &resp.chunk, &chunk);
+                Ok(page)
             }
             Ok(Err(e)) => Err(e.to_string()),
             Err(_) => Err("thread relations request timed out".to_owned()),

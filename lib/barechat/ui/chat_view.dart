@@ -8252,6 +8252,8 @@ class BCChatViewController extends BCChatViewState
                                               encrypted: c.eventIsEncrypted(
                                                 event,
                                               ),
+                                              notEncrypted: c
+                                                  .eventCameInClear(event),
                                               deliveryState: outgoing
                                                   ? deliveryStateOf(
                                                       event,

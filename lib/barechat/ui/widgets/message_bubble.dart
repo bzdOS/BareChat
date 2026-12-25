@@ -97,6 +97,7 @@ class BCMessageBubble extends BCMessageBubbleInputs {
     required super.resolveMxc,
     super.isNew = false,
     super.encrypted = false,
+    super.notEncrypted = false,
     super.deliveryState = BCDeliveryState.sent,
     super.highlighted = false,
     super.canRedactOthers = false,

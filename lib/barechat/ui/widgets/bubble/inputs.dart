@@ -135,6 +135,9 @@ abstract class BCMessageBubbleInputs extends StatelessWidget {
   final bool isNew;
   final bool encrypted;
 
+  /// The message came in clear into an encrypted room.
+  final bool notEncrypted;
+
   /// local-history: tick state of an own message (sent / delivered / read).
   final BCDeliveryState deliveryState;
   final bool highlighted;
@@ -219,6 +222,7 @@ abstract class BCMessageBubbleInputs extends StatelessWidget {
     required this.resolveMxc,
     this.isNew = false,
     this.encrypted = false,
+    this.notEncrypted = false,
     this.deliveryState = BCDeliveryState.sent,
     this.highlighted = false,
     this.canRedactOthers = false,

@@ -75,7 +75,10 @@ pub(crate) fn room_to_json(room: &Room) -> serde_json::Value {
     if let Some(ts) = room.latest_event_timestamp() {
         last_ts = u64::from(ts.get());
     }
-    let last_event_val = latest_event_value_to_json(&room.latest_event(), room.own_user_id().as_str());
+    let mut last_event_val = latest_event_value_to_json(&room.latest_event(), room.own_user_id().as_str());
+    if room.encryption_state().is_encrypted() && is_plain_edit(&last_event_val) {
+        last_event_val = serde_json::Value::Null;
+    }
 
     let member_count = room.joined_members_count();
     // Members whose membership is still `invite` (the room summary's
@@ -134,7 +137,9 @@ pub(crate) fn latest_event_value_to_json(latest: &LatestEventValue, own_user: &s
         let raw = remote.kind.raw().json().get().to_owned();
         let sender = remote.kind.raw().get_field::<String>("sender")
             .ok().flatten().unwrap_or_default();
-        raw_timeline_to_json(&raw, &ev_id.to_string(), &sender)
+        let mut json = raw_timeline_to_json(&raw, &ev_id.to_string(), &sender);
+        mark_arrival(&mut json, matches!(remote.kind, matrix_sdk_common::deserialized_responses::TimelineEventKind::Decrypted(_)));
+        json
     } else if let LatestEventValue::LocalHasBeenSent { value, .. } = latest {
         // The store keeps only what the user sent (a restored process has seen
         // no sync echo yet), so rebuild the event the server would have echoed.
@@ -265,15 +270,7 @@ pub fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::Ti
             obj.insert("utd_reason".to_owned(), serde_json::Value::String(utd_reason_label(&utd_info.reason).to_owned()));
         }
     }
-    // A decrypted event proves its room is encrypted, whatever the room's own
-    // flag says at that moment (a freshly joined room's flag can still be
-    // missing). Only the key's presence matters: it is absent on plain and
-    // undecryptable events.
-    if matches!(ev.kind, matrix_sdk_common::deserialized_responses::TimelineEventKind::Decrypted(_)) {
-        if let Some(obj) = json.as_object_mut() {
-            obj.insert("was_encrypted".to_owned(), serde_json::Value::Bool(true));
-        }
-    }
+    mark_arrival(&mut json, matches!(ev.kind, matrix_sdk_common::deserialized_responses::TimelineEventKind::Decrypted(_)));
     // Whether the push rules evaluated for this event carry the highlight
     // tweak (an @mention of the own user, or a keyword rule). This is what
     // "mentions only" rooms notify on; the client no longer searches the body
@@ -285,6 +282,47 @@ pub fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::Ti
         );
     }
     Some(json)
+}
+
+/// purpose: Record on a server event how it arrived, as `was_encrypted`:
+///   true for a decrypted one (which also proves its room is encrypted,
+///   whatever the room's own flag says yet), false for a message that came in
+///   clear. No key on anything else (state, undecryptable, redacted), and
+///   nothing here is called for an event made on this device.
+pub(crate) fn mark_arrival(json: &mut serde_json::Value, decrypted: bool) {
+    let message = matches!(
+        json.get("event_type").and_then(|t| t.as_str()),
+        Some("m.room.message" | "m.sticker" | "m.poll.start" | "org.matrix.msc3381.poll.start")
+    ) && json.get("redacted").and_then(|r| r.as_bool()) != Some(true);
+    if let Some(obj) = json.as_object_mut() {
+        if decrypted || message {
+            obj.insert("was_encrypted".to_owned(), serde_json::Value::Bool(decrypted));
+        }
+    }
+}
+
+/// True for an event that is known to have arrived in clear.
+fn arrived_plain(e: &serde_json::Value) -> bool {
+    e.get("was_encrypted").and_then(|v| v.as_bool()) == Some(false)
+}
+
+/// True for a replacement that arrived in clear.
+pub(crate) fn is_plain_edit(e: &serde_json::Value) -> bool {
+    is_replace_event(e) && arrived_plain(e)
+}
+
+/// The events of a delta a preview may use: in an encrypted room an edit that
+/// came in clear counts only when its target is here and came in clear too.
+pub(crate) fn preview_events_of_room(mut events: Vec<serde_json::Value>, encrypted: bool) -> Vec<serde_json::Value> {
+    if encrypted {
+        let clear: Vec<serde_json::Value> =
+            events.iter().filter(|e| arrived_plain(e)).filter_map(|e| e.get("id").cloned()).collect();
+        events.retain(|e| {
+            !is_plain_edit(e)
+                || e.pointer("/content/m.relates_to/event_id").is_some_and(|t| clear.contains(t))
+        });
+    }
+    events
 }
 
 /// purpose: True when any of an event's push actions is the highlight tweak.
@@ -299,10 +337,34 @@ mod was_encrypted_tests {
     use matrix_sdk_common::deserialized_responses::TimelineEvent;
 
     #[test]
-    fn plain_event_does_not_claim_encryption() {
+    fn a_message_in_clear_says_so() {
         let raw = ruma::serde::Raw::from_json_string(r#"{"type":"m.room.message","event_id":"$p:s","sender":"@o:s","origin_server_ts":5,"content":{"msgtype":"m.text","body":"x"}}"#.to_owned()).unwrap();
         let j = timeline_event_to_json(&TimelineEvent::from_plaintext(raw)).expect("json");
-        assert!(j.get("was_encrypted").is_none(), "{j}");
+        assert_eq!(j["was_encrypted"], false, "{j}");
+    }
+
+    #[test]
+    fn only_server_messages_carry_the_mark() {
+        for ty in ["m.room.member", "m.room.encrypted", "m.reaction"] {
+            let mut j = serde_json::json!({"event_type": ty});
+            super::mark_arrival(&mut j, false);
+            assert!(j.get("was_encrypted").is_none(), "{j}");
+        }
+        let mut gone = serde_json::json!({"event_type": "m.room.message", "redacted": true});
+        super::mark_arrival(&mut gone, false);
+        assert!(gone.get("was_encrypted").is_none(), "{gone}");
+    }
+
+    #[test]
+    fn a_preview_keeps_the_encrypted_text_under_an_edit_in_clear() {
+        let message = |sealed: bool| serde_json::json!({"id": "$m", "event_type": "m.room.message", "was_encrypted": sealed});
+        let edit = serde_json::json!({"id": "$e", "event_type": "m.room.message", "was_encrypted": false,
+            "content": {"m.relates_to": {"rel_type": "m.replace", "event_id": "$m"}}});
+        let kept = |events: Vec<serde_json::Value>, room: bool| super::preview_events_of_room(events, room).len();
+        assert_eq!(kept(vec![message(true), edit.clone()], true), 1);
+        assert_eq!(kept(vec![edit.clone()], true), 0);
+        assert_eq!(kept(vec![message(false), edit.clone()], true), 2);
+        assert_eq!(kept(vec![message(true), edit], false), 2);
     }
 }
 
@@ -532,6 +594,7 @@ pub(crate) fn preview_event_from_delta(events: &[serde_json::Value]) -> Option<s
                 && cand_id.is_some()
                 && e.pointer("/content/m.relates_to/event_id").and_then(|v| v.as_str()) == cand_id
                 && e.get("sender_id").and_then(|v| v.as_str()) == cand_sender
+                && (!arrived_plain(e) || arrived_plain(cand))
         })
         .max_by_key(|(i, e)| (e.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0), *i))
         .map(|(_, e)| e);

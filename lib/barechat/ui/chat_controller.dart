@@ -36,12 +36,14 @@ import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
+import 'package:barechat/barechat/features/edit_folding.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:flutter/foundation.dart';
 
+export 'package:barechat/barechat/features/edit_folding.dart' show applyEdits;
 export 'package:barechat/barechat/features/outgoing_content.dart'
     show forwardedContentFor, mediaBodyFor;
 
@@ -196,6 +198,7 @@ class ChatController extends ChangeNotifier {
         reactionIds: _reactionIds,
         myUserId: _backend.userId,
         absorbedEchoes: absorbed,
+        encryptedRoom: isEncrypted,
       );
       _noteAbsorbedEchoes(absorbed);
       var eventsChanged = !identical(events, before);
@@ -521,7 +524,12 @@ class ChatController extends ChangeNotifier {
   /// Whether [event]'s bubble carries the "encrypted" marker: the room is
   /// encrypted, or the event itself was decrypted (proof, whatever the room's
   /// flag says right now). The one place this is decided.
-  bool eventIsEncrypted(BCEvent event) => isEncrypted || event.wasEncrypted;
+  bool eventIsEncrypted(BCEvent event) =>
+      !event.arrivedPlain && (isEncrypted || event.wasEncrypted);
+
+  /// A message that came in clear into an encrypted room: the bubble says so.
+  bool eventCameInClear(BCEvent event) =>
+      isEncrypted && event.arrivedPlain;
 
   /// Joined-member count as last reported by the room's sync entry (0 while
   /// nothing has reported one). Right after an accepted invite the loaded
@@ -1351,6 +1359,7 @@ class ChatController extends ChangeNotifier {
             events = applyEdits(
               appendOlderPage(events, result.events),
               myUserId: _backend.userId,
+              encryptedRoom: isEncrypted,
             );
             if (events.length != before) notifyListeners();
             if (closed || result.events.isEmpty) break;
@@ -1491,6 +1500,7 @@ class ChatController extends ChangeNotifier {
               applyEdits(
                 _withLiveSince(_keepDeleted(cached.events), liveMark),
                 myUserId: _backend.userId,
+                encryptedRoom: isEncrypted,
               ),
             );
             loading = false;
@@ -1509,12 +1519,14 @@ class ChatController extends ChangeNotifier {
           applyEdits(
             _withLiveSince(_keepDeleted(result.events), liveMark),
             myUserId: _backend.userId,
+            encryptedRoom: isEncrypted,
           ),
         );
       } else {
         events = applyEdits(
           appendOlderPage(events, result.events),
           myUserId: _backend.userId,
+          encryptedRoom: isEncrypted,
         );
       }
       hasMore = result.end.isNotEmpty;
@@ -1580,6 +1592,7 @@ class ChatController extends ChangeNotifier {
       _liveDuringLoad.sublist(mark),
       reactionIds: _reactionIds,
       myUserId: _backend.userId,
+      encryptedRoom: isEncrypted,
     );
   }
   // END_LIVE_DURING_LOAD
@@ -1655,6 +1668,8 @@ class ChatController extends ChangeNotifier {
         formattedBody: '',
         messageType: t.messageType,
         eventType: t.eventType,
+        wasEncrypted: t.wasEncrypted,
+        arrivedPlain: t.arrivedPlain,
         originServerTs: t.originServerTs,
         redacted: true,
         status: t.status,
@@ -2061,6 +2076,8 @@ class ChatController extends ChangeNotifier {
           body: editBody,
           messageType: editMsgtype,
           eventType: current.eventType ?? 'm.room.message',
+          wasEncrypted: current.wasEncrypted,
+          arrivedPlain: current.arrivedPlain,
           originServerTs: current.originServerTs,
           // REQ-MEDIA-044: keep the attachment's url/file/info in the local
           // echo (a media edit must not drop the attachment locally), and
@@ -3217,6 +3234,8 @@ class ChatController extends ChangeNotifier {
             formattedBody: original.formattedBody,
             messageType: original.messageType,
             eventType: original.eventType,
+            wasEncrypted: original.wasEncrypted,
+            arrivedPlain: original.arrivedPlain,
             originServerTs: original.originServerTs,
             redacted: true,
             status: original.status,
@@ -3265,6 +3284,8 @@ class ChatController extends ChangeNotifier {
                 formattedBody: '',
                 messageType: stubbed.messageType,
                 eventType: stubbed.eventType,
+                wasEncrypted: stubbed.wasEncrypted,
+                arrivedPlain: stubbed.arrivedPlain,
                 originServerTs: stubbed.originServerTs,
                 redacted: true,
                 status: stubbed.status,
@@ -3350,6 +3371,8 @@ class ChatController extends ChangeNotifier {
           formattedBody: '',
           messageType: t.messageType,
           eventType: t.eventType,
+          wasEncrypted: t.wasEncrypted,
+          arrivedPlain: t.arrivedPlain,
           originServerTs: t.originServerTs,
           redacted: true,
           status: t.status,
@@ -3905,6 +3928,7 @@ List<BCEvent> mergeIncomingEvents(
   Set<String>? reactionIds,
   String? myUserId,
   List<BCEvent>? absorbedEchoes,
+  bool encryptedRoom = false,
 }) {
   if (incoming.isEmpty) return current;
   final knownIds = current.map((e) => e.id).toSet();
@@ -4001,6 +4025,7 @@ List<BCEvent> mergeIncomingEvents(
   return applyEdits(
     applyRedactions(out, redactions, reactionIds, myUserId: myUserId),
     myUserId: myUserId,
+    encryptedRoom: encryptedRoom,
   );
 }
 
@@ -4050,6 +4075,8 @@ List<BCEvent> applyRedactions(
             formattedBody: t.formattedBody,
             messageType: t.messageType,
             eventType: t.eventType,
+            wasEncrypted: t.wasEncrypted,
+            arrivedPlain: t.arrivedPlain,
             originServerTs: t.originServerTs,
             redacted: false,
             status: t.status,
@@ -4065,6 +4092,8 @@ List<BCEvent> applyRedactions(
           formattedBody: '',
           messageType: t.messageType,
           eventType: t.eventType,
+          wasEncrypted: t.wasEncrypted,
+          arrivedPlain: t.arrivedPlain,
           originServerTs: t.originServerTs,
           redacted: true,
           status: t.status,
@@ -4077,145 +4106,6 @@ List<BCEvent> applyRedactions(
 }
 
 /// END_APPLY_REDACTIONS
-
-/// START_APPLY_EDITS
-/// purpose: Fold every `m.replace` event in [events] into the message it
-///   edits: that target keeps its id, sender, position and event type, takes
-///   the replacement's `m.new_content` as its body/msgtype and keeps the
-///   replacement as `content.m.new_content` (which is what makes
-///   [BCEvent.isEdited] true), and the replacement event itself is dropped
-///   from the returned list. With several replacements of one target the
-///   newest wins; a replacement from a sender other than the target's is
-///   ignored (and dropped); a replacement without `formatted_body` clears
-///   the target's formatted body.
-/// intent: One `m.replace` event is not a second message — Matrix clients
-///   render it as the edited state of its target. The client used to keep
-///   both, so every edit showed up twice: the original's local echo (marked
-///   edited in place) plus the sync-delivered replacement right next to it.
-///   The rule lives here rather than in the view so every list entry point —
-///   sync merge, first page, older page, capped-sync backfill — collapses
-///   edits the same way. Order-independent: the replacement may precede its
-///   target in a newest-first `/messages` page. A replacement whose target is
-///   absent is dropped: it carries no message of its own, and the original
-///   pages in later carrying no edit marker.
-/// input: events — the timeline in this file's newest-first convention.
-/// output: the same list with edits applied; the same list instance when it
-///   holds no replacement events at all.
-/// sideEffects: none (pure).
-List<BCEvent> applyEdits(
-  List<BCEvent> events, {
-  bool? eraseLocal,
-  String? myUserId,
-}) {
-  final eraseOthers = eraseLocal ?? AppState().boolOf(SettingKeys.allowErase);
-  // Own edits never keep history; allowErase only governs others' edits.
-  bool keepHistoryFor(BCEvent e) =>
-      !eraseOthers && !(myUserId != null && e.senderId == myUserId);
-  Map<String, dynamic>? newContentOf(BCEvent e) {
-    final relatesTo = e.content?['m.relates_to'];
-    if (relatesTo is! Map || relatesTo['rel_type'] != 'm.replace') return null;
-    final newContent = e.content?['m.new_content'];
-    if (newContent is Map<String, dynamic>) return newContent;
-    if (newContent is Map) return Map<String, dynamic>.from(newContent);
-    // A replacement without `m.new_content` still carries the new body/type
-    // on itself (older clients); fall back to that.
-    return {
-      if (e.body != null) 'body': e.body,
-      if (e.messageType != null) 'msgtype': e.messageType,
-    };
-  }
-
-  final senderOf = {for (final e in events) e.id: e.senderId};
-  final replacements = <String, Map<String, dynamic>>{};
-  final replacementTs = <String, int>{};
-  final versions = <String, List<Map<String, dynamic>>>{};
-  var hasReplace = false;
-  for (final e in events) {
-    final newContent = newContentOf(e);
-    if (newContent == null) continue;
-    hasReplace = true;
-    final relatesTo = e.content?['m.relates_to'];
-    final targetId = relatesTo is Map
-        ? relatesTo['event_id']?.toString()
-        : null;
-    if (targetId == null) continue;
-    // Only the target's own sender may edit it; others are ignored.
-    if (senderOf[targetId] != e.senderId) continue;
-    // The list is newest-first, so the first replacement seen wins unless a
-    // later one carries a strictly larger timestamp.
-    final ts = e.originServerTs ?? 0;
-    versions.putIfAbsent(targetId, () => []).add({
-      'id': e.id,
-      'body': newContent['body']?.toString() ?? e.body ?? '',
-      'ts': ts,
-    });
-    final seen = replacementTs[targetId];
-    if (seen != null && ts <= seen) continue;
-    replacements[targetId] = newContent;
-    replacementTs[targetId] = ts;
-  }
-  if (!hasReplace) return events;
-
-  final out = <BCEvent>[];
-  for (final e in events) {
-    if (newContentOf(e) != null) continue;
-    final newContent = replacements[e.id];
-    if (newContent == null) {
-      out.add(e);
-      continue;
-    }
-    // local-history: keep every version (original first) unless erase is on.
-    List<Map<String, dynamic>>? history;
-    if (keepHistoryFor(e)) {
-      history = e.editHistory;
-      if (history.isEmpty) {
-        history = [
-          {'id': e.id, 'body': e.body ?? '', 'ts': e.originServerTs},
-        ];
-      }
-      final known = {for (final h in history) h['id']};
-      final unseen = [
-        for (final v in versions[e.id] ?? const <Map<String, dynamic>>[])
-          if (!known.contains(v['id'])) v,
-      ];
-      // Oldest edit first: the core's order (barechat_order_events); the
-      // entry id is the position, so two edits with one id both stay.
-      final fresh = unseen.isEmpty
-          ? unseen
-          : [
-              for (final i
-                  in RustSdkBackend.orderEvents([
-                    for (var i = 0; i < unseen.length; i++)
-                      {'id': '$i', 'ts': unseen[i]['ts']},
-                  ])['']!)
-                unseen[int.parse(i)],
-            ];
-      history = [...history, ...fresh];
-    }
-    out.add(
-      BCEvent(
-        e.id,
-        senderId: e.senderId,
-        senderName: e.senderName,
-        body: newContent['body']?.toString() ?? e.body,
-        formattedBody: newContent['formatted_body']?.toString(),
-        messageType: newContent['msgtype']?.toString() ?? e.messageType,
-        eventType: e.eventType,
-        originServerTs: e.originServerTs,
-        redacted: e.redacted,
-        status: e.status,
-        content: {
-          ...?e.content,
-          'm.new_content': newContent,
-          'x_edit_history': ?history,
-        }..removeWhere((k, _) => history == null && k == 'x_edit_history'),
-      ),
-    );
-  }
-  return out;
-}
-
-/// END_APPLY_EDITS
 
 /// REQ-CHAT-009/019/039: appends [olderPage] — a backward `/messages` page
 /// fetched by [ChatController.loadMessages] (`Direction::Backward` in

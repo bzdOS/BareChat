@@ -325,7 +325,10 @@ pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<se
         } else {
             notif.max(unread_sdk)
         };
-        let preview_candidates = crate::room_json::preview_events_without_ignored(&msgs, &ignored);
+        let preview_candidates = crate::room_json::preview_events_of_room(
+            crate::room_json::preview_events_without_ignored(&msgs, &ignored),
+            room.encryption_state().is_encrypted(),
+        );
         let preview = preview_event_from_delta(&preview_candidates).map(|e| {
             let p = preview_event_value(&e);
             let sender = p.get("sender_id").and_then(|v| v.as_str()).unwrap_or("");

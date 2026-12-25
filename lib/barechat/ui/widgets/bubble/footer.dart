@@ -328,6 +328,18 @@ extension BubbleFooter on BCMessageBubbleInputs {
   List<Widget> footerMarks(BuildContext context, {required ThemeData theme, required Locale locale, required L10n? l10n, required String? editTimeTooltip, required DateTime? selfDestructAt}) => [
       // Encryption indicator: small and quiet, on the
       // time's own line.
+      if (notEncrypted) ...[
+        BCIcon(BCIcons.lockOpen, size: 10, color: theme.colorScheme.error),
+        const SizedBox(width: BCTokens.space2),
+        Text(
+          l10n?.messageArrivedUnencrypted ?? 'Not encrypted',
+          style: TextStyle(
+            fontSize: BCTokens.sizeMeta,
+            color: theme.colorScheme.error,
+          ),
+        ),
+        const SizedBox(width: BCTokens.space4),
+      ],
       if (encrypted) ...[
         Tooltip(
           message:

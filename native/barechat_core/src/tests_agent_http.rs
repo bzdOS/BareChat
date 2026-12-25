@@ -58,6 +58,7 @@ mod agent_http_tests {
                     "/401" => reply("401 Unauthorized", r#"{"error":"secret-body"}"#),
                     "/403" => reply("403 Forbidden", "{}"),
                     "/500" => reply("500 Internal Server Error", "{}"),
+                    "/moved" => "HTTP/1.1 307 Temporary Redirect\r\nLocation: /ok\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string(),
                     "/silent" => { tokio::time::sleep(Duration::from_secs(60)).await; return; }
                     "/stall" => {
                         let _ = sock.write_all(
@@ -146,6 +147,14 @@ mod agent_http_tests {
         // the marker changes nothing for 401
         let go401 = call(port, "/401", 5000, 5000, true).await;
         assert_eq!(go401["error_kind"], "bad_key");
+    }
+
+    #[tokio::test]
+    async fn a_redirect_is_the_answer_and_is_not_followed() {
+        let port = server().await;
+        let a = call(port, "/moved", 5000, 5000, false).await;
+        assert_eq!(a["ok"], false, "{a}");
+        assert_eq!(a["status"], 307, "{a}");
     }
 
     #[tokio::test]

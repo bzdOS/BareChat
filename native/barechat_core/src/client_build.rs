@@ -9,6 +9,33 @@ use crate::session_model::SessionEvent;
 pub(crate) const NO_ROOT_CERTIFICATES: &str =
     "No root certificates in the system: the server cannot be checked";
 
+/// True for an address on this machine: `localhost` or a loopback literal.
+pub(crate) fn is_loopback_url(url: &reqwest::Url) -> bool {
+    url.host_str().is_some_and(|h| {
+        let h = h.trim_start_matches('[').trim_end_matches(']');
+        h.eq_ignore_ascii_case("localhost") || h.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    })
+}
+
+/// True for an address the app may not move to on its own: plain http to
+/// another machine. Only an address the user typed with `http://` is used.
+pub(crate) fn is_remote_plain_http(url: &reqwest::Url) -> bool {
+    url.scheme() == "http" && !is_loopback_url(url)
+}
+
+/// Redirects are followed, except from https to plain http elsewhere.
+fn keep_https() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let leaves_https = attempt.previous().last().is_some_and(|u| u.scheme() == "https")
+            && is_remote_plain_http(attempt.url());
+        if leaves_https {
+            attempt.error("a redirect from https to http was refused")
+        } else {
+            reqwest::redirect::Policy::default().redirect(attempt)
+        }
+    })
+}
+
 /// purpose: THE ONE place building a reqwest client: a system without root
 ///   certificates is an error to show, not a panic.
 /// input: the address the client will talk to; `builder` makes a fresh one.
@@ -146,10 +173,27 @@ pub(crate) fn store_state(db_path: &str) -> (bool, bool) {
     (has_db || encrypted, encrypted)
 }
 
+/// What discovery answers instead of using a plain http address by itself.
+pub(crate) fn plain_http_refusal(url: &str) -> String {
+    format!("The server is offered over plain http only: {url}. Type the address with http:// to use it without encryption")
+}
+
+/// purpose: The store directory is open to its owner only.
+pub(crate) fn make_private_dir(path: &str) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700));
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
 /// Record that the store at `db_path` is encrypted, so a later open knows to
 /// supply the key. Written only after the directory exists.
 pub(crate) fn write_store_marker(db_path: &str) {
     let _ = std::fs::create_dir_all(db_path);
+    make_private_dir(db_path);
     if let Ok(json) = serde_json::to_string(&StoreMarker { scheme: STORE_MARKER_SCHEME.to_owned() })
     {
         let _ = std::fs::write(store_marker_path(db_path), json);
@@ -209,6 +253,7 @@ pub(crate) fn app_http_client(server: &str) -> Result<reqwest::Client, String> {
     build_http(server, || {
         reqwest::Client::builder()
             .user_agent(USER_AGENT)
+            .redirect(keep_https())
             .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .http2_keep_alive_interval(Duration::from_secs(10))
             .http2_keep_alive_timeout(Duration::from_secs(5))
@@ -282,6 +327,10 @@ pub async fn make_client_for(
         }
     }
     let client = builder.build().await.map_err(|e| describe_build_error(&e))?;
+    // Discovery may not turn an address typed without a scheme into plain http.
+    if !hs.starts_with("http://") && is_remote_plain_http(&client.homeserver()) {
+        return Err(plain_http_refusal(client.homeserver().as_str()));
+    }
     // REQ-CHAT-064/065: enable matrix-sdk's own persisted SendQueue for
     // every client this app ever builds (fresh login/register — barechat_init's
     // restore path does the same for a restored session; see there). Off by
@@ -727,7 +776,14 @@ pub(crate) fn write_file_replacing(path: &Path, bytes: &[u8]) -> std::io::Result
     tmp_name.push(".tmp");
     let tmp = path.with_file_name(tmp_name);
     let result = (|| {
-        let mut f = std::fs::File::create(&tmp)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut f = options.open(&tmp)?;
+        // A leftover temp file keeps the mode it had.
+        #[cfg(unix)]
+        f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
         f.write_all(bytes)?;
         f.sync_all()?;
         drop(f);

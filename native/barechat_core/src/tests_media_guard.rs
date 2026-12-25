@@ -40,6 +40,8 @@ mod media_guard {
         puts: std::sync::Mutex<Vec<String>>,
         /// While set, media uploads are refused (400).
         fail_upload: std::sync::atomic::AtomicBool,
+        /// While set, asking for the room's encryption state is refused.
+        fail_state: std::sync::atomic::AtomicBool,
     }
 
     async fn conn(mut socket: tokio::net::TcpStream, first_sync: String, uploads: Arc<std::sync::atomic::AtomicUsize>, synced: Arc<std::sync::atomic::AtomicBool>, ctl: Arc<Ctl>) {
@@ -75,6 +77,9 @@ mod media_guard {
             } else if path.contains("/sync") {
                 if synced.load(std::sync::atomic::Ordering::SeqCst) { respond("{\"next_batch\":\"s2\",\"rooms\":{\"join\":{}}}") }
                 else { synced.store(true, std::sync::atomic::Ordering::SeqCst); respond(&first_sync) }
+            } else if path.contains("m.room.encryption") && ctl.fail_state.load(std::sync::atomic::Ordering::SeqCst) {
+                let b = "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"no\"}";
+                format!("HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{b}", b.len())
             } else if path.contains("m.room.encryption") && head.starts_with("GET") {
                 // The room's encryption state, as the SDK asks for it when it is not known to be on.
                 let b = "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"none\"}";
@@ -167,6 +172,20 @@ mod media_guard {
     async fn queued_count(room: &Room) -> usize {
         let (local, _rx) = room.send_queue().subscribe().await.expect("subscribe");
         local.len()
+    }
+
+    /// A room whose encryption state cannot be learned takes no upload.
+    #[tokio::test]
+    async fn unknown_encryption_state_uploads_nothing() {
+        let f = fixture("state", true, false).await;
+        f.ctl.fail_state.store(true, std::sync::atomic::Ordering::SeqCst);
+        let err = crate::media::upload_bytes_for_room(
+            &f._client, &f.room, b"hello".to_vec(), "text/plain".into(), "a.txt".into(),
+        )
+        .await
+        .expect_err("no answer about encryption is not a plain room");
+        assert!(err.contains("encryption state"), "{err}");
+        assert_eq!(f.uploads.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
     /// (a) The other member has zero known devices: the send fails with the

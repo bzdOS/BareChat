@@ -19,6 +19,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
+import 'package:barechat/barechat/features/sso_attempt.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/history_backup_prompt.dart';
 import 'package:barechat/barechat/ui/local_location.dart' show localHomeRoute;
@@ -85,9 +86,8 @@ String? serverFromMxid(String login) {
 ///
 /// A scheme-less `host:port` / IP / `localhost` (see
 /// [looksLikeSchemelessHostPort]) is no longer rejected outright — instead it
-/// is treated as `https://<address>` first, with a single retry over plain
-/// HTTP if the HTTPS attempt fails to connect (connection refused / timeout
-/// / TLS error). An explicit scheme (`http://` / `https://`) is kept verbatim.
+/// is treated as `https://<address>`; the core adds a plain HTTP try only for
+/// an address of this machine. An explicit scheme (`http://` / `https://`) is kept verbatim.
 /// A bare domain name is returned unchanged (HTTPS `.well-known` discovery
 /// applies, as before).
 String normalizeHomeserver(String hs) {
@@ -623,7 +623,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       // hand control back to the app — REQ-AUTH-020/010.
       final url = await BareChatBackend().getSsoUrl(
         normalizedHs,
-        'im.barechat://login-callback',
+        SsoAttempt.begin(normalizedHs),
       );
       if (!mounted) return;
       final uri = Uri.parse(url);
@@ -651,7 +651,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   Future<void> _handleSsoCallback(Uri uri) async {
     final token = uri.queryParameters['loginToken'];
     if (token == null || token.isEmpty || _loading) return;
-    final hs = normalizeHomeserver(_homeserverController.text.trim());
+    // Only the answer to a sign-in this run asked for, on the server it was
+    // asked of, whatever the address field holds now.
+    final hs = SsoAttempt.take(uri);
+    if (hs == null) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -686,32 +689,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   /// ran; the core call (which owns the https/http candidates and the
   /// per-try 30 s bound) is the only thing awaited here.
   ///
-  /// Homeserver-address defect fix (data-loss/security audit 2026-08-27):
-  /// before ever touching the network, reject the specific input shape that
-  /// used to cost ~20s of silence for an opaque timeout — a scheme-less
-  /// `host:port`/IP/`localhost` address (see [looksLikeSchemelessHostPort]).
-  /// Rejected alternatives, and why:
-  ///   * Silently retry over HTTP after HTTPS fails/times out — a downgrade
-  ///     oracle: an attacker who can block the HTTPS port (trivially, on
-  ///     the same LAN a self-hoster is testing from) gets a client that
-  ///     quietly falls back to plaintext with no visible signal to the
-  ///     user. Explicitly rejected by this task; not implemented anywhere.
-  ///   * Default to HTTP for this shape instead of HTTPS — same downgrade
-  ///     risk in the other direction: a `host:port` is exactly as capable
-  ///     of being a real HTTPS-only reverse-proxied deployment as a bare
-  ///     domain is, and guessing wrong there means the same silent
-  ///     insecurity, just for a different set of users.
-  ///   * Shorten the existing timeout instead of skipping the network call —
-  ///     still 100% guesswork about which scheme to try, still burns a
-  ///     round trip, and still produces a generic "could not connect"
-  ///     rather than a message that names the actual ambiguity.
-  ///   * .well-known discovery is left untouched for every other input
-  ///     shape (bare domains): that path is already correct per spec (HTTPS
-  ///     is the right default there) and already fast-fails on real DNS/TLS
-  ///     errors, so there was nothing to change for it.
-  /// What ships instead: normalise a scheme-less address to HTTPS first, with a
-  /// single HTTP retry on connection failure, so a bare `host:port` no longer
-  /// blocks login while never silently downgrading an explicit scheme.
+  /// A scheme-less address is HTTPS. The core tries plain HTTP by itself only
+  /// for an address of this machine (`localhost`, a loopback literal); any
+  /// other server is reached over HTTP when the user types `http://`, and the
+  /// form warns under the address before a password is entered.
   Future<bool> _verifyHomeserver(String rawHs) async {
     setState(() {
       _verifyingServer = true;

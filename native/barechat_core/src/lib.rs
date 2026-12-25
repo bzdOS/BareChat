@@ -171,6 +171,8 @@ mod agent_http;
 #[cfg(test)]
 mod tests_agent_http;
 #[cfg(test)]
+mod tests_output_rules;
+#[cfg(test)]
 mod tests_no_ca_certs;
 mod timeline_actions;
 mod room_create;

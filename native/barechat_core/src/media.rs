@@ -246,6 +246,16 @@ pub extern "C" fn barechat_download_media(
 }
 // END_DOWNLOAD_MEDIA
 
+/// purpose: Whether [room] is encrypted, asked of the server when the store
+///   does not know. Nothing is sent on a guess: no answer is an error.
+pub(crate) async fn room_is_encrypted(room: &Room) -> Result<bool, String> {
+    let state = room.latest_encryption_state().await.map_err(|e| format!("room encryption state: {e}"))?;
+    if state.is_unknown() {
+        return Err("room encryption state is not known".to_string());
+    }
+    Ok(state.is_encrypted())
+}
+
 /// Upload `data` into `room`, choosing the content shape the Matrix spec
 /// wants for that room: plain `{"url": "mxc://..."}` for an unencrypted room
 /// (byte-identical to barechat_upload_media's own request), or an encrypted
@@ -266,8 +276,7 @@ pub(crate) async fn upload_bytes_for_room(
     mime: String,
     filename: String,
 ) -> Result<String, String> {
-    let encrypted = room.latest_encryption_state().await.map(|e| e.is_encrypted()).unwrap_or(false);
-    if encrypted {
+    if room_is_encrypted(room).await? {
         let mut cursor = Cursor::new(data);
         let mut encryptor = AttachmentEncryptor::new(&mut cursor);
         let mut ciphertext = Vec::new();
@@ -351,8 +360,7 @@ pub extern "C" fn barechat_prepare_sticker_media(
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     spawn_async_job(bc, &op, async move {
-        let encrypted = room.latest_encryption_state().await.map(|e| e.is_encrypted()).unwrap_or(false);
-        if !encrypted {
+        if !room_is_encrypted(&room).await? {
             return Ok(serde_json::json!({"url": mxc}).to_string());
         }
         let plain_bytes = fetch_media_bytes(&client, &mxc).await?;
