@@ -604,6 +604,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="continue-without-account" action="tap" semantics-id="login.continue-without-account" platforms="headless" />
     <step id="expect-hub-row" action="expect-present" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="expect-tab-bar" action="expect-present" semantics-id="app-shell.tab-bar" platforms="headless" />
+    <step id="expect-tab-hub" action="expect-present" semantics-id="app-shell.tab-hub" platforms="headless" />
     <step id="open-add-account" action="tap" semantics-id="local-home.local-add-account" platforms="headless" />
     <step id="expect-add-account-note" action="expect-text" semantics-id="login.add-account-note" l10n-key="loginLocalChatsStayNote" platforms="headless" />
     <step id="leave-add-account" action="tap" semantics-id="login.add-account-close" platforms="headless" />
@@ -2014,6 +2015,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-no-tab-bar" action="expect-absent" semantics-id="app-shell.tab-bar" platforms="headless" />
     <step id="expect-pane" action="expect-present" semantics-id="app-shell.chat-pane" platforms="headless" />
     <step id="expect-nothing-open" action="expect-present" semantics-id="app-shell.chat-pane-empty" platforms="headless" />
+    <step id="expect-rail-hub" action="expect-present" semantics-id="app-shell.rail-hub" platforms="headless" />
     <step id="open-directory" action="tap" semantics-id="app-shell.rail-directory" platforms="headless" />
     <step id="expect-chats-left" action="expect-absent" semantics-id="app-shell.chat-pane" platforms="headless" />
     <step id="open-settings" action="tap" semantics-id="app-shell.rail-settings" platforms="headless" />

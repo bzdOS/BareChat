@@ -5,6 +5,7 @@ expect-rail	expect-present	app-shell.rail	-	-	-	-	-	yes
 expect-no-tab-bar	expect-absent	app-shell.tab-bar	-	-	-	-	-	yes
 expect-pane	expect-present	app-shell.chat-pane	-	-	-	-	-	yes
 expect-nothing-open	expect-present	app-shell.chat-pane-empty	-	-	-	-	-	yes
+expect-rail-hub	expect-present	app-shell.rail-hub	-	-	-	-	-	yes
 open-directory	tap	app-shell.rail-directory	-	-	-	-	-	yes
 expect-chats-left	expect-absent	app-shell.chat-pane	-	-	-	-	-	yes
 open-settings	tap	app-shell.rail-settings	-	-	-	-	-	yes

@@ -25,6 +25,7 @@ expect-app-shell-chat-pane-empty-absent	expect-absent	app-shell.chat-pane-empty	
 continue-without-account	tap	login.continue-without-account	-	-	-	-	-	yes
 expect-hub-row	expect-present	hub-overview.entry	-	-	-	-	-	yes
 expect-tab-bar	expect-present	app-shell.tab-bar	-	-	-	-	-	yes
+expect-tab-hub	expect-present	app-shell.tab-hub	-	-	-	-	-	yes
 open-add-account	tap	local-home.local-add-account	-	-	-	-	-	yes
 expect-add-account-note	expect-text	login.add-account-note	-	loginLocalChatsStayNote	-	-	-	yes
 leave-add-account	tap	login.add-account-close	-	-	-	-	-	yes
