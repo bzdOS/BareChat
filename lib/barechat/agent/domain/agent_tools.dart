@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'reminders.dart';
 import 'room_access.dart';
 import 'text_cut.dart';
+import 'shown_text.dart';
 
 export 'reminders.dart';
 
@@ -31,6 +32,10 @@ class ToolConfirmation {
   /// [text] into it.
   final bool read;
 
+  /// The id of the room asked about, when it is one room: the card says its
+  /// address, which a name does not.
+  final String? roomId;
+
   /// What the model hears when the user declines; null: "declined by user".
   final String? declinedText;
 
@@ -43,6 +48,7 @@ class ToolConfirmation {
     this.room,
     this.text, {
     this.read = false,
+    this.roomId,
     this.declinedText,
     this.onApproved,
   });
@@ -346,11 +352,11 @@ class SendMessageToContactTool extends AgentTool {
   @override
   ToolConfirmation confirmation(Map<String, dynamic> args) {
     final id = (args['room_id'] as Object?)?.toString() ?? '';
-    final text = (args['text'] as Object?)?.toString() ?? '';
+    final text = plainText((args['text'] as Object?)?.toString() ?? '');
     if (text.trim().isEmpty) throw const ToolError('text is required');
     final room = roomName(id);
     if (room == null) throw const ToolError('unknown room');
-    return ToolConfirmation(name, room, text);
+    return ToolConfirmation(name, room, text, roomId: id);
   }
 
   @override

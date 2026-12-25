@@ -934,7 +934,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
       final saved = await context.push<bool>('/bc/settings/applock/setup');
       if (saved == true) {
         if (!mounted) return;
-        await storeChoice(context, () => AppState().setAppLockEnabled(true));
+        final ids = _backend.rooms.map((r) => r.id);
+        await storeChoice(context, () => turnAppLockOn(ids, _backend.cancelRoomNotification));
       }
     } else {
       final confirm = await confirmDialog(

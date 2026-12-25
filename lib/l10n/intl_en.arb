@@ -5032,5 +5032,19 @@
             }
         }
     },
-    "chatViewScheduleNotSaved": "Not scheduled: the storage of this account is unavailable"
+    "chatViewScheduleNotSaved": "Not scheduled: the storage of this account is unavailable",
+  "appLockRetryWait": "Too many wrong entries. Try again in {seconds} s.",
+  "@appLockRetryWait": {"type": "String", "placeholders": {"seconds": {"type": "int"}}},
+  "appLockDeviceConfirm": "Confirm with the device password",
+  "@appLockDeviceConfirm": {"type": "String", "placeholders": {}},
+  "appLockDeviceConfirmDescription": "No account is signed in. Confirm with this device's password, then set a new PIN.",
+  "@appLockDeviceConfirmDescription": {"type": "String", "placeholders": {}},
+  "appLockDeviceConfirmFailed": "The device did not confirm it. The PIN is unchanged.",
+  "@appLockDeviceConfirmFailed": {"type": "String", "placeholders": {}},
+  "agentConfirmAddress": "Address: {address}",
+  "@agentConfirmAddress": {"type": "String", "placeholders": {"address": {"type": "String"}}},
+  "agentConfirmSameName": "Another chat has the same name. Check the address.",
+  "@agentConfirmSameName": {"type": "String", "placeholders": {}},
+  "agentKeyOtherAddress": "The saved key is for another server address. Enter the key for this address in the agent settings.",
+  "@agentKeyOtherAddress": {"type": "String", "placeholders": {}}
 }

@@ -3402,5 +3402,19 @@
             }
         }
     },
-    "chatViewScheduleNotSaved": "Не отложено: хранилище этой учётной записи недоступно"
+    "chatViewScheduleNotSaved": "Не отложено: хранилище этой учётной записи недоступно",
+  "appLockRetryWait": "Слишком много неверных попыток. Повторите через {seconds} с.",
+  "@appLockRetryWait": {"type": "String", "placeholders": {"seconds": {"type": "int"}}},
+  "appLockDeviceConfirm": "Подтвердить паролем устройства",
+  "@appLockDeviceConfirm": {"type": "String", "placeholders": {}},
+  "appLockDeviceConfirmDescription": "Ни одна учётная запись не открыта. Подтвердите паролем этого устройства и задайте новый PIN.",
+  "@appLockDeviceConfirmDescription": {"type": "String", "placeholders": {}},
+  "appLockDeviceConfirmFailed": "Устройство не подтвердило. PIN не изменён.",
+  "@appLockDeviceConfirmFailed": {"type": "String", "placeholders": {}},
+  "agentConfirmAddress": "Адрес: {address}",
+  "@agentConfirmAddress": {"type": "String", "placeholders": {"address": {"type": "String"}}},
+  "agentConfirmSameName": "Так же называется другой чат. Проверьте адрес.",
+  "@agentConfirmSameName": {"type": "String", "placeholders": {}},
+  "agentKeyOtherAddress": "Сохранённый ключ относится к другому адресу сервера. Введите ключ для этого адреса в настройках агента.",
+  "@agentKeyOtherAddress": {"type": "String", "placeholders": {}}
 }

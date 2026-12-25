@@ -1450,6 +1450,13 @@ functions:
       - {name: query, type: string}
       - {name: limit, type: i32}
     ret: string
+  - name: barechat_search_messages_in
+    params:
+      - {name: handle, type: pointer}
+      - {name: query, type: string}
+      - {name: rooms_json, type: string}
+      - {name: limit, type: i32}
+    ret: string
   # REQ-PLAT-026: these two return a real value (bytes used / bytes freed),
   # not a 0/non-zero status code, so the generic `ret: i32` auto-gen shape
   # (which throws on any non-zero result and discards the value) doesn't

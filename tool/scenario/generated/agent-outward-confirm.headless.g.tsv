@@ -5,6 +5,8 @@ enter-request	enter-text	agent-chat.agent-input	-	-	-	send a note to Room	-	yes	
 send-request	tap	agent-chat.agent-send	-	-	-	-	-	yes	-
 expect-card	expect-present	agent-chat.agent-confirm-card	-	-	-	-	-	yes	-
 expect-card-text	expect-text	agent-chat.agent-confirm-text	-	-	-	see you	-	yes	-
+expect-card-address	expect-text	agent-chat.agent-confirm-address	-	-	-	Address: !r:localhost	-	yes	-
+expect-card-same-name	expect-present	agent-chat.agent-confirm-same-name	-	-	-	-	-	yes	-
 expect-busy	expect-present	agent-chat.agent-typing	-	-	-	-	-	yes	-
 decline	tap	agent-chat.agent-confirm-decline	-	-	-	-	-	yes	-
 expect-nothing-sent	expect-backend-call	-	-	-	-	count:send:=0	-	yes	-

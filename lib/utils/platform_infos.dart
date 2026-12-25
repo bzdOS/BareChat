@@ -45,7 +45,11 @@ abstract class PlatformInfos {
   /// Web could also record in theory but currently creates broken opus
   static bool get platformCanRecord => (isMobile || isMacOS || isLinux);
 
-  static bool get supportsAppLock => (isMobile || isMacOS);
+  static bool get supportsAppLock =>
+      supportsAppLockOverride ?? (isMobile || isMacOS);
+
+  @visibleForTesting
+  static bool? supportsAppLockOverride;
 
   static String get appDisplayName =>
       '${AppSettings.applicationName.value} ${isWeb ? 'web' : Platform.operatingSystem}${kReleaseMode ? '' : 'Debug'}';

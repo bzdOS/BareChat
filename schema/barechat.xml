@@ -1494,12 +1494,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="rail-collapse-button" kind="button" semantics-id="spaces-sidebar.rail-collapse-button" key="spaces-rail-collapse-button" />
   </screen>
 
+  <screen id="app-lock">
+    <widget id="retry-wait" kind="text" semantics-id="app-lock.retry-wait" key="app_lock_retry_wait" l10n-key="appLockRetryWait" />
+    <widget id="device-confirm" kind="button" semantics-id="app-lock.device-confirm" key="app_lock_device_confirm" l10n-key="appLockDeviceConfirm" />
+  </screen>
   <screen id="agent-chat">
     <widget id="agent-tool-row" kind="list" semantics-id="agent-chat.agent-tool-row" key="agent_tool_row_" param="step" param-type="int" />
     <widget id="agent-tool-name" kind="text" semantics-id="agent-chat.agent-tool-name" key="agent_tool_name_" param="step" param-type="int" />
     <widget id="agent-tool-object" kind="text" semantics-id="agent-chat.agent-tool-object" key="agent_tool_object_" param="step" param-type="int" />
     <widget id="agent-tool-outcome" kind="image" semantics-id="agent-chat.agent-tool-outcome" key="agent_tool_outcome_" param="step" param-type="int" />
     <widget id="agent-confirm-card" kind="list" semantics-id="agent-chat.agent-confirm-card" key="agent_confirm_card" />
+    <widget id="agent-confirm-address" kind="text" semantics-id="agent-chat.agent-confirm-address" key="agent_confirm_address" l10n-key="agentConfirmAddress" />
+    <widget id="agent-confirm-same-name" kind="text" semantics-id="agent-chat.agent-confirm-same-name" key="agent_confirm_same_name" l10n-key="agentConfirmSameName" />
     <widget id="agent-confirm-decline" kind="button" semantics-id="agent-chat.agent-confirm-decline" key="agent_confirm_decline" />
     <widget id="agent-confirm-send" kind="button" semantics-id="agent-chat.agent-confirm-send" key="agent_confirm_send" />
     <widget id="agent-input" kind="text-field" semantics-id="agent-chat.agent-input" key="agent_input" />
@@ -2057,6 +2063,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="send-request" action="tap" semantics-id="agent-chat.agent-send" platforms="headless" />
     <step id="expect-card" action="expect-present" semantics-id="agent-chat.agent-confirm-card" platforms="headless" />
     <step id="expect-card-text" action="expect-text" semantics-id="agent-chat.agent-confirm-text" value="see you" platforms="headless" />
+    <step id="expect-card-address" action="expect-text" semantics-id="agent-chat.agent-confirm-address" value="Address: !r:localhost" platforms="headless" />
+    <step id="expect-card-same-name" action="expect-present" semantics-id="agent-chat.agent-confirm-same-name" platforms="headless" />
     <step id="expect-busy" action="expect-present" semantics-id="agent-chat.agent-typing" platforms="headless" />
     <step id="decline" action="tap" semantics-id="agent-chat.agent-confirm-decline" platforms="headless" />
     <step id="expect-nothing-sent" action="expect-backend-call" value="count:send:=0" platforms="headless" />
@@ -2081,6 +2089,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-task-added" action="expect-backend-call" value="hub_task_add:understood" platforms="headless" />
     <step id="open-overview" action="tap" semantics-id="agent-chat.agent-hub-overview" platforms="headless" />
     <step id="expect-hub-tasks" action="expect-text" semantics-id="hub-overview.column-open" value="Open one" platforms="headless" />
+  </scenario>
+
+  <!-- The app lock: a wrong PIN too many starts a pause that is said on screen. -->
+  <scenario id="app-lock-pause">
+    <step id="digit-1" action="tap-text" value="1" platforms="headless" />
+    <step id="digit-2" action="tap-text" value="2" platforms="headless" />
+    <step id="digit-3" action="tap-text" value="3" platforms="headless" />
+    <step id="digit-4" action="tap-text" value="4" platforms="headless" />
+    <step id="submit" action="tap-text" l10n-key="unlock" platforms="headless" />
+    <step id="expect-pause" action="expect-present" semantics-id="app-lock.retry-wait" by="key" platforms="headless" />
+    <step id="expect-still-locked" action="expect-absent" semantics-id="chatlist.room-row" platforms="headless" />
+  </scenario>
+  <!-- A forgotten PIN with no account signed in: the device proves the owner. -->
+  <scenario id="app-lock-forgot-without-account">
+    <step id="forgot" action="tap-text" l10n-key="appLockForgotPin" platforms="headless" />
+    <step id="expect-device-confirm" action="expect-present" semantics-id="app-lock.device-confirm" by="key" platforms="headless" />
   </scenario>
 
   <!-- A hub task the core refused: the chat says why in its own words, the core's words are behind a button. -->

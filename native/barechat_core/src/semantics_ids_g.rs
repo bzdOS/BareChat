@@ -251,12 +251,19 @@ pub mod spaces_sidebar {
     pub const RAIL_COLLAPSE_BUTTON: &str = "spaces-sidebar.rail-collapse-button";
 }
 
+pub mod app_lock {
+    pub const RETRY_WAIT: &str = "app-lock.retry-wait";
+    pub const DEVICE_CONFIRM: &str = "app-lock.device-confirm";
+}
+
 pub mod agent_chat {
     pub const AGENT_TOOL_ROW: &str = "agent-chat.agent-tool-row";
     pub const AGENT_TOOL_NAME: &str = "agent-chat.agent-tool-name";
     pub const AGENT_TOOL_OBJECT: &str = "agent-chat.agent-tool-object";
     pub const AGENT_TOOL_OUTCOME: &str = "agent-chat.agent-tool-outcome";
     pub const AGENT_CONFIRM_CARD: &str = "agent-chat.agent-confirm-card";
+    pub const AGENT_CONFIRM_ADDRESS: &str = "agent-chat.agent-confirm-address";
+    pub const AGENT_CONFIRM_SAME_NAME: &str = "agent-chat.agent-confirm-same-name";
     pub const AGENT_CONFIRM_DECLINE: &str = "agent-chat.agent-confirm-decline";
     pub const AGENT_CONFIRM_SEND: &str = "agent-chat.agent-confirm-send";
     pub const AGENT_INPUT: &str = "agent-chat.agent-input";

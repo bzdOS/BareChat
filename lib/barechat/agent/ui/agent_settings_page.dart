@@ -160,7 +160,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   }
 
   Future<void> _loadModels() async {
-    final key = await _store.readKey(_provider);
+    final key = await _store.readKey(_provider, _baseController.text);
     if (key == null) {
       if (mounted)
         setState(() => _loadError = L10n.of(context).agentModelNeedKey);
@@ -203,7 +203,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   Future<void> _reload() async {
     final m = <AgentProvider, String?>{};
     for (final p in AgentProvider.values) {
-      final k = await _store.readKey(p);
+      final k = await _store.storedKey(p);
       m[p] = k == null ? null : AgentStore.mask(k);
     }
     if (!mounted) return;
@@ -221,7 +221,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
     if (v.isEmpty) return;
     final l10n = L10n.of(context);
     final activeHadKey = await _store.hasKey(_provider);
-    final ok = await _store.saveKey(v, p);
+    final ok = await _store.saveKey(v, p, _baseController.text);
     if (!ok) {
       // The typed key stays in the field so the user can retry; it is never
       // printed.

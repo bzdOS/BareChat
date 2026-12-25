@@ -22,7 +22,9 @@ import 'package:barechat/barechat/agent/domain/room_access.dart';
 import 'package:barechat/barechat/agent/domain/room_tools.dart';
 import 'package:barechat/barechat/agent/agent_chat_sources.dart';
 import 'package:barechat/barechat/agent/reminders_runtime.dart';
+import 'package:barechat/barechat/agent/domain/shown_text.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/models.dart' show BCRoom;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
@@ -280,6 +282,49 @@ class _AgentChatViewState extends State<AgentChatView>
     return tools;
   }
 
+  /// Who the room of [c] is: its address, and a warning when another room
+  /// reads the same. Nothing for a request that is not about one room.
+  List<Widget> _recipientLines(
+    L10n l10n,
+    ThemeData theme,
+    ToolConfirmation c,
+  ) {
+    final id = c.roomId;
+    if (id == null) return const [];
+    var rooms = const <BCRoom>[];
+    try {
+      rooms = BareChatBackend().rooms;
+    } catch (_) {}
+    final alias = rooms.where((r) => r.id == id).firstOrNull?.canonicalAlias;
+    final read = plainName(c.room).toLowerCase();
+    final shared = rooms.any(
+      (r) => r.id != id && plainName(r.displayName).toLowerCase() == read,
+    );
+    final address = alias == null || alias.isEmpty
+        ? id
+        : '${plainName(alias)} ($id)';
+    return [
+      const SizedBox(height: 2),
+      withSemanticsId(
+        AgentChatIds.agentConfirmAddress,
+        Text(
+          l10n.agentConfirmAddress(plainName(address)),
+          key: AgentChatKeys.agentConfirmAddress,
+          style: theme.textTheme.bodySmall,
+        ),
+      ),
+      if (shared)
+        withSemanticsId(
+          AgentChatIds.agentConfirmSameName,
+          Text(
+            l10n.agentConfirmSameName,
+            key: AgentChatKeys.agentConfirmSameName,
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
+        ),
+    ];
+  }
+
   Future<bool> _confirm(ToolConfirmation c) {
     final done = Completer<bool>();
     setState(() {
@@ -381,7 +426,7 @@ class _AgentChatViewState extends State<AgentChatView>
     String? note;
     final needKey = L10n.of(context).agentModelNeedKey;
     try {
-      final key = await _store.readKey(provider);
+      final key = await _store.readKey(provider, _client.customBase);
       if (key == null && provider.wire != AgentWire.anthropicMessages) {
         note = needKey;
       }
@@ -506,7 +551,7 @@ class _AgentChatViewState extends State<AgentChatView>
     // Each message is on disk as it comes: what was said outlives a process
     // that ends while the answer is on its way.
     await _saveConversation();
-    final key = await _store.readKey(_client.provider);
+    final key = await _store.readKey(_client.provider, _client.customBase);
     _client.sessionId = _session;
     // The limit is read at the send: the user may have changed it in the
     // settings while this chat was open.
@@ -520,7 +565,12 @@ class _AgentChatViewState extends State<AgentChatView>
         isError: true,
       );
     } else if (key == null) {
-      reply = AgentMessage('assistant', l10n.agentNoKey, isError: true);
+      final elsewhere = await _store.hasKey(_client.provider);
+      reply = AgentMessage(
+        'assistant',
+        elsewhere ? l10n.agentKeyOtherAddress : l10n.agentNoKey,
+        isError: true,
+      );
     } else {
       try {
         reply = AgentMessage(
@@ -874,11 +924,12 @@ class _AgentChatViewState extends State<AgentChatView>
                     const SizedBox(height: 6),
                     Text(
                       p.read
-                          ? l10n.agentReadRoom(p.room)
-                          : l10n.agentConfirmRoom(p.room),
+                          ? l10n.agentReadRoom(plainName(p.room))
+                          : l10n.agentConfirmRoom(plainName(p.room)),
                     ),
+                    ..._recipientLines(l10n, theme, p),
                     const SizedBox(height: 4),
-                    withSemanticsId(AgentChatIds.agentConfirmText, Text(p.read ? l10n.agentReadNote : p.text, key: AgentChatKeys.agentConfirmText)),
+                    withSemanticsId(AgentChatIds.agentConfirmText, Text(p.read ? l10n.agentReadNote : spelledText(p.text), key: AgentChatKeys.agentConfirmText)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [

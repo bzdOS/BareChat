@@ -1,0 +1,9 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+digit-1	tap-text	-	-	-	-	1	-	yes
+digit-2	tap-text	-	-	-	-	2	-	yes
+digit-3	tap-text	-	-	-	-	3	-	yes
+digit-4	tap-text	-	-	-	-	4	-	yes
+submit	tap-text	-	-	unlock	-	-	-	yes
+expect-pause	expect-present	app-lock.retry-wait	-	-	-	-	key	yes
+expect-still-locked	expect-absent	chatlist.room-row	-	-	-	-	-	yes

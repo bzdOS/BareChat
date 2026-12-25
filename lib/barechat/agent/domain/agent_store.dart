@@ -42,8 +42,42 @@ class AgentStore extends ChangeNotifier {
   static const sessionPref = 'agent_session_v1';
   final FlutterSecureStorage _secure;
 
+  /// The address the key of the user's own provider was saved for.
+  static const _customKeyBase = 'agent_api_key_custom_base_v1';
+
   /// Key of one provider (REQ-MISC-035); anthropic is the pre-existing slot.
+  /// The key of the user's own provider belongs to one address: it is given
+  /// only for [customBase] equal to it.
   Future<String?> readKey([
+    AgentProvider provider = AgentProvider.anthropic,
+    String? customBase,
+  ]) async {
+    final key = await storedKey(provider);
+    if (key == null || !provider.isCustom) return key;
+    final base = normalizeCustomBase(customBase ?? '');
+    try {
+      return base != null && base == await _boundBase() ? key : null;
+    } catch (e) {
+      AgentLog.error('store', 'read_key_failed', cause: e);
+      return null;
+    }
+  }
+
+  /// The address of the custom key. A key saved without one, as earlier builds
+  /// did, takes the saved default address.
+  Future<String?> _boundBase() async {
+    final bound = await _secure.read(key: _customKeyBase);
+    if (bound != null) return bound;
+    final p = await SharedPreferences.getInstance();
+    final base = normalizeCustomBase(p.getString(customBasePref) ?? '');
+    if (base == null) return null;
+    await _secure.write(key: _customKeyBase, value: base);
+    return base;
+  }
+
+  /// The stored key of [provider] whatever it may be sent to: for showing that
+  /// there is one, never for a request.
+  Future<String?> storedKey([
     AgentProvider provider = AgentProvider.anthropic,
   ]) async {
     try {
@@ -56,21 +90,30 @@ class AgentStore extends ChangeNotifier {
   }
 
   Future<bool> hasKey([AgentProvider provider = AgentProvider.anthropic]) async =>
-      (await readKey(provider)) != null;
+      (await storedKey(provider)) != null;
 
   /// purpose: Write the API key of one provider and prove it was stored.
-  /// input: key (trimmed before writing); provider.
+  /// input: key (trimmed before writing); provider; customBase - the address
+  /// the key of the user's own provider is for.
   /// output: bool - true only when the key read back equals the one written; false on a thrown write or a write that silently stored nothing.
   /// sideEffects: writes secure storage; notifies listeners. The key is never logged.
   Future<bool> saveKey(
     String key, [
     AgentProvider provider = AgentProvider.anthropic,
+    String? customBase,
   ]) async {
     final v = key.trim();
     var ok = false;
     try {
+      // The old address goes first: a new key is never left beside it.
+      if (provider.isCustom) await _secure.delete(key: _customKeyBase);
       await _secure.write(key: provider.keyName, value: v);
       ok = (await _secure.read(key: provider.keyName)) == v;
+      final base = normalizeCustomBase(customBase ?? '');
+      if (ok && provider.isCustom && base != null) {
+        await _secure.write(key: _customKeyBase, value: base);
+        ok = (await _secure.read(key: _customKeyBase)) == base;
+      }
     } catch (e) {
       AgentLog.error('store', 'save_key_failed', cause: e);
     }
@@ -89,6 +132,7 @@ class AgentStore extends ChangeNotifier {
     try {
       await _secure.delete(key: provider.keyName);
       ok = (await _secure.read(key: provider.keyName)) == null;
+      if (provider.isCustom) await _secure.delete(key: _customKeyBase);
     } catch (e) {
       AgentLog.error('store', 'remove_key_failed', cause: e);
     }
@@ -192,6 +236,8 @@ class AgentStore extends ChangeNotifier {
     var ok = false;
     try {
       final p = await SharedPreferences.getInstance();
+      // A key without an address takes the one that is being replaced.
+      if (await storedKey(AgentProvider.custom) != null) await _boundBase();
       ok = await p.setString(providerPref, provider.id);
       ok = _clean(model) == null
           ? await p.remove(modelPref) && ok

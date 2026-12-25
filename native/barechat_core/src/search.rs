@@ -40,9 +40,42 @@ pub extern "C" fn barechat_search_messages(
     query: *const c_char,
     limit: i32,
 ) -> *mut c_char {
-    use ruma::api::client::search::search_events;
     let bc = handle_mut!(handle, err_json("null client handle"));
     let query = ffi_core::cstr_arg!(bc, query).to_owned();
+    search(bc, query, None, limit)
+}
+
+/// `barechat_search_messages` in the rooms of `rooms_json` (an array of room
+/// ids) and nowhere else: the server is asked for those rooms only, and what it
+/// sends of another one is dropped. An empty array finds nothing and asks
+/// nothing.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_search_messages_in(
+    handle: *mut BareChatClient,
+    query: *const c_char,
+    rooms_json: *const c_char,
+    limit: i32,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let query = ffi_core::cstr_arg!(bc, query).to_owned();
+    let rooms = ffi_core::cstr_arg!(bc, rooms_json).to_owned();
+    let rooms: Vec<ruma::OwnedRoomId> = match serde_json::from_str(&rooms) {
+        Ok(r) => r,
+        Err(_) => return err_json("bad room list"),
+    };
+    if rooms.is_empty() {
+        return CString::new("[]").unwrap_or_default().into_raw();
+    }
+    search(bc, query, Some(rooms), limit)
+}
+
+fn search(
+    bc: &mut BareChatClient,
+    query: String,
+    rooms: Option<Vec<ruma::OwnedRoomId>>,
+    limit: i32,
+) -> *mut c_char {
+    use ruma::api::client::search::search_events;
     let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return err_json("not logged in") };
     let effective_limit: usize = if limit > 0 { limit as usize } else { 20 };
 
@@ -55,6 +88,7 @@ pub extern "C" fn barechat_search_messages(
     // everything and truncating, and the other half of the belt-and-braces
     // fix alongside the client-side truncate below.
     criteria.filter.limit = ruma::UInt::new(effective_limit as u64);
+    criteria.filter.rooms = rooms.clone();
 
     let mut categories = search_events::v3::Categories::new();
     categories.room_events = Some(criteria);
@@ -84,6 +118,9 @@ pub extern "C" fn barechat_search_messages(
                 let body = content.get("body").and_then(|b| b.as_str()).unwrap_or("").to_owned();
                 if body.trim().is_empty() { continue; }
                 let room_id = json.get("room_id").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+                if rooms.as_ref().is_some_and(|only| only.iter().all(|r| r.as_str() != room_id)) {
+                    continue;
+                }
                 let event_id = json.get("event_id").and_then(|v| v.as_str()).unwrap_or("").to_owned();
                 let sender = json.get("sender").and_then(|v| v.as_str()).unwrap_or("").to_owned();
                 let ts = json.get("origin_server_ts").and_then(|v| v.as_u64()).unwrap_or(0);

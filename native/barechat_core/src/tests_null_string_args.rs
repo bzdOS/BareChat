@@ -155,6 +155,7 @@ fn cases() -> Vec<Case> {
     ("barechat_set_room_favourite", |h, buf| Int.check(h, unsafe { barechat_set_room_favourite(h, ptr::null(), 0) }, true)),
     ("barechat_set_room_low_priority", |h, buf| Int.check(h, unsafe { barechat_set_room_low_priority(h, ptr::null(), 0) }, true)),
     ("barechat_search_messages", |h, buf| Json.check(h, unsafe { barechat_search_messages(h, ptr::null(), 0) }, true)),
+    ("barechat_search_messages_in", |h, buf| Json.check(h, unsafe { barechat_search_messages_in(h, ptr::null(), ptr::null(), 0) }, true)),
     ("barechat_post_story", |h, buf| Int.check(h, unsafe { barechat_post_story(h, ptr::null(), buf.as_ptr(), 0, ptr::null(), ptr::null(), ptr::null(), ptr::null(), 0.0, 0.0, ptr::null()) }, true)),
     ("barechat_invite_story_viewer", |h, buf| Int.check(h, unsafe { barechat_invite_story_viewer(h, ptr::null(), ptr::null()) }, true)),
     ("barechat_remove_story_viewer", |h, buf| Int.check(h, unsafe { barechat_remove_story_viewer(h, ptr::null(), ptr::null()) }, true)),

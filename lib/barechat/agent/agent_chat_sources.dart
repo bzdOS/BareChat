@@ -146,6 +146,6 @@ class AgentChatSources {
     ], older: start > 0 ? '$start' : null);
   }
 
-  Future<List<BCSearchResult>> search(String query) =>
-      _backend.searchMessages(query);
+  Future<List<BCSearchResult>> search(String query, Set<String> rooms) =>
+      _backend.searchMessages(query, rooms: rooms);
 }

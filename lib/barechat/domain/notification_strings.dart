@@ -8,6 +8,7 @@ import 'package:barechat/barechat/features/locale_resolution.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Category id shared with `PushUseCase.kMessageNotificationCategoryId`.
 const String kNotificationMessageCategoryId = 'bc_message';
@@ -27,6 +28,19 @@ DarwinInitializationSettings quietDarwinInitializationSettings(
   notificationCategories: categories,
 );
 // END_QUIET_DARWIN_SETTINGS
+
+/// purpose: Whether a notification says nothing of what was written and offers
+/// no action: the app lock is on. A background isolate has not loaded the app's
+/// state, so the stored switch is read as well.
+Future<bool> notificationsLocked() async {
+  if (AppState().appLockEnabled) return true;
+  try {
+    final p = await SharedPreferences.getInstance();
+    return p.getBool('app_lock_enabled') ?? false;
+  } catch (_) {
+    return false;
+  }
+}
 
 /// purpose: Load [L10n] for the app's active locale without a BuildContext
 /// (notifications are built from sync/push code, possibly with no widget tree

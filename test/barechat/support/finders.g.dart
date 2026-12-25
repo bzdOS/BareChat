@@ -602,6 +602,15 @@ abstract final class SpacesSidebarFinders {
       find.byKey(SpacesSidebarKeys.railCollapseButton);
 }
 
+abstract final class AppLockFinders {
+  static Finder get retryWait =>
+      find.bySemanticsIdentifier(AppLockIds.retryWait);
+  static Finder get retryWaitByKey => find.byKey(AppLockKeys.retryWait);
+  static Finder get deviceConfirm =>
+      find.bySemanticsIdentifier(AppLockIds.deviceConfirm);
+  static Finder get deviceConfirmByKey => find.byKey(AppLockKeys.deviceConfirm);
+}
+
 abstract final class AgentChatFinders {
   static Finder get agentToolRow =>
       find.bySemanticsIdentifier(AgentChatIds.agentToolRow);
@@ -623,6 +632,14 @@ abstract final class AgentChatFinders {
       find.bySemanticsIdentifier(AgentChatIds.agentConfirmCard);
   static Finder get agentConfirmCardByKey =>
       find.byKey(AgentChatKeys.agentConfirmCard);
+  static Finder get agentConfirmAddress =>
+      find.bySemanticsIdentifier(AgentChatIds.agentConfirmAddress);
+  static Finder get agentConfirmAddressByKey =>
+      find.byKey(AgentChatKeys.agentConfirmAddress);
+  static Finder get agentConfirmSameName =>
+      find.bySemanticsIdentifier(AgentChatIds.agentConfirmSameName);
+  static Finder get agentConfirmSameNameByKey =>
+      find.byKey(AgentChatKeys.agentConfirmSameName);
   static Finder get agentConfirmDecline =>
       find.bySemanticsIdentifier(AgentChatIds.agentConfirmDecline);
   static Finder get agentConfirmDeclineByKey =>
@@ -1356,7 +1373,11 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   StoriesBarIds.addStorySlot: StoriesBarKeys.addStorySlot,
   SpacesSidebarIds.railResizeHandle: SpacesSidebarKeys.railResizeHandle,
   SpacesSidebarIds.railCollapseButton: SpacesSidebarKeys.railCollapseButton,
+  AppLockIds.retryWait: AppLockKeys.retryWait,
+  AppLockIds.deviceConfirm: AppLockKeys.deviceConfirm,
   AgentChatIds.agentConfirmCard: AgentChatKeys.agentConfirmCard,
+  AgentChatIds.agentConfirmAddress: AgentChatKeys.agentConfirmAddress,
+  AgentChatIds.agentConfirmSameName: AgentChatKeys.agentConfirmSameName,
   AgentChatIds.agentConfirmDecline: AgentChatKeys.agentConfirmDecline,
   AgentChatIds.agentConfirmSend: AgentChatKeys.agentConfirmSend,
   AgentChatIds.agentInput: AgentChatKeys.agentInput,

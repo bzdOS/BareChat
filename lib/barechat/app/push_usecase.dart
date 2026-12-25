@@ -664,19 +664,31 @@ class PushUseCase {
     if (payload == null || payload.isEmpty) return;
     final target = NotificationTarget.parse(payload);
     if (target == null) return;
-    final roomId = target.roomId;
-    final eventId = target.eventId;
     switch (response.actionId) {
-      case 'mark_read':
-        unawaited(_handleMarkReadAction(target));
-      case 'reply':
-        final text = response.input?.trim();
-        if (text != null && text.isNotEmpty) {
-          unawaited(_handleReplyAction(target, text));
-        }
+      case 'mark_read' || 'reply':
+        unawaited(_handleAction(target, response));
       default:
-        onNotificationTap?.call(roomId, eventId);
+        onNotificationTap?.call(target.roomId, target.eventId);
     }
+  }
+
+  /// purpose: A quick action of a notification. With the app lock on nothing is
+  /// done from outside the app, also for a notification posted before the lock:
+  /// the app is shown behind its lock, a typed reply waits as a draft.
+  Future<void> _handleAction(
+    NotificationTarget target,
+    NotificationResponse response,
+  ) async {
+    final text = response.input?.trim() ?? '';
+    final reply = response.actionId == 'reply';
+    if (reply && text.isEmpty) return;
+    if (await notificationsLocked()) {
+      if (reply) await keepUnsentReply(target, text);
+      return _openInstead(target);
+    }
+    return reply
+        ? _handleReplyAction(target, text)
+        : _handleMarkReadAction(target);
   }
 
   /// purpose: If [details] says the app was launched by tapping a
@@ -931,6 +943,10 @@ Future<void> handleBackgroundNotificationResponse(
   // is what actually recovers that case, on the next real launch (see
   // PushUseCase.init/handleLaunchDetails, REQ-PUSH-001).
   if (actionId != 'mark_read' && actionId != 'reply') return;
+  if (await notificationsLocked()) {
+    await _keepBackgroundReply(target, response);
+    return;
+  }
 
   MatrixBackend? backend;
   try {

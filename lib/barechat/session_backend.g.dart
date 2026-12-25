@@ -957,9 +957,12 @@ class SessionBackend implements BareChatBackend {
   }
 
   @override
-  Future<List<BCSearchResult>> searchMessages(String query) async {
+  Future<List<BCSearchResult>> searchMessages(
+    String query, {
+    Set<String>? rooms,
+  }) async {
     _own();
-    return _real.searchMessages(query);
+    return _real.searchMessages(query, rooms: rooms);
   }
 
   @override

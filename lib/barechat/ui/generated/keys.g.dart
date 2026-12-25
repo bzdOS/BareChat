@@ -440,12 +440,24 @@ abstract final class SpacesSidebarKeys {
       ValueKey<String>('spaces-rail-collapse-button');
 }
 
+abstract final class AppLockIds {
+  static const retryWait = 'app-lock.retry-wait';
+  static const deviceConfirm = 'app-lock.device-confirm';
+}
+
+abstract final class AppLockKeys {
+  static const retryWait = ValueKey<String>('app_lock_retry_wait');
+  static const deviceConfirm = ValueKey<String>('app_lock_device_confirm');
+}
+
 abstract final class AgentChatIds {
   static const agentToolRow = 'agent-chat.agent-tool-row';
   static const agentToolName = 'agent-chat.agent-tool-name';
   static const agentToolObject = 'agent-chat.agent-tool-object';
   static const agentToolOutcome = 'agent-chat.agent-tool-outcome';
   static const agentConfirmCard = 'agent-chat.agent-confirm-card';
+  static const agentConfirmAddress = 'agent-chat.agent-confirm-address';
+  static const agentConfirmSameName = 'agent-chat.agent-confirm-same-name';
   static const agentConfirmDecline = 'agent-chat.agent-confirm-decline';
   static const agentConfirmSend = 'agent-chat.agent-confirm-send';
   static const agentInput = 'agent-chat.agent-input';
@@ -494,6 +506,9 @@ abstract final class AgentChatKeys {
   static ValueKey<String> agentToolOutcome(int step) =>
       ValueKey<String>('agent_tool_outcome_$step');
   static const agentConfirmCard = ValueKey<String>('agent_confirm_card');
+  static const agentConfirmAddress = ValueKey<String>('agent_confirm_address');
+  static const agentConfirmSameName =
+      ValueKey<String>('agent_confirm_same_name');
   static const agentConfirmDecline = ValueKey<String>('agent_confirm_decline');
   static const agentConfirmSend = ValueKey<String>('agent_confirm_send');
   static const agentInput = ValueKey<String>('agent_input');

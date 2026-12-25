@@ -17,6 +17,8 @@ import 'dart:async';
 import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/utils.dart' show withSemanticsId;
 import 'package:barechat/barechat/ui/widgets/pin_pad.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +35,8 @@ class AppLockScreen extends StatefulWidget {
   State<AppLockScreen> createState() => _AppLockScreenState();
 }
 
-class _AppLockScreenState extends State<AppLockScreen> {
+class _AppLockScreenState extends State<AppLockScreen>
+    with WidgetsBindingObserver {
   final AppLockUseCase _lock = AppLockUseCase();
   final BiometricUseCase _biometric = BiometricUseCase();
   String _pin = '';
@@ -41,11 +44,53 @@ class _AppLockScreenState extends State<AppLockScreen> {
   bool _checking = false;
   bool _biometricAvailable = false;
   bool _forgot = false;
+  Duration _wait = Duration.zero;
+  Timer? _tick;
+  bool _offerOnReturn = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_maybeOfferBiometric());
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_readPause());
+    // A hidden window asks for nothing: the prompt waits until it is back.
+    final now = WidgetsBinding.instance.lifecycleState;
+    if (now == null || now == AppLifecycleState.resumed) {
+      unawaited(_maybeOfferBiometric());
+    } else {
+      _offerOnReturn = true;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _offerOnReturn) {
+      _offerOnReturn = false;
+      unawaited(_maybeOfferBiometric());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  /// The pause left, counted down on screen until it ends.
+  Future<void> _readPause() async {
+    Duration left;
+    try {
+      left = await _lock.retryAfter();
+    } catch (_) {
+      return; // said when the PIN is submitted
+    }
+    if (!mounted) return;
+    setState(() => _wait = left);
+    _tick?.cancel();
+    if (left > Duration.zero) {
+      _tick = Timer(const Duration(seconds: 1), () => unawaited(_readPause()));
+    }
   }
 
   Future<void> _maybeOfferBiometric() async {
@@ -61,6 +106,10 @@ class _AppLockScreenState extends State<AppLockScreen> {
       reason: L10n.of(context).appLockBiometricReason,
     );
     if (!mounted || !ok) return;
+    try {
+      await _lock.resetAttempts();
+    } catch (_) {}
+    if (!mounted) return;
     widget.onUnlocked();
   }
 
@@ -101,6 +150,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
       _error = L10n.of(context).appLockWrongPin;
       _pin = '';
     });
+    await _readPause();
   }
 
   @override
@@ -146,6 +196,20 @@ class _AppLockScreenState extends State<AppLockScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                if (_wait > Duration.zero) ...[
+                  withSemanticsId(
+                    AppLockIds.retryWait,
+                    Text(
+                      L10n.of(context).appLockRetryWait(
+                        (_wait.inMilliseconds / 1000).ceil(),
+                      ),
+                      key: AppLockKeys.retryWait,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 PinPad(
                   length: _pin.length,
                   submitLabel: L10n.of(context).unlock,
@@ -157,7 +221,10 @@ class _AppLockScreenState extends State<AppLockScreen> {
                     if (_pin.isNotEmpty)
                       _pin = _pin.substring(0, _pin.length - 1);
                   }),
-                  onSubmit: _pin.length >= 4 && !_checking ? _submit : null,
+                  onSubmit:
+                      _pin.length >= 4 && !_checking && _wait == Duration.zero
+                      ? _submit
+                      : null,
                 ),
                 if (_biometricAvailable) ...[
                   const SizedBox(height: 12),
@@ -338,6 +405,17 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
   String? _error;
   bool _needsNewPin = false;
 
+  /// Without a signed-in account there is no password to ask for.
+  late final bool _noAccount = _readNoAccount();
+
+  static bool _readNoAccount() {
+    try {
+      return !BareChatBackend.screen().isLoggedIn;
+    } catch (_) {
+      return false; // no core to ask: the password, as before
+    }
+  }
+
   @override
   void dispose() {
     _passwordCtrl.dispose();
@@ -370,7 +448,33 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
       });
       return;
     }
-    // The password is proven correct past this point — any failure from
+    await _dropPin();
+  }
+
+  Future<void> _confirmByDevice() async {
+    final l10n = L10n.of(context);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final device = BiometricUseCase();
+    final can = await device.canAuthenticateDevice();
+    final ok =
+        can &&
+        await device.authenticateDevice(reason: l10n.appLockBiometricReason);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _loading = false;
+        _error = l10n.appLockDeviceConfirmFailed;
+      });
+      return;
+    }
+    await _dropPin();
+  }
+
+  Future<void> _dropPin() async {
+    // The owner is proven past this point — any failure from
     // here on is a local secure-storage problem (e.g. a locked/corrupted
     // keyring; see REQ-PLAT-007's fault-injection test), not a wrong
     // password, so it must say so rather than reusing the message above and
@@ -424,7 +528,9 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    L10n.of(context).appLockForgotPinDescription,
+                    _noAccount
+                        ? L10n.of(context).appLockDeviceConfirmDescription
+                        : L10n.of(context).appLockForgotPinDescription,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -437,42 +543,53 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  TextField(
-                    controller: _passwordCtrl,
-                    obscureText: _obscure,
-                    autofocus: true,
-                    enabled: !_loading,
-                    decoration: InputDecoration(
-                      labelText: L10n.of(context).appLockAccountPasswordLabel,
-                      // REQ-PLAT-025: login.dart's own password-visibility
-                      // toggle already carries `tooltip: 'Show/hide
-                      // password'` — this identical control (same icons,
-                      // same behavior, just a different screen) had none.
-                      suffixIcon: IconButton(
-                        icon: BCIcon(
-                          _obscure
-                              ? BCIcons.eye
-                              : BCIcons.eyeOff,
-                        ),
-                        tooltip: L10n.of(context).showHidePassword,
-                        onPressed: () => setState(() => _obscure = !_obscure),
+                  if (_noAccount)
+                    withSemanticsId(
+                      AppLockIds.deviceConfirm,
+                      FilledButton(
+                        key: AppLockKeys.deviceConfirm,
+                        onPressed: _loading ? null : _confirmByDevice,
+                        child: Text(L10n.of(context).appLockDeviceConfirm),
                       ),
+                    )
+                  else ...[
+                    TextField(
+                      controller: _passwordCtrl,
+                      obscureText: _obscure,
+                      autofocus: true,
+                      enabled: !_loading,
+                      decoration: InputDecoration(
+                        labelText: L10n.of(context).appLockAccountPasswordLabel,
+                        // REQ-PLAT-025: login.dart's own password-visibility
+                        // toggle already carries `tooltip: 'Show/hide
+                        // password'` — this identical control (same icons,
+                        // same behavior, just a different screen) had none.
+                        suffixIcon: IconButton(
+                          icon: BCIcon(
+                            _obscure
+                                ? BCIcons.eye
+                                : BCIcons.eyeOff,
+                          ),
+                          tooltip: L10n.of(context).showHidePassword,
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                        ),
+                      ),
+                      onSubmitted: (_) {
+                        if (!_loading) _reauthenticate();
+                      },
                     ),
-                    onSubmitted: (_) {
-                      if (!_loading) _reauthenticate();
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _loading ? null : _reauthenticate,
-                    child: _loading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(L10n.of(context).unlock),
-                  ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: _loading ? null : _reauthenticate,
+                      child: _loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(L10n.of(context).unlock),
+                    ),
+                  ],
                 ],
               ),
             ),

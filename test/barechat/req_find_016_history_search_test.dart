@@ -52,7 +52,10 @@ class _FakeSearchBackend implements MatrixBackend {
   String? get userId => '@me:localhost';
 
   @override
-  Future<List<BCSearchResult>> searchMessages(String query) async {
+  Future<List<BCSearchResult>> searchMessages(
+    String query, {
+    Set<String>? rooms,
+  }) async {
     searchCallCount++;
     queriesSeen.add(query);
     if (throwOnSearch != null) throw throwOnSearch!;

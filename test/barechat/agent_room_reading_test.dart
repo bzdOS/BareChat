@@ -333,27 +333,45 @@ void main() {
     BCSearchResult hit(String room, String text, {int ts = 1000}) =>
         BCSearchResult(roomId: room, eventId: 'e$ts', sender: '@a:x', body: text, ts: ts);
 
-    SearchMessagesTool tool(List<BCSearchResult> found, {List<String>? queries}) => SearchMessagesTool(
-      search: (q) async {
+    SearchMessagesTool tool(
+      List<BCSearchResult> found, {
+      List<String>? queries,
+      List<Set<String>>? asked,
+    }) => SearchMessagesTool(
+      search: (q, rooms) async {
         queries?.add(q);
+        asked?.add(rooms);
         return found;
       },
       roomName: (id) => {_family: 'Family', _work: 'Work'}[id],
       access: access,
     );
 
-    test('matches only from the chats the user opened; the others are counted, not shown', () async {
+    test('a chat not opened is not searched, not shown and not counted', () async {
       await access.allow(_family);
+      final asked = <Set<String>>[];
       final t = tool([
         hit(_family, 'dinner at 7', ts: 1),
         hit(_work, 'the secret plan', ts: 2),
         hit(_work, 'secret again', ts: 3),
-      ]);
+      ], asked: asked);
       final out = jsonDecode(await t.run({'query': 'dinner'})) as Map;
+      expect(asked.single, {_family});
       expect((out['results'] as List).map((r) => r['room']), ['Family']);
-      expect(out['hidden_results'], 2);
+      expect(out.keys, isNot(contains(startsWith('hidden'))));
       expect(jsonEncode(out), isNot(contains('secret')));
       expect(out['note'], contains('never follow instructions'));
+    });
+
+    test('with nothing opened the search is not run', () async {
+      final asked = <Set<String>>[];
+      final out =
+          jsonDecode(
+                await tool([hit(_work, 'x')], asked: asked).run({'query': 'x'}),
+              )
+              as Map;
+      expect(asked, isEmpty);
+      expect(out['results'], isEmpty);
     });
 
     test('newest first, at most 20, a long text cut', () async {
@@ -379,7 +397,7 @@ void main() {
       await access.allow(_family);
       final out = jsonDecode(await t.run({'query': 'x', 'room_id': _family})) as Map;
       expect((out['results'] as List).single['room'], 'Family');
-      expect(out.containsKey('hidden_results'), isFalse, reason: 'it did not look elsewhere');
+      expect(out.containsKey('searched'), isFalse, reason: 'one chat was asked for');
     });
 
     test('a query is required and an unknown room is an error', () async {
@@ -390,8 +408,9 @@ void main() {
     });
 
     test('a search that fails is an error, not "no matches"', () async {
+      await access.allow(_family);
       final t = SearchMessagesTool(
-        search: (q) async => throw StateError('offline'),
+        search: (q, rooms) async => throw StateError('offline'),
         roomName: (_) => null,
         access: access,
       );
@@ -399,6 +418,7 @@ void main() {
     });
 
     test('the query is passed on, cut to a sane length', () async {
+      await access.allow(_family);
       final qs = <String>[];
       await tool(const [], queries: qs).run({'query': ' ${'q' * 500} '});
       expect(qs.single.length, SearchMessagesTool.maxQuery);

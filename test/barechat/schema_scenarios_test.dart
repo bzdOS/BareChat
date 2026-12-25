@@ -20,6 +20,9 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
 import 'package:barechat/barechat/app/account_records.dart';
+import 'package:barechat/barechat/app/app_lock_usecase.dart';
+import 'package:barechat/barechat/ui/widgets/app_lock_gate.dart';
+import 'package:barechat/utils/platform_infos.dart';
 import 'package:barechat/barechat/app/device_records.dart';
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
@@ -2306,6 +2309,52 @@ MockClient _outwardModel() => MockClient((req) async {
       return http.Response(jsonEncode({'content': [block]}), 200);
     });
 
+/// The chat double with a second room that reads the same as the first.
+class _SameNameBackend extends _WakingChatBackend {
+  _SameNameBackend() : super(signedIn: true);
+
+  @override
+  Future<BCSyncResult?> syncPoll() async {
+    final r = await super.syncPoll();
+    if (r == null) return r;
+    return BCSyncResult(
+      r.nextBatch,
+      rooms: [
+        ...r.rooms,
+        BCRoom('!other:localhost', name: 'Room', membership: BCMembership.join),
+      ],
+    );
+  }
+}
+
+/// The app behind its lock: the PIN is stored and four wrong entries are
+/// already counted, so the next one starts the pause.
+Fixture _appLockFixture({required bool signedIn}) {
+  final backend = _WakingChatBackend(signedIn: signedIn);
+  return Fixture((tester) async {
+    _bigView(tester, const Size(500, 1200));
+    FlutterSecureStorage.setMockInitialValues({
+      'barechat_app_lock_pin': '9999',
+      'barechat_app_lock_failures': '${AppLockUseCase.freeAttempts}',
+    });
+    BareChatBackend.injectTestBackend(backend);
+    PlatformInfos.supportsAppLockOverride = true;
+    await AppState().setAppLockEnabled(true);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: AppLockGate(child: Scaffold(body: Text('inside'))),
+      ),
+    );
+    await pumpFrames(tester);
+  }, pumpFrames, calls: () => backend.calls, finish: () {
+    PlatformInfos.supportsAppLockOverride = null;
+    unawaited(AppState().setAppLockEnabled(false));
+    backend.dispose();
+  });
+}
+
 /// A hubd tool of the scripted hub: records its call, answers [reply].
 class _HubTool extends AgentTool {
   _HubTool(this.name, this.calls, this.reply, {this.refusal});
@@ -2334,7 +2383,7 @@ class _HubTool extends AgentTool {
 /// The agent chat of a signed-in account with a room and a hub: the model asks
 /// to send a message there, the user answers on the confirm card.
 Fixture _agentOutwardFixture({HubError? hubRefusal}) {
-  final backend = _WakingChatBackend(signedIn: true);
+  final backend = _SameNameBackend();
   final secure = _MemSecure()..m['agent_api_key_v1'] = 'sk-test-fake';
   final hub = <AgentTool>[
     _HubTool(
@@ -2575,6 +2624,8 @@ Fixture _wideLoginFixture() {
 
 final Map<String, Fixture> fixtures = {
   'agent-outward-confirm': _agentOutwardFixture(),
+  'app-lock-pause': _appLockFixture(signedIn: true),
+  'app-lock-forgot-without-account': _appLockFixture(signedIn: false),
   'agent-hub-task-refused': _agentOutwardFixture(
     hubRefusal: const HubError('hub down', kind: 'offline'),
   ),

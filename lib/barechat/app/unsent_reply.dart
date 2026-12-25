@@ -45,7 +45,7 @@ Future<void> keepUnsentReply(NotificationTarget target, String text) async {
     await FlutterLocalNotificationsPlugin().show(
       id: target.roomId.hashCode,
       title: l10n.notificationReplyNotSent,
-      body: text,
+      body: await notificationsLocked() ? null : text,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'messages',

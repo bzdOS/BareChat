@@ -937,7 +937,11 @@ abstract class MatrixBackend {
   /// `im.barechat.archived` room tag (Matrix has no standard "archived
   /// room" tag).
   Future<void> setRoomArchived(String roomId, bool isArchived);
-  Future<List<BCSearchResult>> searchMessages(String query);
+  /// With [rooms] given, only they are searched; an empty set finds nothing.
+  Future<List<BCSearchResult>> searchMessages(
+    String query, {
+    Set<String>? rooms,
+  });
   Future<void> sendPollResponse(
     String roomId,
     String pollEventId,

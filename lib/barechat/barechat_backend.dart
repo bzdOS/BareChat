@@ -1332,8 +1332,10 @@ class BareChatBackend extends ChangeNotifier {
       _backend!.setRoomLowPriority(roomId, isLowPriority);
   Future<void> setRoomArchived(String roomId, bool isArchived) =>
       _backend!.setRoomArchived(roomId, isArchived);
-  Future<List<BCSearchResult>> searchMessages(String query) =>
-      _backend!.searchMessages(query);
+  Future<List<BCSearchResult>> searchMessages(
+    String query, {
+    Set<String>? rooms,
+  }) => _backend!.searchMessages(query, rooms: rooms);
   Future<void> setIsDirect(String roomId, bool direct) =>
       _backend!.setIsDirect(roomId, direct ? 1 : 0);
   Future<void> sendPollResponse(

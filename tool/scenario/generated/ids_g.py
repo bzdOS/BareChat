@@ -229,12 +229,18 @@ SEMANTICS_IDS = {
         'rail-resize-handle': 'spaces-sidebar.rail-resize-handle',
         'rail-collapse-button': 'spaces-sidebar.rail-collapse-button',
     },
+    'app-lock': {
+        'retry-wait': 'app-lock.retry-wait',
+        'device-confirm': 'app-lock.device-confirm',
+    },
     'agent-chat': {
         'agent-tool-row': 'agent-chat.agent-tool-row',
         'agent-tool-name': 'agent-chat.agent-tool-name',
         'agent-tool-object': 'agent-chat.agent-tool-object',
         'agent-tool-outcome': 'agent-chat.agent-tool-outcome',
         'agent-confirm-card': 'agent-chat.agent-confirm-card',
+        'agent-confirm-address': 'agent-chat.agent-confirm-address',
+        'agent-confirm-same-name': 'agent-chat.agent-confirm-same-name',
         'agent-confirm-decline': 'agent-chat.agent-confirm-decline',
         'agent-confirm-send': 'agent-chat.agent-confirm-send',
         'agent-input': 'agent-chat.agent-input',

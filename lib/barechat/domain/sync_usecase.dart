@@ -1635,6 +1635,7 @@ class SyncUseCase {
     required bool isGroup,
     required L10n l10n,
     AndroidIcon<Object>? icon,
+    bool locked = false,
   }) {
     final pending = _pendingMessages[roomId];
     if (pending == null || pending.isEmpty) return null;
@@ -1645,9 +1646,11 @@ class SyncUseCase {
       messages: [
         for (final m in pending)
           Message(
-            m.text,
+            locked ? l10n.chatViewNewMessageTooltip : m.text,
             m.timestamp,
-            Person(name: m.senderName, icon: icon, key: m.senderId),
+            locked
+                ? Person(name: conversationTitle, icon: icon)
+                : Person(name: m.senderName, icon: icon, key: m.senderId),
           ),
       ],
     );
@@ -1693,7 +1696,9 @@ class SyncUseCase {
     required String? payloadEventId,
     required String senderName,
   }) async {
-    _lastPostedBody = body;
+    final locked = await notificationsLocked();
+    final shownBody = locked ? l10n.chatViewNewMessageTooltip : body;
+    _lastPostedBody = shownBody;
     final avatarBytes = await _avatarBytes(room);
     final attachmentPath = await _avatarAttachmentPath(room);
     final effectiveSound = effectiveSoundNameFor(room.id);
@@ -1724,7 +1729,7 @@ class SyncUseCase {
     await ConversationShortcuts.publish(
       roomId: room.id,
       shortLabel: title,
-      personName: senderName,
+      personName: locked ? title : senderName,
       personIcon: avatarBytes,
     );
     try {
@@ -1732,7 +1737,7 @@ class SyncUseCase {
       await _notifPlugin?.show(
         id: room.id.hashCode,
         title: title,
-        body: body,
+        body: shownBody,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             androidChannel.channelId,
@@ -1768,16 +1773,17 @@ class SyncUseCase {
               icon: avatarBytes == null
                   ? null
                   : ByteArrayAndroidIcon(avatarBytes),
+              locked: locked,
             ),
             // REQ-PLAT-034: `NotificationCompat.CATEGORY_MESSAGE` is the
             // documented category for messaging notifications — Android
             // Auto's car notification UI (and ranking generally) uses it to
             // recognize this as a message rather than a generic alert.
             category: AndroidNotificationCategory.message,
-            actions: messageNotificationActions(l10n),
+            actions: locked ? const [] : messageNotificationActions(l10n),
           ),
           iOS: DarwinNotificationDetails(
-            categoryIdentifier: _kMessageNotificationCategoryId,
+            categoryIdentifier: locked ? null : _kMessageNotificationCategoryId,
             presentSound: soundEnabled,
             sound: darwinSound,
             threadIdentifier: room.id,
@@ -1786,7 +1792,7 @@ class SyncUseCase {
                 : [DarwinNotificationAttachment(attachmentPath)],
           ),
           macOS: DarwinNotificationDetails(
-            categoryIdentifier: _kMessageNotificationCategoryId,
+            categoryIdentifier: locked ? null : _kMessageNotificationCategoryId,
             presentSound: soundEnabled,
             sound: darwinSound,
             threadIdentifier: room.id,
@@ -1857,9 +1863,15 @@ class SyncUseCase {
         );
         return;
       }
-      final summaryLines = groupSummaryLines;
       final roomCount = _roomsWithPending.length;
       final l10n = await loadNotificationL10n();
+      final summaryLines = await notificationsLocked()
+          ? [
+              for (final e in _roomsWithPending)
+                '${store.byId(e.key)?.displayName ?? e.key}: '
+                    '${l10n.chatViewNewMessageTooltip}',
+            ]
+          : groupSummaryLines;
       final summary = l10n.notificationGroupSummary(roomCount);
       await noteNotificationShown(_groupSummaryId);
       await _notifPlugin?.show(

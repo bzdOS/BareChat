@@ -2057,10 +2057,16 @@
         .run(() => _i32OffUi('barechat_verification_cancel', const []));
     if (r[0] != '0') throw _coreError(_isolateError('Cancel verification', r[1]));
   }
-  @override Future<List<BCSearchResult>> searchMessages(String query) async {
+  @override Future<List<BCSearchResult>> searchMessages(
+    String query, {
+    Set<String>? rooms,
+  }) async {
     _check();
+    if (rooms != null && rooms.isEmpty) return [];
     final address = _liveAddress;
-    final s = await _guardedOffIsolate(() => _searchMessagesIsolate(address, query));
+    final only = rooms == null ? null : jsonEncode(rooms.toList());
+    final s = await _guardedOffIsolate(
+        () => _searchMessagesIsolate(address, query, only));
     if (s == null) return [];
     final data = jsonDecode(s);
     if (data is Map && data['error'] != null) throw Exception(data['error']);
@@ -2070,24 +2076,31 @@
   /// The server-side search runs inside the core (limit 20): off the UI
   /// isolate. Static, so the isolate message carries no `this`. Null when the
   /// core returns null.
-  static Future<String?> _searchMessagesIsolate(int address, String query) =>
-      Isolate.run(() => _searchMessagesInIsolate(address, query));
-  static String? _searchMessagesInIsolate(int handleAddress, String query) {
+  static Future<String?> _searchMessagesIsolate(
+          int address, String query, String? rooms) =>
+      Isolate.run(() => _searchMessagesInIsolate(address, query, rooms));
+  static String? _searchMessagesInIsolate(
+      int handleAddress, String query, String? rooms) {
     final lib = _tryLoadLibrary();
     if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
     final freeString =
         lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final handle = Pointer<Void>.fromAddress(handleAddress);
     final q = query.toNativeUtf8(allocator: malloc);
+    final r = rooms?.toNativeUtf8(allocator: malloc);
     try {
-      final out = lib.lookupFunction<_SearchMessagesC, _SearchMessagesDart>(
-          'barechat_search_messages')(
-          Pointer<Void>.fromAddress(handleAddress), q, 20);
+      final out = r == null
+          ? lib.lookupFunction<_SearchMessagesC, _SearchMessagesDart>(
+              'barechat_search_messages')(handle, q, 20)
+          : lib.lookupFunction<_SearchMessagesInC, _SearchMessagesInDart>(
+              'barechat_search_messages_in')(handle, q, r, 20);
       if (out == nullptr) return null;
       final s = out.toDartString();
       freeString(out);
       return s;
     } finally {
       malloc.free(q);
+      if (r != null) malloc.free(r);
     }
   }
 

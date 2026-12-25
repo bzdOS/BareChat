@@ -43,6 +43,8 @@
 // for a fake that throws on demand, proving the fix: a visible error now
 // appears and the screen stays usable (submit re-enabled / onDone not
 // silently skipped) instead of hanging.
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/ui/app_lock_screen.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -50,6 +52,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _SignedInBackend implements MatrixBackend {
+  @override
+  bool get isLoggedIn => true;
+
+  @override
+  String? get userId => '@me:localhost';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// A fake Linux-keyring-backed platform that can be told to throw on demand,
 /// mirroring the real PlatformException codes
@@ -317,6 +330,9 @@ void main() {
       'the password-visibility toggle has the same Tooltip as login.dart\'s '
       'own identical control',
       (tester) async {
+        // The password is asked of a signed-in account.
+        BareChatBackend.injectTestBackend(_SignedInBackend());
+        addTearDown(BareChatBackend.resetBackend);
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
