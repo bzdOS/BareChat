@@ -1017,7 +1017,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     final scheme = Theme.of(context).colorScheme;
     final selected = r.id == _room?.id;
     final color = selected
-        ? hubTextColor(scheme.secondary, scheme.onSurface)
+        ? hubTextColor(scheme.primary, scheme.onSurface)
         : r.open == 0
         ? scheme.onSurfaceVariant
         : scheme.onSurface;
@@ -1031,7 +1031,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             '${r.open}',
             style: TextStyle(
               color: selected
-                  ? hubTextColor(scheme.secondary, scheme.onSurface)
+                  ? hubTextColor(scheme.primary, scheme.onSurface)
                   : scheme.onSurfaceVariant,
             ),
           ),

@@ -730,6 +730,9 @@ class _HubViewBoardState extends State<HubViewBoard> {
     Widget pill(String column) {
       final chip = FilterChip(
         showCheckmark: false,
+        // tight: the four columns stand in one line on a 390 wide phone
+        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         selectedColor: Theme.of(context).colorScheme.secondaryContainer,
         label: Text(
           '${_columnName(context, column)} · ${board.counts[column]}',
@@ -770,10 +773,17 @@ class _HubViewBoardState extends State<HubViewBoard> {
                     child: strip,
                   ),
                 ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [for (final c in _boardColumns) pill(c)],
+              // one line; a narrower screen scrolls it sideways
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (i, c) in _boardColumns.indexed) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      pill(c),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),

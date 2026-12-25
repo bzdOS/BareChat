@@ -298,4 +298,22 @@ void main() {
     ];
     expect(tops.toSet(), hasLength(1), reason: '$tops');
   });
+
+  for (final width in [390.0, 320.0]) {
+    testWidgets('the four column filters stand in one line at $width', (t) async {
+      await _open(
+        t,
+        File('test/widgets/hub/fixtures/hub_view_package.json').readAsBytesSync(),
+      );
+      t.view.physicalSize = Size(width, 4000);
+      await t.pumpAndSettle();
+      final chips = find.byType(FilterChip);
+      expect(chips, findsNWidgets(4));
+      expect(
+        {for (var i = 0; i < 4; i++) t.getTopLeft(chips.at(i)).dy},
+        hasLength(1),
+      );
+      expect(t.takeException(), isNull);
+    });
+  }
 }

@@ -185,10 +185,10 @@ class _HubProjectListState extends State<HubProjectList> {
         leading: Icon(
           Icons.view_kanban_outlined,
           size: 16,
-          color: chosen ? scheme.secondary : scheme.onSurfaceVariant,
+          color: chosen ? scheme.primary : scheme.onSurfaceVariant,
         ),
         horizontalTitleGap: 8,
-        selectedColor: hubTextColor(scheme.secondary, scheme.onSurface),
+        selectedColor: hubTextColor(scheme.primary, scheme.onSurface),
         title: Text(
           widget.name(r),
           maxLines: 1,
