@@ -76,11 +76,26 @@ def app_env(runtime):
                 XDG_RUNTIME_DIR=runtime)
 
 
+# START_MAKE_RUNTIME
+# purpose: The run's own directory in memory, in which the session bus may not start the document portal.
+# output: its path. The portal mounts runtime/doc; a run killed with its session leaves that mount dead in
+#   /dev/shm until a reboot, and programs that walk the mount table fail on it. The bus reads
+#   runtime/dbus-1/services before the system's service files, so the portal is never started here.
+# END_MAKE_RUNTIME
+def make_runtime():
+    runtime = tempfile.mkdtemp(prefix="bc-soak-run-", dir="/dev/shm")
+    services = os.path.join(runtime, "dbus-1", "services")
+    os.makedirs(services, mode=0o700)
+    with open(os.path.join(services, "org.freedesktop.portal.Documents.service"), "w") as f:
+        f.write("[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec=/bin/false\n")
+    return runtime
+
+
 class Run:
     def __init__(self, a, work):
         self.a, self.work = a, work
         self.home = os.path.join(work, "home")
-        self.runtime = tempfile.mkdtemp(prefix="bc-soak-run-", dir="/dev/shm")
+        self.runtime = make_runtime()
         self.app = perf_switch.Inspect()
         self.session = {}
         self.events = []
@@ -546,6 +561,8 @@ def main(argv=None):
         raise SystemExit("perf_soak: port %d is already taken by another app" % inspect_g.INSPECT_PORT)
     server = net = None
     quiet = threading.Event()
+    # A run that is stopped from outside still closes its app and removes what it made.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
         server, hs, token_file = perf_switch.start_server(a.server_bin, work)
         accounts = os.path.join(work, "accounts")
@@ -608,7 +625,7 @@ def main(argv=None):
     finally:
         quiet.set()
         run.stop_app()
-        # Ours by mkdtemp; gvfs may still hold its mount point there, which then stays behind.
+        # Ours by make_runtime; gvfs may still hold its mount point there, which then stays behind.
         shutil.rmtree(run.runtime, ignore_errors=True)
         if net is not None and net.port:
             net.stop()
