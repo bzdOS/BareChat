@@ -1128,6 +1128,7 @@
     "devicesUnverifiedSuffix": " • hindi na-verify",
     "devicesUnverifiedTooltip": "Hindi na-verify na device",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} hindi na-verify na device — i-verify ito para protektahan ang account mo.} other{{count} hindi na-verify na device — i-verify sila para protektahan ang account mo.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Kailangan muna ng verification ang cross-signing na naka-setup.",
     "devicesVerifiedExclaim": "Na-verify na ang mga device!",
     "devicesVerifiedSuffix": " • na-verify",
     "devicesVerifiedSummaryAll": "Na-verify na ang lahat ng {total} device",

@@ -10,6 +10,7 @@
 /// controller. Failures the controller reports without a bubble (a failed edit
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
+import 'package:barechat/barechat/ui/widgets/day_divider.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/barechat/ui/widgets/bc_state_icon.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
@@ -2755,72 +2756,6 @@ class BCChatViewController extends BCChatViewState
         style: TextStyle(
           fontSize: 10,
           color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-
-  Widget _dayDivider(BCEvent event) {
-    final now = DateTime.now();
-    final dt = DateTime.fromMillisecondsSinceEpoch(event.originServerTs);
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(dt.year, dt.month, dt.day);
-    final diff = today.difference(day).inDays;
-    final l10n = L10n.of(context);
-    final isToday = diff == 0;
-    final label = isToday
-        ? l10n.today
-        : diff == 1
-        ? l10n.yesterday
-        : '${dt.day}.${dt.month}.${dt.year}';
-    // REQ-THEME-022: same "is this a large desktop monitor" signal
-    // themes.dart already uses to grow the AppBar for wide layouts
-    // (FluffyThemes.isColumnMode, lib/config/themes.dart:22-23,115) — this
-    // floating day-divider pill was a fixed 11px/12px regardless of screen
-    // size, which reads small on a big monitor. Mobile/narrow layouts keep
-    // the exact previous sizing.
-    final wide = FluffyThemes.isColumnMode(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Center(
-        child: InkWell(
-          onTap: null,
-          borderRadius: BorderRadius.circular(12),
-          child: Tooltip(
-            message: isToday
-                ? l10n.chatViewJumpFirstMessageTodayTooltip
-                : l10n.chatViewJumpFirstMessageOfDayTooltip(label),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: EdgeInsets.symmetric(
-                horizontal: wide ? 12 : 10,
-                vertical: wide ? 4 : 3,
-              ),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: wide ? 13 : 11,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  BCIcon(
-                    BCIcons.chevD,
-                    size: wide ? 14 : 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -5614,10 +5549,13 @@ class BCChatViewController extends BCChatViewState
     roomHeaderNamePainter.dispose();
     // The leading slot holds back + avatar; the name moved into the title.
     // Beside the chat list there is nothing to go back to: the leading slot
-    // is the avatar alone and the bar is the reference's 64.
-    final wideHeader = FluffyThemes.isColumnMode(context);
-    final headerHeight = wideHeader ? _wideHeaderHeight : null;
-    final roomHeaderLeadingWidth = wideHeader ? 48.0 + 16.0 : 48.0 + 48.0;
+    // is the avatar alone. A wide window without the list keeps the button.
+    // The bar is the reference's 64 in a wide window either way.
+    final listBeside = ListBesideScope.of(context);
+    final headerHeight = FluffyThemes.isColumnMode(context)
+        ? _wideHeaderHeight
+        : null;
+    final roomHeaderLeadingWidth = listBeside ? 48.0 + 16.0 : 48.0 + 48.0;
     // ux-finding: below this viewport width the room-header actions move
     // into a horizontally-scrollable tray (see the actions: site below).
     final roomHeaderNarrow = MediaQuery.sizeOf(context).width < 600;
@@ -7467,7 +7405,7 @@ class BCChatViewController extends BCChatViewState
             leading: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (wideHeader)
+                if (listBeside)
                   const SizedBox(width: 16)
                 else
                   withHoverTooltip(
@@ -7590,7 +7528,7 @@ class BCChatViewController extends BCChatViewState
               child: Column(
                 children: [
                   if (c.isEncrypted && !c.selectionMode)
-                    _EncryptionStrip(wide: wideHeader),
+                    _EncryptionStrip(wide: FluffyThemes.isColumnMode(context)),
                       c.isConfirmedUnencrypted && !_unencryptedBannerDismissed
                         ? Semantics(
                           container: true,
@@ -8611,7 +8549,7 @@ class BCChatViewController extends BCChatViewState
                                                     : CrossAxisAlignment.start,
                                                 children: [
                                                   if (showDayDivider)
-                                                    _dayDivider(event),
+                                                    BCDayDivider(timestampMs: event.originServerTs),
                                                   if (showReadMarker)
                                                     Column(
                                                       children: [

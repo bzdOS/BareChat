@@ -1268,6 +1268,7 @@
     "devicesUnverifiedSuffix": " • niezweryfikowane",
     "devicesUnverifiedTooltip": "Niezweryfikowane urządzenie",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} niezweryfikowane urządzenie — zweryfikuj je, aby zabezpieczyć swoje konto.} other{{count} niezweryfikowanych urządzeń — zweryfikuj je, aby zabezpieczyć swoje konto.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Weryfikacja wymaga skonfigurowanego podpisywania krzyżowego.",
     "devicesVerifiedExclaim": "Urządzenia zweryfikowane!",
     "devicesVerifiedSuffix": " • zweryfikowane",
     "devicesVerifiedSummaryAll": "Wszystkie {total} urządzenia zweryfikowane",

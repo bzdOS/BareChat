@@ -1231,6 +1231,7 @@
     "devicesUnverifiedSuffix": " • nem ellenőrzött",
     "devicesUnverifiedTooltip": "Nem ellenőrzött eszköz",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} nem ellenőrzött eszköz — ellenőrizze fiókja biztonsága érdekében.} other{{count} nem ellenőrzött eszköz — ellenőrizze őket fiókja biztonsága érdekében.}}",
+    "devicesVerificationRequiresCrossSigningNote": "A hitelesítéshez a kereszthitelesítésnek beállítva kell lennie.",
     "devicesVerifiedExclaim": "Eszközök ellenőrizve!",
     "devicesVerifiedSuffix": " • ellenőrizve",
     "devicesVerifiedSummaryAll": "Mind a(z) {total} eszköz ellenőrizve",

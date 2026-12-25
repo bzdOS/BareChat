@@ -301,7 +301,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
                   ),
                 )),
               ),
-              Expanded(child: widget.chat),
+              Expanded(child: ListBesideScope(child: widget.chat)),
             ],
           ),
           // REQ-PLAT-039 (verify clause: "the conversation list can be

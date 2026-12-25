@@ -734,6 +734,7 @@
     "devicesUnverifiedSuffix": " • doğrulanmayıb",
     "devicesUnverifiedTooltip": "Doğrulanmamış cihaz",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} doğrulanmamış cihaz — hesabınızı qorumaq üçün onları doğrulayın.} other{{count} doğrulanmamış cihaz — hesabınızı qorumaq üçün onları doğrulayın.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Doğrulama çarpaz imzalamanın qurulmasını tələb edir.",
     "devicesVerifiedExclaim": "Cihazlar doğrulandı!",
     "devicesVerifiedSuffix": " • doğrulanıb",
     "devicesVerifiedSummaryAll": "Bütün {total} cihaz doğrulanıb",

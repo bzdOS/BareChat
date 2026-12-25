@@ -1256,6 +1256,7 @@
     "devicesUnverifiedSuffix": " • egiaztatu gabe",
     "devicesUnverifiedTooltip": "Egiaztatu gabeko gailua",
     "devicesUnverifiedWarning": "{count, plural, =1{Egiaztatu gabeko gailu {count} — egiaztatu zure kontua babesteko.} other{Egiaztatu gabeko {count} gailu — egiaztatu zure kontua babesteko.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Egiaztapenak gurutzatutako sinadura konfiguratuta izatea eskatzen du.",
     "devicesVerifiedExclaim": "Gailuak egiaztatuta!",
     "devicesVerifiedSuffix": " • egiaztatuta",
     "devicesVerifiedSummaryAll": "{total} gailu guztiak egiaztatuta",

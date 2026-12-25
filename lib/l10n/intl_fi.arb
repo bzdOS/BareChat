@@ -1233,6 +1233,7 @@
     "devicesUnverifiedSuffix": " • vahvistamaton",
     "devicesUnverifiedTooltip": "Vahvistamaton laite",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} vahvistamaton laite — vahvista se suojataksesi tiliäsi.} other{{count} vahvistamatonta laitetta — vahvista ne suojataksesi tiliäsi.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Vahvistus vaatii ristiinallekirjoituksen käyttöönoton.",
     "devicesVerifiedExclaim": "Laitteet vahvistettu!",
     "devicesVerifiedSuffix": " • vahvistettu",
     "devicesVerifiedSummaryAll": "Kaikki {total} laitetta vahvistettu",

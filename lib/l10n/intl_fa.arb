@@ -1247,6 +1247,7 @@
     "devicesUnverifiedSuffix": " • تأییدنشده",
     "devicesUnverifiedTooltip": "دستگاه تأییدنشده",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} دستگاه تأییدنشده — برای ایمن‌سازی حساب خود آن را تأیید کنید.} other{{count} دستگاه تأییدنشده — برای ایمن‌سازی حساب خود آن‌ها را تأیید کنید.}}",
+    "devicesVerificationRequiresCrossSigningNote": "تأیید نیازمند راه‌اندازی امضای متقابل است.",
     "devicesVerifiedExclaim": "دستگاه‌ها تأیید شدند!",
     "devicesVerifiedSuffix": " • تأییدشده",
     "devicesVerifiedSummaryAll": "همه {total} دستگاه تأیید شدند",

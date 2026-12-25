@@ -1256,6 +1256,7 @@
     "devicesUnverifiedSuffix": " • e paverifikuar",
     "devicesUnverifiedTooltip": "Pajisje e paverifikuar",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} pajisje e paverifikuar — verifikoje për ta siguruar llogarinë tënde.} other{{count} pajisje të paverifikuara — verifikoji për ta siguruar llogarinë tënde.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Verifikimi kërkon që nënshkrimi i kryqëzuar të jetë konfiguruar.",
     "devicesVerifiedExclaim": "Pajisjet u verifikuan!",
     "devicesVerifiedSuffix": " • e verifikuar",
     "devicesVerifiedSummaryAll": "Të gjitha {total} pajisjet u verifikuan",

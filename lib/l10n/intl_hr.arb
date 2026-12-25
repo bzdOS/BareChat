@@ -1237,6 +1237,7 @@
     "devicesUnverifiedSuffix": " • nepotvrđeno",
     "devicesUnverifiedTooltip": "Nepotvrđeni uređaj",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} nepotvrđeni uređaj — potvrdi ga da zaštitiš svoj račun.} other{{count} nepotvrđenih uređaja — potvrdi ih da zaštitiš svoj račun.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Potvrđivanje zahtijeva postavljeno unakrsno potpisivanje.",
     "devicesVerifiedExclaim": "Uređaji potvrđeni!",
     "devicesVerifiedSuffix": " • potvrđeno",
     "devicesVerifiedSummaryAll": "Svih {total} uređaja potvrđeno",

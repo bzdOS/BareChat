@@ -1119,6 +1119,7 @@
     "devicesUnverifiedSuffix": " • nepreverjeno",
     "devicesUnverifiedTooltip": "Nepreverjena naprava",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} nepreverjena naprava — preveri jo, da zavaruješ svoj račun.} other{{count} nepreverjenih naprav — preveri jih, da zavaruješ svoj račun.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Preverjanje zahteva nastavljeno navzkrižno podpisovanje.",
     "devicesVerifiedExclaim": "Naprave preverjene!",
     "devicesVerifiedSuffix": " • preverjeno",
     "devicesVerifiedSummaryAll": "Vseh {total} naprav preverjenih",

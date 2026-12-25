@@ -1268,6 +1268,7 @@
     "devicesUnverifiedSuffix": " • 未验证",
     "devicesUnverifiedTooltip": "未验证的设备",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} 台未验证的设备 — 验证它们以保护你的账户安全。} other{{count} 台未验证的设备 — 验证它们以保护你的账户安全。}}",
+    "devicesVerificationRequiresCrossSigningNote": "验证需要设置交叉签名。",
     "devicesVerifiedExclaim": "设备已验证！",
     "devicesVerifiedSuffix": " • 已验证",
     "devicesVerifiedSummaryAll": "全部 {total} 台设备均已验证",

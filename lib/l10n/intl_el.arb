@@ -1120,6 +1120,7 @@
     "devicesUnverifiedSuffix": " • μη επαληθευμένη",
     "devicesUnverifiedTooltip": "Μη επαληθευμένη συσκευή",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} μη επαληθευμένη συσκευή — επαλήθευσέ τη για να ασφαλίσεις τον λογαριασμό σου.} other{{count} μη επαληθευμένες συσκευές — επαλήθευσέ τες για να ασφαλίσεις τον λογαριασμό σου.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Η επαλήθευση απαιτεί να έχει ρυθμιστεί η διασταυρούμενη υπογραφή.",
     "devicesVerifiedExclaim": "Οι συσκευές επαληθεύτηκαν!",
     "devicesVerifiedSuffix": " • επαληθευμένη",
     "devicesVerifiedSummaryAll": "Όλες οι {total} συσκευές επαληθεύτηκαν",

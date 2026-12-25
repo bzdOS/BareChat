@@ -1227,6 +1227,18 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                       ),
                     ),
                   ),
+                  // someone else's page has no set-up tile to say it
+                  if (!_isOwnAccount && hasUnverified && !_crossSigningReady)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
+                      child: Text(
+                        l10n.devicesVerificationRequiresCrossSigningNote,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                 Tooltip(
                   message: l10n.devicesWhatVerificationMeansTooltip,
                   child: TextButton(

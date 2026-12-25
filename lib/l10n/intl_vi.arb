@@ -1132,6 +1132,7 @@
     "devicesUnverifiedSuffix": " • chưa xác minh",
     "devicesUnverifiedTooltip": "Thiết bị chưa xác minh",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} thiết bị chưa xác minh — hãy xác minh để bảo mật tài khoản của bạn.} other{{count} thiết bị chưa xác minh — hãy xác minh để bảo mật tài khoản của bạn.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Xác minh yêu cầu ký chéo phải được thiết lập.",
     "devicesVerifiedExclaim": "Đã xác minh thiết bị!",
     "devicesVerifiedSuffix": " • đã xác minh",
     "devicesVerifiedSummaryAll": "Đã xác minh tất cả {total} thiết bị",

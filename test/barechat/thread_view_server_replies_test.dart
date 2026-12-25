@@ -7,6 +7,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/thread_unread.dart';
+import 'package:barechat/barechat/ui/widgets/day_divider.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:barechat/barechat/ui/thread_view.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -89,6 +90,24 @@ void main() {
     ThreadSeen.resetForTest();
   });
   tearDown(BareChatBackend.resetBackend);
+
+  testWidgets('each day of a thread is named once', (tester) async {
+    final late = DateTime(2024, 3, 5, 12).millisecondsSinceEpoch;
+    final ctrl = await _pump(
+      tester,
+      loadPage: (_) async => BCThreadPage(
+        events: [_reply(r'$r1', 2, 'same day'), _reply(r'$r2', late, 'later')],
+      ),
+      sendThreadRead: (_) async {},
+    );
+    expect(find.byType(BCDayDivider), findsNWidgets(2));
+    expect(find.text('5.3.2024'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('5.3.2024')).dy,
+      lessThan(tester.getTopLeft(find.text('later', findRichText: true)).dy),
+    );
+    await _teardown(tester, ctrl);
+  });
 
   testWidgets('replies come from the server, page by page, in order', (
     tester,

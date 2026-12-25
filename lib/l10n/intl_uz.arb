@@ -1216,6 +1216,7 @@
     "devicesUnverifiedSuffix": " • tasdiqlanmagan",
     "devicesUnverifiedTooltip": "Tasdiqlanmagan qurilma",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} ta tasdiqlanmagan qurilma — akkountingizni himoya qilish uchun ularni tasdiqlang.} other{{count} ta tasdiqlanmagan qurilma — akkountingizni himoya qilish uchun ularni tasdiqlang.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Tasdiqlash uchun o'zaro imzolash sozlangan bo'lishi kerak.",
     "devicesVerifiedExclaim": "Qurilmalar tasdiqlandi!",
     "devicesVerifiedSuffix": " • tasdiqlangan",
     "devicesVerifiedSummaryAll": "Barcha {total} ta qurilma tasdiqlangan",

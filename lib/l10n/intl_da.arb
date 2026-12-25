@@ -1116,6 +1116,7 @@
     "devicesUnverifiedSuffix": " • ikke verificeret",
     "devicesUnverifiedTooltip": "Ikke-verificeret enhed",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} ikke-verificeret enhed — verificér den for at sikre din konto.} other{{count} ikke-verificerede enheder — verificér dem for at sikre din konto.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Verifikation kræver, at krydssignering er opsat.",
     "devicesVerifiedExclaim": "Enheder verificeret!",
     "devicesVerifiedSuffix": " • verificeret",
     "devicesVerifiedSummaryAll": "Alle {total} enheder verificeret",

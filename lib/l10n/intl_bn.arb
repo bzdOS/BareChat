@@ -1130,6 +1130,7 @@
     "devicesUnverifiedSuffix": " • অযাচাইকৃত",
     "devicesUnverifiedTooltip": "অযাচাইকৃত ডিভাইস",
     "devicesUnverifiedWarning": "{count, plural, =1{{count}টি অযাচাইকৃত ডিভাইস — অ্যাকাউন্ট সুরক্ষিত করতে যাচাই করো।} other{{count}টি অযাচাইকৃত ডিভাইস — অ্যাকাউন্ট সুরক্ষিত করতে যাচাই করো।}}",
+    "devicesVerificationRequiresCrossSigningNote": "যাচাইয়ের জন্য ক্রস-সাইনিং সেট আপ থাকা প্রয়োজন।",
     "devicesVerifiedExclaim": "ডিভাইস যাচাই হয়েছে!",
     "devicesVerifiedSuffix": " • যাচাইকৃত",
     "devicesVerifiedSummaryAll": "সব {total}টি ডিভাইস যাচাইকৃত",

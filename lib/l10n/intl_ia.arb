@@ -1262,6 +1262,7 @@
     "devicesUnverifiedSuffix": " • non verificate",
     "devicesUnverifiedTooltip": "Apparato non verificate",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} apparato non verificate — verifica lo pro assecurar tu conto.} other{{count} apparatos non verificate — verifica los pro assecurar tu conto.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Le verification require que le signatura cruciate sia configurate.",
     "devicesVerifiedExclaim": "Apparatos verificate!",
     "devicesVerifiedSuffix": " • verificate",
     "devicesVerifiedSummaryAll": "Tote le {total} apparatos verificate",

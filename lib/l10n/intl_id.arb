@@ -1260,6 +1260,7 @@
     "devicesUnverifiedSuffix": " • belum terverifikasi",
     "devicesUnverifiedTooltip": "Perangkat belum terverifikasi",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} perangkat belum terverifikasi — verifikasi untuk mengamankan akun kamu.} other{{count} perangkat belum terverifikasi — verifikasi untuk mengamankan akun kamu.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Verifikasi memerlukan penandatanganan silang untuk disiapkan.",
     "devicesVerifiedExclaim": "Perangkat terverifikasi!",
     "devicesVerifiedSuffix": " • terverifikasi",
     "devicesVerifiedSummaryAll": "Semua {total} perangkat terverifikasi",

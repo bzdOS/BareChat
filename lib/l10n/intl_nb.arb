@@ -1247,6 +1247,7 @@
     "devicesUnverifiedSuffix": " • ubekreftet",
     "devicesUnverifiedTooltip": "Ubekreftet enhet",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} ubekreftet enhet — bekreft den for å sikre kontoen din.} other{{count} ubekreftede enheter — bekreft dem for å sikre kontoen din.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Bekreftelse krever at kryss-signering er konfigurert.",
     "devicesVerifiedExclaim": "Enheter bekreftet!",
     "devicesVerifiedSuffix": " • bekreftet",
     "devicesVerifiedSummaryAll": "Alle {total} enheter bekreftet",

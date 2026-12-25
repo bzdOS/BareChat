@@ -1266,6 +1266,7 @@
     "devicesUnverifiedSuffix": " • neamhfhíoraithe",
     "devicesUnverifiedTooltip": "Gléas neamhfhíoraithe",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} ghléas neamhfhíoraithe — fíoraigh é chun do chuntas a shlánú.} other{{count} gléas neamhfhíoraithe — fíoraigh iad chun do chuntas a shlánú.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Éilíonn fíorú go bhfuil croisshíniú socraithe.",
     "devicesVerifiedExclaim": "Gléasanna fíoraithe!",
     "devicesVerifiedSuffix": " • fíoraithe",
     "devicesVerifiedSummaryAll": "Fíoraíodh gach ceann de na {total} gléas",

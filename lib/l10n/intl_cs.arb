@@ -1234,6 +1234,7 @@
     "devicesUnverifiedSuffix": " • neověřeno",
     "devicesUnverifiedTooltip": "Neověřené zařízení",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} neověřené zařízení — ověřte je, abyste zabezpečili svůj účet.} other{{count} neověřených zařízení — ověřte je, abyste zabezpečili svůj účet.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Ověření vyžaduje nastavené křížové podepisování.",
     "devicesVerifiedExclaim": "Zařízení ověřena!",
     "devicesVerifiedSuffix": " • ověřeno",
     "devicesVerifiedSummaryAll": "Všech {total} zařízení ověřeno",

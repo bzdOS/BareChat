@@ -1164,6 +1164,7 @@
     "devicesUnverifiedSuffix": " • לא מאומת",
     "devicesUnverifiedTooltip": "מכשיר לא מאומת",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} מכשיר לא מאומת — אמת אותו כדי לאבטח את חשבונך.} other{{count} מכשירים לא מאומתים — אמת אותם כדי לאבטח את חשבונך.}}",
+    "devicesVerificationRequiresCrossSigningNote": "האימות דורש שהחתימה הצולבת תוגדר תחילה.",
     "devicesVerifiedExclaim": "המכשירים אומתו!",
     "devicesVerifiedSuffix": " • מאומת",
     "devicesVerifiedSummaryAll": "כל {total} המכשירים אומתו",

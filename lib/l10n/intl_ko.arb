@@ -1228,6 +1228,7 @@
     "devicesUnverifiedSuffix": " • 인증되지 않음",
     "devicesUnverifiedTooltip": "인증되지 않은 기기",
     "devicesUnverifiedWarning": "{count, plural, =1{인증되지 않은 기기 {count}개 — 계정을 보호하려면 인증하세요.} other{인증되지 않은 기기 {count}개 — 계정을 보호하려면 인증하세요.}}",
+    "devicesVerificationRequiresCrossSigningNote": "인증하려면 교차 서명이 설정되어 있어야 해요.",
     "devicesVerifiedExclaim": "기기가 인증됐어요!",
     "devicesVerifiedSuffix": " • 인증됨",
     "devicesVerifiedSummaryAll": "{total}개 기기 모두 인증됨",

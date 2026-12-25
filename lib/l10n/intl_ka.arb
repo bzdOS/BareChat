@@ -1119,6 +1119,7 @@
     "devicesUnverifiedSuffix": " • დაუდასტურებელი",
     "devicesUnverifiedTooltip": "დაუდასტურებელი მოწყობილობა",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} დაუდასტურებელი მოწყობილობა — დაადასტურეთ თქვენი ანგარიშის უსაფრთხოებისთვის.} other{{count} დაუდასტურებელი მოწყობილობა — დაადასტურეთ თქვენი ანგარიშის უსაფრთხოებისთვის.}}",
+    "devicesVerificationRequiresCrossSigningNote": "ვერიფიკაცია მოითხოვს ჯვარედინი ხელმოწერის დაყენებას.",
     "devicesVerifiedExclaim": "მოწყობილობები დადასტურდა!",
     "devicesVerifiedSuffix": " • დადასტურებულია",
     "devicesVerifiedSummaryAll": "ყველა {total} მოწყობილობა დადასტურდა",

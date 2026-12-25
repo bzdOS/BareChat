@@ -1188,6 +1188,7 @@
     "devicesUnverifiedSuffix": " • nekontrolita",
     "devicesUnverifiedTooltip": "Nekontrolita aparato",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} nekontrolita aparato — kontrolu ĝin por sekurigi vian konton.} other{{count} nekontrolitaj aparatoj — kontrolu ilin por sekurigi vian konton.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Kontrolo postulas, ke kruca subskribado estu agordita.",
     "devicesVerifiedExclaim": "Aparatoj kontrolitaj!",
     "devicesVerifiedSuffix": " • kontrolita",
     "devicesVerifiedSummaryAll": "Ĉiuj {total} aparatoj kontrolitaj",

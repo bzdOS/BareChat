@@ -1218,6 +1218,7 @@
     "devicesUnverifiedSuffix": " • nepatvirtinta",
     "devicesUnverifiedTooltip": "Nepatvirtintas įrenginys",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} nepatvirtintas įrenginys — patvirtinkite jį, kad apsaugotumėte paskyrą.} other{{count} nepatvirtinti įrenginiai — patvirtinkite juos, kad apsaugotumėte paskyrą.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Patvirtinimui reikia, kad būtų nustatytas kryžminis pasirašymas.",
     "devicesVerifiedExclaim": "Įrenginiai patvirtinti!",
     "devicesVerifiedSuffix": " • patvirtinta",
     "devicesVerifiedSummaryAll": "Visi {total} įrenginiai patvirtinti",

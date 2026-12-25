@@ -1126,6 +1126,7 @@
     "devicesUnverifiedSuffix": " • ยังไม่ได้ยืนยัน",
     "devicesUnverifiedTooltip": "อุปกรณ์ที่ยังไม่ได้ยืนยัน",
     "devicesUnverifiedWarning": "{count, plural, =1{อุปกรณ์ที่ยังไม่ได้ยืนยัน {count} เครื่อง — ยืนยันเพื่อรักษาความปลอดภัยบัญชีของคุณ} other{อุปกรณ์ที่ยังไม่ได้ยืนยัน {count} เครื่อง — ยืนยันเพื่อรักษาความปลอดภัยบัญชีของคุณ}}",
+    "devicesVerificationRequiresCrossSigningNote": "การยืนยันต้องตั้งค่าการลงนามข้ามไว้ก่อน",
     "devicesVerifiedExclaim": "ยืนยันอุปกรณ์แล้ว!",
     "devicesVerifiedSuffix": " • ยืนยันแล้ว",
     "devicesVerifiedSummaryAll": "ยืนยันอุปกรณ์ทั้งหมด {total} เครื่องแล้ว",

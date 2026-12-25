@@ -1333,6 +1333,7 @@
     "devicesUnverifiedSuffix": " • ར་སྤྲོད་མིན།",
     "devicesUnverifiedTooltip": "ར་སྤྲོད་མེད་པའི་ཆས་ཀ།",
     "devicesUnverifiedWarning": "{count, plural, =1{ར་སྤྲོད་མེད་པའི་ཆས་ཀ {count} — ཁྱེད་ཀྱི་ཞིབ་ཡིག་བདེ་སྲུང་ཆེད་ར་སྤྲོད་བྱོས།} other{ར་སྤྲོད་མེད་པའི་ཆས་ཀ {count} — ཁྱེད་ཀྱི་ཞིབ་ཡིག་བདེ་སྲུང་ཆེད་ར་སྤྲོད་བྱོས།}}",
+    "devicesVerificationRequiresCrossSigningNote": "ར་སྤྲོད་ཆེད་མཉམ་མིང་རྟགས་སྒྲིག་ཟིན་པ་དགོས།",
     "devicesVerifiedExclaim": "ཆས་ཀ་ར་སྤྲོད་ཟིན!",
     "devicesVerifiedSuffix": " • ར་སྤྲོད་ཟིན།",
     "devicesVerifiedSummaryAll": "ཆས་ཀ {total}ཡོངས་ར་སྤྲོད་ཟིན།",

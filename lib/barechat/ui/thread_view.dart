@@ -26,6 +26,7 @@ import 'package:barechat/barechat/domain/thread_unread.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/widgets/day_divider.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -332,6 +333,7 @@ class _BCThreadViewState extends State<BCThreadView>
                       child: Text(l10n.threadViewLoadEarlier),
                     ),
                   ),
+                BCDayDivider(timestampMs: widget.rootEvent.originServerTs),
                 _bubbleFor(widget.rootEvent),
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -359,7 +361,14 @@ class _BCThreadViewState extends State<BCThreadView>
                     ],
                   ),
                 ),
-                for (final reply in replies) _bubbleFor(reply),
+                for (final (i, reply) in replies.indexed) ...[
+                  if (!isSameDay(
+                    (i == 0 ? widget.rootEvent : replies[i - 1]).originServerTs,
+                    reply.originServerTs,
+                  ))
+                    BCDayDivider(timestampMs: reply.originServerTs),
+                  _bubbleFor(reply),
+                ],
                 if (_loading)
                   Padding(
                     padding: const EdgeInsets.all(8),

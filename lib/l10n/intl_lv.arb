@@ -1251,6 +1251,7 @@
     "devicesUnverifiedSuffix": " • nepārbaudīts",
     "devicesUnverifiedTooltip": "Nepārbaudīta ierīce",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} nepārbaudīta ierīce — pārbaudi to, lai nodrošinātu savu kontu.} other{{count} nepārbaudītas ierīces — pārbaudi tās, lai nodrošinātu savu kontu.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Pārbaudei nepieciešama iestatīta savstarpējā parakstīšana.",
     "devicesVerifiedExclaim": "Ierīces pārbaudītas!",
     "devicesVerifiedSuffix": " • pārbaudīts",
     "devicesVerifiedSummaryAll": "Visas {total} ierīces pārbaudītas",

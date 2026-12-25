@@ -1298,6 +1298,7 @@
     "devicesUnverifiedSuffix": " • неперевірено",
     "devicesUnverifiedTooltip": "Неперевірений пристрій",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} неперевірений пристрій — перевірте його, щоб убезпечити ваш обліковий запис.} other{{count} неперевірених пристроїв — перевірте їх, щоб убезпечити ваш обліковий запис.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Перевірка вимагає налаштованого перехресного підписування.",
     "devicesVerifiedExclaim": "Пристрої перевірено!",
     "devicesVerifiedSuffix": " • перевірено",
     "devicesVerifiedSummaryAll": "Усі {total} пристрої перевірено",

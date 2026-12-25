@@ -1251,6 +1251,7 @@
     "devicesUnverifiedSuffix": " • sin verificar",
     "devicesUnverifiedTooltip": "Dispositivo sin verificar",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} dispositivo sin verificar — verifícalo para proteger tu cuenta.} other{{count} dispositivos sin verificar — verifícalos para proteger tu cuenta.}}",
+    "devicesVerificationRequiresCrossSigningNote": "La verificación requiere que la firma cruzada esté configurada.",
     "devicesVerifiedExclaim": "¡Dispositivos verificados!",
     "devicesVerifiedSuffix": " • verificado",
     "devicesVerifiedSummaryAll": "Los {total} dispositivos están verificados",

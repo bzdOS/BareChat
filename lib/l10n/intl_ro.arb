@@ -1205,6 +1205,7 @@
     "devicesUnverifiedSuffix": " • neverificat",
     "devicesUnverifiedTooltip": "Dispozitiv neverificat",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} dispozitiv neverificat — verificați-l pentru a vă securiza contul.} other{{count} dispozitive neverificate — verificați-le pentru a vă securiza contul.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Verificarea necesită ca semnarea încrucișată să fie configurată.",
     "devicesVerifiedExclaim": "Dispozitive verificate!",
     "devicesVerifiedSuffix": " • verificat",
     "devicesVerifiedSummaryAll": "Toate cele {total} dispozitive sunt verificate",

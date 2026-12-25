@@ -1267,6 +1267,7 @@
     "devicesUnverifiedSuffix": " • nicht verifiziert",
     "devicesUnverifiedTooltip": "Nicht verifiziertes Gerät",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} nicht verifiziertes Gerät — verifiziere es, um dein Konto zu schützen.} other{{count} nicht verifizierte Geräte — verifiziere sie, um dein Konto zu schützen.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Die Verifizierung erfordert, dass Cross-Signing eingerichtet ist.",
     "devicesVerifiedExclaim": "Geräte verifiziert!",
     "devicesVerifiedSuffix": " • verifiziert",
     "devicesVerifiedSummaryAll": "Alle {total} Geräte verifiziert",

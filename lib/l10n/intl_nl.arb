@@ -1267,6 +1267,7 @@
     "devicesUnverifiedSuffix": " • niet geverifieerd",
     "devicesUnverifiedTooltip": "Niet-geverifieerd apparaat",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} niet-geverifieerd apparaat — verifieer ze om je account te beveiligen.} other{{count} niet-geverifieerde apparaten — verifieer ze om je account te beveiligen.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Verificatie vereist dat cross-signing is ingesteld.",
     "devicesVerifiedExclaim": "Apparaten geverifieerd!",
     "devicesVerifiedSuffix": " • geverifieerd",
     "devicesVerifiedSummaryAll": "Alle {total} apparaten geverifieerd",

@@ -1214,6 +1214,7 @@
     "devicesUnverifiedSuffix": " • ur yettwasentem ara",
     "devicesUnverifiedTooltip": "Ibenk ur yettwasentem ara",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} ibenk ur yettwasentem ara — sentem-it akken ad tḥarbeḍ amiḍan-ik·im.} other{{count} n ibenkan ur ttwasentmen ara — sentem-iten akken ad tḥarbeḍ amiḍan-ik·im.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Asenqed yesra asbadu n uzmul anmidag.",
     "devicesVerifiedExclaim": "Ibenkan ttwasentmen!",
     "devicesVerifiedSuffix": " • yettwasentem",
     "devicesVerifiedSummaryAll": "Akk {total} n ibenkan ttwasentmen",

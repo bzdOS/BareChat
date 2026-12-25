@@ -1191,6 +1191,7 @@
     "devicesUnverifiedSuffix": " • ne-verificat",
     "devicesUnverifiedTooltip": "Ne-verificat aparate",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} ne-verificat aparate — verifica it por securisar vor conto.} other{{count} ne-verificat aparates — verifica les por securisar vor conto.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Li verification besona que li cruciat signatura sia configurat.",
     "devicesVerifiedExclaim": "Aparates verificat!",
     "devicesVerifiedSuffix": " • verificat",
     "devicesVerifiedSummaryAll": "Omni {total} aparates verificat",

@@ -2093,6 +2093,7 @@
             }
         }
     },
+    "devicesVerificationRequiresCrossSigningNote": "Verification requires cross-signing to be set up.",
     "devicesVerifiedExclaim": "Devices verified!",
     "devicesVerifiedSuffix": " • verified",
     "devicesVerifiedSummaryAll": "All {total} devices verified",

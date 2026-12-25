@@ -1329,6 +1329,7 @@
             }
         }
     },
+    "devicesVerificationRequiresCrossSigningNote": "Для подтверждения требуется настроенное перекрёстное подписание.",
     "devicesVerifiedExclaim": "Устройства подтверждены!",
     "devicesVerifiedSuffix": " • подтверждено",
     "devicesVerifiedSummaryAll": "Все {total} устройств подтверждены",

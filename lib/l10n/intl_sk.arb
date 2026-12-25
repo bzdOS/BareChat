@@ -1163,6 +1163,7 @@
     "devicesUnverifiedSuffix": " • neoverené",
     "devicesUnverifiedTooltip": "Neoverené zariadenie",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} neoverené zariadenie — overte ho, aby ste zabezpečili svoj účet.} other{{count} neoverených zariadení — overte ich, aby ste zabezpečili svoj účet.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Overenie vyžaduje nastavené krížové podpisovanie.",
     "devicesVerifiedExclaim": "Zariadenia overené!",
     "devicesVerifiedSuffix": " • overené",
     "devicesVerifiedSummaryAll": "Všetkých {total} zariadení overených",

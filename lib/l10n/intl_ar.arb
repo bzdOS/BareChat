@@ -1227,6 +1227,7 @@
     "devicesUnverifiedSuffix": " • غير موثّق",
     "devicesUnverifiedTooltip": "جهاز غير موثّق",
     "devicesUnverifiedWarning": "{count, plural, =1{جهاز واحد غير موثّق — وثّقه لتأمين حسابك.} other{{count} جهاز غير موثّق — وثّقها لتأمين حسابك.}}",
+    "devicesVerificationRequiresCrossSigningNote": "يتطلب التحقق إعداد التوقيع التبادلي.",
     "devicesVerifiedExclaim": "تم توثيق الأجهزة!",
     "devicesVerifiedSuffix": " • موثّق",
     "devicesVerifiedSummaryAll": "جميع الأجهزة الـ{total} موثّقة",

@@ -1247,6 +1247,7 @@
     "devicesUnverifiedSuffix": " • no verificat",
     "devicesUnverifiedTooltip": "Dispositiu no verificat",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} dispositiu no verificat — verifica'l per protegir el teu compte.} other{{count} dispositius no verificats — verifica'ls per protegir el teu compte.}}",
+    "devicesVerificationRequiresCrossSigningNote": "La verificació requereix que la signatura creuada estigui configurada.",
     "devicesVerifiedExclaim": "Dispositius verificats!",
     "devicesVerifiedSuffix": " • verificat",
     "devicesVerifiedSummaryAll": "Tots els {total} dispositius verificats",

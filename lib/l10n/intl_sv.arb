@@ -1236,6 +1236,7 @@
     "devicesUnverifiedSuffix": " • overifierad",
     "devicesUnverifiedTooltip": "Overifierad enhet",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} overifierad enhet — verifiera den för att skydda ditt konto.} other{{count} overifierade enheter — verifiera dem för att skydda ditt konto.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Verifiering kräver att korssignering är konfigurerad.",
     "devicesVerifiedExclaim": "Enheter verifierade!",
     "devicesVerifiedSuffix": " • verifierad",
     "devicesVerifiedSummaryAll": "Alla {total} enheter verifierade",

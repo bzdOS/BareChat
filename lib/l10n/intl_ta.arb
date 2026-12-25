@@ -1234,6 +1234,7 @@
     "devicesUnverifiedSuffix": " • சரிபார்க்கப்படவில்லை",
     "devicesUnverifiedTooltip": "சரிபார்க்கப்படாத சாதனம்",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} சரிபார்க்கப்படாத சாதனம் — உங்கள் கணக்கைப் பாதுகாக்க அதைச் சரிபார்க்கவும்.} other{{count} சரிபார்க்கப்படாத சாதனங்கள் — உங்கள் கணக்கைப் பாதுகாக்க அவற்றைச் சரிபார்க்கவும்.}}",
+    "devicesVerificationRequiresCrossSigningNote": "சரிபார்ப்புக்கு குறுக்கு-கையொப்பமிடல் அமைக்கப்பட வேண்டும்.",
     "devicesVerifiedExclaim": "சாதனங்கள் சரிபார்க்கப்பட்டன!",
     "devicesVerifiedSuffix": " • சரிபார்க்கப்பட்டது",
     "devicesVerifiedSummaryAll": "அனைத்து {total} சாதனங்களும் சரிபார்க்கப்பட்டன",

@@ -1226,6 +1226,7 @@
     "devicesUnverifiedSuffix": " • doğrulanmadı",
     "devicesUnverifiedTooltip": "Doğrulanmamış aygıt",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} doğrulanmamış aygıt — hesabınızı güvence altına almak için bunları doğrulayın.} other{{count} doğrulanmamış aygıt — hesabınızı güvence altına almak için bunları doğrulayın.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Doğrulama, çapraz imzalamanın ayarlanmasını gerektirir.",
     "devicesVerifiedExclaim": "Aygıtlar doğrulandı!",
     "devicesVerifiedSuffix": " • doğrulandı",
     "devicesVerifiedSummaryAll": "{total} aygıtın tümü doğrulandı",

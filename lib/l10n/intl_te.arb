@@ -1257,6 +1257,7 @@
     "devicesUnverifiedSuffix": " • ధృవీకరించబడలేదు",
     "devicesUnverifiedTooltip": "ధృవీకరించని పరికరం",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} ధృవీకరించని పరికరం — మీ ఖాతాను సురక్షితం చేయడానికి దాన్ని ధృవీకరించండి.} other{{count} ధృవీకరించని పరికరాలు — మీ ఖాతాను సురక్షితం చేయడానికి వాటిని ధృవీకరించండి.}}",
+    "devicesVerificationRequiresCrossSigningNote": "ధృవీకరణకు క్రాస్-సైనింగ్ సెటప్ చేయబడి ఉండాలి.",
     "devicesVerifiedExclaim": "పరికరాలు ధృవీకరించబడ్డాయి!",
     "devicesVerifiedSuffix": " • ధృవీకరించబడింది",
     "devicesVerifiedSummaryAll": "మొత్తం {total} పరికరాలు ధృవీకరించబడ్డాయి",

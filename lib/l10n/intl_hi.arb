@@ -1116,6 +1116,7 @@
     "devicesUnverifiedSuffix": " • असत्यापित",
     "devicesUnverifiedTooltip": "असत्यापित डिवाइस",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} असत्यापित डिवाइस — अपना अकाउंट सुरक्षित करने के लिए इसे सत्यापित करें।} other{{count} असत्यापित डिवाइस — अपना अकाउंट सुरक्षित करने के लिए इन्हें सत्यापित करें।}}",
+    "devicesVerificationRequiresCrossSigningNote": "सत्यापन के लिए क्रॉस-साइनिंग सेट अप होनी चाहिए।",
     "devicesVerifiedExclaim": "डिवाइस सत्यापित!",
     "devicesVerifiedSuffix": " • सत्यापित",
     "devicesVerifiedSummaryAll": "सभी {total} डिवाइस सत्यापित",

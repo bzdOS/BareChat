@@ -14,6 +14,9 @@
 //   closeRoom() is its inverse (the pane shows its empty state again). closeChat(context)
 //   is the ONE way a chat view leaves itself: it clears the pane when the chat is hosted
 //   in one (ShellPaneScope above it), otherwise it navigates to /bc/rooms.
+//   ListBesideScope.of(context) says whether the room list really stands beside
+//   the chat; the shell that draws the split provides it, so a chat never
+//   guesses that from the window width.
 // END_SHELL_SCOPE
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -70,6 +73,18 @@ class ShellPaneScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(ShellPaneScope old) => controller != old.controller;
+}
+
+/// Marks the chat that AdaptiveChatShell draws with the room list beside it.
+/// Without it there is nothing on screen to go back to but the back button.
+class ListBesideScope extends InheritedWidget {
+  const ListBesideScope({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ListBesideScope>() != null;
+
+  @override
+  bool updateShouldNotify(ListBesideScope old) => false;
 }
 
 /// The one way an open chat leaves the screen (back arrow, Esc, edge swipe,

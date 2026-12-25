@@ -1196,6 +1196,7 @@
     "devicesUnverifiedSuffix": " ・未検証",
     "devicesUnverifiedTooltip": "未検証のデバイス",
     "devicesUnverifiedWarning": "{count, plural, =1{未検証のデバイスが{count}台あります — アカウントを保護するために検証してください。} other{未検証のデバイスが{count}台あります — アカウントを保護するために検証してください。}}",
+    "devicesVerificationRequiresCrossSigningNote": "検証にはクロスサイニングの設定が必要です。",
     "devicesVerifiedExclaim": "デバイスが検証されました！",
     "devicesVerifiedSuffix": " ・検証済み",
     "devicesVerifiedSummaryAll": "{total}台すべてのデバイスが検証済みです",

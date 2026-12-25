@@ -277,8 +277,8 @@ void main() {
           reason: '"$label" must be reachable by find.bySemanticsLabel now',
         );
       }
-      // A wide window has no "back": the list is beside the chat.
-      expect(find.bySemanticsLabel('Back to rooms'), findsNothing);
+      // No list stands beside this chat, so back is there however wide.
+      expect(find.bySemanticsLabel('Back to rooms'), findsOneWidget);
       // The two controls that left the bar must not still be findable there.
       expect(
         find.bySemanticsLabel('Spaces'),

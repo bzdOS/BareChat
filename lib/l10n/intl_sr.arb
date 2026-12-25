@@ -1185,6 +1185,7 @@
     "devicesUnverifiedSuffix": " • неверификовано",
     "devicesUnverifiedTooltip": "Неверификован уређај",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} неверификован уређај — верификуј га да обезбедиш свој налог.} other{{count} неверификованих уређаја — верификуј их да обезбедиш свој налог.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Верификација захтева да унакрсно потписивање буде подешено.",
     "devicesVerifiedExclaim": "Уређаји верификовани!",
     "devicesVerifiedSuffix": " • верификовано",
     "devicesVerifiedSummaryAll": "Свих {total} уређаја верификовано",

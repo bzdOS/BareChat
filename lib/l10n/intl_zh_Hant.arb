@@ -1230,6 +1230,7 @@
     "devicesUnverifiedSuffix": " • 未驗證",
     "devicesUnverifiedTooltip": "未驗證的裝置",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} 部未驗證裝置 — 請驗證以保護您的帳號。} other{{count} 部未驗證裝置 — 請驗證以保護您的帳號。}}",
+    "devicesVerificationRequiresCrossSigningNote": "驗證需先設定交叉簽署。",
     "devicesVerifiedExclaim": "裝置已驗證！",
     "devicesVerifiedSuffix": " • 已驗證",
     "devicesVerifiedSummaryAll": "全部 {total} 部裝置皆已驗證",

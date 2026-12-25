@@ -1268,6 +1268,7 @@
     "devicesUnverifiedSuffix": " • non vérifié",
     "devicesUnverifiedTooltip": "Appareil non vérifié",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} appareil non vérifié — vérifiez-le pour sécuriser votre compte.} other{{count} appareils non vérifiés — vérifiez-les pour sécuriser votre compte.}}",
+    "devicesVerificationRequiresCrossSigningNote": "La vérification nécessite que la signature croisée soit configurée.",
     "devicesVerifiedExclaim": "Appareils vérifiés !",
     "devicesVerifiedSuffix": " • vérifié",
     "devicesVerifiedSummaryAll": "Les {total} appareils sont vérifiés",

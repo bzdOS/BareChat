@@ -1273,6 +1273,7 @@
     "devicesUnverifiedSuffix": " • не правераны",
     "devicesUnverifiedTooltip": "Неправерана прылада",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} неправерана прылада — праверце яе, каб забяспечыць свой уліковы запіс.} other{{count} неправерана прылад — праверце іх, каб забяспечыць свой уліковы запіс.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Праверка патрабуе наладжанага крос-подпісу.",
     "devicesVerifiedExclaim": "Прылады правераны!",
     "devicesVerifiedSuffix": " • правераны",
     "devicesVerifiedSummaryAll": "Усе {total} прылад правераны",

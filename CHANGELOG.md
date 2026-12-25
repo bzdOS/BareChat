@@ -57,6 +57,7 @@ accounts.
   version of the app ever turned either on: key backup is and was the standard
   Matrix one, and backups and local stores made by 0.6 and 0.7.0 open and restore
   as before. The post-quantum key exchange of TLS stays.
+- The page that chose who sees your stories: nothing in the app opened stories.
 
 ### Fixed
 

@@ -1268,6 +1268,7 @@
     "devicesUnverifiedSuffix": " • kinnitamata",
     "devicesUnverifiedTooltip": "Kinnitamata seade",
     "devicesUnverifiedWarning": "{count, plural, =1{{count} kinnitamata seade — kinnita see, et turvata oma konto.} other{{count} kinnitamata seadet — kinnita need, et turvata oma konto.}}",
+    "devicesVerificationRequiresCrossSigningNote": "Kinnitamine nõuab, et ristallkirjastamine oleks seadistatud.",
     "devicesVerifiedExclaim": "Seadmed kinnitatud!",
     "devicesVerifiedSuffix": " • kinnitatud",
     "devicesVerifiedSummaryAll": "Kõik {total} seadet kinnitatud",
