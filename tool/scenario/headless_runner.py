@@ -1379,12 +1379,12 @@ class ConsoleDriver(Driver):
                 self._call("join", room, user=self.suffix)
                 rooms.append(room)
             sent = self._call("burst", str(plan["per_minute"]), str(plan["seconds"]), *rooms, user=self.b_suffix)
-            last = sent.get("last") or {}
+            last, stamps = sent.get("last") or {}, sent.get("stamps") or {}
             if len(last) != len(rooms) or not all(last.values()):
                 raise RuntimeError("chat-burst: the stream did not reach every room: %s" % sent.get("rooms"))
 
             def _problems():
-                return BU.check_list(self._call("chat-list").get("state"), last)
+                return BU.check_list(self._call("chat-list").get("state"), last, stamps)
 
             deadline = time.monotonic() + FEED_BUDGET
             found = _problems()

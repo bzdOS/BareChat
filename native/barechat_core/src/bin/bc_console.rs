@@ -277,7 +277,10 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
 //   in anew each time and never reach hundreds a minute).
 // input: the stand, the sender's credentials, messages per minute over all rooms, how long, rooms.
 // output: one JSON line {ok, op, sent, failed, seconds, per_minute, rooms:{<room id>: sent},
-//   last:{<room id>: last body sent}}; ok is false when any send failed.
+//   last:{<room id>: last body sent}, stamps:{<room id>: origin_server_ts of that message}};
+//   ok is false when any send failed.
+// invariant: the rooms are sent into at once, so the server may receive the messages in another
+//   order than they are numbered; only its stamps say which room is the newer.
 // sideEffects: rate x seconds / 60 messages on the homeserver.
 async fn cmd_burst(hs: &str, user: &str, pass: &str, device_id: Option<&str>, per_minute: u64, seconds: u64, room_ids: &[&str]) -> Result<(), String> {
     if per_minute == 0 || seconds == 0 || room_ids.is_empty() {
@@ -297,20 +300,30 @@ async fn cmd_burst(hs: &str, user: &str, pass: &str, device_id: Option<&str>, pe
     // One lane per room, so a slow send delays its own room and not the rate of the others.
     let lanes = rooms.iter().enumerate().map(|(i, room)| async move {
         let (mut sent, mut failed, mut last) = (0u64, 0u64, String::new());
+        let mut last_id = None;
         let mut n = i as u64;
         while n < total {
             tokio::time::sleep_until(start + gap.mul_f64(n as f64)).await;
             let body = format!("burst message {n}");
             match room.send(RoomMessageEventContent::text_plain(&body)).await {
-                Ok(_) => {
+                Ok(done) => {
                     sent += 1;
                     last = body;
+                    last_id = Some(done.response.event_id);
                 }
                 Err(_) => failed += 1,
             }
             n += count;
         }
-        (room.room_id().to_string(), sent, failed, last)
+        // read back through /messages: mrgd serves no single event by id
+        let page = room.messages(matrix_sdk::room::MessagesOptions::backward()).await.ok();
+        let stamp = page.and_then(|page| {
+            page.chunk
+                .iter()
+                .find(|e| e.event_id() == last_id.as_deref())
+                .and_then(|e| e.raw().get_field::<u64>("origin_server_ts").ok().flatten())
+        });
+        (room.room_id().to_string(), sent, failed, last, stamp)
     });
     let done = futures_util::future::join_all(lanes).await;
     let took = start.elapsed().as_secs_f64().max(seconds as f64);
@@ -318,8 +331,9 @@ async fn cmd_burst(hs: &str, user: &str, pass: &str, device_id: Option<&str>, pe
     let failed: u64 = done.iter().map(|d| d.2).sum();
     let per_room: serde_json::Map<String, serde_json::Value> = done.iter().map(|d| (d.0.clone(), d.1.into())).collect();
     let last: serde_json::Map<String, serde_json::Value> = done.iter().map(|d| (d.0.clone(), d.3.clone().into())).collect();
+    let stamps: serde_json::Map<String, serde_json::Value> = done.iter().map(|d| (d.0.clone(), d.4.into())).collect();
     out(&serde_json::json!({"ok": failed == 0, "op": "burst", "sent": sent, "failed": failed, "seconds": took,
-        "per_minute": sent as f64 * 60.0 / took, "rooms": per_room, "last": last}));
+        "per_minute": sent as f64 * 60.0 / took, "rooms": per_room, "last": last, "stamps": stamps}));
     Ok(())
 }
 // END_CMD_BURST

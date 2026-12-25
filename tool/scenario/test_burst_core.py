@@ -15,6 +15,7 @@ def _state(*rows):
 
 
 LAST = {"!a": "burst message 8", "!b": "burst message 9"}
+STAMPS = {"!a": 1000, "!b": 2000}
 
 
 def test_the_schema_stream_stays_in_the_load_band():
@@ -30,7 +31,22 @@ def test_a_broken_plan_is_refused(value):
 
 
 def test_a_right_list_has_no_problems():
-    assert B.check_list(_state(("!b", LAST["!b"]), ("!a", LAST["!a"])), LAST) == []
+    assert B.check_list(_state(("!b", LAST["!b"]), ("!a", LAST["!a"])), LAST, STAMPS) == []
+
+
+def test_the_server_stamps_order_the_rooms_not_the_numbers():
+    # taken from a red run under load: message 48 reached the server before message 46
+    last = {"!x": "burst message 46", "!y": "burst message 47", "!z": "burst message 48"}
+    stamps = {"!x": 443, "!y": 266, "!z": 108}
+    state = _state(*[(rid, last[rid]) for rid in ("!x", "!y", "!z")])
+    assert B.check_list(state, last, stamps) == []
+    by_number = _state(*[(rid, last[rid]) for rid in ("!z", "!y", "!x")])
+    assert B.check_list(by_number, last, stamps)
+
+
+def test_a_room_without_a_server_stamp_is_named():
+    state = _state(("!b", LAST["!b"]), ("!a", LAST["!a"]))
+    assert B.check_list(state, LAST, {"!b": 2000, "!a": None})
 
 
 @pytest.mark.parametrize("state", [
@@ -40,4 +56,4 @@ def test_a_right_list_has_no_problems():
     _state(("!b", LAST["!b"]), ("!b", LAST["!b"]), ("!a", LAST["!a"])),  # listed twice
 ])
 def test_a_wrong_list_is_named(state):
-    assert B.check_list(state, LAST)
+    assert B.check_list(state, LAST, STAMPS)
