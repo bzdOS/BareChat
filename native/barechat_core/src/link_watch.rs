@@ -18,13 +18,16 @@
 //   a key request, an upload or the long poll may just be slow and is left.
 // END_AI_HEADER
 
+use std::collections::BTreeSet;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use matrix_sdk::send_queue::{RoomSendQueueUpdate, SendQueueUpdate};
 use matrix_sdk::{Client, Reconnect};
 use tokio::sync::Notify;
+use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::client_types::AccountState;
@@ -36,7 +39,10 @@ const PROBE_EVERY: Duration = Duration::from_secs(2);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 /// How long the queue may stand still on a server that answers before the
 /// requests in flight are made again.
-const STALL: Duration = Duration::from_secs(3);
+const STALL: Duration = Duration::from_secs(2);
+/// The longest pause while the server keeps answering and the same requests
+/// keep waiting (a big upload, a queue the server's errors stopped).
+const PROBE_EVERY_MAX: Duration = Duration::from_secs(10);
 /// The age from which a write in flight counts as part of that standstill (the
 /// queue starts it a moment after the watch starts counting).
 const STALLED_WRITE: Duration = Duration::from_secs(1);
@@ -98,19 +104,18 @@ impl LinkWatch {
     }
 }
 
-/// Whether a request that can still be sent is stored (a wedged one waits for
-/// the user, not for the network).
-async fn unsent(client: &Client) -> bool {
+/// The stored requests that can still be sent (a wedged one waits for the
+/// user, not for the network), by transaction id.
+async fn unsent(client: &Client) -> BTreeSet<String> {
     let store = client.state_store();
-    let Ok(rooms) = store.load_rooms_with_unsent_requests().await else { return false };
+    let mut waiting = BTreeSet::new();
+    let Ok(rooms) = store.load_rooms_with_unsent_requests().await else { return waiting };
     for room in rooms {
         if let Ok(requests) = store.load_send_queue_requests(&room).await {
-            if requests.iter().any(|r| r.error.is_none()) {
-                return true;
-            }
+            waiting.extend(requests.iter().filter(|r| r.error.is_none()).map(|r| r.transaction_id.to_string()));
         }
     }
-    false
+    waiting
 }
 
 /// The local address packets to `server` would leave from. No packet is sent.
@@ -141,18 +146,28 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
     loop {
         shared.watching.store(false, Ordering::SeqCst);
         // Idle: woken by the queue itself, no timer.
-        while !unsent(&client).await {
+        while unsent(&client).await.is_empty() {
             if let Err(RecvError::Closed) = updates.recv().await {
                 return;
             }
         }
         shared.watching.store(true, Ordering::SeqCst);
-        let since = Instant::now();
+        // Since when the same requests wait: any change of them is movement.
+        let mut since = Instant::now();
+        let mut same = BTreeSet::new();
+        let mut pause = PROBE_EVERY;
         // When the last probe without an answer was sent.
         let mut unanswered: Option<Instant> = None;
         let mut stall_done = false;
         let mut route: Option<(SocketAddr, IpAddr)> = None;
-        while unsent(&client).await {
+        loop {
+            let waiting = unsent(&client).await;
+            if waiting.is_empty() {
+                break;
+            }
+            if waiting != same {
+                (same, since, stall_done, pause) = (waiting, Instant::now(), false, PROBE_EVERY);
+            }
             let asked = Instant::now();
             let moved = route.is_some_and(|(server, ip)| local_addr_towards(server).is_some_and(|now| now != ip));
             match probe.get(url.clone()).send().await {
@@ -174,7 +189,9 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
                             *shared.renewed_at.lock().unwrap_or_else(|p| p.into_inner()) = Some(Instant::now());
                             shared.renewed.notify_one();
                         }
-                    } else if !stall_done && since.elapsed() >= STALL {
+                    } else if stall_done {
+                        pause = (pause * 2).min(PROBE_EVERY_MAX);
+                    } else if since.elapsed() >= STALL {
                         stall_done = true;
                         tracing::info!("link watch: queue_stalled, old requests are made again");
                         if let Some(old) = Instant::now().checked_sub(STALLED_WRITE) {
@@ -183,15 +200,34 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
                         resume_send_queue_off_loop(&account, &client, &mut false, &gate).await;
                     }
                 }
-                _ => unanswered = Some(asked),
+                _ => {
+                    unanswered = Some(asked);
+                    pause = PROBE_EVERY;
+                }
             }
             // The probe that judges a standstill is due when it is reached,
             // not one whole pause later.
-            let pause = match STALL.checked_sub(since.elapsed()) {
-                Some(left) if !left.is_zero() => PROBE_EVERY.min(left),
-                _ => PROBE_EVERY,
+            let next = match STALL.checked_sub(since.elapsed()) {
+                Some(left) if !left.is_zero() => pause.min(left),
+                _ => pause,
             };
-            tokio::time::sleep(pause).await;
+            // A change of the queue (a new message, one gone) ends the pause.
+            tokio::select! {
+                _ = tokio::time::sleep(next) => {}
+                _ = queued_anew(&mut updates), if pause > PROBE_EVERY => {}
+            }
+        }
+    }
+}
+
+/// Resolves when something new is queued (upload progress and the like do
+/// not count).
+async fn queued_anew(updates: &mut Receiver<SendQueueUpdate>) {
+    loop {
+        match updates.recv().await {
+            Ok(SendQueueUpdate { update: RoomSendQueueUpdate::NewLocalEvent(_), .. }) => return,
+            Err(RecvError::Closed) => std::future::pending().await,
+            _ => {}
         }
     }
 }
