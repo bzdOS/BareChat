@@ -5021,7 +5021,6 @@
   "@localHomeAddAccountHint": {"description": "Second line of the Add account row in the chat list of the app without an account: what an account gives"},
   "localDirectoryNote": "Public rooms are found through a Matrix account. Add one to browse them.",
   "@localDirectoryNote": {"description": "Text of the Discover tab of the app without an account, above the Add account button"},
-  "hubOpenTasks": "Open",
   "hubClosedTasks": "Closed",
   "hubNewTask": "New task",
   "hubAddTask": "Add task",

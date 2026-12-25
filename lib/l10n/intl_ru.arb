@@ -3377,7 +3377,6 @@
   "loginLocalChatsStayNote": "Ваши чаты с ИИ-агентом остаются на этом устройстве и будут на месте после входа.",
   "localHomeAddAccountHint": "Чаты с людьми, группами и комнатами Matrix",
   "localDirectoryNote": "Публичные комнаты ищутся через учётную запись Matrix. Добавьте её, чтобы их смотреть.",
-  "hubOpenTasks": "Открытые",
   "hubClosedTasks": "Закрытые",
   "hubNewTask": "Новая задача",
   "hubAddTask": "Добавить задачу",

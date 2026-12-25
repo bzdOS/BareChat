@@ -1,8 +1,5 @@
 {
  "files": {
-  "lib/barechat/agent/hub/hub_resources_page.dart": {
-   "inputBorder": 1
-  },
   "lib/barechat/features/whats_new.dart": {
    "fontSize": 2
   },

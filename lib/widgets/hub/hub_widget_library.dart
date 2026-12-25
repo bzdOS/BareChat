@@ -183,8 +183,8 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
   }
   final columns = <Widget>[];
   for (final (column, id, label) in <(String, String, String?)>[
-    ('open', HubOverviewIds.columnOpen, l10n?.hubOpenTasks),
-    ('closed', HubOverviewIds.columnClosed, l10n?.hubClosedTasks),
+    ('open', HubOverviewIds.columnOpen, l10n?.hubColumnOpen),
+    ('closed', HubOverviewIds.columnClosed, l10n?.hubColumnDone),
   ]) {
     final cards = <Widget>[];
     final key = <Object>['columns', column];
