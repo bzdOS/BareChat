@@ -93,21 +93,24 @@ extension BubbleDelivery on BCMessageBubbleInputs {
           // tap. The icon is the button assistive technology gets.
           Semantics(
             identifier: ChatIds.messageRetryWords,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                key: ChatKeys.messageRetryWords,
-                onTap: onRetry,
-                canRequestFocus: false,
-                excludeFromSemantics: true,
-                child: Text(
-                  l10n?.chatViewNotSentTapToRetry ??
-                      'Not sent — tap to retry',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: theme.colorScheme.error
-                        .withValues(alpha: 0.9),
+            // The icon carries the label; the words would say it twice.
+            child: ExcludeSemantics(
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: ChatKeys.messageRetryWords,
+                  onTap: onRetry,
+                  canRequestFocus: false,
+                  excludeFromSemantics: true,
+                  child: Text(
+                    l10n?.chatViewNotSentTapToRetry ??
+                        'Not sent — tap to retry',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: theme.colorScheme.error
+                          .withValues(alpha: 0.9),
+                    ),
                   ),
                 ),
               ),

@@ -76,6 +76,7 @@ python3 scripts/check_vendor_hubd_plugin.py
 
 step "3/30" "WCAG AA contrast of the theme role pairs the app actually paints (a color pair nothing renders is not a finding: this checker's first version modelled an unused theme helper and reported dark-mode bubble text at 1.41:1, which was false -- see its docstring)"
 python3 scripts/check_theme_contrast.py
+python3 scripts/check_design_literals.py
 
 # START_CI_CARGO_PATH
 # purpose: cargo is required from step 4 onward, but ci.sh is often started with

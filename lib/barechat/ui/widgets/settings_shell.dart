@@ -73,7 +73,9 @@ class BCSettingsShell extends StatelessWidget {
                         selectedTileColor: p.accSoft,
                         selectedColor: p.acc2,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(
+                            BCTokens.radiusRow,
+                          ),
                         ),
                         leading: Icon(icon, size: 18),
                         title: Text(label),

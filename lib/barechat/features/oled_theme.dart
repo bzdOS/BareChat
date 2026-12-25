@@ -16,30 +16,33 @@ class BareChatTheme {
   static ThemeData oledDark(ThemeData base) {
     final palette = base.extension<BCPalette>() ?? BCTokens.dark;
     return base.copyWith(
-      scaffoldBackgroundColor: Colors.black,
+      scaffoldBackgroundColor: BCTokens.dark.oledBg0,
       colorScheme: base.colorScheme.copyWith(
-        surface: Colors.black,
+        surface: BCTokens.dark.oledBg0,
         // the list beside the work area is black too
-        surfaceContainerLowest: Colors.black,
+        surfaceContainerLowest: BCTokens.dark.oledBg0,
         surfaceContainerLow: BCTokens.dark.oledBg1,
         surfaceContainer: BCTokens.dark.oledBg2,
         surfaceContainerHigh: BCTokens.dark.oledBg3,
         surfaceContainerHighest: BCTokens.dark.oledBg4,
       ),
       appBarTheme: base.appBarTheme.copyWith(
-        backgroundColor: Colors.black,
-        surfaceTintColor: Colors.black,
+        backgroundColor: BCTokens.dark.oledBg0,
+        surfaceTintColor: BCTokens.dark.oledBg0,
       ),
       cardColor: BCTokens.dark.oledBg1,
       navigationBarTheme: base.navigationBarTheme.copyWith(
-        backgroundColor: Colors.black,
+        backgroundColor: BCTokens.dark.oledBg0,
         indicatorColor: base.colorScheme.primary.withValues(alpha: 0.2),
       ),
       bottomSheetTheme: base.bottomSheetTheme.copyWith(
         backgroundColor: BCTokens.dark.oledBg2,
       ),
       dividerColor: palette.bd,
-      dialogTheme: DialogThemeData(backgroundColor: BCTokens.dark.oledBg2),
+      // copyWith: a new DialogThemeData would drop the shape of the theme
+      dialogTheme: base.dialogTheme.copyWith(
+        backgroundColor: BCTokens.dark.oledBg2,
+      ),
     );
   }
 }

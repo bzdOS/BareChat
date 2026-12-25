@@ -7,7 +7,6 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/rtl_page_transitions.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
-import 'package:barechat/config/app_config.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
@@ -80,7 +79,7 @@ abstract class FluffyThemes {
       onSurfaceVariant: palette.ink2,
       outline: palette.bd2,
       outlineVariant: palette.bd,
-      shadow: Colors.black,
+      shadow: palette.shadow,
       scrim: palette.scrim,
       inverseSurface: palette.ink,
       onInverseSurface: palette.bg,
@@ -111,6 +110,16 @@ abstract class FluffyThemes {
       labelSmall: BCTokens.chip,
     ).apply(bodyColor: palette.ink, displayColor: palette.ink);
     final isColumnMode = FluffyThemes.isColumnMode(context);
+    // one shape per kind of element, from the radius tokens
+    RoundedRectangleBorder rounded(double radius, {BorderSide? side}) =>
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: side ?? BorderSide.none,
+        );
+    // The compact density of the design is for the desktop layout; on a phone
+    // a button keeps a 48 px touch target whatever the platform says.
+    final tapTargetSize = isColumnMode ? null : MaterialTapTargetSize.padded;
+    final buttonShape = rounded(BCTokens.radiusButton);
     final dividerColor = palette.bd;
     // REQ-THEME-028 (#56): transparent Android navigation bar, offered as a
     // UI variant/setting rather than forced on for everyone. This is only
@@ -187,11 +196,12 @@ abstract class FluffyThemes {
           colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
         ),
         trackBorderColor: WidgetStateProperty.all(Colors.transparent),
-        radius: const Radius.circular(8),
+        radius: const Radius.circular(BCTokens.radiusPill),
         thickness: WidgetStateProperty.all(8),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
+          shape: buttonShape,
           iconColor: colorScheme.onSurface,
           disabledIconColor: colorScheme.onSurface,
         ),
@@ -205,7 +215,7 @@ abstract class FluffyThemes {
         fillColor: palette.sur,
         outlineBorder: BorderSide(color: palette.bd),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
+          borderRadius: BorderRadius.circular(BCTokens.radiusInput),
         ),
         contentPadding: const EdgeInsets.all(12),
       ),
@@ -213,8 +223,43 @@ abstract class FluffyThemes {
         showCheckmark: false,
         backgroundColor: colorScheme.surfaceContainer,
         side: BorderSide.none,
+        shape: rounded(BCTokens.radiusPill),
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        shape: rounded(
+          BCTokens.radiusCard,
+          side: BorderSide(color: palette.bd),
+        ),
+      ),
+      dialogTheme: DialogThemeData(shape: rounded(BCTokens.radiusCard)),
+      bottomSheetTheme: const BottomSheetThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(BCTokens.radiusCard),
+          ),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(shape: rounded(BCTokens.radiusCard)),
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          shape: WidgetStatePropertyAll(rounded(BCTokens.radiusCard)),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(shape: rounded(BCTokens.radiusRow)),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        shape: rounded(BCTokens.radiusCard),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: buttonShape,
+          tapTargetSize: tapTargetSize,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          shape: buttonShape,
+          tapTargetSize: tapTargetSize,
         ),
       ),
       appBarTheme: AppBarTheme(
@@ -241,10 +286,11 @@ abstract class FluffyThemes {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           side: BorderSide(width: 1, color: colorScheme.primary),
-          shape: RoundedRectangleBorder(
+          shape: rounded(
+            BCTokens.radiusButton,
             side: BorderSide(color: colorScheme.primary),
-            borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
           ),
+          tapTargetSize: tapTargetSize,
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -257,6 +303,7 @@ abstract class FluffyThemes {
       snackBarTheme: SnackBarThemeData(
         showCloseIcon: isColumnMode ? true : null,
         behavior: SnackBarBehavior.floating,
+        shape: rounded(BCTokens.radiusInput),
         width: isColumnMode ? FluffyThemes.columnWidth * 1.5 : null,
         backgroundColor: isDark ? palette.sur2 : null,
         contentTextStyle: isDark
@@ -271,7 +318,9 @@ abstract class FluffyThemes {
           foregroundColor: colorScheme.onSecondaryContainer,
           elevation: 0,
           padding: const EdgeInsets.all(16),
-          textStyle: const TextStyle(fontSize: 16),
+          textStyle: BCTokens.title.copyWith(fontWeight: FontWeight.w500),
+          shape: buttonShape,
+          tapTargetSize: tapTargetSize,
         ),
       ),
     );

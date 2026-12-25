@@ -1,0 +1,303 @@
+{
+ "files": {
+  "lib/barechat/agent/ui/agent_settings_page.dart": {
+   "fontSize": 6,
+   "radius": 2
+  },
+  "lib/barechat/agent/ui/agent_step_row.dart": {
+   "fontSize": 5,
+   "radius": 3
+  },
+  "lib/barechat/features/whats_new.dart": {
+   "fontSize": 2
+  },
+  "lib/barechat/ui/backup_page.dart": {
+   "fontSize": 56,
+   "radius": 1
+  },
+  "lib/barechat/ui/bug_report_page.dart": {
+   "fontSize": 3
+  },
+  "lib/barechat/ui/call_screen.dart": {
+   "color": 8,
+   "fontSize": 4,
+   "radius": 1
+  },
+  "lib/barechat/ui/chat_list.dart": {
+   "fontSize": 23,
+   "radius": 2
+  },
+  "lib/barechat/ui/chat_view.dart": {
+   "color": 7,
+   "fontSize": 66,
+   "radius": 23
+  },
+  "lib/barechat/ui/core_log_overlay.dart": {
+   "color": 4,
+   "fontSize": 2
+  },
+  "lib/barechat/ui/devices_page.dart": {
+   "fontSize": 56
+  },
+  "lib/barechat/ui/image_editor.dart": {
+   "color": 5
+  },
+  "lib/barechat/ui/image_filter_editor.dart": {
+   "color": 13,
+   "fontSize": 1,
+   "radius": 1
+  },
+  "lib/barechat/ui/image_preview.dart": {
+   "color": 15,
+   "fontSize": 1,
+   "radius": 1
+  },
+  "lib/barechat/ui/local_chat_list.dart": {
+   "radius": 1
+  },
+  "lib/barechat/ui/login.dart": {
+   "radius": 2
+  },
+  "lib/barechat/ui/media_library.dart": {
+   "color": 3,
+   "fontSize": 1,
+   "radius": 2
+  },
+  "lib/barechat/ui/media_settings.dart": {
+   "fontSize": 11
+  },
+  "lib/barechat/ui/member_list.dart": {
+   "fontSize": 5,
+   "radius": 2
+  },
+  "lib/barechat/ui/notification_settings_page.dart": {
+   "fontSize": 3
+  },
+  "lib/barechat/ui/platform_settings_page.dart": {
+   "fontSize": 3
+  },
+  "lib/barechat/ui/room_directory.dart": {
+   "fontSize": 4,
+   "radius": 3
+  },
+  "lib/barechat/ui/room_settings.dart": {
+   "fontSize": 43
+  },
+  "lib/barechat/ui/sign_out_progress.dart": {
+   "color": 1
+  },
+  "lib/barechat/ui/space_browser.dart": {
+   "fontSize": 9
+  },
+  "lib/barechat/ui/sticker_manager.dart": {
+   "fontSize": 24,
+   "radius": 1
+  },
+  "lib/barechat/ui/story_composer.dart": {
+   "color": 6,
+   "fontSize": 1
+  },
+  "lib/barechat/ui/story_viewer.dart": {
+   "color": 13,
+   "fontSize": 1,
+   "radius": 3
+  },
+  "lib/barechat/ui/story_visibility_settings.dart": {
+   "fontSize": 2,
+   "radius": 2
+  },
+  "lib/barechat/ui/theme_settings.dart": {
+   "color": 7,
+   "fontSize": 9,
+   "radius": 3
+  },
+  "lib/barechat/ui/thread_view.dart": {
+   "fontSize": 2,
+   "radius": 1
+  },
+  "lib/barechat/ui/user_settings.dart": {
+   "fontSize": 23,
+   "radius": 1
+  },
+  "lib/barechat/ui/utils.dart": {
+   "color": 3,
+   "fontSize": 3,
+   "radius": 1
+  },
+  "lib/barechat/ui/video_preview.dart": {
+   "color": 18,
+   "fontSize": 2
+  },
+  "lib/barechat/ui/widgets/bc_hover_tip.dart": {
+   "fontSize": 1,
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/bubble/audio_parts.dart": {
+   "fontSize": 5,
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/bubble/audio_player.dart": {
+   "fontSize": 8,
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/bubble/avatar_ring.dart": {
+   "color": 1
+  },
+  "lib/barechat/ui/widgets/bubble/body.dart": {
+   "fontSize": 2
+  },
+  "lib/barechat/ui/widgets/bubble/body_style.dart": {
+   "fontSize": 1
+  },
+  "lib/barechat/ui/widgets/bubble/delivery.dart": {
+   "fontSize": 3
+  },
+  "lib/barechat/ui/widgets/bubble/file_parts.dart": {
+   "fontSize": 3,
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/bubble/footer.dart": {
+   "color": 1,
+   "fontSize": 8,
+   "radius": 4
+  },
+  "lib/barechat/ui/widgets/bubble/gestures.dart": {
+   "color": 1
+  },
+  "lib/barechat/ui/widgets/bubble/image_content.dart": {
+   "fontSize": 4,
+   "radius": 4
+  },
+  "lib/barechat/ui/widgets/bubble/image_parts.dart": {
+   "fontSize": 3,
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/bubble/info_sheet.dart": {
+   "fontSize": 2
+  },
+  "lib/barechat/ui/widgets/bubble/link_cards.dart": {
+   "fontSize": 4,
+   "radius": 4
+  },
+  "lib/barechat/ui/widgets/bubble/link_previews.dart": {
+   "fontSize": 1
+  },
+  "lib/barechat/ui/widgets/bubble/location_content.dart": {
+   "fontSize": 9,
+   "radius": 2
+  },
+  "lib/barechat/ui/widgets/bubble/menu_sheet.dart": {
+   "fontSize": 5
+  },
+  "lib/barechat/ui/widgets/bubble/poll_body.dart": {
+   "fontSize": 1
+  },
+  "lib/barechat/ui/widgets/bubble/reactions.dart": {
+   "fontSize": 3,
+   "radius": 5
+  },
+  "lib/barechat/ui/widgets/bubble/read_marker.dart": {
+   "fontSize": 1
+  },
+  "lib/barechat/ui/widgets/bubble/reply_quote.dart": {
+   "fontSize": 7,
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/bubble/sender.dart": {
+   "fontSize": 2
+  },
+  "lib/barechat/ui/widgets/bubble/system_bodies.dart": {
+   "fontSize": 6
+  },
+  "lib/barechat/ui/widgets/bubble/text_body.dart": {
+   "fontSize": 1
+  },
+  "lib/barechat/ui/widgets/bubble/text_spans.dart": {
+   "radius": 2
+  },
+  "lib/barechat/ui/widgets/bubble/text_widgets.dart": {
+   "color": 2,
+   "fontSize": 1,
+   "radius": 2
+  },
+  "lib/barechat/ui/widgets/bubble/thread_summary.dart": {
+   "fontSize": 2,
+   "radius": 2
+  },
+  "lib/barechat/ui/widgets/bubble/video_content.dart": {
+   "color": 4,
+   "fontSize": 2,
+   "radius": 3
+  },
+  "lib/barechat/ui/widgets/bubble/video_parts.dart": {
+   "fontSize": 2
+  },
+  "lib/barechat/ui/widgets/bubble_shape.dart": {
+   "radius": 2
+  },
+  "lib/barechat/ui/widgets/chat_input.dart": {
+   "fontSize": 9,
+   "radius": 3
+  },
+  "lib/barechat/ui/widgets/chat_list_item.dart": {
+   "fontSize": 15,
+   "radius": 8
+  },
+  "lib/barechat/ui/widgets/chat_row_styles.dart": {
+   "fontSize": 3
+  },
+  "lib/barechat/ui/widgets/emoji_picker.dart": {
+   "fontSize": 4,
+   "radius": 2
+  },
+  "lib/barechat/ui/widgets/gif_search_sheet.dart": {
+   "radius": 3
+  },
+  "lib/barechat/ui/widgets/locale_review_badge.dart": {
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/location_map_view.dart": {
+   "color": 6,
+   "fontSize": 3,
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/poll_view.dart": {
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/recent_files_picker.dart": {
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/shell_frame.dart": {
+   "fontSize": 1
+  },
+  "lib/barechat/ui/widgets/shell_nav.dart": {
+   "fontSize": 1,
+   "radius": 2
+  },
+  "lib/barechat/ui/widgets/spaces_sidebar.dart": {
+   "fontSize": 4,
+   "radius": 1
+  },
+  "lib/barechat/ui/widgets/splash_screen.dart": {
+   "color": 1,
+   "fontSize": 1
+  },
+  "lib/barechat/ui/widgets/url_preview.dart": {
+   "fontSize": 3,
+   "radius": 2
+  },
+  "lib/barechat/ui/widgets/video_note_bubble.dart": {
+   "color": 1
+  },
+  "lib/main.dart": {
+   "fontSize": 1
+  },
+  "lib/utils/platform_infos.dart": {
+   "radius": 1
+  },
+  "lib/widgets/hub/hub_resource_map.dart": {
+   "fontSize": 3
+  }
+ },
+ "note": "Old hand-written radii, font sizes and colours of lib/**. May only shrink. Lower it with: python3 scripts/check_design_literals.py --write-baseline"
+}

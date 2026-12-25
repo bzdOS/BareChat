@@ -50,6 +50,8 @@ abstract final class BCTokens {
     oledBg2: Color(0xFF0A0A0A),
     oledBg3: Color(0xFF0F0F0F),
     oledBg4: Color(0xFF141414),
+    shadow: Color(0xFF000000),
+    oledBg0: Color(0xFF000000),
     scrim: Color.fromRGBO(24, 28, 24, 0.5),
     transparent: Color.fromRGBO(0, 0, 0, 0.0),
   );
@@ -94,6 +96,8 @@ abstract final class BCTokens {
     oledBg2: Color(0xFF0A0A0A),
     oledBg3: Color(0xFF0F0F0F),
     oledBg4: Color(0xFF141414),
+    shadow: Color(0xFF000000),
+    oledBg0: Color(0xFF000000),
     scrim: Color.fromRGBO(0, 0, 0, 0.66),
     transparent: Color.fromRGBO(0, 0, 0, 0.0),
   );
@@ -117,8 +121,10 @@ abstract final class BCTokens {
 
   static const double radiusChip = 6.0;
   static const double radiusInput = 10.0;
+  static const double radiusButton = 9.0;
+  static const double radiusRow = 11.0;
   static const double radiusCard = 14.0;
-  static const double radiusBubble = 16.0;
+  static const double radiusBubble = 14.0;
   static const double radiusPill = 999.0;
 
   /// Avatar tints of people and the letter on each.
@@ -184,6 +190,8 @@ class BCPalette extends ThemeExtension<BCPalette> {
     required this.oledBg2,
     required this.oledBg3,
     required this.oledBg4,
+    required this.shadow,
+    required this.oledBg0,
     required this.scrim,
     required this.transparent,
   });
@@ -302,6 +310,12 @@ class BCPalette extends ThemeExtension<BCPalette> {
   /// OLED near-black surface highest
   final Color oledBg4;
 
+  /// Colour of drop shadows, before opacity.
+  final Color shadow;
+
+  /// Pure black ground of the OLED variant.
+  final Color oledBg0;
+
   /// dimming behind dialogs
   final Color scrim;
 
@@ -352,6 +366,8 @@ class BCPalette extends ThemeExtension<BCPalette> {
     Color? oledBg2,
     Color? oledBg3,
     Color? oledBg4,
+    Color? shadow,
+    Color? oledBg0,
     Color? scrim,
     Color? transparent,
   }) => BCPalette(
@@ -393,6 +409,8 @@ class BCPalette extends ThemeExtension<BCPalette> {
     oledBg2: oledBg2 ?? this.oledBg2,
     oledBg3: oledBg3 ?? this.oledBg3,
     oledBg4: oledBg4 ?? this.oledBg4,
+    shadow: shadow ?? this.shadow,
+    oledBg0: oledBg0 ?? this.oledBg0,
     scrim: scrim ?? this.scrim,
     transparent: transparent ?? this.transparent,
   );
@@ -439,6 +457,8 @@ class BCPalette extends ThemeExtension<BCPalette> {
           other.oledBg2 == oledBg2 &&
           other.oledBg3 == oledBg3 &&
           other.oledBg4 == oledBg4 &&
+          other.shadow == shadow &&
+          other.oledBg0 == oledBg0 &&
           other.scrim == scrim &&
           other.transparent == transparent);
 
@@ -482,6 +502,8 @@ class BCPalette extends ThemeExtension<BCPalette> {
     oledBg2,
     oledBg3,
     oledBg4,
+    shadow,
+    oledBg0,
     scrim,
     transparent,
   ]);
@@ -528,6 +550,8 @@ class BCPalette extends ThemeExtension<BCPalette> {
       oledBg2: Color.lerp(oledBg2, other.oledBg2, t)!,
       oledBg3: Color.lerp(oledBg3, other.oledBg3, t)!,
       oledBg4: Color.lerp(oledBg4, other.oledBg4, t)!,
+      shadow: Color.lerp(shadow, other.shadow, t)!,
+      oledBg0: Color.lerp(oledBg0, other.oledBg0, t)!,
       scrim: Color.lerp(scrim, other.scrim, t)!,
       transparent: Color.lerp(transparent, other.transparent, t)!,
     );

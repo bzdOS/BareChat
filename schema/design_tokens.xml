@@ -49,6 +49,8 @@ lib/barechat/generated/design_tokens.g.dart.
     <color id="oledBg2" role="OLED near-black surface" light="#0A0A0A" dark="#0A0A0A"/>
     <color id="oledBg3" role="OLED near-black surface high" light="#0F0F0F" dark="#0F0F0F"/>
     <color id="oledBg4" role="OLED near-black surface highest" light="#141414" dark="#141414"/>
+    <color id="shadow" role="Colour of drop shadows, before opacity." light="#000000" dark="#000000"/>
+    <color id="oledBg0" role="Pure black ground of the OLED variant." light="#000000" dark="#000000"/>
     <color id="scrim" role="dimming behind dialogs" light="rgba(24,28,24,.5)" dark="rgba(0,0,0,.66)"/>
     <color id="transparent" role="fully transparent, for hit targets and invisible fills" light="rgba(0,0,0,0)" dark="rgba(0,0,0,0)"/>
   </colors>
@@ -87,8 +89,10 @@ lib/barechat/generated/design_tokens.g.dart.
   <radii>
     <radius id="chip" value="6"/>
     <radius id="input" value="10"/>
+    <radius id="button" value="9"/>
+    <radius id="row" value="11"/>
     <radius id="card" value="14"/>
-    <radius id="bubble" value="16"/>
+    <radius id="bubble" value="14"/>
     <radius id="pill" value="999"/>
   </radii>
   <!-- avatars of people: a tint and the letter on it, one pair per person -->
