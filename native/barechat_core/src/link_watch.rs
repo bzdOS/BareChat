@@ -14,7 +14,8 @@
 //   address towards it changed: every request in flight is made again and the
 //   sync loop starts a new round. (c) The server answers while the queue has
 //   not moved for STALL (once per wait): the writes (PUT: a message, a to-device
-//   send) older than that are made again and a stopped queue is woken. A read,
+//   send) older than that are made again and a stopped queue is woken, and
+//   woken again at each later probe that finds it stopped. A read,
 //   a key request, an upload or the long poll may just be slow and is left.
 //   The pace is fast for SILENT_FAST without an answer, then slows to
 //   SILENT_MAX; a new message, a changed local address (looked at every
@@ -204,6 +205,13 @@ async fn unsent(client: &Client) -> BTreeSet<String> {
     waiting
 }
 
+/// Whether a room with something to send has its queue switched off: a send
+/// error does that, and only a wake undoes it.
+async fn queue_stopped(client: &Client) -> bool {
+    let Ok(rooms) = client.state_store().load_rooms_with_unsent_requests().await else { return false };
+    rooms.iter().any(|id| client.get_room(id).is_some_and(|room| !room.send_queue().is_enabled()))
+}
+
 /// The local address packets to `server` would leave from. No packet is sent.
 fn local_addr_towards(server: SocketAddr) -> Option<IpAddr> {
     #[cfg(test)]
@@ -294,6 +302,10 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
                         if let Some(old) = Instant::now().checked_sub(STALLED_WRITE) {
                             renew(&client, old, Reconnect::Writes);
                         }
+                        resume_send_queue_off_loop(&account, &client, &mut false, &gate).await;
+                    } else if stall_done && queue_stopped(&client).await {
+                        // refused again after the standstill was judged
+                        tracing::info!("link watch: queue_stopped, woken again");
                         resume_send_queue_off_loop(&account, &client, &mut false, &gate).await;
                     }
                     pause = next_pause(pause, None, stall_done);

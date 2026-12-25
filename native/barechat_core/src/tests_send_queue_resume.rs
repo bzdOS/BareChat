@@ -63,6 +63,10 @@ mod send_queue_resume_tests {
         /// A second device of the peer, listed by /keys/query only once `listed2` is set.
         peer_dev2: Mutex<Option<(String, Value, Option<(String, Value)>)>>,
         listed2: AtomicBool,
+        /// This many message /send requests are answered 500 first, and how
+        /// many were answered with an event id.
+        send_errors_left: AtomicUsize,
+        sends_accepted: AtomicUsize,
         /// Status the server answers a message /send with (0 = 200): 403 wedges the request.
         send_status: AtomicUsize,
         /// While set, a request that arrives is read and NEVER answered (a dead
@@ -289,7 +293,12 @@ mod send_queue_resume_tests {
             } else if method == "PUT" && path.contains("/send/") && hs.send_status.load(Ordering::SeqCst) == 403 {
                 status = "403 Forbidden";
                 json!({"errcode": "M_FORBIDDEN", "error": "no"}).to_string()
+            } else if method == "PUT" && path.contains("/send/")
+                && hs.send_errors_left.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok() {
+                status = "500 Internal Server Error";
+                json!({"errcode": "M_UNKNOWN", "error": "boom"}).to_string()
             } else if method == "PUT" && path.contains("/send/") {
+                hs.sends_accepted.fetch_add(1, Ordering::SeqCst);
                 tokio::time::sleep(Duration::from_millis(hs.send_hold_ms.load(Ordering::SeqCst) as u64)).await;
                 let txn = path.rsplit('/').next().unwrap_or("x");
                 json!({"event_id": format!("$sent_{txn}:localhost")}).to_string()
@@ -1171,6 +1180,26 @@ mod send_queue_resume_tests {
         srv.stop();
         assert_eq!(paths.len(), 2, "one request and one repeat: {paths:?}");
         assert_eq!(events.len(), 1, "one transaction id, one event: {paths:?}");
+    }
+
+    /// A server that errors for a few seconds stops the queue more than once
+    /// while the link is fine: each stop is taken up again by the watch, not
+    /// left to the end of the sync round's long poll.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_queue_stopped_again_by_server_errors_does_not_wait_for_the_long_poll() {
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        // the long poll in flight is the one the message would have to wait out
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await, "no long poll");
+        // more refusals than the SDK's own repeats and one wake of the queue take
+        hs.send_errors_left.store(8, Ordering::SeqCst);
+        assert_eq!(start_text(h, "burst", "after-the-errors"), 0);
+        let sent = wait_until(20, || hs.sends_accepted.load(Ordering::SeqCst) > 0).await;
+        let left = hs.send_errors_left.load(Ordering::SeqCst);
+        destroy(h).await;
+        assert!(sent, "still queued 20 s after the send, {left} of 8 errors not yet asked for");
     }
 
     fn probes(hs: &Hs) -> usize { hs.count(|_, p, _| p.ends_with("/versions")) }
