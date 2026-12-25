@@ -1,13 +1,5 @@
 {
  "files": {
-  "lib/barechat/agent/ui/agent_settings_page.dart": {
-   "fontSize": 6,
-   "radius": 2
-  },
-  "lib/barechat/agent/ui/agent_step_row.dart": {
-   "fontSize": 5,
-   "radius": 3
-  },
   "lib/barechat/features/whats_new.dart": {
    "fontSize": 2
   },
@@ -63,9 +55,6 @@
    "fontSize": 1,
    "radius": 2
   },
-  "lib/barechat/ui/media_settings.dart": {
-   "fontSize": 11
-  },
   "lib/barechat/ui/member_list.dart": {
    "fontSize": 5,
    "radius": 2
@@ -79,9 +68,6 @@
   "lib/barechat/ui/room_directory.dart": {
    "fontSize": 4,
    "radius": 3
-  },
-  "lib/barechat/ui/room_settings.dart": {
-   "fontSize": 43
   },
   "lib/barechat/ui/sign_out_progress.dart": {
    "color": 1
@@ -120,9 +106,7 @@
    "radius": 1
   },
   "lib/barechat/ui/utils.dart": {
-   "color": 3,
-   "fontSize": 3,
-   "radius": 1
+   "color": 1
   },
   "lib/barechat/ui/video_preview.dart": {
    "color": 18,
@@ -242,9 +226,6 @@
   "lib/barechat/ui/widgets/chat_list_item.dart": {
    "fontSize": 15,
    "radius": 8
-  },
-  "lib/barechat/ui/widgets/chat_row_styles.dart": {
-   "fontSize": 3
   },
   "lib/barechat/ui/widgets/emoji_picker.dart": {
    "fontSize": 4,

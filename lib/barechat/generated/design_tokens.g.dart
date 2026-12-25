@@ -107,17 +107,34 @@ abstract final class BCTokens {
   static const String fontDisplay = 'Unbounded';
 
   static const TextStyle display = TextStyle(fontFamily: 'Inter', fontSize: 24.0, fontWeight: FontWeight.w800);
+  static const double sizeDisplay = 24.0;
   static const TextStyle headline = TextStyle(fontFamily: 'Inter', fontSize: 21.0, fontWeight: FontWeight.w800);
+  static const double sizeHeadline = 21.0;
   static const TextStyle title = TextStyle(fontFamily: 'Inter', fontSize: 16.0, fontWeight: FontWeight.w700);
+  static const double sizeTitle = 16.0;
   static const TextStyle itemTitle = TextStyle(fontFamily: 'Inter', fontSize: 13.5, fontWeight: FontWeight.w600);
+  static const double sizeItemTitle = 13.5;
+  static const TextStyle rowTitleTouch = TextStyle(fontFamily: 'Inter', fontSize: 16.0, fontWeight: FontWeight.w600);
+  static const double sizeRowTitleTouch = 16.0;
+  static const TextStyle rowPreviewTouch = TextStyle(fontFamily: 'Inter', fontSize: 14.0, fontWeight: FontWeight.w400);
+  static const double sizeRowPreviewTouch = 14.0;
+  static const TextStyle rowTimeTouch = TextStyle(fontFamily: 'Inter', fontSize: 12.0, fontWeight: FontWeight.w400);
+  static const double sizeRowTimeTouch = 12.0;
   static const TextStyle body = TextStyle(fontFamily: 'Inter', fontSize: 13.0, fontWeight: FontWeight.w400);
+  static const double sizeBody = 13.0;
   static const TextStyle bodySmall = TextStyle(fontFamily: 'Inter', fontSize: 12.0, fontWeight: FontWeight.w400);
+  static const double sizeBodySmall = 12.0;
   static const TextStyle label = TextStyle(fontFamily: 'Inter', fontSize: 12.0, fontWeight: FontWeight.w600);
+  static const double sizeLabel = 12.0;
   static const TextStyle caption = TextStyle(fontFamily: 'Inter', fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.1);
+  static const double sizeCaption = 10.5;
   static const bool captionUppercase = true;
   static const TextStyle meta = TextStyle(fontFamily: 'Inter', fontSize: 11.0, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]);
+  static const double sizeMeta = 11.0;
   static const TextStyle chip = TextStyle(fontFamily: 'Inter', fontSize: 10.0, fontWeight: FontWeight.w600);
+  static const double sizeChip = 10.0;
   static const TextStyle mono = TextStyle(fontFamily: 'JetBrains Mono', fontSize: 12.0, fontWeight: FontWeight.w400);
+  static const double sizeMono = 12.0;
 
   static const double radiusChip = 6.0;
   static const double radiusInput = 10.0;

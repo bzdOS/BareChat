@@ -14,11 +14,8 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/widgets.dart';
 
-/// Corner radius from the bubble-radius setting; 0 (unset) means 12.
-double bubbleRadius() {
-  final r = AppState().doubleOf(SettingKeys.bubbleRadius);
-  return r == 0 ? 12.0 : r;
-}
+/// Corner radius from the bubble-radius setting.
+double bubbleRadius() => AppState().doubleOf(SettingKeys.bubbleRadius);
 
 /// The rounded shape with the small tail corner at the bottom on the sender's
 /// side: right for an outgoing bubble, left for an incoming one.

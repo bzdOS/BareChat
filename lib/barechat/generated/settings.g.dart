@@ -4,6 +4,7 @@
 // Regenerate with: dart run tool/gen.dart
 // ignore_for_file: type=lint,public_member_api_docs,constant_identifier_names
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// One row in the App Settings page (generated from settings.xml).
@@ -13,6 +14,7 @@ class BcSettingRow {
   final num
   defaultValue; // bool: 0/1, double: value, string: unused (see stringDefault)
   final String stringDefault; // only meaningful when type == "string"
+  final num? desktopDefault; // double: the desktop value, when it differs
   final double min, max;
   final int divisions;
   final String label;
@@ -22,6 +24,7 @@ class BcSettingRow {
     required this.key,
     required this.type,
     this.defaultValue = 0,
+    this.desktopDefault,
     this.stringDefault = '',
     this.min = 0,
     this.max = 1,
@@ -30,6 +33,15 @@ class BcSettingRow {
     required this.icon,
     this.page = 'settings',
   });
+
+  /// The value of a setting nobody has chosen, on this platform.
+  num get unchosen =>
+      desktopDefault != null &&
+          (defaultTargetPlatform == TargetPlatform.linux ||
+              defaultTargetPlatform == TargetPlatform.windows ||
+              defaultTargetPlatform == TargetPlatform.macOS)
+      ? desktopDefault!
+      : defaultValue;
 }
 
 /// All settings, grouped by settings-page section (generated).
@@ -37,7 +49,8 @@ const List<BcSettingRow> kSettings = [
   BcSettingRow(
     key: 'fontSize',
     type: 'double',
-    defaultValue: 14.5,
+    defaultValue: 14,
+    desktopDefault: 13,
     min: 11,
     max: 22,
     label: 'Message font size',
@@ -90,7 +103,7 @@ const List<BcSettingRow> kSettings = [
   BcSettingRow(
     key: 'bubbleRadius',
     type: 'double',
-    defaultValue: 12,
+    defaultValue: 14,
     min: 4,
     max: 20,
     divisions: 8,
@@ -579,7 +592,7 @@ bool bcReadBool(SharedPreferences prefs, String key) =>
 /// Reads a persisted double setting (generated).
 double bcReadDouble(SharedPreferences prefs, String key) =>
     prefs.getDouble(key) ??
-    kSettings.firstWhere((s) => s.key == key).defaultValue.toDouble();
+    kSettings.firstWhere((s) => s.key == key).unchosen.toDouble();
 
 /// Reads a persisted string setting (generated).
 String bcReadString(SharedPreferences prefs, String key) =>

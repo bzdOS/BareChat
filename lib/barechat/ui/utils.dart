@@ -725,8 +725,8 @@ List<TextSpan> parseSpoilers(String text, TextStyle baseStyle) {
         style: baseStyle.copyWith(
           // Fixed on purpose: an opaque black bar hides the spoiler text in
           // every theme (also over the black full-screen story viewer).
-          backgroundColor: const Color(0xFF000000),
-          color: const Color(0x00000000),
+          backgroundColor: BCTokens.dark.oledBg0,
+          color: Colors.transparent,
         ),
       ),
     );
@@ -1677,13 +1677,16 @@ Future<void> showRevealableSecretDialog(
             children: [
               SelectableText(
                 revealed ? secret : maskSecret(secret),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                style: const TextStyle(
+                  fontFamily: BCTokens.fontMono,
+                  fontSize: BCTokens.sizeBodySmall,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
                 warning,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: BCTokens.sizeBodySmall,
                   color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -2036,7 +2039,7 @@ class _BCSliderState extends State<BCSlider> {
     final label = widget.label;
     final textStyle = (Theme.of(context).textTheme.bodyMedium ??
             const TextStyle())
-        .copyWith(color: scheme.onPrimary, fontSize: 12);
+        .copyWith(color: scheme.onPrimary, fontSize: BCTokens.sizeBodySmall);
     final divisions = widget.divisions;
 
     return LayoutBuilder(
@@ -2190,7 +2193,7 @@ class _BCSliderPainter extends CustomPainter {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(x - w / 2, top, w, h),
-          const Radius.circular(8),
+          const Radius.circular(BCTokens.radiusButton),
         ),
         Paint()..color = labelColor,
       );

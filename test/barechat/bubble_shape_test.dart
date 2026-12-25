@@ -36,8 +36,8 @@ void main() {
     await AppState().setBool(SettingKeys.compactMode, false);
   });
 
-  test('radius is 12 when the setting is unset and the setting when it is set', () async {
-    expect(bubbleRadius(), 12.0);
+  test('radius is 14 when the setting is unset and the setting when it is set', () async {
+    expect(bubbleRadius(), 14.0);
     await AppState().setDouble(SettingKeys.bubbleRadius, 20);
     expect(bubbleRadius(), 20.0);
   });

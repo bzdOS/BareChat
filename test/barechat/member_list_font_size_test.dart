@@ -89,12 +89,12 @@ void main() {
 
   // covers: REQ-PLAT-037
   group('REQ-PLAT-037: member/contact list honors the font size setting', () {
-    testWidgets('default fontSize (14.5) renders at 14.5', (tester) async {
+    testWidgets('default fontSize (14 on a phone) renders at 14', (tester) async {
       await tester.pumpWidget(const _MemberTitleHarness(displayName: 'Alice'));
       await tester.pumpAndSettle();
 
       final text = tester.widget<Text>(find.text('Alice'));
-      expect(text.style?.fontSize, 14.5);
+      expect(text.style?.fontSize, 14);
     });
 
     testWidgets('bumping the setting to the max (22) changes the rendered '

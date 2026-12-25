@@ -254,7 +254,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: t.sur,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BCTokens.radiusCard),
         border: Border.all(color: t.bd),
       ),
       clipBehavior: Clip.antiAlias,
@@ -273,7 +273,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
               Text(
                 p.title,
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: BCTokens.sizeItemTitle,
                   fontWeight: FontWeight.w700,
                   color: t.ink,
                 ),
@@ -289,14 +289,14 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
                   ),
                   decoration: BoxDecoration(
                     color: t.accSoft,
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(BCTokens.radiusButton),
                   ),
                   child: Text(
                     l10n.agentProviderActive,
                     key: AgentSettingsKeys.agentProviderActive(p.id),
                     style: TextStyle(
                       color: t.acc,
-                      fontSize: 10,
+                      fontSize: BCTokens.sizeChip,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -310,8 +310,8 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
             masked ?? l10n.agentKeyNotSet,
             key: AgentSettingsKeys.agentKeyMasked(p.id),
             style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 10.5,
+              fontFamily: BCTokens.fontMono,
+              fontSize: BCTokens.sizeCaption,
               color: t.ink3,
             ),
           ),
@@ -408,12 +408,15 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
           const SizedBox(height: 16),
           Text(
             l10n.agentKeyNote,
-            style: TextStyle(fontSize: 12, color: t.ink3),
+            style: TextStyle(fontSize: BCTokens.sizeBodySmall, color: t.ink3),
           ),
           Divider(height: 32, color: t.bd),
           Text(l10n.agentWorkTitle, style: head),
           const SizedBox(height: 4),
-          Text(l10n.agentDefaultsNote, style: TextStyle(fontSize: 12, color: t.ink3)),
+          Text(
+            l10n.agentDefaultsNote,
+            style: TextStyle(fontSize: BCTokens.sizeBodySmall, color: t.ink3),
+          ),
           const SizedBox(height: 12),
           InputDecorator(
             decoration: InputDecoration(labelText: l10n.agentProviderLabel),
@@ -533,7 +536,10 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
               Text(
                 l10n.agentAccessEmpty,
                 key: AgentSettingsKeys.agentAccessEmpty,
-                style: TextStyle(fontSize: 12, color: t.ink3),
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: t.ink3,
+                ),
               ),
             ),
           for (final id in _allowedRooms)
@@ -544,7 +550,11 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
                 ListTile(
                   key: AgentSettingsKeys.agentAccessRoom(id),
                   contentPadding: EdgeInsets.zero,
-                  title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   trailing: withSemanticsId(
                     AgentSettingsIds.agentAccessRevoke,
                     IconButton(

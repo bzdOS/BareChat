@@ -69,6 +69,7 @@ String _genSettings(File src, XmlElement root) {
     ..writeln('// Regenerate with: dart run tool/gen.dart')
     ..writeln('// ignore_for_file: type=lint,public_member_api_docs,constant_identifier_names')
     ..writeln()
+    ..writeln("import 'package:flutter/foundation.dart';")
     ..writeln("import 'package:shared_preferences/shared_preferences.dart';")
     ..writeln()
     ..writeln('/// One row in the App Settings page (generated from settings.xml).')
@@ -77,14 +78,23 @@ String _genSettings(File src, XmlElement root) {
     ..writeln('  final String type; // "bool" | "double" | "string"')
     ..writeln('  final num defaultValue; // bool: 0/1, double: value, string: unused (see stringDefault)')
     ..writeln('  final String stringDefault; // only meaningful when type == "string"')
+    ..writeln('  final num? desktopDefault; // double: the desktop value, when it differs')
     ..writeln('  final double min, max;')
     ..writeln('  final int divisions;')
     ..writeln('  final String label;')
     ..writeln('  final String icon;')
     ..writeln('  final String page; // "settings" | "media" | "platform"')
     ..writeln('  const BcSettingRow({required this.key, required this.type, this.defaultValue = 0,')
-    ..writeln('    this.stringDefault = \'\', this.min = 0, this.max = 1, this.divisions = 0, required this.label,')
+    ..writeln('    this.desktopDefault, this.stringDefault = \'\', this.min = 0, this.max = 1, this.divisions = 0, required this.label,')
     ..writeln('    required this.icon, this.page = \'settings\'});')
+    ..writeln()
+    ..writeln('  /// The value of a setting nobody has chosen, on this platform.')
+    ..writeln('  num get unchosen => desktopDefault != null &&')
+    ..writeln('          (defaultTargetPlatform == TargetPlatform.linux ||')
+    ..writeln('              defaultTargetPlatform == TargetPlatform.windows ||')
+    ..writeln('              defaultTargetPlatform == TargetPlatform.macOS)')
+    ..writeln('      ? desktopDefault!')
+    ..writeln('      : defaultValue;')
     ..writeln('}');
 
   // The generated settings list.
@@ -114,7 +124,9 @@ String _genSettings(File src, XmlElement root) {
     final def = type == 'bool'
         ? (s.getAttribute('default') == 'true' ? '1' : '0')
         : (s.getAttribute('default') ?? '0');
+    final desktop = s.getAttribute('desktopDefault');
     buf.writeln("  BcSettingRow(key: '$key', type: '$type', defaultValue: $def,"
+        "${desktop == null ? '' : ' desktopDefault: $desktop,'}"
         "${min.isNotEmpty ? ' min: $min,' : ''}"
         "${max.isNotEmpty ? ' max: $max,' : ''}"
         "${div.isNotEmpty ? ' divisions: $div,' : ''}"
@@ -151,7 +163,7 @@ String _genSettings(File src, XmlElement root) {
     ..writeln('/// Reads a persisted bool setting (generated).')
     ..writeln('bool bcReadBool(SharedPreferences prefs, String key) => prefs.getBool(key) ?? (kSettings.firstWhere((s) => s.key == key).defaultValue == 1);')
     ..writeln('/// Reads a persisted double setting (generated).')
-    ..writeln('double bcReadDouble(SharedPreferences prefs, String key) => prefs.getDouble(key) ?? kSettings.firstWhere((s) => s.key == key).defaultValue.toDouble();')
+    ..writeln('double bcReadDouble(SharedPreferences prefs, String key) => prefs.getDouble(key) ?? kSettings.firstWhere((s) => s.key == key).unchosen.toDouble();')
     ..writeln('/// Reads a persisted string setting (generated).')
     ..writeln('String bcReadString(SharedPreferences prefs, String key) => prefs.getString(key) ?? kSettings.firstWhere((s) => s.key == key).stringDefault;');
 

@@ -132,11 +132,15 @@ class AppState extends ChangeNotifier {
 
   double doubleOf(String key) {
     final cached = _doubles[key];
-    if (cached != null) return cached;
+    if (cached != null && cached != 0) return cached;
     for (final s in kSettings) {
-      if (s.key == key) return s.defaultValue.toDouble();
+      // a stored 0 of a setting that starts above it is "back to default":
+      // the theme reset writes it, and 0 px text is not a choice
+      if (s.key == key && (cached == null || s.min > 0)) {
+        return s.unchosen.toDouble();
+      }
     }
-    return 0;
+    return cached ?? 0;
   }
 
   /// REQ-CALL-003: reads a generated `type="string"` setting (e.g.
@@ -476,7 +480,10 @@ class AppState extends ChangeNotifier {
   Future<void> setManualOrder(bool value) async {
     _manualOrder = value;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setBool(PrefKeys.manualOrder, value);
+    (await SharedPreferences.getInstance()).setBool(
+      PrefKeys.manualOrder,
+      value,
+    );
   }
 
   /// REQ-ROOM-028: which room-list category filter (all/direct/groups/...)
@@ -650,7 +657,7 @@ class AppState extends ChangeNotifier {
         case 'string':
           _settingStrings[s.key] = p.getString(s.key) ?? s.stringDefault;
         default:
-          _doubles[s.key] = p.getDouble(s.key) ?? s.defaultValue.toDouble();
+          _doubles[s.key] = p.getDouble(s.key) ?? s.unchosen.toDouble();
       }
     }
     _recentStickers
@@ -896,7 +903,10 @@ class AppState extends ChangeNotifier {
     try {
       final mode = await backend.getRoomNotificationMode(roomId);
       if ((_modeGeneration[roomId] ?? 0) != generation) return mode != null;
-      _applyModeFlags(roomId, mode == 'mute' || mode == 'mentions' ? mode : null);
+      _applyModeFlags(
+        roomId,
+        mode == 'mute' || mode == 'mentions' ? mode : null,
+      );
       return mode != null;
     } catch (_) {
       return false;
@@ -1127,7 +1137,9 @@ class AppState extends ChangeNotifier {
         }
         if (!_roomSound.containsKey(room.id)) {
           _roomSound[room.id] =
-              (await SharedPreferences.getInstance()).getString('sound_${room.id}') ??
+              (await SharedPreferences.getInstance()).getString(
+                'sound_${room.id}',
+              ) ??
               '';
         }
       }

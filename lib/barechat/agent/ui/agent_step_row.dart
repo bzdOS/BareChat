@@ -49,7 +49,7 @@ class _AgentStepRowState extends State<AgentStepRow> {
       child: Material(
         color: p.sur,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(BCTokens.radiusInput),
           side: BorderSide(color: p.bd),
         ),
         clipBehavior: Clip.antiAlias,
@@ -89,8 +89,8 @@ class _AgentStepRowState extends State<AgentStepRow> {
                         Text(
                           widget.toolName,
                           style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 11.5,
+                            fontFamily: BCTokens.fontMono,
+                            fontSize: BCTokens.sizeMeta,
                             fontWeight: FontWeight.w600,
                             color: p.ink,
                           ),
@@ -104,8 +104,8 @@ class _AgentStepRowState extends State<AgentStepRow> {
                           Text(
                             object,
                             style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11.5,
+                              fontFamily: BCTokens.fontMono,
+                              fontSize: BCTokens.sizeMeta,
                               color: p.ink2,
                             ),
                           ),
@@ -118,7 +118,7 @@ class _AgentStepRowState extends State<AgentStepRow> {
                             oneLine,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11.5, color: p.ink2),
+                            style: TextStyle(fontSize: BCTokens.sizeMeta, color: p.ink2),
                           ),
                         )
                       else
@@ -138,13 +138,13 @@ class _AgentStepRowState extends State<AgentStepRow> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: p.sur2,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(BCTokens.radiusButton),
                       ),
                       child: SelectableText(
                         widget.text,
                         style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 11.5,
+                          fontFamily: BCTokens.fontMono,
+                          fontSize: BCTokens.sizeMeta,
                           color: p.ink,
                         ),
                       ),
@@ -212,7 +212,7 @@ class _AgentTypingPillState extends State<AgentTypingPill>
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
                   color: p.sur,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(BCTokens.radiusCard),
                   border: Border.all(color: p.bd),
                 ),
                 child: AnimatedBuilder(
@@ -248,7 +248,7 @@ class _AgentTypingPillState extends State<AgentTypingPill>
               const SizedBox(width: 10),
               Text(
                 l10n.agentWorking,
-                style: TextStyle(fontSize: 11, color: p.ink3),
+                style: TextStyle(fontSize: BCTokens.sizeMeta, color: p.ink3),
               ),
             ],
           ),

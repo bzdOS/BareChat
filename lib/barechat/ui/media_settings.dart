@@ -8,6 +8,7 @@
 // END_MEDIA_SETTINGS
 
 /// Media settings: auto-display images (#1747), sticker size (#2491), GIF autoplay
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -139,7 +140,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                   _app.boolOf(SettingKeys.autoImages) ? l10n.stateOn : l10n.stateOff,
                 ),
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: BCTokens.sizeBodySmall,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -174,7 +175,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: Text(
               l10n.autoplayPlaysMediaWithoutTapping,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -186,7 +187,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                   ? l10n.imagesLoadInFullWhenMessagesArrive
                   : l10n.imagesLoadAsThumbnails,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -196,7 +197,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: Text(
               l10n.imagesLoadAsThumbnailsForSpeed,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -206,7 +207,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: Text(
               l10n.previewImagesLoadFaster,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -216,7 +217,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: Text(
               l10n.mediaLoadsAsYouScroll,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -270,14 +271,12 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           ListTile(
             title: Text(l10n.bubbleRadius),
             subtitle: Text(
-              '${_app.doubleOf(SettingKeys.bubbleRadius) == 0 ? 12 : _app.doubleOf(SettingKeys.bubbleRadius)}',
+              '${_app.doubleOf(SettingKeys.bubbleRadius)}',
             ),
             trailing: SizedBox(
               width: 150,
               child: withSemanticsId(MediaSettingsIds.bubbleRadiusSlider, BCSlider(
-                value: _app.doubleOf(SettingKeys.bubbleRadius) == 0
-                    ? 12
-                    : _app.doubleOf(SettingKeys.bubbleRadius),
+                value: _app.doubleOf(SettingKeys.bubbleRadius),
                 min: 4,
                 max: 20,
                 onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.bubbleRadius, v)),
@@ -291,7 +290,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: Text(
               l10n.mediaPreferencesApplyToNewMessages,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -301,7 +300,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: Text(
               l10n.downloadingUsesYourDataConnection,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -312,7 +311,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: Text(
               l10n.storage,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: BCTokens.sizeBody,
                 fontWeight: FontWeight.w600,
                 color: Theme.of(context).colorScheme.primary,
               ),
@@ -337,7 +336,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               // even after opening a lot of media without ever pressing "Clear".
               l10n.mediaCacheKeptUnder400MB,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -363,7 +362,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             child: Text(
               l10n.attachmentsReDownloadedExplanation,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),

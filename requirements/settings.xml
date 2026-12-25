@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <module name="settings" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <section id="display" title="Display">
-    <setting key="fontSize" type="double" default="14.5" min="11" max="22"
+    <setting key="fontSize" type="double" default="14" desktopDefault="13" min="11" max="22"
       label="Message font size" icon="format_size" />
     <setting key="compactMode" type="bool" default="false"
       label="Compact mode" icon="space_dashboard" issue="FC #241" />
@@ -55,9 +55,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
          linkPreviews/previewLines above, for media_settings.dart's "Bubble
          radius" slider (message bubble corner radius, read at
          message_bubble.dart via AppState().doubleOf('bubbleRadius')).
-         default="12" matches the == 0 ? 12 : ... fallback the UI used to
-         paper over the bug; min="4" means it can never come back. -->
-    <setting key="bubbleRadius" type="double" default="12" min="4" max="20" divisions="8"
+         default="14" is the bubble of the design system; min="4" means it can never come back. -->
+    <setting key="bubbleRadius" type="double" default="14" min="4" max="20" divisions="8"
       page="media" label="Bubble radius" icon="rounded_corner" />
     <setting key="stickerSize" type="double" default="100" min="50" max="150" divisions="10"
       label="Sticker size" icon="auto_awesome" issue="FC #2491" />

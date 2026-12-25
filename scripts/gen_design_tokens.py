@@ -121,6 +121,7 @@ def generate(xml, xsd):
         if s.get("tabularFigures") == "true":
             args.append("fontFeatures: [FontFeature.tabularFigures()]")
         out.append("  static const TextStyle %s = TextStyle(%s);\n" % (sid, ", ".join(args)))
+        out.append("  static const double size%s = %s;\n" % (cap(sid), num(s.get("size"))))
         if s.get("uppercase") == "true":
             out.append("  static const bool %sUppercase = true;\n" % sid)
     out.append("\n")

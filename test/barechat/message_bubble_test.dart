@@ -2169,10 +2169,10 @@ void main() {
     // would show the new number) — a real, previously undetected
     // regression. `_fontSize` is now a live getter reading
     // AppState().doubleOf(SettingKeys.fontSize) on every use.
-    testWidgets('default (14.5) renders at 14.5', (tester) async {
+    testWidgets('default (14 on a phone) renders at 14', (tester) async {
       await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
       final text = tester.widget<Text>(find.text('hi'));
-      expect(text.style?.fontSize, 14.5);
+      expect(text.style?.fontSize, 14);
     });
 
     testWidgets(

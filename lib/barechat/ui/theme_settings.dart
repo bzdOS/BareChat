@@ -32,7 +32,10 @@ class BCThemeSettings extends StatefulWidget {
 }
 
 class _BCThemeSettingsState extends State<BCThemeSettings> {
-  static const double _defaultFontSize = 14.5;
+  static double get _defaultFontSize => kSettings
+      .firstWhere((s) => s.key == SettingKeys.fontSize)
+      .unchosen
+      .toDouble();
 
   static final Color _defaultAccent = BCTokens.light.accentPurple;
   static final List<(Color, String)> _accentPresets = [

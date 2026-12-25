@@ -938,7 +938,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
               dense: true,
               title: Text(
                 failures[i].eventId,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                style: const TextStyle(fontFamily: BCTokens.fontMono, fontSize: BCTokens.sizeBodySmall),
               ),
               subtitle: Text(failures[i].reason),
             ),
@@ -1061,7 +1061,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsTapAvatarToChange,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1091,7 +1091,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                         Text(
                           l10n.chatViewDirectMessage,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: BCTokens.sizeBodySmall,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -1104,7 +1104,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsDetails,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: BCTokens.sizeBody,
                       fontWeight: FontWeight.w600,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -1115,7 +1115,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsRoomLabel,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       fontWeight: FontWeight.w600,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -1138,7 +1138,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     subtitle: Text(
                       _alias!,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1155,7 +1155,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsAliasIsPublicAddress,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1165,7 +1165,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsAliasIsRoomAddress,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1177,7 +1177,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   title: SelectableText(
                     l10n.roomSettingsRoomIdLabel(widget.roomId),
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: BCTokens.sizeMeta,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1225,7 +1225,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                                           _alias ?? '',
                                         ),
                                         style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: BCTokens.sizeMeta,
                                           color: theme
                                               .colorScheme
                                               .onSurfaceVariant,
@@ -1263,7 +1263,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   subtitle: Text(
                     l10n.roomSettingsPhotosAndVideosShared,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1282,7 +1282,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   subtitle: Text(
                     l10n.roomSettingsOrganizeIntoSpace,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1297,7 +1297,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       _name?.isNotEmpty == true ? _name! : widget.roomId,
                     ),
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: BCTokens.sizeMeta,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1335,7 +1335,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsMembersUnavailableMessage,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.error,
                       ),
                     ),
@@ -1348,7 +1348,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       child: Text(
                         l10n.memberListMembersCount(_memberCount),
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: BCTokens.sizeBody,
                           fontWeight: FontWeight.w600,
                           color: theme.colorScheme.primary,
                         ),
@@ -1360,7 +1360,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsMembersAreThePeople,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1391,7 +1391,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsSearchFindsByNameOrId,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1466,7 +1466,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                                             _memberCount,
                                           ),
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: BCTokens.sizeBodySmall,
                                             color: theme
                                                 .colorScheme
                                                 .onSurfaceVariant,
@@ -1495,7 +1495,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                                       _memberCount.toString(),
                                     ),
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: BCTokens.sizeBodySmall,
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
@@ -1518,7 +1518,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsTipLongPressAvatar,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1531,7 +1531,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                           _pendingInviteCount,
                         ),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: BCTokens.sizeBodySmall,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -1549,7 +1549,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                             ? l10n.roomSettingsYourRoleModerator
                             : l10n.roomSettingsYourRoleMember,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: BCTokens.sizeBodySmall,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -1560,7 +1560,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsModerationToolsInMembersList,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1572,7 +1572,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsRolesControlWhatMembersCanDo,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1588,7 +1588,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                           _membershipLabel(l10n, _membership),
                         ),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: BCTokens.sizeBodySmall,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -1608,7 +1608,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsInviteUsingMatrixId,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1618,7 +1618,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsInvitesSendNotification,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1647,7 +1647,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: SelectableText(
                     'https://matrix.to/#/${_alias ?? widget.roomId}',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1657,7 +1657,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsShareLinkToInvite,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1675,7 +1675,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.notifications,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: BCTokens.sizeBody,
                       fontWeight: FontWeight.w600,
                       color: theme.colorScheme.primary,
                     ),
@@ -1755,7 +1755,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsNotificationSettingsStoredOnDevice,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1765,7 +1765,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.security,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: BCTokens.sizeBody,
                       fontWeight: FontWeight.w600,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -1778,7 +1778,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.encryption,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         fontWeight: FontWeight.w600,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -1791,7 +1791,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsEncryptionProtectsContent,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1802,7 +1802,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsEncryptionProtectsAllMessages,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1835,7 +1835,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsThisRoomIsEncrypted,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1846,7 +1846,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsOnlyVerifiedDevicesCanRead,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1857,7 +1857,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsServerSeesReactionsAndLinks,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1868,7 +1868,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsNotEncryptedAnyoneCanRead,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1886,7 +1886,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsEncryptionIsPermanent,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1941,7 +1941,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsBlockedServersExplanation,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -2005,7 +2005,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Text(
                       l10n.roomSettingsLeavingRemovesFromList,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: BCTokens.sizeBodySmall,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -2026,7 +2026,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   child: Text(
                     l10n.roomSettingsForgetRoomRemovesFromList,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BCTokens.sizeBodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),

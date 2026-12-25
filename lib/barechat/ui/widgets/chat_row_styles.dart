@@ -9,18 +9,30 @@
 // intent: one place, so a row that is not a room cannot come out smaller.
 // END_AI_HEADER
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
+/// The dense sizes of the design are for the desktop; a phone reads larger.
+bool get _touch =>
+    defaultTargetPlatform == TargetPlatform.android ||
+    defaultTargetPlatform == TargetPlatform.iOS;
+
 /// purpose: the name of the row; an unread chat is heavier.
-TextStyle chatRowTitleStyle({bool unread = false}) => TextStyle(
-  fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
-  fontSize: 16,
-);
+TextStyle chatRowTitleStyle({bool unread = false}) =>
+    (_touch ? BCTokens.rowTitleTouch : BCTokens.itemTitle).copyWith(
+      fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
+    );
 
 /// purpose: the second line, muted.
 TextStyle chatRowPreviewStyle(ThemeData theme) =>
-    TextStyle(fontSize: 14, color: theme.colorScheme.onSurfaceVariant);
+    (_touch ? BCTokens.rowPreviewTouch : BCTokens.bodySmall).copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
 
 /// purpose: the time at the end of the name's line.
 TextStyle chatRowTimeStyle(ThemeData theme) =>
-    TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant);
+    (_touch ? BCTokens.rowTimeTouch : BCTokens.meta).copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );

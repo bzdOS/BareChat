@@ -351,6 +351,14 @@ void main() {
       return controller;
     }
 
+    // a lazy list only estimates its end from what it has built
+    Future<void> jumpToEnd(WidgetTester tester, ScrollController c) async {
+      do {
+        c.jumpTo(c.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      } while (c.position.pixels < c.position.maxScrollExtent);
+    }
+
     testWidgets('proves the sweep reaches genuinely below-fold content: a '
         'high-index message is absent before scrolling and present after', (
       tester,
@@ -365,8 +373,7 @@ void main() {
             'if it did, this test would not actually be checking below-the-fold content',
       );
 
-      controller.jumpTo(controller.position.maxScrollExtent);
-      await tester.pumpAndSettle();
+      await jumpToEnd(tester, controller);
 
       expect(
         find.textContaining('MARKER_59'),
@@ -382,8 +389,7 @@ void main() {
         'REQ-THEME-019 already swept (image/sticker/reaction/link/pinned/'
         'outgoing/thread-reply/encrypted)', (tester) async {
       final controller = await pumpTimeline(tester);
-      controller.jumpTo(controller.position.maxScrollExtent);
-      await tester.pumpAndSettle();
+      await jumpToEnd(tester, controller);
 
       // Confirm real below-fold content was actually built before drawing
       // any conclusion from a clean sweep -- an empty result from content
