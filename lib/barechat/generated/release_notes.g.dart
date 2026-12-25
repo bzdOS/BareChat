@@ -23,12 +23,40 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
       ru: 'Закрыто: картинка из чужого сообщения или приглашения могла раскрыть ваш вход на сервер.',
     ),
     BcReleaseNote(
+      en: 'Closed: a link in a message could open more than a web page, and on Android another app could reach the app\'s files through Share.',
+      ru: 'Закрыто: ссылка из сообщения могла открыть не только веб-страницу, а на Android другое приложение через «Поделиться» могло добраться до файлов приложения.',
+    ),
+    BcReleaseNote(
       en: 'A message that came without encryption into an encrypted chat is now marked "Not encrypted".',
       ru: 'Сообщение, пришедшее в зашифрованный чат без шифрования, теперь помечено «Не зашифровано».',
     ),
     BcReleaseNote(
       en: 'App lock: it closes when a Mac window is hidden, pauses after wrong PINs, and notifications show no text.',
       ru: 'Замок приложения: закрывается при скрытии окна на Mac, делает паузу после неверных PIN, в уведомлениях нет текста.',
+    ),
+    BcReleaseNote(
+      en: 'In a chat encrypted later, older messages stand above a line without the red mark, if the server reports when that happened (mrgd does not yet).',
+      ru: 'В чате, где шифрование включили позже, старые сообщения стоят выше черты и без красной пометки, если сервер сообщает, когда это случилось (mrgd пока не сообщает).',
+    ),
+    BcReleaseNote(
+      en: 'Save keeps a file\'s name as sent. Open works for pictures, video, audio, documents and archives; other files are offered for saving.',
+      ru: '«Сохранить» оставляет имя файла как прислано. «Открыть» работает для картинок, видео, звука, документов и архивов, остальное предлагается сохранить.',
+    ),
+    BcReleaseNote(
+      en: 'On Android links, the button for signing in through the browser and files shared from the Files app work.',
+      ru: 'На Android работают ссылки, кнопка входа через браузер и отправка файлов из приложения «Файлы».',
+    ),
+    BcReleaseNote(
+      en: 'Session export needs a passphrase of at least 12 characters; earlier export files still open.',
+      ru: 'Выгрузка сеанса требует фразу не короче 12 знаков; прежние файлы открываются.',
+    ),
+    BcReleaseNote(
+      en: 'Connecting a hub for the first time loads its current state without the history.',
+      ru: 'При первом подключении хаба загружается текущее состояние без истории.',
+    ),
+    BcReleaseNote(
+      en: 'A new agent conversation with no model says so and offers the choice; if the list does not load, you can retry.',
+      ru: 'Новый разговор с агентом без модели говорит об этом и предлагает выбрать; если список не загрузился, можно повторить.',
     ),
     BcReleaseNote(
       en: 'A side rail on a computer and tabs on a phone lead to chats, the hub, discover and settings.',

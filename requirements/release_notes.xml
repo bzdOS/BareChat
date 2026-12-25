@@ -23,12 +23,40 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       <ru>Закрыто: картинка из чужого сообщения или приглашения могла раскрыть ваш вход на сервер.</ru>
     </note>
     <note>
+      <en>Closed: a link in a message could open more than a web page, and on Android another app could reach the app's files through Share.</en>
+      <ru>Закрыто: ссылка из сообщения могла открыть не только веб-страницу, а на Android другое приложение через «Поделиться» могло добраться до файлов приложения.</ru>
+    </note>
+    <note>
       <en>A message that came without encryption into an encrypted chat is now marked &quot;Not encrypted&quot;.</en>
       <ru>Сообщение, пришедшее в зашифрованный чат без шифрования, теперь помечено «Не зашифровано».</ru>
     </note>
     <note>
       <en>App lock: it closes when a Mac window is hidden, pauses after wrong PINs, and notifications show no text.</en>
       <ru>Замок приложения: закрывается при скрытии окна на Mac, делает паузу после неверных PIN, в уведомлениях нет текста.</ru>
+    </note>
+    <note>
+      <en>In a chat encrypted later, older messages stand above a line without the red mark, if the server reports when that happened (mrgd does not yet).</en>
+      <ru>В чате, где шифрование включили позже, старые сообщения стоят выше черты и без красной пометки, если сервер сообщает, когда это случилось (mrgd пока не сообщает).</ru>
+    </note>
+    <note>
+      <en>Save keeps a file's name as sent. Open works for pictures, video, audio, documents and archives; other files are offered for saving.</en>
+      <ru>«Сохранить» оставляет имя файла как прислано. «Открыть» работает для картинок, видео, звука, документов и архивов, остальное предлагается сохранить.</ru>
+    </note>
+    <note>
+      <en>On Android links, the button for signing in through the browser and files shared from the Files app work.</en>
+      <ru>На Android работают ссылки, кнопка входа через браузер и отправка файлов из приложения «Файлы».</ru>
+    </note>
+    <note>
+      <en>Session export needs a passphrase of at least 12 characters; earlier export files still open.</en>
+      <ru>Выгрузка сеанса требует фразу не короче 12 знаков; прежние файлы открываются.</ru>
+    </note>
+    <note>
+      <en>Connecting a hub for the first time loads its current state without the history.</en>
+      <ru>При первом подключении хаба загружается текущее состояние без истории.</ru>
+    </note>
+    <note>
+      <en>A new agent conversation with no model says so and offers the choice; if the list does not load, you can retry.</en>
+      <ru>Новый разговор с агентом без модели говорит об этом и предлагает выбрать; если список не загрузился, можно повторить.</ru>
     </note>
     <note>
       <en>A side rail on a computer and tabs on a phone lead to chats, the hub, discover and settings.</en>

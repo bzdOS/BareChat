@@ -20,9 +20,15 @@ AI chats and reminders, and fixes for people with more than one account.
 
 - A picture in someone else's message or invitation could reveal your sign-in to
   another server.
+- A link or an attachment in a message could open something other than a web
+  page on your device.
+- On Android another app could reach BareChat's own files through "Share".
 - A message sent without encryption into an encrypted chat looked encrypted. It
   is now marked "Not encrypted", and an unencrypted edit no longer changes an
-  encrypted message.
+  encrypted message. In a chat where encryption was turned on later, the older
+  messages stand above a dividing line without that mark, if the server lists
+  the change among the messages. mrgd up to 0.1.2 does not: there the older
+  messages keep the mark.
 - A server address typed without `https://` could be tried without encryption.
   For a server other than your own computer that now happens only if you type
   `http://`.
@@ -96,6 +102,12 @@ AI chats and reminders, and fixes for people with more than one account.
   bus at all is neither encrypted); they were kept as plain text in the app preferences. What you had
   moves once, by itself. The MCP server command is now kept in the platform
   secure storage.
+- Session export asks for a passphrase of at least 12 characters (at least 5 of
+  them different, not digits only) and writes a file only you can read. Files
+  exported earlier still open.
+- Files from chats: "Save" keeps the name and the extension as sent. "Open" in a
+  chat works for pictures, video, audio, documents and archives; for anything else the
+  app offers to save it. What was downloaded for viewing is removed.
 - One's own reaction is shown as final at once, and a refused add or removal
   is said.
 - With the app lock on, notifications carry neither text nor buttons.
@@ -113,7 +125,20 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Fixed
 
-- A sign-in returning from the browser no longer opens Share.
+- Signing in through the browser is finished even if the system closed the app
+  meanwhile.
+- On Android 11 and later links in messages, the map, mail addresses and the
+  button for signing in through the browser did nothing. They open now, and the
+  app says so if they cannot.
+- On Android a file shared from the system Files app is sent. It used to end in
+  "Permission denied", and a text file arrived as a message with its path.
+- Connecting a hub for the first time loads its current state without the
+  history, in small exchanges.
+- A new conversation with the agent that has no model now says so and offers the
+  choice in one tap. The model window opens at once, and if the list does not
+  load it says why and lets you retry.
+- On Android a link into the app, or a sign-in returning from the browser, no
+  longer opens Share.
 - A message waiting to be sent now leaves within seconds once the server is
   reachable again, instead of waiting out the old connection.
 - In encrypted rooms, a device the recipient had only just added could be unable
@@ -146,8 +171,9 @@ AI chats and reminders, and fixes for people with more than one account.
   refusal stays in the list with its reason and can be retried or cancelled.
 - A file being sent could be lost on an account switch, a restart or the closing
   of the window. It now stays in its chat: sent, or shown as not sent with retry
-  and cancel (by name only, without retry, if the app no longer has the file). Signing out erases the store, so you are told first how many files
-  would be lost.
+  and cancel (by name only, without retry, if the app no longer has the file).
+  Signing out erases the store, so you are told first how many files would be
+  lost.
 - A reply or "mark as read" from a notification now goes from the account the
   notification was shown for. A reply that cannot be sent stays as a draft.
 - Calls, live location and the agent's reading tools no longer carry over to
