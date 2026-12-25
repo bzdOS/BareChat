@@ -31,6 +31,14 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
       ru: 'Новый дизайн: светлая тема и настройки с разделами в широком окне.',
     ),
     BcReleaseNote(
+      en: 'On a computer the default text size is now 13; a size you chose yourself stays.',
+      ru: 'Размер текста на компьютере по умолчанию теперь 13; выбранный вами сохраняется.',
+    ),
+    BcReleaseNote(
+      en: 'The accent color chosen in the settings now takes effect, and is adjusted so that it stays readable.',
+      ru: 'Выбранный в настройках цвет акцента теперь действует и подгоняется так, чтобы оставаться читаемым.',
+    ),
+    BcReleaseNote(
       en: 'AI chats, reminders and nicknames are now stored encrypted.',
       ru: 'Переписка с ИИ, напоминания и прозвища теперь хранятся в зашифрованном виде.',
     ),

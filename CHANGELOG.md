@@ -37,6 +37,8 @@ accounts.
 
 - **New design.** A light theme with a white work area, one layout of surfaces
   in both themes, and settings with sections beside the page in a wide window.
+- Buttons, fields, cards and dialogs have one shape and size in every screen.
+- On a computer the default text size is now 13; a size you chose yourself stays.
 - **AI chats, reminders, their histories and nicknames are stored encrypted**,
   in the same way as messages; they were kept as plain text in the app
   preferences. What you had moves once, by itself.
@@ -54,6 +56,9 @@ accounts.
 
 ### Fixed
 
+- The accent color chosen in the settings now takes effect (in 0.7.0 the choice
+  changed nothing). A color that would be hard to read is adjusted until it is
+  readable.
 - A deletion of a selected message that the server refuses is now said.
 - An Android device without a UnifiedPush distributor could stand for seconds at
   start.
