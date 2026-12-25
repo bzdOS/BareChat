@@ -28,7 +28,6 @@ ELSEWHERE = {
     'check_ui_snapshot.py': ('scripts/ci.sh', 'needs snapshots taken on a device'),
     'check_worktree_clean.py': ('scripts/ci.sh', 'red on the leftovers of other runs in a working tree'),
     'check_no_private.py': ('scripts/ci.sh', 'red on an address in a vendored file that is pinned byte for byte'),
-    'check_static_ui_lint.py': ('scripts/ci.sh', 'red until the hub and bubble redesign land'),
 }
 # Run by a person, on files only a person has.
 BY_HAND = {

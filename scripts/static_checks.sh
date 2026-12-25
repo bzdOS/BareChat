@@ -25,6 +25,7 @@ CHECKS=(
   check_prefs_writes.py test_check_prefs_writes.py check_pref_key_literals.py
   check_ui_file_size.py test_check_ui_file_size.py check_ui_logic.py
   check_design_literals.py test_check_design_literals.py check_theme_contrast.py
+  check_static_ui_lint.py
   test_gen_design_icons.py
   check_route_reachability.py check_backend_reachability.py check_settings_reachability.py
   check_core_bypass.py check_queue_resume_gate.py check_unencrypted_banner_guard.py
