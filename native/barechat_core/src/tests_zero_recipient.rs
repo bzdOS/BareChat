@@ -457,7 +457,7 @@ mod zero_recipient_retry {
         assert!(f.hs.puts.lock().unwrap().is_empty(), "nothing sent");
         assert!(f.hs.uploads.lock().unwrap().is_empty(), "nothing uploaded");
         assert!(held_media_file_exists(&db, &txn), "the core holds the bytes");
-        assert_eq!(outbox_failed_txns(&db), vec![txn.clone()]);
+        assert_eq!(outbox_failed_txns(&db).unwrap(), vec![txn.clone()]);
         let list = pending_sends_json_with_outbox(&f.room.client(), &f.room, Some(&db), None).await.expect("list");
         let e = list.iter().find(|e| e["transaction_id"] == txn.as_str()).expect("listed");
         assert_eq!(e["kind"], "media", "{e}");
@@ -481,7 +481,7 @@ mod zero_recipient_retry {
         assert!(puts[0].contains(&txn), "same txn on the wire: {} vs {txn}", puts[0]);
         assert_eq!(f.hs.uploads.lock().unwrap().len(), 1, "exactly one upload");
         assert!(!held_media_file_exists(&db, &txn), "bytes file deleted after the queue took it");
-        assert!(outbox_failed_txns(&db).is_empty(), "row deleted");
+        assert!(outbox_failed_txns(&db).unwrap().is_empty(), "row deleted");
         // A second retry has nothing to send.
         let (res, _) = retry_failed_outbox_send(&st, &db, None, &f.room.client(), &f.hs.room_id, &txn).await.expect("retry2");
         assert_eq!(res, "not_found");

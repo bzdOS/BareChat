@@ -253,7 +253,7 @@ mod media_guard {
         let rid = RoomId::parse(f.room.room_id().as_str()).unwrap();
         crate::outbox::abort_pending_send_and_forget(&f.room.client(), Some(&db), &rid, txn).await.expect("abort");
         assert!(!crate::outbox::held_media_file_exists(&db, txn), "bytes file deleted");
-        assert!(!crate::outbox::outbox_failed_txns(&db).iter().any(|t| t == txn), "row deleted");
+        assert!(!crate::outbox::outbox_failed_txns(&db).unwrap().iter().any(|t| t == txn), "row deleted");
         assert!(pending(f).await.iter().all(|e| e["transaction_id"] != txn), "gone from the list");
     }
 
@@ -304,7 +304,7 @@ mod media_guard {
         assert!(puts[0].contains(&txn), "same txn on the wire: {} vs {txn}", puts[0]);
         assert_eq!(f.uploads.load(std::sync::atomic::Ordering::SeqCst), 1, "exactly one upload");
         assert!(!crate::outbox::held_media_file_exists(&db, &txn), "bytes file deleted");
-        assert!(crate::outbox::outbox_failed_txns(&db).is_empty(), "row deleted");
+        assert!(crate::outbox::outbox_failed_txns(&db).unwrap().is_empty(), "row deleted");
     }
 
     /// M3 for an upload that is refused and then discarded: nothing is left.
@@ -395,12 +395,12 @@ mod media_guard {
         assert!(!on_disk.windows(15).any(|w| w == b"PLAINTEXT-BYTES"), "bytes are encrypted at rest");
         let row_raw = std::fs::read(std::path::Path::new(&db).join("outbox.sqlite3")).unwrap();
         assert!(!row_raw.windows(14).any(|w| w == b"secret caption"), "row body is encrypted at rest");
-        let back = crate::outbox::held_media_load(&db, Some(&key), f.room.room_id().as_str(), &txn).expect("load with the key");
+        let back = crate::outbox::held_media_load(&db, Some(&key), f.room.room_id().as_str(), &txn).expect("readable").expect("load with the key");
         assert_eq!(back.data, b"PLAINTEXT-BYTES");
         assert_eq!(back.thumb.as_deref(), Some(&b"THUMB-BYTES"[..]));
         assert_eq!(back.caption, "secret caption");
         assert_eq!(back.mime, "image/png");
-        assert!(crate::outbox::held_media_load(&db, Some(&[8u8; 32]), f.room.room_id().as_str(), &txn).is_none(), "wrong key opens nothing");
+        assert!(!matches!(crate::outbox::held_media_load(&db, Some(&[8u8; 32]), f.room.room_id().as_str(), &txn), Ok(Some(_))), "wrong key opens nothing");
     }
 
     /// The video note's raw enqueue must store the request under the transaction

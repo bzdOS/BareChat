@@ -1931,7 +1931,8 @@
         _stringArgsIsolate('barechat_get_pending_sends', address, [roomId]));
     final data = jsonDecode(json);
     if (data is List) return data.cast<Map<String, dynamic>>();
-    return const [];
+    // Not an empty list: the chat keeps what it shows (REQ-CHAT-064).
+    throw _coreError(data is Map ? '${data['error']}' : 'GetPendingSends');
   }
   /// A `int f(handle, args...)` core call (0 is success) off the UI isolate,
   /// under the dispose guard. Result `[code, error]`, the error read on the

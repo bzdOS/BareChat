@@ -573,8 +573,8 @@ functions:
   # REQ-CHAT-064/065: list a room's still-pending (durably queued, not yet
   # confirmed sent) messages — see barechat_get_pending_sends's own doc
   # comment in native/barechat_core/src/lib.rs, and MatrixBackend.getPendingSends.
-  # REQ-CHAT-064/065: see MatrixBackend.getPendingSends. `result: list`: an
-  # error answer is the documented empty list.
+  # REQ-CHAT-064/065: see MatrixBackend.getPendingSends. An error answer
+  # throws: an empty list would take the unsent messages off the screen.
   - name: barechat_get_pending_sends
     params:
       - {name: handle, type: pointer}

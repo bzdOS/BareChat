@@ -63,28 +63,33 @@ pub(crate) fn outbox_mark_failed(db_path: &str, txn_id: &str, reason: &str) -> R
 
 /// True when the outbox row `txn_id` exists and is marked failed.
 pub(crate) fn outbox_row_is_failed(db_path: &str, txn_id: &str) -> bool {
-    let Ok(conn) = outbox_open(db_path) else { return false };
+    use rusqlite::OptionalExtension;
+    // empty-on-error: unreadable counts as failed, the row is kept until it can be read.
+    let Ok(conn) = outbox_open(db_path) else { return true };
     conn.query_row(
         "SELECT failed_reason IS NOT NULL FROM outbox WHERE txn_id = ?1",
         rusqlite::params![txn_id],
         |r| r.get::<_, bool>(0),
     )
-    .unwrap_or(false)
+    .optional()
+    .map_or(true, |row| row.unwrap_or(false))
 }
 
 /// Whether there is an outbox row under `txn_id`.
+// empty-on-error: "no" only lets the caller's own send go on, under the same id.
 pub(crate) fn outbox_has_row(db_path: &str, txn_id: &str) -> bool {
     let Ok(conn) = outbox_open(db_path) else { return false };
     conn.query_row("SELECT 1 FROM outbox WHERE txn_id = ?1", rusqlite::params![txn_id], |_| Ok(())).is_ok()
 }
 
 /// The transaction ids of the outbox rows marked failed.
-pub(crate) fn outbox_failed_txns(db_path: &str) -> Vec<String> {
-    let Ok(conn) = outbox_open(db_path) else { return Vec::new() };
-    let Ok(mut st) = conn.prepare("SELECT txn_id FROM outbox WHERE failed_reason IS NOT NULL") else { return Vec::new() };
-    st.query_map([], |r| r.get::<_, String>(0))
-        .map(|rows| rows.filter_map(|r| r.ok()).collect())
-        .unwrap_or_default()
+pub(crate) fn outbox_failed_txns(db_path: &str) -> Result<Vec<String>, String> {
+    // An error is not "no failed rows": a caller that took it so would hide
+    // the user's unsent messages, or send them unasked.
+    let conn = outbox_open(db_path)?;
+    let mut st = conn.prepare("SELECT txn_id FROM outbox WHERE failed_reason IS NOT NULL").map_err(|e| e.to_string())?;
+    let rows = st.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
 }
 
 /// Format tag of an encrypted outbox row. Distinct from
@@ -319,16 +324,14 @@ pub(crate) fn abort_tombstone_delete(db_path: &str, txn_id: &str) -> Result<(), 
     Ok(())
 }
 
-pub(crate) fn abort_tombstone_has(db_path: &str, txn_id: &str) -> bool {
-    let Ok(conn) = outbox_open(db_path) else { return false };
-    conn.query_row(
-        "SELECT 1 FROM abort_redact_tombstone WHERE txn_id = ?1",
-        rusqlite::params![txn_id],
-        |_| Ok(true),
-    )
-    .unwrap_or(false)
+pub(crate) fn abort_tombstone_has(db_path: &str, txn_id: &str) -> Result<bool, String> {
+    let conn = outbox_open(db_path)?;
+    conn.prepare("SELECT 1 FROM abort_redact_tombstone WHERE txn_id = ?1")
+        .and_then(|mut st| st.exists(rusqlite::params![txn_id]))
+        .map_err(|e| e.to_string())
 }
 
+// empty-on-error: tombstones are only dropped from this list; none read, none dropped.
 pub(crate) fn abort_tombstone_list(db_path: &str) -> Vec<(String, String)> {
     let Ok(conn) = outbox_open(db_path) else { return Vec::new() };
     let Ok(mut st) = conn.prepare("SELECT room, txn_id FROM abort_redact_tombstone ORDER BY created_at") else { return Vec::new() };
@@ -359,7 +362,7 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
     // A row marked failed is the user's to retry or discard: replaying it here
     // would send the message the user was told had failed, and a later Retry
     // would then send it a second time.
-    let failed = outbox_failed_txns(&db);
+    let Ok(failed) = outbox_failed_txns(&db) else { return };
     for (room_id, txn_id, content, event_type) in rows {
         if failed.contains(&txn_id) { continue; }
         // A held media send is replayed only by its own Retry (its bytes live
@@ -371,10 +374,9 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
                     // The send queue already holds this transaction and
                     // delivers it itself once enabled: enqueuing it again
                     // would put a second copy on the server.
-                    if let Ok((echoes, _)) = room.send_queue().subscribe().await {
-                        if echoes.iter().any(|e| e.transaction_id.to_string() == txn_id) {
-                            continue;
-                        }
+                    let Ok((echoes, _)) = room.send_queue().subscribe().await else { continue };
+                    if echoes.iter().any(|e| e.transaction_id.to_string() == txn_id) {
+                        continue;
                     }
                     let owned: ruma_common::OwnedTransactionId = txn_id.clone().into();
                     let res = match send_event_cancellable(&bc.account, &room, &event_type, val, Some(owned), None).await {
@@ -589,13 +591,13 @@ pub(crate) async fn rooms_with_dependents(client: &Client) -> Vec<ruma::OwnedRoo
 }
 
 /// A failed outbox row of `room_id` (see [FAILED_BEFORE_QUEUE]) by its transaction id:
-/// (content JSON, event type), or None when there is none.
-pub(crate) fn failed_outbox_row(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str) -> Option<(String, String)> {
-    if !outbox_failed_txns(db).iter().any(|t| t == txn_id) { return None; }
-    outbox_list_typed_with_key(db, key).ok()?
+/// (content JSON, event type), None when there is none, an error when the outbox cannot be read.
+pub(crate) fn failed_outbox_row(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str) -> Result<Option<(String, String)>, String> {
+    if !outbox_failed_txns(db)?.iter().any(|t| t == txn_id) { return Ok(None); }
+    Ok(outbox_list_typed_with_key(db, key)?
         .into_iter()
         .find(|(room, txn, _, _)| room == room_id && txn == txn_id)
-        .map(|(_, _, content, event_type)| (content, event_type))
+        .map(|(_, _, content, event_type)| (content, event_type)))
 }
 
 /// Resends a send that failed before the queue took it, by its transaction id:
@@ -612,7 +614,7 @@ pub(crate) async fn retry_failed_outbox_send(
     room_id: &str,
     txn_id: &str,
 ) -> Result<(&'static str, Option<String>), String> {
-    let Some((content, event_type)) = failed_outbox_row(db, key, room_id, txn_id) else { return Ok(("not_found", None)) };
+    let Some((content, event_type)) = failed_outbox_row(db, key, room_id, txn_id)? else { return Ok(("not_found", None)) };
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     let room = client.get_room(&rid).ok_or_else(|| "room not found".to_string())?;
     if event_type == HELD_MEDIA_EVENT_TYPE {
@@ -676,7 +678,14 @@ pub(crate) async fn maybe_redact_aborted_confirm(
     event_id: &ruma_common::OwnedEventId,
 ) -> bool {
     let Some(db) = db_path else { return false; };
-    if !abort_tombstone_has(db, txn_id) { return false; }
+    // The only chance to learn the event id: an unreadable outbox is asked again.
+    let mut asked = abort_tombstone_has(db, txn_id);
+    for _ in 0..3 {
+        if asked.is_ok() { break; }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        asked = abort_tombstone_has(db, txn_id);
+    }
+    if asked != Ok(true) { return false; }
     match room.redact(event_id, None, None).await {
         Ok(_) => { let _ = abort_tombstone_delete(db, txn_id); true }
         Err(_) => {
@@ -863,7 +872,8 @@ pub(crate) fn held_media_remove_files(db_path: &str, txn_id: &str) {
 
 /// True when the byte file of the held media send `txn_id` exists.
 pub(crate) fn held_media_file_exists(db_path: &str, txn_id: &str) -> bool {
-    held_media_path(db_path, txn_id, "bin").is_some_and(|p| p.exists())
+    // A file that cannot be asked about is not a missing one.
+    held_media_path(db_path, txn_id, "bin").is_some_and(|p| p.try_exists().unwrap_or(true))
 }
 
 fn write_held_file(db: &str, txn_id: &str, room: &str, ext: &str, bytes: &[u8], key: Option<&[u8; 32]>) -> Result<(), String> {
@@ -879,17 +889,19 @@ fn write_held_file(db: &str, txn_id: &str, room: &str, ext: &str, bytes: &[u8], 
     }
 }
 
-fn read_held_file(db: &str, txn_id: &str, room: &str, ext: &str, key: Option<&[u8; 32]>) -> Option<Vec<u8>> {
-    let path = held_media_path(db, txn_id, ext)?;
-    let raw = std::fs::read(path).ok()?;
-    match key {
-        Some(key) => {
-            let text = String::from_utf8(raw).ok()?;
-            let plain = decrypt_outbox_content(&text, txn_id, &format!("{room}#{ext}"), key)?;
-            BASE64_STANDARD.decode(plain).ok()
-        }
-        None => Some(raw),
-    }
+/// Ok(None) only when there is no such file; anything else unreadable is an error.
+fn read_held_file(db: &str, txn_id: &str, room: &str, ext: &str, key: Option<&[u8; 32]>) -> Result<Option<Vec<u8>>, String> {
+    let path = held_media_path(db, txn_id, ext).ok_or_else(|| "bad transaction id".to_string())?;
+    let raw = match std::fs::read(path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("held file not read: {e}")),
+    };
+    let Some(key) = key else { return Ok(Some(raw)) };
+    let unreadable = || "held file not decrypted".to_string();
+    let text = String::from_utf8(raw).map_err(|_| unreadable())?;
+    let plain = decrypt_outbox_content(&text, txn_id, &format!("{room}#{ext}"), key).ok_or_else(unreadable)?;
+    BASE64_STANDARD.decode(plain).map(Some).map_err(|_| unreadable())
 }
 
 fn held_msgtype(mime: &str) -> &'static str {
@@ -953,16 +965,23 @@ pub(crate) fn held_media_store_as(db: &str, key: Option<&[u8; 32]>, src: &HeldMe
 }
 
 /// Reads a held media send back: the parameters from its failed row, the bytes from its files.
-pub(crate) fn held_media_load(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str) -> Option<HeldMediaSource> {
-    let (content, event_type) = failed_outbox_row(db, key, room_id, txn_id)?;
-    if event_type != HELD_MEDIA_EVENT_TYPE { return None; }
-    let v: serde_json::Value = serde_json::from_str(&content).ok()?;
+/// Ok(None): nothing to send again. Err: the outbox or the file could not be
+/// read, nothing is known and nothing may be dropped.
+pub(crate) fn held_media_load(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str) -> Result<Option<HeldMediaSource>, String> {
+    let Some((content, event_type)) = failed_outbox_row(db, key, room_id, txn_id)? else { return Ok(None) };
+    held_media_source(db, key, room_id, txn_id, &content, &event_type)
+}
+
+fn held_media_source(db: &str, key: Option<&[u8; 32]>, room_id: &str, txn_id: &str, content: &str, event_type: &str) -> Result<Option<HeldMediaSource>, String> {
+    if event_type != HELD_MEDIA_EVENT_TYPE { return Ok(None); }
+    let v: serde_json::Value = serde_json::from_str(content).map_err(|e| format!("held row not read: {e}"))?;
     let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-    let data = read_held_file(db, txn_id, room_id, "bin", key)?;
+    let Some(data) = read_held_file(db, txn_id, room_id, "bin", key)? else { return Ok(None) };
+    // A lost thumbnail does not lose the file: it goes without one.
     let thumb = if v.get("has_thumb").and_then(|b| b.as_bool()).unwrap_or(false) {
-        Some(read_held_file(db, txn_id, room_id, "thumb", key)?)
+        read_held_file(db, txn_id, room_id, "thumb", key)?
     } else { None };
-    Some(HeldMediaSource {
+    Ok(Some(HeldMediaSource {
         room_id: room_id.to_string(),
         fname: s("filename"),
         mime: s("mime"),
@@ -972,7 +991,7 @@ pub(crate) fn held_media_load(db: &str, key: Option<&[u8; 32]>, room_id: &str, t
         thumb_mime: s("thumb_mime"),
         data,
         thumb,
-    })
+    }))
 }
 
 /// [retry_failed_outbox_send] for a held media send: the same media send path
@@ -990,7 +1009,7 @@ async fn retry_held_media_send(
     room_id: &str,
     txn_id: &str,
 ) -> Result<(&'static str, Option<String>), String> {
-    let Some(src) = held_media_load(db, key, room_id, txn_id) else {
+    let Some(src) = held_media_load(db, key, room_id, txn_id)? else {
         let _ = outbox_delete(db, txn_id);
         return Ok(("bytes_gone", None));
     };
@@ -1014,5 +1033,68 @@ async fn retry_held_media_send(
         Err(_) => Ok(("retried", None)),
         // Queued, sent, wedged in the queue (which holds it now) or cancelled.
         Ok(_) => Ok(("retried", None)),
+    }
+}
+
+#[cfg(test)]
+mod unreadable_outbox_tests {
+    use super::*;
+
+    fn held(db: &str, thumb: bool) -> String {
+        held_media_store(db, None, &HeldMediaSource {
+            room_id: "!r:localhost".into(), fname: "a.png".into(), mime: "image/png".into(),
+            caption: String::new(), reply_event_id: String::new(), info_json: "{}".into(),
+            thumb_mime: "image/png".into(), data: vec![1; 8], thumb: thumb.then(|| vec![2; 4]),
+        }).expect("held")
+    }
+
+    fn folder(name: &str) -> String {
+        let d = std::env::temp_dir().join(format!("bc-outbox-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d.to_str().unwrap().to_owned()
+    }
+
+    /// A writer holding the file past the wait: an error, not an empty list.
+    #[test]
+    fn a_locked_outbox_does_not_empty_the_failed_list() {
+        let db = folder("long");
+        let txn = held(&db, false);
+        let writer = outbox_open(&db).unwrap();
+        writer.execute_batch("BEGIN EXCLUSIVE; UPDATE outbox SET created_at = 1;").unwrap();
+        assert!(outbox_failed_txns(&db).is_err());
+        writer.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(outbox_failed_txns(&db), Ok(vec![txn]));
+        let _ = std::fs::remove_dir_all(db);
+    }
+
+    /// An outbox that cannot be read is an error, never "nothing there".
+    #[test]
+    fn an_unreadable_outbox_is_an_error_not_an_empty_one() {
+        let db = folder("broken");
+        let txn = held(&db, false);
+        std::fs::write(format!("{db}/outbox.sqlite3"), [7u8; 4096]).unwrap();
+        assert!(outbox_failed_txns(&db).is_err());
+        assert!(held_media_load(&db, None, "!r:localhost", &txn).is_err());
+        assert!(abort_tombstone_has(&db, &txn).is_err());
+        assert!(outbox_row_is_failed(&db, &txn), "kept until it can be read");
+        let _ = std::fs::remove_dir_all(db);
+    }
+
+    /// Only a file proven absent is "gone"; a lost thumbnail does not take it.
+    #[test]
+    fn held_bytes_are_gone_only_when_the_file_is() {
+        let db = folder("bytes");
+        let txn = held(&db, true);
+        let file = |ext: &str| format!("{db}/held_media/{txn}.{ext}");
+        let load = || held_media_load(&db, None, "!r:localhost", &txn);
+        std::fs::remove_file(file("thumb")).unwrap();
+        assert!(load().unwrap().is_some_and(|s| s.thumb.is_none() && s.data.len() == 8));
+        std::fs::remove_file(file("bin")).unwrap();
+        std::fs::create_dir(file("bin")).unwrap();
+        assert!(load().is_err(), "unreadable, not gone");
+        std::fs::remove_dir(file("bin")).unwrap();
+        assert!(load().unwrap().is_none());
+        let _ = std::fs::remove_dir_all(db);
     }
 }

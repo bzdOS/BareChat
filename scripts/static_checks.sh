@@ -12,6 +12,7 @@ cd "$ROOT" || exit 2
 
 # Each a script under scripts/, run as `python3 -E -s` (some import a sibling check).
 CHECKS=(
+  check_store_reads.py
   check_gen.py check_schema_gen.py check_schema_xsd.py
   check_ffi_snapshot.py check_ffi_types.py check_raw_ffi_arity.py check_room_keys.py
   check_arb_integrity.py check_l10n_orphan_keys.py check_l10n_unused_keys.py check_l10n_review_status.py

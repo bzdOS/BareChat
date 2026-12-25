@@ -53,19 +53,21 @@ pub(crate) fn mark(db: &str, key: Option<&[u8; 32]>, txn: &str, src: &HeldMediaS
 
 /// The send ended, however it ended: nothing to look for at the next opening.
 pub(crate) fn unmark(db: &str, txn: &str) {
+    // empty-on-error: a write; a mark left behind is looked at again at the next opening.
     if let Ok(conn) = open(db) {
         let _ = conn.execute("DELETE FROM media_marks WHERE txn_id = ?1", rusqlite::params![txn]);
     }
 }
 
-fn marks(db: &str, key: Option<&[u8; 32]>) -> Vec<(String, String, serde_json::Value)> {
-    let Ok(conn) = open(db) else { return Vec::new() };
-    let Ok(mut st) = conn.prepare("SELECT txn_id, room, content FROM media_marks") else { return Vec::new() };
+fn marks(db: &str, key: Option<&[u8; 32]>) -> Result<Vec<(String, String, serde_json::Value)>, String> {
+    let conn = open(db)?;
+    let mut st = conn.prepare("SELECT txn_id, room, content FROM media_marks").map_err(|e| e.to_string())?;
     let rows: Vec<(String, String, String)> = st
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-        .map(|rows| rows.filter_map(Result::ok).collect())
-        .unwrap_or_default();
-    rows.into_iter()
+        .map_err(|e| e.to_string())?
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter()
         .filter_map(|(txn, room, content)| {
             let plain = match key {
                 Some(key) => outbox::decrypt_outbox_content(&content, &txn, &room, key)?,
@@ -73,7 +75,7 @@ fn marks(db: &str, key: Option<&[u8; 32]>) -> Vec<(String, String, serde_json::V
             };
             Some((txn, room, serde_json::from_str(&plain).ok()?))
         })
-        .collect()
+        .collect())
 }
 
 fn own_id(d: &DependentQueuedRequest) -> String {
@@ -113,14 +115,34 @@ fn records_of(txn: &str, requests: &[QueuedRequest], dependents: &[DependentQueu
     }
 }
 
-async fn cached(client: &Client, request: &MediaRequestParameters) -> Option<Vec<u8>> {
-    client.media_store().lock().await.ok()?.get_media_content(request).await.ok()?
+/// Ok(None): the media store does not have it. Err: it could not be asked.
+async fn cached(client: &Client, request: &MediaRequestParameters) -> Result<Option<Vec<u8>>, String> {
+    let store = client.media_store().lock().await.map_err(|e| e.to_string())?;
+    store.get_media_content(request).await.map_err(|e| e.to_string())
 }
+
+const READ_TRIES: u32 = 5;
+const BETWEEN_TRIES: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Run before the send queue of a freshly opened store does anything.
 pub(crate) async fn reconcile(db: &str, key: Option<&[u8; 32]>, client: &Client) {
-    let marked = marks(db, key);
-    let kept: HashSet<String> = outbox::outbox_failed_txns(db)
+    // This pass runs once an opening, so a busy outbox is asked again. Still
+    // unreadable: touch nothing, the next opening looks again.
+    let mut left = READ_TRIES;
+    let (marked, failed) = loop {
+        match (marks(db, key), outbox::outbox_failed_txns(db)) {
+            (Ok(m), Ok(f)) => break (m, f),
+            (Err(e), _) | (_, Err(e)) => {
+                left -= 1;
+                if left == 0 {
+                    tracing::warn!("unfinished sends not looked at: {e}");
+                    return;
+                }
+                tokio::time::sleep(BETWEEN_TRIES).await;
+            }
+        }
+    };
+    let kept: HashSet<String> = failed
         .into_iter()
         .filter(|txn| outbox::held_media_file_exists(db, txn))
         .collect();
@@ -199,7 +221,9 @@ async fn keep_unsent(
         if let QueuedRequestKind::MediaUpload { cache_key, thumbnail_source, .. } = &r.kind {
             // The file itself, not its thumbnail: the upload that follows one.
             if data.is_none() || thumbnail_source.is_some() {
-                data = cached(client, cache_key).await.or(data);
+                // Not read: leave the queue's records alone.
+                let Ok(found) = cached(client, cache_key).await else { return false };
+                data = found.or(data);
             }
         }
     }
@@ -207,7 +231,8 @@ async fn keep_unsent(
         && let Some((_, upload)) = &echo
     {
         let source = MediaSource::Plain(format!("mxc://send-queue.localhost/{upload}").into());
-        data = cached(client, &MediaRequestParameters { source, format: MediaFormat::File }).await;
+        let Ok(found) = cached(client, &MediaRequestParameters { source, format: MediaFormat::File }).await else { return false };
+        data = found;
     }
     let mime = noted
         .and_then(|n| n.get("mime"))
@@ -230,9 +255,20 @@ async fn keep_unsent(
         data: Vec::new(),
         thumb: None,
     };
-    let written = match data {
-        Some(data) => outbox::held_media_store_as(db, key, &HeldMediaSource { data, ..src }, txn),
-        None => outbox::held_entry_without_file(db, key, &src, txn),
-    };
-    written.map_err(|e| tracing::warn!("unfinished send not kept: {e}")).is_ok()
+    let with_file = data.is_some();
+    let src = HeldMediaSource { data: data.unwrap_or_default(), ..src };
+    for left in (0..READ_TRIES).rev() {
+        let written = if with_file {
+            outbox::held_media_store_as(db, key, &src, txn)
+        } else {
+            outbox::held_entry_without_file(db, key, &src, txn)
+        };
+        let Err(e) = written else { return true };
+        if left == 0 {
+            tracing::warn!("unfinished send not kept: {e}");
+        } else {
+            tokio::time::sleep(BETWEEN_TRIES).await;
+        }
+    }
+    false
 }

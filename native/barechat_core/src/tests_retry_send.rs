@@ -468,7 +468,15 @@ mod retry_pending_send_tests {
         let (c, rt) = client_of(addr);
         rt.block_on(async {
             let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
-            crate::timeline::pending_sends_json_with_outbox(&c, &room, Some(dir), None).await.unwrap()
+            // An unreadable outbox answers with an error, never with a shorter
+            // list: ask again, as the window does.
+            for _ in 0..HANG_GUARD_TRIES {
+                if let Ok(entries) = crate::timeline::pending_sends_json_with_outbox(&c, &room, Some(dir), None).await {
+                    return entries;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            panic!("the list could not be read")
         })
     }
 
@@ -551,6 +559,28 @@ mod retry_pending_send_tests {
             teardown(addr, store, server).await;
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// Retry of a held file whose bytes cannot be read now answers with an
+    /// error and drops nothing.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_retry_over_unreadable_bytes_keeps_the_held_send() {
+        let (addr, store, server, st) = setup("unread", 200, 200).await;
+        let dir = store.clone();
+        tokio::task::spawn_blocking(move || {
+            crate::outbox::held_media_store_as(&dir, None, &source(), "txn-unread").expect("held");
+            let bin = format!("{dir}/held_media/txn-unread.bin");
+            std::fs::remove_file(&bin).unwrap();
+            std::fs::create_dir(&bin).unwrap();
+            let room = CString::new(ROOM).unwrap();
+            let txn = CString::new("txn-unread").unwrap();
+            let out = barechat_retry_pending_send(addr as *mut BareChatClient, room.as_ptr(), txn.as_ptr());
+            let out = unsafe { CStr::from_ptr(out) }.to_string_lossy().into_owned();
+            assert!(out.contains("error") && !out.contains("bytes_gone"), "{out}");
+            assert!(listed(addr, &dir).iter().any(|e| e["transaction_id"] == "txn-unread"), "the entry is gone");
+        }).await.unwrap();
+        assert!(st.puts.lock().unwrap().is_empty());
+        teardown(addr, store, server).await;
     }
 
     /// (a) 403 on /send wedges; the pending entry says so and can be retried;

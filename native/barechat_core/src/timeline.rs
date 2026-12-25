@@ -1349,8 +1349,9 @@ pub(crate) async fn media_send_states(
             if !is_ours { continue; }
             if state.error.is_none() { state.error = r.error.clone(); }
             let present = match client.media_store().lock().await {
-                Ok(g) => matches!(g.get_media_content(cache_key).await, Ok(Some(_))),
-                Err(_) => false,
+                // Only a plain "not there" means the bytes are gone.
+                Ok(g) => !matches!(g.get_media_content(cache_key).await, Ok(None)),
+                Err(_) => true,
             };
             state.bytes_present = Some(state.bytes_present.unwrap_or(true) && present);
         }
@@ -1379,7 +1380,7 @@ pub(crate) async fn pending_sends_json_with_outbox(
 ) -> Result<Vec<serde_json::Value>, String> {
     let mut out = pending_queue_sends_json(client, room).await?;
     let Some(db) = db_path else { return Ok(out) };
-    let failed = crate::outbox::outbox_failed_txns(db);
+    let failed = crate::outbox::outbox_failed_txns(db)?;
     if failed.is_empty() { return Ok(out); }
     let room_id = room.room_id().to_string();
     for (row_room, txn, content, event_type) in crate::outbox::outbox_list_typed_with_key(db, key)? {
@@ -1408,6 +1409,7 @@ pub(crate) async fn pending_sends_json_with_outbox(
 }
 
 /// Creation time of an outbox row in ms (the row keeps seconds); 0 when unknown.
+// empty-on-error: an unsent entry sorts by time 0 until the next listing.
 fn outbox_created_at_ms(db: &str, txn: &str) -> u64 {
     let Ok(conn) = crate::outbox::outbox_open(db) else { return 0 };
     conn.query_row("SELECT created_at FROM outbox WHERE txn_id = ?1", rusqlite::params![txn], |r| r.get::<_, i64>(0))
