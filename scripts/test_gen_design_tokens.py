@@ -41,6 +41,10 @@ FIXTURE = """<?xml version="1.0" encoding="UTF-8"?>
   <radii>
     <radius id="card" value="14"/>
   </radii>
+  <spacing>
+    <space id="4" value="4"/>
+    <space id="12" value="12"/>
+  </spacing>
 </design_tokens>
 """
 
@@ -73,6 +77,8 @@ class GenDesignTokensTest(unittest.TestCase):
         self.assertIn("scrim: Color.fromRGBO(1, 2, 3, 0.5),", text)
         self.assertIn("static const String fontText = 'Test Sans';", text)
         self.assertIn("static const double radiusCard = 14.0;", text)
+        self.assertIn("static const double space4 = 4.0;", text)
+        self.assertIn("static const double space12 = 12.0;", text)
         self.assertIn("static const bool captionUppercase = true;", text)
         self.assertIn("letterSpacing: 1.1", text)
         self.assertIn("class BCPalette extends ThemeExtension<BCPalette>", text)
