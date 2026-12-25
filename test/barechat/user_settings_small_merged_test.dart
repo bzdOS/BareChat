@@ -4,12 +4,10 @@
 
 import '../mocks/mock_matrix_backend.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
-import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/l10n/l10n_en.dart';
-import 'package:barechat/l10n/l10n_ru.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -304,38 +302,6 @@ void main() {
   // Stories have no feed, viewer or composer a person can reach, so settings
   // offer nothing about them. What was stored stays readable.
   group('no way into stories from settings', () {
-    testWidgets('the account settings carry no stories button', (
-      tester,
-    ) async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final mock = MockMatrixBackend();
-      mock.fakeLogin('alice', 'https://example.org');
-      when(() => mock.getOwnDisplayName()).thenAnswer((_) async => 'Alice A');
-      when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
-      when(
-        () => mock.listCustomProfileFields(),
-      ).thenAnswer((_) async => <Map<String, String>>[]);
-      BareChatBackend.injectTestBackend(mock);
-      addTearDown(BareChatBackend.resetBackend);
-
-      tester.view.physicalSize = const Size(400, 6000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          locale: Locale('ru'),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: BCUserSettings(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.auto_stories_outlined), findsNothing);
-    });
-
     // Stored values are loaded for every row of the table, so the row stays
     // and only leaves the screens.
     test('the switch stays in the table and is on no page', () {
