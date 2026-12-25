@@ -45,7 +45,6 @@ class BCSettingsShell extends StatelessWidget {
       ('media', Icons.perm_media_outlined, l10n.mediaAndDisplay),
       ('platform', Icons.desktop_windows, l10n.desktopSettings),
       ('downloads', Icons.download_outlined, l10n.downloads),
-      ('story-visibility', Icons.auto_stories_outlined, l10n.whoCanViewMyStory),
       ('app', Icons.tune, l10n.appSettingsTitle),
     ];
     // one shape at every width: the page keeps its state on a resize

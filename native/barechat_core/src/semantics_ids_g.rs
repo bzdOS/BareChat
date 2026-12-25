@@ -141,6 +141,7 @@ pub mod chat {
     pub const ATTACH_SHEET_LOCATION: &str = "chat.attach-sheet-location";
     pub const ATTACH_SHEET_LIVE_LOCATION: &str = "chat.attach-sheet-live-location";
     pub const ATTACH_SHEET_GIF: &str = "chat.attach-sheet-gif";
+    pub const ATTACH_SHEET_SCHEDULE_SEND: &str = "chat.attach-sheet-schedule-send";
     pub const RECENT_FILES_BROWSE: &str = "chat.recent-files-browse";
     pub const RECENT_FILES_ITEM: &str = "chat.recent-files-item";
     pub const CHAT_COMPOSER_EMOJI_ENTRY: &str = "chat.chat-composer-emoji-entry";
@@ -166,6 +167,13 @@ pub mod chat {
     pub const CANCEL_PREPARING_FILES: &str = "chat.cancel-preparing-files";
     pub const VIDEO_NOTE_BUBBLE: &str = "chat.video-note-bubble";
     pub const ATTACH_VIDEO_NOTE: &str = "chat.attach-video-note";
+    pub const SCHEDULED_BANNER: &str = "chat.scheduled-banner";
+    pub const SCHEDULED_MANAGE: &str = "chat.scheduled-manage";
+    pub const SCHEDULED_LIST: &str = "chat.scheduled-list";
+    pub const SCHEDULED_ROW: &str = "chat.scheduled-row";
+    pub const SCHEDULED_CANCEL: &str = "chat.scheduled-cancel";
+    pub const SCHEDULED_UNAVAILABLE: &str = "chat.scheduled-unavailable";
+    pub const SCHEDULED_EMPTY: &str = "chat.scheduled-empty";
     pub const ROOM_OPTIONS: &str = "chat.room-options";
     pub const MENU_ROOM_SETTINGS: &str = "chat.menu-room-settings";
 }

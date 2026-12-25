@@ -17,6 +17,8 @@
 /// too (documents aren't part of the photo/video library the OS picker
 /// surfaces), but both now also support selecting more than one item.
 // END_MEDIA_SHEET
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show ChatIds, ChatKeys;
 import 'package:barechat/l10n/l10n.dart';
@@ -28,6 +30,10 @@ class BCMediaSheet extends StatelessWidget {
   final VoidCallback onFile;
   final VoidCallback onLocation;
   final VoidCallback onGif;
+
+  /// Schedules the typed text; null while there is nothing to schedule, which
+  /// leaves the entry visible and disabled.
+  final VoidCallback? onScheduleSend;
 
   /// REQ-CHAT-046/REQ-MISC-006: MSC3489 live/continuously-updating location
   /// share — a distinct entry from the pre-existing one-shot [onLocation]
@@ -63,6 +69,7 @@ class BCMediaSheet extends StatelessWidget {
     required this.onLocation,
     required this.onLiveLocation,
     required this.onGif,
+    this.onScheduleSend,
     this.showLocation = true,
     this.showCamera = true,
   });
@@ -71,7 +78,8 @@ class BCMediaSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = Localizations.of<L10n>(context, L10n);
     return SafeArea(
-      child: Column(
+      // the entries scroll where the window is too short for all of them
+      child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showCamera)
@@ -149,8 +157,23 @@ class BCMediaSheet extends StatelessWidget {
               },
             ),
           ),
+          Semantics(
+            identifier: ChatIds.attachSheetScheduleSend,
+            child: ListTile(
+              key: ChatKeys.attachSheetScheduleSend,
+              leading: const BCIcon(BCIcons.clock),
+              title: Text(
+                l10n?.chatInputScheduleSendTooltip ?? 'Send later',
+              ),
+              enabled: onScheduleSend != null,
+              onTap: () {
+                Navigator.pop(context);
+                onScheduleSend?.call();
+              },
+            ),
+          ),
         ],
-      ),
+      )),
     );
   }
 }

@@ -1382,33 +1382,18 @@ step_delays() { # dir
 }
 
 # START_SCHEMA_CHECKS
-# purpose: Run the schema checkers and the two lint guards of the tree under test, one
-#   summary line each; generated-constant drift, invalid markup XML, a selectors lint
-#   finding or a logic-in-UI lint finding fails the build.
-# intent: A hand edit or a stale generated file stops a build before the heavy
-#   steps instead of surfacing later; the selectors lint (lint-selectors) and the
-#   logic-in-UI lint (lint-ui-logic) stand in this early gate, and so does the route reachability
-#   check (route-reach: a declared screen nothing navigates to, or a navigation to an undeclared
-#   route); it ran only in scripts/ci.sh, which no build runs, and stayed red unseen.
-# context: Runs inside phase_build after prepare_tree, in the build tree. A tree
-#   without a checker (a branch older than the schema commits) is skipped, not
-#   failed; a checker's own last line is the summary. Any non-zero rc is FAIL (rc 89,
-#   the verdict step is the first FAIL stage name, e.g. lint-selectors), including
-#   check_ui_logic.py rc 2 (the lint could not run), which is never a skip.
+# purpose: Run the static checks of the tree under test (scripts/static_checks.sh, the one list);
+#   any red one fails the build before the heavy steps, and the line names them.
+# context: Runs inside phase_build after prepare_tree, in the build tree, and on the reuse path. A
+#   tree without the list (older than it) is skipped, not failed. rc 89 is FAIL.
 # END_SCHEMA_CHECKS
 schema_checks() {
-  local entry stage script line rc
-  for entry in schema-gen:scripts/check_schema_gen.py schema-xsd:scripts/check_schema_xsd.py \
-               lint-selectors:tool/check_selectors.py lint-ui-logic:scripts/check_ui_logic.py \
-               route-reach:scripts/check_route_reachability.py; do
-    stage="${entry%%:*}"; script="${entry#*:}"
-    if [ ! -f "$script" ]; then echo "STAGE $stage SKIP: $script is not in this tree"; continue; fi
-    line="$(python3 "$script" 2>&1)"; rc=$?
-    line="$(printf '%s\n' "$line" | tail -1)"
-    if [ "$rc" = 0 ]; then echo "STAGE $stage OK: ${line:--}"
-    else echo "STAGE $stage FAIL: ${line:--}"; return 89; fi
-  done
-  return 0
+  local out rc
+  if [ ! -f scripts/static_checks.sh ]; then echo "STAGE static-checks SKIP: scripts/static_checks.sh is not in this tree"; return 0; fi
+  out="$(bash scripts/static_checks.sh 2>&1)"; rc=$?
+  if [ "$rc" = 0 ]; then echo "STAGE static-checks OK: $(printf '%s\n' "$out" | tail -1)"; return 0; fi
+  printf '%s\n' "$out" | grep -v '^PASS' | tail -40
+  echo "STAGE static-checks FAIL: $(printf '%s\n' "$out" | tail -1)"; return 89
 }
 
 # The Android and the Linux flutter builds of one run share its build tree ($WT: .dart_tool, pubspec

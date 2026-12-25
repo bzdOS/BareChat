@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
+import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -299,12 +301,10 @@ void main() {
     });
   });
 
-  group('user_settings_story_button_ru_lines_test.dart', () {
-    // At 400 px in Russian the settings button "Кто может
-    // просматривать мою историю" wrapped to three lines. It must take at most two.
-    // Line count is measured against the label's own line height (a single-line
-    // sibling button label), so the Ahem test font does not matter.
-    testWidgets('ru story-viewers button label is at most 2 lines at 400 px', (
+  // Stories have no feed, viewer or composer a person can reach, so settings
+  // offer nothing about them. What was stored stays readable.
+  group('no way into stories from settings', () {
+    testWidgets('the account settings carry no stories button', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -333,18 +333,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final ru = L10nRu();
-      final story = find.text(ru.whoCanViewMyStory);
-      final ref = find.text(ru.downloads);
-      expect(story, findsOneWidget);
-      expect(ref, findsOneWidget);
-      final oneLine = tester.getSize(ref).height;
-      final lines = (tester.getSize(story).height / oneLine).round();
-      expect(
-        lines,
-        lessThanOrEqualTo(2),
-        reason: 'label wrapped to $lines lines',
+      expect(find.byIcon(Icons.auto_stories_outlined), findsNothing);
+    });
+
+    // Stored values are loaded for every row of the table, so the row stays
+    // and only leaves the screens.
+    test('the switch stays in the table and is on no page', () {
+      final row = kSettings.singleWhere(
+        (r) => r.key == SettingKeys.storiesEnabled,
       );
+      expect(row.page, 'none');
     });
   });
 

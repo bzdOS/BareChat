@@ -4,7 +4,7 @@
 
 // START_USER_SETTINGS
 /// purpose: The user settings screen: profile, account, security, privacy
-///   and story visibility entries for the signed-in account.
+///   entries for the signed-in account.
 // END_USER_SETTINGS
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
@@ -1880,26 +1880,6 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         onPressed: () => context.push('/bc/settings/media'),
                         icon: const Icon(Icons.perm_media_outlined),
                         label: Text(l10n.mediaAndDisplay),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // REQ-MISC-018/FC #265/#268/#272: explicit, manual
-                    // invite-only story-viewer management — see
-                    // story_visibility_settings.dart.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: OutlinedButton.icon(
-                        onPressed: () =>
-                            context.push('/bc/settings/story-visibility'),
-                        // The longest word of the ru label
-                        // ("просматривать") plus its neighbour must fit one
-                        // line at 400 px, or the label takes three lines; the
-                        // default 24 px side padding leaves too little.
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        icon: const Icon(Icons.auto_stories_outlined),
-                        label: Text(l10n.whoCanViewMyStory),
                       ),
                     ),
                     const SizedBox(height: 8),

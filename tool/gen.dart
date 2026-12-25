@@ -83,7 +83,7 @@ String _genSettings(File src, XmlElement root) {
     ..writeln('  final int divisions;')
     ..writeln('  final String label;')
     ..writeln('  final String icon;')
-    ..writeln('  final String page; // "settings" | "media" | "platform"')
+    ..writeln('  final String page; // "settings" | "media" | "platform" | "none"')
     ..writeln('  const BcSettingRow({required this.key, required this.type, this.defaultValue = 0,')
     ..writeln('    this.desktopDefault, this.stringDefault = \'\', this.min = 0, this.max = 1, this.divisions = 0, required this.label,')
     ..writeln('    required this.icon, this.page = \'settings\'});')

@@ -562,6 +562,9 @@ class BCInputBar extends StatefulWidget {
   final VoidCallback? onPickMedia;
   final VoidCallback? onEmoji;
   final VoidCallback? onVoice;
+
+  /// A press held on the microphone was let go; null falls back to [onVoice].
+  final VoidCallback? onVoiceHoldEnd;
   final bool isRecording;
 
   /// Picked files are still being made ready: the empty composer must not offer
@@ -628,6 +631,7 @@ class BCInputBar extends StatefulWidget {
     this.sendSemanticsId,
     this.onEmoji,
     this.onVoice,
+    this.onVoiceHoldEnd,
     this.onSticker,
     this.isRecording = false,
     this.preparingFiles = false,
@@ -656,8 +660,16 @@ class BCInputBar extends StatefulWidget {
 const double _composerWideMinWidth = 560;
 
 class _BCInputBarState extends State<BCInputBar> {
-  /// The composer field has one quiet frame in every state; focus is shown by
-  /// the line under the row (ComposerFocusRing), never by a second colour here.
+  /// The composer field has one quiet frame in every state, its corner from
+  /// the theme; focus is shown by the line under the row (ComposerFocusRing).
+  InputBorder? _fieldFrame(BuildContext context) => Theme.of(context)
+      .inputDecorationTheme
+      .border
+      ?.copyWith(borderSide: BorderSide(color: BCPalette.of(context).bd));
+
+  /// A finger or the mouse button is holding the microphone.
+  bool _holding = false;
+
   _PrimaryAction get _primaryAction {
     if (widget.isRecording) return _PrimaryAction.stopRecording;
     // A staged attachment is sent as is, with or without a caption.
@@ -704,6 +716,24 @@ class _BCInputBarState extends State<BCInputBar> {
         label = hoverTooltip = send;
         semanticTooltip = sendLater;
     }
+    // "Send later": a long press with a finger, the right button with a mouse.
+    final schedule = action == _PrimaryAction.send &&
+            !widget.hasPendingAttachment &&
+            widget.controller.text.trim().isNotEmpty
+        ? widget.onScheduleSend
+        : null;
+    // The recognizer keeps these callbacks across the rebuild that turns the
+    // microphone into "stop", or the release would be lost.
+    final voice = action == _PrimaryAction.recordVoice ||
+        action == _PrimaryAction.stopRecording;
+    final GestureLongPressStartCallback? holdStart = schedule != null
+        ? (_) => schedule()
+        : voice
+        ? (_) {
+            _holding = true;
+            if (action == _PrimaryAction.recordVoice) widget.onVoice?.call();
+          }
+        : null;
     return withHoverTooltip(hoverTooltip, Semantics(
       identifier: widget.sendSemanticsId ?? ChatIds.chatSendButton,
       button: true,
@@ -712,32 +742,46 @@ class _BCInputBarState extends State<BCInputBar> {
       excludeSemantics: true,
       // REQ-PLAT-058: same action as the IconButton below.
       onTap: onTap,
+      onLongPress: schedule,
       child: Tooltip(
         message: hoverTooltip,
         // Desktop's compact visual density shrinks a bare IconButton to
         // 40x40, under the 48dp Material tap-target minimum; the neighbouring
         // composer buttons pin 48x48 the same way.
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: IconButton(
-            key: widget.sendKey ?? ChatKeys.chatSendButton,
-            icon: Icon(icon),
-            style: IconButton.styleFrom(
-              backgroundColor: action == _PrimaryAction.stopRecording
-                  ? BCPalette.of(context).red
-                  : Theme.of(context).colorScheme.primary,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              disabledBackgroundColor: BCPalette.of(context).sur2,
-              disabledForegroundColor: BCPalette.of(context).ink3,
-              shape: const CircleBorder(),
-              // A 38 circle inside the 48 target.
-              fixedSize: const Size.square(38),
-              minimumSize: const Size.square(38),
-              tapTargetSize: MaterialTapTargetSize.padded,
-              visualDensity: VisualDensity.standard,
-            ),
-            onPressed: onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPressStart: holdStart,
+          onLongPressEnd: voice
+              ? (_) {
+                  if (!_holding) return;
+                  _holding = false;
+                  (widget.onVoiceHoldEnd ?? widget.onVoice)?.call();
+                }
+              : null,
+          onSecondaryTap: schedule,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            // Centred: the box is the target, the circle keeps its 38.
+            child: Center(child: IconButton(
+              key: widget.sendKey ?? ChatKeys.chatSendButton,
+              icon: Icon(icon),
+              style: IconButton.styleFrom(
+                backgroundColor: action == _PrimaryAction.stopRecording
+                    ? BCPalette.of(context).red
+                    : Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                disabledBackgroundColor: BCPalette.of(context).sur2,
+                disabledForegroundColor: BCPalette.of(context).ink3,
+                shape: const CircleBorder(),
+                // A 38 circle inside the 48 target.
+                fixedSize: const Size.square(38),
+                minimumSize: const Size.square(38),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                visualDensity: VisualDensity.standard,
+              ),
+              onPressed: onTap,
+            )),
           ),
         ),
       ),
@@ -1214,6 +1258,8 @@ class _BCInputBarState extends State<BCInputBar> {
                                   // placeholder). Capping the hint keeps the empty field's
                                   // height governed by `minLines: 1` as intended.
                                   hintMaxLines: 1,
+                                  enabledBorder: _fieldFrame(context),
+                                  focusedBorder: _fieldFrame(context),
                                   filled: true,
                                   fillColor: BCPalette.of(context).bg1,
                                   contentPadding: const EdgeInsets.symmetric(

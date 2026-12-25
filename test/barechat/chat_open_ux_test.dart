@@ -186,7 +186,6 @@ void main() {
     ) async {
       await pumpChat(tester);
       // Two messages are loaded: exactly two captions, none above the composer.
-      // The third lock is the strip under the header of an encrypted room.
       final lock = find.byWidgetPredicate(
         (w) =>
             w is Icon &&
@@ -195,7 +194,7 @@ void main() {
       );
       expect(lock, findsNWidgets(2));
       expect(find.text('Encrypted'), findsNothing);
-      expect(find.byIcon(Icons.lock_outline), findsNWidgets(3));
+      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
       expect(
         find.descendant(of: find.byType(BCInputBar), matching: lock),
         findsNothing,

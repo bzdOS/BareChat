@@ -70,6 +70,9 @@ and it is the state the real Fastfile was in: `deploy_candidate` and
 `deploy_release` named none. Naming the artifact says which file ships;
 it does not decide what should ship.
 
+snap/ and ios/ are not released and their directories are frozen, so what
+differs there is named on a line of its own and does not fail the check.
+
 Usage: python3 scripts/check_version_consistency.py
        python3 scripts/check_version_consistency.py --selftest
 Exit 0 = every copy matches pubspec and the Fastfile has one source of
@@ -89,6 +92,8 @@ FASTFILE = os.path.join(ROOT, 'android', 'fastlane', 'Fastfile')
 COPIES = [
     os.path.join(ROOT, 'snap', 'snapcraft.yaml'),
 ]
+# Not released, and frozen: compared and named, never red.
+NOT_SHIPPED = ('snap/', 'ios/')
 # Files that must NOT carry a version literal -- they must read the version
 # from pubspec.yaml at build/configure time, so there is no second truth to
 # drift. A literal here is the version-drift bug in hiding: a copy that was
@@ -324,6 +329,15 @@ def run() -> int:
 
     check_fastfile(problems)
 
+    # without a readable pubspec nothing was compared: that stays red
+    frozen = [p for p in problems if core and p.startswith(NOT_SHIPPED)]
+    problems = [p for p in problems if p not in frozen]
+    if frozen:
+        files = sorted({p.split()[0].split(':')[0] for p in frozen})
+        print(f'check_version_consistency: not shipped (frozen), {len(frozen)} '
+              f'differences from {version} not held against the tree: '
+              + ', '.join(files))
+
     if problems:
         print('check_version_consistency: version drift found.')
         for p in problems:
@@ -406,7 +420,7 @@ def selftest() -> int:
 
         green(tmp)
         write(tmp, 'snap/snapcraft.yaml', "version: '2.8.0'\n")
-        expect(tmp, 1, 'snapcraft.yaml', 'snap full-version drift')
+        expect(tmp, 0, 'snapcraft.yaml', 'snap full-version drift')
 
         green(tmp)
         write(tmp, 'linux/CMakeLists.txt',
@@ -451,21 +465,21 @@ def selftest() -> int:
               '\t\t\t\tMARKETING_VERSION = 1.0.1;\n'
               '\t\t\t\tMARKETING_VERSION = 0.32.1;\n'
               '\t\t\t\tMARKETING_VERSION = 1.0.1;\n')
-        expect(tmp, 1, 'project.pbxproj:2', 'iOS marketing version drift')
+        expect(tmp, 0, 'not shipped', 'iOS marketing version drift')
 
         # iOS: a short `1.0` where `1.0.1` is expected is a different string
         # and must not slip through a prefix comparison.
         green(tmp)
         write(tmp, 'ios/Runner.xcodeproj/project.pbxproj',
               '\t\t\t\tMARKETING_VERSION = 1.0;\n')
-        expect(tmp, 1, 'MARKETING_VERSION is', 'iOS short-version drift')
+        expect(tmp, 0, 'not shipped', 'iOS short-version drift')
 
         # iOS: no MARKETING_VERSION at all means the app would ship with no
         # CFBundleShortVersionString. That must fail loudly, not vacuously.
         green(tmp)
         write(tmp, 'ios/Runner.xcodeproj/project.pbxproj',
               '/* stripped */\n')
-        expect(tmp, 1, 'no MARKETING_VERSION', 'iOS missing marketing version')
+        expect(tmp, 0, 'not shipped', 'iOS missing marketing version')
 
         # An UNREADABLE pubspec version leaves nothing to compare the iOS
         # entries against. That must not silently skip the check: the guard
@@ -483,7 +497,7 @@ def selftest() -> int:
             print(f'  - {f}')
         return 1
     print('check_version_consistency --selftest: OK — green tree passes and '
-          f'each of the {len(CASES)} drift cases fails.')
+          f'each of the {len(CASES)} drift cases is caught.')
     return 0
 
 

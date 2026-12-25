@@ -214,6 +214,7 @@ abstract final class ChatIds {
   static const attachSheetLocation = 'chat.attach-sheet-location';
   static const attachSheetLiveLocation = 'chat.attach-sheet-live-location';
   static const attachSheetGif = 'chat.attach-sheet-gif';
+  static const attachSheetScheduleSend = 'chat.attach-sheet-schedule-send';
   static const recentFilesBrowse = 'chat.recent-files-browse';
   static const recentFilesItem = 'chat.recent-files-item';
   static const chatComposerEmojiEntry = 'chat.chat-composer-emoji-entry';
@@ -239,6 +240,13 @@ abstract final class ChatIds {
   static const cancelPreparingFiles = 'chat.cancel-preparing-files';
   static const videoNoteBubble = 'chat.video-note-bubble';
   static const attachVideoNote = 'chat.attach-video-note';
+  static const scheduledBanner = 'chat.scheduled-banner';
+  static const scheduledManage = 'chat.scheduled-manage';
+  static const scheduledList = 'chat.scheduled-list';
+  static const scheduledRow = 'chat.scheduled-row';
+  static const scheduledCancel = 'chat.scheduled-cancel';
+  static const scheduledUnavailable = 'chat.scheduled-unavailable';
+  static const scheduledEmpty = 'chat.scheduled-empty';
   static const roomOptions = 'chat.room-options';
   static const menuRoomSettings = 'chat.menu-room-settings';
 }
@@ -263,6 +271,8 @@ abstract final class ChatKeys {
   static const attachSheetLiveLocation =
       ValueKey<String>('attach_sheet_live_location');
   static const attachSheetGif = ValueKey<String>('attach_sheet_gif');
+  static const attachSheetScheduleSend =
+      ValueKey<String>('attach_sheet_schedule_send');
   static const recentFilesBrowse = ValueKey<String>('recent_files_browse');
   static ValueKey<String> recentFilesItem(int index) =>
       ValueKey<String>('recent_files_item_$index');
@@ -293,6 +303,16 @@ abstract final class ChatKeys {
       ValueKey<String>('cancel_preparing_files');
   static const videoNoteBubble = ValueKey<String>('video_note_bubble');
   static const attachVideoNote = ValueKey<String>('attach_video_note');
+  static const scheduledBanner = ValueKey<String>('scheduled_banner');
+  static const scheduledManage = ValueKey<String>('scheduled_manage');
+  static const scheduledList = ValueKey<String>('scheduled_list');
+  static ValueKey<String> scheduledRow(String id) =>
+      ValueKey<String>('scheduled_row_$id');
+  static ValueKey<String> scheduledCancel(String id) =>
+      ValueKey<String>('scheduled_cancel_$id');
+  static ValueKey<String> scheduledUnavailable(String account) =>
+      ValueKey<String>('scheduled_unavailable_$account');
+  static const scheduledEmpty = ValueKey<String>('scheduled_empty');
   static const roomOptions = ValueKey<String>('chat_room_options');
   static const menuRoomSettings = ValueKey<String>('chat_menu_room_settings');
 }

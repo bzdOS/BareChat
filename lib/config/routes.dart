@@ -32,7 +32,6 @@ import 'package:barechat/barechat/ui/room_directory.dart';
 import 'package:barechat/barechat/ui/room_settings.dart';
 import 'package:barechat/barechat/ui/share_target_page.dart';
 import 'package:barechat/barechat/ui/space_browser.dart';
-import 'package:barechat/barechat/ui/story_visibility_settings.dart';
 import 'package:barechat/barechat/ui/theme_settings.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
 import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
@@ -408,17 +407,6 @@ abstract class AppRoutes {
               child: const BCSettingsShell(
                 section: 'media',
                 child: BCMediaSettings(),
-              ),
-            ),
-          ),
-        ),
-        GoRoute(
-          path: 'story-visibility',
-          pageBuilder: (context, state) => MaterialPage(
-            child: BCSpacesRailShell(
-              child: const BCSettingsShell(
-                section: 'story-visibility',
-                child: BCStoryVisibilitySettings(),
               ),
             ),
           ),

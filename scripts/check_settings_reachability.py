@@ -103,15 +103,6 @@ ALLOWED = {
         "literal string on purpose to prove stringOf() returns the empty "
         "fallback (not a throw) for a key that was never registered, "
         "rather than to read any real config.",
-    'encryptNewRoomsByDefault':
-        "false positive of this checker's own literal-call regex, not a "
-        "real gap: lib/barechat/backend/rust_sdk_backend.dart reads it "
-        "directly via `bcReadBool(prefs, SettingKeys.encryptNewRoomsByDefault)` "
-        "(SharedPreferences, not AppState.boolOf) because it runs before "
-        "AppState exists yet, at client-builder construction time. Kept as "
-        "a named exception rather than teaching the checker to parse "
-        "prefs.get*/bcRead* too, since that is the only call site in the whole tree "
-        "that bypasses AppState for a settings.xml key.",
 }
 
 KEY_RE = re.compile(r'key="([a-zA-Z0-9_]+)"')
@@ -144,8 +135,23 @@ def dart_sources() -> list:
     return out
 
 
-READ_RE = re.compile(r"\.(?:boolOf|doubleOf|stringOf)\('([a-zA-Z0-9_]+)'\)")
-WRITE_RE = re.compile(r"\.(?:setBool|setDouble|setString)\('([a-zA-Z0-9_]+)'")
+# A key is written either as a literal or as a `SettingKeys.name` constant
+# (check_pref_key_literals.py requires the constant).
+_KEY = r"(?:'([a-zA-Z0-9_]+)'|SettingKeys\.(\w+))"
+READ_RE = re.compile(r"\.(?:boolOf|doubleOf|stringOf)\(\s*" + _KEY)
+WRITE_RE = re.compile(r"\.(?:setBool|setDouble|setString)\(\s*" + _KEY)
+
+
+def key_constants() -> dict:
+    """SettingKeys constant name -> the key it holds."""
+    out = {}
+    for path in dart_sources():
+        with open(path) as fh:
+            text = fh.read()
+        body = re.search(r'class SettingKeys\b.*?^}', text, re.M | re.S)
+        if body:
+            out.update(re.findall(r"static const (?:String )?(\w+)\s*=\s*'([a-zA-Z0-9_]+)'", body.group(0)))
+    return out
 
 # The trap this checker walked into, and the rule that closes it. A setting
 # whose only write sits in `void _passthrough(bool v) => App.setBool('k', v);`
@@ -179,6 +185,7 @@ def uncalled_private_helpers() -> set:
 
 def scan() -> tuple:
     orphans = uncalled_private_helpers()
+    constants = key_constants()
     reads, writes = {}, {}
     for path in dart_sources():
         with open(path) as fh:
@@ -186,10 +193,11 @@ def scan() -> tuple:
                 if _is_forwarder_body(line, orphans):
                     continue
                 rel = os.path.relpath(path, ROOT)
-                for m in READ_RE.finditer(line):
-                    reads.setdefault(m.group(1), []).append(f'{rel}:{lineno}')
-                for m in WRITE_RE.finditer(line):
-                    writes.setdefault(m.group(1), []).append(f'{rel}:{lineno}')
+                for found, regex in ((reads, READ_RE), (writes, WRITE_RE)):
+                    for m in regex.finditer(line):
+                        key = m.group(1) or constants.get(m.group(2))
+                        if key:
+                            found.setdefault(key, []).append(f'{rel}:{lineno}')
     return reads, writes
 
 

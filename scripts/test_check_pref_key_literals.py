@@ -59,6 +59,23 @@ class CheckPrefKeyLiterals(unittest.TestCase):
         self.put('lib/widgets/theme_builder.dart', "const k = 'theme_mode';\n")
         self.assertEqual(c.check(self.tmp), [])
 
+    def test_rows_are_read_in_both_shapes(self):
+        consts = ("  static const String hideRead = 'hideRead';\n"
+                  "  static const String oledMode =\n      'oledMode';\n")
+        shapes = {
+            'generator': "  BcSettingRow(key: 'hideRead', type: 'bool', label: 'a', icon: 'b'),\n"
+                         "  BcSettingRow(key: 'oledMode', type: 'bool', label: 'a', icon: 'b'),\n",
+            'formatted': "  BcSettingRow(\n    key: 'hideRead',\n    type: 'bool',\n  ),\n"
+                         "  BcSettingRow(\n    key: 'oledMode',\n    type: 'bool',\n  ),\n",
+        }
+        for name, rows in shapes.items():
+            with self.subTest(name):
+                self.put(SETTINGS, 'const List<BcSettingRow> kSettings = [\n' + rows +
+                         '];\nabstract final class SettingKeys {\n' + consts + '}\n')
+                got, _ = c.settings_keys(self.tmp)
+                self.assertEqual(got, ['hideRead', 'oledMode'])
+                self.assertEqual(c.check(self.tmp), [])
+
     def test_stale_generated_constants(self):
         p = self.tmp / SETTINGS
         s = p.read_text(encoding='utf-8')

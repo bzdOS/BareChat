@@ -110,7 +110,7 @@ the tree corroborates none — an empty field is the result, not a guess.
   <feature name="Verify Device In Messages" version="0.6.0" requirement="REQ-CHAT-050" screens="" scenarios="" platforms=""/>
   <feature name="View Message Timing Info" version="0.6.0" requirement="REQ-CHAT-013" screens="" scenarios="" platforms=""/>
   <feature name="View Read Status" version="0.6.0" requirement="REQ-CHAT-007" screens="" scenarios="" platforms=""/>
-  <feature name="View Story And Media Messages" version="0.6.0" requirement="REQ-CHAT-016" screens="" scenarios="" platforms=""/>
+  <feature name="View Media Messages" version="0.6.0" requirement="REQ-CHAT-016" screens="" scenarios="" platforms=""/>
   <feature name="Chat List No Blanket Encryption Claim" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
   <feature name="Configurable Security Notification Display" version="0.6.0" requirement="REQ-E2EE-012" screens="" scenarios="" platforms=""/>
   <feature name="Configure Encryption" version="0.6.0" requirement="REQ-E2EE-005" screens="" scenarios="" platforms=""/>
@@ -227,12 +227,9 @@ the tree corroborates none — an empty field is the result, not a guess.
   <feature name="Account Display Correct Settings" version="0.6.0" requirement="REQ-MISC-001" screens="" scenarios="" platforms=""/>
   <feature name="Add App Version Identification" version="0.6.0" requirement="REQ-MISC-011" screens="" scenarios="" platforms=""/>
   <feature name="Biometric App Unlock" version="0.6.0" requirement="REQ-MISC-002" screens="" scenarios="" platforms=""/>
-  <feature name="Configure Story Visibility" version="0.6.0" requirement="REQ-MISC-018" screens="" scenarios="" platforms=""/>
   <feature name="Copy Access Token From Session" version="0.6.0" requirement="REQ-MISC-009" screens="" scenarios="" platforms=""/>
   <feature name="Customize Profile Fields" version="0.6.0" requirement="REQ-MISC-016" screens="" scenarios="" platforms=""/>
   <feature name="Customize Ui Layout Sidebar And Gestures" version="0.6.0" requirement="REQ-MISC-003" screens="" scenarios="" platforms=""/>
-  <feature name="Delete Own Story End To End On Real Homeserver" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
-  <feature name="Delete Own Story" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
   <feature name="Location Sharing And Data Privacy Config" version="0.6.0" requirement="REQ-MISC-006" screens="" scenarios="" platforms=""/>
   <feature name="Manage Device Names" version="0.6.0" requirement="REQ-MISC-012" screens="" scenarios="" platforms=""/>
   <feature name="Message And Event Display Correct" version="0.6.0" requirement="REQ-MISC-004" screens="" scenarios="" platforms=""/>
@@ -344,7 +341,6 @@ the tree corroborates none — an empty field is the result, not a guess.
   <feature name="Hide Low Priority Rooms" version="0.6.0" requirement="REQ-ROOM-029" screens="" scenarios="" platforms=""/>
   <feature name="Join Accept Space Invitations" version="0.6.0" requirement="REQ-ROOM-005" screens="" scenarios="" platforms=""/>
   <feature name="Join Public Rooms" version="0.6.0" requirement="REQ-ROOM-023" screens="" scenarios="" platforms=""/>
-  <feature name="Merge Story Rooms Across Admins" version="0.6.0" requirement="REQ-ROOM-035" screens="" scenarios="" platforms=""/>
   <feature name="Multi Account Room Context Switching" version="0.6.0" requirement="REQ-ROOM-033" screens="" scenarios="" platforms=""/>
   <feature name="Organize Spaces Hierarchy Add Spaces" version="0.6.0" requirement="REQ-ROOM-002" screens="" scenarios="" platforms=""/>
   <feature name="Reject Leave Room Invitations" version="0.6.0" requirement="REQ-ROOM-032" screens="" scenarios="" platforms=""/>
@@ -365,7 +361,6 @@ the tree corroborates none — an empty field is the result, not a guess.
   <feature name="Space Scroll Tooltip Interaction" version="0.6.0" requirement="REQ-ROOM-021" screens="" scenarios="" platforms=""/>
   <feature name="Space Unread Indicators" version="0.6.0" requirement="REQ-ROOM-007" screens="" scenarios="" platforms=""/>
   <feature name="Spaces Sidebar Route Coverage" version="0.6.0" requirement="REQ-ROOM-043" screens="" scenarios="" platforms=""/>
-  <feature name="Story Room Type Detection" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>
   <feature name="Suggest Rooms In Spaces" version="0.6.0" requirement="REQ-ROOM-013" screens="" scenarios="" platforms=""/>
   <feature name="Text Input Accessibility" version="0.6.0" requirement="REQ-ROOM-015" screens="" scenarios="" platforms=""/>
   <feature name="Unnamed Room Fallback Reflects Real Membership" version="0.6.0" requirement="" screens="" scenarios="" platforms=""/>

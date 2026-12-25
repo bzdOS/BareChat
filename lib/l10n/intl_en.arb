@@ -1624,7 +1624,6 @@
     "chatViewTapToLoadLabel": "Tap to load",
     "chatViewTapToLoadVideoPreviewLabel": "Tap to load video preview",
     "chatViewTapToOpenLabel": "Tap to open",
-    "chatViewTapToRetrySendingTooltip": "Tap to retry sending",
     "chatViewTapToSelectHint": "Tap messages to select. Use the toolbar to act.",
     "chatViewTapToSelectTextTooltip": "Tap to select text",
     "chatViewTapToViewFullTopic": "Tap to view the full topic",
@@ -3447,7 +3446,6 @@
     "roomSettingsFailedToForget": "Failed to forget",
     "roomSettingsFailedToResetKeys": "Failed to reset keys",
     "roomSettingsFailedToSetAvatar": "Failed to set avatar",
-    "roomSettingsFailedToUpdate": "Failed to update",
     "roomSettingsFailedToUpdateServerAcl": "Failed to update server ACL",
     "roomSettingsFilteredOfTotalMembers": "{filtered} of {total} members",
     "@roomSettingsFilteredOfTotalMembers": {
@@ -4271,7 +4269,6 @@
     "settingLabelNotifyDirectMessages": "Notify for direct messages",
     "settingLabelNotifyGroupRooms": "Notify for group rooms",
     "settingLabelNotifyFirstUnreadOnly": "Notify for first unread message only",
-    "settingLabelPollIntervalSeconds": "Sync check interval (seconds)",
     "settingLabelShowUnverifiedDevicesWarning": "Warn about unverified devices",
     "settingLabelCompactUnverifiedDevicesWarning": "Show unverified devices as a subtle badge",
     "settingLabelJitsiDomain": "Jitsi server domain",

@@ -28,67 +28,24 @@ out="$(phase FAKE_FLUTTER_RC=5 2>&1)"; rc=$?
 chk "phase-build: generator failure is a failure" "$rc" 99
 case "$out" in *"STAGE prepare FAIL"*) ;; *) chk "phase-build: failure is named" no yes;; esac
 
-# ---- schema checks in the build phase: one summary line each; drift or bad XML is red ----
-cat > "$PT/scripts/check_schema_gen.py" <<'EOF'
-import os, sys
-if os.environ.get("SCHEMA_GEN_BAD") == "1":
-    print("schema-gen: FAIL keys.g.dart differs"); sys.exit(1)
-print("schema-gen: OK"); sys.exit(0)
-EOF
-cat > "$PT/scripts/check_schema_xsd.py" <<'EOF'
-import os, sys
-if os.environ.get("SCHEMA_XSD_BAD") == "1":
-    print("schema: FAIL element widget: invalid"); sys.exit(1)
-print("schema: OK barechat.xml"); sys.exit(0)
-EOF
+# ---- the static checks in the build phase: the tree's one list; any red one fails the build ----
+cat > "$PT/scripts/static_checks.sh" <<'STUB'
+echo "PASS       check_one.py"
+if [ -n "${STATIC_BAD:-}" ]; then echo "FAIL       check_two.py"; echo "             | keys.g.dart differs"
+  echo "static_checks: 2 checks, 1 failing check_two.py"; exit 1; fi
+echo "static_checks: 2 checks, 0 failing"
+STUB
 out="$(phase 2>&1)"; rc=$?
-chk "schema: gen step runs and reports one line" "$(printf '%s\n' "$out" | grep -c '^STAGE schema-gen OK: schema-gen: OK$')" 1
-chk "schema: xsd step runs and reports one line" "$(printf '%s\n' "$out" | grep -c '^STAGE schema-xsd OK: schema: OK barechat.xml$')" 1
-out="$(phase SCHEMA_GEN_BAD=1 2>&1)"; rc=$?
-chk "schema: generated drift is red" "$rc" 89
-chk "schema: drift line carries the reason" "$(printf '%s\n' "$out" | grep -c '^STAGE schema-gen FAIL: schema-gen: FAIL keys.g.dart differs$')" 1
-out="$(phase SCHEMA_XSD_BAD=1 2>&1)"; rc=$?
-chk "schema: invalid XML is red" "$rc" 89
-chk "schema: bad XML line carries the reason" "$(printf '%s\n' "$out" | grep -c '^STAGE schema-xsd FAIL: schema: FAIL element widget: invalid$')" 1
-rm -f "$PT/scripts/check_schema_xsd.py"
+chk "static: green runs and reports one line" "$(printf '%s\n' "$out" | grep -c '^STAGE static-checks OK: static_checks: 2 checks, 0 failing$')" 1
+chk "static: green does not fail the gate" "$rc" 91
+out="$(phase STATIC_BAD=1 2>&1)"; rc=$?
+chk "static: a red check is red" "$rc" 89
+chk "static: the line names the red check" "$(printf '%s\n' "$out" | grep -c '^STAGE static-checks FAIL: static_checks: 2 checks, 1 failing check_two.py$')" 1
+chk "static: the reason is shown" "$(printf '%s\n' "$out" | grep -c 'keys.g.dart differs')" 1
+rm -f "$PT/scripts/static_checks.sh"
 out="$(phase 2>&1)"; rc=$?
-chk "schema: a tree without the xsd checker is a skip, not red" "$(printf '%s\n' "$out" | grep -c '^STAGE schema-xsd SKIP')" 1
-chk "schema: skip does not fail the phase for that reason" "$rc" 91
-
-# ---- lint guards in the same gate: lint-selectors and lint-ui-logic ----
-mkdir -p "$PT/tool"
-rm -f "$PT/scripts/check_schema_gen.py" "$PT/scripts/check_schema_xsd.py"
-lintstub() { # path name
-  cat > "$1" <<EOF2
-import os, sys
-rc = int(os.environ.get("$2_RC", "0"))
-print("$2 first line"); print("$2 last line rc=%d" % rc); sys.exit(rc)
-EOF2
-}
-lintstub "$PT/tool/check_selectors.py" SEL
-lintstub "$PT/scripts/check_ui_logic.py" UIL
-lintstub "$PT/scripts/check_route_reachability.py" RR
-out="$(phase 2>&1)"; rc=$?
-chk "lints: route-reach OK line" "$(printf '%s\n' "$out" | grep -c '^STAGE route-reach OK: RR last line rc=0$')" 1
-out="$(phase RR_RC=1 2>&1)"; rc=$?
-chk "lints: route-reach rc 1 is red" "$rc" 89
-chk "lints: route-reach FAIL line names the check" "$(printf '%s\n' "$out" | grep -c '^STAGE route-reach FAIL: RR last line rc=1$')" 1
-out="$(phase 2>&1)"; rc=$?
-chk "lints: selectors OK line" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-selectors OK: SEL last line rc=0$')" 1
-chk "lints: ui-logic OK line" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic OK: UIL last line rc=0$')" 1
-chk "lints: both OK does not fail the gate" "$rc" 91
-out="$(phase SEL_RC=1 2>&1)"; rc=$?
-chk "lints: selectors rc 1 is red" "$rc" 89
-chk "lints: selectors FAIL line names the lint and its last line" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-selectors FAIL: SEL last line rc=1$')" 1
-out="$(phase UIL_RC=2 2>&1)"; rc=$?
-chk "lints: ui-logic rc 2 is red" "$rc" 89
-chk "lints: ui-logic rc 2 is FAIL not SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic FAIL: UIL last line rc=2$')" 1
-chk "lints: ui-logic rc 2 is not a skip" "$(printf '%s\n' "$out" | grep -c 'lint-ui-logic SKIP')" 0
-rm -f "$PT/tool/check_selectors.py" "$PT/scripts/check_ui_logic.py" "$PT/scripts/check_route_reachability.py"
-out="$(phase 2>&1)"; rc=$?
-chk "lints: absent selectors is SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-selectors SKIP')" 1
-chk "lints: absent ui-logic is SKIP" "$(printf '%s\n' "$out" | grep -c '^STAGE lint-ui-logic SKIP')" 1
-chk "lints: skips do not fail the gate" "$rc" 91
+chk "static: a tree without the list is a skip, not red" "$(printf '%s\n' "$out" | grep -c '^STAGE static-checks SKIP')" 1
+chk "static: skip does not fail the phase for that reason" "$rc" 91
 
 # ---- the REUSE_android branch runs the same early gate before it copies the APKs ----
 # A tool/-only change skips phase_build (and its schema_checks) and goes straight to reuse +
@@ -101,6 +58,8 @@ git -c init.defaultBranch=master init -q --bare "$C5"; git init -q "$W5"
 g5() { git -C "$W5" -c user.email=t@t -c user.name=t "$@"; }
 mkdir -p "$W5/scripts" "$W5/tool"
 printf '#!/bin/sh\nexit 0\n' > "$W5/scripts/prepare_tree.sh"
+# the list sits outside tool/, so what a case changes (a tool/-only commit) is the part it hands over to
+printf '[ ! -f tool/static_stub.sh ] || exec bash tool/static_stub.sh\necho "static_checks: 0 checks, 0 failing"\n' > "$W5/scripts/static_checks.sh"
 g5 add -A; g5 commit -q -m base; g5 push -q "$C5" HEAD:refs/heads/master   # WT5 is made by prepare_tree
 run5() { env -u PB_PIPELINE_CMD PB_CANON="$C5" PB_STATE="$S5D" PB_BUILD_TREE="$WT5" \
   PB_DEVICE=x PB_DEVICE_LOCK="$T/dev5.lock" PB_HOMESERVER=http://127.0.0.1:8448 PB_CONSOLE_BIN="$T/console5" \
@@ -129,14 +88,14 @@ B5="$(git -C "$C5" rev-parse refs/heads/master)"
 P5="$S5D/built-pkg/android/${B5:0:12}"   # the kept package of the last real build
 printf '%s\n' "$B5" > "$S5D/built.android"; mkdir -p "$P5"
 printf 'apk\n' > "$P5/app-x86_64-release.apk"; printf 'apk\n' > "$P5/app-arm64-v8a-release.apk"
-printf 'import sys\nprint("SEL last line rc=0")\nsys.exit(0)\n' > "$W5/tool/check_selectors.py"
+printf 'echo "static_checks: 1 checks, 0 failing"\n' > "$W5/tool/static_stub.sh"
 g5 add -A; g5 commit -q -m toolchange; g5 push -q "$C5" HEAD:refs/heads/master   # tool/-only: reuse applies
 run5
 R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
 chk "reuse gate: the reuse path is the one taken" "$(grep -c '^STAGE android REUSED build' "$R5")" 1
-chk "reuse gate: green lint is OK" "$(grep -c '^STAGE lint-selectors OK' "$R5")" 1
+chk "reuse gate: green lint is OK" "$(grep -c '^STAGE static-checks OK' "$R5")" 1
 chk "reuse gate: green lint line comes before the REUSED line" \
-  "$(awk '/^STAGE lint-selectors OK/{a=NR} /^STAGE android REUSED build/{b=NR} END{print (a && b && a < b) ? "yes" : "no"}' "$R5")" yes
+  "$(awk '/^STAGE static-checks OK/{a=NR} /^STAGE android REUSED build/{b=NR} END{print (a && b && a < b) ? "yes" : "no"}' "$R5")" yes
 chk "reuse gate: green lint reaches the scenario" "$(grep -c 'PHASE_SCENARIO CALLED' "$R5")" 1
 chk "reuse gate: green lint does not rebuild" "$(grep -c 'SLOT BUILD CALLED' "$R5")" 0
 # the scenario's fixtures leave the device's Download after the run, by exact name (12.12: 5 GB of past large files)
@@ -151,7 +110,7 @@ chk "fixtures drop: the run says so" "$(grep -c '^STAGE scenario fixtures droppe
 # on the stand hid Delete below the message menu's visible part, delete_message_both_sides red on every run)
 : > "$T/adb5.log"; : > "$T/adb5.forced"; : > "$T/adb5.forced.d"
 printf '%s\n' "$B5" > "$S5D/built.android"
-printf 'import sys\nprint("SEL last line rc=0")\nsys.exit(0)\n' > "$W5/tool/check_selectors.py"; echo 1 > "$W5/tool/forced"
+printf 'echo "static_checks: 1 checks, 0 failing"\n' > "$W5/tool/static_stub.sh"; echo 1 > "$W5/tool/forced"
 g5 add -A; g5 commit -q -m forced; g5 push -q "$C5" HEAD:refs/heads/master
 run5
 R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
@@ -171,7 +130,7 @@ printf '%s\n' "$B5" > "$S5D/built.android"   # the stub build left no package: t
 # the reuse source disappears after the run was planned (13.12: a concurrent run's PRUNE removed it and
 # the master run copied no APK): the run builds instead of running the scenario on a missing APK.
 # The tree's own selectors lint runs inside the reuse branch before the copy, so it removes the source.
-printf 'import shutil, sys\nshutil.rmtree("%s", ignore_errors=True)\nprint("SEL last line rc=0")\nsys.exit(0)\n' "$P5" > "$W5/tool/check_selectors.py"
+printf 'rm -rf "%s"\necho "static_checks: 1 checks, 0 failing"\n' "$P5" > "$W5/tool/static_stub.sh"
 printf '#!/bin/sh\necho "SLOT BUILD CALLED"\nprintf apk > "$3/app-x86_64-release.apk"; printf apk > "$3/app-arm64-v8a-release.apk"\nexit 0\n' > "$T/slotbuild5b.sh"; chmod +x "$T/slotbuild5b.sh"
 g5 add -A; g5 commit -q -m toolgone; g5 push -q "$C5" HEAD:refs/heads/master
 run5 PB_ANDROID_BUILD_CMD="$T/slotbuild5b.sh"
@@ -181,14 +140,14 @@ chk "reuse gone: no REUSED line" "$(grep -c '^STAGE android REUSED build' "$R5")
 chk "reuse gone: the run builds" "$(grep -c 'SLOT BUILD CALLED' "$R5")" 1
 chk "reuse gone: the built APK reaches the scenario" "$(grep -c 'PHASE_SCENARIO CALLED' "$R5")" 1
 chk "reuse gone: the verdict does not claim a reused build" "$(grep '^ANDROID ' "$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/verdict3" 2>/dev/null | grep -c 'build=reused')" 0
-printf 'import sys\nprint("SEL last line rc=1")\nsys.exit(1)\n' > "$W5/tool/check_selectors.py"
+printf 'echo "static_checks: 1 checks, 1 failing x.py"; exit 1\n' > "$W5/tool/static_stub.sh"
 g5 add -A; g5 commit -q -m toolred; g5 push -q "$C5" HEAD:refs/heads/master
 run5
 R5="$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)/run.log"
-chk "reuse gate: red lint names the stage" "$(grep -c '^STAGE lint-selectors FAIL: SEL last line rc=1$' "$R5")" 1
+chk "reuse gate: red lint names the stage" "$(grep -c '^STAGE static-checks FAIL: static_checks: 1 checks, 1 failing x.py$' "$R5")" 1
 chk "reuse gate: red lint never reaches the scenario" "$(grep -c 'PHASE_SCENARIO CALLED' "$R5")" 0
 chk "reuse gate: red lint copies no APK" "$(ls "$S5D/run-$(git -C "$C5" rev-parse refs/heads/master | cut -c1-12)"/app-*-release.apk 2>/dev/null | wc -l)" 0
-chk "reuse gate: red lint is the failed step of the run" "$(awk -F'\t' '$4=="FAIL"{print $8}' "$S5D/journal.tsv" | tail -1 | grep -c 'lint-selectors')" 1
+chk "reuse gate: red lint is the failed step of the run" "$(awk -F'\t' '$4=="FAIL"{print $8}' "$S5D/journal.tsv" | tail -1 | grep -c 'static-checks')" 1
 
 # ---- publish step: the master tip's Android build into PB_PUBLISH_ROOT ----
 C3="$T/c3.git"; W3="$T/w3"; S3D="$T/c3state"; PUB="$T/pub"; L3="$S3D/tick.log"; J3="$S3D/journal.tsv"

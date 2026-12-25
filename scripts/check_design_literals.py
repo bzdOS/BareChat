@@ -4,8 +4,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # START_CHECK_DESIGN_LITERALS
-# purpose: Gate hand-written radii, font sizes, colours and field outlines
-#   in Dart: the look comes from schema/design_tokens.xml.
+# purpose: Gate hand-written radii, font sizes, colours, field outlines and
+#   font icons in Dart: the look comes from schema/design_tokens.xml and
+#   schema/design_icons.xml.
 # intent: A frozen baseline counts the old literals per file and kind. It may
 #   only shrink: more than recorded is red (a new literal), fewer is red until
 #   the baseline is lowered in the same change, and --write-baseline refuses to
@@ -40,12 +41,16 @@ PATTERNS = {
     "inputBorder": re.compile(
         r"(?<![A-Za-z_])(?:OutlineInputBorder|UnderlineInputBorder)\("
     ),
+    # a font icon beside the design's own set (BCIcon)
+    "materialIcon": re.compile(r"(?<![A-Za-z_])Icons\.[a-zA-Z]"),
 }
+# the screens that must end up with one set of icons
+ICON_DIR = "lib/barechat/ui/"
 # the theme is where the outline of a field is defined
 THEME = "lib/config/themes.dart"
 COMMENT = re.compile(r"^\s*//.*$", re.M)
 NOTE = (
-    "Old hand-written radii, font sizes and colours of lib/**. May only "
+    "Old hand-written radii, font sizes, colours and icons of lib/**. May only "
     "shrink. Lower it with: python3 scripts/check_design_literals.py "
     "--write-baseline"
 )
@@ -67,6 +72,7 @@ def count(root):
                 for k, p in PATTERNS.items()
                 if p.search(text)
                 and not (k == "inputBorder" and "%s/%s" % (rel_base, name) == THEME)
+                and not (k == "materialIcon" and not (rel_base + "/").startswith(ICON_DIR))
             }
             if kinds:
                 found["%s/%s" % (rel_base, name)] = kinds

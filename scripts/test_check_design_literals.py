@@ -54,6 +54,16 @@ class DesignLiterals(unittest.TestCase):
         )
         self.assertEqual(cdl.count(self.root), {"lib/a.dart": {"inputBorder": 1}})
 
+    def test_font_icons_count_in_the_screens_only(self):
+        ui = os.path.join(self.root, "lib", "barechat", "ui", "widgets")
+        os.makedirs(ui)
+        self.write("lib/barechat/ui/widgets/a.dart", "Icon(Icons.add); BCIcons.chat;\n")
+        self.write("lib/b.dart", "Icon(Icons.add);\n")
+        self.assertEqual(
+            cdl.count(self.root),
+            {"lib/barechat/ui/widgets/a.dart": {"materialIcon": 1}},
+        )
+
     def test_the_baseline_only_shrinks(self):
         self.write("lib/a.dart", "fontSize: 14;\n")
         self.assertEqual(self.run_check(), 1)  # no baseline yet

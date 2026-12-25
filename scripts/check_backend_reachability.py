@@ -63,11 +63,10 @@ ALLOWED = {
         "superseded by the syncStart() + poll design in "
         "lib/barechat/domain/sync_usecase.dart; the one-shot sync call is "
         "kept for the FFI smoke test only.",
-    'getProfileField':
-        "surplus single-field getter: the custom-profile-fields UI reads "
-        "every field at once via listCustomProfileFields() "
-        "(lib/barechat/ui/user_settings.dart:165), so the per-field getter "
-        "has no caller. See REQ-MISC-016.",
+    'refreshAccessToken':
+        "matrix-sdk's handle_refresh_tokens() is on for every client builder "
+        "(native/barechat_core/src/lib.rs), so the SDK refreshes tokens "
+        "itself and the manual call is surplus.",
 }
 
 DECL_RE = re.compile(
@@ -103,6 +102,22 @@ def is_forwarder(text: str, name: str) -> bool:
     return re.search(pattern, text) is not None
 
 
+def interface_helpers() -> dict:
+    """Top-level functions of the interface file -> the methods they call.
+
+    An optional capability is reached through such a helper (`sendRoomEvent`),
+    so whoever calls the helper consumes the method.
+    """
+    with open(IFACE) as fh:
+        text = fh.read()
+    helpers = {}
+    for m in re.finditer(r'^\S[^\n=(]*\s(\w+)\((.*?)(?=^///|^abstract|^class|^final|\Z)', text, re.M | re.S):
+        calls = set(re.findall(r'\)\s*\.(\w+)\(', m.group(2)))
+        if calls:
+            helpers[m.group(1)] = calls
+    return helpers
+
+
 def consumers(names: list) -> dict:
     call_re = re.compile(r'\.(\w+)\s*\(')
     # A method handed over as a FUNCTION REFERENCE is a use, not an absence:
@@ -122,14 +137,24 @@ def consumers(names: list) -> dict:
     # is a constructor assigning a field, likewise not a call.
     ref_re = re.compile(r'([A-Za-z_$][\w$]*)\s*\.\s*(\w+)')
     found = {}
+    helpers = interface_helpers()
     for path in dart_sources():
-        # The interface file declares; it never consumes.
-        if os.path.abspath(path) == os.path.abspath(IFACE):
+        rel = os.path.relpath(path, ROOT)
+        # The interface file declares; it consumes only through its helpers
+        # (below). The generated per-session wrapper only relays.
+        if (os.path.abspath(path) == os.path.abspath(IFACE)
+                or rel.endswith(('session_backend.g.dart', '/keys.g.dart'))):
             continue
         with open(path) as fh:
             for lineno, line, raw in ((i, l, l) for i, l in
                                       enumerate(fh, 1)):
                 code = raw.split('//', 1)[0]
+                # `Future<T>.sync(...)` is the SDK's constructor.
+                code = re.sub(r'\bFuture(<[^()]*>)?\.sync\b', 'Future', code)
+                for helper, methods in helpers.items():
+                    if re.search(r'\b%s\s*\(' % helper, code):
+                        for name in methods & set(names):
+                            found.setdefault(name, []).append(f'{rel}:{lineno}')
                 hits = {m.group(1) for m in call_re.finditer(code)}
                 hits |= {m.group(2) for m in ref_re.finditer(code)
                          if not m.group(1)[:1].isupper()
@@ -137,7 +162,6 @@ def consumers(names: list) -> dict:
                 for name in hits & set(names):
                     if is_forwarder(code, name):
                         continue
-                    rel = os.path.relpath(path, ROOT)
                     found.setdefault(name, []).append(f'{rel}:{lineno}')
     return found
 

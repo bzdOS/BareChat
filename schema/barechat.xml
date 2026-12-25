@@ -139,6 +139,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="attach-sheet-location" kind="button" semantics-id="chat.attach-sheet-location" key="attach_sheet_location" />
     <widget id="attach-sheet-live-location" kind="button" semantics-id="chat.attach-sheet-live-location" key="attach_sheet_live_location" />
     <widget id="attach-sheet-gif" kind="button" semantics-id="chat.attach-sheet-gif" key="attach_sheet_gif" />
+    <widget id="attach-sheet-schedule-send" kind="button" semantics-id="chat.attach-sheet-schedule-send" key="attach_sheet_schedule_send" l10n-key="chatInputScheduleSendTooltip" />
     <widget id="recent-files-browse" kind="button" semantics-id="chat.recent-files-browse" key="recent_files_browse" />
     <widget id="recent-files-item" kind="list" semantics-id="chat.recent-files-item" key="recent_files_item_" param="index" param-type="int" />
     <widget id="chat-composer-emoji-entry" kind="button" semantics-id="chat.chat-composer-emoji-entry" key="chat_composer_emoji_entry" />
@@ -164,6 +165,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="cancel-preparing-files" kind="button" semantics-id="chat.cancel-preparing-files" key="cancel_preparing_files" l10n-key="cancel" />
     <widget id="video-note-bubble" kind="button" semantics-id="chat.video-note-bubble" key="video_note_bubble" />
     <widget id="attach-video-note" kind="button" semantics-id="chat.attach-video-note" key="attach_video_note" />
+    <widget id="scheduled-banner" kind="text" semantics-id="chat.scheduled-banner" key="scheduled_banner" />
+    <widget id="scheduled-manage" kind="button" semantics-id="chat.scheduled-manage" key="scheduled_manage" />
+    <widget id="scheduled-list" kind="list" semantics-id="chat.scheduled-list" key="scheduled_list" />
+    <widget id="scheduled-row" kind="list" semantics-id="chat.scheduled-row" key="scheduled_row_" param="id" />
+    <widget id="scheduled-cancel" kind="button" semantics-id="chat.scheduled-cancel" key="scheduled_cancel_" param="id" />
+    <widget id="scheduled-unavailable" kind="text" semantics-id="chat.scheduled-unavailable" key="scheduled_unavailable_" param="account" />
+    <widget id="scheduled-empty" kind="text" semantics-id="chat.scheduled-empty" key="scheduled_empty" />
     <widget id="room-options" kind="button" semantics-id="chat.room-options" key="chat_room_options" l10n-key="chatViewRoomOptionsTooltip" /><widget id="menu-room-settings" kind="button" semantics-id="chat.menu-room-settings" key="chat_menu_room_settings" l10n-key="roomSettingsTitle" />
   </screen>
 
@@ -332,6 +340,24 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </scenario>
 
   
+  <scenario id="scheduled-cancel">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-banner" action="expect-present" semantics-id="chat.scheduled-banner" platforms="headless" />
+    <step id="open-list" action="tap" semantics-id="chat.scheduled-manage" platforms="headless" />
+    <step id="expect-list" action="expect-present" semantics-id="chat.scheduled-list" platforms="headless" />
+    <step id="expect-row" action="expect-text" semantics-id="chat.scheduled-row" value="scheduled words" platforms="headless" />
+    <step id="cancel" action="tap" semantics-id="chat.scheduled-cancel" platforms="headless" />
+    <step id="expect-no-row" action="expect-absent" semantics-id="chat.scheduled-row" platforms="headless" />
+    <step id="expect-empty" action="expect-present" semantics-id="chat.scheduled-empty" platforms="headless" />
+  </scenario>
+
+  <scenario id="scheduled-unavailable">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-banner" action="expect-present" semantics-id="chat.scheduled-banner" platforms="headless" />
+    <step id="open-list" action="tap" semantics-id="chat.scheduled-manage" platforms="headless" />
+    <step id="expect-unavailable" action="expect-present" semantics-id="chat.scheduled-unavailable" platforms="headless" />
+  </scenario>
+
   <scenario id="send-message">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="hello headless" platforms="headless" />
@@ -1322,6 +1348,25 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-one-retry" action="expect-backend-call" value="count:retryPendingSend:=1" platforms="headless" />
     <step id="expect-words-gone" action="expect-absent" semantics-id="chat.message-retry-words" by="key" platforms="headless" />
     <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="retry by the words" platforms="headless" />
+  </scenario>
+  <scenario id="chat-send-later">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="write" action="enter-text" semantics-id="chat.chat-composer-field" value="see you later" platforms="headless" />
+    <step id="open-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless" />
+    <step id="send-later" action="tap" semantics-id="chat.attach-sheet-schedule-send" by="key" platforms="headless" />
+    <step id="pick-date" action="tap-text" value="OK" platforms="headless" />
+    <step id="pick-time" action="tap-text" value="OK" platforms="headless" />
+    <step id="open-list" action="tap" semantics-id="chat.scheduled-manage" platforms="headless" />
+    <step id="expect-in-list" action="expect-text" semantics-id="chat.scheduled-row" value="see you later" platforms="headless" />
+    <step id="expect-not-sent" action="expect-backend-call" value="count:send:see you later=0" platforms="headless" />
+    <step id="cancel" action="tap" semantics-id="chat.scheduled-cancel" platforms="headless" />
+    <step id="expect-no-row" action="expect-absent" semantics-id="chat.scheduled-row" platforms="headless" />
+  </scenario>
+  <scenario id="chat-voice-hold">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="hold-mic" action="hold" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="expect-started" action="expect-backend-call" value="count:record:start=1" platforms="headless" />
+    <step id="expect-stopped" action="expect-backend-call" value="count:record:stop=1" platforms="headless" />
   </scenario>
   <scenario id="cancel-upload">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />

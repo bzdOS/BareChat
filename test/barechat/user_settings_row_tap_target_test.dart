@@ -89,7 +89,6 @@ void main() {
       Icons.palette,
       Icons.download_outlined,
       Icons.perm_media_outlined,
-      Icons.auto_stories_outlined,
       Icons.tune,
       Icons.new_releases,
       Icons.person_add,

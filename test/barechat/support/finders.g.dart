@@ -335,6 +335,10 @@ abstract final class ChatFinders {
   static Finder get attachSheetGif =>
       find.bySemanticsIdentifier(ChatIds.attachSheetGif);
   static Finder get attachSheetGifByKey => find.byKey(ChatKeys.attachSheetGif);
+  static Finder get attachSheetScheduleSend =>
+      find.bySemanticsIdentifier(ChatIds.attachSheetScheduleSend);
+  static Finder get attachSheetScheduleSendByKey =>
+      find.byKey(ChatKeys.attachSheetScheduleSend);
   static Finder get recentFilesBrowse =>
       find.bySemanticsIdentifier(ChatIds.recentFilesBrowse);
   static Finder get recentFilesBrowseByKey =>
@@ -420,6 +424,32 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.attachVideoNote);
   static Finder get attachVideoNoteByKey =>
       find.byKey(ChatKeys.attachVideoNote);
+  static Finder get scheduledBanner =>
+      find.bySemanticsIdentifier(ChatIds.scheduledBanner);
+  static Finder get scheduledBannerByKey =>
+      find.byKey(ChatKeys.scheduledBanner);
+  static Finder get scheduledManage =>
+      find.bySemanticsIdentifier(ChatIds.scheduledManage);
+  static Finder get scheduledManageByKey =>
+      find.byKey(ChatKeys.scheduledManage);
+  static Finder get scheduledList =>
+      find.bySemanticsIdentifier(ChatIds.scheduledList);
+  static Finder get scheduledListByKey => find.byKey(ChatKeys.scheduledList);
+  static Finder get scheduledRow =>
+      find.bySemanticsIdentifier(ChatIds.scheduledRow);
+  static Finder scheduledRowByKey(String id) =>
+      find.byKey(ChatKeys.scheduledRow(id));
+  static Finder get scheduledCancel =>
+      find.bySemanticsIdentifier(ChatIds.scheduledCancel);
+  static Finder scheduledCancelByKey(String id) =>
+      find.byKey(ChatKeys.scheduledCancel(id));
+  static Finder get scheduledUnavailable =>
+      find.bySemanticsIdentifier(ChatIds.scheduledUnavailable);
+  static Finder scheduledUnavailableByKey(String account) =>
+      find.byKey(ChatKeys.scheduledUnavailable(account));
+  static Finder get scheduledEmpty =>
+      find.bySemanticsIdentifier(ChatIds.scheduledEmpty);
+  static Finder get scheduledEmptyByKey => find.byKey(ChatKeys.scheduledEmpty);
   static Finder get roomOptions =>
       find.bySemanticsIdentifier(ChatIds.roomOptions);
   static Finder get roomOptionsByKey => find.byKey(ChatKeys.roomOptions);
@@ -1264,6 +1294,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.attachSheetLocation: ChatKeys.attachSheetLocation,
   ChatIds.attachSheetLiveLocation: ChatKeys.attachSheetLiveLocation,
   ChatIds.attachSheetGif: ChatKeys.attachSheetGif,
+  ChatIds.attachSheetScheduleSend: ChatKeys.attachSheetScheduleSend,
   ChatIds.recentFilesBrowse: ChatKeys.recentFilesBrowse,
   ChatIds.chatComposerEmojiEntry: ChatKeys.chatComposerEmojiEntry,
   ChatIds.chatComposerField: ChatKeys.chatComposerField,
@@ -1287,6 +1318,10 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.cancelPreparingFiles: ChatKeys.cancelPreparingFiles,
   ChatIds.videoNoteBubble: ChatKeys.videoNoteBubble,
   ChatIds.attachVideoNote: ChatKeys.attachVideoNote,
+  ChatIds.scheduledBanner: ChatKeys.scheduledBanner,
+  ChatIds.scheduledManage: ChatKeys.scheduledManage,
+  ChatIds.scheduledList: ChatKeys.scheduledList,
+  ChatIds.scheduledEmpty: ChatKeys.scheduledEmpty,
   ChatIds.roomOptions: ChatKeys.roomOptions,
   ChatIds.menuRoomSettings: ChatKeys.menuRoomSettings,
   StartupErrorIds.title: StartupErrorKeys.title,
@@ -1426,6 +1461,9 @@ final Map<String, ValueKey<String> Function(String)> keyFactoriesBySemanticsId =
   ChatIds.urlPreviewStack: ChatKeys.urlPreviewStack,
   ChatIds.xEditVersion: (v) => ChatKeys.xEditVersion(int.parse(v)),
   ChatIds.recentFilesItem: (v) => ChatKeys.recentFilesItem(int.parse(v)),
+  ChatIds.scheduledRow: ChatKeys.scheduledRow,
+  ChatIds.scheduledCancel: ChatKeys.scheduledCancel,
+  ChatIds.scheduledUnavailable: ChatKeys.scheduledUnavailable,
   StoryViewerIds.storyMedia: StoryViewerKeys.storyMedia,
   StoriesBarIds.storyAvatar: StoriesBarKeys.storyAvatar,
   UrlPreviewIds.preview: UrlPreviewKeys.preview,

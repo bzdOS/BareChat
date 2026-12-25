@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
+import 'package:barechat/barechat/app/account_records.dart';
 import 'package:barechat/barechat/app/device_records.dart';
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
@@ -82,6 +83,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
@@ -879,6 +881,34 @@ class _ChatBackend implements MatrixBackend {
 /// on the wake instead of on the safety-net timer. Kept apart from
 /// [_ChatBackend] so the plain double stays a backend WITHOUT the optional
 /// interface, as every existing double is.
+/// A microphone that only notes that it was started and stopped.
+class _CountingRecorder extends RecordPlatform {
+  _CountingRecorder(this.calls);
+  final List<String> calls;
+
+  @override
+  Future<void> create(String recorderId) async {}
+  @override
+  Future<bool> isEncoderSupported(String recorderId, AudioEncoder encoder) async =>
+      true;
+  @override
+  Future<void> start(String recorderId, RecordConfig config, {required String path}) async =>
+      calls.add('record:start');
+  @override
+  Future<String?> stop(String recorderId) async {
+    calls.add('record:stop');
+    return null;
+  }
+
+  @override
+  Stream<RecordState> onStateChanged(String recorderId) => const Stream.empty();
+  @override
+  Future<void> dispose(String recorderId) async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _WakingChatBackend extends _ChatBackend implements SyncWakeSource {
   _WakingChatBackend({super.signedIn});
 }
@@ -1496,7 +1526,7 @@ Fixture _urlPreviewFixture() {
           '<html><head><title>Example page</title></head></html>', 200)));
 }
 
-Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false, bool wide = false}) {
+Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false, bool wide = false, bool seedScheduled = false, bool voice = false, bool lockedScheduled = false}) {
   final backend = _WakingChatBackend();
   final armed = PickerArm();
   FilePicker? savedPicker;
@@ -1525,8 +1555,33 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
     }
     // wide: two columns, the chat beside the list
     _bigView(tester, Size(wide ? 1200 : 800, 1600));
+    if (voice) {
+      final before = RecordPlatform.instance;
+      RecordPlatform.instance = _CountingRecorder(backend.calls);
+      addTearDown(() => RecordPlatform.instance = before);
+    }
     BareChatBackend.injectTestBackend(backend);
     await BareChatBackend().startSync();
+    if (seedScheduled) {
+      await AccountRecords.at('/docs/barechat.db').apply([
+        RecordOp.put(
+          AccountRecords.scheduledKind,
+          's1',
+          jsonEncode({
+            'id': 's1',
+            'roomId': '!r:localhost',
+            'text': 'scheduled words',
+            'sendAtMs': DateTime(2100).millisecondsSinceEpoch,
+            'account': '@me:localhost',
+          }),
+        ),
+      ]);
+      await AppState().scheduledSend.load();
+    }
+    if (lockedScheduled) {
+      (AccountRecords.at('/docs/barechat.db') as MemoryRecords).failure = 'no_key';
+      await AppState().scheduledSend.load();
+    }
     if (exitGuard) {
       // the app's own exit hook, on the test binding: the exit-app step asks
       // through the binding and the hook tears the backend down for real
@@ -1559,6 +1614,10 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
       await tester.pump(const Duration(milliseconds: 120));
     }
   }, finish: () {
+    if (lockedScheduled) {
+      (AccountRecords.at('/docs/barechat.db') as MemoryRecords).failure = null;
+      unawaited(AppState().scheduledSend.load());
+    }
     if (exitGuard) DesktopExitController().resetForTest();
     BareChatBackend().stopSync();
     backend.dispose();
@@ -2535,6 +2594,8 @@ final Map<String, Fixture> fixtures = {
     'verdict': {'ok': false, 'kind': 'revoked', 'reason': 'key not accepted'},
   }),
   'open-room': _chatListToRoomFixture(),
+  'scheduled-cancel': _chatListToRoomFixture(seedScheduled: true),
+  'scheduled-unavailable': _chatListToRoomFixture(lockedScheduled: true),
   'exit-guard': _chatListToRoomFixture(exitGuard: true),
   // the same screens; a text typed into the composer and sent shows up as a bubble
   'send-message': _chatListToRoomFixture(),
@@ -2586,6 +2647,8 @@ final Map<String, Fixture> fixtures = {
   'offline-send': _chatListToRoomFixture(canEmit: true, pickers: true),
   'chat-encryption-strip': _chatListToRoomFixture(wide: true),
   'send-retry-words': _chatListToRoomFixture(canEmit: true, pickers: true),
+  'chat-send-later': _chatListToRoomFixture(),
+  'chat-voice-hold': _chatListToRoomFixture(voice: true),
   'cancel-upload': _chatListToRoomFixture(canEmit: true, pickers: true),
   // a saved session: the real route table opens the chat list, not the login
   'restart': _restartFixture(),
@@ -3042,6 +3105,9 @@ Future<void> runStep(
         await afterTap(tester);
       case 'long-press':
         _longPress(tester, s, _target(s, sid!));
+        await afterTap(tester);
+      case 'hold':
+        await tester.longPress(_target(s, sid!));
         await afterTap(tester);
       case 'swipe':
         await tester.drag(_target(s, sid!), const Offset(-600, 0));

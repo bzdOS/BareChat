@@ -100,7 +100,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <setting key="discordTimestamps" type="bool" default="false"
       label="Discord-style timestamps" icon="schedule" issue="FC #2680" />
     <setting key="storiesEnabled" type="bool" default="true"
-      label="Stories" icon="auto_stories" issue="FC #287" />
+      label="Stories" icon="auto_stories" issue="FC #287" page="none" />
     <!-- REQ-CHAT-027 (FC #1590): default true matches the always-visible
          per-message timestamp BareChat already shows unconditionally today
          (see message_bubble.dart's timeStr) — registering this at true

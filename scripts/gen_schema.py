@@ -480,6 +480,10 @@ def generate_headless(xml):
                     raise SystemExit("step %s: expect-backend-call needs a value" % st.get("id"))
                 if act == "expect-count" and (sid is None or st.get("value") is None):
                     raise SystemExit("step %s: expect-count needs a semantics-id and a value" % st.get("id"))
+            elif act == "hold" and driver_only:
+                # hold: a finger presses the widget, stays past the long-press delay and lifts
+                if sid not in finder:
+                    raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
             elif act == "swipe" and driver_only:
                 # swipe: drag the widget with the semantics id off to the left (a dismiss gesture)
                 if sid not in finder:

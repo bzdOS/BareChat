@@ -22,6 +22,7 @@ import 'package:barechat/l10n/l10n_en.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'b3_chat_view_harness.dart';
+import 'support/finders.g.dart';
 import 'support/memory_records.dart';
 
 const _room = '!r:localhost';
@@ -63,14 +64,19 @@ void main() {
     (AccountRecords.at(_path) as MemoryRecords).failure = 'no_key';
     await AppState().scheduledSend.load();
     await _open(tester);
-    expect(find.text(en.chatViewScheduledUnavailable), findsOneWidget);
-    await tester.tap(find.text(en.chatViewManage));
+    expect(
+      tester.widget<Text>(ChatFinders.scheduledBannerByKey).data,
+      en.chatViewScheduledUnavailable,
+    );
+    await tester.tap(ChatFinders.scheduledManage);
     await tester.pump(const Duration(seconds: 1));
     expect(
-      find.text(en.chatViewScheduledUnavailableOf('@me:localhost')),
-      findsOneWidget,
+      tester
+          .widget<Text>(ChatFinders.scheduledUnavailableByKey('@me:localhost'))
+          .data,
+      en.chatViewScheduledUnavailableOf('@me:localhost'),
     );
-    expect(find.text(en.chatViewNoScheduledMessages), findsNothing);
+    expect(ChatFinders.scheduledEmpty, findsNothing);
     (AccountRecords.at(_path) as MemoryRecords).failure = null;
     await AppState().scheduledSend.load();
     await tester.pumpWidget(const SizedBox());
@@ -87,9 +93,16 @@ void main() {
       ),
     ]);
     await _open(tester);
-    expect(find.text('still to say'), findsOneWidget);
+    final field = tester.widget<TextField>(
+      find.descendant(
+        of: ChatFinders.chatComposerFieldByKey,
+        matching: find.byType(TextField),
+        matchRoot: true,
+      ),
+    );
+    expect(field.controller!.text, 'still to say');
     expect(await AccountRecords.at(_path).list('unsent_reply'), hasLength(1));
-    await tester.enterText(find.byType(TextField).last, '');
+    await tester.enterText(ChatFinders.chatComposerField, '');
     await tester.pump(const Duration(milliseconds: 120));
     expect(await AccountRecords.at(_path).list('unsent_reply'), isEmpty);
     await tester.pumpWidget(const SizedBox());

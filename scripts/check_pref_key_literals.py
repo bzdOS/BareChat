@@ -45,7 +45,9 @@ CALLS = (r'boolOf|doubleOf|stringOf|setBool|setDouble|setString|getBool|'
 
 def settings_keys(root):
     text = (root / 'lib/barechat/generated/settings.g.dart').read_text(encoding='utf-8')
-    rows = re.findall(r"^\s*key:\s*'([A-Za-z0-9_]+)'", text, re.M)
+    # a row is read whether the file is the generator's own output (one row per
+    # line) or has been through `dart format`
+    rows = re.findall(r"\bBcSettingRow\(\s*key:\s*'([A-Za-z0-9_]+)'", text)
     consts = re.findall(r"static const String (\w+)\s*=\s*'([A-Za-z0-9_]+)';", text)
     return rows, consts
 

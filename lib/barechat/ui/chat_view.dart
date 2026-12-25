@@ -10,6 +10,8 @@
 /// controller. Failures the controller reports without a bubble (a failed edit
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/app/outgoing_files.dart';
 import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
@@ -1174,26 +1176,35 @@ class StagedAttachment {
 // Media sending
 // ---------------------------------------------------------------------------
 mixin ChatMediaSender on BCChatViewState {
+  /// The pickers of "Send later", offered by the "+" menu too.
+  Future<void> _showScheduleSendSheet();
+
   Future<void> _pickAndSendMedia() async {
     await showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // REQ-MEDIA-071: absent where the camera is unsupported.
           VideoNoteAttachTile(onRecord: _recordAndSendVideoNote),
-          BCMediaSheet(
+          Flexible(child: BCMediaSheet(
             onCamera: _pickCamera,
             onMedia: _pickMediaMulti,
             onFile: _pickFile,
             onLocation: _sendLocation,
             onLiveLocation: _startLiveLocationShare,
             onGif: _pickGif,
+            onScheduleSend: _textController.text.trim().isEmpty ||
+                    _pendingImage != null ||
+                    _pendingFiles.isNotEmpty
+                ? null
+                : _showScheduleSendSheet,
             showLocation: AppState().boolOf(SettingKeys.locationSharingEnabled),
             // REQ-MEDIA-052: don't offer Camera where it's guaranteed to fail —
             // see BCMediaSheet.showCamera's doc comment.
             showCamera: ImagePicker().supportsImageSource(ImageSource.camera),
-          ),
+          )),
         ],
       ),
     );
@@ -4321,28 +4332,42 @@ class BCChatViewController extends BCChatViewState
       );
       if (mounted) setState(() {});
     } else {
-      if (!_voice.isSupported) {
-        showError(L10n.of(context).chatViewVoiceNotSupported);
-        return;
-      }
-      try {
-        await _voice.startRecording();
-      } catch (e) {
-        // No microphone/audio source, a recorder backend failure or a denied
-        // permission: stay out of the recording state and tell the user.
-        debugPrint('ChatView: starting voice recording failed: $e');
-        if (mounted) showError(L10n.of(context).chatViewVoiceStartFailed);
-        return;
-      }
-      if (!mounted) return;
-      setState(() {
-        _isRecording = true;
-        _recordElapsed = 0;
-      });
-      _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) _recordElapsed++;
-      });
+      await (_voiceStarting ??= _beginRecording().whenComplete(
+        () => _voiceStarting = null,
+      ));
     }
+  }
+
+  /// The recorder while it is being started: a held press may be let go before.
+  Future<void>? _voiceStarting;
+
+  Future<void> _endVoiceHold() async {
+    await _voiceStarting;
+    if (_isRecording) await _toggleRecording();
+  }
+
+  Future<void> _beginRecording() async {
+    if (!_voice.isSupported) {
+      showError(L10n.of(context).chatViewVoiceNotSupported);
+      return;
+    }
+    try {
+      await _voice.startRecording();
+    } catch (e) {
+      // No microphone/audio source, a recorder backend failure or a denied
+      // permission: stay out of the recording state and tell the user.
+      debugPrint('ChatView: starting voice recording failed: $e');
+      if (mounted) showError(L10n.of(context).chatViewVoiceStartFailed);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _isRecording = true;
+      _recordElapsed = 0;
+    });
+    _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) _recordElapsed++;
+    });
   }
 
   void _showEmojiPicker() {
@@ -4630,9 +4655,12 @@ class BCChatViewController extends BCChatViewState
       helpText: L10n.of(context).chatViewSendLaterPickDate,
     );
     if (date == null || !mounted) return;
+    final soon = now.add(const Duration(minutes: 5));
     final time = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(now.add(const Duration(minutes: 5))),
+      initialTime: soon.day == now.day
+          ? TimeOfDay.fromDateTime(soon)
+          : const TimeOfDay(hour: 23, minute: 59),
       helpText: L10n.of(context).chatViewSendLaterPickTime,
     );
     if (time == null || !mounted) return;
@@ -4716,29 +4744,41 @@ class BCChatViewController extends BCChatViewState
                   ),
                 ),
                 for (final account in unavailable)
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline),
-                    title: Text(
-                      account.isEmpty
-                          ? L10n.of(context).chatViewScheduledUnavailable
-                          : L10n.of(
-                              context,
-                            ).chatViewScheduledUnavailableOf(account),
+                  withSemanticsId(
+                    ChatIds.scheduledUnavailable,
+                    ListTile(
+                      leading: const BCIcon(BCIcons.lock),
+                      title: Text(
+                        account.isEmpty
+                            ? L10n.of(context).chatViewScheduledUnavailable
+                            : L10n.of(
+                                context,
+                              ).chatViewScheduledUnavailableOf(account),
+                        key: ChatKeys.scheduledUnavailable(account),
+                      ),
                     ),
                   ),
                 if (scheduled.isEmpty && unavailable.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: Text(L10n.of(context).chatViewNoScheduledMessages),
+                    child: withSemanticsId(
+                      ChatIds.scheduledEmpty,
+                      Text(
+                        L10n.of(context).chatViewNoScheduledMessages,
+                        key: ChatKeys.scheduledEmpty,
+                      ),
+                    ),
                   )
                 else if (scheduled.isNotEmpty)
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 320),
-                    child: ListView(
+                    key: ChatKeys.scheduledList,
+                    child: Semantics(identifier: ChatIds.scheduledList, explicitChildNodes: true, child: ListView(
                       shrinkWrap: true,
                       children: [
                         for (final m in scheduled)
-                          ListTile(
+                          Semantics(identifier: ChatIds.scheduledRow, explicitChildNodes: true, child: ListTile(
+                            key: ChatKeys.scheduledRow(m.id),
                             leading: const Icon(Icons.schedule_send_outlined),
                             title: Text(
                               m.text,
@@ -4746,17 +4786,18 @@ class BCChatViewController extends BCChatViewState
                               overflow: TextOverflow.ellipsis,
                             ),
                             subtitle: _scheduledStatus(context, m),
-                            trailing: IconButton(
+                            trailing: withSemanticsId(ChatIds.scheduledCancel, IconButton(
+                              key: ChatKeys.scheduledCancel(m.id),
                               icon: const Icon(Icons.close),
                               tooltip: L10n.of(
                                 context,
                               ).chatViewCancelScheduledTooltip,
                               onPressed: () =>
                                   AppState().scheduledSend.cancel(m.id),
-                            ),
-                          ),
+                            )),
+                          )),
                       ],
-                    ),
+                    )),
                   ),
               ],
             ),
@@ -5534,6 +5575,7 @@ class BCChatViewController extends BCChatViewState
       onPickMedia: _pickAndSendMedia,
       onEmoji: _showEmojiPicker,
       onVoice: _toggleRecording,
+      onVoiceHoldEnd: _endVoiceHold,
       isRecording: _isRecording,
       preparingFiles: _preparing.visible,
       onSticker: _showStickerPicker,
@@ -9022,25 +9064,27 @@ class BCChatViewController extends BCChatViewState
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
-                                    child: Text(
+                                    child: withSemanticsId(ChatIds.scheduledBanner, Text(
                                       scheduled.isEmpty
                                           ? l10n.chatViewScheduledUnavailable
                                           : l10n.chatViewScheduledCount(
                                               scheduled.length,
                                             ),
+                                      key: ChatKeys.scheduledBanner,
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: theme.colorScheme.primary,
                                       ),
-                                    ),
+                                    )),
                                   ),
-                                  TextButton(
+                                  withSemanticsId(ChatIds.scheduledManage, TextButton(
+                                    key: ChatKeys.scheduledManage,
                                     // REQ-CHAT-047: opens a list of every scheduled message
                                     // in this room, each individually cancellable — not
                                     // just the most recent one.
                                     onPressed: _showScheduledSendList,
                                     child: Text(l10n.chatViewManage),
-                                  ),
+                                  )),
                                 ],
                               ),
                             ),
@@ -10337,7 +10381,7 @@ class _EncryptionStrip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          Icon(Icons.lock_outline, size: 13, color: palette.acc),
+          BCIcon(BCIcons.lock, size: 13, color: palette.acc),
           const SizedBox(width: 8),
           Expanded(
             child: withSemanticsId(

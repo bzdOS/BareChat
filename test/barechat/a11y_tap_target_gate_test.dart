@@ -244,7 +244,7 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('user_settings fixed-icons lock (14 buttons)', (tester) async {
+  testWidgets('user_settings fixed-icons lock (13 buttons)', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     // the What's New button is there only for a version with release notes
     PackageInfo.setMockInitialValues(
@@ -297,7 +297,6 @@ void main() {
       Icons.palette,
       Icons.download_outlined,
       Icons.perm_media_outlined,
-      Icons.auto_stories_outlined,
       Icons.tune,
       Icons.new_releases,
       Icons.person_add,

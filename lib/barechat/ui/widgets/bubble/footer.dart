@@ -4,6 +4,8 @@
 
 // START_BUBBLE_FOOTER
 
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
@@ -426,8 +428,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Icon(
-                        Icons.edit_outlined,
+                      BCIcon(
+                        BCIcons.pencil,
                         size: BCTokens.sizeMeta,
                         color: theme.colorScheme.primary,
                       ),
