@@ -51,8 +51,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       <ru>Выбранный в настройках цвет акцента теперь действует и подгоняется так, чтобы оставаться читаемым.</ru>
     </note>
     <note>
-      <en>AI chats, reminders and nicknames are now stored encrypted, like messages. On a Linux desktop without a keyring neither is encrypted.</en>
-      <ru>Переписка с ИИ, напоминания и прозвища теперь хранятся зашифрованными, как и сообщения. На компьютере с Linux без связки ключей не шифруется ни то, ни другое.</ru>
+      <en>AI chats, reminders and nicknames are now stored encrypted, like messages. On Linux the app needs a running keyring service; only in a session with no D-Bus session bus at all are they stored unencrypted.</en>
+      <ru>Переписка с ИИ, напоминания и прозвища теперь хранятся зашифрованными, как и сообщения. В Linux приложению нужна работающая служба связки ключей; без шифрования они хранятся только в сеансе вообще без шины D-Bus.</ru>
     </note>
     <note>
       <en>Tapping "Not sent — tap to retry" now sends the message again.</en>

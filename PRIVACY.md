@@ -114,9 +114,9 @@ process running as your user can read once it is unlocked.
 
 **Pictures, voice messages and files.** The app keeps a copy of the media you
 send and receive in a permanent archive next to the store, encrypted with the
-same key. Where there is no platform secure storage, the archive's key is a file
-in the same directory, which protects nothing from someone who can read that
-directory. To play, share or open a file the app writes a plain, unencrypted
+same key. When the store is unencrypted (see the limitations below), the
+archive's key is a file in the same directory, which protects nothing from
+someone who can read that directory. To play, share or open a file the app writes a plain, unencrypted
 working copy. These copies are removed when you sign out, switch accounts or
 close the app, and when you clear the media cache; if the app ended before it
 could remove them, they are removed at the next start. *Settings → Media* can delete the archive.
@@ -135,13 +135,16 @@ Two honest limitations:
   cache and the device's crypto identity — after which encrypted rooms stop
   decrypting until keys return from key backup — so the app does not do it
   silently. It logs the situation instead.
-- If the platform secure storage is unavailable when a *new* store is created
-  (a Linux session with no keyring daemon, for instance), the app logs that
-  loudly and creates the store unencrypted rather than refusing to start.
+- On Linux the key is kept by a keyring service (GNOME Keyring, KWallet). If
+  the session has a D-Bus session bus and the service does not answer, or the
+  keyring stays locked, the app does not start: it shows an error screen and
+  creates no store. Only in a session with no D-Bus session bus at all, where
+  secure storage fails, is a new store created unencrypted. The app logs that,
+  and the store stays unencrypted even after a keyring appears.
 
 The secure storage also holds the app-lock PIN, and a newly created recovery
 key until you confirm that you have saved it: then, and on sign-out or data
-reset, it is deleted. Where there is no secure storage the key is shown once
+reset, it is deleted. In a session without secure storage the key is shown once
 and kept nowhere.
 
 Session *exports* (the explicit "export session" action) are a separate matter
@@ -246,17 +249,16 @@ OpenRouter forwards your request to the model's own host, a further party.
   described under [Local storage](#storage): Android Keystore, Windows DPAPI,
   the login keyring on desktop Linux, the keychain on macOS and iOS. The app
   reads the key back after saving and tells you if the storage refused it; it
-  does not fall back to a plain file. Unlike the Matrix store, which falls back
-  to unencrypted when there is no keyring, the agent key is simply not saved in
-  that case. On macOS, a build signed without the keychain entitlement keeps it
+  does not fall back to a plain file: where there is no secure storage (a Linux
+  session with no D-Bus session bus) the key is simply not saved. On macOS, a build signed without the keychain entitlement keeps it
   in the login keychain file instead of the data-protection keychain.
 - **Conversations and reminders** are kept in a database of the app on the
   device, not in that storage: the text of your conversations with the agent,
   including the tool results shown in them (so including chat text it read), the
   model chosen for each, and your reminders. It is encrypted with a key held in
   the platform secure storage, the same way as the Matrix store described under
-  [Local storage](#storage), with the same limit: on a Linux session without a
-  keyring it is **not** encrypted. Delete a conversation to remove it.
+  [Local storage](#storage), with the same limit: in a Linux session with no
+  D-Bus session bus at all it is **not** encrypted. Delete a conversation to remove it.
 - **The list of rooms you opened to the agent** and the default provider, model
   and reasoning effort are kept in the app's ordinary preferences, not encrypted
   by the app. **The MCP command** and its arguments are kept in the platform
@@ -292,8 +294,8 @@ when you open or refresh the hub, and every 30 seconds while the hub page is
 open; a hubd node merges what the device sends. What you write in the hub,
 together with a random name for this device, is stored there, and
 whoever can read the repository can read it. The key in the connection code is
-encrypted with a key kept in the platform secure storage; on a Linux session
-without a keyring it is kept unencrypted and the app logs that.
+encrypted with a key kept in the platform secure storage; in a Linux session
+with no D-Bus session bus at all it is kept unencrypted and the app logs that.
 The repository can also carry a newer version of the hub's plugin, the script
 that builds the hub page. The app runs it in a sandbox without access to your
 system or the network; it works with the hub's own records. Connect only a

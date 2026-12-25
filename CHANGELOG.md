@@ -52,8 +52,8 @@ accounts.
 - The default text size is now 13 on a computer and 14 on a phone (was 14.5); a
   size you chose yourself stays.
 - **AI chats, reminders, their histories and nicknames are stored encrypted**,
-  in the same way as messages (on a Linux desktop without a keyring neither is
-  encrypted); they were kept as plain text in the app preferences. What you had
+  in the same way as messages (only in a Linux session with no D-Bus session
+  bus at all is neither encrypted); they were kept as plain text in the app preferences. What you had
   moves once, by itself. The MCP server command is now kept in the platform
   secure storage.
 - One's own reaction is shown as final at once, and a refused add or removal
@@ -138,6 +138,8 @@ accounts.
   not recognise repeats (mrgd 0.1.0 does not; 0.1.1 does).
 - Unsent text is kept separately for each account and room while the app is
   open. Signing out of an account erases its drafts and its scheduled messages.
+- On Linux the app needs a running keyring service (GNOME Keyring, KWallet);
+  without one it shows an error screen at start.
 
 ## 0.7.0
 
@@ -181,8 +183,8 @@ it waits for a disk, a server or a busy core.
   A plain git hosting service is not enough. A cut first load continues by
   itself, and the page shows progress, unsent changes and why a sync failed (the
   hub is translated into English and Russian only). The key of the device is
-  encrypted with a key kept in the platform secure storage; on a Linux session
-  without a keyring it is stored unencrypted.
+  encrypted with a key kept in the platform secure storage; in a Linux session
+  with no D-Bus session bus at all it is stored unencrypted.
 - **The agent works with the hub.** It reads projects and tasks without asking
   and asks before it adds or changes anything.
 
@@ -429,8 +431,8 @@ in the first block below and in the README and PRIVACY.md.
   threat model this does and does not cover, and for the two limitations: a
   store created by an earlier build stays unencrypted (it cannot be converted
   in place without discarding the local cache and the device's crypto
-  identity), and a new store falls back to unencrypted if the platform secure
-  storage is unavailable.
+  identity), and in a Linux session with no D-Bus session bus at all a new
+  store is created unencrypted.
 - **Every password-typed field** (login password, login-with-token access
   token, recovery-key passphrase, change-password old/new/confirm, delete-
   device confirmation, export passphrases) is now wrapped in

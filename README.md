@@ -38,7 +38,8 @@ around it in `lib/barechat/`.
 
 [PRIVACY.md](PRIVACY.md) states what the app stores, what it sends, and to whom
 — per platform, including the cases where the answer is uncomfortable. On a
-desktop with no keyring, message history and agent conversations are stored
+Linux desktop the app needs a running keyring service; in a session with no
+D-Bus session bus at all, message history and agent conversations are stored
 unencrypted; that is written down there rather than left for someone to discover. The same goes for the
 agents: whatever an agent reads or you tell it goes to the model provider you
 configured, and PRIVACY.md says exactly what, and how to keep it from happening.
@@ -145,8 +146,9 @@ agent reads is marked to the model as untrusted data, but a model can still be
 fooled by text in a chat; that is why sending a message has its own confirmation that you can read before anything leaves.
 
 **Storage.** Conversations, the model chosen for each and reminders are stored
-encrypted on the device, the same way as messages; on a Linux desktop without a
-keyring they are not encrypted.
+encrypted on the device, the same way as messages. On Linux the app needs a
+running keyring service; only in a session with no D-Bus session bus at all are
+they stored unencrypted.
 
 **Reminders.** A reminder the agent sets is stored on the device and rings as a
 local notification: scheduled in the system on Android, iOS and macOS (it may be

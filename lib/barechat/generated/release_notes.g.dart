@@ -51,8 +51,8 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
       ru: 'Выбранный в настройках цвет акцента теперь действует и подгоняется так, чтобы оставаться читаемым.',
     ),
     BcReleaseNote(
-      en: 'AI chats, reminders and nicknames are now stored encrypted, like messages. On a Linux desktop without a keyring neither is encrypted.',
-      ru: 'Переписка с ИИ, напоминания и прозвища теперь хранятся зашифрованными, как и сообщения. На компьютере с Linux без связки ключей не шифруется ни то, ни другое.',
+      en: 'AI chats, reminders and nicknames are now stored encrypted, like messages. On Linux the app needs a running keyring service; only in a session with no D-Bus session bus at all are they stored unencrypted.',
+      ru: 'Переписка с ИИ, напоминания и прозвища теперь хранятся зашифрованными, как и сообщения. В Linux приложению нужна работающая служба связки ключей; без шифрования они хранятся только в сеансе вообще без шины D-Bus.',
     ),
     BcReleaseNote(
       en: 'Tapping "Not sent — tap to retry" now sends the message again.',
