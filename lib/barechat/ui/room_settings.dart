@@ -2105,6 +2105,14 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    void copy(String text, String said) {
+      Clipboard.setData(ClipboardData(text: text));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(said)));
+    }
+
+    void copyName() => copy(_nameCtrl.text, l10n.chatViewRoomNameCopied);
+    void copyId() => copy(widget.roomId, l10n.chatViewRoomIdCopied);
+    void copyTopic() => copy(_topicCtrl.text, l10n.chatViewTopicCopied);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2171,14 +2179,10 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                 button: true,
                 label: l10n.roomSettingsCopyTheRoomName,
                 excludeSemantics: true,
+                onTap: copyName,
                 child: IconButton(
                   tooltip: l10n.roomSettingsCopyTheRoomName,
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: _nameCtrl.text));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.chatViewRoomNameCopied)),
-                    );
-                  },
+                  onPressed: copyName,
                   icon: const BCIcon(BCIcons.copy),
                 ),
               )),
@@ -2188,14 +2192,10 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                 button: true,
                 label: l10n.chatViewShortcutCopyRoomId,
                 excludeSemantics: true,
+                onTap: copyId,
                 child: IconButton(
                   tooltip: l10n.chatViewShortcutCopyRoomId,
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: widget.roomId));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.chatViewRoomIdCopied)),
-                    );
-                  },
+                  onPressed: copyId,
                   icon: const BCIcon(BCIcons.hash),
                 ),
               )),
@@ -2205,14 +2205,10 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                 button: true,
                 label: l10n.chatViewCopyTopic,
                 excludeSemantics: true,
+                onTap: copyTopic,
                 child: IconButton(
                   tooltip: l10n.chatViewCopyTopic,
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: _topicCtrl.text));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.chatViewTopicCopied)),
-                    );
-                  },
+                  onPressed: copyTopic,
                   icon: const BCIcon(BCIcons.copy),
                 ),
               )),

@@ -110,6 +110,7 @@ class _WhatsNewSheetState extends State<WhatsNewSheet> {
               label: l10n.whatsNewDismissTooltip,
               tooltip: l10n.whatsNewDismissTooltip,
               excludeSemantics: true,
+              onTap: () => Navigator.pop(context),
               child: Tooltip(
                 message: l10n.whatsNewDismissTooltip,
                 child: IconButton(

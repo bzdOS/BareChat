@@ -129,6 +129,8 @@ accounts.
 - Delete dialogs and the self-destruct hint no longer promise more than happens:
   other apps are asked to delete, and copies may remain.
 - Linux: the app starts on a system without the `xdg-user-dir` program.
+- A screen reader can press the close button of What's new and the copy buttons
+  of the room settings.
 
 ### Known
 
