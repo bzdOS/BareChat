@@ -5,16 +5,18 @@
 // START_BUBBLE_AUDIO_PARTS
 
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
+import 'package:barechat/barechat/ui/widgets/bubble/audio_player.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/file_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 
-String audioDuration(BCEvent event) {
+String _audioDuration(BCEvent event) {
   final info = event.content?['info'];
   if (info is Map && info['duration'] != null) {
     final ms = (info['duration'] as num).toInt();
@@ -50,7 +52,7 @@ const _defaultVoiceBodies = <String>{
 extension BubbleAudioParts on BCMessageBubbleInputs {
   /// True when an m.audio event has an empty body or a default voice message
   /// body/filename, i.e. it is a recording rather than a named audio file.
-  bool get isDefaultVoiceBody {
+  bool get _isDefaultVoiceBody {
     final body = event.body;
     if (body == null || body.trim().isEmpty) return true;
     return _defaultVoiceBodies.contains(body.trim().toLowerCase());
@@ -61,10 +63,10 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
   /// voice-message placeholder. Mirrors the m.file row's name + ext badge;
   /// tapping copies the filename. Returns a zero-size widget for default
   /// voice bodies so the player renders exactly as before.
-  Widget audioCaption(ThemeData theme, BuildContext context) {
+  Widget _audioCaption(ThemeData theme, BuildContext context) {
     final l10n = Localizations.of<L10n>(context, L10n);
     final body = event.body;
-    if (body == null || body.trim().isEmpty || isDefaultVoiceBody) {
+    if (body == null || body.trim().isEmpty || _isDefaultVoiceBody) {
       return const SizedBox.shrink();
     }
     final ext = extBadge(body);
@@ -151,4 +153,137 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
       ),
     );
   }
+
+  /// An m.audio message: caption, voice line, player.
+  Widget audioBody(BuildContext context, {required ThemeData theme, required L10n? l10n, required String fileMeta, required String fileSizeText}) =>
+      Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _audioCaption(theme, context),
+          if (_isDefaultVoiceBody)
+            Padding(
+              padding: const EdgeInsets.only(
+                bottom: 4,
+              ),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Tooltip(
+                    message:
+                        l10n?.voiceMessage ??
+                        'Voice message',
+                    child: Icon(
+                      Icons.mic,
+                      size: 11,
+                      color: outgoing
+                          ? theme
+                                .colorScheme
+                                .onPrimary
+                                .withValues(
+                                  alpha: 0.7,
+                                )
+                          : theme
+                                .colorScheme
+                                .onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    l10n?.voiceMessage ??
+                        'Voice message',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: outgoing
+                          ? theme
+                                .colorScheme
+                                .onPrimary
+                                .withValues(
+                                  alpha: 0.7,
+                                )
+                          : theme
+                                .colorScheme
+                                .onSurfaceVariant,
+                    ),
+                  ),
+                  if (audioDurationSeconds(
+                        event,
+                      ) !=
+                      null) ...[
+                    const SizedBox(width: 4),
+                    withTooltipBoundary(Tooltip(
+                      message:
+                          l10n?.chatViewDurationTooltip ??
+                          'Duration',
+                      child: Text(
+                        '· ${audioDurationSeconds(event)}s',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: outgoing
+                              ? theme
+                                    .colorScheme
+                                    .onPrimary
+                                    .withValues(
+                                      alpha: 0.6,
+                                    )
+                              : theme
+                                    .colorScheme
+                                    .onSurfaceVariant
+                                    .withValues(
+                                      alpha: 0.8,
+                                    ),
+                        ),
+                      ),
+                    )),
+                  ],
+                  if (fileSizeText.isNotEmpty) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '· $fileSizeText',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: outgoing
+                            ? theme
+                                  .colorScheme
+                                  .onPrimary
+                                  .withValues(
+                                    alpha: 0.6,
+                                  )
+                            : theme
+                                  .colorScheme
+                                  .onSurfaceVariant
+                                  .withValues(
+                                    alpha: 0.8,
+                                  ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          AudioMessagePlayer(
+            url: event.content?['file'] == null
+                ? resolveMxc(
+                    event.content?['url']
+                            ?.toString() ??
+                        '',
+                  )
+                : null,
+            file: event.content?['file'] is Map
+                ? Map<String, dynamic>.from(
+                    event.content!['file'] as Map,
+                  )
+                : null,
+            jobId: event.id,
+            duration: _audioDuration(event),
+            durationSeconds: audioDurationSeconds(
+              event,
+            ),
+            meta: fileMeta,
+            outgoing: outgoing,
+            sizeText: fileSizeText,
+          ),
+        ],
+      );
 }

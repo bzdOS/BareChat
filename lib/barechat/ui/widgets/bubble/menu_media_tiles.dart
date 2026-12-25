@@ -370,7 +370,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
         ),
         // REQ-CHAT-046/REQ-MISC-006: the primary way to view a
         // location is now tapping the bubble itself (opens the
-        // in-app map — see LocationContent's `onTap`); this stays
+        // in-app map — see _LocationContent's `onTap`); this stays
         // as the explicit "still open externally too" action, same
         // as this app already offers for other media (e.g. a
         // video's fallback external-player launch).

@@ -88,7 +88,7 @@ extension BubbleReactions on BCMessageBubbleInputs {
     take: 6,
   );
 
-  List<Widget> buildReactionChips(BuildContext context, ThemeData theme) {
+  List<Widget> _buildReactionChips(BuildContext context, ThemeData theme) {
     final myId = BareChatBackend().userId;
     final aggregated = _aggregateReactions(reactions);
     final visible = aggregated.entries.take(_maxVisibleReactions).toList();
@@ -354,4 +354,27 @@ extension BubbleReactions on BCMessageBubbleInputs {
       ),
     );
   }
+
+  /// Reaction chips under the body.
+  List<Widget> reactionsSection(BuildContext context, {required ThemeData theme}) => [
+      if (reactions.isNotEmpty && !event.redacted)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment:
+                CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 4,
+                runSpacing: 2,
+                children: _buildReactionChips(
+                  context,
+                  theme,
+                ),
+              ),
+            ],
+          ),
+        ),
+  ];
 }

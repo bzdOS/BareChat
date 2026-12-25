@@ -8,14 +8,17 @@
 import 'dart:async';
 
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
+import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 
 /// OpenStreetMap URL for a Matrix geo-uri (e.g. 'geo:lat,lon'), or the
 /// OSM homepage when the uri can't be parsed.
@@ -40,13 +43,13 @@ Future<void> openOsm(String geoUri) async {
 /// computation ruma's own `BeaconInfoEventContent::is_live()` does
 /// server/client-side; duplicated here in Dart since this is the render
 /// side of the FFI boundary, not a place that can call into ruma).
-class BeaconInfoContent extends StatelessWidget {
+class _BeaconInfoContent extends StatelessWidget {
   final String senderName;
   final bool live;
   final int tsMs;
   final int timeoutMs;
   final bool outgoing;
-  const BeaconInfoContent({super.key, 
+  const _BeaconInfoContent({
     required this.senderName,
     required this.live,
     required this.tsMs,
@@ -127,7 +130,7 @@ class BeaconInfoContent extends StatelessWidget {
   }
 }
 
-class LocationContent extends StatelessWidget {
+class _LocationContent extends StatelessWidget {
   final String geoUri;
   final String label;
   final Object? uncertainty;
@@ -139,7 +142,7 @@ class LocationContent extends StatelessWidget {
   // payload, so this widget itself stays presentation-only and doesn't
   // need to know which case it's rendering.
   final VoidCallback onTap;
-  const LocationContent({super.key, 
+  const _LocationContent({
     required this.geoUri,
     this.label = '',
     this.uncertainty,
@@ -387,4 +390,155 @@ class LocationContent extends StatelessWidget {
       ),
     );
   }
+}
+
+extension BubbleLocationContent on BCMessageBubbleInputs {
+  /// A one-shot m.location pin.
+  Widget locationBody(BuildContext context) =>
+      _LocationContent(
+        geoUri:
+            event.content?['geo_uri']?.toString() ??
+            '',
+        label:
+            event.content?['label']?.toString() ??
+            event
+                .content?['org.matrix.msc3488.location']?['label']
+                ?.toString() ??
+            '',
+        uncertainty: event
+            .content?['org.matrix.msc3488.location']?['uncertainty'],
+        outgoing: outgoing,
+        // REQ-CHAT-046/REQ-MISC-006: opens the real in-app
+        // map (lib/barechat/ui/widgets/location_map_view.dart)
+        // instead of always launching an external
+        // OpenStreetMap browser tab — 'Open in Maps' (the
+        // navigation IconButton inside _LocationContent
+        // itself, plus the long-press context menu's own
+        // entry below) remains as the explicit "still open
+        // externally" action.
+        onTap: () => context.push(
+          '/bc/map',
+          extra: {
+            'geoUri':
+                event.content?['geo_uri']
+                    ?.toString() ??
+                '',
+            'live': false,
+          },
+        ),
+      );
+
+  /// An m.beacon_info announcement.
+  Widget beaconInfoBody() =>
+      _BeaconInfoContent(
+        senderName:
+            event.senderName ??
+            shortSenderId(event.senderId ?? ''),
+        live: event.content?['live'] == true,
+        tsMs:
+            (event.content?['org.matrix.msc3488.ts']
+                    as num?)
+                ?.toInt() ??
+            event.originServerTs,
+        timeoutMs:
+            (event.content?['timeout'] as num?)
+                ?.toInt() ??
+            0,
+        outgoing: outgoing,
+      );
+
+  /// One m.beacon position update.
+  Widget beaconBody(BuildContext context, {required ThemeData theme, required L10n? l10n}) =>
+      Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(
+              bottom: 2,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.circle,
+                  size: 8,
+                  color: outgoing
+                      ? theme.colorScheme.onPrimary
+                      : BCPalette.of(context).red,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  l10n?.chatViewLiveLocationBadge ??
+                      'LIVE LOCATION',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                    color: outgoing
+                        ? theme
+                              .colorScheme
+                              .onPrimary
+                              .withValues(
+                                alpha: 0.8,
+                              )
+                        : theme
+                              .colorScheme
+                              .onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _LocationContent(
+            // REQ-CHAT-046/REQ-MISC-006: an `m.beacon`'s
+            // location sub-object is ruma's `LocationContent`
+            // (see ruma-events-0.34's location.rs), whose geo
+            // URI field serializes as `uri` — NOT `geo_uri`
+            // like the top-level `m.location` msgtype's own
+            // content uses. Caught live: a first pass here
+            // read `geo_uri` (matching the wrong sibling
+            // convention) and the E2E check's own read-back
+            // of a real server-stored `m.beacon` event
+            // (tool/e2e_server_check.dart) failed on exactly
+            // this field name before this fix.
+            geoUri:
+                event
+                    .content?['org.matrix.msc3488.location']?['uri']
+                    ?.toString() ??
+                '',
+            outgoing: outgoing,
+            // REQ-CHAT-046/REQ-MISC-006: opens the in-app
+            // map in live mode, wired to a real
+            // [beaconPositionStream] (see routes.dart's
+            // '/bc/map' handler) filtered to THIS beacon's
+            // own `m.beacon_info` via its `m.relates_to`
+            // reference — so the marker keeps moving as
+            // further `m.beacon` updates for the same share
+            // arrive while the map is open, not just a
+            // snapshot of wherever the tapped bubble was.
+            onTap: () => context.push(
+              '/bc/map',
+              extra: {
+                'geoUri':
+                    event
+                        .content?['org.matrix.msc3488.location']?['uri']
+                        ?.toString() ??
+                    '',
+                'label':
+                    event.senderName ??
+                    shortSenderId(
+                      event.senderId ?? '',
+                    ),
+                'live': true,
+                'roomId': roomId,
+                'beaconInfoEventId': event
+                    .content?['m.relates_to']?['event_id']
+                    ?.toString(),
+              },
+            ),
+          ),
+        ],
+      );
 }

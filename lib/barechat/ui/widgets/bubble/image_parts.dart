@@ -9,6 +9,7 @@ import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
@@ -79,25 +80,25 @@ extension BubbleImageParts on BCMessageBubbleInputs {
   /// word plus the sticker's name, so a screen reader can tell which sticker
   /// it is. Only semantics change; nothing drawn differs. Other message
   /// types pass through untouched.
-  Widget stickerSemantics(L10n? l10n, Widget child) {
+  Widget _stickerSemantics(L10n? l10n, Widget child) {
     if (event.messageType != 'm.sticker') return child;
     return Semantics(
-      label: [l10n?.stickerLabel ?? 'Sticker', ?stickerNameOf()].join(' '),
+      label: [l10n?.stickerLabel ?? 'Sticker', ?_stickerName()].join(' '),
       child: child,
     );
   }
 
   /// Wrap [child] in a filename [Tooltip] when [body] is non-empty.
-  Widget fileTooltip(String? body, Widget child) {
+  Widget _fileTooltip(String? body, Widget child) {
     if (body == null || body.isEmpty) return child;
     return Tooltip(message: body, child: child);
   }
 
   /// Small muted chip labeling a sticker message, rendered below the sticker
   /// image. Mirrors the 'edited' chip style in the bubble footer.
-  Widget stickerCaption(ThemeData theme, BuildContext context) {
+  Widget _stickerCaption(ThemeData theme, BuildContext context) {
     final l10n = Localizations.of<L10n>(context, L10n);
-    final stickerName = stickerNameOf();
+    final stickerName = _stickerName();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -175,7 +176,7 @@ extension BubbleImageParts on BCMessageBubbleInputs {
 
   /// The sticker name to show under the 'Sticker' chip, or null when the body
   /// is empty or just a default — i.e. the sticker's own content URL.
-  String? stickerNameOf() {
+  String? _stickerName() {
     final body = event.body;
     if (body == null || body.isEmpty) return null;
     if (body.startsWith('mxc://') ||
@@ -185,4 +186,83 @@ extension BubbleImageParts on BCMessageBubbleInputs {
     }
     return body;
   }
+
+  /// An image or sticker that has a source.
+  Widget imageBody(BuildContext context, {required ThemeData theme, required L10n? l10n, required Widget? imageContent}) =>
+      event.messageType == 'm.sticker'
+          ? Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BCHoverTip(
+                  semanticsTooltip: true,
+                  message:
+                      l10n?.chatViewStickerTapToViewTooltip ??
+                      'Sticker — tap to view',
+                  child: imageContent!,
+                ),
+                const SizedBox(height: 2),
+                _stickerCaption(theme, context),
+              ],
+            )
+          : imageContent!;
+
+  /// The picture widget, or null when this is not an image with a source.
+  Widget? imageContentFor(BuildContext context, {required L10n? l10n, required String displayBody, required String mimeType, required int imageCount}) =>
+      isImage && (imageUrl != null || imageFile != null)
+          ? _stickerSemantics(
+              l10n,
+              _fileTooltip(
+              event.messageType == 'm.sticker' ? _stickerName() : imageAltText(),
+              ImageContent(
+                maxWidth: event.messageType == 'm.sticker'
+                    ? stickerMaxExtent
+                    : null,
+                imageUrl: imageUrl,
+                imageFile: imageFile,
+                jobId: event.id,
+                eventId: event.id,
+                autoLoad: autoLoadImage,
+                displayBody: displayBody,
+                mimeType: mimeType,
+                // REQ-MEDIA-044: this is the actual on-screen caption row
+                // under the image — gated by 'showCaptions' (the tooltip a
+                // few lines above is hover/long-press accessibility text, not
+                // a displayed caption, so it isn't gated the same way).
+                alt: event.messageType == 'm.sticker' || !showCaptions
+                    ? null
+                    : imageAltText(),
+                imageCount: imageCount,
+                size: event.content?['info']?['size'] is num
+                    ? event.content?['info']?['size'] as num
+                    : null,
+                info: event.content?['info'],
+                onFullscreen: () => context.push(
+                  '/bc/image',
+                  extra: {
+                    'url': imageUrl,
+                    'file': imageFile,
+                    'hero': 'img-${event.id}',
+                    'filename': event.body,
+                  },
+                ),
+                // REQ-CHAT-026: no `hero` tag — the double-tap-to-zoom entry
+                // opens already zoomed in, and animating a Hero transition
+                // into a view that's simultaneously animating its own zoom
+                // reads as janky; the plain fade/slide MaterialPage
+                // transition is enough for this less-common entry point.
+                onDoubleTapZoom: () => context.push(
+                  '/bc/image',
+                  extra: {
+                    'url': imageUrl,
+                    'file': imageFile,
+                    'filename': event.body,
+                    'zoom': true,
+                  },
+                ),
+              ),
+            ),
+            )
+          : null;
 }
