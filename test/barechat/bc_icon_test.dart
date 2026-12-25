@@ -46,4 +46,15 @@ void main() {
       paints..path(color: const Color(0xFF112233)),
     );
   });
+
+  testWidgets('a name given to BCIcon reaches a screen reader', (t) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(
+      const MaterialApp(
+        home: Center(child: BCIcon(BCIcons.lock, semanticLabel: 'Encrypted')),
+      ),
+    );
+    expect(find.bySemanticsLabel('Encrypted'), findsOneWidget);
+    handle.dispose();
+  });
 }

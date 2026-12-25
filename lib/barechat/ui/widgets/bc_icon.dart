@@ -5,8 +5,8 @@
 // START_BC_ICON
 // purpose: Draw an icon of the design (BCIcons) the way [Icon] draws a font
 //   icon: size and colour from the arguments or the surrounding IconTheme.
-// contract: decorative — it adds no semantics node; the control around it
-//   carries the name.
+// contract: decorative unless given a [BCIcon.semanticLabel], as [Icon] is;
+//   otherwise the control around it carries the name.
 // END_BC_ICON
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:flutter/material.dart';
@@ -16,21 +16,31 @@ class BCIcon extends StatelessWidget {
   final double? size;
   final Color? color;
 
-  const BCIcon(this.glyph, {super.key, this.size, this.color});
+  /// What a screen reader says for it; null adds no semantics node.
+  final String? semanticLabel;
+
+  const BCIcon(
+    this.glyph, {
+    super.key,
+    this.size,
+    this.color,
+    this.semanticLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = IconTheme.of(context);
     final side = size ?? theme.size ?? BCIcons.grid;
-    return SizedBox.square(
+    var paint = color ?? theme.color ?? Theme.of(context).colorScheme.onSurface;
+    final opacity = theme.opacity ?? 1;
+    if (opacity != 1) paint = paint.withValues(alpha: paint.a * opacity);
+    final picture = SizedBox.square(
       dimension: side,
-      child: CustomPaint(
-        painter: _GlyphPainter(
-          glyph,
-          color ?? theme.color ?? Theme.of(context).colorScheme.onSurface,
-        ),
-      ),
+      child: CustomPaint(painter: _GlyphPainter(glyph, paint)),
     );
+    return semanticLabel == null
+        ? picture
+        : Semantics(label: semanticLabel, child: picture);
   }
 }
 
