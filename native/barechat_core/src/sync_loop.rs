@@ -1175,6 +1175,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         let mut echo = EchoState::default();
         let mut echo_wait = Duration::ZERO;
         let mut last_published = std::time::Instant::now();
+        // The way to the server is watched while something waits to be sent;
+        // it ends with the loop.
+        let link = crate::link_watch::LinkWatch::start(account.clone(), client.clone(), resume_gate.clone());
         loop {
             let settings = round_settings(was_offline, next.as_deref());
             let round_started = std::time::Instant::now();
@@ -1196,8 +1199,18 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             let counts_before = member_count_snapshot(&client);
             // The bound covers the network only: a response being applied is
             // never cut (see sync_apply).
-            let resp =
-                crate::sync_apply::round(&client, &applied, next.as_deref(), settings, budget).await;
+            // A round asked over a way that is gone is not waited for: the
+            // next one starts at once and counts as the first after an outage
+            // (a response already being applied is kept, see sync_apply).
+            let resp = tokio::select! {
+                resp = crate::sync_apply::round(&client, &applied, next.as_deref(), settings, budget) => resp,
+                _ = link.renewed(round_started) => {
+                    tracing::info!("sync round end first={first_round} round={round_no} outcome=link_renewed ms={}", round_started.elapsed().as_millis());
+                    was_offline = true;
+                    delay = Duration::from_secs(5);
+                    continue;
+                }
+            };
             // START_SYNC_BACKOFF_PROBE_GATE
             // purpose: Whether the round's backoff wait may be cut short by
             //   the reachability probe. Only a round the server never
@@ -1236,6 +1249,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             match resp {
                 Ok(Ok(resp)) => {
                     round_shape = sync_response_shape(&resp);
+                    link.round_answered(round_started);
                     echo = echo_step(echo, round_echo_fingerprint(&resp, round_started.elapsed()));
                     echo_round = echo.count >= 1;
                     // An event the SDK redecrypted since the last rebuild waits in
@@ -1546,8 +1560,15 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                 if let Some((_, port)) = &probe_target {
                     BACKOFF_WAITS.lock().unwrap().entry(*port).or_insert((0, 0)).1 += 1;
                 }
-                failed_round_wait(delay, &probe_target, server_answered, &mut probe_down).await;
-                delay = next_backoff_delay(delay);
+                // While something waits to be sent the link watch probes the
+                // server itself: one prober, not two.
+                let target = if link.watching() { &None } else { &probe_target };
+                tokio::select! {
+                    _ = failed_round_wait(delay, target, server_answered, &mut probe_down) => {
+                        delay = next_backoff_delay(delay);
+                    }
+                    _ = link.renewed(round_started) => delay = Duration::from_secs(5),
+                }
             }
         }
     });

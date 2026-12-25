@@ -20,6 +20,8 @@ BareChat carries a patched copy of `matrix-sdk` 0.21.0 (bumped from 0.18.0).
 
 - **Sync split into fetch and apply** (`client/mod.rs`, `Client::sync_fetch`, `Client::sync_apply`): `process_sync` saves the sync token before it returns, so a deadline around the whole `sync_once` could drop an applied delta for good. BareChat bounds only the fetch and always runs the apply to its end. Guarded by `barechat_core` `tests_sync_cut`.
 
+- **Reconnect** (`http_client`, `client/mod.rs`, `Client::reconnect`): a request in flight on a connection that is dead waits out its timeout (30-40 s), the send queue's own included, and nothing outside the SDK can reach it. `reconnect` swaps the transport and makes the repeatable requests in flight again on new connections. Guarded by `barechat_core` `tests_send_queue_resume` (`resume_time_*`).
+
 ## libolm-compat
 0.21 dropped vodozemac `libolm-compat`. Not re-enabled. See crypto VENDOR-PATCH.md.
 

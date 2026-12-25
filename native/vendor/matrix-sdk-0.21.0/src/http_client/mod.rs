@@ -47,7 +47,7 @@ mod native;
 mod wasm;
 
 #[cfg(not(target_family = "wasm"))]
-pub use native::HttpSettings;
+pub use native::{HttpSettings, Reconnect};
 
 pub(crate) const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// The minimum granularity of transfer progress updates emitted via the
@@ -89,6 +89,9 @@ pub struct HttpClient {
     pub(crate) request_config: RequestConfig,
     concurrent_request_semaphore: MaybeSemaphore,
     next_request_id: Arc<AtomicU64>,
+    /// BareChat (VENDOR-PATCH.md, reconnect): shared by all clones.
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) link: Arc<native::Link>,
 }
 
 impl HttpClient {
@@ -100,6 +103,8 @@ impl HttpClient {
                 request_config.max_concurrent_requests,
             ),
             next_request_id: AtomicU64::new(0).into(),
+            #[cfg(not(target_family = "wasm"))]
+            link: Default::default(),
         }
     }
 

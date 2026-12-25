@@ -209,6 +209,7 @@ mod autogen_ffi;
 #[cfg(test)]
 mod tests_sync_truncation;
 mod sync_apply;
+mod link_watch;
 #[cfg(test)]
 mod tests_sync_cut;
 mod local_store;

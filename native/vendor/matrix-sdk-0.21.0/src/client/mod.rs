@@ -683,6 +683,15 @@ impl Client {
         &self.inner.base_client
     }
 
+    // BareChat (VENDOR-PATCH.md, reconnect).
+    /// Send every further request over `fresh` (new connections), and drop and
+    /// repeat the repeatable requests in flight that were started up to
+    /// `older_than`; `what` says which of them.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn reconnect(&self, fresh: reqwest::Client, older_than: std::time::Instant, what: crate::Reconnect) {
+        self.inner.http_client.link.replace(fresh, older_than, what);
+    }
+
     /// The [`HttpClient`] used by this client, with its [`RequestConfig`]
     /// retry and concurrency limits.
     ///

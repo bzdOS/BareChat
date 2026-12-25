@@ -173,9 +173,8 @@ pub const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// input: none. output: the builder; the caller adds homeserver and store.
 /// sideEffects: none.
 // END_APP_CLIENT_BUILDER_FN
-#[allow(clippy::disallowed_methods)]
-pub(crate) fn app_client_builder() -> matrix_sdk::ClientBuilder {
-    let http = reqwest::Client::builder()
+pub(crate) fn app_http_client() -> reqwest::Client {
+    reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .min_tls_version(reqwest::tls::Version::TLS_1_2)
         .http2_keep_alive_interval(Duration::from_secs(10))
@@ -184,9 +183,13 @@ pub(crate) fn app_client_builder() -> matrix_sdk::ClientBuilder {
         .read_timeout(HTTP_READ_TIMEOUT)
         .connect_timeout(HTTP_CONNECT_TIMEOUT)
         .build()
-        .expect("build app HTTP client");
+        .expect("build app HTTP client")
+}
+
+#[allow(clippy::disallowed_methods)]
+pub(crate) fn app_client_builder() -> matrix_sdk::ClientBuilder {
     Client::builder()
-        .http_client(http)
+        .http_client(app_http_client())
         .with_encryption_settings(encryption_settings())
         .handle_refresh_tokens()
 }

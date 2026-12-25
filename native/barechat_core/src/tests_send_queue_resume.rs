@@ -89,6 +89,16 @@ mod send_queue_resume_tests {
         keep_long_polls: AtomicBool,
         /// Long polls the client dropped before they were answered.
         sync_held_dropped: AtomicUsize,
+        /// Connections accepted so far; those numbered below `dead_below` are
+        /// swallowed like a blackhole (the address they were made from is
+        /// gone), later ones are served.
+        conns: AtomicUsize,
+        dead_below: AtomicUsize,
+        /// /keys/query names our own user too, as a homeserver does; without
+        /// it every encryption waits 5 s for that query.
+        answers_own_devices: AtomicBool,
+        /// Requests swallowed by a dead link.
+        swallowed: AtomicUsize,
     }
 
     impl Hs {
@@ -151,6 +161,7 @@ mod send_queue_resume_tests {
     async fn handle(mut socket: tokio::net::TcpStream, hs: Arc<Hs>) {
         let mut buf = vec![0u8; 65536];
         let mut pending: Vec<u8> = Vec::new();
+        let conn = hs.conns.fetch_add(1, Ordering::SeqCst);
         loop {
             let header_end = loop {
                 if let Some(i) = pending.windows(4).position(|w| w == b"\r\n\r\n") { break i + 4; }
@@ -181,8 +192,9 @@ mod send_queue_resume_tests {
             // like a homeserver: a /sync with `timeout=N` is held up to N ms when nothing happens
             let asked_ms: u64 = full.split('?').nth(1).unwrap_or("").split('&')
                 .find_map(|kv| kv.strip_prefix("timeout=")).and_then(|v| v.parse().ok()).unwrap_or(0);
-            if hs.blackhole.load(Ordering::SeqCst) {
+            if hs.blackhole.load(Ordering::SeqCst) || conn < hs.dead_below.load(Ordering::SeqCst) {
                 eprintln!("[blackholed] {method} {path}");
+                hs.swallowed.fetch_add(1, Ordering::SeqCst);
                 tokio::time::sleep(Duration::from_secs(3600)).await;
                 return;
             }
@@ -231,6 +243,9 @@ mod send_queue_resume_tests {
             } else if path.ends_with("/keys/query") {
                 let asked: Value = serde_json::from_str(&body).unwrap_or(json!({}));
                 let mut dk = json!({});
+                if hs.answers_own_devices.load(Ordering::SeqCst) && asked["device_keys"].get(ME).is_some() {
+                    dk[ME] = json!({});
+                }
                 if asked["device_keys"].get(PEER).is_some() {
                     let mut m = serde_json::Map::new();
                     if !hs.empty_peer_query.load(Ordering::SeqCst) {
@@ -1021,6 +1036,142 @@ mod send_queue_resume_tests {
         assert!(ok, "a member without any device kept the queued text and file from the room (waited {took:?})");
         assert_eq!(dropped, dropped_before, "the queue waited for a long poll to end (waited {took:?})");
     }
+
+    // START_RESUME_TIMING_TESTS
+    // purpose: how long a queued text waits after the way to the server is back.
+    // The bound is the product's: 5 s, whatever cut the link.
+    const RESUME_BOUND: Duration = Duration::from_secs(5);
+
+    enum Cut {
+        /// The server is stopped: connects are refused.
+        Refused(u64),
+        /// Packets vanish on old and new connections, then the link is back.
+        Dead(u64),
+        /// The open connections are dead for good, new ones work at once: an
+        /// address change, a NAT reset, a device that slept.
+        OldConnectionsGone,
+    }
+
+    async fn timed_resume(cut: Cut, encrypted: bool) {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(encrypted, Ordering::SeqCst);
+        hs.answers_own_devices.store(true, Ordering::SeqCst);
+        if encrypted { give_peer_a_device(&hs).await; }
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        let (what, back) = match cut {
+            Cut::Refused(secs) => {
+                srv.stop();
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                assert_eq!(start_text(h, "t_off", "text while cut"), 0);
+                tokio::time::sleep(Duration::from_secs(secs)).await;
+                srv.restart().await;
+                (format!("refused {secs}s"), std::time::Instant::now())
+            }
+            Cut::Dead(secs) => {
+                hs.blackhole.store(true, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                assert_eq!(start_text(h, "t_off", "text while cut"), 0);
+                tokio::time::sleep(Duration::from_secs(secs)).await;
+                assert_eq!(message_puts(&hs), 1, "nothing may reach the room while the link is dead");
+                hs.blackhole.store(false, Ordering::SeqCst);
+                (format!("dead {secs}s"), std::time::Instant::now())
+            }
+            Cut::OldConnectionsGone => {
+                hs.dead_below.store(hs.conns.load(Ordering::SeqCst), Ordering::SeqCst);
+                let back = std::time::Instant::now();
+                assert_eq!(start_text(h, "t_off", "text while cut"), 0);
+                ("old connections gone".to_owned(), back)
+            }
+        };
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await;
+        let took = back.elapsed();
+        eprintln!("[resume time] {what} encrypted={encrypted} sent={ok} took={}ms", took.as_millis());
+        destroy(h).await;
+        srv.stop();
+        assert!(ok, "{what}: the queued text never reached the room");
+        assert!(took <= RESUME_BOUND, "{what}: the queued text waited {took:?} after the link was back");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resume_time_after_refused() { timed_resume(Cut::Refused(20), false).await; }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resume_time_after_short_dead_link() { timed_resume(Cut::Dead(10), false).await; }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resume_time_after_long_dead_link() { timed_resume(Cut::Dead(50), false).await; }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resume_time_after_long_dead_link_encrypted() { timed_resume(Cut::Dead(50), true).await; }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resume_time_after_old_connections_gone() { timed_resume(Cut::OldConnectionsGone, false).await; }
+    fn probes(hs: &Hs) -> usize { hs.count(|_, p, _| p.ends_with("/versions")) }
+
+    /// A file in flight when the address changes: the connection it went out on
+    /// is gone, and waiting for the upload's own timeout is not an option.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resume_time_of_a_file_after_an_address_change() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let at = |last: u8| {
+            crate::link_watch::TEST_LOCAL_ADDR.lock().unwrap()
+                .insert(srv.port, std::net::IpAddr::from([10, 0, 0, last]));
+        };
+        at(1);
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        hs.dead_below.store(hs.conns.load(Ordering::SeqCst), Ordering::SeqCst);
+        // the upload goes out on a dead pooled connection
+        assert_eq!(start_media(h, "m_off", "offline.pdf", &vec![7u8; 200_000]), 0);
+        assert!(wait_until(HANG_GUARD_S, || probes(&hs) >= 1).await, "a waiting file starts the watch");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        at(2);
+        let back = std::time::Instant::now();
+        let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await;
+        let took = back.elapsed();
+        eprintln!("[resume time] address change, file sent={ok} took={}ms", took.as_millis());
+        destroy(h).await;
+        srv.stop();
+        crate::link_watch::TEST_LOCAL_ADDR.lock().unwrap().remove(&srv.port);
+        assert!(ok && took <= RESUME_BOUND, "the file waited {took:?} after the address change (sent={ok})");
+    }
+
+    /// The watch costs nothing while nothing waits, and while the link is dead
+    /// it asks at a steady slow pace.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_link_is_probed_only_while_something_waits() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await);
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let idle_from = probes(&hs);
+        tokio::time::sleep(Duration::from_secs(12)).await;
+        assert_eq!(probes(&hs), idle_from, "the server was probed with nothing to send");
+
+        hs.blackhole.store(true, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        let idle_dead = hs.swallowed.load(Ordering::SeqCst);
+        assert_eq!(start_text(h, "t_off", "text while dead"), 0);
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        let waiting_dead = hs.swallowed.load(Ordering::SeqCst) - idle_dead;
+        eprintln!("[requests] dead link: {idle_dead} in 20 s with nothing to send, {waiting_dead} in 60 s with a text waiting");
+        destroy(h).await;
+        srv.stop();
+        // one probe per PROBE_EVERY + PROBE_TIMEOUT, plus the retries of the
+        // send and of the sync round
+        assert!(waiting_dead <= 30, "{waiting_dead} requests in a minute on a dead link");
+    }
+    // END_RESUME_TIMING_TESTS
 
     #[test]
     fn recipient_refresh_line_has_counts_only_and_marks_a_failed_read() {

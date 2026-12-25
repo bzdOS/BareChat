@@ -12,6 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// BareChat (VENDOR-PATCH.md, reconnect).
+use std::{sync::RwLock, time::Instant};
+
+use tokio::sync::watch;
+
 use std::{
     fmt::Debug,
     mem,
@@ -82,12 +87,33 @@ impl HttpClient {
             timeout: Option<Duration>,
             retry_count: &AtomicU64,
             observer: RequestObserver,
+            link: &Link,
         ) -> HttpResult<http::Response<Bytes>> {
             let num_attempt = retry_count.fetch_add(1, Ordering::SeqCst);
             debug!(num_attempt, "Sending request");
             let before = ruma::time::Instant::now();
 
-            let response = execute_request(http_client, request, timeout, observer).await?;
+            // BareChat (VENDOR-PATCH.md, reconnect): a try made over a way to
+            // the server that is gone is dropped and made again.
+            let write = *request.method() == http::Method::PUT;
+            let mut cuts = link.cuts.subscribe();
+            let response = loop {
+                let started = Instant::now();
+                let client = link.client(http_client);
+                let attempt = execute_request(&client, request, timeout, observer.clone());
+                if !may_repeat(request) {
+                    break attempt.await;
+                }
+                tokio::select! {
+                    response = attempt => break response,
+                    Ok(_) = cuts.wait_for(|cut| cut.drops(started, write)) => {
+                        debug!("The way to the server changed, sending the request again");
+                        if let Some(flag) = &observer.delivery_unknown {
+                            flag.store(true, Ordering::SeqCst);
+                        }
+                    }
+                }
+            }?;
 
             let request_duration = ruma::time::Instant::now().saturating_duration_since(before);
 
@@ -168,6 +194,7 @@ impl HttpClient {
                     config.timeout,
                     &retry_count,
                     observer,
+                    &self.link,
                 )
                 .await;
                 if let Some(flag) = delivery_unknown
@@ -312,6 +339,66 @@ impl HttpSettings {
 
         Ok(http_client.build()?)
     }
+}
+
+// BareChat (VENDOR-PATCH.md, reconnect).
+/// Which tries in flight are to be dropped.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Cut {
+    before: Option<Instant>,
+    what: Reconnect,
+}
+
+/// Which requests a reconnect makes again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Reconnect {
+    /// Every repeatable one.
+    #[default]
+    All,
+    /// Only the `PUT`s (a message, a to-device send, a state change): small
+    /// writes a live server answers quickly, and safe to repeat.
+    Writes,
+}
+
+impl Cut {
+    fn drops(&self, started: Instant, write: bool) -> bool {
+        self.before.is_some_and(|before| started <= before) && (self.what == Reconnect::All || write)
+    }
+}
+
+/// The transport that replaced the one the client was built with, and the
+/// signal that drops tries made before.
+#[derive(Debug)]
+pub(crate) struct Link {
+    fresh: RwLock<Option<reqwest::Client>>,
+    cuts: watch::Sender<Cut>,
+}
+
+impl Default for Link {
+    fn default() -> Self {
+        Self { fresh: Default::default(), cuts: watch::Sender::new(Cut::default()) }
+    }
+}
+
+impl Link {
+    fn client(&self, built: &reqwest::Client) -> reqwest::Client {
+        self.fresh.read().unwrap_or_else(|p| p.into_inner()).clone().unwrap_or_else(|| built.clone())
+    }
+
+    pub(crate) fn replace(&self, fresh: reqwest::Client, older_than: Instant, what: Reconnect) {
+        *self.fresh.write().unwrap_or_else(|p| p.into_inner()) = Some(fresh);
+        self.cuts.send_replace(Cut { before: Some(older_than), what });
+    }
+}
+
+/// Requests the server takes twice without a second effect: the idempotent
+/// methods (a message PUT carries its transaction id), the key requests and a
+/// media upload (the worst case is an unused copy of the file).
+fn may_repeat(request: &http::Request<Bytes>) -> bool {
+    let path = request.uri().path();
+    matches!(*request.method(), http::Method::GET | http::Method::PUT | http::Method::DELETE)
+        || path.contains("/keys/")
+        || path.ends_with("/upload")
 }
 
 pub(super) async fn execute_request(
