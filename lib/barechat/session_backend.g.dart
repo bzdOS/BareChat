@@ -18,6 +18,8 @@ import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/backend/room_core_order.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/diag_trace.dart';
+import 'package:barechat/barechat/features/encrypted_media.dart';
+import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
 import 'package:barechat/barechat/domain/sends_once.dart';
 import 'package:barechat/barechat/domain/sync_core_state.dart';

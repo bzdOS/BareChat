@@ -25,6 +25,8 @@ import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/backend/room_core_order.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/diag_trace.dart';
+import 'package:barechat/barechat/features/encrypted_media.dart';
+import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
 import 'package:barechat/barechat/domain/sends_once.dart';
 import 'package:barechat/barechat/domain/sync_core_state.dart';
@@ -424,6 +426,7 @@ class BareChatBackend extends ChangeNotifier {
     if (_backend != null) {
       _roomLive = false;
       _sessionNumber++;
+      _forgetSessionMedia();
       _sync.stop();
       _backend?.dispose();
     }
@@ -618,6 +621,7 @@ class BareChatBackend extends ChangeNotifier {
   /// key in secure storage would be the silent failure mode this method
   /// exists to prevent.
   Future<void> wipeStore() async {
+    _forgetSessionMedia();
     final path = _dbPath;
     if (path == null || path.isEmpty) return;
     final backend = _backend;
@@ -1087,6 +1091,12 @@ class BareChatBackend extends ChangeNotifier {
   @visibleForTesting
   static Duration limitWait = const Duration(seconds: 3);
 
+  /// Pictures and file paths of the session being left.
+  void _forgetSessionMedia() {
+    OutgoingPreview.clear();
+    EncryptedMediaCache.forgetSession();
+  }
+
   void _resetUploadLimit() {
     _serverUploadLimit = null;
     _limitFetch = null;
@@ -1528,6 +1538,7 @@ class BareChatBackend extends ChangeNotifier {
     final sync = _syncOrNull;
     _roomLive = false;
     _sessionNumber++;
+    _forgetSessionMedia();
     sync?.stop();
     sync?.dispose();
     _backend?.dispose();

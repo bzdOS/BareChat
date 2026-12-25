@@ -596,6 +596,46 @@ mod media_at_rest_tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
+    // A reader that already has the file open keeps a whole one: the new copy
+    // replaces it, it is never rewritten in place.
+    #[cfg(unix)]
+    #[test]
+    fn working_copy_is_replaced_whole() {
+        use std::io::Read as _;
+        let (d, base) = dirs("w");
+        std::fs::create_dir_all(&d.plain).unwrap();
+        let p = d.plain.join("copy");
+        crate::media::write_whole(&p, PLAIN).unwrap();
+        let mut open = std::fs::File::open(&p).unwrap();
+        crate::media::write_whole(&p, b"x").unwrap();
+        let mut seen = Vec::new();
+        open.read_to_end(&mut seen).unwrap();
+        assert_eq!(seen, PLAIN);
+        assert_eq!(std::fs::read(&p).unwrap(), b"x");
+        assert_eq!(std::fs::read_dir(&d.plain).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    // Sign-out and account switch close the core: the decrypted copies go.
+    #[test]
+    fn closing_the_core_removes_decrypted_copies() {
+        let (d, base) = dirs("close");
+        let db = std::ffi::CString::new(base.to_str().unwrap()).unwrap();
+        let h = crate::store::barechat_init(db.as_ptr(), std::ptr::null());
+        assert!(!h.is_null());
+        std::fs::create_dir_all(&d.plain).unwrap();
+        let copy = d.plain.join("copy");
+        std::fs::write(&copy, PLAIN).unwrap();
+        crate::store::barechat_destroy(h);
+        // Teardown runs on its own thread.
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while copy.exists() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(!copy.exists(), "decrypted copy outlived the closed core");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
     #[test]
     fn erase_event_media_removes_cache_archive_and_plain() {
         let (d, base) = dirs("b");

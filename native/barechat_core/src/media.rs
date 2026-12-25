@@ -201,7 +201,7 @@ pub(crate) async fn download_media_to_file(
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
     }
-    std::fs::write(path, &bytes).map_err(|e| e.to_string())?;
+    write_whole(path, &bytes)?;
     Ok((content_type, bytes.len()))
 }
 
@@ -403,6 +403,25 @@ pub extern "C" fn barechat_decrypt_media(
         .or_else(|| job.split(':').next().filter(|e| e.starts_with('$')).map(str::to_owned));
 
     let op = format!("decrypt_media:{}", job);
+    // A send still on the device: `{"url": <local name>}`, no keys, and the
+    // bytes are written as a working copy only (the queue keeps them).
+    let local = serde_json::from_str::<serde_json::Value>(&file_str)
+        .ok()
+        .and_then(|v| v.get("url").and_then(|u| u.as_str()).filter(|u| crate::local_media::is_local(u)).map(str::to_owned));
+    if let Some(url) = local {
+        let (db, key) = (bc.db_path.clone(), bc.store_key);
+        spawn_async_job(bc, &op, async move {
+            let path = plain_dir.join(sanitize_cache_key(&url));
+            if !path.is_file() {
+                let room = room_hint.unwrap_or_default();
+                let bytes = crate::local_media::read(&client, &url, db.as_deref(), key.as_ref(), &room).await?;
+                std::fs::create_dir_all(&plain_dir).map_err(|e| e.to_string())?;
+                write_whole(&path, &bytes)?;
+            }
+            Ok(serde_json::json!({"path": path.to_string_lossy()}).to_string())
+        });
+        return 0;
+    }
     spawn_async_job(bc, &op, async move {
         let file: EncryptedFile = serde_json::from_str(&file_str).map_err(|e| e.to_string())?;
         let key = archive_key.ok_or_else(|| "no media key".to_string())?;
@@ -618,6 +637,23 @@ pub(crate) struct MediaDirs {
     pub(crate) plain: std::path::PathBuf,
 }
 
+/// purpose: A file that readers take as ready once it exists (`is_file()`,
+///   a player) appears whole: written beside [path] and renamed over it.
+/// output: the write or rename error; no partial file is left.
+pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}-{n}.part", std::process::id()));
+    let part = path.with_file_name(name);
+    std::fs::write(&part, bytes)
+        .and_then(|()| std::fs::rename(&part, path))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&part);
+            e.to_string()
+        })
+}
+
 pub(crate) fn media_plain_dir(bc: &BareChatClient) -> std::path::PathBuf {
     let dir = match &bc.db_path {
         Some(p) => Path::new(p).join("media_plain"),
@@ -644,7 +680,7 @@ pub(crate) fn media_cached_path(dirs: &MediaDirs, key: &[u8; 32], url: &str) -> 
         }
     };
     std::fs::create_dir_all(&dirs.plain).ok()?;
-    std::fs::write(&p, &plain).ok()?;
+    write_whole(&p, &plain).ok()?;
     Some(p)
 }
 
@@ -707,7 +743,7 @@ pub(crate) fn store_decrypted_media_for(dirs: &MediaDirs, key: &[u8; 32], url: &
     }
     std::fs::create_dir_all(&dirs.plain).map_err(|e| e.to_string())?;
     let p = dirs.plain.join(sanitize_cache_key(url));
-    std::fs::write(&p, plain).map_err(|e| e.to_string())?;
+    write_whole(&p, plain)?;
     Ok(p)
 }
 

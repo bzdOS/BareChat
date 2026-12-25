@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
+import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +22,7 @@ import 'package:barechat/barechat/ui/widgets/video_note_bubble.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/image_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/pending_media.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/video_content.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/video_platform.dart';
 
@@ -171,7 +173,19 @@ extension BubbleVideoParts on BCMessageBubbleInputs {
 
   /// The poster or video-note widget, or null for other kinds.
   Widget? videoContentFor(BuildContext context) =>
-      event.messageType == 'm.video' &&
+      event.messageType == 'm.video' && isPendingMedia(event)
+          ? VideoContent(
+              pending: PendingPicture(
+                event: event,
+                fallback: const PendingPosterMissing(),
+              ),
+              thumbnailUrl: null,
+              aspectRatio: _videoAspectRatio(),
+              durationSeconds: videoDurationSeconds(event),
+              onTap: null,
+              name: imageAltText(),
+            )
+          : event.messageType == 'm.video' &&
               isVideoNoteContent(event.content)
           ? VideoNoteBubble(
               videoUrl: _videoFile() == null
@@ -185,6 +199,8 @@ extension BubbleVideoParts on BCMessageBubbleInputs {
             )
           : event.messageType == 'm.video'
           ? VideoContent(
+              placeholder: OutgoingPreview.of(event),
+              onShown: () => OutgoingPreview.release(event),
               thumbnailUrl: _videoThumbnailUrl(),
               thumbnailFile: _videoThumbnailFile(),
               jobId: '${event.id}:thumb',

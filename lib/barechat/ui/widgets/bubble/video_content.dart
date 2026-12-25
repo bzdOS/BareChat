@@ -30,7 +30,11 @@ class VideoContent extends StatefulWidget {
   final String? jobId;
   final double aspectRatio;
   final int? durationSeconds;
-  final VoidCallback onTap;
+  /// Null while the video is still being sent: there is nothing to play.
+  final VoidCallback? onTap;
+
+  /// The own send's poster in place of a server one.
+  final Widget? pending;
   // The file name (event body, same source as the image bubble's label) so a
   // screen reader can tell which video the play/open button belongs to.
   final String? name;
@@ -43,7 +47,13 @@ class VideoContent extends StatefulWidget {
   // widget.onTap — is what actually opens the fullscreen player), just like
   // an image's first tap loads and a second tap opens the viewer.
   final bool autoLoad;
-  const VideoContent({super.key, 
+  final ImageProvider? placeholder;
+  final VoidCallback? onShown;
+  const VideoContent({
+    this.placeholder,
+    this.onShown,
+    this.pending,
+    super.key,
     required this.thumbnailUrl,
     this.thumbnailFile,
     this.jobId,
@@ -113,7 +123,7 @@ class _VideoContentState extends State<VideoContent> {
               : (l10n?.chatViewOpenVideoNamedLabel(videoName) ??
                     'Open video $videoName'));
     return Tooltip(
-      message: playLabel,
+      message: widget.onTap == null ? (videoName ?? '') : playLabel,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
@@ -124,8 +134,8 @@ class _VideoContentState extends State<VideoContent> {
         // so its own duration-label Text doesn't duplicate into this
         // node's label.
         child: Semantics(
-          button: true,
-          label: playLabel,
+          button: widget.onTap != null,
+          label: widget.onTap == null ? videoName : playLabel,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -141,10 +151,14 @@ class _VideoContentState extends State<VideoContent> {
                         Container(
                           color: theme.colorScheme.surfaceContainerHigh,
                         ),
-                        if ((widget.thumbnailUrl != null ||
+                        if (widget.pending != null)
+                          widget.pending!
+                        else if ((widget.thumbnailUrl != null ||
                                 widget.thumbnailFile != null) &&
                             !_thumbnailErrored)
                           BCMediaImage(
+                            underlay: widget.placeholder,
+                            onShown: widget.onShown,
                             url: widget.thumbnailUrl,
                             file: widget.thumbnailFile,
                             jobId: widget.jobId,

@@ -337,6 +337,9 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                     clipBehavior: Clip.none,
                     children: [
                       Container(
+                        // Drawn over the bubble, not around its content: the
+                        // mark of a send under way takes no room, so delivery
+                        // does not move anything.
                         foregroundDecoration: selected
                             ? BoxDecoration(
                                 border: Border.all(
@@ -344,6 +347,16 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                                   width: 2,
                                 ),
                                 borderRadius: BorderRadius.circular(radius),
+                              )
+                            : outgoing && event.status == BCEventStatus.sending
+                            ? BoxDecoration(
+                                border: Border.all(
+                                  color: theme.colorScheme.onPrimary.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                  width: 1,
+                                ),
+                                borderRadius: bubbleCorners(radius: radius),
                               )
                             : null,
                         constraints: BoxConstraints(
@@ -394,14 +407,6 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                                     color: theme.colorScheme.primary,
                                     width: 2,
                                   ),
-                                )
-                              : outgoing &&
-                                    event.status == BCEventStatus.sending
-                              ? Border.all(
-                                  color: theme.colorScheme.onPrimary.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                  width: 1,
                                 )
                               : bubbleOutline(
                                   BCPalette.of(context),

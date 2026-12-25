@@ -55,7 +55,18 @@ class ImageContent extends StatefulWidget {
   /// (defensive default; the one real call site below always provides it
   /// alongside [onFullscreen]).
   final VoidCallback? onDoubleTapZoom;
+
+  /// The own send's picture, shown until the server's one is on screen.
+  final ImageProvider? placeholder;
+  final VoidCallback? onShown;
+
+  /// The picture of a send not yet on the server, in place of the real one:
+  /// same width and caption rows, nothing to open or save.
+  final Widget? pending;
   const ImageContent({super.key, 
+    this.pending,
+    this.placeholder,
+    this.onShown,
     this.maxWidth,
     this.imageUrl,
     this.imageFile,
@@ -77,7 +88,8 @@ class ImageContent extends StatefulWidget {
 }
 
 class _ImageContentState extends State<ImageContent> {
-  late bool _load = widget.autoLoad;
+  // The picture just sent from here is on screen already: nothing to ask.
+  late bool _load = widget.autoLoad || widget.placeholder != null;
   int _attempt = 0;
 
   /// B5: width of the media block itself — the image's own declared width
@@ -181,6 +193,18 @@ class _ImageContentState extends State<ImageContent> {
 
   Widget _buildImage(BuildContext context) {
     final l10n = Localizations.of<L10n>(context, L10n);
+    final corners = BorderRadius.circular(8);
+    final pending = widget.pending;
+    if (pending != null) {
+      return SizedBox(
+        width: _mediaWidth(context),
+        child: Semantics(
+          image: true,
+          label: widget.displayBody,
+          child: ClipRRect(borderRadius: corners, child: pending),
+        ),
+      );
+    }
     if (!_load) {
       // B5: the "tap to load" card is content-sized, not feed-wide — the
       // SizedBox is what gives the placeholder (and the error/loading cards
@@ -315,7 +339,7 @@ class _ImageContentState extends State<ImageContent> {
           // Material/InkWell conversion above does not apply to it.
           excludeFromSemantics: true,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: corners,
             child: BCHoverTip(
               semanticsTooltip: true,
               message: widget.onDoubleTapZoom != null
@@ -349,6 +373,8 @@ class _ImageContentState extends State<ImageContent> {
                       // image's natural aspect ratio once `width` is fixed, so
                       // nothing is stretched or squeezed.
                       child: BCMediaImage(
+                        underlay: widget.placeholder,
+                        onShown: widget.onShown,
                         url: widget.imageUrl,
                         file: widget.imageFile,
                         jobId: widget.jobId,

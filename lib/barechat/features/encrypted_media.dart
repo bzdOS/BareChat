@@ -41,6 +41,26 @@ import 'package:flutter/material.dart';
 class EncryptedMediaCache {
   EncryptedMediaCache._();
   static final Map<String, Future<String?>> _inflight = {};
+  static final Map<String, String> _resolved = {};
+
+  /// The file [url] already resolved to this session, if it is still there.
+  static String? known(String url) {
+    final path = _resolved[url];
+    return path != null && File(path).existsSync() ? path : null;
+  }
+
+  /// Raised by [forgetSession]: a lookup started before it records nothing.
+  static int _session = 0;
+
+  /// Drops what belongs to the session being left.
+  static void forgetSession() {
+    _session++;
+    _inflight.clear();
+    _resolved.clear();
+    _roomOfEvent.clear();
+  }
+
+  static String? roomOf(String eventId) => _roomOfEvent[eventId];
 
   /// event id -> room id, filled where a room's events are loaded, so the
   /// core can index decrypted media per room (erased when the room is
@@ -85,15 +105,22 @@ class EncryptedMediaCache {
   /// here caches an error).
   static Future<String?> resolve(String jobId, Map<String, dynamic> file) {
     final key = file['url']?.toString() ?? jobId;
+    final session = _session;
     return _inflight.putIfAbsent(key, () async {
       try {
         final room = _roomOfEvent[jobId.split(':').first];
         final payload = room == null ? file : {...file, 'room_id': room};
-        return await BareChatBackend().decryptMedia(jobId, jsonEncode(payload));
+        final path = await BareChatBackend().decryptMedia(
+          jobId,
+          jsonEncode(payload),
+        );
+        if (session != _session) return null;
+        if (path != null) _resolved[key] = path;
+        return path;
       } catch (_) {
         return null;
       } finally {
-        _inflight.remove(key);
+        if (session == _session) _inflight.remove(key);
       }
     });
   }
@@ -121,8 +148,16 @@ class BCMediaImage extends StatelessWidget {
   final Widget Function(BuildContext, Object, StackTrace?)? errorBuilder;
   final Widget Function(BuildContext, Widget, ImageChunkEvent?)? loadingBuilder;
 
+  /// Shown until the first frame of the media is there (an own send's picture).
+  final ImageProvider? underlay;
+
+  /// Called once the media itself is on screen.
+  final VoidCallback? onShown;
+
   const BCMediaImage({
     super.key,
+    this.underlay,
+    this.onShown,
     this.url,
     this.file,
     this.jobId,
@@ -135,6 +170,17 @@ class BCMediaImage extends StatelessWidget {
          file == null || jobId != null,
          'jobId is required alongside file',
        );
+
+  Widget _under(ImageProvider held) =>
+      Image(image: held, width: width, height: height, fit: fit);
+
+  ImageFrameBuilder? get _frames => underlay == null
+      ? null
+      : (context, child, frame, sync) {
+          if (frame == null && !sync) return _under(underlay!);
+          onShown?.call();
+          return child;
+        };
 
   @override
   Widget build(BuildContext context) {
@@ -152,12 +198,19 @@ class BCMediaImage extends StatelessWidget {
         height: height,
         errorBuilder: errorBuilder,
         loadingBuilder: loadingBuilder,
+        frameBuilder: _frames,
+        gaplessPlayback: true,
       );
     }
     return FutureBuilder<String?>(
       future: EncryptedMediaCache.resolve(jobId!, f),
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        // A file resolved before stays on screen while it is asked again.
+        final path =
+            snapshot.data ?? EncryptedMediaCache.known(f['url']?.toString() ?? '');
+        if (path == null && snapshot.connectionState != ConnectionState.done) {
+          final held = underlay;
+          if (held != null) return _under(held);
           // Mirrors Image.network's own loadingBuilder contract (called
           // with a non-null progress while the "download" — here, the
           // decrypt job — is in flight): well-behaved callers show a
@@ -174,7 +227,6 @@ class BCMediaImage extends StatelessWidget {
               ) ??
               placeholder;
         }
-        final path = snapshot.data;
         if (path == null) {
           return errorBuilder?.call(
                 context,
@@ -189,6 +241,8 @@ class BCMediaImage extends StatelessWidget {
           width: width,
           height: height,
           errorBuilder: errorBuilder,
+          frameBuilder: _frames,
+          gaplessPlayback: true,
         );
         // Matching the other half of Image.network's contract: a
         // null-progress call, with [child] now the actual (decrypted)

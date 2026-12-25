@@ -1362,7 +1362,8 @@ pub(crate) async fn media_send_states(
 
 /// The JSON entries of [`barechat_get_pending_sends`] for one room:
 /// `{transaction_id, body, msgtype, wedged, created_at_ms, kind, wedge_reason,
-/// can_retry}`. A media send wedged in its upload step is reported wedged too
+/// can_retry}`, a media send whose bytes are on the device also `content` (see
+/// [`crate::local_media`]). A media send wedged in its upload step is reported wedged too
 /// (the error is read from the stored upload request, see
 /// [`media_send_states`]).
 pub(crate) async fn pending_sends_json(client: &Client, room: &Room) -> Result<Vec<serde_json::Value>, String> {
@@ -1394,7 +1395,7 @@ pub(crate) async fn pending_sends_json_with_outbox(
         // A held media send keeps its bytes in a file: without it there is
         // nothing to send again.
         let held_media = event_type == crate::outbox::HELD_MEDIA_EVENT_TYPE;
-        out.push(serde_json::json!({
+        let mut entry = serde_json::json!({
             "transaction_id": txn,
             "body": body,
             "msgtype": msgtype,
@@ -1403,7 +1404,11 @@ pub(crate) async fn pending_sends_json_with_outbox(
             "kind": if held_media { "media" } else { "text" },
             "wedge_reason": crate::outbox::FAILED_BEFORE_QUEUE,
             "can_retry": !held_media || crate::outbox::held_media_file_exists(db, &txn),
-        }));
+        });
+        if held_media && crate::outbox::held_media_file_exists(db, &txn) {
+            entry["content"] = crate::local_media::held_content(&val, &txn);
+        }
+        out.push(entry);
     }
     Ok(out)
 }
@@ -1444,7 +1449,7 @@ async fn pending_queue_sends_json(client: &Client, room: &Room) -> Result<Vec<se
         let bytes_ok = ms.and_then(|m| m.bytes_present).unwrap_or(true);
         let can_retry = error.as_ref().is_some_and(|e| !matches!(e, W::MissingMediaContent | W::InvalidMimeType { .. }))
             && (!is_media || bytes_ok);
-        out.push(serde_json::json!({
+        let mut entry = serde_json::json!({
             "transaction_id": txn,
             "body": body,
             "msgtype": msgtype,
@@ -1453,7 +1458,11 @@ async fn pending_queue_sends_json(client: &Client, room: &Room) -> Result<Vec<se
             "kind": if is_media { "media" } else { "text" },
             "wedge_reason": error.as_ref().map(wedge_reason_str),
             "can_retry": can_retry,
-        }));
+        });
+        if is_media && bytes_ok {
+            entry["content"] = crate::local_media::queued_content(&val);
+        }
+        out.push(entry);
     }
     // Media sends the send guard still holds back: pending from the user's send on.
     for (txn, fname, ms) in crate::media_send::preparing_media(room.room_id().as_str()) {

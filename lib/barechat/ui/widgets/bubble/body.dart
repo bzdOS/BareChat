@@ -17,6 +17,7 @@ import 'package:barechat/barechat/ui/widgets/bubble/file_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/image_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/location_content.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/pending_media.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/poll_body.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/reply_quote.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/sender.dart';
@@ -78,7 +79,7 @@ extension BubbleBody on BCMessageBubbleInputs {
       // and the leaf it hands to (BCMediaImage) already takes either
       // source and decrypts the encrypted one.
       else if (isImage &&
-          (imageUrl != null || imageFile != null))
+          (imageUrl != null || imageFile != null || isPendingMedia(event)))
         // FC #2029: readable text under dark images, FC #2754: constrain caption
         // Long-press image to save
         imageBody(context, theme: theme, l10n: l10n, imageContent: imageContent)

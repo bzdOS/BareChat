@@ -4,6 +4,7 @@
 
 // START_BUBBLE_IMAGE_PARTS
 
+import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
@@ -17,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/image_content.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/pending_media.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
@@ -213,12 +215,25 @@ extension BubbleImageParts on BCMessageBubbleInputs {
 
   /// The picture widget, or null when this is not an image with a source.
   Widget? imageContentFor(BuildContext context, {required L10n? l10n, required String displayBody, required String mimeType, required int imageCount}) =>
-      isImage && (imageUrl != null || imageFile != null)
+      isImage && (imageUrl != null || imageFile != null || isPendingMedia(event))
           ? _stickerSemantics(
               l10n,
               _fileTooltip(
               event.messageType == 'm.sticker' ? _stickerName() : imageAltText(),
               ImageContent(
+                pending: isPendingMedia(event)
+                    ? PendingPicture(
+                        event: event,
+                        fallback: PendingName(
+                          event: event,
+                          color: outgoing
+                              ? Theme.of(context).colorScheme.onPrimary
+                              : Theme.of(context).colorScheme.onSurface,
+                        ),
+                      )
+                    : null,
+                placeholder: OutgoingPreview.of(event),
+                onShown: () => OutgoingPreview.release(event),
                 maxWidth: event.messageType == 'm.sticker'
                     ? stickerMaxExtent
                     : null,

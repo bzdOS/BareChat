@@ -18,6 +18,8 @@ import 'dart:collection' show ListBase;
 import 'dart:math' show Random;
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/features/outgoing_content.dart';
+import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/app/outgoing_files.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
@@ -40,38 +42,8 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:flutter/foundation.dart';
 
-/// REQ-MEDIA-038 (issue forwarding a selected media message must not drop
-/// its attachment): the outgoing content for forwarding [event] as a new
-/// message — spreads the source event's own content (so `url`/`file`/`info`/
-/// `msgtype` for an image/video/file/location survive the forward) over a
-/// `body`/`msgtype` base so a plain-text event (with no `content` map at
-/// all) still forwards correctly too. A pure function, independent of
-/// [ChatController]/[BareChatBackend], so both the single-message forward
-/// path ([ChatController.forwardMessage]) and the multi-select "Forward
-/// selected" bulk action (chat_view.dart) share exactly one implementation
-/// instead of the bulk path re-deriving (and, previously, getting wrong) its
-/// own text-only version.
-Map<String, dynamic> forwardedContentFor(BCEvent event) {
-  return {
-    'body': event.body ?? '',
-    'msgtype': event.messageType ?? 'm.text',
-    if (event.content != null) ...event.content!,
-  };
-}
-
-/// REQ-MEDIA-044: an `m.image`/`m.video`/`m.file` message's `body` is
-/// [caption] when the sender actually typed one (a real caption, not just
-/// whatever happened to be in the composer — e.g. all-whitespace text is
-/// treated the same as "no caption"), otherwise it falls back to
-/// [filename], matching every send path's pre-existing behavior for a
-/// message with no caption. A pure function so both call sites (a staged
-/// single-image send in chat_view.dart, and any future caller) share one
-/// definition of "what counts as a caption" instead of duplicating the
-/// trim-and-check logic.
-String mediaBodyFor(String filename, String? caption) {
-  final trimmed = caption?.trim();
-  return (trimmed != null && trimmed.isNotEmpty) ? trimmed : filename;
-}
+export 'package:barechat/barechat/features/outgoing_content.dart'
+    show forwardedContentFor, mediaBodyFor;
 
 /// Whether the timeline may fetch OpenGraph metadata for links it sees.
 ///
@@ -2669,6 +2641,13 @@ class ChatController extends ChangeNotifier {
       serverLimitBytes: await _backend.serverUploadLimit(),
     );
     final body = mediaBodyFor(filename, caption);
+    final pending = pendingMediaContent(
+      size: bytes.length,
+      mimeType: mimeType,
+      width: width,
+      height: height,
+      durationMs: durationMs,
+    );
     final outgoing = BCEvent(
       'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
       senderId: _backend.userId,
@@ -2676,7 +2655,15 @@ class ChatController extends ChangeNotifier {
       messageType: msgtype,
       originServerTs: DateTime.now().millisecondsSinceEpoch,
       status: BCEventStatus.sending,
+      content: pending,
     );
+    final picture = msgtype == 'm.image' ? bytes : thumbnailBytes;
+    if (picture != null) {
+      OutgoingPreview.hold(
+        outgoing.id,
+        picture is Uint8List ? picture : Uint8List.fromList(picture),
+      );
+    }
     events.insert(0, outgoing);
     notifyListeners();
     // Lets deleteMessage wait for the real event id of this still-unsent
@@ -2694,6 +2681,7 @@ class ChatController extends ChangeNotifier {
           messageType: msgtype,
           originServerTs: DateTime.now().millisecondsSinceEpoch,
           status: BCEventStatus.error,
+          content: pending,
         ),
       );
       if (replaced) notifyListeners();
@@ -2740,6 +2728,7 @@ class ChatController extends ChangeNotifier {
         return null;
       }
       sentId = eventId;
+      OutgoingPreview.alias(outgoing.id, eventId);
       if (_cancelledSends.remove(outgoing.id)) {
         // Cancelled, but the send had already gone out: the bubble is gone
         // from the timeline and the room has the message, so take it back
@@ -2803,8 +2792,10 @@ class ChatController extends ChangeNotifier {
           messageType: msgtype,
           originServerTs: DateTime.now().millisecondsSinceEpoch,
           status: status,
+          content: pending,
         ),
       );
+      OutgoingPreview.alias(outgoing.id, bubbleId);
       if (e is MessageFailedException) unawaited(_reconcilePendingSends());
       if (replaced) notifyListeners();
       debugPrint('Send media failed: $e');
@@ -3121,7 +3112,11 @@ class ChatController extends ChangeNotifier {
         final wedgedNow = p['wedged'] == true;
         final nowStatus = wedgedNow ? BCEventStatus.error : BCEventStatus.queued;
         final nowRetry = wedgedNow && p['can_retry'] == true;
-        if (old.status != nowStatus || old.canRetry != nowRetry) {
+        // The core names the queued file from the moment the queue has it.
+        final file = p['content'] as Map<String, dynamic>?;
+        final gotFile =
+            file != null && old.content?['x_local_media'] == null;
+        if (old.status != nowStatus || old.canRetry != nowRetry || gotFile) {
           events[known] = BCEvent(
             old.id,
             senderId: old.senderId,
@@ -3130,6 +3125,7 @@ class ChatController extends ChangeNotifier {
             originServerTs: old.originServerTs,
             status: nowStatus,
             canRetry: nowRetry,
+            content: gotFile ? queuedMediaContent(old.content, file) : old.content,
           );
           inserted = true;
         }
@@ -3158,6 +3154,10 @@ class ChatController extends ChangeNotifier {
           // BCEventStatus.error bubble.
           status: wedged ? BCEventStatus.error : BCEventStatus.queued,
           canRetry: wedged && p['can_retry'] == true,
+          content: queuedMediaContent(
+            null,
+            p['content'] as Map<String, dynamic>?,
+          ),
         ),
       );
       inserted = true;

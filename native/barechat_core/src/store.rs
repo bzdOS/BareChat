@@ -397,7 +397,12 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
                 drop(verification_state);
                 drop(client);
             });
+            let plain = bc.db_path.as_ref().map(|p| Path::new(p).join("media_plain"));
             drop(bc);
+            // Decrypted working copies do not outlive the session that asked
+            // for them (sign-out, account switch). After the runtime is gone:
+            // no decrypt job can write one back.
+            if let Some(dir) = plain { remove_all_files(&dir); }
         });
     }));
 }
