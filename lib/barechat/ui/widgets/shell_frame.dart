@@ -17,6 +17,7 @@
 //   background is BCPalette.of(context).bg.
 // invariant: selecting a room in the wide layout never pushes a route.
 // END_SHELL_FRAME
+import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/chat_list.dart' show BCUserSearchDialog;
@@ -35,6 +36,9 @@ import 'package:flutter/material.dart';
 class ShellFrame extends StatefulWidget {
   /// The chat list (narrow: the whole chats tab; wide: the list column).
   final Widget chats;
+
+  /// The hub tab's body; null draws the app's own hub page.
+  final Widget? hub;
 
   /// Bodies of the other tabs; null means the tab is reached by [onExternalTab].
   final Widget? directory;
@@ -67,6 +71,7 @@ class ShellFrame extends StatefulWidget {
   const ShellFrame({
     super.key,
     required this.chats,
+    this.hub,
     this.directory,
     this.settings,
     this.onExternalTab,
@@ -97,6 +102,7 @@ class _ShellFrameState extends State<ShellFrame> {
 
   Widget? _body(ShellTab t) => switch (t) {
     ShellTab.chats => widget.chats,
+    ShellTab.hub => widget.hub ?? const HubOverviewPage(),
     ShellTab.directory => widget.directory,
     ShellTab.settings => widget.settings,
   };

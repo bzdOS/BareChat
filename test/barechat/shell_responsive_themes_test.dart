@@ -122,7 +122,7 @@ void main() {
       expect(railMaterial.color, palette.bg1);
     });
 
-    testWidgets('$tag narrow 390: bottom tab bar with 3 destinations, no '
+    testWidgets('$tag narrow 390: bottom tab bar with 4 destinations, no '
         'rail, $tag tokens', (tester) async {
       await pumpAt(tester, const Size(390, 844), appFor(brightness));
 
@@ -131,6 +131,7 @@ void main() {
       expect(find.byType(ShellRail), findsNothing);
       expect(find.byType(BCChatList), findsOneWidget);
       expect(find.byKey(AppShellKeys.tabChats), findsOneWidget);
+      expect(find.byKey(AppShellKeys.tabHub), findsOneWidget);
       expect(find.byKey(AppShellKeys.tabDirectory), findsOneWidget);
       expect(find.byKey(AppShellKeys.tabSettings), findsOneWidget);
 

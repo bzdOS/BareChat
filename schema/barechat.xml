@@ -2190,10 +2190,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="rail-new-chat" kind="button" semantics-id="app-shell.rail-new-chat" key="app_shell_rail_new_chat" />
     <widget id="rail-avatar" kind="button" semantics-id="app-shell.rail-avatar" key="app_shell_rail_avatar" />
     <widget id="rail-chats" kind="button" semantics-id="app-shell.rail-chats" key="app_shell_rail_chats" />
+    <widget id="rail-hub" kind="button" semantics-id="app-shell.rail-hub" key="app_shell_rail_hub" />
     <widget id="rail-directory" kind="button" semantics-id="app-shell.rail-directory" key="app_shell_rail_directory" />
     <widget id="rail-settings" kind="button" semantics-id="app-shell.rail-settings" key="app_shell_rail_settings" />
     <widget id="tab-bar" kind="list" semantics-id="app-shell.tab-bar" key="app_shell_tab_bar" />
     <widget id="tab-chats" kind="button" semantics-id="app-shell.tab-chats" key="app_shell_tab_chats" />
+    <widget id="tab-hub" kind="button" semantics-id="app-shell.tab-hub" key="app_shell_tab_hub" />
     <widget id="tab-directory" kind="button" semantics-id="app-shell.tab-directory" key="app_shell_tab_directory" />
     <widget id="tab-settings" kind="button" semantics-id="app-shell.tab-settings" key="app_shell_tab_settings" />
     <widget id="chat-pane" kind="list" semantics-id="app-shell.chat-pane" key="app_shell_chat_pane" />

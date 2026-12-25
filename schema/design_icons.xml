@@ -279,4 +279,14 @@ scripts/gen_design_icons.py turns this file into Dart.
     <rect x="4.5" y="10" width="10" height="4" rx="1" fill="currentColor" stroke="none"/>
     <path d="M21.5 10.5v3"/>
   </icon>
+  <!-- the family mark of the hub, as the design draws it in the rail -->
+  <icon name="hubd">
+    <path d="M6 18h4.5c1.4 0 2.5-1.1 2.5-2.5v-7C13 7.1 14.1 6 15.5 6H18"/>
+    <rect x="3.4" y="15.4" width="5.2" height="5.2" rx="1.6"/>
+    <rect x="10.4" y="9.4" width="5.2" height="5.2" rx="1.6"/>
+    <rect x="15.4" y="3.4" width="5.2" height="5.2" rx="1.6"/>
+    <rect x="3.4" y="15.4" width="5.2" height="5.2" rx="1.6" fill="currentColor" stroke="none"/>
+    <rect x="10.4" y="9.4" width="5.2" height="5.2" rx="1.6" fill="currentColor" stroke="none"/>
+    <rect x="15.4" y="3.4" width="5.2" height="5.2" rx="1.6" fill="currentColor" stroke="none"/>
+  </icon>
 </icons>

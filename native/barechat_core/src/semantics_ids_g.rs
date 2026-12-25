@@ -460,10 +460,12 @@ pub mod app_shell {
     pub const RAIL_NEW_CHAT: &str = "app-shell.rail-new-chat";
     pub const RAIL_AVATAR: &str = "app-shell.rail-avatar";
     pub const RAIL_CHATS: &str = "app-shell.rail-chats";
+    pub const RAIL_HUB: &str = "app-shell.rail-hub";
     pub const RAIL_DIRECTORY: &str = "app-shell.rail-directory";
     pub const RAIL_SETTINGS: &str = "app-shell.rail-settings";
     pub const TAB_BAR: &str = "app-shell.tab-bar";
     pub const TAB_CHATS: &str = "app-shell.tab-chats";
+    pub const TAB_HUB: &str = "app-shell.tab-hub";
     pub const TAB_DIRECTORY: &str = "app-shell.tab-directory";
     pub const TAB_SETTINGS: &str = "app-shell.tab-settings";
     pub const CHAT_PANE: &str = "app-shell.chat-pane";

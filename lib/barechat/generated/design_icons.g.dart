@@ -87,6 +87,7 @@ abstract final class BCIcons {
   static const external = BCGlyph('external', _externalStroke);
   static const info = BCGlyph('info', _infoStroke);
   static const battery = BCGlyph('battery', _batteryStroke, _batteryFill);
+  static const hubd = BCGlyph('hubd', _hubdStroke, _hubdFill);
 
   static const List<BCGlyph> all = [
     chat,
@@ -160,6 +161,7 @@ abstract final class BCIcons {
     external,
     info,
     battery,
+    hubd,
   ];
 }
 
@@ -896,3 +898,19 @@ Path _batteryStroke() => Path()
 
 Path _batteryFill() => Path()
   ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(4.5, 10, 10, 4), const Radius.circular(1)));
+
+Path _hubdStroke() => Path()
+  ..moveTo(6, 18)
+  ..lineTo(10.5, 18)
+  ..cubicTo(11.9, 18, 13, 16.9, 13, 15.5)
+  ..lineTo(13, 8.5)
+  ..cubicTo(13, 7.1, 14.1, 6, 15.5, 6)
+  ..lineTo(18, 6)
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(3.4, 15.4, 5.2, 5.2), const Radius.circular(1.6)))
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(10.4, 9.4, 5.2, 5.2), const Radius.circular(1.6)))
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(15.4, 3.4, 5.2, 5.2), const Radius.circular(1.6)));
+
+Path _hubdFill() => Path()
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(3.4, 15.4, 5.2, 5.2), const Radius.circular(1.6)))
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(10.4, 9.4, 5.2, 5.2), const Radius.circular(1.6)))
+  ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(15.4, 3.4, 5.2, 5.2), const Radius.circular(1.6)));

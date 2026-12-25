@@ -180,10 +180,6 @@
   "lib/barechat/ui/widgets/shell_frame.dart": {
    "fontSize": 1
   },
-  "lib/barechat/ui/widgets/shell_nav.dart": {
-   "fontSize": 1,
-   "radius": 2
-  },
   "lib/barechat/ui/widgets/spaces_sidebar.dart": {
    "fontSize": 4,
    "radius": 1

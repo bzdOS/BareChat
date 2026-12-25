@@ -3,6 +3,7 @@
 //
 // Design system 0.9 app shell (ShellFrame): three columns on a wide window,
 // bottom tabs on a phone, both themes from the BCPalette tokens.
+import 'package:barechat/barechat/ui/widgets/shell_nav.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -290,10 +291,19 @@ void main() {
         ),
         findsOneWidget,
       );
-      final settings = tester.getRect(find.byKey(AppShellKeys.railSettings));
+      // the account is on top, above everything the rail offers
       expect(
-        tester.getRect(find.byKey(AppShellKeys.railAvatar)).top,
-        greaterThanOrEqualTo(settings.bottom),
+        tester.getRect(find.byKey(AppShellKeys.railAvatar)).bottom,
+        lessThanOrEqualTo(top.top),
+      );
+      // the hub has a place of its own, named for a reader though not written
+      expect(find.byKey(AppShellKeys.railHub), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ShellRail),
+          matching: find.byType(Text),
+        ),
+        findsOneWidget, // the avatar's letter
       );
       await tester.tap(find.byKey(AppShellKeys.railAvatar));
       await tester.pumpAndSettle();

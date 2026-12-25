@@ -840,10 +840,12 @@ abstract final class AppShellIds {
   static const railNewChat = 'app-shell.rail-new-chat';
   static const railAvatar = 'app-shell.rail-avatar';
   static const railChats = 'app-shell.rail-chats';
+  static const railHub = 'app-shell.rail-hub';
   static const railDirectory = 'app-shell.rail-directory';
   static const railSettings = 'app-shell.rail-settings';
   static const tabBar = 'app-shell.tab-bar';
   static const tabChats = 'app-shell.tab-chats';
+  static const tabHub = 'app-shell.tab-hub';
   static const tabDirectory = 'app-shell.tab-directory';
   static const tabSettings = 'app-shell.tab-settings';
   static const chatPane = 'app-shell.chat-pane';
@@ -856,10 +858,12 @@ abstract final class AppShellKeys {
   static const railNewChat = ValueKey<String>('app_shell_rail_new_chat');
   static const railAvatar = ValueKey<String>('app_shell_rail_avatar');
   static const railChats = ValueKey<String>('app_shell_rail_chats');
+  static const railHub = ValueKey<String>('app_shell_rail_hub');
   static const railDirectory = ValueKey<String>('app_shell_rail_directory');
   static const railSettings = ValueKey<String>('app_shell_rail_settings');
   static const tabBar = ValueKey<String>('app_shell_tab_bar');
   static const tabChats = ValueKey<String>('app_shell_tab_chats');
+  static const tabHub = ValueKey<String>('app_shell_tab_hub');
   static const tabDirectory = ValueKey<String>('app_shell_tab_directory');
   static const tabSettings = ValueKey<String>('app_shell_tab_settings');
   static const chatPane = ValueKey<String>('app_shell_chat_pane');

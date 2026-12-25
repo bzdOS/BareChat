@@ -1179,6 +1179,8 @@ abstract final class AppShellFinders {
   static Finder get railChats =>
       find.bySemanticsIdentifier(AppShellIds.railChats);
   static Finder get railChatsByKey => find.byKey(AppShellKeys.railChats);
+  static Finder get railHub => find.bySemanticsIdentifier(AppShellIds.railHub);
+  static Finder get railHubByKey => find.byKey(AppShellKeys.railHub);
   static Finder get railDirectory =>
       find.bySemanticsIdentifier(AppShellIds.railDirectory);
   static Finder get railDirectoryByKey =>
@@ -1191,6 +1193,8 @@ abstract final class AppShellFinders {
   static Finder get tabChats =>
       find.bySemanticsIdentifier(AppShellIds.tabChats);
   static Finder get tabChatsByKey => find.byKey(AppShellKeys.tabChats);
+  static Finder get tabHub => find.bySemanticsIdentifier(AppShellIds.tabHub);
+  static Finder get tabHubByKey => find.byKey(AppShellKeys.tabHub);
   static Finder get tabDirectory =>
       find.bySemanticsIdentifier(AppShellIds.tabDirectory);
   static Finder get tabDirectoryByKey => find.byKey(AppShellKeys.tabDirectory);
@@ -1405,10 +1409,12 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AppShellIds.railNewChat: AppShellKeys.railNewChat,
   AppShellIds.railAvatar: AppShellKeys.railAvatar,
   AppShellIds.railChats: AppShellKeys.railChats,
+  AppShellIds.railHub: AppShellKeys.railHub,
   AppShellIds.railDirectory: AppShellKeys.railDirectory,
   AppShellIds.railSettings: AppShellKeys.railSettings,
   AppShellIds.tabBar: AppShellKeys.tabBar,
   AppShellIds.tabChats: AppShellKeys.tabChats,
+  AppShellIds.tabHub: AppShellKeys.tabHub,
   AppShellIds.tabDirectory: AppShellKeys.tabDirectory,
   AppShellIds.tabSettings: AppShellKeys.tabSettings,
   AppShellIds.chatPane: AppShellKeys.chatPane,
