@@ -123,7 +123,6 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
               : (maybeL10n(context)?.emojiPickerSearchEmojiHint ?? 'Search emoji...'),
           prefixIcon: const Icon(Icons.search, size: 20),
           isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
           contentPadding: const EdgeInsets.symmetric(vertical: 8),
         ),
         onChanged: (v) => setState(() {

@@ -17,6 +17,7 @@
 /// receipt and records the thread's reply count as seen.
 import 'dart:async';
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart' show RustSdkBackend;
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -408,7 +409,9 @@ class _BCThreadViewState extends State<BCThreadView>
                       decoration: InputDecoration(
                         hintText: l10n.threadViewReplyHint,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(
+                            BCTokens.radiusInput,
+                          ),
                           borderSide: BorderSide.none,
                         ),
                         filled: true,

@@ -1744,9 +1744,6 @@ class BCChatListController extends BCChatListState
                 child: const Icon(Icons.search, size: 20),
               ),
               isDense: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
               contentPadding: const EdgeInsets.symmetric(vertical: 8),
               suffixIcon: _searchQuery.isNotEmpty
                   ? Tooltip(
@@ -3772,7 +3769,6 @@ class BCUserSearchDialogState extends State<BCUserSearchDialog> {
                   hintText: l10n.chatListSearchByNameHint,
                   prefixIcon: const Icon(Icons.search, size: 20),
                   isDense: true,
-                  border: const OutlineInputBorder(),
                 ),
                 onChanged: _onChanged,
                 onSubmitted: (v) {

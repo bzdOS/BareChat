@@ -203,7 +203,7 @@ void main() {
 
   // covers: REQ-EMOJI-003
   group('REQ-EMOJI-003: picker theme follows the active app theme', () {
-    testWidgets('search bar border uses theme color, not hardcoded', (
+    testWidgets('search bar takes its border from the theme', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -215,17 +215,8 @@ void main() {
         ),
       );
       final searchField = tester.widget<TextField>(find.byType(TextField));
-      final border = searchField.decoration?.border;
-      expect(border, isA<OutlineInputBorder>());
-      final outlineBorder = border as OutlineInputBorder;
-      // In dark theme, outlineVariant is a visible grey, not pure white.
-      // A hardcoded white border would be distinguishable from the theme color.
-      expect(
-        outlineBorder.borderSide.color,
-        isNot(Colors.white),
-        reason:
-            'search border must use theme-derived color, not hardcoded white',
-      );
+      // no outline of its own: colour and corner are the theme's
+      expect(searchField.decoration?.border, isNull);
     });
   });
 }

@@ -177,9 +177,6 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
                       hintText: l10n.mediaLibrarySearchByFileName,
                       prefixIcon: const Icon(Icons.search),
                       isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
                       // REQ-PLAT-025: the same "clear search" affordance
                       // elsewhere in the app (chat_list.dart, chat_view.dart,
                       // room_settings.dart, room_directory.dart) always

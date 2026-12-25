@@ -499,7 +499,6 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
             maxLines: 2,
             decoration: InputDecoration(
               hintText: l10n.addCaptionSpoilerHint,
-              border: const OutlineInputBorder(),
             ),
             onChanged: (_) => setState(() {}),
           )),

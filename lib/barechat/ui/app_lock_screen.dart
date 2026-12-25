@@ -442,7 +442,6 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
                     enabled: !_loading,
                     decoration: InputDecoration(
                       labelText: L10n.of(context).appLockAccountPasswordLabel,
-                      border: const OutlineInputBorder(),
                       // REQ-PLAT-025: login.dart's own password-visibility
                       // toggle already carries `tooltip: 'Show/hide
                       // password'` — this identical control (same icons,

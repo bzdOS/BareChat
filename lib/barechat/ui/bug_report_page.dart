@@ -189,7 +189,6 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
             controller: _titleCtrl,
             decoration: InputDecoration(
               labelText: l10n.bugReportTitleFieldLabel,
-              border: const OutlineInputBorder(),
               hintText: l10n.bugReportTitleFieldHint,
             ),
           ),
@@ -202,7 +201,6 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
             decoration: InputDecoration(
               labelText: l10n.bugReportDescriptionFieldLabel,
               alignLabelWithHint: true,
-              border: const OutlineInputBorder(),
               hintText: l10n.bugReportDescriptionFieldHint,
             ),
           ),

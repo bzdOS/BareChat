@@ -618,7 +618,6 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     obscureText: true,
                     decoration: InputDecoration(
                       labelText: l10n.loginPassphraseLabel,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -630,7 +629,6 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     obscureText: true,
                     decoration: InputDecoration(
                       labelText: l10n.userSettingsConfirmPassphrase,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -1620,7 +1618,6 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       decoration: InputDecoration(
                         labelText: l10n.userSettingsDisplayNameLabel,
                         hintText: l10n.userSettingsYourDisplayNameHint,
-                        border: const OutlineInputBorder(),
                         // REQ-MISC-030: when the fetch failed the field is
                         // switched off and neutral. The red notice at the
                         // top of the page already says the server is

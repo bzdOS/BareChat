@@ -401,9 +401,6 @@ class BCMemberListState extends State<BCMemberList>
                         hintText: l10n.memberListSearchMembers,
                         prefixIcon: const Icon(Icons.search, size: 20),
                         isDense: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
                       ),
                       onChanged: (v) => setState(() => _query = v),
                     ),

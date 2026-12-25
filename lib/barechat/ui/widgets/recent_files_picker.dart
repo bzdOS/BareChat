@@ -129,9 +129,6 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                     hintText: (maybeL10n(context)?.recentFilesSearchHint ?? 'Search recent files...'),
                     isDense: true,
                     prefixIcon: const Icon(Icons.search, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
                   ),
                 ),
               ),

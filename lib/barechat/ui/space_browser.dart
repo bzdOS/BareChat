@@ -607,7 +607,6 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                   hintText: l10n.filterRoomsHint,
                   prefixIcon: const Icon(Icons.search),
                   isDense: true,
-                  border: const OutlineInputBorder(),
                 ),
               ),
             ),

@@ -45,6 +45,15 @@ class DesignLiterals(unittest.TestCase):
         # a trailing comment still counts: only whole comment lines are cut
         self.assertEqual(found["lib/a.dart"]["color"], 4)
 
+    def test_a_fields_own_outline_counts_outside_the_theme(self):
+        os.makedirs(os.path.join(self.root, "lib", "config"))
+        self.write("lib/config/themes.dart", "border: OutlineInputBorder(),\n")
+        self.write(
+            "lib/a.dart",
+            "border: const OutlineInputBorder(), border: InputBorder.none,\n",
+        )
+        self.assertEqual(cdl.count(self.root), {"lib/a.dart": {"inputBorder": 1}})
+
     def test_the_baseline_only_shrinks(self):
         self.write("lib/a.dart", "fontSize: 14;\n")
         self.assertEqual(self.run_check(), 1)  # no baseline yet

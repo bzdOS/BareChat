@@ -979,7 +979,6 @@ class _BCBackupPageState extends State<BCBackupPage>
                           decoration: InputDecoration(
                             labelText: l10n.backupRecoveryKeyFieldLabel,
                             hintText: 'EsTx A5CH gxeN …',
-                            border: const OutlineInputBorder(),
                           ),
                           onSubmitted: (_) => _restoreBackup(),
                         ),

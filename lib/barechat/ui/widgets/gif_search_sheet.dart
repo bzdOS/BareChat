@@ -160,9 +160,6 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                       hintText: (maybeL10n(context)?.gifSearchHint ?? 'Search GIFs (e.g. "laugh")...'),
                       isDense: true,
                       prefixIcon: const Icon(Icons.search, size: 20),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
                     ),
                   ),
                 ),

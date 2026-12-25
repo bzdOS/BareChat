@@ -242,9 +242,6 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                       hintText: l10n.shareTargetSearchRoomsHint,
                       prefixIcon: const Icon(Icons.search, size: 20),
                       isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
                       suffixIcon: _query.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear, size: 20),
@@ -311,9 +308,6 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                     hintText: l10n.roomDirectoryServerHint,
                     prefixIcon: const Icon(Icons.dns, size: 20),
                     isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
                   ),
                   onSubmitted: (_) => _load(),
                   onChanged: (v) {

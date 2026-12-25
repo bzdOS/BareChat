@@ -218,7 +218,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
         title: Text(label),
         content: withSemanticsId(AppSettingsIds.editStringField, TextField(
           controller: ctrl,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+          decoration: const InputDecoration(),
           autofocus: true,
         )),
         actions: [

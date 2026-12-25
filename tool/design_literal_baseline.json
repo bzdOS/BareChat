@@ -1,5 +1,8 @@
 {
  "files": {
+  "lib/barechat/agent/hub/hub_resources_page.dart": {
+   "inputBorder": 1
+  },
   "lib/barechat/features/whats_new.dart": {
    "fontSize": 2
   },
@@ -17,11 +20,12 @@
   },
   "lib/barechat/ui/chat_list.dart": {
    "fontSize": 23,
-   "radius": 2
+   "radius": 1
   },
   "lib/barechat/ui/chat_view.dart": {
    "color": 7,
    "fontSize": 66,
+   "inputBorder": 5,
    "radius": 23
   },
   "lib/barechat/ui/core_log_overlay.dart": {
@@ -44,20 +48,18 @@
    "fontSize": 1,
    "radius": 1
   },
-  "lib/barechat/ui/local_chat_list.dart": {
-   "radius": 1
-  },
   "lib/barechat/ui/login.dart": {
+   "inputBorder": 15,
    "radius": 2
   },
   "lib/barechat/ui/media_library.dart": {
    "color": 3,
    "fontSize": 1,
-   "radius": 2
+   "radius": 1
   },
   "lib/barechat/ui/member_list.dart": {
    "fontSize": 5,
-   "radius": 2
+   "radius": 1
   },
   "lib/barechat/ui/notification_settings_page.dart": {
    "fontSize": 3
@@ -67,7 +69,7 @@
   },
   "lib/barechat/ui/room_directory.dart": {
    "fontSize": 4,
-   "radius": 3
+   "radius": 1
   },
   "lib/barechat/ui/sign_out_progress.dart": {
    "color": 1
@@ -76,8 +78,7 @@
    "fontSize": 9
   },
   "lib/barechat/ui/sticker_manager.dart": {
-   "fontSize": 24,
-   "radius": 1
+   "fontSize": 24
   },
   "lib/barechat/ui/story_composer.dart": {
    "color": 6,
@@ -99,7 +100,7 @@
   },
   "lib/barechat/ui/thread_view.dart": {
    "fontSize": 2,
-   "radius": 1
+   "inputBorder": 1
   },
   "lib/barechat/ui/user_settings.dart": {
    "fontSize": 23,
@@ -221,6 +222,7 @@
   },
   "lib/barechat/ui/widgets/chat_input.dart": {
    "fontSize": 9,
+   "inputBorder": 1,
    "radius": 3
   },
   "lib/barechat/ui/widgets/chat_list_item.dart": {
@@ -229,10 +231,10 @@
   },
   "lib/barechat/ui/widgets/emoji_picker.dart": {
    "fontSize": 4,
-   "radius": 2
+   "radius": 1
   },
   "lib/barechat/ui/widgets/gif_search_sheet.dart": {
-   "radius": 3
+   "radius": 2
   },
   "lib/barechat/ui/widgets/locale_review_badge.dart": {
    "radius": 1
@@ -243,9 +245,6 @@
    "radius": 1
   },
   "lib/barechat/ui/widgets/poll_view.dart": {
-   "radius": 1
-  },
-  "lib/barechat/ui/widgets/recent_files_picker.dart": {
    "radius": 1
   },
   "lib/barechat/ui/widgets/shell_frame.dart": {

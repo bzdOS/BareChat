@@ -795,12 +795,6 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                     decoration: InputDecoration(
                       hintText: l10n.searchStickersHint,
                       isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                      ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 10,

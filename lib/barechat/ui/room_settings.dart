@@ -147,7 +147,7 @@ class _TypeToConfirmDialogState extends State<_TypeToConfirmDialog> {
           withSemanticsId(RoomSettingsIds.confirmField, TextField(
             controller: _ctrl,
             autofocus: true,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
+            decoration: const InputDecoration(),
             onChanged: (v) =>
                 setState(() => _matches = v.trim() == widget.roomLabel),
           )),
@@ -1370,7 +1370,6 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     decoration: InputDecoration(
                       labelText: l10n.roomSettingsSearchMembers,
                       hintText: l10n.roomSettingsSearchMembersHint,
-                      border: const OutlineInputBorder(),
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: _memberQuery.isNotEmpty
                           ? IconButton(
@@ -2120,7 +2119,6 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
               controller: _nameCtrl,
               decoration: InputDecoration(
                 labelText: l10n.roomSettingsRoomName,
-                border: const OutlineInputBorder(),
                 // Counter inside the field, not a separate line below it.
                 suffixText: '${_nameCtrl.text.length}/255',
               ),
@@ -2146,7 +2144,6 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
               decoration: InputDecoration(
                 labelText: l10n.roomSettingsTopicLabel,
                 hintText: l10n.roomSettingsAddATopic,
-                border: const OutlineInputBorder(),
                 // Counter inside the field, not a separate line below it.
                 suffixText: '${_topicCtrl.text.length}/255',
               ),

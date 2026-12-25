@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # START_CHECK_DESIGN_LITERALS
-# purpose: Gate hand-written radii, font sizes and colours in Dart: the look
-#   comes from schema/design_tokens.xml.
+# purpose: Gate hand-written radii, font sizes, colours and field outlines
+#   in Dart: the look comes from schema/design_tokens.xml.
 # intent: A frozen baseline counts the old literals per file and kind. It may
 #   only shrink: more than recorded is red (a new literal), fewer is red until
 #   the baseline is lowered in the same change, and --write-baseline refuses to
@@ -36,7 +36,13 @@ PATTERNS = {
         r"(?<![A-Za-z_])Color\(\s*0x|\bColor\.from(?:ARGB|RGBO)\(\s*[0-9]"
         r"|(?<![A-Za-z_])Colors\.(?!transparent\b)[A-Za-z]"
     ),
+    # a field that draws its own outline does not take the theme's corner
+    "inputBorder": re.compile(
+        r"(?<![A-Za-z_])(?:OutlineInputBorder|UnderlineInputBorder)\("
+    ),
 }
+# the theme is where the outline of a field is defined
+THEME = "lib/config/themes.dart"
 COMMENT = re.compile(r"^\s*//.*$", re.M)
 NOTE = (
     "Old hand-written radii, font sizes and colours of lib/**. May only "
@@ -57,7 +63,10 @@ def count(root):
             with open(os.path.join(base, name), encoding="utf-8") as fh:
                 text = COMMENT.sub("", fh.read())
             kinds = {
-                k: len(p.findall(text)) for k, p in PATTERNS.items() if p.search(text)
+                k: len(p.findall(text))
+                for k, p in PATTERNS.items()
+                if p.search(text)
+                and not (k == "inputBorder" and "%s/%s" % (rel_base, name) == THEME)
             }
             if kinds:
                 found["%s/%s" % (rel_base, name)] = kinds

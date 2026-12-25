@@ -89,7 +89,6 @@ class _BCLocalChatListState extends State<BCLocalChatList> {
           labelText: l10n.chatListSearchChatsSemantics,
           prefixIcon: const Icon(Icons.search, size: 20),
           isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
           contentPadding: const EdgeInsets.symmetric(vertical: 8),
           suffixIcon: _query.isEmpty
               ? null
