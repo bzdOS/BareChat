@@ -174,18 +174,17 @@ class HubTaskCard extends StatelessWidget {
                   _field(
                     HubOverviewIds.cardPriority,
                     HubOverviewKeys.cardPriority(id),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.flag_outlined, size: 13, color: flag),
-                        const SizedBox(width: 2),
-                        Text(
-                          text,
-                          style: BCTokens.chip.copyWith(
-                            color: hubTextColor(flag, p.ink),
-                          ),
-                        ),
-                      ],
+                    // a flag of the priority's colour; the word is its hint
+                    // and its accessible name
+                    Tooltip(
+                      message: text,
+                      excludeFromSemantics: true,
+                      child: Icon(
+                        Icons.flag_outlined,
+                        size: 14,
+                        color: flag,
+                        semanticLabel: text,
+                      ),
                     ),
                   ),
               ],
@@ -942,7 +941,8 @@ class HubDepGraph extends StatelessWidget {
       if (o.dx + width > w) w = o.dx + width;
       if (o.dy + height + label > h) h = o.dy + height + label;
     }
-    return SingleChildScrollView(
+    final l10n = Localizations.of<L10n>(context, L10n);
+    final graph = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: SizedBox(
         width: w,
@@ -975,7 +975,35 @@ class HubDepGraph extends StatelessWidget {
         ),
       ),
     );
+    if (edges.isEmpty || l10n == null) return graph;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        graph,
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 16,
+          runSpacing: 4,
+          children: [
+            if (critical.length > 1)
+              _legend(p, p.acc, 2.2, l10n.hubGraphCritical),
+            _legend(p, p.bd2, 1.4, l10n.hubGraphWaits),
+          ],
+        ),
+      ],
+    );
   }
+
+  /// A sample of an edge and what such an edge means.
+  Widget _legend(BCPalette p, Color color, double width, String text) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(width: 18, height: width, color: color),
+      const SizedBox(width: 6),
+      Text(text, style: BCTokens.chip.copyWith(color: p.ink2)),
+    ],
+  );
 
   Widget _node(BCPalette p, Map<String, String> n, double height) {
     final on = critical.contains(n['id']);

@@ -1050,7 +1050,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             identifier: HubOverviewIds.project,
             child: ChoiceChip(
               label: _chipLabel(context, r),
-              selectedColor: Theme.of(context).colorScheme.secondaryContainer,
+              selectedColor: Theme.of(context).colorScheme.primaryContainer,
               selected: r.id == _room?.id,
               onSelected: (_) => _choose(r),
             ),

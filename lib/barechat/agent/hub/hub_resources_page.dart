@@ -183,7 +183,6 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                 isDense: true,
                 prefixIcon: const Icon(Icons.search),
                 hintText: l10n.hubResourcesSearch,
-                border: const OutlineInputBorder(),
               ),
             ),
           ),

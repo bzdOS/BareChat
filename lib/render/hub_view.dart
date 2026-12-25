@@ -23,7 +23,8 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/widgets/hub/hub_widget_library.dart';
-import 'package:barechat/widgets/hub/hub_widgets.dart' show HubTempoLine, hubTextColor;
+import 'package:barechat/widgets/hub/hub_widgets.dart'
+    show HubTempoLine, hubTextColor;
 
 const LibraryName _widgetsName = LibraryName(<String>['ui', 'widgets']);
 const LibraryName _viewName = LibraryName(<String>['hub', 'view']);
@@ -443,10 +444,10 @@ class _HubViewBoardState extends State<HubViewBoard> {
   String _columnName(BuildContext context, String column) {
     final l10n = Localizations.of<L10n>(context, L10n);
     return switch (column) {
-          'open' => l10n?.hubOpenTasks,
+          'open' => l10n?.hubColumnOpen,
           'work' => l10n?.hubStatusInProgress,
           'review' => l10n?.hubReviewColumn,
-          _ => l10n?.hubClosedTasks,
+          _ => l10n?.hubColumnDone,
         } ??
         column;
   }
@@ -588,12 +589,6 @@ class _HubViewBoardState extends State<HubViewBoard> {
     for (final i in _slots[type] ?? const <int>[]) _padded(i),
   ];
 
-  /// A column of review stands only when something is under review.
-  List<String> get _columns => [
-    for (final c in _boardColumns)
-      if (c != 'review' || (_slots[c]?.isNotEmpty ?? false)) c,
-  ];
-
   /// The report buttons, side by side.
   List<Widget> _reports() {
     final buttons = [
@@ -644,7 +639,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final (i, column) in _columns.indexed) ...[
+                    for (final (i, column) in _boardColumns.indexed) ...[
                       if (i > 0) const SizedBox(width: 12),
                       Expanded(child: _boardColumn(context, board, column)),
                     ],
@@ -677,7 +672,8 @@ class _HubViewBoardState extends State<HubViewBoard> {
   }
   // END_HUB_BOARD_WIDE
 
-  /// purpose: the project, its pace and the two reports in one row.
+  /// purpose: the project with the two reports beside its name, its pace at
+  ///   the right end of the row.
   Widget _topRow(BuildContext context, _Board board) {
     final tempo = board.rest
         .whereType<Map<Object?, Object?>>()
@@ -689,10 +685,18 @@ class _HubViewBoardState extends State<HubViewBoard> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Expanded(child: widget.header ?? const SizedBox.shrink()),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(child: widget.header ?? const SizedBox.shrink()),
+                const SizedBox(width: 16),
+                ..._reports(),
+              ],
+            ),
+          ),
           if (tempo != null)
             Padding(
-              padding: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.only(left: 16),
               child: HubTempoLine(
                 closed: (tempo['closed'] as num?)?.toInt() ?? 0,
                 total: (tempo['total'] as num?)?.toInt() ?? 0,
@@ -705,7 +709,6 @@ class _HubViewBoardState extends State<HubViewBoard> {
                 compact: true,
               ),
             ),
-          ..._reports(),
         ],
       ),
     );
@@ -766,7 +769,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
-                children: [for (final c in _columns) pill(c)],
+                children: [for (final c in _boardColumns) pill(c)],
               ),
             ],
           ),

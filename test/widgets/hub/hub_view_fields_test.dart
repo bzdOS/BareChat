@@ -126,11 +126,20 @@ void main() {
       ),
     );
     expect(find.byType(HubTaskCard), findsNothing);
-    expect(_read(t, HubOverviewFinders.closedToggle), 'Closed · 1');
+    expect(_read(t, HubOverviewFinders.closedToggle), 'Done · 1');
     await t.tap(find.bySemanticsIdentifier(HubOverviewIds.closedToggle));
     await t.pumpAndSettle();
     expect(_read(t, HubOverviewFinders.cardStatusByKey('t1')), 'Blocked');
-    expect(_read(t, HubOverviewFinders.cardPriorityByKey('t1')), 'High');
+    expect(
+        t
+            .widget<Icon>(find.descendant(
+              of: HubOverviewFinders.cardPriorityByKey('t1'),
+              matching: find.byType(Icon),
+              matchRoot: true,
+            ))
+            .semanticLabel,
+        'High',
+      );
     expect(t.widget<HubTaskCard>(find.byType(HubTaskCard)).updated, isNotEmpty);
     await t.tap(find.bySemanticsIdentifier(HubOverviewIds.closedToggle));
     await t.pumpAndSettle();

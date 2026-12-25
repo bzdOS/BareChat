@@ -199,7 +199,7 @@ class _HubProjectListState extends State<HubProjectList> {
         ),
         trailing: (r.open ?? 0) == 0 ? null : Text('${r.open}'),
         selected: chosen,
-        selectedTileColor: scheme.secondaryContainer,
+        selectedTileColor: scheme.primaryContainer,
         tileColor: marked ? scheme.surfaceContainerHighest : null,
         onTap: () => widget.onChoose(r),
       ),
