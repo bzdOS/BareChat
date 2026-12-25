@@ -83,7 +83,8 @@ class SsoAttempt {
       debugPrint('SsoAttempt: the kept attempt was not removed: $e');
     }
     final age = now().millisecondsSinceEpoch - (attempt['began'] as int);
-    return age > lifetime.inMilliseconds
+    // A time in the future means the clock was moved: no age to judge by.
+    return age < 0 || age > lifetime.inMilliseconds
         ? null
         : attempt['homeserver'] as String;
   }

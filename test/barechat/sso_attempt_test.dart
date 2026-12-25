@@ -74,6 +74,14 @@ void main() {
     expect(await SsoAttempt.pending(), isFalse);
   });
 
+  test('an attempt dated in the future is not answered', () async {
+    final start = DateTime(2026);
+    SsoAttempt.now = () => start;
+    final redirect = await SsoAttempt.begin('https://one.example');
+    SsoAttempt.now = () => start.subtract(const Duration(minutes: 1));
+    expect(await SsoAttempt.take(answer(redirect)), isNull);
+  });
+
   Future<void> pumpLogin(WidgetTester tester) async {
     await AppSettings.init(loadWebConfigFile: false);
     tester.view.physicalSize = const Size(1080, 2400);
