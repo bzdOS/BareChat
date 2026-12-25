@@ -68,7 +68,7 @@ def agent(payload):
 def ps(script, timeout=900, poll=5):
     """Run a PowerShell script in the guest, return (exitcode, stdout_text)."""
     return G.run_encoded_ps(
-        script, PS, timeout, poll=poll, bypass=False, capture=False,
+        script, PS, timeout, poll=poll, bypass=False,
         agent_fn=agent, error=RuntimeError,
         timeout_msg="guest script timed out")
 
