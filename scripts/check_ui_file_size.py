@@ -18,7 +18,8 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join("lib", "barechat", "ui")
 LIMIT = 60 * 1024
-NOTE = ("Ceilings in bytes of the lib/barechat/ui files bigger than 60 KB. May only come down: "
+NOTE = ("Ceilings in bytes of the lib/barechat/ui files bigger than 60 KB. Recorded as the trunk size plus 6 KB while "
+        "branches that grow these files are on the way; lower to the actual size once they are merged: "
         "python3 scripts/check_ui_file_size.py --write-baseline")
 
 
