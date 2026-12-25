@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+
   Release notes: what a person notices in one released version, in plain
   words, English and Russian. The What's New sheet shows the notes of the
   installed version (exact version string); a version without notes has no

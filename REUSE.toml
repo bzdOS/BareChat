@@ -709,3 +709,13 @@ path = ["docs/screenshots/*.png"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Recorded numbers of two checks; JSON has no comment syntax for a header.
+[[annotations]]
+path = [
+    "scripts/ui_file_size.json",
+    "tool/design_literal_baseline.json"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
