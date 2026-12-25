@@ -1,0 +1,8 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-lost-chat	tap	agent-list-entry.agent-list-unavailable	-	-	-	-	-	yes
+ask-to-start-over	tap	agent-chat.agent-start-over	-	-	-	-	-	yes
+confirm-start-over	tap	agent-chat.agent-start-over-confirm	-	-	-	-	-	yes
+expect-note-gone	expect-absent	agent-chat.agent-store-unavailable	-	-	-	-	-	yes
+expect-start-over-gone	expect-absent	agent-chat.agent-start-over	-	-	-	-	-	yes
+expect-empty-chat	expect-present	agent-chat.agent-empty-chat	-	-	-	-	-	yes

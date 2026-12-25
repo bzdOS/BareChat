@@ -244,6 +244,8 @@ SEMANTICS_IDS = {
         'agent-back': 'agent-chat.agent-back',
         'agent-signed-out-note': 'agent-chat.agent-signed-out-note',
         'agent-store-unavailable': 'agent-chat.agent-store-unavailable',
+        'agent-start-over': 'agent-chat.agent-start-over',
+        'agent-start-over-confirm': 'agent-chat.agent-start-over-confirm',
         'agent-user-message': 'agent-chat.agent-user-message',
         'agent-reply': 'agent-chat.agent-reply',
         'agent-error': 'agent-chat.agent-error',

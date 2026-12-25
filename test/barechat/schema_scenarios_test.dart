@@ -2587,6 +2587,7 @@ final Map<String, Fixture> fixtures = {
   'agent-model-switch': _agentFixture(),
   'agent-conversation-kept': _agentFixture(),
   'agent-store-unavailable': _agentFixture(unreachable: true),
+  'agent-store-start-over': _agentFixture(unreachable: true),
   // no account: the real start-up shows the sign-in form; its "continue without an
   // account" button opens the shell with the agent's rows
   'empty-account-rows': _emptyAccountFixture(),

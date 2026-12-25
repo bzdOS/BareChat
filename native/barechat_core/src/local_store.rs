@@ -33,7 +33,13 @@ const PLAIN: &str = "plain";
 
 /// The key the rows of this database are sealed with, settled by the canary written when the
 /// database was made: a sealed one opens with that key only, a plain one ignores any key.
-fn settle_key(tx: &rusqlite::Transaction, key: Option<[u8; 32]>) -> Result<Option<[u8; 32]>, String> {
+/// A file without a canary (a process ended while it was being made) is still to be made:
+/// without a key that takes `plain`, so it is never made plain by default.
+fn settle_key(
+    tx: &rusqlite::Transaction,
+    key: Option<[u8; 32]>,
+    plain: bool,
+) -> Result<Option<[u8; 32]>, String> {
     use rusqlite::OptionalExtension;
     let canary: Option<String> = tx
         .query_row("SELECT value FROM meta WHERE name='canary'", [], |r| r.get(0))
@@ -43,7 +49,8 @@ fn settle_key(tx: &rusqlite::Transaction, key: Option<[u8; 32]>) -> Result<Optio
         None => {
             let value = match &key {
                 Some(k) => encrypt_outbox_content(CANARY, "canary", "meta", k)?,
-                None => PLAIN.to_owned(),
+                None if plain => PLAIN.to_owned(),
+                None => return Err("new".into()),
             };
             tx.execute("INSERT INTO meta (name, value) VALUES ('canary', ?1)", [value])
                 .map_err(|e| e.to_string())?;
@@ -67,12 +74,18 @@ fn text<'a>(op: &'a [Value], at: usize) -> Result<&'a str, String> {
 // START_LOCAL_STORE_RUN
 /// purpose: apply `ops` to the database of `dir` in one transaction, in order.
 /// input: ops - `["put", kind, id, value]`, `["del", kind, id]`, `["clear", kind]`,
-///   `["list", kind]`; key - the store key, None where there is no secure storage.
+///   `["list", kind]`; key - the store key, if there is one; plain - a new database may be
+///   made unencrypted, for a device with no secure storage.
 /// output: one `[[id, value], ...]` per "list", rows in id order. A row whose seal does not
 ///   open is left in place and not listed.
 /// sideEffects: creates the directory and the database. Everything is on disk when this
 ///   returns Ok; on Err nothing was changed.
-pub(crate) fn run(dir: &str, key: Option<[u8; 32]>, ops: &[Value]) -> Result<Vec<Value>, String> {
+pub(crate) fn run(
+    dir: &str,
+    key: Option<[u8; 32]>,
+    plain: bool,
+    ops: &[Value],
+) -> Result<Vec<Value>, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let path = std::path::Path::new(dir).join(LOCAL_STORE_FILE);
     let mut conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
@@ -83,7 +96,7 @@ pub(crate) fn run(dir: &str, key: Option<[u8; 32]>, ops: &[Value]) -> Result<Vec
     let tx = conn
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(|e| e.to_string())?;
-    let key = settle_key(&tx, key)?;
+    let key = settle_key(&tx, key, plain)?;
     let mut lists = Vec::new();
     for op in ops {
         let op = op.as_array().ok_or("bad_request")?;
@@ -136,7 +149,7 @@ pub(crate) fn run(dir: &str, key: Option<[u8; 32]>, ops: &[Value]) -> Result<Vec
 }
 // END_LOCAL_STORE_RUN
 
-/// `{"key": base64|"", "ops": [...]}` to `{"ok": [lists]}` or `{"error": word}`.
+/// `{"key": base64|"", "plain": bool, "ops": [...]}` to `{"ok": [lists]}` or `{"error": word}`.
 fn answer(dir: &str, request: &str) -> Value {
     let done = serde_json::from_str::<Value>(request)
         .map_err(|_| "bad_request".to_owned())
@@ -146,7 +159,8 @@ fn answer(dir: &str, request: &str) -> Value {
             if decoded.is_none() && !key.is_empty() {
                 return Err("bad_key".into());
             }
-            run(dir, decoded, r["ops"].as_array().ok_or("bad_request")?)
+            let plain = r["plain"].as_bool().unwrap_or(false);
+            run(dir, decoded, plain, r["ops"].as_array().ok_or("bad_request")?)
         });
     match done {
         Ok(lists) => json!({ "ok": lists }),
@@ -177,20 +191,20 @@ mod tests {
     }
 
     fn list(dir: &str, key: Option<[u8; 32]>, kind: &str) -> Value {
-        run(dir, key, &[json!(["list", kind])]).unwrap().remove(0)
+        run(dir, key, true, &[json!(["list", kind])]).unwrap().remove(0)
     }
 
     #[test]
     fn what_is_saved_is_read_back_sealed_and_in_order() {
         let d = dir("sealed");
         let key = Some([7u8; 32]);
-        run(&d, key, &[put("msg", "1", "second"), put("msg", "0", "first words"), put("other", "0", "x")]).unwrap();
+        run(&d, key, true, &[put("msg", "1", "second"), put("msg", "0", "first words"), put("other", "0", "x")]).unwrap();
         assert_eq!(list(&d, key, "msg"), json!([["0", "first words"], ["1", "second"]]));
         let disk = std::fs::read(std::path::Path::new(&d).join(LOCAL_STORE_FILE)).unwrap();
         assert!(!String::from_utf8_lossy(&disk).contains("first words"));
-        run(&d, key, &[json!(["del", "msg", "0"])]).unwrap();
+        run(&d, key, true, &[json!(["del", "msg", "0"])]).unwrap();
         assert_eq!(list(&d, key, "msg"), json!([["1", "second"]]));
-        run(&d, key, &[json!(["clear", "msg"])]).unwrap();
+        run(&d, key, true, &[json!(["clear", "msg"])]).unwrap();
         assert_eq!(list(&d, key, "msg"), json!([]));
         assert_eq!(list(&d, key, "other"), json!([["0", "x"]]));
         std::fs::remove_dir_all(&d).unwrap();
@@ -200,9 +214,9 @@ mod tests {
     fn a_sealed_database_is_refused_without_its_key_and_left_as_it_is() {
         let d = dir("foreign");
         let key = Some([1u8; 32]);
-        run(&d, key, &[put("k", "a", "kept")]).unwrap();
+        run(&d, key, true, &[put("k", "a", "kept")]).unwrap();
         for (other, word) in [(None, "no_key"), (Some([2u8; 32]), "wrong_key")] {
-            let refused = run(&d, other, &[json!(["clear", "k"]), put("k", "b", "new")]);
+            let refused = run(&d, other, true, &[json!(["clear", "k"]), put("k", "b", "new")]);
             assert_eq!(refused.unwrap_err(), word);
         }
         assert_eq!(list(&d, key, "k"), json!([["a", "kept"]]));
@@ -212,17 +226,33 @@ mod tests {
     #[test]
     fn a_database_made_without_a_key_stays_plain() {
         let d = dir("plain");
-        run(&d, None, &[put("k", "a", "v")]).unwrap();
-        run(&d, Some([3u8; 32]), &[put("k", "b", "w")]).unwrap();
+        run(&d, None, true, &[put("k", "a", "v")]).unwrap();
+        run(&d, Some([3u8; 32]), true, &[put("k", "b", "w")]).unwrap();
         assert_eq!(list(&d, None, "k"), json!([["a", "v"], ["b", "w"]]));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_file_left_without_a_canary_is_not_made_plain_by_default() {
+        let d = dir("half-made");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(std::path::Path::new(&d).join(LOCAL_STORE_FILE), b"").unwrap();
+        for _ in 0..2 {
+            // The second time the file has the tables and still no canary.
+            let refused = run(&d, None, false, &[put("k", "a", "v")]);
+            assert_eq!(refused.unwrap_err(), "new");
+        }
+        let key = Some([4u8; 32]);
+        run(&d, key, false, &[put("k", "a", "v")]).unwrap();
+        assert_eq!(run(&d, None, false, &[json!(["list", "k"])]).unwrap_err(), "no_key");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]
     fn a_request_that_fails_changes_nothing() {
         let d = dir("atomic");
-        run(&d, None, &[put("k", "a", "v")]).unwrap();
-        assert!(run(&d, None, &[json!(["clear", "k"]), json!(["put", "k"])]).is_err());
+        run(&d, None, true, &[put("k", "a", "v")]).unwrap();
+        assert!(run(&d, None, true, &[json!(["clear", "k"]), json!(["put", "k"])]).is_err());
         assert_eq!(list(&d, None, "k"), json!([["a", "v"]]));
         std::fs::remove_dir_all(&d).unwrap();
     }
@@ -231,7 +261,7 @@ mod tests {
     #[test]
     fn child_saves_answers_and_waits() {
         let Ok(d) = std::env::var("BC_LOCAL_STORE_CHILD") else { return };
-        let request = json!({"key": "", "ops": [put("k", "a", "said before the kill")]});
+        let request = json!({"key": "", "plain": true, "ops": [put("k", "a", "said before the kill")]});
         assert_eq!(answer(&d, &request.to_string()), json!({"ok": []}));
         println!("saved");
         loop {

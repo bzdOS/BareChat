@@ -90,6 +90,9 @@ class _AgentChatViewState extends State<AgentChatView>
   /// Its messages were never read, so nothing may be sent into it yet.
   bool _notRead = false;
 
+  /// The key of the records is lost: the user may start over.
+  bool _keyLost = false;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !_unavailable || _busy) return;
@@ -331,7 +334,7 @@ class _AgentChatViewState extends State<AgentChatView>
       AgentLog.error('AgentChatView', 'conversation_not_loaded', cause: e);
       if (e is RecordsUnavailableException) {
         _notRead = widget.conversationId != null;
-        _available(false);
+        _available(false, keyLost: e.keyLost);
       }
     }
     _client.sessionId = _session;
@@ -569,14 +572,64 @@ class _AgentChatViewState extends State<AgentChatView>
       _available(true);
     } catch (e) {
       AgentLog.error('AgentChatView', 'conversation_not_saved', cause: e);
-      if (e is RecordsUnavailableException) _available(false);
+      if (e is RecordsUnavailableException) {
+        _available(false, keyLost: e.keyLost);
+      }
     }
   }
 
-  void _available(bool yes) {
+  void _available(bool yes, {bool keyLost = false}) {
     if (yes) _notRead = false;
-    if (mounted && _unavailable == yes) setState(() => _unavailable = !yes);
+    if (mounted && (_unavailable == yes || _keyLost != keyLost)) {
+      setState(() {
+        _unavailable = !yes;
+        _keyLost = keyLost;
+      });
+    }
   }
+
+  // START_AGENT_CHAT_START_OVER
+  /// purpose: after a confirmation that the old conversations will not open,
+  ///   go on with empty records.
+  Future<void> _startOver() async {
+    final l10n = L10n.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.agentStartOverTitle),
+        content: Text(l10n.agentStartOverBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          withSemanticsId(
+            AgentChatIds.agentStartOverConfirm,
+            TextButton(
+              key: AgentChatKeys.agentStartOverConfirm,
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l10n.agentStartOver),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    try {
+      await _store.startOver();
+    } catch (e) {
+      AgentLog.error('AgentChatView', 'not_started_over', cause: e);
+    }
+    if (!mounted) return;
+    // Reads what is there now; what was typed into this chat stays in it.
+    if (_notRead) {
+      await _loadConversation();
+    } else {
+      await _saveConversation();
+    }
+  }
+
+  // END_AGENT_CHAT_START_OVER
 
   /// A new chat in place of this one; this one stays in the chat list.
   void _newChat() {
@@ -856,6 +909,15 @@ class _AgentChatViewState extends State<AgentChatView>
                     color: theme.colorScheme.error,
                   ),
                 ),
+              ),
+            ),
+          if (_unavailable && _keyLost)
+            withSemanticsId(
+              AgentChatIds.agentStartOver,
+              TextButton(
+                key: AgentChatKeys.agentStartOver,
+                onPressed: _busy ? null : _startOver,
+                child: Text(l10n.agentStartOver),
               ),
             ),
           if (!_busy && !_usage.isEmpty)

@@ -330,6 +330,35 @@ void main() {
       await core(noKeyring: true).list('k');
       expect(sent, ['']);
     });
+
+    test('a file with nothing in it gets a key, never a plain database', () async {
+      database();
+      final asked = <Map>[];
+      final records = CoreDeviceRecords(
+        directory: () async => dir.path,
+        keys: keys,
+        noKeyring: () => false,
+        invoke: (symbol, args) async {
+          asked.add(jsonDecode(args[1]) as Map);
+          return asked.last['key'] == '' ? '{"error":"new"}' : '{"ok":[[]]}';
+        },
+      );
+      await records.list('k');
+      expect([for (final a in asked) a['key']], ['', 'made-key']);
+      expect([for (final a in asked) a['plain']], [false, false]);
+    });
+
+    test('with no answer from the storage nothing is put aside', () async {
+      database();
+      keys.fails = true;
+      answer = '{"error":"no_key"}';
+      final records = core(noKeyring: true);
+      await expectLater(
+        records.startOver(),
+        throwsA(isA<RecordsUnavailableException>().having((e) => e.keyLost, 'keyLost', isFalse)),
+      );
+      expect(File('${dir.path}/local.sqlite3').existsSync(), isTrue);
+    });
   });
 
   test(
@@ -362,6 +391,19 @@ void main() {
       );
       keys.stored = base64Encode(List.filled(32, 7));
       expect(await start().list('k'), {'a': 'secret words'});
+      // Records that open are left where they are.
+      await start().startOver();
+      expect(await start().list('k'), {'a': 'secret words'});
+      // Another key: starting over keeps the old file beside, whole.
+      final old = File('${dir.path}/local.sqlite3').readAsBytesSync();
+      keys.stored = base64Encode(List.filled(32, 9));
+      await start().startOver();
+      expect(await start().list('k'), isEmpty);
+      final aside = dir.parent.listSync().whereType<Directory>().singleWhere(
+        (d) => d.path.startsWith('${dir.path}.aside-'),
+      );
+      addTearDown(() => aside.deleteSync(recursive: true));
+      expect(File('${aside.path}/local.sqlite3').readAsBytesSync(), old);
     },
   );
 
@@ -394,6 +436,28 @@ void main() {
       );
     },
   );
+
+  testWidgets('starting over is offered for a lost key only, and asks first', (t) async {
+    final records = DeviceRecords.instance as MemoryRecords;
+    Future<void> open(String why) async {
+      records.failure = why;
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(_app(AgentChatView(store: AgentStore(), tools: ToolRegistry(const []))));
+      await t.pumpAndSettle();
+      expect(find.byKey(AgentChatKeys.agentStoreUnavailable), findsOneWidget);
+    }
+
+    for (final why in ['storage', 'StoreKeyUnavailableException', 'core']) {
+      await open(why);
+      expect(find.byKey(AgentChatKeys.agentStartOver), findsNothing, reason: why);
+    }
+    await open('wrong_key');
+    await t.tap(find.byKey(AgentChatKeys.agentStartOver));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(TextButton).first);
+    await t.pumpAndSettle();
+    expect(records.failure, 'wrong_key');
+  });
 
   testWidgets('out of reach: the chat list has one row that says so', (
     t,

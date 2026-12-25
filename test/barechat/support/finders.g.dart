@@ -671,6 +671,14 @@ abstract final class AgentChatFinders {
       find.bySemanticsIdentifier(AgentChatIds.agentStoreUnavailable);
   static Finder get agentStoreUnavailableByKey =>
       find.byKey(AgentChatKeys.agentStoreUnavailable);
+  static Finder get agentStartOver =>
+      find.bySemanticsIdentifier(AgentChatIds.agentStartOver);
+  static Finder get agentStartOverByKey =>
+      find.byKey(AgentChatKeys.agentStartOver);
+  static Finder get agentStartOverConfirm =>
+      find.bySemanticsIdentifier(AgentChatIds.agentStartOverConfirm);
+  static Finder get agentStartOverConfirmByKey =>
+      find.byKey(AgentChatKeys.agentStartOverConfirm);
   static Finder get agentUserMessage =>
       find.bySemanticsIdentifier(AgentChatIds.agentUserMessage);
   static Finder get agentUserMessageByKey =>
@@ -1308,6 +1316,8 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentBack: AgentChatKeys.agentBack,
   AgentChatIds.agentSignedOutNote: AgentChatKeys.agentSignedOutNote,
   AgentChatIds.agentStoreUnavailable: AgentChatKeys.agentStoreUnavailable,
+  AgentChatIds.agentStartOver: AgentChatKeys.agentStartOver,
+  AgentChatIds.agentStartOverConfirm: AgentChatKeys.agentStartOverConfirm,
   AgentChatIds.agentUserMessage: AgentChatKeys.agentUserMessage,
   AgentChatIds.agentReply: AgentChatKeys.agentReply,
   AgentChatIds.agentError: AgentChatKeys.agentError,

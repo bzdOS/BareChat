@@ -313,6 +313,13 @@ class AgentStore extends ChangeNotifier {
   static String newId({String Function(int n)? randomB64}) =>
       _newSessionId(randomB64: randomB64 ?? randomB64Source);
 
+  /// Where the key of the records is lost: go on with empty ones, the old ones
+  /// kept aside ([DeviceRecords.startOver]).
+  Future<void> startOver() async {
+    await records.startOver();
+    notifyListeners();
+  }
+
   /// The conversations, most recently active first.
   Future<List<AgentConversation>> loadConversations() => _locked(() async {
     await _move();

@@ -632,6 +632,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-unavailable-note" action="expect-present" semantics-id="agent-chat.agent-store-unavailable" platforms="headless" />
   </scenario>
 
+  <scenario id="agent-store-start-over">
+    <step id="open-lost-chat" action="tap" semantics-id="agent-list-entry.agent-list-unavailable" platforms="headless" />
+    <step id="ask-to-start-over" action="tap" semantics-id="agent-chat.agent-start-over" platforms="headless" />
+    <step id="confirm-start-over" action="tap" semantics-id="agent-chat.agent-start-over-confirm" platforms="headless" />
+    <step id="expect-note-gone" action="expect-absent" semantics-id="agent-chat.agent-store-unavailable" platforms="headless" />
+    <step id="expect-start-over-gone" action="expect-absent" semantics-id="agent-chat.agent-start-over" platforms="headless" />
+    <step id="expect-empty-chat" action="expect-present" semantics-id="agent-chat.agent-empty-chat" platforms="headless" />
+  </scenario>
+
   <scenario id="agent-conversation-kept">
     <step id="expect-no-conversation-row-yet" action="expect-absent" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
     <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
@@ -1384,6 +1393,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-back" kind="button" semantics-id="agent-chat.agent-back" key="agent_back" l10n-key="back" />
     <widget id="agent-signed-out-note" kind="text" semantics-id="agent-chat.agent-signed-out-note" key="agent_signed_out_note" l10n-key="agentSignedOutNote" />
     <widget id="agent-store-unavailable" kind="text" semantics-id="agent-chat.agent-store-unavailable" key="agent_store_unavailable" l10n-key="agentStoreUnavailable" />
+    <widget id="agent-start-over" kind="button" semantics-id="agent-chat.agent-start-over" key="agent_start_over" l10n-key="agentStartOver" />
+    <widget id="agent-start-over-confirm" kind="button" semantics-id="agent-chat.agent-start-over-confirm" key="agent_start_over_confirm" />
     <widget id="agent-user-message" kind="text" semantics-id="agent-chat.agent-user-message" key="agent_user_message" />
     <widget id="agent-reply" kind="text" semantics-id="agent-chat.agent-reply" key="agent_reply" />
     <widget id="agent-error" kind="text" semantics-id="agent-chat.agent-error" key="agent_error" />

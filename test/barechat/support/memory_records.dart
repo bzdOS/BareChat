@@ -19,6 +19,15 @@ class MemoryRecords extends DeviceRecords {
   }
 
   @override
+  Future<void> startOver() async {
+    final why = failure;
+    if (why == null || !RecordsUnavailableException(why).keyLost) return;
+    data.clear();
+    failure = null;
+    unavailable.value = false;
+  }
+
+  @override
   Future<Map<String, String>> list(String kind) async {
     _reach();
     final rows = data[kind] ?? const <String, String>{};
