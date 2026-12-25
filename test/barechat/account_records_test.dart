@@ -71,7 +71,7 @@ String _entry(String id, {String? account, int at = _later}) => jsonEncode({
   'roomId': '!r',
   'text': id,
   'sendAtMs': at,
-  if (account != null) 'account': account,
+  'account': ?account,
 });
 
 /// Accounts and two messages as 0.7.0 wrote them.
