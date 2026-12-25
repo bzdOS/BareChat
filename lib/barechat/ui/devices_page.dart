@@ -1235,7 +1235,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                         l10n.devicesVerificationRequiresCrossSigningNote,
                         style: TextStyle(
                           color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 12,
+                          fontSize: BCTokens.sizeBodySmall,
                         ),
                       ),
                     ),

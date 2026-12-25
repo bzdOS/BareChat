@@ -10,6 +10,7 @@
 //   today, yesterday, or day.month.year.
 // END_DAY_DIVIDER
 import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -46,7 +47,7 @@ class BCDayDivider extends StatelessWidget {
       child: Center(
         child: InkWell(
           onTap: null,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BCTokens.radiusRow),
           child: Tooltip(
             message: isToday
                 ? l10n.chatViewJumpFirstMessageTodayTooltip
@@ -59,7 +60,7 @@ class BCDayDivider extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BCTokens.radiusRow),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

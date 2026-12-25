@@ -3,13 +3,13 @@
   "lib/barechat/ui/chat_controller.dart": 214217,
   "lib/barechat/ui/chat_list.dart": 163257,
   "lib/barechat/ui/chat_view.dart": 465867,
-  "lib/barechat/ui/devices_page.dart": 61699,
+  "lib/barechat/ui/devices_page.dart": 62317,
   "lib/barechat/ui/login.dart": 124679,
   "lib/barechat/ui/room_settings.dart": 92529,
   "lib/barechat/ui/sticker_manager.dart": 70683,
   "lib/barechat/ui/user_settings.dart": 100756,
-  "lib/barechat/ui/utils.dart": 93424,
-  "lib/barechat/ui/widgets/chat_input.dart": 70405
+  "lib/barechat/ui/utils.dart": 93694,
+  "lib/barechat/ui/widgets/chat_input.dart": 70679
  },
  "note": "Ceilings in bytes of the lib/barechat/ui files bigger than 60 KB. Recorded as the trunk size plus 6 KB while branches that grow these files are on the way; lower to the actual size once they are merged: python3 scripts/check_ui_file_size.py --write-baseline"
 }

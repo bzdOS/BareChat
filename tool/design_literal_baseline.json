@@ -28,7 +28,7 @@
    "fontSize": 57,
    "inputBorder": 5,
    "materialIcon": 8,
-   "radius": 23
+   "radius": 21
   },
   "lib/barechat/ui/core_log_overlay.dart": {
    "color": 4,
