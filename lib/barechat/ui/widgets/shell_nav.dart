@@ -13,27 +13,23 @@
 //   selected in semantics.
 // END_SHELL_NAV
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AppShellIds, AppShellKeys;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 enum ShellTab { chats, directory, settings }
 
 extension on ShellTab {
-  IconData get icon => switch (this) {
-    ShellTab.chats => Icons.chat_bubble_outline,
-    ShellTab.directory => Icons.explore_outlined,
-    ShellTab.settings => Icons.tune,
-  };
-
-  IconData get activeIcon => switch (this) {
-    ShellTab.chats => Icons.chat_bubble,
-    ShellTab.directory => Icons.explore,
-    ShellTab.settings => Icons.tune,
+  BCGlyph get icon => switch (this) {
+    ShellTab.chats => BCIcons.chat,
+    ShellTab.directory => BCIcons.compass,
+    ShellTab.settings => BCIcons.sliders,
   };
 
   String label(L10n l10n) => switch (this) {
@@ -97,11 +93,7 @@ class _ShellDestination extends StatelessWidget {
                       horizontal: 14,
                       vertical: 3,
                     ),
-                    child: Icon(
-                      selected ? tab.activeIcon : tab.icon,
-                      size: 22,
-                      color: color,
-                    ),
+                    child: BCIcon(tab.icon, size: 22, color: color),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -223,7 +215,7 @@ class _RailNewChat extends StatelessWidget {
           foregroundColor: p.accInk,
           minimumSize: const Size(44, 44),
         ),
-        icon: const Icon(Icons.edit_outlined, size: 22),
+        icon: const BCIcon(BCIcons.pencil, size: 22),
       ),
     );
   }

@@ -24,6 +24,7 @@ CHECKS=(
   check_prefs_writes.py test_check_prefs_writes.py
   check_ui_file_size.py test_check_ui_file_size.py
   check_design_literals.py test_check_design_literals.py
+  test_gen_design_icons.py
 )
 # Red on base but not yet fixed go here (informational unless STRICT=1). Empty since fb3.
 KNOWN_RED=()

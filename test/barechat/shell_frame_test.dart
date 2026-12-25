@@ -3,6 +3,7 @@
 //
 // Design system 0.9 app shell (ShellFrame): three columns on a wide window,
 // bottom tabs on a phone, both themes from the BCPalette tokens.
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -233,8 +234,8 @@ void main() {
       }
 
       Color? iconOf(Key k) => tester
-          .widget<Icon>(
-            find.descendant(of: find.byKey(k), matching: find.byType(Icon)),
+          .widget<BCIcon>(
+            find.descendant(of: find.byKey(k), matching: find.byType(BCIcon)),
           )
           .color;
       // The merged node a screen reader (and a scenario) sees, found by its
