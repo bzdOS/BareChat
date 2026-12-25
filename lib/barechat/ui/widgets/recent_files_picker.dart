@@ -58,7 +58,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
     if (mounted) setState(() => _all.removeWhere((e) => e.path == entry.path));
   }
 
-  IconData _iconFor(SentFileEntry entry) {
+  BCGlyph _iconFor(SentFileEntry entry) {
     final mime = entry.mimeType;
     final name = entry.filename.toLowerCase();
     if (mime.startsWith('image/') ||
@@ -67,21 +67,21 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
         name.endsWith('.png') ||
         name.endsWith('.gif') ||
         name.endsWith('.webp')) {
-      return Icons.image_outlined;
+      return BCIcons.image;
     }
     if (mime.startsWith('video/') ||
         name.endsWith('.mp4') ||
         name.endsWith('.webm') ||
         name.endsWith('.mov')) {
-      return Icons.videocam_outlined;
+      return BCIcons.video;
     }
     if (mime.startsWith('audio/') ||
         name.endsWith('.mp3') ||
         name.endsWith('.wav')) {
-      return Icons.audiotrack_outlined;
+      return BCIcons.music;
     }
-    if (name.endsWith('.pdf')) return Icons.picture_as_pdf_outlined;
-    return Icons.insert_drive_file_outlined;
+    if (name.endsWith('.pdf')) return BCIcons.filePdf;
+    return BCIcons.file;
   }
 
   @override
@@ -174,7 +174,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                           identifier: ChatIds.recentFilesItem,
                           child: ListTile(
                             key: ChatKeys.recentFilesItem(i),
-                            leading: Icon(_iconFor(entry)),
+                            leading: BCIcon(_iconFor(entry)),
                             title: Text(
                               entry.filename,
                               maxLines: 1,

@@ -58,8 +58,8 @@ Future<void> clearDeviceNameOverride(String deviceId) async {
 }
 
 /// REQ-PLAT-025: VoiceOver-readable label for a device row's leading
-/// verified-state icon (green `Icons.verified_user` vs. plain
-/// `Icons.devices`) — this icon had no Tooltip at all, while its siblings in
+/// verified-state icon (green `BCIcons.shieldCheck` vs. plain
+/// `BCIcons.devices`) — this icon had no Tooltip at all, while its siblings in
 /// the same tile (the "verified"/"report" icons in the title Row, and the
 /// "current session" dot next to it) all do. A top-level pure function for
 /// the same testability reason as [deviceNameCollides] above: this icon only

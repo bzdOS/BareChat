@@ -221,14 +221,14 @@ class BCPendingFilesBar extends StatelessWidget {
     required this.onRemove,
   });
 
-  static IconData _iconFor(String msgtype) {
+  static BCGlyph _iconFor(String msgtype) {
     switch (msgtype) {
       case 'm.image':
-        return Icons.image_outlined;
+        return BCIcons.image;
       case 'm.video':
-        return Icons.videocam_outlined;
+        return BCIcons.video;
       default:
-        return Icons.insert_drive_file_outlined;
+        return BCIcons.file;
     }
   }
 
@@ -259,7 +259,7 @@ class BCPendingFilesBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
             child: Row(
               children: [
-                Icon(
+                BCIcon(
                   _iconFor(f.msgtype),
                   size: 20,
                   color: theme.colorScheme.primary,
@@ -692,27 +692,27 @@ class _BCInputBarState extends State<BCInputBar> {
         ? (l10n?.chatInputScheduleSendTooltip ?? 'Send later')
         : send;
     final VoidCallback? onTap;
-    final IconData icon;
+    final BCGlyph icon;
     final String label;
     final String semanticTooltip;
     final String hoverTooltip;
     switch (action) {
       case _PrimaryAction.stopRecording:
         onTap = widget.onVoice;
-        icon = Icons.mic;
+        icon = BCIcons.mic;
         label = semanticTooltip = hoverTooltip = stop;
       case _PrimaryAction.recordVoice:
         onTap = widget.onVoice;
-        icon = Icons.mic;
+        icon = BCIcons.mic;
         label = semanticTooltip = hoverTooltip = record;
       case _PrimaryAction.send:
         onTap = widget.onSend;
-        icon = Icons.send;
+        icon = BCIcons.send;
         label = hoverTooltip = send;
         semanticTooltip = sendLater;
       case _PrimaryAction.sendDisabled:
         onTap = null;
-        icon = Icons.send;
+        icon = BCIcons.send;
         label = hoverTooltip = send;
         semanticTooltip = sendLater;
     }
@@ -765,7 +765,7 @@ class _BCInputBarState extends State<BCInputBar> {
             // Centred: the box is the target, the circle keeps its 38.
             child: Center(child: IconButton(
               key: widget.sendKey ?? ChatKeys.chatSendButton,
-              icon: Icon(icon),
+              icon: BCIcon(icon),
               style: IconButton.styleFrom(
                 backgroundColor: action == _PrimaryAction.stopRecording
                     ? BCPalette.of(context).red
@@ -1405,7 +1405,7 @@ class _BCInputBarState extends State<BCInputBar> {
                 value: action,
                 child: Row(
                   children: [
-                    Icon(action.icon, size: 18),
+                    BCIcon(action.icon, size: 18),
                     const SizedBox(width: 12),
                     Text(action.label),
                   ],
@@ -1449,36 +1449,36 @@ class _BCInputBarState extends State<BCInputBar> {
   /// The six formatting commands, in the order they used to appear in the row.
   List<_FmtAction> _fmtActions(L10n? l10n) => [
     _FmtAction(
-      Icons.format_bold,
+      BCIcons.bold,
       l10n?.chatInputFormatBoldTooltip ?? 'Bold',
       '**',
       '**',
     ),
     _FmtAction(
-      Icons.format_italic,
+      BCIcons.italic,
       l10n?.chatInputFormatItalicTooltip ?? 'Italic',
       '_',
       '_',
     ),
     _FmtAction(
-      Icons.format_strikethrough,
+      BCIcons.strikethrough,
       l10n?.strikeThrough ?? 'Strikethrough',
       '~~',
       '~~',
     ),
     _FmtAction(
-      Icons.code,
+      BCIcons.code,
       l10n?.chatInputFormatCodeTooltip ?? 'Inline code',
       '`',
       '`',
     ),
     _FmtAction(
-      Icons.format_quote,
+      BCIcons.quote,
       l10n?.chatInputFormatQuoteTooltip ?? 'Quote',
       '> ',
       '',
     ),
-    _FmtAction(Icons.link, l10n?.link ?? 'Link', '[', '](https://)'),
+    _FmtAction(BCIcons.link, l10n?.link ?? 'Link', '[', '](https://)'),
   ];
 }
 
@@ -1488,7 +1488,7 @@ class _BCInputBarState extends State<BCInputBar> {
 class _FmtAction {
   const _FmtAction(this.icon, this.label, this.left, this.right);
 
-  final IconData icon;
+  final BCGlyph icon;
   final String label;
   final String left;
   final String right;

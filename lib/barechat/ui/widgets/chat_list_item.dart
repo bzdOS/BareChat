@@ -117,11 +117,11 @@ class BCChatListItem extends StatelessWidget {
         (lastEvent?.body?.contains('@$myId') ?? false);
     final compact = AppState().boolOf(SettingKeys.compactMode);
     final mediaIcon = switch (lastEvent?.messageType) {
-      'm.image' => Icons.image,
-      'm.video' => Icons.movie,
-      'm.audio' => Icons.headset,
-      'm.file' => Icons.insert_drive_file,
-      'm.sticker' => Icons.emoji_emotions,
+      'm.image' => BCIcons.image,
+      'm.video' => BCIcons.film,
+      'm.audio' => BCIcons.headset,
+      'm.file' => BCIcons.file,
+      'm.sticker' => BCIcons.smile,
       _ => null,
     };
     final basePreview = room.typingUserIds.isNotEmpty
@@ -811,7 +811,7 @@ class BCChatListItem extends StatelessWidget {
                               if (mediaIcon != null)
                                 Padding(
                                   padding: const EdgeInsets.only(right: 4),
-                                  child: Icon(
+                                  child: BCIcon(
                                     mediaIcon,
                                     size: 13,
                                     color: theme.colorScheme.onSurfaceVariant,

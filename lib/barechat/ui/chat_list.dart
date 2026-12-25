@@ -2014,16 +2014,16 @@ class BCChatListController extends BCChatListState
     final chips = BCChatFilter.values.map((f) {
       final selected = f == _filter;
       final icons = {
-        BCChatFilter.all: Icons.all_inclusive,
-        BCChatFilter.unread: Icons.markunread,
-        BCChatFilter.invites: Icons.person_add,
-        BCChatFilter.spaces: Icons.folder_outlined,
-        BCChatFilter.direct: Icons.person_outline,
-        BCChatFilter.groups: Icons.group_outlined,
-        BCChatFilter.mentions: Icons.alternate_email,
-        BCChatFilter.muted: Icons.notifications_off,
-        BCChatFilter.fav: Icons.favorite,
-        BCChatFilter.archived: Icons.archive_outlined,
+        BCChatFilter.all: BCIcons.infinity,
+        BCChatFilter.unread: BCIcons.envelope,
+        BCChatFilter.invites: BCIcons.userPlus,
+        BCChatFilter.spaces: BCIcons.fleet,
+        BCChatFilter.direct: BCIcons.user,
+        BCChatFilter.groups: BCIcons.users,
+        BCChatFilter.mentions: BCIcons.at,
+        BCChatFilter.muted: BCIcons.bellOff,
+        BCChatFilter.fav: BCIcons.starFill,
+        BCChatFilter.archived: BCIcons.archive,
       };
       final chipText = f == BCChatFilter.unread && unread > 0
           ? '${filterLabel(BCChatFilter.unread)} ($unread)'
@@ -2051,14 +2051,14 @@ class BCChatListController extends BCChatListState
             ? Badge(
                 label: Text('$fav'),
                 isLabelVisible: true,
-                child: Icon(icons[f], size: 16),
+                child: BCIcon(icons[f]!, size: 16),
               )
             : f == BCChatFilter.invites
             ? Tooltip(
                 message: L10n.of(context).chatListInvitesWaitingTooltip,
-                child: Icon(icons[f], size: 16),
+                child: BCIcon(icons[f]!, size: 16),
               )
-            : Icon(icons[f], size: 16),
+            : BCIcon(icons[f]!, size: 16),
         selected: selected,
         onSelected: (_) => setState(() {
           _filter = f;

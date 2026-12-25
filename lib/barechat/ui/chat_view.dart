@@ -2715,16 +2715,16 @@ class BCChatViewController extends BCChatViewState
   /// mention" menu item, the mentions-only filter toggle), and
   /// `folder_outlined` already marks a space everywhere it appears
   /// (chat_list.dart's spaces filter chip, the "Space" pill below).
-  IconData _mentionKindIcon(MentionSuggestionKind kind) {
+  BCGlyph _mentionKindIcon(MentionSuggestionKind kind) {
     switch (kind) {
       case MentionSuggestionKind.everyone:
-        return Icons.alternate_email;
+        return BCIcons.at;
       case MentionSuggestionKind.person:
-        return Icons.person_outline;
+        return BCIcons.user;
       case MentionSuggestionKind.room:
-        return Icons.chat_bubble_outline;
+        return BCIcons.chat;
       case MentionSuggestionKind.space:
-        return Icons.folder_outlined;
+        return BCIcons.fleet;
     }
   }
 
@@ -3129,7 +3129,7 @@ class BCChatViewController extends BCChatViewState
   }
 
   /// Compact muted 'icon + count' unit used by the media summary line.
-  Widget _mediaTypeChip(IconData icon, int count, String label) {
+  Widget _mediaTypeChip(BCGlyph icon, int count, String label) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     // Sits under the jump button's ExcludeSemantics, where a plain Tooltip
     // would orphan its overlay node (see withHoverTooltip).
@@ -3138,7 +3138,7 @@ class BCChatViewController extends BCChatViewState
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: muted),
+          BCIcon(icon, size: 11, color: muted),
           const SizedBox(width: 3),
           Text('$count', style: TextStyle(fontSize: 11, color: muted)),
           const SizedBox(width: 8),
@@ -7385,7 +7385,7 @@ class BCChatViewController extends BCChatViewState
                                             children: [
                                               if (media['m.image']! > 0)
                                                 _mediaTypeChip(
-                                                  Icons.photo_outlined,
+                                                  BCIcons.image,
                                                   media['m.image']!,
                                                   l10n.chatViewPhotosCount(
                                                     media['m.image']!,
@@ -7393,8 +7393,7 @@ class BCChatViewController extends BCChatViewState
                                                 ),
                                               if (media['m.file']! > 0)
                                                 _mediaTypeChip(
-                                                  Icons
-                                                      .insert_drive_file_outlined,
+                                                  BCIcons.file,
                                                   media['m.file']!,
                                                   l10n.chatViewFilesCount(
                                                     media['m.file']!,
@@ -7402,7 +7401,7 @@ class BCChatViewController extends BCChatViewState
                                                 ),
                                               if (media['m.audio']! > 0)
                                                 _mediaTypeChip(
-                                                  Icons.mic_outlined,
+                                                  BCIcons.mic,
                                                   media['m.audio']!,
                                                   l10n.chatViewVoicesCount(
                                                     media['m.audio']!,
@@ -7410,7 +7409,7 @@ class BCChatViewController extends BCChatViewState
                                                 ),
                                               if (media['m.video']! > 0)
                                                 _mediaTypeChip(
-                                                  Icons.videocam_outlined,
+                                                  BCIcons.video,
                                                   media['m.video']!,
                                                   l10n.chatViewVideosCount(
                                                     media['m.video']!,
@@ -8992,7 +8991,7 @@ class BCChatViewController extends BCChatViewState
                                   // subtitle, since two rooms can share a display name.
                                   ListTile(
                                     dense: true,
-                                    leading: Icon(
+                                    leading: BCIcon(
                                       _mentionKindIcon(m.kind),
                                       size: 20,
                                     ),

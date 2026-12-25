@@ -166,9 +166,9 @@ extension BubbleReplyQuote on BCMessageBubbleInputs {
     // Non-image media (file/video/audio) quoted in a reply get a small
     // type-colored icon in place of the image thumbnail.
     final quoteMediaIcon = switch (original.messageType) {
-      'm.file' => Icons.insert_drive_file,
-      'm.video' => Icons.videocam,
-      'm.audio' => Icons.music_note,
+      'm.file' => BCIcons.file,
+      'm.video' => BCIcons.video,
+      'm.audio' => BCIcons.music,
       _ => null,
     };
     // Color the quote-media icon by MIME/filename via [fileTypeColor],
@@ -407,7 +407,7 @@ extension BubbleReplyQuote on BCMessageBubbleInputs {
                           child: SizedBox(
                             width: 24,
                             height: 24,
-                            child: Icon(
+                            child: BCIcon(
                               quoteMediaIcon,
                               size: 16,
                               color: quoteMediaColor,
