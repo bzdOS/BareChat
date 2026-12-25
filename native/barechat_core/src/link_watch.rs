@@ -218,16 +218,16 @@ fn local_addr_towards(server: SocketAddr) -> Option<IpAddr> {
 
 async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate, shared: Arc<Shared>) {
     // Never pooled: every probe is a new connection.
-    let Ok(probe) = reqwest::Client::builder()
-        .connect_timeout(PROBE_TIMEOUT)
-        .timeout(PROBE_TIMEOUT)
-        .pool_max_idle_per_host(0)
-        .build()
-    else {
+    let Ok(url) = client.homeserver().join("_matrix/client/versions") else { return };
+    let Ok(probe) = crate::client_build::build_http(url.as_str(), || {
+        reqwest::Client::builder()
+            .connect_timeout(PROBE_TIMEOUT)
+            .timeout(PROBE_TIMEOUT)
+            .pool_max_idle_per_host(0)
+    }) else {
         tracing::warn!("link watch: no probe client");
         return;
     };
-    let Ok(url) = client.homeserver().join("_matrix/client/versions") else { return };
     let mut updates = client.send_queue().subscribe();
     let port = url.port_or_known_default().unwrap_or(443);
     let fast = silent_fast(port);
@@ -346,7 +346,10 @@ async fn queued_anew(updates: &mut Receiver<SendQueueUpdate>) {
 }
 
 fn renew(client: &Client, older_than: Instant, what: Reconnect) {
-    client.reconnect(crate::client_build::app_http_client(), older_than, what);
+    match crate::client_build::app_http_client(client.homeserver().as_str()) {
+        Ok(fresh) => client.reconnect(fresh, older_than, what),
+        Err(why) => tracing::warn!("link watch: no new connections: {why}"),
+    }
 }
 
 #[cfg(test)]

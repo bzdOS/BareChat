@@ -59,6 +59,7 @@ void main() {
       CoreErrorKind.sessionExpired: en.loginErrorSessionExpired,
       CoreErrorKind.unreachable: en.loginErrorUnreachable,
       CoreErrorKind.timeout: en.loginErrorTimeout,
+      CoreErrorKind.noRootCertificates: en.loginErrorNoRootCertificates,
       // Kinds that are not about signing in fall through to the text, which
       // says nothing here, so the generic sentence.
       CoreErrorKind.unrecognized: en.loginErrorUnknown,

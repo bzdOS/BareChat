@@ -114,8 +114,10 @@ pub(crate) async fn run_agent_http(request_json: String) -> String {
     let Ok(method) = reqwest::Method::from_bytes(req.method.as_bytes()) else {
         return failure(AgentHttpErrorKind::Network, None, "bad request");
     };
-    let Ok(client) = reqwest::Client::builder().build() else {
-        return failure(AgentHttpErrorKind::Network, None, "client");
+    // A local agent over http:// works on a system without root certificates.
+    let client = match crate::client_build::build_http(&req.url, reqwest::Client::builder) {
+        Ok(client) => client,
+        Err(why) => return failure(AgentHttpErrorKind::Network, None, &why),
     };
     let mut builder = client.request(method, req.url.as_str());
     for (k, v) in &req.headers {

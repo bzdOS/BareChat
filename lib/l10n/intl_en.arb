@@ -2505,6 +2505,7 @@
     "loginErrorSessionExpired": "Session expired — please sign in again",
     "loginErrorTimeout": "The homeserver took too long to answer. Check the address and try again.",
     "loginErrorUnknown": "Something went wrong. Check the address and try again.",
+    "loginErrorNoRootCertificates": "Cannot check the server: this system has no root certificates",
     "loginErrorUnreachable": "Could not reach the homeserver. Check the address and your connection.",
     "loginErrorPointedToFailed": "The server pointed to {url}, which does not answer ({reason})",
     "@loginErrorPointedToFailed": {"placeholders": {"url": {"type": "String"}, "reason": {"type": "String"}}},

@@ -25,7 +25,9 @@ enum CoreErrorKind {
   /// The server's .well-known pointed to an address that does not answer, and the typed address did not either; the error text names the address and the reason.
   discoveredHomeserverFailed('discovered_homeserver_failed'),
   /// The homeserver answered with an HTTP 5xx status.
-  serverError('server_error');
+  serverError('server_error'),
+  /// The system has no root certificates, so no HTTPS server can be checked.
+  noRootCertificates('no_root_certificates');
 
   const CoreErrorKind(this.wire);
 

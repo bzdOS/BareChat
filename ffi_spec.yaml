@@ -29,6 +29,7 @@ error_kinds:
   - {name: user_in_use, doc: "M_USER_IN_USE: the username is taken."}
   - {name: discovered_homeserver_failed, doc: "The server's .well-known pointed to an address that does not answer, and the typed address did not either; the error text names the address and the reason."}
   - {name: server_error, doc: "The homeserver answered with an HTTP 5xx status."}
+  - {name: no_root_certificates, doc: "The system has no root certificates, so no HTTPS server can be checked."}
 
 functions:
   - name: barechat_job_poll

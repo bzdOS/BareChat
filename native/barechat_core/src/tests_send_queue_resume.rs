@@ -1344,7 +1344,8 @@ mod send_queue_resume_tests {
             }
         }
         assert!(saturated, "this kernel accepts connections past backlog 0, the hung-connect case cannot be built here");
-        let client = crate::client_build::app_client_builder()
+        let client = crate::client_build::app_client_builder("http://127.0.0.1")
+            .unwrap()
             .homeserver_url(format!("http://{addr}"))
             .build()
             .await

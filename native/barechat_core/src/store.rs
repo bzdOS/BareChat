@@ -160,13 +160,17 @@ pub extern "C" fn barechat_init(
             rt.block_on(async {
                 // REQ-AUTH-013 (refresh token of an earlier real login) and the
                 // rest are in the one builder, shared with make_client_for.
-                let mut builder = attach_store(app_client_builder(), &path, store_key.as_ref());
-                builder = match &saved {
-                    // A previous login is on disk: point the builder at its
-                    // real homeserver so build() doesn't have to discover one
-                    // (the "localhost" fallback below isn't a real server).
-                    Some(s) => builder.homeserver_url(&s.homeserver),
-                    None => return None, // no saved session; skip client build (avoids localhost well-known)
+                // No saved session: no client to build (avoids localhost well-known).
+                let homeserver = &saved.as_ref()?.homeserver;
+                // A previous login is on disk: its real homeserver, so build()
+                // doesn't have to discover one.
+                let builder = match app_client_builder(homeserver) {
+                    Ok(b) => attach_store(b, &path, store_key.as_ref()).homeserver_url(homeserver),
+                    Err(e) => {
+                        tracing::warn!("restore: no client path={path} error={e}");
+                        session_event(&account, SessionEvent::RestoreFailed(RestoreFailKind::Other));
+                        return None;
+                    }
                 };
                 let client = match builder.build().await {
                     Ok(c) => c,

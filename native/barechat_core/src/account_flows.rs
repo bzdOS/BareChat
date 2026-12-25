@@ -183,11 +183,9 @@ pub extern "C" fn barechat_login_with_access_token(
 /// for a non-2xx answer, otherwise the connect/transport error text.
 pub(crate) async fn probe_versions(base: &str) -> Result<(), String> {
     let url = format!("{}/_matrix/client/versions", base.trim_end_matches('/'));
-    let http = reqwest::Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(Duration::from_secs(8))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let http = crate::client_build::build_http(base, || {
+        reqwest::Client::builder().user_agent(USER_AGENT).timeout(Duration::from_secs(8))
+    })?;
     match http.get(&url).send().await {
         Ok(r) if r.status().is_success() => Ok(()),
         Ok(r) => Err(format!("HTTP {}", r.status().as_u16())),
@@ -248,7 +246,7 @@ pub(crate) async fn resolve_homeserver(input: &str) -> Result<String, String> {
 async fn resolve_homeserver_within(input: &str, limit: Duration) -> Result<String, String> {
     let built = tokio::time::timeout(
         limit,
-        crate::client_build::app_client_builder().server_name_or_homeserver_url(input).build(),
+        crate::client_build::app_client_builder(input)?.server_name_or_homeserver_url(input).build(),
     )
     .await;
     let typed_full = input.starts_with("http://") || input.starts_with("https://");
@@ -694,8 +692,7 @@ pub extern "C" fn barechat_request_registration_token_msisdn(
 pub(crate) async fn submit_verification_token(
     url: &str, sid: &str, client_secret: &str, token: &str,
 ) -> Result<(), String> {
-    let http = reqwest::Client::builder().user_agent(USER_AGENT).build()
-        .map_err(|e| e.to_string())?;
+    let http = crate::client_build::build_http(url, || reqwest::Client::builder().user_agent(USER_AGENT))?;
     let resp = http.post(url)
         .json(&serde_json::json!({"sid": sid, "client_secret": client_secret, "token": token}))
         .send().await.map_err(|e| e.to_string())?;

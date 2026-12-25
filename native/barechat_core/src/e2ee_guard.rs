@@ -589,7 +589,7 @@ pub(crate) async fn otk_count_via_keys_query(
     let token = client.access_token()?;
     let user = client.user_id()?;
     let url = client.homeserver().join("_matrix/client/v3/keys/query").ok()?;
-    let http = reqwest::Client::builder().user_agent(USER_AGENT).build().ok()?;
+    let http = crate::client_build::build_http(url.as_str(), || reqwest::Client::builder().user_agent(USER_AGENT)).ok()?;
     let resp = http
         .post(url)
         .bearer_auth(token)

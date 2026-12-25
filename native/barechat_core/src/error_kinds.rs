@@ -23,6 +23,9 @@ pub(crate) fn is_auth_lost(msg: &str) -> bool {
 /// (lib/barechat/ui/utils.dart) matched before: error codes are case-sensitive,
 /// they win over `timeout`, and only the exact word `timeout` counts.
 pub(crate) fn errcode_kind(msg: &str) -> Option<&'static str> {
+    if msg.contains(crate::client_build::NO_ROOT_CERTIFICATES) {
+        return Some("no_root_certificates");
+    }
     if msg.starts_with(POINTED_TO_PREFIX) {
         return Some("discovered_homeserver_failed");
     }
@@ -186,6 +189,9 @@ mod error_payload_tests {
 /// the SDK's error text for it; it mirrors what `loginErrorText`
 /// (lib/barechat/ui/utils.dart) matched before, rule for rule.
 pub(crate) fn auth_error_kind(msg: &str) -> Option<&'static str> {
+    if msg.contains(crate::client_build::NO_ROOT_CERTIFICATES) {
+        return Some("no_root_certificates");
+    }
     let lower = msg.to_lowercase();
     if lower.contains("m_forbidden") {
         if lower.contains("wrong password") {

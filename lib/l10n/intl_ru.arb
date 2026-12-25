@@ -1644,6 +1644,7 @@
     "loginErrorSessionExpired": "Сессия истекла — войдите заново",
     "loginErrorTimeout": "Домашний сервер не ответил вовремя. Проверьте адрес и попробуйте снова.",
     "loginErrorUnknown": "Что-то пошло не так. Проверьте адрес и попробуйте снова.",
+    "loginErrorNoRootCertificates": "Не могу проверить сервер: в системе нет корневых сертификатов",
     "loginErrorUnreachable": "Не удалось связаться с домашним сервером. Проверьте адрес и подключение.",
     "loginErrorPointedToFailed": "Сервер указал адрес {url}, он не отвечает ({reason})",
     "@loginErrorPointedToFailed": {"placeholders": {"url": {"type": "String"}, "reason": {"type": "String"}}},

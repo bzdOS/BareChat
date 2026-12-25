@@ -1098,6 +1098,9 @@ String friendlyError(Object e, [L10n? l10n]) {
         final code = serverErrorStatus(s);
         if (code != null) return l10n?.loginErrorServerStatus(code) ?? 'The server answers $code';
         break;
+      case CoreErrorKind.noRootCertificates:
+        return l10n?.loginErrorNoRootCertificates ??
+            'Cannot check the server: this system has no root certificates';
       case CoreErrorKind.unreachable:
       case CoreErrorKind.discoveredHomeserverFailed:
       case null:
@@ -1157,6 +1160,8 @@ String loginErrorText(L10n l10n, Object e) {
         return l10n.loginErrorUnknown;
       case CoreErrorKind.sessionExpired:
         return l10n.loginErrorSessionExpired;
+      case CoreErrorKind.noRootCertificates:
+        return l10n.loginErrorNoRootCertificates;
       case CoreErrorKind.unreachable:
         return l10n.loginErrorUnreachable;
       case CoreErrorKind.timeout:

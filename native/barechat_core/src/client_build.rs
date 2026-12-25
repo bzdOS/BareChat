@@ -5,6 +5,44 @@
 use super::*;
 use crate::session_model::SessionEvent;
 
+/// What a system without root certificates is told (kind `no_root_certificates`).
+pub(crate) const NO_ROOT_CERTIFICATES: &str =
+    "No root certificates in the system: the server cannot be checked";
+
+/// purpose: THE ONE place building a reqwest client: a system without root
+///   certificates is an error to show, not a panic.
+/// input: the address the client will talk to; `builder` makes a fresh one.
+/// output: the client; for a plain http:// address without certificates, one
+///   that trusts nothing (nothing there to check).
+/// sideEffects: none.
+pub(crate) fn build_http(
+    server: &str,
+    builder: impl Fn() -> reqwest::ClientBuilder,
+) -> Result<reqwest::Client, String> {
+    let chain = |e: reqwest::Error| {
+        let mut msg = e.to_string();
+        let mut cause = std::error::Error::source(&e);
+        while let Some(c) = cause {
+            msg.push_str(": ");
+            msg.push_str(&c.to_string());
+            cause = c.source();
+        }
+        msg
+    };
+    builder().build().or_else(|e| {
+        let why = chain(e);
+        // rustls-platform-verifier's own words.
+        if !why.contains("No CA certificates") {
+            return Err(why);
+        }
+        if server.trim_start().starts_with("http://") {
+            return builder().tls_certs_only([]).build().map_err(chain);
+        }
+        tracing::warn!("{NO_ROOT_CERTIFICATES} ({why})");
+        Err(NO_ROOT_CERTIFICATES.to_string())
+    })
+}
+
 /// Build a Client for `hs` — REQ-AUTH-018/REQ-AUTH-011.
 ///
 /// `hs` may be a bare server name ("matrix.org") or a full homeserver URL
@@ -164,34 +202,38 @@ pub const HTTP_READ_TIMEOUT: Duration = Duration::from_secs(40);
 /// is awaiting a connect. A short limit makes it fail and retry on a fresh SYN.
 pub const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The HTTP client of [app_client_builder], also what a changed network is
+/// answered with (`Client::reconnect`). `server`: see [build_http].
+#[allow(clippy::disallowed_methods)]
+pub(crate) fn app_http_client(server: &str) -> Result<reqwest::Client, String> {
+    build_http(server, || {
+        reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
+            .http2_keep_alive_interval(Duration::from_secs(10))
+            .http2_keep_alive_timeout(Duration::from_secs(5))
+            .http2_keep_alive_while_idle(true)
+            .read_timeout(HTTP_READ_TIMEOUT)
+            .connect_timeout(HTTP_CONNECT_TIMEOUT)
+    })
+}
+
 // START_APP_CLIENT_BUILDER_FN
 /// purpose: (contract) THE ONE place that creates a `ClientBuilder` in the
 ///   core (clippy.toml forbids `Client::builder` and `ClientBuilder::new`
 ///   everywhere else): user agent (FC #912), the HTTP read and connect timeouts, the
 ///   encryption settings and the refresh-token handling (REQ-AUTH-013), so
 ///   login, register, restore and probes cannot drift apart.
-/// input: none. output: the builder; the caller adds homeserver and store.
+/// input: the server text or address. output: the builder; the caller adds
+///   homeserver and store; an error when no client can be built.
 /// sideEffects: none.
 // END_APP_CLIENT_BUILDER_FN
-pub(crate) fn app_http_client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .user_agent(USER_AGENT)
-        .min_tls_version(reqwest::tls::Version::TLS_1_2)
-        .http2_keep_alive_interval(Duration::from_secs(10))
-        .http2_keep_alive_timeout(Duration::from_secs(5))
-        .http2_keep_alive_while_idle(true)
-        .read_timeout(HTTP_READ_TIMEOUT)
-        .connect_timeout(HTTP_CONNECT_TIMEOUT)
-        .build()
-        .expect("build app HTTP client")
-}
-
 #[allow(clippy::disallowed_methods)]
-pub(crate) fn app_client_builder() -> matrix_sdk::ClientBuilder {
-    Client::builder()
-        .http_client(app_http_client())
+pub(crate) fn app_client_builder(server: &str) -> Result<matrix_sdk::ClientBuilder, String> {
+    Ok(Client::builder()
+        .http_client(app_http_client(server)?)
         .with_encryption_settings(encryption_settings())
-        .handle_refresh_tokens()
+        .handle_refresh_tokens())
 }
 
 /// A client for callers that own no BareChatClient handle (tests, the console
@@ -219,7 +261,7 @@ pub async fn make_client_for(
     db_path: Option<&str>,
     store_key: Option<&[u8; 32]>,
 ) -> Result<Client, String> {
-    let mut builder = app_client_builder();
+    let mut builder = app_client_builder(hs)?;
     if hs.starts_with("http://") || hs.starts_with("https://") {
         // Full URL: skip .well-known discovery (matrix-sdk still probes it
         // even for plain http:// URLs per lib.rs:1133-1136, which fails on
