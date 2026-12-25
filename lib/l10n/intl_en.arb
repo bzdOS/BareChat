@@ -2124,6 +2124,11 @@
         }
     },
     "loginSsoStartAgain": "This browser sign-in is no longer valid. Start signing in again.",
+    "encryptionDivider": "Above: messages without encryption",
+    "serviceEncryptionEnabled": "Encryption turned on",
+    "serviceMembershipChanged": "Room membership changed",
+    "serviceRoomCreated": "Room created",
+    "serviceRoomChanged": "Room settings changed",
     "messageArrivedUnencrypted": "Not encrypted",
     "devicesWhyVerifyScopeNote": "Unverified devices can read new messages too. Verification confirms that a device is yours; if you don't recognise one, sign it out.",
     "devicesWhyVerifyTitle": "Why verify?",

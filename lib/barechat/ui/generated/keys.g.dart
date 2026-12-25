@@ -199,6 +199,9 @@ abstract final class ChatIds {
   static const checkKeys = 'chat.check-keys';
   static const messageList = 'chat.message-list';
   static const messageBubble = 'chat.message-bubble';
+  static const serviceLine = 'chat.service-line';
+  static const encryptionDivider = 'chat.encryption-divider';
+  static const unencryptedMark = 'chat.unencrypted-mark';
   static const quickReaction = 'chat.quick-reaction';
   static const reactionChip = 'chat.reaction-chip';
   static const messageRetry = 'chat.message-retry';

@@ -62,6 +62,7 @@ import 'package:barechat/barechat/ui/widgets/gif_search_sheet.dart';
 import 'package:barechat/barechat/ui/widgets/keyboard_capped_composer.dart';
 import 'package:barechat/barechat/ui/widgets/media_sheet.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/service_line.dart';
 import 'package:barechat/barechat/ui/widgets/recent_files_picker.dart';
 import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -8226,8 +8227,11 @@ class BCChatViewController extends BCChatViewState
                                                   prevEvent.originServerTs,
                                                   event.originServerTs,
                                                 );
+                                            final boundary =
+                                                c.encryptionBoundary;
                                             final grouped =
                                                 prevEvent != null &&
+                                                !prevEvent.isServiceEvent &&
                                                 prevEvent.senderId ==
                                                     event.senderId &&
                                                 !outgoing &&
@@ -8563,6 +8567,8 @@ class BCChatViewController extends BCChatViewState
                                                 children: [
                                                   if (showDayDivider)
                                                     BCDayDivider(timestampMs: event.originServerTs),
+                                                  if (boundary.divides(prevEvent, event))
+                                                    const BCEncryptionDivider(),
                                                   if (showReadMarker)
                                                     Column(
                                                       children: [
@@ -8737,6 +8743,12 @@ class BCChatViewController extends BCChatViewState
                                                     },
                                                     child: messageWidget,
                                                   ),
+                                                  // Nothing drawn is newer
+                                                  // than the encryption.
+                                                  if (index == 0 &&
+                                                      boundary.hasPlainBefore &&
+                                                      boundary.isBefore(event))
+                                                    const BCEncryptionDivider(),
                                                 ],
                                               ),
                                             );

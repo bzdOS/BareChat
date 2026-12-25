@@ -146,6 +146,8 @@ List<BCEvent> applyEdits(
         eventType: e.eventType,
         wasEncrypted: e.wasEncrypted,
         arrivedPlain: e.arrivedPlain,
+        stateKey: e.stateKey,
+        replacesState: e.replacesState,
         originServerTs: e.originServerTs,
         redacted: e.redacted,
         status: e.status,

@@ -126,6 +126,9 @@ pub mod chat {
     pub const CHECK_KEYS: &str = "chat.check-keys";
     pub const MESSAGE_LIST: &str = "chat.message-list";
     pub const MESSAGE_BUBBLE: &str = "chat.message-bubble";
+    pub const SERVICE_LINE: &str = "chat.service-line";
+    pub const ENCRYPTION_DIVIDER: &str = "chat.encryption-divider";
+    pub const UNENCRYPTED_MARK: &str = "chat.unencrypted-mark";
     pub const QUICK_REACTION: &str = "chat.quick-reaction";
     pub const REACTION_CHIP: &str = "chat.reaction-chip";
     pub const MESSAGE_RETRY: &str = "chat.message-retry";

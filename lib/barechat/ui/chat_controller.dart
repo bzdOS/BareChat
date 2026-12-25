@@ -38,6 +38,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/features/edit_folding.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
+import 'package:barechat/barechat/features/encryption_boundary.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
@@ -521,15 +522,35 @@ class ChatController extends ChangeNotifier {
   /// (scripts/check_unencrypted_banner_guard.py).
   bool get isConfirmedUnencrypted => encryption == RoomEncryption.plain;
 
-  /// Whether [event]'s bubble carries the "encrypted" marker: the room is
-  /// encrypted, or the event itself was decrypted (proof, whatever the room's
-  /// flag says right now). The one place this is decided.
-  bool eventIsEncrypted(BCEvent event) =>
-      !event.arrivedPlain && (isEncrypted || event.wasEncrypted);
+  /// Where encryption began among the loaded events, recomputed only when the
+  /// list changed.
+  EncryptionBoundary get encryptionBoundary {
+    final evs = events;
+    final key = Object.hash(
+      identityHashCode(evs),
+      evs is _RevList ? evs.rev : -1,
+      evs.length,
+    );
+    if (_boundaryKey != key) {
+      _boundaryKey = key;
+      _boundary = EncryptionBoundary.of(evs);
+    }
+    return _boundary;
+  }
 
-  /// A message that came in clear into an encrypted room: the bubble says so.
-  bool eventCameInClear(BCEvent event) =>
-      isEncrypted && event.arrivedPlain;
+  int? _boundaryKey;
+  EncryptionBoundary _boundary = EncryptionBoundary.none;
+
+  /// The lock under a message: it came encrypted, or it is one of an
+  /// encrypted room not known to have come in clear or before encryption.
+  bool eventIsEncrypted(BCEvent e) =>
+      !e.arrivedPlain &&
+      (e.wasEncrypted || isEncrypted && !encryptionBoundary.isBefore(e));
+
+  /// The mark under a message: it came in clear into an encrypted room, and
+  /// is not known to be from before encryption.
+  bool eventCameInClear(BCEvent e) =>
+      isEncrypted && e.arrivedPlain && !encryptionBoundary.isBefore(e);
 
   /// Joined-member count as last reported by the room's sync entry (0 while
   /// nothing has reported one). Right after an accepted invite the loaded
@@ -1670,6 +1691,8 @@ class ChatController extends ChangeNotifier {
         eventType: t.eventType,
         wasEncrypted: t.wasEncrypted,
         arrivedPlain: t.arrivedPlain,
+        stateKey: t.stateKey,
+        replacesState: t.replacesState,
         originServerTs: t.originServerTs,
         redacted: true,
         status: t.status,
@@ -2078,6 +2101,8 @@ class ChatController extends ChangeNotifier {
           eventType: current.eventType ?? 'm.room.message',
           wasEncrypted: current.wasEncrypted,
           arrivedPlain: current.arrivedPlain,
+          stateKey: current.stateKey,
+          replacesState: current.replacesState,
           originServerTs: current.originServerTs,
           // REQ-MEDIA-044: keep the attachment's url/file/info in the local
           // echo (a media edit must not drop the attachment locally), and
@@ -3236,6 +3261,8 @@ class ChatController extends ChangeNotifier {
             eventType: original.eventType,
             wasEncrypted: original.wasEncrypted,
             arrivedPlain: original.arrivedPlain,
+            stateKey: original.stateKey,
+            replacesState: original.replacesState,
             originServerTs: original.originServerTs,
             redacted: true,
             status: original.status,
@@ -3286,6 +3313,8 @@ class ChatController extends ChangeNotifier {
                 eventType: stubbed.eventType,
                 wasEncrypted: stubbed.wasEncrypted,
                 arrivedPlain: stubbed.arrivedPlain,
+                stateKey: stubbed.stateKey,
+                replacesState: stubbed.replacesState,
                 originServerTs: stubbed.originServerTs,
                 redacted: true,
                 status: stubbed.status,
@@ -3373,6 +3402,8 @@ class ChatController extends ChangeNotifier {
           eventType: t.eventType,
           wasEncrypted: t.wasEncrypted,
           arrivedPlain: t.arrivedPlain,
+          stateKey: t.stateKey,
+          replacesState: t.replacesState,
           originServerTs: t.originServerTs,
           redacted: true,
           status: t.status,
@@ -4077,6 +4108,8 @@ List<BCEvent> applyRedactions(
             eventType: t.eventType,
             wasEncrypted: t.wasEncrypted,
             arrivedPlain: t.arrivedPlain,
+            stateKey: t.stateKey,
+            replacesState: t.replacesState,
             originServerTs: t.originServerTs,
             redacted: false,
             status: t.status,
@@ -4094,6 +4127,8 @@ List<BCEvent> applyRedactions(
           eventType: t.eventType,
           wasEncrypted: t.wasEncrypted,
           arrivedPlain: t.arrivedPlain,
+          stateKey: t.stateKey,
+          replacesState: t.replacesState,
           originServerTs: t.originServerTs,
           redacted: true,
           status: t.status,

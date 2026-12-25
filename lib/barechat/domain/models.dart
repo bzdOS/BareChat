@@ -641,6 +641,24 @@ class BCEvent {
   /// with no such word: an own send under way, a state or undecryptable event.
   final bool arrivedPlain;
 
+  /// The `state_key` of a state event; null for anything that is not one.
+  final String? stateKey;
+
+  /// A state event that took the place of an earlier one of its type and key.
+  final bool replacesState;
+
+  /// True for the event that turned encryption on: the room state event, and
+  /// not a later one repeating it.
+  bool get startsEncryption =>
+      eventType == 'm.room.encryption' && stateKey == '' && !replacesState;
+
+  /// True for a state event the timeline shows as a short service line. A
+  /// live location is a state event with a bubble of its own.
+  bool get isServiceEvent =>
+      stateKey != null &&
+      eventType != 'm.beacon_info' &&
+      eventType != 'org.matrix.msc3672.beacon_info';
+
   /// The transaction id the sending device gave this event, as the core
   /// reports it (`transaction_id`) on the own account's events. It names the
   /// local echo (`queued-<txn>`) of the same send; null when not reported.
@@ -672,6 +690,8 @@ class BCEvent {
     this.utdReason,
     this.wasEncrypted = false,
     this.arrivedPlain = false,
+    this.stateKey,
+    this.replacesState = false,
     this.highlight = false,
     this.transactionId,
     this.canRetry = false,
@@ -726,6 +746,8 @@ class BCEvent {
     utdReason: utdReason,
     wasEncrypted: wasEncrypted,
     arrivedPlain: arrivedPlain,
+    stateKey: stateKey,
+    replacesState: replacesState,
     highlight: highlight,
     transactionId: transactionId,
     canRetry: canRetry,
@@ -939,6 +961,10 @@ class BCEvent {
           : null,
       wasEncrypted: json['was_encrypted'] == true,
       arrivedPlain: json['was_encrypted'] == false,
+      stateKey: json['state_key'] is String
+          ? json['state_key'] as String
+          : null,
+      replacesState: json['replaces_state'] == true,
       highlight: json['highlight'] == true,
       transactionId: json['transaction_id'] is String
           ? json['transaction_id'] as String

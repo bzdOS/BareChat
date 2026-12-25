@@ -280,6 +280,12 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.messageList);
   static Finder get messageBubble =>
       find.bySemanticsIdentifier(ChatIds.messageBubble);
+  static Finder get serviceLine =>
+      find.bySemanticsIdentifier(ChatIds.serviceLine);
+  static Finder get encryptionDivider =>
+      find.bySemanticsIdentifier(ChatIds.encryptionDivider);
+  static Finder get unencryptedMark =>
+      find.bySemanticsIdentifier(ChatIds.unencryptedMark);
   static Finder get quickReaction =>
       find.bySemanticsIdentifier(ChatIds.quickReaction);
   static Finder get reactionChip =>

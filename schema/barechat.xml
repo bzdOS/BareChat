@@ -124,6 +124,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="check-keys" kind="button" semantics-id="chat.check-keys" key="check_keys" l10n-key="chatViewCheckKeys" />
     <widget id="message-list" kind="list" semantics-id="chat.message-list" />
     <widget id="message-bubble" kind="list" semantics-id="chat.message-bubble" />
+    <widget id="service-line" kind="text" semantics-id="chat.service-line" />
+    <widget id="encryption-divider" kind="text" semantics-id="chat.encryption-divider" l10n-key="encryptionDivider" />
+    <widget id="unencrypted-mark" kind="text" semantics-id="chat.unencrypted-mark" l10n-key="messageArrivedUnencrypted" />
     <widget id="quick-reaction" kind="button" semantics-id="chat.quick-reaction" />
     <widget id="reaction-chip" kind="button" semantics-id="chat.reaction-chip" />
     <widget id="message-retry" kind="button" semantics-id="chat.message-retry" />
@@ -1421,6 +1424,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="expect-strip" action="expect-present" semantics-id="chat.encryption-strip" by="key" platforms="headless" />
     <step id="expect-check-keys" action="expect-present" semantics-id="chat.check-keys" by="key" platforms="headless" />
+  </scenario>
+  <!-- Encryption turned on later: the history before it stands above one calm line with no marks,
+       the event is a service line, and a message in clear after it is still marked. -->
+  <scenario id="chat-encryption-turned-on">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-divider" action="expect-text" semantics-id="chat.encryption-divider" l10n-key="encryptionDivider" platforms="headless" />
+    <step id="expect-service-line" action="expect-text" semantics-id="chat.service-line" l10n-key="serviceEncryptionEnabled" platforms="headless" />
+    <step id="expect-one-mark" action="expect-count" semantics-id="chat.unencrypted-mark" value="1" platforms="headless" />
   </scenario>
   <scenario id="send-retry-words">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />

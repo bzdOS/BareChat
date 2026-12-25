@@ -331,12 +331,15 @@ extension BubbleFooter on BCMessageBubbleInputs {
       if (notEncrypted) ...[
         BCIcon(BCIcons.lockOpen, size: 10, color: theme.colorScheme.error),
         const SizedBox(width: BCTokens.space2),
+        withSemanticsId(
+          ChatIds.unencryptedMark,
         Text(
           l10n?.messageArrivedUnencrypted ?? 'Not encrypted',
           style: TextStyle(
             fontSize: BCTokens.sizeMeta,
             color: theme.colorScheme.error,
           ),
+        ),
         ),
         const SizedBox(width: BCTokens.space4),
       ],

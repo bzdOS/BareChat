@@ -37,13 +37,15 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
           children: [
             BCIcon(BCIcons.help, size: 16, color: color),
             const SizedBox(width: 6),
-            Text(
-              l10n?.chatViewUnsupportedMessageType ??
-                  'Unsupported message type',
-              style: TextStyle(
-                fontSize: fontSize,
-                fontStyle: FontStyle.italic,
-                color: color,
+            Flexible(
+              child: Text(
+                l10n?.chatViewUnsupportedMessageType ??
+                    'Unsupported message type',
+                style: TextStyle(
+                  fontSize: fontSize,
+                  fontStyle: FontStyle.italic,
+                  color: color,
+                ),
               ),
             ),
           ],
@@ -109,13 +111,15 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
           children: [
             BCIcon(BCIcons.lock, size: 14, color: color),
             const SizedBox(width: 6),
-            Text(
-              l10n?.chatViewUnableToDecrypt ?? 'Unable to decrypt',
-              style: TextStyle(
-                fontSize: fontSize,
-                fontStyle: FontStyle.italic,
-                color: color,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                l10n?.chatViewUnableToDecrypt ?? 'Unable to decrypt',
+                style: TextStyle(
+                  fontSize: fontSize,
+                  fontStyle: FontStyle.italic,
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -180,12 +184,14 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
         children: [
           BCIcon(BCIcons.trash, size: 16, color: color),
           const SizedBox(width: 6),
-          Text(
-            l10n?.chatViewMessageRemovedLabel ?? 'Message removed',
-            style: TextStyle(
-              fontSize: fontSize,
-              fontStyle: FontStyle.italic,
-              color: color,
+          Flexible(
+            child: Text(
+              l10n?.chatViewMessageRemovedLabel ?? 'Message removed',
+              style: TextStyle(
+                fontSize: fontSize,
+                fontStyle: FontStyle.italic,
+                color: color,
+              ),
             ),
           ),
         ],

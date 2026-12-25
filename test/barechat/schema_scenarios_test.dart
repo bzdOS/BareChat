@@ -920,6 +920,43 @@ class _WakingChatBackend extends _ChatBackend implements SyncWakeSource {
   _WakingChatBackend({super.signedIn});
 }
 
+/// A room whose encryption was turned on after two messages; one more came in
+/// clear afterwards.
+class _TurnedOnBackend extends _WakingChatBackend {
+  static BCEvent _message(int n, bool encrypted) => BCEvent.fromJson({
+    'id': '\$m$n',
+    'sender_id': '@yuki:localhost',
+    'event_type': 'm.room.message',
+    'message_type': 'm.text',
+    'body': 'message $n',
+    'origin_server_ts': 1700000000000 + n,
+    'was_encrypted': encrypted,
+  });
+
+  @override
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult([
+    _message(5, false),
+    _message(4, true),
+    BCEvent.fromJson({
+      'id': '\$enc',
+      'sender_id': '@yuki:localhost',
+      'event_type': 'm.room.encryption',
+      'state_key': '',
+      'origin_server_ts': 1700000000003,
+    }),
+    _message(2, false),
+    _message(1, false),
+  ], end: '');
+
+  @override
+  Future<BCRoom?> getRoom(String roomId) async =>
+      BCRoom(roomId, name: 'Room', isEncrypted: true);
+}
+
 /// The chat double with one member in the room: the room settings page shows
 /// its members section (and the member search field under it) only when the
 /// member list is not empty (`if (_memberCount > 0)`).
@@ -1548,8 +1585,8 @@ Fixture _urlPreviewFixture() {
           '<html><head><title>Example page</title></head></html>', 200)));
 }
 
-Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false, bool wide = false, bool seedScheduled = false, bool voice = false, bool lockedScheduled = false, bool atList = false}) {
-  final backend = _WakingChatBackend();
+Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false, bool wide = false, bool seedScheduled = false, bool voice = false, bool lockedScheduled = false, bool atList = false, _WakingChatBackend? chat}) {
+  final backend = chat ?? _WakingChatBackend();
   final armed = PickerArm();
   FilePicker? savedPicker;
   ImagePickerPlatform? savedImagePicker;
@@ -2793,6 +2830,10 @@ final Map<String, Fixture> fixtures = {
   'send-after-restore': _chatListToRoomFixture(),
   'offline-send': _chatListToRoomFixture(canEmit: true, pickers: true),
   'chat-encryption-strip': _chatListToRoomFixture(wide: true),
+  'chat-encryption-turned-on': _chatListToRoomFixture(
+    wide: true,
+    chat: _TurnedOnBackend(),
+  ),
   'send-retry-words': _chatListToRoomFixture(canEmit: true, pickers: true),
   'chat-send-later': _chatListToRoomFixture(),
   'chat-voice-hold': _chatListToRoomFixture(voice: true),

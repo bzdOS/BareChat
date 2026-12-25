@@ -215,6 +215,14 @@ pub(crate) fn raw_timeline_to_json(raw: &str, event_id: &str, sender: &str) -> s
             if let Some(t) = val.get("unsigned").and_then(|u| u.get("transaction_id")).and_then(|t| t.as_str()) {
                 obj.insert("transaction_id".to_owned(), serde_json::Value::String(t.to_owned()));
             }
+            // A state event is told by its `state_key`; one that took the place
+            // of an earlier one is not the first of its kind in the room.
+            if let Some(k) = val.get("state_key").and_then(|k| k.as_str()) {
+                obj.insert("state_key".to_owned(), serde_json::Value::String(k.to_owned()));
+                let replaces = val.get("unsigned")
+                    .is_some_and(|u| u.get("replaces_state").is_some() || u.get("prev_content").is_some());
+                if replaces { obj.insert("replaces_state".to_owned(), serde_json::Value::Bool(true)); }
+            }
         }
     }
     out
@@ -223,6 +231,19 @@ pub(crate) fn raw_timeline_to_json(raw: &str, event_id: &str, sender: &str) -> s
 #[cfg(test)]
 mod transaction_id_json_tests {
     use super::timeline_event_json;
+
+    #[test]
+    fn a_state_event_says_its_key_and_whether_it_replaced_one() {
+        let first = timeline_event_json(r#"{"type":"m.room.encryption","event_id":"$e","sender":"@a:s","state_key":"","content":{"algorithm":"m.megolm.v1.aes-sha2"}}"#);
+        assert_eq!(first["state_key"], "");
+        assert!(first.get("replaces_state").is_none(), "{first}");
+        for unsigned in [r#"{"replaces_state":"$e"}"#, r#"{"prev_content":{}}"#] {
+            let again = timeline_event_json(&format!(r#"{{"type":"m.room.encryption","event_id":"$f","sender":"@a:s","state_key":"","content":{{"algorithm":"m.megolm.v1.aes-sha2"}},"unsigned":{unsigned}}}"#));
+            assert_eq!(again["replaces_state"], true, "{again}");
+        }
+        let message = timeline_event_json(r#"{"type":"m.room.encryption","event_id":"$m","sender":"@a:s","content":{"x":1}}"#);
+        assert!(message.get("state_key").is_none(), "{message}");
+    }
 
     #[test]
     fn own_event_with_unsigned_transaction_id_carries_it() {

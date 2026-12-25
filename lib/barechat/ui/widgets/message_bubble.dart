@@ -4,6 +4,7 @@
 
 // START_MESSAGE_BUBBLE
 
+import 'package:barechat/barechat/ui/widgets/bubble/service_line.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/footer_column.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/widgets/bubble_shape.dart';
@@ -108,6 +109,7 @@ class BCMessageBubble extends BCMessageBubbleInputs {
 
   @override
   Widget build(BuildContext context) {
+    if (event.isServiceEvent) return BCServiceLine(event: event);
     if (!outgoing) return _buildBubble(context);
     // Design system 0.9: an outgoing bubble is filled with the soft accent,
     // so everything inside that used to be drawn in `onPrimary` (white on the
