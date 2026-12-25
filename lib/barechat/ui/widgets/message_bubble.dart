@@ -225,7 +225,7 @@ class BCMessageBubble extends BCMessageBubbleInputs {
     final bubble = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: BCTokens.space6,
-        vertical: grouped ? 0 : BCTokens.space2,
+        vertical: grouped ? 0 : 1,
       ), // FC #241
       child: Column(
         crossAxisAlignment: outgoing

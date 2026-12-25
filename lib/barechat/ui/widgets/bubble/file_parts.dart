@@ -253,7 +253,7 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                                       const EdgeInsets.symmetric(
                                         horizontal:
                                             BCTokens.space4,
-                                        vertical: BCTokens.space2,
+                                        vertical: 1,
                                       ),
                                   decoration: BoxDecoration(
                                     color: outgoing

@@ -90,7 +90,7 @@ extension BubbleThreadSummary on BCMessageBubbleInputs {
                       padding:
                           const EdgeInsets.symmetric(
                             horizontal: BCTokens.space6,
-                            vertical: BCTokens.space2,
+                            vertical: 1,
                           ),
                       decoration: BoxDecoration(
                         color: theme

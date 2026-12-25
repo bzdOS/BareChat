@@ -172,7 +172,7 @@ extension BubbleDelivery on BCMessageBubbleInputs {
                   onTap: onCancelUpload,
                   radius: 14,
                   child: Padding(
-                    padding: const EdgeInsets.all(BCTokens.space2),
+                    padding: const EdgeInsets.all(3),
                     child: Icon(
                       Icons.close,
                       size: 14,

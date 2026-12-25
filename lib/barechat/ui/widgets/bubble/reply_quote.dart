@@ -267,7 +267,7 @@ extension BubbleReplyQuote on BCMessageBubbleInputs {
                       Tooltip(
                         message: shortSenderId(original.senderId ?? ''),
                         child: Container(
-                          padding: const EdgeInsets.all(BCTokens.space2),
+                          padding: const EdgeInsets.all(1),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(

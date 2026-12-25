@@ -350,8 +350,9 @@ void main() {
     final boundaryBox =
         boundaryKey.currentContext!.findRenderObject()!
             as RenderRepaintBoundary;
-    final imageWidth = boundaryBox.size.width.round();
-    final imageHeight = boundaryBox.size.height.round();
+    // toImage rounds a fractional size up, and the stride must be the image's.
+    final imageWidth = boundaryBox.size.width.ceil();
+    final imageHeight = boundaryBox.size.height.ceil();
 
     final reached = await _tabUntilFocusedWithin(tester, target);
     expect(

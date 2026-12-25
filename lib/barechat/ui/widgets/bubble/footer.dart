@@ -46,7 +46,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: BCTokens.space6,
-              vertical: BCTokens.space2,
+              vertical: 1,
             ),
             decoration: BoxDecoration(
               color: theme.colorScheme.primary
@@ -93,7 +93,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: BCTokens.space6,
-              vertical: BCTokens.space2,
+              vertical: 1,
             ),
             decoration: BoxDecoration(
               color: theme.colorScheme.primary
@@ -135,7 +135,6 @@ extension BubbleFooter on BCMessageBubbleInputs {
 
   /// The time line and its details.
   List<Widget> footerTime(BuildContext context, {required ThemeData theme, required Locale locale, required L10n? l10n, required String timeStr, required DateTime fullTs, required bool alwaysShowTimestamp, required String editedSuffix}) => [
-      const SizedBox(width: 4),
       // REQ-THEME-019: was a bare GestureDetector —
       // reachable by mouse/touch only, invisible to
       // keyboard focus traversal despite being the only
@@ -297,7 +296,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
                       Padding(
                         padding:
                             const EdgeInsets.only(
-                              top: BCTokens.space2,
+                              top: 1,
                             ),
                         child: Text(
                           l10n?.chatViewSelectedLabel ??
@@ -462,7 +461,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
         Container(
           padding: const EdgeInsets.symmetric(
             horizontal: BCTokens.space6,
-            vertical: BCTokens.space2,
+            vertical: 1,
           ),
           decoration: BoxDecoration(
             color: theme
@@ -533,8 +532,9 @@ extension BubbleFooter on BCMessageBubbleInputs {
   ];
 
   /// The footer row of a bubble.
-  Widget messageFooter(BuildContext context, {required ThemeData theme, required Locale locale, required L10n? l10n, required String timeStr, required DateTime fullTs, required bool alwaysShowTimestamp, required String editedSuffix, required String? editTimeTooltip, required DateTime? selfDestructAt, required bool onlyEmoji}) =>
-      Padding(
+  Widget messageFooter(BuildContext context, {required ThemeData theme, required Locale locale, required L10n? l10n, required String timeStr, required DateTime fullTs, required bool alwaysShowTimestamp, required String editedSuffix, required String? editTimeTooltip, required DateTime? selfDestructAt, required bool onlyEmoji}) {
+    final marks = footerMarks(context, theme: theme, locale: locale, l10n: l10n, editTimeTooltip: editTimeTooltip, selfDestructAt: selfDestructAt);
+    return Padding(
         // B5: the footer row (timestamp + status
         // icons) of a media bubble is inset the
         // same way as the caption texts below the
@@ -553,10 +553,12 @@ extension BubbleFooter on BCMessageBubbleInputs {
               WrapCrossAlignment.center,
           children: [
             ...footerBadges(theme: theme, l10n: l10n, onlyEmoji: onlyEmoji),
-            ...footerMarks(context, theme: theme, locale: locale, l10n: l10n, editTimeTooltip: editTimeTooltip, selfDestructAt: selfDestructAt),
+            ...marks,
+            if (marks.isNotEmpty && marks.last is! SizedBox) const SizedBox(width: 4),
             ...footerTime(context, theme: theme, locale: locale, l10n: l10n, timeStr: timeStr, fullTs: fullTs, alwaysShowTimestamp: alwaysShowTimestamp, editedSuffix: editedSuffix),
             ...deliveryMarks(theme: theme, l10n: l10n),
           ],
         ),
       );
+  }
 }

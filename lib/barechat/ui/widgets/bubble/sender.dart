@@ -285,17 +285,19 @@ extension BubbleSender on BCMessageBubbleInputs {
                 onTap: () => onViewProfile?.call(),
                 ringColor: theme.colorScheme.primary,
                 // The 48dp box keeps the tap target; the visible circle sits
-                // on the bubble's bottom edge (1dp is the bubble's own margin).
+                // at its bottom, raised 8dp so it stays level with the footer
+                // line (chat_open_ux_test bubble 10), instead of floating
+                // mid-height of the whole bubble.
                 child: Align(
                   alignment: AlignmentDirectional.bottomStart,
                   child: Padding(
-                  padding: const EdgeInsets.only(bottom: BCTokens.space2),
+                  padding: const EdgeInsets.only(bottom: BCTokens.space8),
                   child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     ExcludeSemantics(
                       child: Container(
-                        padding: const EdgeInsets.all(BCTokens.space2),
+                        padding: const EdgeInsets.all(1),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(

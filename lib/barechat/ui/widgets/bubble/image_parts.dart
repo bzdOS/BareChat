@@ -108,7 +108,7 @@ extension BubbleImageParts on BCMessageBubbleInputs {
           semanticsTooltip: true,
           message: l10n?.chatViewStickerMessageTooltip ?? 'Sticker message',
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: BCTokens.space6, vertical: BCTokens.space2),
+            padding: const EdgeInsets.symmetric(horizontal: BCTokens.space6, vertical: 1),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(8),
