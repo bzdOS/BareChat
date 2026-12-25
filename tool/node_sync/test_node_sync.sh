@@ -68,7 +68,8 @@ t push_manifest_checks bash -c 'cd "$0" && sha256sum -c --quiet MANIFEST.sha256'
 t push_sources_placed test -f "$tmp/node/src/wl-scn-src-$sha/pubspec.yaml"
 t push_launcher test "$(cat "$tmp/node/launcher.sh")" = "$(cat "$tmp/stub_run.sh")"
 t dry_run_prints_two test "$(grep -c '^would remove: ' "$tmp/o1")" -eq 2
-t dry_run_removes_nothing bash -c 'ls "$0" | grep -c "^0" | grep -qx 4' "$B"
+# the old revisions are told by their zeros: the pushed revision may start with a 0 itself
+t dry_run_removes_nothing bash -c 'ls "$0" | grep -c "^0\{30\}" | grep -qx 4' "$B"
 t no_journal_on_dry_run bash -c '! [ -e "$0/node.journal" ]' "$tmp/state"
 
 bash "$F" push "$sha" "$tmp/bundle" --apply >"$tmp/o2" 2>&1; rc2=$?
