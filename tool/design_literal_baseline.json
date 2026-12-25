@@ -7,9 +7,8 @@
    "materialIcon": 3
   },
   "lib/barechat/ui/backup_page.dart": {
-   "fontSize": 55,
-   "materialIcon": 1,
-   "radius": 1
+   "fontSize": 12,
+   "materialIcon": 1
   },
   "lib/barechat/ui/bug_report_page.dart": {
    "fontSize": 3,
@@ -36,7 +35,7 @@
    "fontSize": 2
   },
   "lib/barechat/ui/devices_page.dart": {
-   "fontSize": 54
+   "fontSize": 13
   },
   "lib/barechat/ui/image_filter_editor.dart": {
    "color": 13,

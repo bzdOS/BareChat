@@ -2,6 +2,3 @@
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 expect-backup-enable	expect-present	backup.backup-enable	-	-	-	-	-	yes
 expect-state-title	expect-present	backup.state-title	-	-	-	-	-	yes
-expect-state-chip	expect-present	backup.state-chip	-	-	-	-	-	yes
-expect-state-note	expect-present	backup.state-note	-	-	-	-	-	yes
-expect-state-value	expect-present	backup.state-value	-	-	-	-	-	yes

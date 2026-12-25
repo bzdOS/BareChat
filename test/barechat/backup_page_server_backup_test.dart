@@ -81,19 +81,12 @@ void main() {
   String textOf(WidgetTester tester, Finder finder) =>
       tester.widget<Text>(finder).data!;
 
-  /// Every state line on screen, whichever of them are shown, avoids "off".
+  /// The state line never says "off" while the state is not known.
   void expectNeverOff(WidgetTester tester) {
-    final off = {
-      BackupFinders.stateTitleByKey: en.backupIsOffLabel,
-      BackupFinders.stateNoteByKey: en.backupStateLabel(en.stateOff),
-      BackupFinders.stateValueByKey: en.backupStateValueLabel(en.stateOff),
-    };
-    off.forEach((finder, text) {
-      if (finder.evaluate().isNotEmpty) {
-        expect(textOf(tester, finder), isNot(text));
-      }
-    });
-    expect(BackupFinders.stateChipByKey, findsNothing);
+    final title = BackupFinders.stateTitleByKey;
+    if (title.evaluate().isNotEmpty) {
+      expect(textOf(tester, title), isNot(en.backupIsOffLabel));
+    }
   }
 
   testWidgets('status not answered yet: no "off" anywhere', (tester) async {
@@ -118,8 +111,8 @@ void main() {
     await pumpPage(tester, '{"error": "not logged in"}');
     expectNeverOff(tester);
     expect(
-      textOf(tester, BackupFinders.stateValueByKey),
-      en.backupStateValueLabel(en.stateCheckFailed),
+      textOf(tester, BackupFinders.stateTitleByKey),
+      en.backupStatusUnknownLabel,
     );
   });
 
@@ -133,8 +126,8 @@ void main() {
       );
       expectNeverOff(tester);
       expect(
-        textOf(tester, BackupFinders.stateValueByKey),
-        en.backupStateValueLabel(en.stateChecking),
+        textOf(tester, BackupFinders.stateTitleByKey),
+        en.stateChecking,
       );
       expect(BackupFinders.backupEnableByKey, findsNothing);
     });

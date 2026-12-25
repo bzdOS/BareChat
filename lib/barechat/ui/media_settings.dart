@@ -136,21 +136,6 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
       body: BCSettingsList(
         children: [
           BCSettingsCard(children: [
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space8),
-              child: Tooltip(
-                message: l10n.playMediaAutomaticallyTooltip,
-                child: Text(
-                  l10n.autoplayStatus(
-                    _app.boolOf(SettingKeys.autoImages) ? l10n.stateOn : l10n.stateOff,
-                  ),
-                  style: TextStyle(
-                    fontSize: BCTokens.sizeBodySmall,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
             BCSettingsSliderRow(
               title: Text(l10n.messageFontSize),
               value: Text('${_app.doubleOf(SettingKeys.fontSize)}'),
@@ -168,73 +153,24 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               message: l10n.loadImagesAutomaticallyTooltip,
               child: withSemanticsId(MediaSettingsIds.autoLoadImages, SwitchListTile(
                 title: Text(l10n.autoLoadImages),
+                    subtitle: Text(
+                      _app.boolOf(SettingKeys.autoImages)
+                          ? l10n.imagesLoadInFullWhenMessagesArrive
+                          : l10n.imagesLoadAsThumbnails,
+                    ),
                 value: _app.boolOf(SettingKeys.autoImages),
                 onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.autoImages, v)),
                 secondary: const BCSettingsPlate(BCIcon(BCIcons.image)),
               )),
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space4),
-              child: Text(
-                l10n.autoplayPlaysMediaWithoutTapping,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space4),
-              child: Text(
-                _app.boolOf(SettingKeys.autoImages)
-                    ? l10n.imagesLoadInFullWhenMessagesArrive
-                    : l10n.imagesLoadAsThumbnails,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space4),
-              child: Text(
-                l10n.imagesLoadAsThumbnailsForSpeed,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space4),
-              child: Text(
-                l10n.previewImagesLoadFaster,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space4),
-              child: Text(
-                l10n.mediaLoadsAsYouScroll,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
             withSemanticsId(MediaSettingsIds.linkPreviews, SwitchListTile(
               title: Text(l10n.showLinkPreviews),
-              subtitle: Text(l10n.showLinkPreviewsDescription),
               value: _app.boolOf(SettingKeys.linkPreviews),
               onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.linkPreviews, v)),
               secondary: const BCSettingsPlate(BCIcon(BCIcons.link)),
             )),
             withSemanticsId(MediaSettingsIds.showCaptions, SwitchListTile(
               title: Text(l10n.showImageCaptions),
-              subtitle: Text(l10n.showImageCaptionsDescription),
               value: _app.boolOf(SettingKeys.showCaptions),
               onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.showCaptions, v)),
               secondary: const BCSettingsPlate(BCIcon(BCIcons.captions)),
@@ -279,26 +215,6 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               )),
               leading: const BCSettingsPlate(BCIcon(BCIcons.corner)),
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space8),
-              child: Text(
-                l10n.mediaPreferencesApplyToNewMessages,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space4),
-              child: Text(
-                l10n.downloadingUsesYourDataConnection,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
           ]),
           BCSettingsCard(title: l10n.storage, children: [
             ListTile(
@@ -310,19 +226,6 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                     : l10n.decryptedAttachmentsOnThisDevice(
                         _formatBytes(_cacheBytes!),
                       ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: BCTokens.space4),
-              child: Text(
-                // Automatic eviction (barechat_decrypt_media's cap, REQ-PLAT-026):
-                // this is why the number above rarely climbs much past ~400 MB
-                // even after opening a lot of media without ever pressing "Clear".
-                l10n.mediaCacheKeptUnder400MB,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
               ),
             ),
             Padding(

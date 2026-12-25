@@ -330,9 +330,6 @@ pub mod backup {
     pub const BACKUP_CHECK_RESULT: &str = "backup.backup-check-result";
     pub const BACKUP_NEW_KEY: &str = "backup.backup-new-key";
     pub const STATE_TITLE: &str = "backup.state-title";
-    pub const STATE_CHIP: &str = "backup.state-chip";
-    pub const STATE_NOTE: &str = "backup.state-note";
-    pub const STATE_VALUE: &str = "backup.state-value";
 }
 
 pub mod agent_list_entry {

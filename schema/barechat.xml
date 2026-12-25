@@ -933,9 +933,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <scenario id="backup-presence">
     <step id="expect-backup-enable" action="expect-present" semantics-id="backup.backup-enable" platforms="headless" />
     <step id="expect-state-title" action="expect-present" semantics-id="backup.state-title" platforms="headless" />
-    <step id="expect-state-chip" action="expect-present" semantics-id="backup.state-chip" platforms="headless" />
-    <step id="expect-state-note" action="expect-present" semantics-id="backup.state-note" platforms="headless" />
-    <step id="expect-state-value" action="expect-present" semantics-id="backup.state-value" platforms="headless" />
   </scenario>
 
   <!-- Presence of the start-up error screen: the title and the cause line,
@@ -1516,9 +1513,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="backup-check-result" kind="text" semantics-id="backup.backup-check-result" key="backup_check_result" l10n-key="backupCheckKeyValid" />
     <widget id="backup-new-key" kind="button" semantics-id="backup.backup-new-key" key="backup_new_key" l10n-key="backupNewKeyButton" />
     <widget id="state-title" kind="text" semantics-id="backup.state-title" key="backup_state_title" />
-    <widget id="state-chip" kind="text" semantics-id="backup.state-chip" key="backup_state_chip" />
-    <widget id="state-note" kind="text" semantics-id="backup.state-note" key="backup_state_note" />
-    <widget id="state-value" kind="text" semantics-id="backup.state-value" key="backup_state_value" />
   </screen>
 
   <screen id="agent-list-entry">

@@ -304,9 +304,6 @@ SEMANTICS_IDS = {
         'backup-check-result': 'backup.backup-check-result',
         'backup-new-key': 'backup.backup-new-key',
         'state-title': 'backup.state-title',
-        'state-chip': 'backup.state-chip',
-        'state-note': 'backup.state-note',
-        'state-value': 'backup.state-value',
     },
     'agent-list-entry': {
         'agent-list-entry': 'agent-list-entry.agent-list-entry',

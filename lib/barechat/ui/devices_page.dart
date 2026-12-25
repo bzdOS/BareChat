@@ -869,78 +869,17 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                       ),
                     )],
                   ),
-                BCSettingsCard(children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesManageDescription,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
+                if (_isOwnAccount)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                    child: Text(
+                      l10n.devicesManageDescription2,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesManageDescription2,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesSyncKeysNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesSyncMessagesNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesSessionLivesNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesTapInfoIconNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                // REQ-E2EE-012: 'showUnverifiedDevicesWarning' still
-                // gates whether this shows at all (unchanged — that's a
-                // separate, pre-existing on/off toggle). What's new is
-                // 'compactUnverifiedDevicesWarning': when the user has
-                // that on, the alarming full-sentence banner collapses
-                // to a small badge instead — still visible, still names
-                // the count, so the security signal isn't lost, just
-                // less prominent (the requirement's own "reduce
-                // notification clutter while maintaining security
-                // awareness" — a badge satisfies both halves; disabling
-                // the warning outright above only satisfies the first).
                 if (hasUnverified &&
                     AppState().boolOf(SettingKeys.showUnverifiedDevicesWarning))
                   Padding(
@@ -985,410 +924,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                             ),
                           ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Tooltip(
-                    message: l10n.devicesCurrentSessionTooltip,
-                    child: Text(
-                      l10n.devicesCurrentSessionAtTop,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesRenameExampleNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesNameEditableNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesCanRenameNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesAlsoCalledSessionNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesSessionsAlsoCalledNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                ]),
-                // REQ-E2EE-008: bootstrapping cross-signing is an
-                // operation on the VIEWER's own account — it makes no
-                // sense (and isn't offered) on the read-only "verify
-                // someone else's devices" view.
-                if (_isOwnAccount)
-                  Tooltip(
-                    message: l10n.devicesSignInElsewhereTooltip,
-                    child: BCSettingsCard(
-                      children: [ListTile(
-                        leading: BCSettingsPlate(BCIcon(
-                          BCIcons.shieldCheck,
-                          color: theme.colorScheme.primary,
-                          )),
-                        title: Text(l10n.devicesSetupCrossSigningTitle),
-                        subtitle: hasUnverified
-                            ? Text(
-                                l10n.devicesSetupCrossSigningSubtitleUnverified,
-                              )
-                            : Text(
-                                l10n.devicesSetupCrossSigningSubtitleDefault,
-                              ),
-                        trailing: const BCIcon(BCIcons.chevR),
-                        onTap: _setupCrossSigning,
-                      )],
-                    ),
-                  ),
-                BCSettingsCard(children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesSignInElsewhereNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesCrossSigningSingleCheckNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesVerificationMethodNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesVerifyingProvesNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesEmojiPairsNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesCrossSigningProtectsNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Text(
-                    l10n.devicesCrossSigningTiesNote,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text(
-                            l10n.devicesCountLabel(_devices.length),
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Tooltip(
-                            message: l10n.devicesVerifiedOnAccountTooltip,
-                            child: Chip(
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              label: Text(
-                                l10n.devicesVerifiedCountLabel(
-                                  _devices.where((d) => d.isVerified).length,
-                                ),
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                              backgroundColor: BCPalette.of(context).acc.withValues(
-                                alpha: 0.12,
-                              ),
-                              side: BorderSide.none,
-                              avatar: BCIcon(
-                                BCIcons.shieldCheck,
-                                size: 14,
-                                color: BCPalette.of(context).acc,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.devicesVerifiedTrustKeysNote,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      BCHoverTip(
-                        semanticsTooltip: true,
-                        message: l10n.devicesTrustedSessionsTooltip,
-                        child: Text(
-                          _verifiedSummary(l10n),
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          l10n.devicesVerifiedTrustedKeysNote2,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.devicesVerifiedTrustedNote,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.devicesVerifiedShowCheckNote,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.devicesVerifiedSyncHistoryNote,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.devicesVerifiedDecryptOldHistoryNote,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.devicesEncryptedReadableNote,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      if (hasUnverified)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            l10n.devicesSomeNotVerifiedNote,
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 12,
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (hasUnverified && !_crossSigningReady)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
-                    child: Row(
-                      children: [
-                        BCIcon(
-                          BCIcons.info,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            l10n.devicesVerificationRequiresCrossSigningNote,
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (_devices.isNotEmpty && _devices.every((d) => d.isVerified))
-                  Padding(
-                    padding: EdgeInsets.zero,
-                    child: Row(
-                      children: [
-                        BCIcon(
-                          BCIcons.checkCircle,
-                          size: 14,
-                          color: BCPalette.of(context).acc,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          l10n.devicesAllVerifiedLabel,
-                          style: TextStyle(color: BCPalette.of(context).acc, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                Tooltip(
-                  message: l10n.devicesWhatVerificationMeansTooltip,
-                  child: TextButton(
-                    onPressed: _showVerifyHint,
-                    child: Text(
-                      hasUnverified
-                          ? l10n.devicesWhyVerifyCount(unverifiedCount)
-                          : l10n.devicesWhyVerifyTitle,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                if (hasUnverified)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: BCTokens.space4),
-                    child: Text(
-                      l10n.devicesVerifyFromAnotherSessionNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                if (hasUnverified)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: BCTokens.space4),
-                    child: Text(
-                      l10n.devicesVerifyFromTrustedDeviceNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                if (hasUnverified)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: BCTokens.space4),
-                    child: Text(
-                      l10n.devicesCompareEmojiNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ]),
                 if (currentDevices.isNotEmpty)
                   BCSettingsTitle(l10n.devicesCurrentSessionHeading),
-                if (currentDevices.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: BCTokens.space4),
-                    child: Text(
-                      l10n.devicesGreenDotNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
                 ...sortedDevices.map((d) {
                   final isCurrent = d.isCurrent;
                   final name = _displayName(d);
@@ -1655,6 +1192,56 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   );
                 }),
+                BCSettingsCard(children: [
+                if (_isOwnAccount)
+                  Tooltip(
+                    message: l10n.devicesSignInElsewhereTooltip,
+                    child: ListTile(
+                        leading: BCSettingsPlate(BCIcon(
+                          BCIcons.shieldCheck,
+                          color: theme.colorScheme.primary,
+                          )),
+                        title: Text(l10n.devicesSetupCrossSigningTitle),
+                        subtitle: hasUnverified && !_crossSigningReady
+                            ? Text(
+                                l10n.devicesSetupCrossSigningSubtitleUnverified,
+                              )
+                            : Text(
+                                l10n.devicesSetupCrossSigningSubtitleDefault,
+                              ),
+                        trailing: const BCIcon(BCIcons.chevR),
+                        onTap: _setupCrossSigning,
+                    ),
+                  ),
+                  BCHoverTip(
+                    semanticsTooltip: true,
+                    message: l10n.devicesTrustedSessionsTooltip,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
+                      child: Text(
+                        _verifiedSummary(l10n),
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                Tooltip(
+                  message: l10n.devicesWhatVerificationMeansTooltip,
+                  child: TextButton(
+                    onPressed: _showVerifyHint,
+                    child: Text(
+                      hasUnverified
+                          ? l10n.devicesWhyVerifyCount(unverifiedCount)
+                          : l10n.devicesWhyVerifyTitle,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                ]),
                 // REQ-E2EE-008: sign-out-others and the access-token
                 // reveal are both operations on the VIEWER's own
                 // account/session — hidden entirely (along with their
@@ -1682,77 +1269,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Text(
-                      l10n.devicesSignOutRemovesAccessNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
-                    child: Text(
                       l10n.devicesSignOutNeedsPasswordNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
-                    child: Text(
-                      l10n.devicesRemovingSignsOutNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
-                    child: Text(
-                      l10n.devicesWhereSignedInNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.zero,
-                    child: Text(
-                      l10n.devicesSessionsExpireNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
-                    child: Text(
-                      l10n.devicesRemoveOldNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
-                    child: Text(
-                      l10n.devicesSignOutLostNote,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
-                    child: Text(
-                      l10n.devicesUnrecognizedSessionsNote,
                       style: TextStyle(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontSize: 12,

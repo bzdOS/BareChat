@@ -1,7 +1,6 @@
 {
     "about": "About",
     "aboutBareChatTooltip": "About BareChat",
-    "accentAppliesToAllScreens": "Accent applies to all screens.",
     "accentColorSemanticsLabel": "Accent color {name}",
     "@accentColorSemanticsLabel": {
         "placeholders": {
@@ -19,9 +18,6 @@
             }
         }
     },
-    "accentLabel": "Accent",
-    "accentTintsBubblesAndHighlights": "Accent tints your bubbles and highlights.",
-    "accentTintsWholeUI": "The accent tints the whole UI.",
     "accept": "Accept",
     "@accept": {
         "type": "String",
@@ -75,8 +71,6 @@
         "placeholders": {}
     },
     "allRoomsAlreadyJoined": "All rooms already joined",
-    "alwaysDarkTheme": "Always dark theme",
-    "alwaysLightTheme": "Always light theme",
     "appLock": "App lock",
     "@appLock": {
         "type": "String",
@@ -136,32 +130,10 @@
     "autoHideTitleBar": "Auto-hide title bar",
     "autoHideTitleBarDescription": "Convergent/mobile-Linux mode — more screen for small displays",
     "autoLoadImages": "Auto-load images",
-    "autoplayPlaysMediaWithoutTapping": "Autoplay plays media without tapping.",
-    "autoplayStatus": "Autoplay: {status}",
-    "@autoplayStatus": {
-        "placeholders": {
-            "status": {
-                "type": "String"
-            }
-        }
-    },
     "back": "Back",
-    "backgroundTintSubtitle": "Background tint",
     "backupActiveTooltip": "Backup is active",
-    "backupAppliesThisAccountNote": "Backup applies to this account only — other accounts keep their own backup.",
-    "backupAutoRefreshLabel": "Auto-refresh: every {seconds}s",
-    "@backupAutoRefreshLabel": {
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "backupContinuesInAppTooltip": "Backup continues while you use the app",
     "backupCrossSigningReadyLabel": "Cross-signing: ready",
     "backupCrossSigningVerifyOthersNote": "Cross-signing lets you verify new devices from any of your others.",
-    "backupCurrentStateTooltip": "Current backup state from your homeserver",
-    "backupCurrentStatusTooltip": "Current backup status",
     "backupDeletingAccountErasesNote": "Deleting this account erases the backup on the server.",
     "backupEnableButton": "Enable backup",
     "backupEnableLabel": "Enable backup",
@@ -174,54 +146,26 @@
         }
     },
     "backupEnabledSinceTooltip": "When backup was first enabled",
-    "backupEncryptedBeforeUploadNote": "Backup is encrypted before upload.",
-    "backupEncryptionKeysNote": "Back up your encryption keys to restore history on new devices.",
-    "backupEncryptsKeysNote": "Backup encrypts a copy of your keys so you can restore chat history on a new device.",
-    "backupEverythingGreenNote": "Everything below must be green to restore.",
     "backupHomeserverCantReadNote": "Your homeserver can't read your messages — only your key unlocks them.",
     "backupHowItWorksExplanation": "Backup encrypts a copy of your encryption keys and stores it on your homeserver, so you can restore your chat history on a new device. Only keys are backed up — your messages stay on your homeserver.",
-    "backupHowItWorksHeading": "How it works",
     "backupHowItWorksTitle": "How backup works",
-    "backupIncludesTitle": "Backup includes",
     "backupIsOffLabel": "Backup is OFF",
     "backupIsOnLabel": "Backup is ON",
-    "backupItemDeviceVerificationKeys": "Device verification keys",
-    "backupItemEncryptedKeys": "Encrypted message keys",
-    "backupItemRestorable": "Restorable on a new device",
-    "backupKeepsHistorySafeNote": "Backup keeps your history safe.",
-    "backupKeepsRecoverableNote": "Backup keeps your chat history recoverable.",
     "backupKeyBackupSettingsTooltip": "Key backup settings",
     "backupKeyBackupTooltip": "Key backup",
-    "backupKeyNeverLeavesDeviceNote": "Your key never leaves your device.",
     "backupKeyUsedToRestoreTooltip": "Key used to restore",
     "backupKeyVerifiedJustNowLabel": "Recovery key verified just now",
-    "backupKeysEncryptedUploadNote": "Keys are encrypted before upload — the server only ever sees ciphertext.",
-    "backupKeysRestoreHistoryNote": "Keys restore your history.",
     "backupLostKeyNote": "Lost your key? Without it, encrypted history can't be restored.",
-    "backupMayTakeMinutesNote": "Backup may take a few minutes to appear on the server.",
     "backupNeverShareNote": "Never share your recovery key — anyone with it can decrypt your messages.",
-    "backupNewMessagesAutoNote": "New messages are backed up automatically as you chat.",
     "backupNotRecoverableUntilEnabledNote": "New messages won't be recoverable until you enable backup.",
     "backupOnServerEnterKeyNote": "A backup exists on your server. Enter your recovery key to read earlier messages on this device.",
     "backupOnServerOnlyLabel": "Backup exists on your server",
-    "backupOffChip": "Backup OFF",
-    "backupOnChip": "Backup ON",
-    "backupOnlyKeysBackedUpNote": "Only encryption keys are backed up — your messages stay on your homeserver.",
-    "backupOnlyWayToRestoreNote": "Your recovery key is the only way to restore encrypted history. Keep it offline and safe.",
-    "backupOptionalRecommendedNote": "Backup is optional but recommended.",
     "backupProtectsHistorySubtitle": "Recovery key protects your history",
-    "backupProtectsHistoryTooltip": "Backup protects your history",
-    "backupReEnableAnytimeNote": "You can re-enable backup anytime from this page.",
-    "backupReadinessChecklistTitle": "Readiness checklist",
-    "backupReadyLabel": "Backup: ready",
     "backupRecoveryKeyCopied": "Recovery key copied",
     "backupRecoveryKeyFieldLabel": "Recovery key",
-    "backupRecoveryKeyRestoresHistoryNote": "A recovery key restores your history.",
     "backupRefreshStatusTooltip": "Refresh status",
     "backupResetKeyMessage": "This will generate a new recovery key. Your old key will no longer work.",
     "backupResettingGeneratesNote": "Resetting generates a new key — the old one stops working.",
-    "backupRestoreAnyDeviceNote": "You can restore this backup on any of your devices.",
-    "backupRestoreAnyDeviceNote2": "You can restore backup on any device.",
     "backupRestoreButton": "Restore",
     "backupRestoreFailedMessage": "Restore failed: {error}",
     "@backupRestoreFailedMessage": {
@@ -231,45 +175,11 @@
             }
         }
     },
-    "backupRestoreFromAnotherDeviceNote": "Restore from another device: sign in and enter your recovery key.",
-    "backupRestoreFromSignInNote": "If you already have a recovery key, restore it from the sign-in screen after logging in.",
     "backupRestoreOnDeviceDescription": "Signed in on a new device? Enter the recovery key from your other device to decrypt your existing chat history here.",
     "backupRestoreOnDeviceTitle": "Restore on this device",
     "backupRestoredMessage": "Restored — your encrypted history should now be readable.",
-    "backupRestoringHandledSignInNote": "Restoring is handled when you sign in on a new device.",
-    "backupResumesReconnectTooltip": "Backup resumes automatically when you reconnect",
-    "backupRunsBackgroundNote": "Backup runs in the background.",
-    "backupRunsQuietlyNote": "Backup runs quietly in the background.",
-    "backupSafetyNetNote": "Your recovery key is your safety net. Copy it and store it offline.",
     "backupSetupCrossSigningDeviceTooltip": "Set up cross-signing for device verification",
-    "backupSetupCrossSigningKeyBackupsNote": "Set up cross-signing for key backups and verification",
     "backupShowKeyButton": "Show recovery key",
-    "backupStartsImmediatelyNote": "Backup starts as soon as you enable it.",
-    "backupStateLabel": "Backup {state}",
-    "@backupStateLabel": {
-        "placeholders": {
-            "state": {
-                "type": "String"
-            }
-        }
-    },
-    "backupStateLabel2": "Backup state: {state}",
-    "@backupStateLabel2": {
-        "placeholders": {
-            "state": {
-                "type": "String"
-            }
-        }
-    },
-    "backupStateTooltip": "The current state of your key backup",
-    "backupStateValueLabel": "State: {state}",
-    "@backupStateValueLabel": {
-        "placeholders": {
-            "state": {
-                "type": "String"
-            }
-        }
-    },
     "backupStatusRecoveryTooltip": "Backup status and recovery options",
     "backupStatusRefreshFailedMessage": "Couldn't check backup status: {error}",
     "@backupStatusRefreshFailedMessage": {
@@ -280,18 +190,10 @@
         }
     },
     "backupStatusRefreshed": "Status refreshed",
-    "backupStatusRefreshesAutoNote": "Status refreshes automatically.",
     "backupStatusTooltip": "Backup status",
     "backupStatusUnknownLabel": "Backup status unknown",
     "backupStatusUnknownNote": "Couldn't confirm your backup status — this is NOT the same as backup being off. Try refreshing.",
     "backupStatusUpdatesTooltip": "Backup status updates every 30 seconds",
-    "backupStep1": "1. Enable backup to generate a recovery key",
-    "backupStep2": "2. Save the key somewhere safe",
-    "backupStep3": "3. Use it to restore on a new device",
-    "backupStoredEncryptedNote": "Backups are stored encrypted on your homeserver.",
-    "backupStoredOnHomeserverNote": "Backup is stored on your homeserver.",
-    "backupStoresKeysSafelyNote": "This stores your encryption keys safely.",
-    "backupSyncsOnlineNote": "Backup syncs when you're online.",
     "backupTestKeyButton": "Test recovery key",
     "backupTurnOnTooltip": "Turn on key backup",
     "backupUnlocksHistoryTooltip": "Your recovery key unlocks your encrypted chat history",
@@ -303,7 +205,6 @@
             }
         }
     },
-    "backupUploadsContinuouslyNote": "Backup uploads continuously.",
     "backupWordCount": "{count, plural, one {{count} word} other {{count} words}}",
     "@backupWordCount": {
         "placeholders": {
@@ -355,9 +256,6 @@
         }
     },
     "bubbleRadius": "Bubble radius",
-    "bubbleRadiusFollowsAccent": "Bubble radius and colors follow the accent.",
-    "bubbleStyleLabel": "Bubble style",
-    "bubbleStyleTooltip": "How message bubbles look",
     "bugReportBrowseExisting": "Browse existing issues",
     "bugReportCopiedToClipboard": "Bug report copied to clipboard",
     "bugReportCopyReportButton": "Copy report",
@@ -460,7 +358,6 @@
             }
         }
     },
-    "chatBackgroundTintExplanation": "The chat background tints the message area behind bubbles.",
     "chatBackgroundTitle": "Chat background",
     "chatBackup": "Chat backup",
     "@chatBackup": {
@@ -1915,7 +1812,6 @@
     },
     "custom": "Custom",
     "customImageSet": "Custom image set",
-    "darkModeUsesLessLightExplanation": "Dark mode uses less light and saves battery.",
     "darkTheme": "Dark",
     "@darkTheme": {
         "type": "String",
@@ -1982,24 +1878,12 @@
     "devicesAccessTokenWarning": "Treat this like a password — anyone with it can access your account without your password or 2FA.",
     "devicesAdvancedHeading": "Advanced",
     "devicesAllOthersSignedOut": "All other devices signed out",
-    "devicesAllVerifiedLabel": "All devices verified",
-    "devicesAlsoCalledSessionNote": "A \"device\" is also called a \"session\" — one login of your account.",
     "devicesAnotherDeviceFallback": "another device",
-    "devicesCanRenameNote": "You can rename devices.",
-    "devicesCompareEmojiNote": "Compare the emoji with the other device to confirm identity.",
     "devicesCompareEmojiPrompt": "Compare these with the other device. Do they match?",
     "devicesConfirmPasswordTitle": "Confirm your password",
     "devicesCopyDeviceIdTooltip": "Copy device ID",
     "devicesCountFound": "{count, plural, =1{{count} device found} other{{count} devices found}}",
     "@devicesCountFound": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "devicesCountLabel": "{count, plural, =1{{count} device} other{{count} devices}}",
-    "@devicesCountLabel": {
         "placeholders": {
             "count": {
                 "type": "int"
@@ -2014,23 +1898,15 @@
             }
         }
     },
-    "devicesCrossSigningProtectsNote": "Cross-signing protects new devices from impersonation.",
     "devicesCrossSigningSetUpMessage": "Cross-signing set up",
     "devicesCrossSigningSetupFailedLabel": "Cross-signing setup failed",
-    "devicesCrossSigningSingleCheckNote": "Cross-signing lets you trust new devices with a single check.",
-    "devicesCrossSigningTiesNote": "Cross-signing ties devices to you.",
-    "devicesCurrentSessionAtTop": "Your current session appears at the top.",
     "devicesCurrentSessionHeading": "Current session",
     "devicesCurrentSessionLabel": "This is your current session",
-    "devicesCurrentSessionTooltip": "This device is where you're signed in now",
     "devicesDetailsTooltip": "Device details",
     "devicesDeviceIdCopiedMessage": "Device ID copied",
     "devicesDeviceNameLabel": "Device name",
-    "devicesEmojiPairsNote": "Verification uses emoji pairs.",
     "devicesEmptySubtitle": "No devices yet — sign in elsewhere to add one.",
     "devicesEmptyTitle": "No devices found",
-    "devicesEncryptedReadableNote": "Encrypted messages are readable only on verified devices.",
-    "devicesGreenDotNote": "The green dot marks the current session.",
     "devicesIdLabel": "ID: {deviceId}",
     "@devicesIdLabel": {
         "placeholders": {
@@ -2060,7 +1936,6 @@
     "devicesInfoTitle": "Device info",
     "devicesKeepOnlySessionTooltip": "Keep only this session",
     "devicesLostTrackError": "Verification failed: lost track of the verification request.",
-    "devicesManageDescription": "Manage the devices signed in to your account.",
     "devicesManageDescription2": "These are the devices signed in to your account. Remove ones you don't recognize.",
     "devicesNameAlreadyUsed": "\"{name}\" is already used by another device",
     "@devicesNameAlreadyUsed": {
@@ -2070,7 +1945,6 @@
             }
         }
     },
-    "devicesNameEditableNote": "Device names are editable — the device ID never changes.",
     "devicesNoOtherDevices": "No other devices to sign out",
     "devicesOtherAccountTooltip": "{name}'s devices",
     "@devicesOtherAccountTooltip": {
@@ -2083,9 +1957,6 @@
     "devicesOwnAccountTooltip": "Devices signed into your account",
     "devicesRefreshedMessage": "Devices refreshed",
     "devicesReloadTooltip": "Reload the device list",
-    "devicesRemoveOldNote": "Remove old devices to keep your account clean.",
-    "devicesRemovingSignsOutNote": "Removing a device signs it out.",
-    "devicesRenameExampleNote": "Rename devices to recognize them, e.g. \"Work laptop\".",
     "devicesRenameFailedMessage": "Rename failed: {error}",
     "@devicesRenameFailedMessage": {
         "placeholders": {
@@ -2108,16 +1979,12 @@
     "devicesRevealAccessTokenSubtitle": "Reveal or copy this session's access token",
     "devicesRevealAccessTokenTitle": "Reveal access token?",
     "devicesRevealButton": "Reveal",
-    "devicesSessionLivesNote": "Devices are where your session lives.",
-    "devicesSessionsAlsoCalledNote": "Sessions are also called devices.",
-    "devicesSessionsExpireNote": "Sessions expire when you sign out — you'll need your password to sign back in.",
     "devicesSetUpButton": "Set up",
     "devicesSettingUpVerification": "Setting up verification…",
     "devicesSetupCrossSigningMessage": "This lets you verify other devices and restore your encryption keys. Continue?",
     "devicesSetupCrossSigningSubtitleDefault": "Verify devices and back up your encryption keys",
     "devicesSetupCrossSigningSubtitleUnverified": "Set up cross-signing. Then you can verify other devices.",
     "devicesSetupCrossSigningTitle": "Set up cross-signing",
-    "devicesSignInElsewhereNote": "Sign in on another device to verify.",
     "devicesSignInElsewhereTooltip": "Sign in on another device to verify",
     "devicesSignOutAllButton": "Sign out all",
     "devicesSignOutAllOthersButton": "Sign out all other devices",
@@ -2145,7 +2012,6 @@
         }
     },
     "devicesSignOutImmediateNote": "This signs out other sessions immediately.",
-    "devicesSignOutLostNote": "Sign out on lost devices to protect your account.",
     "devicesSignOutNeedsPasswordNote": "Signing out needs your password.",
     "devicesSignOutOthersMessage": "{count, plural, =1{Sign out {count} other device? You’ll need the password to log back in on them.} other{Sign out {count} other devices? You’ll need the password to log back in on them.}}",
     "@devicesSignOutOthersMessage": {
@@ -2156,7 +2022,6 @@
         }
     },
     "devicesSignOutOthersTitle": "Sign out other devices?",
-    "devicesSignOutRemovesAccessNote": "Signing out removes access on that device.",
     "devicesSignOutThisTooltip": "Sign out this device",
     "devicesSignOutTitle": "Sign out device?",
     "devicesSignedOutCount": "Signed out {done} of {total} devices",
@@ -2171,10 +2036,6 @@
         }
     },
     "devicesSignedOutMessage": "Device signed out",
-    "devicesSomeNotVerifiedNote": "Some devices aren't verified — verify them to trust their messages.",
-    "devicesSyncKeysNote": "Devices sync your keys.",
-    "devicesSyncMessagesNote": "Devices sync your messages.",
-    "devicesTapInfoIconNote": "Tap the info icon to see device details.",
     "devicesThisDeviceNowTooltip": "This is the device you're on now",
     "devicesThisDeviceVerifiedTooltip": "This device is verified",
     "devicesThisIsYourDeviceTooltip": "This is your device",
@@ -2204,7 +2065,6 @@
     "devicesTrustedSessionsTooltip": "Trusted sessions — verified devices can decrypt your messages.",
     "devicesUiaHintCrossSigning": "Required to set up cross-signing on this homeserver",
     "devicesUiaHintSignOut": "Required by this homeserver to sign out a device",
-    "devicesUnrecognizedSessionsNote": "Sessions you don't recognize should be signed out.",
     "devicesUnsupportedMethodError": "Verification failed: the other device chose an unsupported verification method.",
     "devicesUnverifiedBadge": "{count} unverified",
     "@devicesUnverifiedBadge": {
@@ -2233,20 +2093,7 @@
             }
         }
     },
-    "devicesVerificationMethodNote": "Verification uses emoji or a cross-signing check.",
-    "devicesVerificationRequiresCrossSigningNote": "Verification requires cross-signing to be set up.",
-    "devicesVerifiedCountLabel": "Verified: {count}",
-    "@devicesVerifiedCountLabel": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "devicesVerifiedDecryptOldHistoryNote": "Verified devices can decrypt old history.",
     "devicesVerifiedExclaim": "Devices verified!",
-    "devicesVerifiedOnAccountTooltip": "Devices verified on this account",
-    "devicesVerifiedShowCheckNote": "Verified devices show a check.",
     "devicesVerifiedSuffix": " • verified",
     "devicesVerifiedSummaryAll": "All {total} devices verified",
     "@devicesVerifiedSummaryAll": {
@@ -2268,22 +2115,14 @@
             }
         }
     },
-    "devicesVerifiedSyncHistoryNote": "Verified devices sync your history.",
     "devicesVerifiedTooltip": "Verified device",
-    "devicesVerifiedTrustKeysNote": "Verified devices trust your keys.",
-    "devicesVerifiedTrustedKeysNote2": "Verified devices are trusted with your encryption keys.",
-    "devicesVerifiedTrustedNote": "Verified devices are trusted.",
     "devicesVerifyButton": "Verify",
     "devicesVerifyDeviceDialogTitle": "Verify device",
     "devicesVerifyFromAnotherDeviceTooltip": "Verify this device from another device.",
-    "devicesVerifyFromAnotherSessionNote": "Verify devices from another session to trust them.",
-    "devicesVerifyFromTrustedDeviceNote": "Verify from a trusted device to approve new sessions.",
     "devicesVerifyToTrustExplanation": "Verify this device to trust the messages it sends.",
-    "devicesVerifyingProvesNote": "Verifying proves the device is yours.",
     "devicesWaitingAccept": "Waiting for the other device to accept…",
     "devicesWaitingConfirm": "Waiting for the other device to confirm…",
     "devicesWhatVerificationMeansTooltip": "What verification means",
-    "devicesWhereSignedInNote": "Devices are where you're signed in — remove ones you don't use.",
     "devicesWhyVerifyCount": "Why verify? ({count})",
     "@devicesWhyVerifyCount": {
         "placeholders": {
@@ -2299,7 +2138,6 @@
     "discover": "Discover",
     "done": "Done",
     "downloadHistoryEmptyExplanation": "Files you save from chats (images, videos, documents) appear here so you can find and reopen them later.",
-    "downloadingUsesYourDataConnection": "Downloading uses your data connection.",
     "downloads": "Downloads",
     "draw": "Draw",
     "@draw": {
@@ -2427,7 +2265,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "fontSizeAffectsReadability": "Font size affects readability on smaller screens.",
     "fontSizePixels": "{size} px",
     "@fontSizePixels": {
         "placeholders": {
@@ -2436,7 +2273,6 @@
             }
         }
     },
-    "fontSizePreviewShowsMessages": "Font size preview shows messages.",
     "forward": "Forward",
     "@forward": {
         "type": "String",
@@ -2494,7 +2330,6 @@
     "imagePreviewZoomIn": "Zoom in",
     "imagePreviewZoomOut": "Zoom out",
     "imagesLoadAsThumbnails": "Images load as thumbnails.",
-    "imagesLoadAsThumbnailsForSpeed": "Images load as thumbnails for speed.",
     "imagesLoadInFullWhenMessagesArrive": "Images load in full when messages arrive.",
     "importFailedLabel": "Import failed",
     "importFailedMessage": "Import failed: {error}",
@@ -2600,7 +2435,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "lessMotionInUI": "Less motion in the UI",
     "lightTheme": "Light",
     "@lightTheme": {
         "type": "String",
@@ -2777,7 +2611,6 @@
     "markAsSuggestedTooltip": "Mark as suggested",
     "mediaAndDisplay": "Media & Display",
     "mediaCache": "Media cache",
-    "mediaCacheKeptUnder400MB": "Kept under 400 MB automatically — least-recently-opened attachments are removed first.",
     "mediaLibraryEmpty": "No photos or videos have been shared in this room yet.",
     "mediaLibraryFailedToLoad": "Failed to load media: {error}",
     "@mediaLibraryFailedToLoad": {
@@ -2799,8 +2632,6 @@
     },
     "mediaLibrarySearchByFileName": "Search by file name…",
     "mediaLibraryTitle": "Media",
-    "mediaLoadsAsYouScroll": "Media loads as you scroll.",
-    "mediaPreferencesApplyToNewMessages": "Media preferences apply to new messages.",
     "mediaPreferencesTooltip": "Media preferences",
     "memberListApproveInvitesThemToJoin": "Approve — invites them to join",
     "memberListApproveRequestToJoin": "Approve request to join",
@@ -3041,7 +2872,6 @@
     "oledDarkMode": "OLED dark mode",
     "oledDarkModeDescription": "True black background",
     "oledDarkPureBlack": "OLED dark (pure black)",
-    "oledUsesPureBlackExplanation": "Uses pure black to save battery on OLED screens.",
     "onlyModsCanManageSpaceRooms": "Only space moderators/admins can add, remove, or suggest rooms here.",
     "onnxRuntimeDownloadCancelled": "Download cancelled. Images with busy backgrounds were left unchanged.",
     "onnxRuntimeDownloadFailed": "Couldn't download the background detection component. Check your connection and try again. Plain backgrounds were still removed; images with busy backgrounds were left unchanged.",
@@ -3108,8 +2938,6 @@
         "placeholders": {}
     },
     "pause": "Pause",
-    "personalizeHowBareChatLooks": "Personalize how BareChat looks.",
-    "personalizeYourLook": "Personalize your look",
     "photos": "Photos & Videos",
     "pickAccentColorExplanation": "Pick an accent color for chat bubbles and highlights.",
     "pin": "Pin",
@@ -3119,13 +2947,10 @@
     },
     "platformSettingsTooltip": "Platform settings",
     "play": "Play",
-    "playMediaAutomaticallyTooltip": "Play media automatically",
     "pleaseChooseImageForWallpaper": "Please choose an image file for the wallpaper",
     "postAction": "Post",
     "powerLevel": "Power level",
-    "previewImagesLoadFaster": "Preview images load faster.",
     "previewLabel": "Preview",
-    "previewMessagesLookLike": "Preview: this is how your messages will look.",
     "previous": "Previous",
     "privacy": "Privacy",
     "@privacy": {
@@ -3159,8 +2984,6 @@
     },
     "recentlyUsedStickersTooltip": "Recently used stickers",
     "reduceAnimationsLabel": "Reduce animations",
-    "reducedMotionHelpsSomeUsers": "Reduced motion helps some users.",
-    "reducedMotionTurnsOffAnimations": "Reduced motion turns off animations.",
     "reject": "Reject",
     "@reject": {
         "type": "String",
@@ -3713,10 +3536,8 @@
     },
     "showHidePassword": "Show/hide password",
     "showImageCaptions": "Show image captions",
-    "showImageCaptionsDescription": "Show captions under images in messages",
     "showLess": "Show less",
     "showLinkPreviews": "Show link previews",
-    "showLinkPreviewsDescription": "Show rich previews for links in messages",
     "showMore": "Show more",
     "showOrHideVideoPlaybackControls": "Show or hide video playback controls",
     "showingMostRecent24": "Showing most recent 24",
@@ -3727,7 +3548,6 @@
         "placeholders": {}
     },
     "skipAll": "Skip All",
-    "smallerLargerLabel": "Smaller — Larger",
     "someChangesRequireRestart": "Some changes require app restart",
     "sound": "Sound",
     "sourceCode": "Source code",
@@ -3750,10 +3570,8 @@
         }
     },
     "spaceIsEmpty": "This space is empty",
-    "stateCheckFailed": "couldn't check",
     "stateChecking": "still checking…",
     "stateOff": "off",
-    "stateOn": "on",
     "status": "Status",
     "@status": {
         "type": "String",
@@ -3823,7 +3641,6 @@
     "suggestedByAdminTooltip": "Suggested by a space admin",
     "support": "Support",
     "swipeUpToSend": "Swipe up to send",
-    "systemFollowsOSExplanation": "System follows your OS; changes apply instantly across every page.",
     "systemTheme": "System",
     "@systemTheme": {
         "type": "String",
@@ -3842,8 +3659,6 @@
     "themeImported": "Theme imported",
     "themeModesTooltip": "Theme modes",
     "themeResetToDefault": "Theme reset to default",
-    "themeSavedAutomatically": "Theme is saved automatically.",
-    "themeSavedLocally": "Your theme is saved locally.",
     "themeTitle": "Theme",
     "theyDontMatch": "They Don't Match",
     "@theyDontMatch": {
@@ -4188,7 +4003,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "wallpaperAppliesImmediately": "The wallpaper applies immediately and stays set across restarts.",
     "warning": "Warning!",
     "@warning": {
         "type": "String",

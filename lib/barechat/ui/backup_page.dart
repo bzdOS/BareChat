@@ -68,14 +68,6 @@ class _BCBackupPageState extends State<BCBackupPage>
   /// Neither on nor off is known.
   bool get _undetermined => _statusUnknown || _statusChecking;
 
-  /// The one word every "State: …" line shows.
-  String _stateWord(L10n l10n) {
-    if (_status?['enabled'] == true) return l10n.stateOn;
-    if (_statusUnknown) return l10n.stateCheckFailed;
-    if (_status == null || _statusChecking) return l10n.stateChecking;
-    return l10n.stateOff;
-  }
-
   /// The account has a key backup on the server that is not active on this
   /// device (the key is missing here). Enabling backup would collide with, or
   /// replace, that backup: the only sensible step is entering the recovery key.
@@ -488,90 +480,14 @@ class _BCBackupPageState extends State<BCBackupPage>
                       ),
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    l10n.backupKeepsRecoverableNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    l10n.backupKeepsHistorySafeNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    l10n.backupStoredOnHomeserverNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                BCHoverTip(
+                  semanticsTooltip: true,
+                  message: l10n.backupStatusRecoveryTooltip,
+                  child: BCSettingsCard(children: [Column(
                         children: [
-                          Text(
-                            l10n.backupEncryptionKeysNote,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          if (!_serverBackupNotHere)
-                            Semantics(
-                              identifier: BackupIds.stateNote,
-                              container: true,
-                              child: Text(
-                              l10n.backupStateLabel(
-                                _stateWord(l10n),
-                              ),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                                key: BackupKeys.stateNote,
-                            ),
-                            ),
-                          Text(
-                            l10n.backupRestoreFromAnotherDeviceNote,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          Text(
-                            l10n.backupKeysRestoreHistoryNote,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          Text(
-                            l10n.backupRecoveryKeyRestoresHistoryNote,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    withHoverTooltip(
+ Align(
+ alignment: Alignment.centerRight,
+ child: withHoverTooltip(
                       l10n.backupHowItWorksTitle,
                       IconButton(
                         tooltip: l10n.backupHowItWorksTitle,
@@ -588,14 +504,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                         onPressed: _showBackupHelp,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                BCHoverTip(
-                  semanticsTooltip: true,
-                  message: l10n.backupStatusRecoveryTooltip,
-                  child: BCSettingsCard(children: [Column(
-                        children: [
+ ),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -698,130 +607,22 @@ class _BCBackupPageState extends State<BCBackupPage>
                               ),
                                 ],
                               ),
-                              if (!_undetermined && !_serverBackupNotHere)
-                                Tooltip(
-                                  message: l10n.backupCurrentStatusTooltip,
-                                  child: Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    label: Semantics(
-                                      identifier: BackupIds.stateChip,
-                                      container: true,
-                                      child: Text(
-                                        key: BackupKeys.stateChip,
-                                        _status?['enabled'] == true
-                                            ? l10n.backupOnChip
-                                            : l10n.backupOffChip,
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                    ),
-                                    backgroundColor: _status?['enabled'] == true
-                                        ? BCPalette.of(context).acc.withValues(alpha: 0.12)
-                                        : theme.colorScheme.onSurfaceVariant
-                                              .withValues(alpha: 0.12),
-                                    side: BorderSide.none,
-                                    avatar: _status?['enabled'] == true
-                                        ? BCIcon(
-                                            BCIcons.checkCircle,
-                                            size: 14,
-                                            color: BCPalette.of(context).acc,
-                                          )
-                                        : BCIcon(
-                                            BCIcons.pauseCircle,
-                                            size: 14,
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
-                                  ),
-                                ),
                             ],
                           ),
-                          if (_status?['enabled'] == true) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              l10n.backupUploadsContinuouslyNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupRestoreAnyDeviceNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupStoredEncryptedNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupKeysEncryptedUploadNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupEncryptedBeforeUploadNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupHomeserverCantReadNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupKeyNeverLeavesDeviceNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupAppliesThisAccountNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupNewMessagesAutoNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              l10n.backupDeletingAccountErasesNote,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                              if (_status?['enabled'] == true) ...[
+                                const SizedBox(height: BCTokens.space4),
+                                // the three things to know before trusting a
+                                // copy: who can read it, what losing the key
+                                // and deleting the account cost
+                                Text(
+                                  [
+                                    l10n.backupHomeserverCantReadNote,
+                                    l10n.backupLostKeyNote,
+                                    l10n.backupDeletingAccountErasesNote,
+                                  ].join(' '),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
                           if (_serverBackupNotHere) ...[
                             const SizedBox(height: 8),
                             Text(
@@ -843,34 +644,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                               ),
                             ),
                           ],
-                          if (!_serverBackupNotHere)
-                            BCHoverTip(
-                              semanticsTooltip: true,
-                              message: l10n.backupCurrentStateTooltip,
-                              child: Semantics(
-                                identifier: BackupIds.stateValue,
-                                container: true,
-                                child: Text(
-                                l10n.backupStateValueLabel(
-                                  _stateWord(l10n),
-                                ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                  key: BackupKeys.stateValue,
-                              ),
-                              ),
-                            ),
                           const SizedBox(height: 2),
-                          Text(
-                            l10n.backupMayTakeMinutesNote,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
                           if (_status?['enabled'] == true &&
                               _backupEnabledSince != null)
                             Tooltip(
@@ -913,7 +687,9 @@ class _BCBackupPageState extends State<BCBackupPage>
                           if (_lastUpdated != null) ...[
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
-                              child: Text(
+                              child: Tooltip(
+ message: l10n.backupStatusUpdatesTooltip,
+ child: Text(
                                 l10n.backupUpdatedLabel(
                                   '${_lastUpdated!.hour.toString().padLeft(2, '0')}:${_lastUpdated!.minute.toString().padLeft(2, '0')}',
                                 ),
@@ -922,18 +698,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                l10n.backupAutoRefreshLabel(
-                                  _autoRefreshInterval.inSeconds,
-                                ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
+),
                             ),
                           ],
                         ],
@@ -1023,222 +788,14 @@ class _BCBackupPageState extends State<BCBackupPage>
                         ],
                       ],
                     )]),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: withTooltipBoundary(Tooltip(
-                    message: l10n.backupStatusUpdatesTooltip,
-                    child: Text(
-                      l10n.backupStatusRefreshesAutoNote,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: withTooltipBoundary(Tooltip(
-                    message: l10n.backupContinuesInAppTooltip,
-                    child: Text(
-                      l10n.backupRunsBackgroundNote,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: withTooltipBoundary(Tooltip(
-                    message: l10n.backupResumesReconnectTooltip,
-                    child: Text(
-                      l10n.backupResumesReconnectTooltip,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    l10n.backupSyncsOnlineNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    l10n.backupRunsQuietlyNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                if (_status?['enabled'] == true) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer.withValues(
-                        alpha: 0.45,
-                      ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        BCIcon(
-                          BCIcons.key,
-                          size: 18,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            l10n.backupSafetyNetNote,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: theme.colorScheme.onPrimaryContainer,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (_status?['enabled'] == true &&
-                    (_status?['state'] as String? ?? '').isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Tooltip(
-                    message: l10n.backupStateTooltip,
-                    child: Text(
-                      l10n.backupStateLabel2(
-                        _stateWord(l10n),
-                      ),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
                 if (_busy) ...[
                   const SizedBox(height: 12),
                   const LinearProgressIndicator(),
                 ],
                 const SizedBox(height: 12),
-                Text(
-                  l10n.backupEncryptsKeysNote,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
                 const SizedBox(height: 16),
-                if (_status?['enabled'] == true)
-                  BCSettingsCard(children: [Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          BCSettingsTitle(l10n.backupReadinessChecklistTitle),
-                          const SizedBox(height: 4),
-                          Text(
-                            l10n.backupEverythingGreenNote,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              BCIcon(
-                                BCIcons.checkCircle,
-                                size: 18,
-                                color: BCPalette.of(context).acc,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text(l10n.backupReadyLabel)),
-                            ],
-                          ),
-                          if (_keyTested) ...[
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                BCIcon(
-                                  BCIcons.checkCircle,
-                                  size: 18,
-                                  color: BCPalette.of(context).acc,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    l10n.backupKeyVerifiedJustNowLabel,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      )]),
-                if (_status?['enabled'] == true) ...[
-                  const SizedBox(height: 8),
-                  BCSettingsCard(children: [Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          BCSettingsTitle(l10n.backupIncludesTitle),
-                          const SizedBox(height: 8),
-                          for (final item in [
-                            l10n.backupItemEncryptedKeys,
-                            l10n.backupItemDeviceVerificationKeys,
-                            l10n.backupItemRestorable,
-                          ]) ...[
-                            Row(
-                              children: [
-                                BCIcon(
-                                  BCIcons.checkCircle,
-                                  size: 18,
-                                  color: BCPalette.of(context).acc,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(child: Text(item)),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          Text(
-                            l10n.backupOnlyKeysBackedUpNote,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      )]),
-                ],
                 const SizedBox(height: 16),
                 if (_status?['enabled'] != true && !_serverBackupNotHere && !_statusChecking) ...[
-                  Text(
-                    l10n.backupEncryptsKeysNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 8),
                   if (_busy)
                     const Center(
@@ -1263,32 +820,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                       ),
                     ),
                   const SizedBox(height: 8),
-                  Text(
-                    l10n.backupStartsImmediatelyNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 8),
-                  Text(
-                    l10n.backupStoresKeysSafelyNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 8),
-                  Text(
-                    l10n.backupReEnableAnytimeNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 8),
                   Text(
                     l10n.backupLostKeyNote,
@@ -1298,29 +831,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    l10n.backupRestoreFromSignInNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 8),
-                  Text(
-                    l10n.backupRestoringHandledSignInNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 8),
-                  Text(
-                    l10n.backupSetupCrossSigningKeyBackupsNote,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 8),
                   withTooltipBoundary(Tooltip(
                     message: l10n.backupSetupCrossSigningDeviceTooltip,
@@ -1339,26 +851,6 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                   ),
                 ],
-                if (_status?['enabled'] != true && !_statusChecking) ...[
-                  const SizedBox(height: 8),
-                  BCSettingsTitle(l10n.backupHowItWorksHeading),
-                  const SizedBox(height: 8),
-                  for (final step in [
-                    l10n.backupStep1,
-                    l10n.backupStep2,
-                    l10n.backupStep3,
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        step,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                ],
                 if (_status?['enabled'] == true || _unsavedKey != null) ...[
                   const SizedBox(height: 8),
                   Tooltip(
@@ -1371,6 +863,22 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                   ),
                   const SizedBox(height: 8),
+                  if (_keyTested) ...[
+                    Row(
+                      children: [
+                        BCIcon(
+                          BCIcons.checkCircle,
+                          size: 18,
+                          color: BCPalette.of(context).acc,
+                        ),
+                        const SizedBox(width: BCTokens.space8),
+                        Expanded(
+                          child: Text(l10n.backupKeyVerifiedJustNowLabel),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BCTokens.space8),
+                  ],
                   if (_unsavedKey != null) ...[
                     withSemanticsId(
                       BackupIds.backupKeyUnsavedNote,
@@ -1457,36 +965,6 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                   ),
                 ],
-                const SizedBox(height: 24),
-                Text(
-                  l10n.backupOnlyWayToRestoreNote,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                withTooltipBoundary(Tooltip(
-                  message: l10n.backupProtectsHistoryTooltip,
-                  child: Text(
-                    l10n.backupOptionalRecommendedNote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                )),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.backupRestoreAnyDeviceNote2,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
               ],
             ),
     );
