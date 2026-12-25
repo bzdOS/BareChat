@@ -17,6 +17,7 @@ import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/session_backend.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
@@ -160,6 +161,8 @@ class BareChatBackend extends ChangeNotifier {
     _instance._resetUploadLimit();
     _instance._auth = null;
     _instance._hasSynced = false;
+    _instance._storeOpening = null;
+    _instance.openSignedOutStoreBeside = false;
     _testBackend = null;
   }
 
@@ -422,7 +425,32 @@ class BareChatBackend extends ChangeNotifier {
     _testMode = false;
   }
 
+  /// Set by start-up before the first [init]: with no session on disk, [init]
+  /// returns without waiting for the store (secure storage can take tens of
+  /// seconds on a first launch), so the sign-in form shows at once. Used up by
+  /// that call.
+  bool openSignedOutStoreBeside = false;
+
+  Future<void>? _storeOpening;
+
+  /// Completes when a store that [init] left opening is open; fails as that
+  /// opening failed. Completed already when nothing was left behind.
+  Future<void> get storeReady => _storeOpening ?? Future<void>.value();
+
+  /// [call], after a store still opening beside the sign-in form is open.
+  Future<T> _onStore<T>(Future<T> Function() call) {
+    final opening = _storeOpening;
+    return opening == null ? call() : opening.then((_) => call());
+  }
+
   Future<void> init({String? dbPath}) async {
+    // Never dispose or reopen under an opening still in flight.
+    try {
+      await _storeOpening;
+    } catch (_) {
+      // Reported by whoever waited on [storeReady].
+    }
+    _storeOpening = null;
     if (_backend != null) {
       _roomLive = false;
       _sessionNumber++;
@@ -449,39 +477,20 @@ class BareChatBackend extends ChangeNotifier {
       sessionFileFailure = sessionFileFailureLine(dbPath);
       if (sessionFileFailure != null) restoreLog(sessionFileFailure);
     }
-    diagTrace('B1 resolve store key');
-    final String? storeKey;
-    try {
-      storeKey = (dbPath != null && dbPath.isNotEmpty)
-          ? await _resolveStoreKey(dbPath)
-          : null;
-    } catch (e) {
-      // The specific reason (absent / unavailable) is logged where it is
-      // decided; anything else lands here with its message.
-      if (restoring && e is! StoreKeyUnavailableException && e is! StateError) {
-        restoreLog(restoreOtherErrorLine(dbPath, e));
-      }
-      rethrow;
+    final beside =
+        openSignedOutStoreBeside &&
+        restoring &&
+        !File('$dbPath${Platform.pathSeparator}session.json').existsSync();
+    openSignedOutStoreBeside = false;
+    if (beside) {
+      _storeOpening = _openStore(dbPath, restoring).then((_) {
+        _storeOpening = null;
+        // The core's own word on why there is no session.
+        _mirrorCoreRestoreLines();
+      })..ignore();
+    } else {
+      await _openStore(dbPath, restoring);
     }
-    diagTrace('B2 store key resolved (null=${storeKey == null}), calling native init');
-    try {
-      final opening = _backend!;
-      // Opening the store and restoring the session takes seconds on a slow
-      // machine or network: on a background isolate, never on the UI one. An
-      // ephemeral client has no store to open and nothing to restore.
-      final key = storeKey == null
-          ? const StoreKey.unencrypted()
-          : StoreKey(storeKey);
-      if (opening is RustSdkBackend && !_testMode && restoring) {
-        await opening.initOffUi(dbPath: dbPath, storeKey: key);
-      } else {
-        await opening.init(dbPath: dbPath, storeKey: key);
-      }
-    } catch (e) {
-      if (restoring) restoreLog(restoreStoreOpenFailedLine(dbPath, e));
-      rethrow;
-    }
-    diagTrace('B3 native init returned');
     // resolveMxc is a tear-off of the method below; it's fine that `_auth`
     // (which it reads) isn't assigned yet — by the time SyncUseCase actually
     // calls it (during a poll, well after init() returns), it will be.
@@ -501,7 +510,7 @@ class BareChatBackend extends ChangeNotifier {
     _forwardSessionEnded();
     _forwardSync();
     _auth = AuthUseCase(_backend!);
-    if (restoring) {
+    if (restoring && !beside) {
       if (_auth!.isLoggedIn) {
         restoreLog(restoreOkLine);
         _logFirstSyncFailureOnce();
@@ -525,6 +534,44 @@ class BareChatBackend extends ChangeNotifier {
     await _sync.initNotifications();
     diagTrace('B7 initNotifications done');
     _sync.onSync.listen((_) => notifyListeners());
+  }
+
+  /// The slow part of [init]: the store key from secure storage, then the
+  /// native open.
+  Future<void> _openStore(String? dbPath, bool restoring) async {
+    diagTrace('B1 resolve store key');
+    final String? storeKey;
+    try {
+      storeKey = (dbPath != null && dbPath.isNotEmpty)
+          ? await _resolveStoreKey(dbPath)
+          : null;
+    } catch (e) {
+      // The specific reason (absent / unavailable) is logged where it is
+      // decided; anything else lands here with its message.
+      if (restoring && e is! StoreKeyUnavailableException && e is! StateError) {
+        restoreLog(restoreOtherErrorLine(dbPath!, e));
+      }
+      rethrow;
+    }
+    diagTrace('B2 store key resolved (null=${storeKey == null}), calling native init');
+    try {
+      final opening = _backend!;
+      // Opening the store and restoring the session takes seconds on a slow
+      // machine or network: on a background isolate, never on the UI one. An
+      // ephemeral client has no store to open and nothing to restore.
+      final key = storeKey == null
+          ? const StoreKey.unencrypted()
+          : StoreKey(storeKey);
+      if (opening is RustSdkBackend && !_testMode && restoring) {
+        await opening.initOffUi(dbPath: dbPath, storeKey: key);
+      } else {
+        await opening.init(dbPath: dbPath, storeKey: key);
+      }
+    } catch (e) {
+      if (restoring) restoreLog(restoreStoreOpenFailedLine(dbPath!, e));
+      rethrow;
+    }
+    diagTrace('B3 native init returned');
   }
 
   /// Test-only: stands in for the core's in-memory log ring.
@@ -597,13 +644,13 @@ class BareChatBackend extends ChangeNotifier {
 
   // ───── Auth ─────
   Future<void> login(String hs, String user, String password) =>
-      _auth!.login(hs, user, password);
+      _onStore(() => _auth!.login(hs, user, password));
   Future<void> register(
     String hs,
     String user,
     String password, {
     String? displayName,
-  }) => _auth!.register(hs, user, password, displayName: displayName);
+  }) => _onStore(() => _auth!.register(hs, user, password, displayName: displayName));
 
   /// REQ-AUTH-XXX (relogin-after-logout): erase this device's matrix-sdk
   /// on-disk store (state, crypto identity, event cache, media cache) and
@@ -729,7 +776,7 @@ class BareChatBackend extends ChangeNotifier {
     String dbPath,
     String exportJson,
     String passphrase,
-  ) => _auth!.importSession(dbPath, exportJson, passphrase);
+  ) => _onStore(() => _auth!.importSession(dbPath, exportJson, passphrase));
 
   /// REQ-AUTH-025/027/009: retry registration after completing one UIA
   /// stage — see [MatrixBackend.registerWithAuth].
@@ -738,12 +785,12 @@ class BareChatBackend extends ChangeNotifier {
     String user,
     String password,
     Map<String, dynamic> authData,
-  ) => _auth!.registerWithAuth(hs, user, password, authData);
+  ) => _onStore(() => _auth!.registerWithAuth(hs, user, password, authData));
 
   /// REQ-AUTH-001/009/017/020: finish an SSO/CAS login after the browser
   /// redirected back with a `loginToken`.
   Future<void> loginWithToken(String hs, String loginToken) =>
-      _auth!.loginWithToken(hs, loginToken);
+      _onStore(() => _auth!.loginWithToken(hs, loginToken));
 
   /// REQ-AUTH-020: log in directly with an already-issued access token.
   Future<void> loginWithAccessToken(
@@ -751,15 +798,15 @@ class BareChatBackend extends ChangeNotifier {
     String userId,
     String deviceId,
     String accessToken,
-  ) => _auth!.loginWithAccessToken(hs, userId, deviceId, accessToken);
+  ) => _onStore(() => _auth!.loginWithAccessToken(hs, userId, deviceId, accessToken));
 
   /// REQ-AUTH-011/018: resolve a homeserver via real discovery before login.
   Future<String> discoverHomeserver(String input) =>
-      _backend!.discoverHomeserver(input);
+      _onStore(() => _backend!.discoverHomeserver(input));
 
   /// REQ-AUTH-007 step 1: request a password-reset email.
   Future<Map<String, String>> requestPasswordReset(String hs, String email) =>
-      _backend!.requestPasswordReset(hs, email);
+      _onStore(() => _backend!.requestPasswordReset(hs, email));
 
   /// REQ-AUTH-007/029: resend the password-reset email.
   Future<Map<String, String>> resendPasswordReset(
@@ -767,7 +814,7 @@ class BareChatBackend extends ChangeNotifier {
     String email,
     String clientSecret,
     int sendAttempt,
-  ) => _backend!.resendPasswordReset(hs, email, clientSecret, sendAttempt);
+  ) => _onStore(() => _backend!.resendPasswordReset(hs, email, clientSecret, sendAttempt));
 
   /// REQ-AUTH-007 step 2: complete a password reset.
   Future<void> confirmPasswordReset(
@@ -775,14 +822,14 @@ class BareChatBackend extends ChangeNotifier {
     String sid,
     String clientSecret,
     String newPassword,
-  ) => _backend!.confirmPasswordReset(hs, sid, clientSecret, newPassword);
+  ) => _onStore(() => _backend!.confirmPasswordReset(hs, sid, clientSecret, newPassword));
 
   /// REQ-AUTH-025/029: request a registration verification code by email.
   Future<Map<String, String>> requestRegistrationTokenEmail(
     String hs,
     String email,
     int sendAttempt,
-  ) => _backend!.requestRegistrationTokenEmail(hs, email, sendAttempt);
+  ) => _onStore(() => _backend!.requestRegistrationTokenEmail(hs, email, sendAttempt));
 
   /// REQ-AUTH-025/029: request a registration verification code by SMS.
   Future<Map<String, String>> requestRegistrationTokenMsisdn(
@@ -790,12 +837,12 @@ class BareChatBackend extends ChangeNotifier {
     String country,
     String phoneNumber,
     int sendAttempt,
-  ) => _backend!.requestRegistrationTokenMsisdn(
+  ) => _onStore(() => _backend!.requestRegistrationTokenMsisdn(
     hs,
     country,
     phoneNumber,
     sendAttempt,
-  );
+  ));
 
   /// REQ-AUTH-025: submit a received SMS/email verification code to
   /// whatever submit_url the two methods above returned.
@@ -804,7 +851,7 @@ class BareChatBackend extends ChangeNotifier {
     String sid,
     String clientSecret,
     String token,
-  ) => _backend!.submitVerificationToken(submitUrl, sid, clientSecret, token);
+  ) => _onStore(() => _backend!.submitVerificationToken(submitUrl, sid, clientSecret, token));
 
   // ───── Sync ─────
   Future<void> startSync({bool fromLogin = false}) async {
@@ -1451,11 +1498,11 @@ class BareChatBackend extends ChangeNotifier {
   Future<void> bootstrapCrossSigningWithPassword(String password) =>
       _backend!.bootstrapCrossSigningWithPassword(password);
   Future<String> getSsoUrl(String homeserver, String redirectUrl) =>
-      _backend!.getSsoUrl(homeserver, redirectUrl);
+      _onStore(() => _backend!.getSsoUrl(homeserver, redirectUrl));
 
   /// REQ-ARCH-001 core-bypass migration: UIA fallback web URL built in core.
   Future<String> uiaFallbackUrl(String homeserver, String stage, String session) =>
-      _backend!.uiaFallbackUrl(homeserver, stage, session);
+      _onStore(() => _backend!.uiaFallbackUrl(homeserver, stage, session));
 
   // ───── REQ-E2EE-001 / REQ-CHAT-050: interactive SAS device verification ─────
   Future<List<Map<String, dynamic>>> verificationIncoming() =>

@@ -11,6 +11,7 @@ import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/session_backend.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'dart:convert';
+import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/app/recovery_key_keeper.dart';
@@ -170,6 +171,16 @@ class SessionBackend implements BareChatBackend {
     _own();
     return _real.forgetRecoveryKey(path: path);
   }
+
+  @override
+  bool get openSignedOutStoreBeside => _real.openSignedOutStoreBeside;
+
+  @override
+  set openSignedOutStoreBeside(bool value) =>
+      _real.openSignedOutStoreBeside = value;
+
+  @override
+  Future<void> get storeReady => _real.storeReady;
 
   @override
   Future<void> init({String? dbPath}) async {

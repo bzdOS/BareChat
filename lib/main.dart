@@ -324,8 +324,27 @@ Future<void> _start(List<String> args) async {
   if (docs != null) unawaited(AgentLog.start(docs));
   diagTrace('7b dbPath=$dbPath');
 
-  final initError = await runStartupSteps(
-    [
+  // What the start-up error screen offers when the store cannot be opened.
+  Future<Widget?> storeSteps(List<Future<void> Function()> steps) =>
+      runStartupSteps(
+        steps,
+        () => main(const []),
+        hubUnsent: () => HubCore.instance.unsentIfOpen(),
+        onReset: docs == null
+            ? null
+            : () async {
+                await resetLocalData(
+                  docsDir: docs,
+                  prefs: prefs,
+                  hub: HubCore.instance,
+                );
+                main(const []);
+              },
+      );
+  // With no session there is nothing to restore: the sign-in form does not
+  // wait for secure storage, a sign-in pressed early does.
+  BareChatBackend().openSignedOutStoreBeside = true;
+  final initError = await storeSteps([
       frameDrawn,
       () => startupStep(
         () async => AppState().init(dbPath: dbPath),
@@ -333,20 +352,7 @@ Future<void> _start(List<String> args) async {
       ),
       frameDrawn,
       () => startupStep(() async => AccountManager().load(docsDir: docs)),
-    ],
-    () => main(const []),
-    hubUnsent: () => HubCore.instance.unsentIfOpen(),
-    onReset: docs == null
-        ? null
-        : () async {
-            await resetLocalData(
-              docsDir: docs,
-              prefs: prefs,
-              hub: HubCore.instance,
-            );
-            main(const []);
-          },
-  );
+  ]);
   if (initError != null) {
     runApp(initError);
     return;
@@ -438,6 +444,18 @@ Future<void> _start(List<String> args) async {
   debugPrint('BAREMAIN 8 before runApp App');
   diagTrace('8 before runApp App');
   runApp(const App());
+  // A store left opening beside the sign-in form that fails ends on the same
+  // start-up error screen.
+  unawaited(
+    storeSteps([
+      () => startupStep(
+        () => BareChatBackend().storeReady,
+        timeout: appInitStepTimeout,
+      ),
+    ]).then((failed) {
+      if (failed != null) runApp(failed);
+    }),
+  );
   // REQ-AUTH-013 (hard logout, no requirement of its own): server-ended session (hard logout) -> same local cleanup as
   // the explicit logout, then the sign-in screen with a short notice.
   // Soft end (core says keep_account): nothing is wiped; the sign-in screen
