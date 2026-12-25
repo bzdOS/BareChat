@@ -19,6 +19,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/store_key.dart';
 import 'package:barechat/barechat/startup.dart';
 import 'package:barechat/barechat/startup_error_app.dart';
@@ -141,6 +142,21 @@ void main() {
     await tester.pump();
     expect(signedIn, isTrue);
     verify(() => backend.login(any(), any(), any())).called(1);
+  });
+
+  testWidgets('a new session over a store still opening closes the old one at '
+      'once', (tester) async {
+    await start(tester);
+    final before = BareChatBackend().session;
+    final next = BareChatBackend().init();
+    expect(BareChatBackend().session, isNot(before));
+    expect(
+      () => BareChatBackend().leaveRoom('!r:localhost'),
+      throwsA(isA<SessionClosedError>()),
+    );
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    await next.then((_) {}, onError: (Object _) {});
   });
 
   testWidgets('with a session nothing is shown before the key is read', (

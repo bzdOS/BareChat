@@ -444,13 +444,20 @@ class BareChatBackend extends ChangeNotifier {
   }
 
   Future<void> init({String? dbPath}) async {
-    // Never dispose or reopen under an opening still in flight.
-    try {
-      await _storeOpening;
-    } catch (_) {
-      // Reported by whoever waited on [storeReady].
+    // Never dispose or reopen under an opening still in flight. The old session
+    // is closed before that wait; with nothing opening there is no wait at all:
+    // an action taken right after this call must not reach the old core.
+    final stillOpening = _storeOpening;
+    if (stillOpening != null) {
+      _roomLive = false;
+      _sessionNumber++;
+      try {
+        await stillOpening;
+      } catch (_) {
+        // Reported by whoever waited on [storeReady].
+      }
+      _storeOpening = null;
     }
-    _storeOpening = null;
     if (_backend != null) {
       _roomLive = false;
       _sessionNumber++;
