@@ -1469,7 +1469,7 @@ mixin ChatMediaSender on BCChatViewState {
   /// (docs/adr-local-history.md D6). Best effort; never blocks or fails a send.
   Future<void> _archiveSent(List<int> bytes) async {
     try {
-      await BareChatBackend.screen().archiveSentMedia(bytes);
+      await _backend.archiveSentMedia(bytes);
     } catch (_) {}
   }
 

@@ -119,6 +119,7 @@ class StoriesBar extends StatefulWidget {
 class _StoriesBarState extends State<StoriesBar> {
   List<StoryAuthor> _authors = const [];
   bool _loading = true;
+  final BareChatBackend _session = BareChatBackend.screen();
 
   @override
   void initState() {
@@ -149,9 +150,9 @@ class _StoriesBarState extends State<StoriesBar> {
     }
   }
 
-  static Future<List<dynamic>> _defaultFeedLoader() async {
+  Future<List<dynamic>> _defaultFeedLoader() async {
     // ignore: avoid_dynamic_calls — see file doc comment.
-    final backend = BareChatBackend.screen() as dynamic;
+    final backend = _session as dynamic;
     final Object? result = await backend.storyFeed();
     return List<dynamic>.from(result as List);
   }

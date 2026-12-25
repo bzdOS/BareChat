@@ -21,6 +21,9 @@ REFUSED = [
     "await BareChatBackend()\n    .redact(room, event);",
     "final b = BareChatBackend() as dynamic;",
     "ChatController(AppState().backend, room);",
+    "await BareChatBackend.screen().archiveSentMedia(bytes);",
+    "final b = BareChatBackend.screen() as dynamic;",
+    "await BareChatBackend.screen()\n    .redact(room, event);",
 ]
 
 

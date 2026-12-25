@@ -39,6 +39,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
   List<Map<String, dynamic>>? _receipts;
   bool _loading = true;
   Timer? _refreshTimer;
+  final BareChatBackend _backend = BareChatBackend.screen();
 
   @override
   void initState() {
@@ -55,7 +56,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
 
   Future<void> _load() async {
     try {
-      final receipts = await BareChatBackend.screen().getReceipts(
+      final receipts = await _backend.getReceipts(
         widget.roomId,
         widget.event.id,
       );

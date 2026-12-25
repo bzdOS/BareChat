@@ -6,7 +6,7 @@
 #   (BareChatBackend.screen()). Reaching the facade itself would run the action as whoever is signed in when
 #   the code gets there: after a file picker, a dialog or a timer that may be another account.
 # input: lib/barechat/ui and lib/barechat/agent/ui; optionally a root directory as argv[1].
-# output: one line per place that calls the facade or keeps it; rc 1 when there is one.
+# output: one line per place that calls the facade or keeps it, or uses a handle it has just taken; rc 1 when there is one.
 # END_AI_HEADER
 """Refuse a screen that calls or stores the unbound facade. Reading a getter through it stays allowed."""
 import pathlib
@@ -19,6 +19,9 @@ CHANGES_THE_ACCOUNT = {"lib/barechat/ui/login.dart"}
 FACADE = r"(?:BareChatBackend\(\)|(?:AppState\(\)|appState)\s*\.\s*backend)"
 # A facade not followed by a member read: called, stored, cast or passed on.
 ACTS = re.compile(FACADE + r"(?!\s*\.\s*[A-Za-z_]\w*(?![\w(<]))")
+# A handle taken on the spot is bound to whoever is signed in by then: after an await that is no
+# better than the facade. It is taken once, when the screen is opened, and kept.
+FRESH = re.compile(r"BareChatBackend\.screen\(\)\s*(?:\.|as\b)")
 
 
 def offences(root):
@@ -30,7 +33,7 @@ def offences(root):
             code = "\n".join(
                 "" if line.lstrip().startswith("//") else line for line in path.read_text().splitlines()
             )
-            for found in ACTS.finditer(code):
+            for found in sorted([*ACTS.finditer(code), *FRESH.finditer(code)], key=lambda m: m.start()):
                 yield "%s:%d" % (name, code.count("\n", 0, found.start()) + 1)
 
 

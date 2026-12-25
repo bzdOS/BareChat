@@ -158,6 +158,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   VideoPlayerController? _video;
   bool _videoErrored = false;
 
+  /// Taken when the viewer is opened: stories of one account only.
+  final BareChatBackend _session = BareChatBackend.screen();
+
   @override
   void initState() {
     super.initState();
@@ -230,16 +233,16 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     }
   }
 
-  static Future<List<dynamic>> _defaultItemsLoader(String roomId) async {
+  Future<List<dynamic>> _defaultItemsLoader(String roomId) async {
     // ignore: avoid_dynamic_calls — see file doc comment.
-    final backend = BareChatBackend.screen() as dynamic;
+    final backend = _session as dynamic;
     final Object? result = await backend.getStoryItems(roomId);
     return List<dynamic>.from(result as List);
   }
 
-  static Future<void> _defaultMarkSeen(String roomId, String eventId) async {
+  Future<void> _defaultMarkSeen(String roomId, String eventId) async {
     // ignore: avoid_dynamic_calls — see file doc comment.
-    final backend = BareChatBackend.screen() as dynamic;
+    final backend = _session as dynamic;
     await backend.markStorySeen(roomId, eventId);
   }
 
@@ -247,8 +250,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // — unlike getStoryItems/markStorySeen above, it was never behind the
   // sibling-worktree contract gap this file's doc comment describes — so
   // this calls it directly rather than through a `dynamic` cast.
-  static Future<void> _defaultDeleteStory(String roomId, String eventId) =>
-      BareChatBackend.screen().deleteStory(roomId, eventId);
+  Future<void> _defaultDeleteStory(String roomId, String eventId) =>
+      _session.deleteStory(roomId, eventId);
 
   // ── item navigation ───────────────────────────────────────────────
 
