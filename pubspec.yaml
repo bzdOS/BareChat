@@ -292,8 +292,16 @@ flutter:
           weight: 900
           style: italic
 
+# The sources in assets/logo/img are rendered from assets/logo/vector by
+# `python3 scripts/gen_logo.py`; run that first, then `dart run
+# flutter_launcher_icons`. Each platform has its own source because the
+# platforms want different shapes: iOS a square with no transparency (the system
+# rounds it), macOS a rounded square with a transparent margin, the rest a
+# rounded square.
 flutter_launcher_icons:
   image_path: assets/logo/img/logo.png
+  image_path_ios: assets/logo/img/logo_standalone.png
+  remove_alpha_ios: true
   android: true
   adaptive_icon_foreground: assets/logo/img/logo_foreground.png
   adaptive_icon_background: assets/logo/img/logo_background.png
@@ -301,13 +309,14 @@ flutter_launcher_icons:
   ios: true
   macos:
     generate: true
+    image_path: assets/logo/img/logo_macos.png
   windows:
     generate: true
   web:
     generate: true
     image_path: assets/logo/img/logo_standalone.png
     background_color: "#FFFFFF"
-    theme_color: "#41a2bc"
+    theme_color: "#0E7A5C"
 
 # MSIX packaging (Windows Store / sideload distribution), built via
 # `dart run msix:create` — see windows/README-packaging.md for the full

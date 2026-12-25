@@ -82,7 +82,8 @@ abstract class PlatformInfos {
         // fix.
       ],
       applicationIcon: ClipRRect(
-        borderRadius: BorderRadius.circular(64),
+        // The icon of the design: the corner radius is 22.5% of the side.
+        borderRadius: BorderRadius.circular(64 * 0.225),
         child: Image.asset(
           './assets/logo/mini/logo_mini.png',
           width: 64,
