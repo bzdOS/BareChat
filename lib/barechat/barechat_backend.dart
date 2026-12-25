@@ -1399,7 +1399,14 @@ class BareChatBackend extends ChangeNotifier {
   Future<String> getOwnDisplayName() => _room.getOwnDisplayName();
   Future<String> getOwnAvatarUrl() => _room.getOwnAvatarUrl();
   Future<void> setDisplayName(String name) => _room.setDisplayName(name);
-  Future<void> setOwnAvatar(String mxcUrl) => _room.setOwnAvatar(mxcUrl);
+  /// The own picture each time this app writes it ('' when removed): what
+  /// outlives the settings page, such as the rail, follows it.
+  Stream<String> get onOwnAvatarChanged => _ownAvatar.stream;
+  final _ownAvatar = StreamController<String>.broadcast();
+  Future<void> setOwnAvatar(String mxcUrl) async {
+    await _room.setOwnAvatar(mxcUrl);
+    _ownAvatar.add(mxcUrl);
+  }
 
   // ───── E2EE / Backup ─────
   Future<Map<String, dynamic>> backupState() async {

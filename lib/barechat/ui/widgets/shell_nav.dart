@@ -14,6 +14,8 @@
 //   caller decides whether that navigates. The active destination is marked
 //   selected in semantics.
 // END_SHELL_NAV
+import 'dart:async';
+
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
@@ -272,17 +274,33 @@ class _RailAvatar extends StatefulWidget {
 class _RailAvatarState extends State<_RailAvatar> {
   String? _url;
   final BareChatBackend _backend = BareChatBackend.screen();
+  StreamSubscription<String>? _changes;
+
+  /// Set once the picture was written while the first read was still out.
+  bool _changed = false;
 
   @override
   void initState() {
     super.initState();
+    _changes = _backend.onOwnAvatarChanged.listen((url) {
+      _changed = true;
+      setState(() => _url = url.isEmpty ? null : url);
+    });
     _load();
+  }
+
+  @override
+  void dispose() {
+    _changes?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
     try {
       final url = await _backend.getProfileField('avatar_url');
-      if (mounted && url != null && url.isNotEmpty) setState(() => _url = url);
+      if (mounted && !_changed && url != null && url.isNotEmpty) {
+        setState(() => _url = url);
+      }
     } catch (_) {
       // No signed-in account or no avatar set: the letter fallback stays.
     }

@@ -1195,6 +1195,9 @@ class SessionBackend implements BareChatBackend {
   }
 
   @override
+  Stream<String> get onOwnAvatarChanged => _real.onOwnAvatarChanged;
+
+  @override
   Future<void> setOwnAvatar(String mxcUrl) async {
     _own();
     return _real.setOwnAvatar(mxcUrl);

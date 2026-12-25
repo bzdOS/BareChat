@@ -19,6 +19,8 @@ import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/ui/account_switch.dart';
+import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/shell_nav.dart';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/l10n/l10n.dart';
 
@@ -37,6 +39,40 @@ class _Accounts extends MockMatrixBackend {
     }
   }
 }
+
+/// The picture of each account is its own.
+class _Pictured extends _Accounts {
+  String store = 'a.db';
+  final changed = <String, String>{};
+
+  @override
+  Future<void> init({String? dbPath, required StoreKey storeKey}) async {
+    store = dbPath!.split('/').last;
+    await super.init(dbPath: dbPath, storeKey: storeKey);
+  }
+
+  @override
+  Future<String?> getProfileField(String key) async =>
+      changed[store] ?? 'mxc://pic/$store';
+
+  @override
+  Future<void> setOwnAvatar(String mxcUrl) async => changed[store] = mxcUrl;
+}
+
+Widget _rail() => Scaffold(
+  body: Row(
+    children: [ShellRail(current: ShellTab.chats, onSelect: (_) {})],
+  ),
+);
+
+String? _railPicture(WidgetTester tester) => tester
+    .widget<BCAvatar>(
+      find.descendant(
+        of: find.byType(ShellRail),
+        matching: find.byType(BCAvatar),
+      ),
+    )
+    .avatarUrl;
 
 class _Chat extends StatefulWidget {
   const _Chat();
@@ -61,6 +97,7 @@ GoRouter _router() => GoRouter(
     GoRoute(path: '/bc/rooms', builder: (_, _) => const Scaffold()),
     GoRoute(path: '/bc/rooms/r', builder: (_, _) => const _Chat()),
     GoRoute(path: '/bc/login', builder: (_, _) => const Scaffold()),
+    GoRoute(path: '/rail', builder: (_, _) => _rail()),
     GoRoute(
       path: accountSwitchingRoute,
       pageBuilder: (_, _) =>
@@ -192,5 +229,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(_events, isEmpty);
     expect(find.byType(_Chat), findsOneWidget);
+  });
+
+  testWidgets('the rail shows the picture of the account switched to', (
+    tester,
+  ) async {
+    final router = await open(tester, _Pictured());
+    router.go('/rail');
+    await tester.pumpAndSettle();
+    expect(_railPicture(tester), 'mxc://pic/a.db');
+
+    var done = false;
+    final context = tester.element(find.byType(ShellRail));
+    unawaited(switchAccountFromUi(context, 1).whenComplete(() => done = true));
+    for (var i = 0; i < 100 && !done; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+    }
+    expect(done, isTrue, reason: _events.join(', '));
+    router.go('/rail');
+    await tester.pumpAndSettle();
+    expect(_railPicture(tester), 'mxc://pic/b.db');
+  });
+
+  testWidgets('the rail follows a picture changed or removed in the app', (
+    tester,
+  ) async {
+    final router = await open(tester, _Pictured());
+    router.go('/rail');
+    await tester.pumpAndSettle();
+    expect(_railPicture(tester), 'mxc://pic/a.db');
+
+    // the settings page writes through a screen's handle, as here
+    await BareChatBackend.screen().setOwnAvatar('mxc://pic/new');
+    await tester.pumpAndSettle();
+    expect(_railPicture(tester), 'mxc://pic/new');
+
+    await BareChatBackend.screen().setOwnAvatar('');
+    await tester.pumpAndSettle();
+    expect(_railPicture(tester), isNull);
   });
 }
