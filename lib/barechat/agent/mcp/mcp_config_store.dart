@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
 import 'package:barechat/barechat/app/secure_storage.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -55,7 +55,7 @@ class McpConfigStore {
       command = await s.read(key: _cmd);
       args = await s.read(key: _args);
     } catch (e) {
-      debugPrint('BareChat: MCP command not read (${e.runtimeType})');
+      AgentLog.error('McpConfigStore', 'command_not_read', cause: e.runtimeType);
     }
     return McpStdioConfig(
       command ?? p.getString(_cmd) ?? '',
