@@ -184,6 +184,12 @@ void main() {
     final guard = _GuardBackend();
     BareChatBackend.injectTestBackend(guard);
     BareChatBackend().storeKeys = _SlowStoreKeys();
+    when(
+      () => guard.pruneMediaCache(
+        maxAgeSecs: any(named: 'maxAgeSecs'),
+        maxTotalMb: any(named: 'maxTotalMb'),
+      ),
+    ).thenAnswer((_) async => 0);
     guard.calls.clear();
     guard.early.clear();
 
