@@ -122,6 +122,11 @@ class BareChatBackend extends ChangeNotifier {
   static bool _testMode = false;
   static MatrixBackend? _testBackend;
 
+  /// The client [init] makes; replaced by tests that start from a process
+  /// where nothing has started yet (an injected one comes with its sync).
+  @visibleForTesting
+  static MatrixBackend Function() newBackend = RustSdkBackend.new;
+
   /// Test-only: inject a mock backend. Resets singleton state.
   @visibleForTesting
   static void injectTestBackend(MatrixBackend mock) {
@@ -462,12 +467,12 @@ class BareChatBackend extends ChangeNotifier {
       _roomLive = false;
       _sessionNumber++;
       _forgetSessionMedia();
-      _sync.stop();
+      _syncOrNull?.stop();
       _backend?.dispose();
     }
     _dbPath = dbPath;
     if (!_testMode) {
-      _backend = RustSdkBackend();
+      _backend = newBackend();
     } else if (_backend == null && _testBackend != null) {
       _backend = _testBackend;
     }
@@ -685,7 +690,7 @@ class BareChatBackend extends ChangeNotifier {
     //    half-deleted directory on the next login.
     _roomLive = false;
     _sessionNumber++;
-    _sync.stop();
+    _syncOrNull?.stop();
     backend.dispose();
     _backend = null;
     _resetUploadLimit();
