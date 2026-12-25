@@ -5,6 +5,7 @@
 // START_PLATFORM_SETTINGS
 /// purpose: Desktop platform settings — cursor blink, window appearance.
 // END_PLATFORM_SETTINGS
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
@@ -13,6 +14,7 @@ import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/config/app_config.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -62,116 +64,108 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
           ),
         ),
       ),
-      body: ListView(
+      body: BCSettingsList(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.only(bottom: BCTokens.space4),
             child: Text(
               l10n.settingsSpecificToThisDevice,
               style: TextStyle(fontSize: 13, color: muted),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: EdgeInsets.zero,
             child: Text(
               l10n.changesApplyImmediately,
               style: TextStyle(fontSize: 13, color: muted),
             ),
           ),
-          const Divider(),
-          SwitchListTile(
-            title: Text(l10n.oledDarkMode),
-            subtitle: Text(l10n.oledDarkModeDescription),
-            value: _app.boolOf(SettingKeys.oledMode),
-            onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.oledMode, v)),
-            secondary: const Icon(Icons.dark_mode),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.palette),
-            title: Text(l10n.windowTheme),
-            subtitle: Text(l10n.windowThemeDescription),
-            // REQ-PLAT-005: real, not a no-op — persists the choice and
-            // applies it immediately to the native GTK window chrome (see
-            // WindowTheme.apply's doc for exactly what "applies" means).
-            trailing: DropdownButton<String>(
-              value: _app.stringOf(SettingKeys.windowTheme),
-              items: [
-                DropdownMenuItem(
-                  value: 'system',
-                  child: Text(l10n.systemTheme),
-                ),
-                DropdownMenuItem(value: 'dark', child: Text(l10n.darkTheme)),
-                DropdownMenuItem(value: 'light', child: Text(l10n.lightTheme)),
-              ],
-              onChanged: (v) {
-                if (v == null) return;
-                final was = _app.stringOf(SettingKeys.windowTheme);
-                storeChoice(
-                  context,
-                  () => _app.setString(SettingKeys.windowTheme, v),
-                  revert: () => WindowTheme.apply(was),
-                );
-                WindowTheme.apply(v);
-              },
+          const SizedBox(height: BCTokens.space12),
+          BCSettingsCard(separated: true, children: [
+            SwitchListTile(
+              title: Text(l10n.oledDarkMode),
+              subtitle: Text(l10n.oledDarkModeDescription),
+              value: _app.boolOf(SettingKeys.oledMode),
+              onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.oledMode, v)),
+              secondary: const BCSettingsPlate(Icon(Icons.dark_mode)),
             ),
-          ),
-          const Divider(),
-          SwitchListTile(
-            title: Text(l10n.autoHideTitleBar),
-            subtitle: Text(l10n.autoHideTitleBarDescription),
-            // REQ-PLAT-005: real, not a no-op — persists the choice and
-            // applies it immediately to the native GTK window chrome (see
-            // AutoHideTitlebar.apply's doc for exactly what "applies" means).
-            value: _app.boolOf(SettingKeys.autoHideTitlebar),
-            onChanged: (v) {
-              storeChoice(
-                context,
-                () => _app.setBool(SettingKeys.autoHideTitlebar, v),
-                revert: () => AutoHideTitlebar.apply(!v),
-              );
-              AutoHideTitlebar.apply(v);
-            },
-            secondary: const Icon(Icons.fullscreen),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text(l10n.someChangesRequireRestart),
-            subtitle: Text(l10n.restartToApplyChanges),
-          ),
-          ListTile(
-            leading: const Icon(Icons.folder_outlined),
-            title: Text(l10n.settingsStoredPerAccount),
-            subtitle: Text(l10n.changesApplyToActiveAccountOnly),
-          ),
-          ListTile(
-            leading: const Icon(Icons.bug_report),
-            title: Text(l10n.reportDesktopIssue),
-            onTap: () => _openUrl(AppConfig.supportUrl),
-          ),
-          const Divider(),
-          Tooltip(
-            message: l10n.aboutBareChatTooltip,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(
-                l10n.about,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+            ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.palette)),
+              title: Text(l10n.windowTheme),
+              subtitle: Text(l10n.windowThemeDescription),
+              // REQ-PLAT-005: real, not a no-op — persists the choice and
+              // applies it immediately to the native GTK window chrome (see
+              // WindowTheme.apply's doc for exactly what "applies" means).
+              trailing: DropdownButton<String>(
+                value: _app.stringOf(SettingKeys.windowTheme),
+                items: [
+                  DropdownMenuItem(
+                    value: 'system',
+                    child: Text(l10n.systemTheme),
+                  ),
+                  DropdownMenuItem(value: 'dark', child: Text(l10n.darkTheme)),
+                  DropdownMenuItem(value: 'light', child: Text(l10n.lightTheme)),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  final was = _app.stringOf(SettingKeys.windowTheme);
+                  storeChoice(
+                    context,
+                    () => _app.setString(SettingKeys.windowTheme, v),
+                    revert: () => WindowTheme.apply(was),
+                  );
+                  WindowTheme.apply(v);
+                },
               ),
             ),
-          ),
-          Tooltip(
-            message: l10n.appVersionTooltip,
-            child: ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: Text(l10n.appVersionLabel(_version ?? '…')),
-              subtitle: Text(l10n.basedOnFluffyChat),
+            SwitchListTile(
+              title: Text(l10n.autoHideTitleBar),
+              subtitle: Text(l10n.autoHideTitleBarDescription),
+              // REQ-PLAT-005: real, not a no-op — persists the choice and
+              // applies it immediately to the native GTK window chrome (see
+              // AutoHideTitlebar.apply's doc for exactly what "applies" means).
+              value: _app.boolOf(SettingKeys.autoHideTitlebar),
+              onChanged: (v) {
+                storeChoice(
+                  context,
+                  () => _app.setBool(SettingKeys.autoHideTitlebar, v),
+                  revert: () => AutoHideTitlebar.apply(!v),
+                );
+                AutoHideTitlebar.apply(v);
+              },
+              secondary: const BCSettingsPlate(Icon(Icons.fullscreen)),
             ),
+          ]),
+          BCSettingsCard(separated: true, children: [
+            ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.info_outline)),
+              title: Text(l10n.someChangesRequireRestart),
+              subtitle: Text(l10n.restartToApplyChanges),
+            ),
+            ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.folder_outlined)),
+              title: Text(l10n.settingsStoredPerAccount),
+              subtitle: Text(l10n.changesApplyToActiveAccountOnly),
+            ),
+            ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.bug_report)),
+              title: Text(l10n.reportDesktopIssue),
+              onTap: () => _openUrl(AppConfig.supportUrl),
+            ),
+          ]),
+          BCSettingsCard(
+            title: l10n.about,
+            tooltip: l10n.aboutBareChatTooltip,
+            children: [
+              Tooltip(
+                message: l10n.appVersionTooltip,
+                child: ListTile(
+                  leading: const BCSettingsPlate(Icon(Icons.info_outline)),
+                  title: Text(l10n.appVersionLabel(_version ?? '…')),
+                  subtitle: Text(l10n.basedOnFluffyChat),
+                ),
+              ),
+            ],
           ),
         ],
       ),

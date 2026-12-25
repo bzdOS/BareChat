@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:barechat/barechat/features/download_history.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -121,12 +122,12 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
                 ),
               ),
             )
-          : ListView.builder(
+          : BCSettingsList.builder(
               itemCount: _entries.length,
               itemBuilder: (context, i) {
                 final entry = _entries[i];
-                return ListTile(
-                  leading: Icon(_iconFor(entry)),
+                return BCSettingsCard(children: [ListTile(
+                  leading: BCSettingsPlate(Icon(_iconFor(entry))),
                   title: Text(
                     entry.filename,
                     maxLines: 1,
@@ -154,7 +155,7 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
                       ),
                     ],
                   ),
-                );
+                )]);
               },
             ),
     );

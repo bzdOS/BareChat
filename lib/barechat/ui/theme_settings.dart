@@ -20,6 +20,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/color_value.dart';
 import 'package:barechat/widgets/theme_builder.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -514,10 +515,8 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
   Widget _buildAccentSection() {
     final current = _accent ?? _defaultAccent;
     final l10n = L10n.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return BCSettingsCard(
       children: [
-        const Divider(),
         ListTile(
           leading: CircleAvatar(backgroundColor: current),
           title: Text(l10n.accentColorTitle),
@@ -528,7 +527,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          padding: const EdgeInsets.only(top: BCTokens.space4),
           child: Tooltip(
             message: l10n.highlightColorTooltip,
             child: Text(
@@ -541,7 +540,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -553,7 +552,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Row(
             children: [
               Container(
@@ -573,7 +572,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Text(
             l10n.pickAccentColorExplanation,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -582,7 +581,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.only(top: BCTokens.space12, bottom: BCTokens.space4),
           child: BCHoverTip(
             semanticsTooltip: true,
             message: l10n.bubbleStyleTooltip,
@@ -597,7 +596,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Text(
             l10n.bubbleRadiusFollowsAccent,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -606,7 +605,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Text(
             l10n.accentTintsBubblesAndHighlights,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -615,7 +614,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Text(
             l10n.accentTintsWholeUI,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -624,7 +623,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Text(
             l10n.accentAppliesToAllScreens,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -714,17 +713,15 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
         ? Theme.of(context).colorScheme.surface
         : Color(_chatBackground);
     final l10n = L10n.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return BCSettingsCard(
       children: [
-        const Divider(),
         ListTile(
           leading: CircleAvatar(backgroundColor: current),
           title: Text(l10n.chatBackgroundTitle),
           subtitle: Text(l10n.backgroundTintSubtitle),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -736,7 +733,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.only(bottom: BCTokens.space8),
           child: Text(
             l10n.chatBackgroundTintExplanation,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -779,7 +776,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
           child: Wrap(
             spacing: 12,
             runSpacing: 8,
@@ -809,7 +806,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.only(bottom: BCTokens.space8),
           child: Text(
             l10n.wallpaperAppliesImmediately,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -827,68 +824,57 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
         ? Theme.of(context).colorScheme.surface
         : Color(_chatBackground);
     final l10n = L10n.of(context);
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.previewLabel,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 12),
-            Container(
-              height: 72,
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(BCTokens.radiusCard),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 24,
-                      height: 24,
+    return BCSettingsCard(
+      title: l10n.previewLabel,
+      children: [
+        Container(
+          height: 72,
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(BCTokens.radiusCard),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: accent,
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(BCTokens.radiusCard),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accent,
-                            borderRadius: BorderRadius.circular(BCTokens.radiusCard),
-                          ),
-                          child: Text(
-                            l10n.sampleMessage,
-                            style: TextStyle(
-                              // Fixed on purpose: white text on the arbitrary swatch being previewed.
-                              color: BCTokens.light.accInk,
-                              fontSize: _fontSize,
-                            ),
-                          ),
+                      child: Text(
+                        l10n.sampleMessage,
+                        style: TextStyle(
+                          // Fixed on purpose: white text on the arbitrary swatch being previewed.
+                          color: BCTokens.light.accInk,
+                          fontSize: _fontSize,
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -908,6 +894,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 l10n.personalizeYourLook,
                 style: TextStyle(
                   fontSize: BCTokens.sizeBodySmall,
+                  fontWeight: FontWeight.w400,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -925,10 +912,10 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
           ),
         ],
       ),
-      body: ListView(
+      body: BCSettingsList(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.symmetric(vertical: BCTokens.space12),
             child: Text(
               l10n.personalizeHowBareChatLooks,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -937,311 +924,287 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
             ),
           ),
           _buildPreviewCard(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Tooltip(
-              message: l10n.themeModesTooltip,
-              child: Text(
-                l10n.appearanceLabel,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBody,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+          BCSettingsCard(
+            title: l10n.appearanceLabel,
+            tooltip: l10n.themeModesTooltip,
+            children: [
+              Tooltip(
+                message: l10n.useLightColorsTooltip,
+                child: ListTile(
+                  title: Text(l10n.lightTheme),
+                  subtitle: Text(l10n.alwaysLightTheme),
+                  leading: const BCSettingsPlate(Icon(Icons.light_mode)),
+                  trailing: _mode == ThemeMode.light
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => _setMode(ThemeMode.light),
                 ),
               ),
-            ),
-          ),
-          Tooltip(
-            message: l10n.useLightColorsTooltip,
-            child: ListTile(
-              title: Text(l10n.lightTheme),
-              subtitle: Text(l10n.alwaysLightTheme),
-              leading: const Icon(Icons.light_mode),
-              trailing: _mode == ThemeMode.light
-                  ? const Icon(Icons.check)
-                  : null,
-              onTap: () => _setMode(ThemeMode.light),
-            ),
-          ),
-          Tooltip(
-            message: l10n.useDarkThemeTooltip,
-            child: ListTile(
-              title: Text(l10n.darkTheme),
-              subtitle: Text(l10n.alwaysDarkTheme),
-              leading: const Icon(Icons.dark_mode),
-              trailing: _mode == ThemeMode.dark
-                  ? const Icon(Icons.check)
-                  : null,
-              onTap: () => _setMode(ThemeMode.dark),
-            ),
-          ),
-          Tooltip(
-            message: l10n.followOSThemeTooltip,
-            child: ListTile(
-              title: Text(l10n.systemTheme),
-              subtitle: Text(l10n.followOSSetting),
-              leading: const Icon(Icons.brightness_auto),
-              trailing: _mode == ThemeMode.system
-                  ? const Icon(Icons.check)
-                  : null,
-              onTap: () => _setMode(ThemeMode.system),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.systemFollowsOSExplanation,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.darkModeUsesLessLightExplanation,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const Divider(),
-          SwitchListTile(
-            title: Text(l10n.oledDarkPureBlack),
-            subtitle: Text(l10n.oledDarkModeDescription),
-            value: _oled,
-            onChanged: _setOled,
-            secondary: const Icon(Icons.circle),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.oledUsesPureBlackExplanation,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Tooltip(
-            message: l10n.tighterSpacingTooltip,
-            child: SwitchListTile(
-              title: Text(l10n.compactModeLabel),
-              subtitle: Text(l10n.tighterSpacingTooltip),
-              value: _compact,
-              onChanged: _setCompact,
-              secondary: const Icon(Icons.space_bar),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(
-              l10n.accessibilityLabel,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBody,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Tooltip(
-            message: l10n.turnOffMotionEffectsTooltip,
-            child: SwitchListTile(
-              title: Text(l10n.reduceAnimationsLabel),
-              subtitle: Text(l10n.lessMotionInUI),
-              value: _reduceAnimations,
-              onChanged: _setReduceAnimations,
-              secondary: const Icon(Icons.motion_photos_off),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.reducedMotionTurnsOffAnimations,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.reducedMotionHelpsSomeUsers,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Tooltip(
-              message: l10n.adjustMessageTextSizeTooltip,
-              child: Text(
-                l10n.fontSize,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBody,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              Tooltip(
+                message: l10n.useDarkThemeTooltip,
+                child: ListTile(
+                  title: Text(l10n.darkTheme),
+                  subtitle: Text(l10n.alwaysDarkTheme),
+                  leading: const BCSettingsPlate(Icon(Icons.dark_mode)),
+                  trailing: _mode == ThemeMode.dark
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => _setMode(ThemeMode.dark),
                 ),
               ),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.format_size),
-            title: Text(l10n.messageFontSize),
-            subtitle: Tooltip(
-              message: l10n.messageFontSizeInPixelsTooltip,
-              child: Text(
-                l10n.fontSizePixels(
-                  _fontSize % 1 == 0
-                      ? '${_fontSize.toInt()}'
-                      : _fontSize.toStringAsFixed(1),
+              Tooltip(
+                message: l10n.followOSThemeTooltip,
+                child: ListTile(
+                  title: Text(l10n.systemTheme),
+                  subtitle: Text(l10n.followOSSetting),
+                  leading: const BCSettingsPlate(Icon(Icons.brightness_auto)),
+                  trailing: _mode == ThemeMode.system
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => _setMode(ThemeMode.system),
                 ),
               ),
-            ),
-            // Incidental fix, unrelated to any of this pass's assigned
-            // requirements: ListTile constrains `trailing` to a fixed content
-            // height (56px here) that this Slider+label Column's own
-            // intrinsic height exceeds by 10px, producing a permanent
-            // "RenderFlex overflowed by 10.0 pixels on the bottom" on every
-            // build (reproducible with a single plain pump, not device- or
-            // scale-specific) — found incidentally while adding REQ-THEME-025
-            // coverage below on this same page, which needs to scroll past
-            // this exact row. FittedBox scales the whole control down to fit
-            // its slot rather than silently clipping it; nothing is removed.
-            trailing: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 140,
-                    child: BCHoverTip(
-                      semanticsTooltip: true,
-                      message: l10n.messageFontSize,
-                      child: BCSlider(
-                        value: _fontSize.clamp(11, 22),
-                        min: 11,
-                        max: 22,
-                        divisions: 11,
-                        label: _fontSize.toString(),
-                        onChanged: _setFontSize,
-                      ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                child: Text(
+                  l10n.systemFollowsOSExplanation,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                child: Text(
+                  l10n.darkModeUsesLessLightExplanation,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          BCSettingsCard(
+            children: [
+              SwitchListTile(
+                title: Text(l10n.oledDarkPureBlack),
+                subtitle: Text(l10n.oledDarkModeDescription),
+                value: _oled,
+                onChanged: _setOled,
+                secondary: const BCSettingsPlate(Icon(Icons.circle)),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                child: Text(
+                  l10n.oledUsesPureBlackExplanation,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: l10n.tighterSpacingTooltip,
+                child: SwitchListTile(
+                  title: Text(l10n.compactModeLabel),
+                  subtitle: Text(l10n.tighterSpacingTooltip),
+                  value: _compact,
+                  onChanged: _setCompact,
+                  secondary: const BCSettingsPlate(Icon(Icons.space_bar)),
+                ),
+              ),
+            ],
+          ),
+          BCSettingsCard(
+            title: l10n.accessibilityLabel,
+            children: [
+              Tooltip(
+                message: l10n.turnOffMotionEffectsTooltip,
+                child: SwitchListTile(
+                  title: Text(l10n.reduceAnimationsLabel),
+                  subtitle: Text(l10n.lessMotionInUI),
+                  value: _reduceAnimations,
+                  onChanged: _setReduceAnimations,
+                  secondary: const BCSettingsPlate(Icon(Icons.motion_photos_off)),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                child: Text(
+                  l10n.reducedMotionTurnsOffAnimations,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                child: Text(
+                  l10n.reducedMotionHelpsSomeUsers,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          BCSettingsCard(
+            title: l10n.fontSize,
+            tooltip: l10n.adjustMessageTextSizeTooltip,
+            children: [
+              ListTile(
+                leading: const BCSettingsPlate(Icon(Icons.format_size)),
+                title: Text(l10n.messageFontSize),
+                subtitle: Tooltip(
+                  message: l10n.messageFontSizeInPixelsTooltip,
+                  child: Text(
+                    l10n.fontSizePixels(
+                      _fontSize % 1 == 0
+                          ? '${_fontSize.toInt()}'
+                          : _fontSize.toStringAsFixed(1),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      l10n.smallerLargerLabel,
-                      style: TextStyle(
-                        fontSize: BCTokens.sizeMeta,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                // Incidental fix, unrelated to any of this pass's assigned
+                // requirements: ListTile constrains `trailing` to a fixed content
+                // height (56px here) that this Slider+label Column's own
+                // intrinsic height exceeds by 10px, producing a permanent
+                // "RenderFlex overflowed by 10.0 pixels on the bottom" on every
+                // build (reproducible with a single plain pump, not device- or
+                // scale-specific) — found incidentally while adding REQ-THEME-025
+                // coverage below on this same page, which needs to scroll past
+                // this exact row. FittedBox scales the whole control down to fit
+                // its slot rather than silently clipping it; nothing is removed.
+                trailing: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 140,
+                        child: BCHoverTip(
+                          semanticsTooltip: true,
+                          message: l10n.messageFontSize,
+                          child: BCSlider(
+                            value: _fontSize.clamp(11, 22),
+                            min: 11,
+                            max: 22,
+                            divisions: 11,
+                            label: _fontSize.toString(),
+                            onChanged: _setFontSize,
+                          ),
+                        ),
                       ),
-                    ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          l10n.smallerLargerLabel,
+                          style: TextStyle(
+                            fontSize: BCTokens.sizeMeta,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.previewMessagesLookLike,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                child: Text(
+                  l10n.previewMessagesLookLike,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.fontSizePreviewShowsMessages,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                child: Text(
+                  l10n.fontSizePreviewShowsMessages,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.fontSizeAffectsReadability,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space8),
+                child: Text(
+                  l10n.fontSizeAffectsReadability,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
           _buildAccentSection(),
           _buildChatBackgroundSection(),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: OutlinedButton.icon(
-              onPressed: _resetToDefault,
-              icon: const Icon(Icons.restart_alt),
-              label: Text(l10n.resetToDefaultButton),
-            ),
-          ),
-          // REQ-THEME-025 (FC #1572/#2589): customize appearance via a theme
-          // file — export the current theme (accent, background, OLED,
-          // compact, reduced-animations, font size, mode) to a JSON file, or
-          // import one someone else exported (or you saved earlier on another
-          // device).
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Tooltip(
-              message: l10n.saveCurrentThemeToFileTooltip,
-              child: Text(
-                l10n.themeFileLabel,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBody,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+          BCSettingsCard(
+            children: [
+              Padding(
+                padding: EdgeInsets.zero,
+                child: OutlinedButton.icon(
+                  onPressed: _resetToDefault,
+                  icon: const Icon(Icons.restart_alt),
+                  label: Text(l10n.resetToDefaultButton),
                 ),
               ),
-            ),
+              // REQ-THEME-025 (FC #1572/#2589): customize appearance via a theme
+              // file — export the current theme (accent, background, OLED,
+              // compact, reduced-animations, font size, mode) to a JSON file, or
+              // import one someone else exported (or you saved earlier on another
+              // device).
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                Tooltip(
-                  message: l10n.saveCurrentThemeToJsonTooltip,
-                  child: OutlinedButton.icon(
-                    onPressed: _exportThemeBusy ? null : _exportTheme,
-                    icon: const Icon(Icons.upload_file),
-                    label: Text(l10n.exportThemeToFile),
+          BCSettingsCard(
+            title: l10n.themeFileLabel,
+            tooltip: l10n.saveCurrentThemeToFileTooltip,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    Tooltip(
+                      message: l10n.saveCurrentThemeToJsonTooltip,
+                      child: OutlinedButton.icon(
+                        onPressed: _exportThemeBusy ? null : _exportTheme,
+                        icon: const Icon(Icons.upload_file),
+                        label: Text(l10n.exportThemeToFile),
+                      ),
+                    ),
+                    BCHoverTip(
+                      semanticsTooltip: true,
+                      message: l10n.loadThemeFromJsonTooltip,
+                      child: OutlinedButton.icon(
+                        onPressed: _importThemeBusy ? null : _importTheme,
+                        icon: const Icon(Icons.file_open),
+                        label: Text(l10n.importThemeFromFile),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space16),
+                child: Text(
+                  l10n.themeSavedAutomatically,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                BCHoverTip(
-                  semanticsTooltip: true,
-                  message: l10n.loadThemeFromJsonTooltip,
-                  child: OutlinedButton.icon(
-                    onPressed: _importThemeBusy ? null : _importTheme,
-                    icon: const Icon(Icons.file_open),
-                    label: Text(l10n.importThemeFromFile),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: BCTokens.space16),
+                child: Text(
+                  l10n.themeSavedLocally,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Text(
-              l10n.themeSavedAutomatically,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Text(
-              l10n.themeSavedLocally,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+            ],
           ),
         ],
       ),

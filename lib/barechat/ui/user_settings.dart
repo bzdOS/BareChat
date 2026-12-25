@@ -10,8 +10,7 @@ import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
-import 'package:barechat/barechat/generated/design_tokens.g.dart'
-    show BCPalette;
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -141,50 +140,25 @@ class BCUserSettingsState extends State<BCUserSettings> {
   static Widget _fullWidth(Widget row) =>
       SizedBox(width: double.infinity, child: row);
 
-  /// One heading style for every section of the page: a titled block with the
-  /// same gap above it, instead of 12pt captions that looked like body text
-  /// and sat 8, 16 or 24 px below the previous block.
-  Widget _sectionHeader(
-    ThemeData theme,
-    String text, {
-    String? tooltip,
-    Key? key,
-    double top = 28,
-  }) {
-    final label = Text(
-      text,
-      key: key,
-      style: theme.textTheme.titleSmall?.copyWith(
-        color: theme.colorScheme.primary,
-      ),
-    );
-    return _SectionStart(
-      child: Padding(
-        padding: EdgeInsets.only(top: top, bottom: 8),
-        child: Semantics(
-          header: true,
-          child: tooltip == null
-              ? label
-              : BCHoverTip(
-                  message: tooltip,
-                  semanticsTooltip: true,
-                  child: label,
-                ),
-        ),
-      ),
-    );
-  }
+  /// The heading that opens a section, on every section alike.
+  Widget _sectionHeader(String text, {String? tooltip, Key? key}) =>
+      _SectionStart(
+        child: BCSettingsTitle(text, textKey: key, tooltip: tooltip),
+      );
 
-  /// In a wide window every section sits on a card of its own.
-  static List<Widget> _carded(BuildContext context, List<Widget> rows) {
-    final full = rows.map(_fullWidth).toList();
-    if (MediaQuery.sizeOf(context).width < settingsNavFrom) return full;
-    final groups = <List<Widget>>[[]];
-    for (final (i, row) in rows.indexed) {
-      if (row is _SectionStart && groups.last.isNotEmpty) groups.add([]);
-      groups.last.add(full[i]);
+  /// Every section sits on a card of its own. What comes before the first
+  /// section — the loading line, the server banner — is a notice, not a group.
+  static List<Widget> _carded(List<Widget> rows) {
+    final notices = <Widget>[];
+    final groups = <List<Widget>>[];
+    for (final row in rows) {
+      if (row is _SectionStart) groups.add([]);
+      (groups.isEmpty ? notices : groups.last).add(_fullWidth(row));
     }
-    return [for (final group in groups) BCSettingsCard(children: group)];
+    return [
+      ...notices,
+      for (final group in groups) BCSettingsCard(children: group),
+    ];
   }
 
   /// What the avatar's letter fallback shows: the display name when the server
@@ -524,7 +498,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
               AccountSwitchIds.accountSwitchLogout,
               ListTile(
                 key: AccountSwitchKeys.accountSwitchLogout,
-                leading: const Icon(Icons.logout),
+                leading: const BCSettingsPlate(Icon(Icons.logout)),
                 title: Text(l10n.logout),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -1205,13 +1179,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
         ),
         title: Semantics(
           header: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.account_box),
-              const SizedBox(width: 8),
-              Text(l10n.settings),
-            ],
+          // the list beside a wide page already says "Settings"
+          child: Text(
+            MediaQuery.sizeOf(context).width >= settingsNavFrom
+                ? l10n.chatViewProfileItem
+                : l10n.settings,
           ),
         ),
       ),
@@ -1221,18 +1193,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
       // spinner in the profile section instead.
       body: _error != null
           ? Center(child: Text(l10n.errorWithMessage(_error!)))
-          : Center(
-              // A wide window must not stretch the buttons across it.
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560 + 80),
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  // Один стиль на всю страницу: подпись над содержимым,
-                  // обе слева, абзацы слева. Ширину каждому ребёнку задаёт
-                  // _fullWidth ниже — иначе выравнивание приходит из дефолта
-                  // ScrollView (по центру), и одни и те же секции выглядят
-                  // прижатыми влево, а другие — по центру.
-                  children: _carded(context, [
+          : BCSettingsList(
+              // Один стиль на всю страницу: подпись над содержимым,
+              // обе слева, абзацы слева. Ширину каждому ребёнку задаёт
+              // _fullWidth ниже — иначе выравнивание приходит из дефолта
+              // ScrollView (по центру), и одни и те же секции выглядят
+              // прижатыми влево, а другие — по центру.
+              children: _carded([
                     if (_loading)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -1295,10 +1262,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           ),
                         ),
                       ),
-                    _sectionHeader(
-                      theme,
-                      l10n.userSettingsYourPublicProfile,
-                      top: 8,
+                    _sectionHeader(l10n.userSettingsYourPublicProfile,
                     ),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
@@ -1483,13 +1447,15 @@ class BCUserSettingsState extends State<BCUserSettings> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(
-                                        _backend.userId ?? '',
-                                        style: TextStyle(
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                          fontSize: 13,
+                                      Flexible(
+                                        child: Text(
+                                          _backend.userId ?? '',
+                                          style: TextStyle(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            fontSize: 13,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 4),
@@ -1518,11 +1484,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _sectionHeader(
-                            theme,
-                            l10n.userSettingsSessionLabel,
+                          _sectionHeader(l10n.userSettingsSessionLabel,
                             tooltip: l10n.userSettingsSessionTooltip,
-                            top: 12,
                           ),
                           Align(
                             alignment: Alignment.centerLeft,
@@ -1604,9 +1567,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ],
                       ),
                     ),
-                    _sectionHeader(
-                      theme,
-                      l10n.userSettingsDisplayNameWhatOthersSee,
+                    _sectionHeader(l10n.userSettingsDisplayNameWhatOthersSee,
                     ),
                     // Tooltip с тем же смыслом, что заголовок секции выше,
                     // убран: два объяснения одного и того же на расстоянии
@@ -1715,7 +1676,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       alignment: Alignment.centerRight,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
-                        child: FilledButton.tonal(
+                        child: FilledButton(
                           onPressed: _saving || _displayNameFetchFailed
                               ? null
                               : _saveDisplayName,
@@ -1738,11 +1699,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                    _sectionHeader(
-                      theme,
-                      l10n.userSettingsCustomProfileFields,
+                    _sectionHeader(l10n.userSettingsCustomProfileFields,
                       tooltip: l10n.userSettingsExtraFieldsTooltip,
-                      top: 28,
                     ),
                     if (_fieldsLoading)
                       const Padding(
@@ -1780,6 +1738,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         Card(
                           child: ListTile(
                             dense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: BCTokens.space12,
+                            ),
                             title: Text(field['key'] ?? ''),
                             subtitle: Text(field['value'] ?? ''),
                             trailing: Row(
@@ -1823,7 +1784,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           ),
                         ),
                       ),
-                    _sectionHeader(theme, l10n.userSettingsMoreSettings),
+                    _sectionHeader(l10n.userSettingsMoreSettings),
                     ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
@@ -1906,11 +1867,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     WhatsNewButton(
                       onPressed: () => context.push('/bc/whatsnew'),
                     ),
-                    _sectionHeader(
-                      theme,
-                      l10n.appearanceLabel,
+                    _sectionHeader(l10n.appearanceLabel,
                       tooltip: l10n.userSettingsHowTheAppLooks,
-                      top: 28,
                     ),
                     Padding(
                       padding: EdgeInsets.zero,
@@ -1944,11 +1902,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         label: Text(l10n.themeTitle),
                       ),
                     ),
-                    _sectionHeader(
-                      theme,
-                      l10n.userSettingsPreferences,
+                    _sectionHeader(l10n.userSettingsPreferences,
                       tooltip: l10n.userSettingsPreferencesTooltip,
-                      top: 28,
                     ),
                     LayoutBuilder(
                       builder: (context, box) {
@@ -2011,7 +1966,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           // buttons; the default 16 px inset put this row
                           // 16 px right of everything around it.
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.language),
+                          leading: const BCSettingsPlate(Icon(Icons.language)),
                           title: Text(l10n.userSettingsLanguage),
                           subtitle: narrow ? languagePicker : null,
                           // ListTile throws in layout (blanking the whole screen
@@ -2030,22 +1985,19 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         );
                       },
                     ),
-                    _sectionHeader(
-                      theme,
-                      l10n.security,
+                    _sectionHeader(l10n.security,
                       tooltip: l10n.userSettingsPasswordAndAppLockTooltip,
-                      top: 28,
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.password),
+                      leading: const BCSettingsPlate(Icon(Icons.password)),
                       title: Text(l10n.changePassword),
                       subtitle: Text(l10n.userSettingsChangeYourMatrixPassword),
                       onTap: _showChangePasswordDialog,
                     ),
                     if (PlatformInfos.supportsAppLock) ...[
                       SwitchListTile(
-                        secondary: const Icon(Icons.lock_outline),
+                        secondary: const BCSettingsPlate(Icon(Icons.lock_outline)),
                         title: Text(l10n.appLock),
                         subtitle: Text(l10n.userSettingsRequirePinSubtitle),
                         value: AppState().appLockEnabled,
@@ -2054,7 +2006,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       if (AppState().appLockEnabled) ...[
                         if (_biometricAvailable)
                           SwitchListTile(
-                            secondary: const Icon(Icons.fingerprint),
+                            secondary: const BCSettingsPlate(Icon(Icons.fingerprint)),
                             title: Text(l10n.appLockUnlockWithBiometrics),
                             subtitle: Text(
                               l10n.userSettingsUseFingerprintSubtitle,
@@ -2066,17 +2018,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
                             ),
                           ),
                         ListTile(
-                          leading: const Icon(Icons.pin_outlined),
+                          leading: const BCSettingsPlate(Icon(Icons.pin_outlined)),
                           title: Text(l10n.userSettingsChangePin),
                           onTap: _changePin,
                         ),
                       ],
                     ],
-                    _sectionHeader(
-                      theme,
-                      l10n.account,
+                    _sectionHeader(l10n.account,
                       tooltip: l10n.userSettingsYourAccountsTooltip,
-                      top: 28,
                     ),
                     // REQ-THEME-019-adjacent: no Tooltip here on purpose — a
                     // 'Add another account' tooltip on an already-visible
@@ -2171,11 +2120,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     const Divider(height: 1),
                     withSemanticsId(
                       UserSettingsIds.dangerZone,
-                      _sectionHeader(
-                        theme,
-                        l10n.userSettingsDangerZone,
+                      _sectionHeader(l10n.userSettingsDangerZone,
                         key: UserSettingsKeys.dangerZone,
-                        top: 16,
                       ),
                     ),
                     // No Tooltip here on purpose — 'Sign out' just restated
@@ -2244,9 +2190,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                  ]),
-                ),
-              ),
+              ]),
             ),
     );
   }

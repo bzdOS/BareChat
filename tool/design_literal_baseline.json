@@ -88,11 +88,11 @@
    "radius": 1
   },
   "lib/barechat/ui/notification_settings_page.dart": {
-   "fontSize": 3,
+   "fontSize": 1,
    "materialIcon": 3
   },
   "lib/barechat/ui/platform_settings_page.dart": {
-   "fontSize": 3,
+   "fontSize": 2,
    "materialIcon": 7
   },
   "lib/barechat/ui/room_directory.dart": {
@@ -143,7 +143,7 @@
   },
   "lib/barechat/ui/user_settings.dart": {
    "fontSize": 23,
-   "materialIcon": 31,
+   "materialIcon": 30,
    "radius": 1
   },
   "lib/barechat/ui/utils.dart": {

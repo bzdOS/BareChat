@@ -14,6 +14,7 @@ import 'dart:ui' as ui;
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/l10n/l10n_en.dart';
 import 'package:flutter/material.dart';
@@ -265,10 +266,14 @@ void main() {
           find.ancestor(of: add, matching: find.byType(OutlinedButton)),
         )
         .dx;
-    final lang = find.byIcon(Icons.language);
+    Finder plate(IconData icon) => find.ancestor(
+      of: find.byIcon(icon),
+      matching: find.byType(BCSettingsPlate),
+    );
+    final lang = plate(Icons.language);
     await tester.scrollUntilVisible(lang, -300, scrollable: scrollable());
     expect(tester.getTopLeft(lang).dx, closeTo(left, 1));
-    final pwIcon = find.byIcon(Icons.password);
+    final pwIcon = plate(Icons.password);
     await tester.scrollUntilVisible(pwIcon, 300, scrollable: scrollable());
     expect(tester.getTopLeft(pwIcon).dx, closeTo(left, 1));
     await drain(tester);

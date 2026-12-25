@@ -22,6 +22,7 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/config/app_config.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -80,130 +81,119 @@ class _BCAppSettingsState extends State<BCAppSettings> {
         )),
         title: Semantics(header: true, child: Text(l10n.appSettingsTitle)),
       ),
-      body: ListView(
+      body: BCSettingsList(
         children: [
-          withSemanticsId(AppSettingsIds.agentSettingsTile, ListTile(
-            key: AppSettingsKeys.agentSettingsTile,
-            leading: const Icon(Icons.smart_toy_outlined),
-            title: Text(l10n.agentSettingsTitle),
-            subtitle: Text(l10n.agentSettingsSubtitle),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const AgentSettingsPage())),
-          )),
-          if (PlatformInfos.isDesktop)
-            withSemanticsId(AppSettingsIds.agentMcpTile, ListTile(
-              key: AppSettingsKeys.agentMcpTile,
-              leading: const Icon(Icons.extension_outlined),
-              title: Text(l10n.agentMcpTitle),
-              subtitle: Text(l10n.agentMcpSubtitle),
+          BCSettingsCard(separated: true, children: [
+            withSemanticsId(AppSettingsIds.agentSettingsTile, ListTile(
+              key: AppSettingsKeys.agentSettingsTile,
+              leading: const BCSettingsPlate(Icon(Icons.smart_toy_outlined)),
+              title: Text(l10n.agentSettingsTitle),
+              subtitle: Text(l10n.agentSettingsSubtitle),
               onTap: () => Navigator.of(
                 context,
-              ).push(MaterialPageRoute(builder: (_) => const McpPage())),
+              ).push(MaterialPageRoute(builder: (_) => const AgentSettingsPage())),
             )),
-          for (final row in kSettings)
-            if (row.page == 'settings')
-              switch (row.type) {
-                'bool' => SwitchListTile(
-                  title: Text(settingLabel(l10n, row)),
-                  value: _app.boolOf(row.key),
-                  onChanged: (v) => storeChoice(context, () => _app.setBool(row.key, v)),
-                  secondary: Icon(bcIcon(row.icon)),
-                ),
-                'string' => withSemanticsId(AppSettingsIds.stringRow, ListTile(
-                  title: Text(settingLabel(l10n, row)),
-                  subtitle: Text(
-                    _app.stringOf(row.key).isEmpty
-                        ? l10n.settingNotSet
-                        : _app.stringOf(row.key),
+            if (PlatformInfos.isDesktop)
+              withSemanticsId(AppSettingsIds.agentMcpTile, ListTile(
+                key: AppSettingsKeys.agentMcpTile,
+                leading: const BCSettingsPlate(Icon(Icons.extension_outlined)),
+                title: Text(l10n.agentMcpTitle),
+                subtitle: Text(l10n.agentMcpSubtitle),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const McpPage())),
+              )),
+            for (final row in kSettings)
+              if (row.page == 'settings')
+                switch (row.type) {
+                  'bool' => SwitchListTile(
+                    title: Text(settingLabel(l10n, row)),
+                    value: _app.boolOf(row.key),
+                    onChanged: (v) => storeChoice(context, () => _app.setBool(row.key, v)),
+                    secondary: BCSettingsPlate(Icon(bcIcon(row.icon))),
                   ),
-                  leading: Icon(bcIcon(row.icon)),
-                  trailing: const Icon(Icons.edit),
-                  onTap: () =>
-                      _editStringSetting(row.key, settingLabel(l10n, row)),
-                )),
-                _ => ListTile(
-                  title: Text(settingLabel(l10n, row)),
-                  leading: Icon(bcIcon(row.icon)),
-                  trailing: SizedBox(
-                    width: 150,
-                    child: BCSlider(
-                      value: _app.doubleOf(row.key),
-                      min: row.min,
-                      max: row.max,
-                      divisions: row.divisions > 0 ? row.divisions : null,
-                      label: _app.doubleOf(row.key).round().toString(),
-                      onChanged: (v) => storeChoice(context, () => _app.setDouble(row.key, v)),
+                  'string' => withSemanticsId(AppSettingsIds.stringRow, ListTile(
+                    title: Text(settingLabel(l10n, row)),
+                    subtitle: Text(
+                      _app.stringOf(row.key).isEmpty
+                          ? l10n.settingNotSet
+                          : _app.stringOf(row.key),
                     ),
+                    leading: BCSettingsPlate(Icon(bcIcon(row.icon))),
+                    trailing: const Icon(Icons.edit),
+                    onTap: () =>
+                        _editStringSetting(row.key, settingLabel(l10n, row)),
+                  )),
+                  _ => BCSettingsSliderRow(
+                    title: Text(settingLabel(l10n, row)),
+                    leading: BCSettingsPlate(Icon(bcIcon(row.icon))),
+                    slider: BCSlider(
+                        value: _app.doubleOf(row.key),
+                        min: row.min,
+                        max: row.max,
+                        divisions: row.divisions > 0 ? row.divisions : null,
+                        label: _app.doubleOf(row.key).round().toString(),
+                        onChanged: (v) => storeChoice(context, () => _app.setDouble(row.key, v)),
+                      ),
                   ),
-                ),
+                },
+          ]),
+          BCSettingsCard(title: l10n.about, separated: true, children: [
+            withSemanticsId(AppSettingsIds.clearRecentEmoji, ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.delete_sweep)),
+              title: Text(l10n.clearRecentEmoji),
+              onTap: () async {
+                await _app.clearRecentEmoji();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(l10n.recentEmojiCleared)));
               },
-          _section(l10n.about),
-          withSemanticsId(AppSettingsIds.clearRecentEmoji, ListTile(
-            leading: const Icon(Icons.delete_sweep),
-            title: Text(l10n.clearRecentEmoji),
-            onTap: () async {
-              await _app.clearRecentEmoji();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text(l10n.recentEmojiCleared)));
-            },
-          )),
-          withSemanticsId(AppSettingsIds.clearRecentStickers, ListTile(
-            leading: const Icon(Icons.auto_awesome),
-            title: Text(l10n.clearRecentStickers),
-            onTap: () async {
-              await _app.clearRecentStickers();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(l10n.recentStickersCleared)),
-              );
-            },
-          )),
-          withSemanticsId(AppSettingsIds.about, ListTile(
-            title: Text(l10n.appVersionLabel(_version ?? '…')),
-            subtitle: Text(l10n.basedOnFluffyChat),
-            leading: const Icon(Icons.info),
-            // REQ-SMALL-005: wires up PlatformInfos.showDialog — a correct,
-            // already-existing dynamic-version About dialog that no settings
-            // screen had ever actually called.
-            onTap: () => PlatformInfos.showDialog(context),
-          )),
-          withSemanticsId(AppSettingsIds.sourceCode, ListTile(
-            leading: const Icon(Icons.source),
-            title: Text(l10n.sourceCode),
-            onTap: () => _openUrl(AppConfig.sourceCodeUrl),
-          )),
-          withSemanticsId(AppSettingsIds.bugReport, ListTile(
-            leading: const Icon(Icons.bug_report),
-            title: Text(l10n.bugReportPageTitle),
-            subtitle: Text(l10n.reportIssueDescription),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const BCBugReportPage())),
-          )),
-          if (AppConfig.websiteUrl.isNotEmpty)
-            withSemanticsId(AppSettingsIds.website, ListTile(
-              leading: const Icon(Icons.public),
-              title: Text(l10n.website),
-              onTap: () => _openUrl(AppConfig.websiteUrl),
             )),
+            withSemanticsId(AppSettingsIds.clearRecentStickers, ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.auto_awesome)),
+              title: Text(l10n.clearRecentStickers),
+              onTap: () async {
+                await _app.clearRecentStickers();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.recentStickersCleared)),
+                );
+              },
+            )),
+            withSemanticsId(AppSettingsIds.about, ListTile(
+              title: Text(l10n.appVersionLabel(_version ?? '…')),
+              subtitle: Text(l10n.basedOnFluffyChat),
+              leading: const BCSettingsPlate(Icon(Icons.info)),
+              // REQ-SMALL-005: wires up PlatformInfos.showDialog — a correct,
+              // already-existing dynamic-version About dialog that no settings
+              // screen had ever actually called.
+              onTap: () => PlatformInfos.showDialog(context),
+            )),
+            withSemanticsId(AppSettingsIds.sourceCode, ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.source)),
+              title: Text(l10n.sourceCode),
+              onTap: () => _openUrl(AppConfig.sourceCodeUrl),
+            )),
+            withSemanticsId(AppSettingsIds.bugReport, ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.bug_report)),
+              title: Text(l10n.bugReportPageTitle),
+              subtitle: Text(l10n.reportIssueDescription),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const BCBugReportPage())),
+            )),
+            if (AppConfig.websiteUrl.isNotEmpty)
+              withSemanticsId(AppSettingsIds.website, ListTile(
+                leading: const BCSettingsPlate(Icon(Icons.public)),
+                title: Text(l10n.website),
+                onTap: () => _openUrl(AppConfig.websiteUrl),
+              )),
+          ]),
         ],
       ),
     );
   }
-
-  Widget _section(String t) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-    child: Text(
-      t,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-    ),
-  );
 
   /// REQ-CALL-003: edit a generated `type="string"` setting (e.g. Jitsi
   /// domain, TURN server URL/credentials) — mirrors the "custom homeserver

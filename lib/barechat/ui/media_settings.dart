@@ -15,6 +15,8 @@ import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show MediaSettingsIds, MediaSettingsKeys;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
 
 class BCMediaSettings extends StatefulWidget {
@@ -129,263 +131,244 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           ),
         ),
       ),
-      body: ListView(
+      body: BCSettingsList(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 8),
-            child: Tooltip(
-              message: l10n.playMediaAutomaticallyTooltip,
-              child: Text(
-                l10n.autoplayStatus(
-                  _app.boolOf(SettingKeys.autoImages) ? l10n.stateOn : l10n.stateOff,
+          BCSettingsCard(children: [
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space8),
+              child: Tooltip(
+                message: l10n.playMediaAutomaticallyTooltip,
+                child: Text(
+                  l10n.autoplayStatus(
+                    _app.boolOf(SettingKeys.autoImages) ? l10n.stateOn : l10n.stateOff,
+                  ),
+                  style: TextStyle(
+                    fontSize: BCTokens.sizeBodySmall,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
+              ),
+            ),
+            BCSettingsSliderRow(
+              title: Text(l10n.messageFontSize),
+              value: Text('${_app.doubleOf(SettingKeys.fontSize)}'),
+              slider: withSemanticsId(MediaSettingsIds.fontSizeSlider, BCSlider(
+                  value: _app.doubleOf(SettingKeys.fontSize),
+                  min: 11,
+                  max: 22,
+                  onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.fontSize, v)),
+                  divisions: 11,
+              )),
+              leading: const BCSettingsPlate(Icon(Icons.format_size)),
+            ),
+            BCHoverTip(
+              semanticsTooltip: true,
+              message: l10n.loadImagesAutomaticallyTooltip,
+              child: withSemanticsId(MediaSettingsIds.autoLoadImages, SwitchListTile(
+                title: Text(l10n.autoLoadImages),
+                value: _app.boolOf(SettingKeys.autoImages),
+                onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.autoImages, v)),
+                secondary: const BCSettingsPlate(Icon(Icons.image)),
+              )),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space4),
+              child: Text(
+                l10n.autoplayPlaysMediaWithoutTapping,
                 style: TextStyle(
                   fontSize: BCTokens.sizeBodySmall,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
-          ),
-          ListTile(
-            title: Text(l10n.messageFontSize),
-            subtitle: Text('${_app.doubleOf(SettingKeys.fontSize)}'),
-            trailing: SizedBox(
-              width: 150,
-              child: withSemanticsId(MediaSettingsIds.fontSizeSlider, BCSlider(
-                value: _app.doubleOf(SettingKeys.fontSize),
-                min: 11,
-                max: 22,
-                onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.fontSize, v)),
-                divisions: 11,
-              )),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space4),
+              child: Text(
+                _app.boolOf(SettingKeys.autoImages)
+                    ? l10n.imagesLoadInFullWhenMessagesArrive
+                    : l10n.imagesLoadAsThumbnails,
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-            leading: const Icon(Icons.format_size),
-          ),
-          Tooltip(
-            message: l10n.loadImagesAutomaticallyTooltip,
-            child: withSemanticsId(MediaSettingsIds.autoLoadImages, SwitchListTile(
-              title: Text(l10n.autoLoadImages),
-              value: _app.boolOf(SettingKeys.autoImages),
-              onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.autoImages, v)),
-              secondary: const Icon(Icons.image),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space4),
+              child: Text(
+                l10n.imagesLoadAsThumbnailsForSpeed,
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space4),
+              child: Text(
+                l10n.previewImagesLoadFaster,
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space4),
+              child: Text(
+                l10n.mediaLoadsAsYouScroll,
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            withSemanticsId(MediaSettingsIds.linkPreviews, SwitchListTile(
+              title: Text(l10n.showLinkPreviews),
+              subtitle: Text(l10n.showLinkPreviewsDescription),
+              value: _app.boolOf(SettingKeys.linkPreviews),
+              onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.linkPreviews, v)),
+              secondary: const BCSettingsPlate(Icon(Icons.link)),
             )),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
-            child: Text(
-              l10n.autoplayPlaysMediaWithoutTapping,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
-            child: Text(
-              _app.boolOf(SettingKeys.autoImages)
-                  ? l10n.imagesLoadInFullWhenMessagesArrive
-                  : l10n.imagesLoadAsThumbnails,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
-            child: Text(
-              l10n.imagesLoadAsThumbnailsForSpeed,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
-            child: Text(
-              l10n.previewImagesLoadFaster,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
-            child: Text(
-              l10n.mediaLoadsAsYouScroll,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          withSemanticsId(MediaSettingsIds.linkPreviews, SwitchListTile(
-            title: Text(l10n.showLinkPreviews),
-            subtitle: Text(l10n.showLinkPreviewsDescription),
-            value: _app.boolOf(SettingKeys.linkPreviews),
-            onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.linkPreviews, v)),
-            secondary: const Icon(Icons.link),
-          )),
-          withSemanticsId(MediaSettingsIds.showCaptions, SwitchListTile(
-            title: Text(l10n.showImageCaptions),
-            subtitle: Text(l10n.showImageCaptionsDescription),
-            value: _app.boolOf(SettingKeys.showCaptions),
-            onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.showCaptions, v)),
-            secondary: const Icon(Icons.subtitles),
-          )),
-          ListTile(
-            title: Text(l10n.stickerSize),
-            subtitle: Text('${_app.doubleOf(SettingKeys.stickerSize).toInt()}%'),
-            trailing: SizedBox(
-              width: 150,
-              child: withSemanticsId(MediaSettingsIds.stickerSizeSlider, BCSlider(
-                value: _app.doubleOf(SettingKeys.stickerSize),
-                min: 50,
-                max: 150,
-                onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.stickerSize, v)),
-                divisions: 10,
-              )),
-            ),
-            leading: const Icon(Icons.auto_awesome),
-          ),
-          ListTile(
-            title: Text(l10n.messagePreviewLines),
-            subtitle: Text('${_app.doubleOf(SettingKeys.previewLines).toInt()}'),
-            trailing: SizedBox(
-              width: 150,
-              child: withSemanticsId(MediaSettingsIds.previewLinesSlider, BCSlider(
-                value: _app.doubleOf(SettingKeys.previewLines) == 0
-                    ? 8
-                    : _app.doubleOf(SettingKeys.previewLines),
-                min: 1,
-                max: 15,
-                onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.previewLines, v)),
-                divisions: 14,
-              )),
-            ),
-            leading: const Icon(Icons.subject),
-          ),
-          ListTile(
-            title: Text(l10n.bubbleRadius),
-            subtitle: Text(
-              '${_app.doubleOf(SettingKeys.bubbleRadius)}',
-            ),
-            trailing: SizedBox(
-              width: 150,
-              child: withSemanticsId(MediaSettingsIds.bubbleRadiusSlider, BCSlider(
-                value: _app.doubleOf(SettingKeys.bubbleRadius),
-                min: 4,
-                max: 20,
-                onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.bubbleRadius, v)),
-                divisions: 8,
-              )),
-            ),
-            leading: const Icon(Icons.rounded_corner),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 8),
-            child: Text(
-              l10n.mediaPreferencesApplyToNewMessages,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
-            child: Text(
-              l10n.downloadingUsesYourDataConnection,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(
-              l10n.storage,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBody,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.sd_storage_outlined),
-            title: Text(l10n.mediaCache),
-            subtitle: Text(
-              _cacheBytes == null
-                  ? l10n.calculatingEllipsis
-                  : l10n.decryptedAttachmentsOnThisDevice(
-                      _formatBytes(_cacheBytes!),
-                    ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
-            child: Text(
-              // Automatic eviction (barechat_decrypt_media's cap, REQ-PLAT-026):
-              // this is why the number above rarely climbs much past ~400 MB
-              // even after opening a lot of media without ever pressing "Clear".
-              l10n.mediaCacheKeptUnder400MB,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: withSemanticsId(MediaSettingsIds.clearMediaCache, OutlinedButton.icon(
-              onPressed: _clearingCache || (_cacheBytes ?? 0) == 0
-                  ? null
-                  : _clearCache,
-              icon: _clearingCache
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.delete_outline),
-              label: Text(l10n.clearMediaCacheNow),
+            withSemanticsId(MediaSettingsIds.showCaptions, SwitchListTile(
+              title: Text(l10n.showImageCaptions),
+              subtitle: Text(l10n.showImageCaptionsDescription),
+              value: _app.boolOf(SettingKeys.showCaptions),
+              onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.showCaptions, v)),
+              secondary: const BCSettingsPlate(Icon(Icons.subtitles)),
             )),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-            child: Text(
-              l10n.attachmentsReDownloadedExplanation,
-              style: TextStyle(
-                fontSize: BCTokens.sizeBodySmall,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            BCSettingsSliderRow(
+              title: Text(l10n.stickerSize),
+              value: Text('${_app.doubleOf(SettingKeys.stickerSize).toInt()}%'),
+              slider: withSemanticsId(MediaSettingsIds.stickerSizeSlider, BCSlider(
+                  value: _app.doubleOf(SettingKeys.stickerSize),
+                  min: 50,
+                  max: 150,
+                  onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.stickerSize, v)),
+                  divisions: 10,
+              )),
+              leading: const BCSettingsPlate(Icon(Icons.auto_awesome)),
+            ),
+            BCSettingsSliderRow(
+              title: Text(l10n.messagePreviewLines),
+              value: Text('${_app.doubleOf(SettingKeys.previewLines).toInt()}'),
+              slider: withSemanticsId(MediaSettingsIds.previewLinesSlider, BCSlider(
+                  value: _app.doubleOf(SettingKeys.previewLines) == 0
+                      ? 8
+                      : _app.doubleOf(SettingKeys.previewLines),
+                  min: 1,
+                  max: 15,
+                  onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.previewLines, v)),
+                  divisions: 14,
+              )),
+              leading: const BCSettingsPlate(Icon(Icons.subject)),
+            ),
+            BCSettingsSliderRow(
+              title: Text(l10n.bubbleRadius),
+              value: Text(
+                '${_app.doubleOf(SettingKeys.bubbleRadius)}',
+              ),
+              slider: withSemanticsId(MediaSettingsIds.bubbleRadiusSlider, BCSlider(
+                  value: _app.doubleOf(SettingKeys.bubbleRadius),
+                  min: 4,
+                  max: 20,
+                  onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.bubbleRadius, v)),
+                  divisions: 8,
+              )),
+              leading: const BCSettingsPlate(Icon(Icons.rounded_corner)),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space8),
+              child: Text(
+                l10n.mediaPreferencesApplyToNewMessages,
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-          withSemanticsId(MediaSettingsIds.mediaArchiveTile, ListTile(
-            key: MediaSettingsKeys.mediaArchiveTile,
-            leading: const Icon(Icons.inventory_2_outlined),
-            title: Text(l10n.mediaArchive),
-            subtitle: Text(
-              _archiveBytes == null
-                  ? l10n.calculatingEllipsis
-                  : l10n.mediaArchiveSize(_formatBytes(_archiveBytes!)),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space4),
+              child: Text(
+                l10n.downloadingUsesYourDataConnection,
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-          )),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: withSemanticsId(MediaSettingsIds.mediaArchiveDelete, OutlinedButton.icon(
-              key: MediaSettingsKeys.mediaArchiveDelete,
-              onPressed: (_archiveBytes ?? 0) == 0 ? null : _deleteArchive,
-              icon: const Icon(Icons.delete_forever_outlined),
-              label: Text(l10n.deleteMediaArchive),
+          ]),
+          BCSettingsCard(title: l10n.storage, children: [
+            ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.sd_storage_outlined)),
+              title: Text(l10n.mediaCache),
+              subtitle: Text(
+                _cacheBytes == null
+                    ? l10n.calculatingEllipsis
+                    : l10n.decryptedAttachmentsOnThisDevice(
+                        _formatBytes(_cacheBytes!),
+                      ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space4),
+              child: Text(
+                // Automatic eviction (barechat_decrypt_media's cap, REQ-PLAT-026):
+                // this is why the number above rarely climbs much past ~400 MB
+                // even after opening a lot of media without ever pressing "Clear".
+                l10n.mediaCacheKeptUnder400MB,
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: BCTokens.space8, bottom: BCTokens.space8),
+              child: withSemanticsId(MediaSettingsIds.clearMediaCache, OutlinedButton.icon(
+                onPressed: _clearingCache || (_cacheBytes ?? 0) == 0
+                    ? null
+                    : _clearCache,
+                icon: _clearingCache
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline),
+                label: Text(l10n.clearMediaCacheNow),
+              )),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: BCTokens.space8),
+              child: Text(
+                l10n.attachmentsReDownloadedExplanation,
+                style: TextStyle(
+                  fontSize: BCTokens.sizeBodySmall,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            withSemanticsId(MediaSettingsIds.mediaArchiveTile, ListTile(
+              key: MediaSettingsKeys.mediaArchiveTile,
+              leading: const BCSettingsPlate(Icon(Icons.inventory_2_outlined)),
+              title: Text(l10n.mediaArchive),
+              subtitle: Text(
+                _archiveBytes == null
+                    ? l10n.calculatingEllipsis
+                    : l10n.mediaArchiveSize(_formatBytes(_archiveBytes!)),
+              ),
             )),
-          ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: BCTokens.space8),
+              child: withSemanticsId(MediaSettingsIds.mediaArchiveDelete, OutlinedButton.icon(
+                key: MediaSettingsKeys.mediaArchiveDelete,
+                onPressed: (_archiveBytes ?? 0) == 0 ? null : _deleteArchive,
+                icon: const Icon(Icons.delete_forever_outlined),
+                label: Text(l10n.deleteMediaArchive),
+              )),
+            ),
+          ]),
         ],
       ),
     );

@@ -8,6 +8,7 @@
 /// UnifiedPush provider carries notifications (#2250/#2268/#2851/#3212/#3231).
 /// Complements the per-room override in room_settings.dart.
 // END_NOTIFICATION_SETTINGS
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:io';
 
@@ -17,6 +18,7 @@ import 'package:barechat/barechat/ui/icon_map.dart';
 import 'package:barechat/barechat/ui/setting_labels.dart';
 import 'package:barechat/barechat/ui/utils.dart' show BCSlider;
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
 
 class BCNotificationSettings extends StatefulWidget {
@@ -116,89 +118,70 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
       appBar: AppBar(
         title: Semantics(header: true, child: Text(l10n.notifications)),
       ),
-      body: ListView(
+      body: BCSettingsList(
         children: [
-          for (final row in kSettings)
-            if (row.page == 'notifications')
-              switch (row.type) {
-                'bool' => SwitchListTile(
-                  title: Text(settingLabel(l10n, row)),
-                  value: _app.boolOf(row.key),
-                  onChanged: (v) => storeChoice(context, () => _app.setBool(row.key, v)),
-                  secondary: Icon(bcIcon(row.icon)),
-                ),
-                _ => ListTile(
-                  leading: Icon(bcIcon(row.icon)),
-                  title: Text(settingLabel(l10n, row)),
-                  subtitle: BCSlider(
-                    value: _app.doubleOf(row.key),
-                    min: row.min,
-                    max: row.max,
-                    divisions: row.divisions > 0 ? row.divisions : null,
-                    label: '${_app.doubleOf(row.key).round()}s',
-                    onChanged: (v) => storeChoice(context, () => _app.setDouble(row.key, v)),
+          BCSettingsCard(separated: true, children: [
+            for (final row in kSettings)
+              if (row.page == 'notifications')
+                switch (row.type) {
+                  'bool' => SwitchListTile(
+                    title: Text(settingLabel(l10n, row)),
+                    value: _app.boolOf(row.key),
+                    onChanged: (v) => storeChoice(context, () => _app.setBool(row.key, v)),
+                    secondary: BCSettingsPlate(Icon(bcIcon(row.icon))),
                   ),
-                ),
-              },
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(
-              l10n.sound,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.volume_up),
-            title: Text(l10n.notificationSound),
-            subtitle: Text(l10n.notificationSoundDescription),
-            trailing: DropdownButton<String>(
-              value: _app.notificationSound,
-              items: [
-                DropdownMenuItem(
-                  value: 'default',
-                  child: Text(l10n.notificationSoundDefault),
-                ),
-                // REQ-PUSH-003: a real, bundled tone distinct from the
-                // platform default (assets/sounds/notification.ogg /
-                // android res/raw/notification_chime.ogg /
-                // ios/Runner/notification.caf) — not just a second name for
-                // the same system sound.
-                DropdownMenuItem(
-                  value: 'chime',
-                  child: Text(l10n.notificationSoundChime),
-                ),
-                DropdownMenuItem(
-                  value: 'silent',
-                  child: Text(l10n.notificationSoundSilent),
-                ),
-              ],
-              onChanged: (v) {
-                if (v != null) {
-                  storeChoice(context, () => _app.setNotificationSound(v));
-                }
-              },
-            ),
-          ),
-          if (Platform.isAndroid) ...[
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                l10n.pushProvider,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ),
+                  _ => ListTile(
+                    leading: BCSettingsPlate(Icon(bcIcon(row.icon))),
+                    title: Text(settingLabel(l10n, row)),
+                    subtitle: BCSlider(
+                      value: _app.doubleOf(row.key),
+                      min: row.min,
+                      max: row.max,
+                      divisions: row.divisions > 0 ? row.divisions : null,
+                      label: '${_app.doubleOf(row.key).round()}s',
+                      onChanged: (v) => storeChoice(context, () => _app.setDouble(row.key, v)),
+                    ),
+                  ),
+                },
+          ]),
+          BCSettingsCard(title: l10n.sound, children: [
             ListTile(
-              leading: const Icon(Icons.sync),
+              leading: const BCSettingsPlate(Icon(Icons.volume_up)),
+              title: Text(l10n.notificationSound),
+              subtitle: Text(l10n.notificationSoundDescription),
+              trailing: DropdownButton<String>(
+                value: _app.notificationSound,
+                items: [
+                  DropdownMenuItem(
+                    value: 'default',
+                    child: Text(l10n.notificationSoundDefault),
+                  ),
+                  // REQ-PUSH-003: a real, bundled tone distinct from the
+                  // platform default (assets/sounds/notification.ogg /
+                  // android res/raw/notification_chime.ogg /
+                  // ios/Runner/notification.caf) — not just a second name for
+                  // the same system sound.
+                  DropdownMenuItem(
+                    value: 'chime',
+                    child: Text(l10n.notificationSoundChime),
+                  ),
+                  DropdownMenuItem(
+                    value: 'silent',
+                    child: Text(l10n.notificationSoundSilent),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    storeChoice(context, () => _app.setNotificationSound(v));
+                  }
+                },
+              ),
+            ),
+          ]),
+          if (Platform.isAndroid)
+          BCSettingsCard(title: l10n.pushProvider, children: [
+            ListTile(
+              leading: const BCSettingsPlate(Icon(Icons.sync)),
               title: Text(l10n.unifiedPushProvider),
               subtitle: Text(
                 _currentDistributor ??
@@ -212,13 +195,13 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.only(bottom: BCTokens.space8),
               child: Text(
                 l10n.pushProviderExplanation,
                 style: TextStyle(fontSize: 12, color: muted),
               ),
             ),
-          ],
+          ]),
         ],
       ),
     );
