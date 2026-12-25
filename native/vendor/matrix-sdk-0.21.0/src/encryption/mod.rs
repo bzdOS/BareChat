@@ -1554,7 +1554,9 @@ impl Encryption {
 
         let (request_id, request) =
             olm.query_keys_for_users(user_ids.iter().map(|user| user.as_ref()));
+        let asked = (std::time::Instant::now(), std::time::SystemTime::now());
         self.client.keys_query(&request_id, request.device_keys).await?;
+        self.client.inner.device_lists.answered(user_ids, asked);
         Ok(())
     }
 

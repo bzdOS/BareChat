@@ -2519,6 +2519,28 @@ impl Room {
         self.enable_encryption_inner(true).await
     }
 
+    // BareChat (VENDOR-PATCH.md, device list trust).
+    /// Ask for the device lists of the members whose answer predates a break of
+    /// the connection, so no key is shared by a list from before it. A query
+    /// that fails fails the send, which the send queue keeps and tries again.
+    #[cfg(feature = "e2e-encryption")]
+    async fn ask_doubted_device_lists(&self) -> Result<()> {
+        if self.client.inner.device_lists.released(self.room_id()) {
+            return Ok(());
+        }
+        let members = self
+            .client
+            .state_store()
+            .get_user_ids(self.room_id(), RoomMemberships::ACTIVE)
+            .await?;
+        let doubted: Vec<_> =
+            members.into_iter().filter(|m| !self.client.device_list_current(m)).collect();
+        for chunk in doubted.chunks(250) {
+            self.client.encryption().query_device_lists(chunk).await?;
+        }
+        Ok(())
+    }
+
     /// Share a room key with users in the given room.
     ///
     /// This will create Olm sessions with all the users/device pairs in the
@@ -2531,6 +2553,7 @@ impl Room {
     #[instrument(skip_all, fields(room_id = ?self.room_id()))]
     async fn preshare_room_key(&self) -> Result<()> {
         self.ensure_room_joined()?;
+        self.ask_doubted_device_lists().await?;
 
         self.client
             .locks()

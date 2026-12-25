@@ -165,9 +165,10 @@ pub(crate) enum Due {
 /// Most users in one `/keys/query`, the same as the SDK's own batches.
 const KEYS_QUERY_CHUNK: usize = 250;
 
-/// True when `member`'s device list was answered at or after `since`.
-fn answered_since(state: &AccountState, member: &UserId, since: std::time::Instant) -> bool {
-    state.recipient_last_query.lock()
+/// True when `member`'s device list was answered at or after `since`, and the
+/// connection was not broken after that.
+fn answered_since(state: &AccountState, client: &Client, member: &UserId, since: std::time::Instant) -> bool {
+    client.device_list_current(member) && state.recipient_last_query.lock()
         .ok()
         .and_then(|m| m.get(member.as_str()).copied())
         .is_some_and(|t| t >= since)
@@ -179,7 +180,7 @@ async fn room_answered_since(state: &AccountState, room: &Room, since: std::time
     let own_user_id = client.user_id();
     active_members(room).await.iter()
         .filter(|m| own_user_id != Some(m.as_ref()))
-        .all(|m| answered_since(state, m, since))
+        .all(|m| answered_since(state, &client, m, since))
 }
 
 /// Result of one member's device refresh attempt, for the zero-recipient
@@ -331,9 +332,10 @@ pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room,
                         .ok()
                         .and_then(|m| m.get(member.as_str()).copied());
                     !recipient_query_due(last, std::time::Instant::now(), RECIPIENT_QUERY_TTL)
+                        && client.device_list_current(member)
                 }
                 Due::NotAskedSince(since) => {
-                    answered_since(state, member, since)
+                    answered_since(state, &client, member, since)
                         && count_user_devices(&client, member).await.is_ok_and(|n| n > 0)
                 }
             };
@@ -348,16 +350,20 @@ pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room,
             .map(|chunk| {
                 let users: Vec<OwnedUserId> = chunk.iter().map(|(i, _)| members[*i].clone()).collect();
                 let client = client.clone();
-                async move { (chunk, client.encryption().query_device_lists(&users).await.is_ok()) }
+                // An answer is as old as its question.
+                async move {
+                    let asked_at = std::time::Instant::now();
+                    (chunk, asked_at, client.encryption().query_device_lists(&users).await.is_ok())
+                }
             })
             .collect();
-        while let Some((chunk, query_ok)) = queries.next().await {
+        while let Some((chunk, asked_at, query_ok)) = queries.next().await {
             for &(i, devices_before) in chunk {
                 // Best-effort: a failure must not block the send; stamp only
                 // on success so a failed query is retried on the next send.
                 if query_ok {
                     if let Ok(mut m) = state.recipient_last_query.lock() {
-                        m.insert(members[i].to_string(), std::time::Instant::now());
+                        m.insert(members[i].to_string(), asked_at);
                     }
                     outcomes[i] = RefreshOutcome::Ok;
                 } else {
@@ -1346,6 +1352,7 @@ pub async fn enable_send_queue(state: &AccountState, client: &Client, after_outa
     if !unanswered.is_empty() && held_for >= QUEUE_RESUME_HOLD_LIMIT {
         tracing::warn!("queue_resume: rooms={} woken after {} s, device list unanswered",
             unanswered.len(), held_for.as_secs());
+        for room_id in &unanswered { client.allow_unanswered_device_lists(room_id); }
         unanswered.clear();
     }
     if unanswered.is_empty() {

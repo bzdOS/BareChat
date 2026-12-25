@@ -49,7 +49,15 @@ mod send_queue_resume_tests {
         /// (method, path-without-query, body) of every answered request.
         log: Mutex<Vec<(String, String, String)>>,
         synced: AtomicBool,
+        /// While set, a /sync is not answered at all.
+        sync_closed: AtomicBool,
         sync_rounds: AtomicUsize,
+        /// Media uploads whose body began to arrive.
+        uploads: AtomicUsize,
+        /// The pause after each read of an upload body: a slow link.
+        upload_pause_ms: AtomicUsize,
+        /// The first upload's body stops being read: its connection is stuck.
+        first_upload_stuck: AtomicBool,
         encrypted: AtomicBool,
         /// How long a token /sync is held before it answers, as a real
         /// homeserver holds the long poll (SYNC_LONG_POLL) when nothing happens.
@@ -201,7 +209,17 @@ mod send_queue_resume_tests {
             let len: usize = headers.lines()
                 .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned()))
                 .and_then(|v| v.parse().ok()).unwrap_or(0);
+            let request_line = headers.lines().next().unwrap_or("");
+            let upload = request_line.contains("/upload") && !request_line.contains("/keys/");
+            let nth = if upload { hs.uploads.fetch_add(1, Ordering::SeqCst) } else { 0 };
             while pending.len() < header_end + len {
+                if upload {
+                    if nth == 0 && hs.first_upload_stuck.load(Ordering::SeqCst) {
+                        tokio::time::sleep(Duration::from_secs(3600)).await;
+                        return;
+                    }
+                    tokio::time::sleep(Duration::from_millis(hs.upload_pause_ms.load(Ordering::SeqCst) as u64)).await;
+                }
                 match socket.read(&mut buf).await {
                     Ok(0) | Err(_) => return,
                     Ok(n) => pending.extend_from_slice(&buf[..n]),
@@ -242,6 +260,9 @@ mod send_queue_resume_tests {
             let mut status = "200 OK";
             let out: String = if path.ends_with("/sync") {
                 hs.sync_rounds.fetch_add(1, Ordering::SeqCst);
+                while hs.sync_closed.load(Ordering::SeqCst) {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
                 if !hs.synced.swap(true, Ordering::SeqCst) { sync_body(hs.encrypted.load(Ordering::SeqCst), hs.second_room.load(Ordering::SeqCst), hs.second_room_plain.load(Ordering::SeqCst), &hs.extra_members.lock().unwrap()) }
                 else {
                     let hold = (hs.hold_ms.load(Ordering::SeqCst) as u64).min(asked_ms);
@@ -534,6 +555,21 @@ mod send_queue_resume_tests {
     fn message_puts(hs: &Hs) -> usize {
         hs.count(|m, p, _| m == "PUT" && (p.contains("/send/m.room.message/") || p.contains("/send/m.room.encrypted/")))
     }
+    /// The room holds a message and the queue has had the server's answer for
+    /// it. A server stopped between the two gets the same message again when
+    /// it returns, under the same transaction id, and the harness, unlike a
+    /// homeserver, would count it twice.
+    async fn confirmed(h: usize, hs: &Hs) -> bool {
+        let client = unsafe { &*(h as *const BareChatClient) }.client.clone().expect("client");
+        let end = std::time::Instant::now() + Duration::from_secs(HANG_GUARD_S);
+        while std::time::Instant::now() < end {
+            let waiting = client.state_store().load_rooms_with_unsent_requests().await.expect("store");
+            if message_puts(hs) >= 1 && waiting.is_empty() { return true; }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        false
+    }
+
     fn uploads(hs: &Hs) -> usize { hs.count(|m, p, _| m == "POST" && p.ends_with("/upload")) }
 
     /// The scenario sequence: server up and synced, a first file is sent while
@@ -788,7 +824,7 @@ mod send_queue_resume_tests {
         let big = vec![7u8; 200_000];
         // online: A learns B's first device and shares a session with it
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -830,7 +866,7 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -847,6 +883,59 @@ mod send_queue_resume_tests {
         destroy(h).await;
         srv.stop();
         assert_eq!((r1, r2), (2, 1), "both of B's devices must read the text queued while offline");
+    }
+
+    /// Online with B's first device known and sent to, a second device of B
+    /// listed from now on; `cut` then breaks the continuity, and the text
+    /// typed after it must be read by BOTH devices.
+    async fn typed_after(cut: impl AsyncFnOnce(&Arc<Hs>, &Server, usize)) {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.encrypted.store(true, Ordering::SeqCst);
+        let (bob1, slot1) = make_peer_device("PEERDEV").await;
+        *hs.peer_dev.lock().unwrap() = Some(slot1);
+        let (bob2, slot2) = make_peer_device("PEERNEW").await;
+        *hs.peer_dev2.lock().unwrap() = Some(slot2);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_text(h, "t_on", "online first"), 0);
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
+        cut(&hs, &srv, h).await;
+        assert_eq!(start_text(h, "t_back", "typed after it"), 0);
+        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 2).await, "the text never reached the room");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (r1, r2) = (readable_events(&bob1, "PEERDEV", &hs).await, readable_events(&bob2, "PEERNEW", &hs).await);
+        hs.sync_closed.store(false, Ordering::SeqCst);
+        destroy(h).await;
+        srv.stop();
+        assert_eq!((r1, r2), (2, 1), "B's new device must read the text typed after the break");
+    }
+
+    /// The server is back and no sync round has been answered yet: the list
+    /// asked under a minute ago, before the outage, is not trusted.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_text_typed_before_the_first_sync_round_reaches_a_device_added_in_the_outage() {
+        typed_after(async |hs, srv, _| {
+            srv.stop();
+            // the sync round in flight fails
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            hs.listed2.store(true, Ordering::SeqCst);
+            hs.sync_closed.store(true, Ordering::SeqCst);
+            srv.restart().await;
+        }).await;
+    }
+
+    /// A sleep nothing has noticed yet (the watch looks every few seconds)
+    /// cancels the list as well.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_text_typed_right_after_a_sleep_reaches_a_device_added_during_it() {
+        typed_after(async |hs, _, h| {
+            hs.listed2.store(true, Ordering::SeqCst);
+            let client = unsafe { &*(h as *const BareChatClient) }.client.clone().expect("client");
+            client.test_sleep_since_device_lists(Duration::from_secs(600));
+        }).await;
     }
 
     /// A text queued while the server is away, in a room with `extra` members
@@ -866,7 +955,7 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -1102,7 +1191,7 @@ mod send_queue_resume_tests {
         let (h, store) = open_in_store(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -1146,7 +1235,7 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         hs.send_status.store(403, Ordering::SeqCst);
         assert_eq!(start_text(h, "t_bad", "refused once"), 0);
         let mut txn = String::new();
@@ -1196,7 +1285,7 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         hs.fail_e2ee.store(true, Ordering::SeqCst);
@@ -1240,7 +1329,7 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         hs.blackhole.store(true, Ordering::SeqCst);
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while dead"), 0);
@@ -1306,7 +1395,7 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -1348,7 +1437,7 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         srv.stop();
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(start_text(h, "t_off", "text while down"), 0);
@@ -1395,7 +1484,7 @@ mod send_queue_resume_tests {
         let h = open(&srv).await;
         assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
         assert_eq!(start_text(h, "t_on", "online first"), 0);
-        assert!(wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await, "control: the online text must reach the room");
+        assert!(confirmed(h, &hs).await, "control: the online text must reach the room");
         let (what, back) = match cut {
             Cut::Refused(secs) => {
                 srv.stop();
@@ -1587,6 +1676,145 @@ mod send_queue_resume_tests {
         assert!(waiting_dead <= 30, "{waiting_dead} requests in a minute on a dead link");
     }
     // END_RESUME_TIMING_TESTS
+
+    // START_RECEIVE_TESTS
+    // purpose: how long the next sync round takes to reach the server after the
+    // connections the client holds stopped carrying anything.
+
+    /// The open connections swallow everything, new ones work; `then` is what
+    /// else happens at that moment. The time until a round arrives again.
+    async fn next_round_after_connections_are_gone(budget_s: u64, then: impl FnOnce(u16)) -> Duration {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(3_000, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        crate::sync_loop::TEST_ROUND_BUDGETS.lock().unwrap().insert(srv.port, Duration::from_secs(budget_s));
+        crate::link_watch::TEST_LOCAL_ADDR.lock().unwrap().insert(srv.port, std::net::IpAddr::from([10, 0, 0, 1]));
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 3).await);
+        hs.dead_below.store(hs.conns.load(Ordering::SeqCst), Ordering::SeqCst);
+        then(srv.port);
+        let (gone, rounds) = (std::time::Instant::now(), hs.sync_rounds.load(Ordering::SeqCst));
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) > rounds).await, "no round ever again");
+        let took = gone.elapsed();
+        destroy(h).await;
+        srv.stop();
+        crate::sync_loop::TEST_ROUND_BUDGETS.lock().unwrap().remove(&srv.port);
+        crate::link_watch::TEST_LOCAL_ADDR.lock().unwrap().remove(&srv.port);
+        crate::link_watch::TEST_WALL_JUMP.lock().unwrap().remove(&srv.port);
+        eprintln!("[receive] next round after {}ms", took.as_millis());
+        took
+    }
+
+    /// Nothing tells of the loss: one round fails, and the next one goes over a
+    /// new connection at once, without a pause and without trying another of
+    /// the old ones.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn after_a_round_nobody_answered_the_next_one_takes_a_new_connection() {
+        let took = next_round_after_connections_are_gone(12, |_| {}).await;
+        // up to 3 s of the round that was in flight, then the 12 s budget
+        assert!(took < Duration::from_secs(18), "one round's budget is 12 s, the next round came after {took:?}");
+    }
+
+    /// The device slept: the round in flight is not waited for.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn after_a_sleep_the_round_in_flight_is_made_again() {
+        let took = next_round_after_connections_are_gone(60, |port| {
+            crate::link_watch::TEST_WALL_JUMP.lock().unwrap().insert(port, Duration::from_secs(600));
+        }).await;
+        assert!(took < Duration::from_secs(8), "after a sleep the next round came after {took:?}");
+    }
+
+    /// An 8 MB file going out slowly (or stuck) when the process finds that it
+    /// did not run. The number of times its upload began.
+    async fn uploads_around_a_sleep(stuck: bool) -> usize {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        hs.upload_pause_ms.store(100, Ordering::SeqCst);
+        hs.first_upload_stuck.store(stuck, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(start_media(h, "m_big", "big.pdf", &vec![7u8; 8 * 1024 * 1024]), 0);
+        assert!(wait_until(HANG_GUARD_S, || hs.uploads.load(Ordering::SeqCst) >= 1).await, "no upload");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(message_puts(&hs), 0, "the upload was over before the sleep");
+        let slept = std::time::Instant::now();
+        crate::link_watch::TEST_WALL_JUMP.lock().unwrap().insert(srv.port, Duration::from_secs(600));
+        let sent = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await;
+        eprintln!("[upload] stuck={stuck} sent={sent} {}ms after the sleep", slept.elapsed().as_millis());
+        destroy(h).await;
+        srv.stop();
+        crate::link_watch::TEST_WALL_JUMP.lock().unwrap().remove(&srv.port);
+        assert!(sent, "the file never reached the room");
+        hs.uploads.load(Ordering::SeqCst)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_large_upload_still_going_out_is_not_sent_again_after_a_sleep() {
+        assert_eq!(uploads_around_a_sleep(false).await, 1, "a live upload was started over");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_large_upload_that_stopped_is_sent_again_after_a_sleep() {
+        assert_eq!(uploads_around_a_sleep(true).await, 2);
+    }
+
+    /// The sleep falls between two rounds (a server that answers at once makes
+    /// the loop pause between them): the next round must not go out on an old
+    /// connection.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn after_a_sleep_between_rounds_the_next_one_takes_a_new_connection() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        // past the echo rounds: five seconds between two rounds now
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 8).await);
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        hs.dead_below.store(hs.conns.load(Ordering::SeqCst), Ordering::SeqCst);
+        crate::link_watch::TEST_WALL_JUMP.lock().unwrap().insert(srv.port, Duration::from_secs(600));
+        let (slept, rounds) = (std::time::Instant::now(), hs.sync_rounds.load(Ordering::SeqCst));
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) > rounds).await, "no round ever again");
+        let took = slept.elapsed();
+        destroy(h).await;
+        srv.stop();
+        crate::link_watch::TEST_WALL_JUMP.lock().unwrap().remove(&srv.port);
+        eprintln!("[receive] next round after a sleep between rounds {}ms", took.as_millis());
+        assert!(took < Duration::from_secs(12), "after a sleep between rounds the next one came after {took:?}");
+    }
+
+    /// Another network, nothing to send.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn after_an_address_change_the_round_in_flight_is_made_again() {
+        let took = next_round_after_connections_are_gone(60, |port| {
+            crate::link_watch::TEST_LOCAL_ADDR.lock().unwrap().insert(port, std::net::IpAddr::from([10, 0, 0, 2]));
+        }).await;
+        assert!(took < Duration::from_secs(13), "after an address change the next round came after {took:?}");
+    }
+
+    /// A live, quiet link costs the long polls and nothing else.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_quiet_link_costs_only_long_polls() {
+        init_logging();
+        let hs = Arc::new(Hs::default());
+        hs.hold_ms.store(30_000, Ordering::SeqCst);
+        let srv = Server::start(hs.clone()).await;
+        let h = open(&srv).await;
+        assert!(wait_until(HANG_GUARD_S, || hs.sync_rounds.load(Ordering::SeqCst) >= 2).await);
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        // a round and the one-time-key upload that follows it
+        let other = |_: &str, p: &str, _: &str| !p.ends_with("/sync") && !p.ends_with("/keys/upload");
+        let (all, rounds, conns) = (hs.count(other), hs.sync_rounds.load(Ordering::SeqCst), hs.conns.load(Ordering::SeqCst));
+        tokio::time::sleep(Duration::from_secs(65)).await;
+        let (other, rounds, conns) = (hs.count(other) - all, hs.sync_rounds.load(Ordering::SeqCst) - rounds, hs.conns.load(Ordering::SeqCst) - conns);
+        destroy(h).await;
+        srv.stop();
+        eprintln!("[receive] quiet 65 s: other_requests={other} rounds={rounds} new_connections={conns}");
+        assert!(other == 0 && rounds <= 3 && conns == 0, "65 quiet seconds: other_requests={other} rounds={rounds} new_connections={conns}");
+    }
+    // END_RECEIVE_TESTS
 
     #[test]
     fn recipient_refresh_line_has_counts_only_and_marks_a_failed_read() {

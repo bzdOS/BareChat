@@ -327,16 +327,15 @@ fn round_budget(_port: Option<u16>) -> Duration {
 }
 
 // START_SYNC_PROBE_TIMINGS
-/// purpose: Cadence and per-attempt connect timeout of the reachability
-///   probe that cuts the backoff sleep. Two seconds each: a probe cycle
-///   never delays resuming past the backoff delay itself, and a route that
-///   came back is found within one probe cycle.
+/// purpose: Cadence of the reachability probe that cuts the backoff sleep
+///   (its per-attempt timeout is the link watch's). A probe cycle never
+///   delays resuming past the backoff delay itself, and a way that came back
+///   is found within one probe cycle.
 /// input: none
 /// output: none
 /// sideEffects: none
 // END_SYNC_PROBE_TIMINGS
 pub(crate) const SYNC_PROBE_INTERVAL: Duration = Duration::from_secs(2);
-pub(crate) const SYNC_PROBE_CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Timeline events per room asked for by the first (token-less) sync. One is
 /// enough for the list preview (the latest event); the rest is back-paginated.
@@ -521,50 +520,45 @@ pub(crate) fn next_backoff_delay(current: Duration) -> Duration {
 
 // START_SYNC_BACKOFF_NUDGE
 /// purpose: Sleep one backoff step, but wake early the moment the homeserver
-///   accepts a TCP connection again. Android restores package networking
+///   answers HTTP again after it did not. Android restores package networking
 ///   without telling the app, and the loop used to wait out the whole
-///   backoff (up to 60s) even after connectivity returned — the peer's
-///   offline message then arrives only after that sleep, past the recovery
-///   window. A TCP connect to the homeserver is the cheapest signal that
-///   the route is back; re-resolving the host on every probe follows a
-///   network switch to a new address. Without a probe target the wait is a
-///   plain sleep. A true return only NUDGES — the next round still has to
+///   backoff (up to 60s) even after connectivity returned. A TCP connect is
+///   not enough: a stuck proxy or a half-dead way accepts connections and
+///   passes nothing. A true return only NUDGES — the next round still has to
 ///   succeed for the loop to believe it is online.
 /// input: delay: Duration - the backoff step to sleep.
-///   target: &Option<(String, u16)> - homeserver host and port to probe.
+///   target: &Option<reqwest::Url> - the homeserver to ask; without it the
+///   wait is a plain sleep.
+///   probe_down: whether the server was last found not answering.
 /// output: bool - true when a successful probe cut the sleep short.
-/// sideEffects: outbound TCP connections to the homeserver, one per probe.
+/// sideEffects: one request over a new connection per probe.
 // END_SYNC_BACKOFF_NUDGE
 pub(crate) async fn wait_backoff_with_reachability_probe(
     delay: Duration,
-    target: &Option<(String, u16)>,
+    target: &Option<reqwest::Url>,
     probe_down: &mut bool,
 ) -> bool {
-    let Some((host, port)) = target else {
+    let deadline = tokio::time::Instant::now() + delay;
+    let probe = target.as_ref().and_then(|t| crate::link_watch::probe_client(t.as_str()));
+    let (Some(homeserver), Some(probe)) = (target, probe) else {
         tokio::time::sleep(delay).await;
         return false;
     };
-    let deadline = tokio::time::Instant::now() + delay;
     loop {
-        let now = tokio::time::Instant::now();
-        if now >= deadline {
+        if tokio::time::Instant::now() >= deadline {
             return false;
         }
         // One probe per cycle, then a sleep of at least the probe interval:
-        // the loop can never spin, whatever the probe answers.
-        let probe = tokio::time::timeout(
-            SYNC_PROBE_CONNECT_TIMEOUT,
-            tokio::net::TcpStream::connect((host.as_str(), *port)),
-        )
-        .await;
-        if matches!(probe, Ok(Ok(_))) {
-            if *probe_down {
-                // Unreachable -> reachable transition: the route came back.
+        // the loop can never spin, whatever the probe answers. The probe is
+        // cut at the deadline, so the wait never outlives its delay.
+        match tokio::time::timeout_at(deadline, crate::link_watch::server_answer(&probe, homeserver)).await {
+            Ok(Some(_)) if *probe_down => {
+                // Silent -> answering transition: the way came back.
                 *probe_down = false;
                 return true;
             }
-        } else {
-            *probe_down = true;
+            Ok(Some(_)) => {}
+            _ => *probe_down = true,
         }
         let now = tokio::time::Instant::now();
         if now >= deadline {
@@ -593,13 +587,13 @@ pub(crate) static BACKOFF_WAITS: std::sync::Mutex<std::collections::BTreeMap<u16
 
 pub(crate) async fn failed_round_wait(
     delay: Duration,
-    target: &Option<(String, u16)>,
+    target: &Option<reqwest::Url>,
     server_answered: bool,
     probe_down: &mut bool,
 ) -> bool {
     #[cfg(test)]
-    if let Some((_, port)) = target {
-        BACKOFF_WAITS.lock().unwrap().entry(*port).or_insert((0, 0)).0 += 1;
+    if let Some(port) = target.as_ref().and_then(|t| t.port_or_known_default()) {
+        BACKOFF_WAITS.lock().unwrap().entry(port).or_insert((0, 0)).0 += 1;
     }
     if server_answered {
         tokio::time::sleep(delay).await;
@@ -1155,12 +1149,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         // the failure path below. Computed once per sync (re)start; a None
         // target (no usable host/port) degrades the wait to a plain sleep.
         let homeserver = client.homeserver().clone();
-        let probe_target = homeserver.host_str().and_then(|host| {
-            homeserver
-                .port_or_known_default()
-                .map(|port| (host.to_owned(), port))
-        });
-        let budget = round_budget(probe_target.as_ref().map(|t| t.1));
+        let probe_target = homeserver.host_str().is_some().then(|| homeserver.clone());
+        let budget = round_budget(homeserver.port_or_known_default());
         let mut next = since_opt;
         // Exponential backoff on failure: 5s → 10s → … → 60s, reset on success.
         let mut delay = Duration::from_secs(5);
@@ -1444,6 +1434,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     sync_status_update(&state, |s| s.round_failed(err_kind));
                     startup_progress_update(&account, |p| p.sync_round_failed(&e.to_string()));
                     was_offline = true;
+                    client.doubt_device_lists();
                     if ended {
                         tracing::info!(
                             "sync round end first={first_round} round={round_no} outcome=session_ended ms={}",
@@ -1482,6 +1473,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     sync_status_update(&state, |s| s.round_failed(SyncErrorKind::Network));
                     account.network.set(true);
                     was_offline = true;
+                    client.doubt_device_lists();
                     startup_progress_update(&account, |p| p.sync_round_failed("sync round timed out; network unreachable"));
                 }
             }
@@ -1557,8 +1549,16 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                 // status error already proves the route is up, so the
                 // backoff holds — see the probe gate above).
                 #[cfg(test)]
-                if let Some((_, port)) = &probe_target {
-                    BACKOFF_WAITS.lock().unwrap().entry(*port).or_insert((0, 0)).1 += 1;
+                if let Some(port) = homeserver.port_or_known_default() {
+                    BACKOFF_WAITS.lock().unwrap().entry(port).or_insert((0, 0)).1 += 1;
+                }
+                // Nobody answered: the pooled connections are as suspect as
+                // the one that failed, the next request takes a new one.
+                // The first such round of a streak is itself the "silent"
+                // half of the transition the probe waits for.
+                if !server_answered {
+                    crate::link_watch::drop_pooled(&client);
+                    probe_down |= delay == Duration::from_secs(5);
                 }
                 // While something waits to be sent the link watch probes the
                 // server itself: one prober, not two.
@@ -1662,11 +1662,37 @@ mod sync_backoff_nudge_tests {
         assert!(SYNC_ROUND_BUDGET >= SYNC_LONG_POLL + Duration::from_secs(15));
     }
 
-    #[tokio::test]
-    async fn probe_cuts_backoff_sleep_when_homeserver_accepts() {
+    /// A server on loopback that answers every request with 200.
+    async fn answering() -> Option<reqwest::Url> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let target = Some((addr.ip().to_string(), addr.port()));
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                let _ = sock.read(&mut [0u8; 4096]).await;
+                let _ = sock.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}").await;
+            }
+        });
+        Some(format!("http://{addr}").parse().unwrap())
+    }
+
+    /// Connections are accepted and nothing ever comes back (a stuck proxy):
+    /// that is not "the server is there".
+    #[tokio::test]
+    async fn an_accepted_connection_without_an_answer_does_not_end_the_wait() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let target = Some(format!("http://{}", listener.local_addr().unwrap()).parse().unwrap());
+        let started = std::time::Instant::now();
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_secs(3), &target, &mut true).await;
+        assert!(!nudged, "a TCP connect alone ended the wait");
+        assert!(started.elapsed() >= Duration::from_secs(3));
+    }
+
+    #[tokio::test]
+    async fn probe_cuts_backoff_sleep_when_homeserver_answers() {
+        let target = answering().await;
         let started = std::time::Instant::now();
         let nudged =
             wait_backoff_with_reachability_probe(Duration::from_secs(30), &target, &mut true).await;
@@ -1684,7 +1710,7 @@ mod sync_backoff_nudge_tests {
         // Loopback port 1: nothing listens there, the kernel refuses the
         // connect immediately — the deterministic stand-in for a route that
         // is up but the server absent.
-        let target = Some(("127.0.0.1".to_owned(), 1u16));
+        let target = Some("http://127.0.0.1:1".parse().unwrap());
         let started = std::time::Instant::now();
         let nudged =
             wait_backoff_with_reachability_probe(Duration::from_millis(300), &target, &mut false).await;
@@ -1698,9 +1724,7 @@ mod sync_backoff_nudge_tests {
 
     #[tokio::test]
     async fn probe_wakes_only_on_unreachable_to_reachable_transition() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        let target = Some((addr.ip().to_string(), addr.port()));
+        let target = answering().await;
         // Reachable all along (never seen down): no early wake, full delay.
         let started = std::time::Instant::now();
         let mut down = false;
@@ -1739,7 +1763,7 @@ mod sync_backoff_nudge_tests {
             .build()
             .await
             .unwrap();
-        let target = Some((addr.ip().to_string(), addr.port()));
+        let target = Some(format!("http://{addr}").parse().unwrap());
         let mut delay = Duration::from_secs(5);
         let mut probe_down = false;
         let mut rounds = 0u32;

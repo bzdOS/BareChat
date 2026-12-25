@@ -151,6 +151,8 @@ use crate::{
 };
 
 mod builder;
+#[cfg(feature = "e2e-encryption")]
+mod device_list_trust;
 pub(crate) mod caches;
 pub(crate) mod futures;
 #[cfg(feature = "unstable-msc4536")]
@@ -407,6 +409,10 @@ pub(crate) struct ClientInner {
     /// store.
     pub(crate) sync_beat: event_listener::Event,
 
+    // BareChat (VENDOR-PATCH.md, device list trust).
+    #[cfg(feature = "e2e-encryption")]
+    pub(crate) device_lists: device_list_trust::DeviceListTrust,
+
     /// A central cache for events.
     pub(crate) event_cache: OnceCell<EventCache>,
 
@@ -535,6 +541,8 @@ impl ClientInner {
             respect_login_well_known,
             well_known_lookup_disabled: StdRwLock::new(well_known_lookup_disabled),
             sync_beat: event_listener::Event::new(),
+            #[cfg(feature = "e2e-encryption")]
+            device_lists: Default::default(),
             event_cache: OnceCell::new(),
             send_queue_data: send_queue,
             latest_events: OnceCell::new(),
@@ -690,6 +698,33 @@ impl Client {
     #[cfg(not(target_family = "wasm"))]
     pub fn reconnect(&self, fresh: reqwest::Client, older_than: std::time::Instant, what: crate::Reconnect) {
         self.inner.http_client.link.replace(fresh, older_than, what);
+    }
+
+    // BareChat (VENDOR-PATCH.md, device list trust).
+    /// The connection was not continuous: no device list answered before now
+    /// is encrypted for.
+    #[cfg(feature = "e2e-encryption")]
+    pub fn doubt_device_lists(&self) {
+        self.inner.device_lists.doubt();
+    }
+
+    /// Whether `user`'s device list was asked for since the last doubt.
+    #[cfg(feature = "e2e-encryption")]
+    pub fn device_list_current(&self, user: &UserId) -> bool {
+        self.inner.device_lists.current(user)
+    }
+
+    /// Share this room's keys with the devices already known, until the next
+    /// doubt: the caller has waited for the device list long enough.
+    #[cfg(feature = "e2e-encryption")]
+    pub fn allow_unanswered_device_lists(&self, room: &RoomId) {
+        self.inner.device_lists.release(room);
+    }
+
+    /// Test control: as if the device had slept for `by`.
+    #[cfg(feature = "e2e-encryption")]
+    pub fn test_sleep_since_device_lists(&self, by: Duration) {
+        self.inner.device_lists.sleep(by);
     }
 
     /// The [`HttpClient`] used by this client, with its [`RequestConfig`]

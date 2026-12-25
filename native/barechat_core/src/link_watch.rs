@@ -22,6 +22,11 @@
 //   ADDRESS_EVERY, no packet) and a gap in the clock (the process was frozen
 //   or the device slept) make it fast again. A restarted sync loop probes at
 //   once and keeps the silence it took over (Dart restarts it while offline).
+//   For what comes in the sync loop asks here too: a probe is an HTTP answer,
+//   never a bare TCP connect; after a round nobody answered the next request
+//   goes over a new connection; a process that did not run or a new local
+//   address makes every request in flight again (a look every five seconds at
+//   the clock and the address, no packet).
 // END_AI_HEADER
 
 use std::collections::BTreeSet;
@@ -139,6 +144,73 @@ impl Route {
     }
 }
 
+/// A client that never pools: every question goes over a new connection.
+pub(crate) fn probe_client(server: &str) -> Option<reqwest::Client> {
+    crate::client_build::build_http(server, || {
+        reqwest::Client::builder()
+            .connect_timeout(PROBE_TIMEOUT)
+            .timeout(PROBE_TIMEOUT)
+            .pool_max_idle_per_host(0)
+    })
+    .ok()
+}
+
+/// The server's answer to the cheapest question, or None: nothing, or a server
+/// error (a proxy whose server is away). A connection that is only accepted
+/// is not an answer.
+pub(crate) async fn server_answer(probe: &reqwest::Client, homeserver: &reqwest::Url) -> Option<reqwest::Response> {
+    let url = homeserver.join("_matrix/client/versions").ok()?;
+    probe.get(url).send().await.ok().filter(|answer| !answer.status().is_server_error())
+}
+
+/// The requests from now on go over new connections; those in flight stay.
+pub(crate) fn drop_pooled(client: &Client) {
+    renew(client, Instant::now(), Reconnect::Idle);
+}
+
+/// How often the sync loop looks at the clock and the local address.
+const WAKE_TICK: Duration = Duration::from_secs(5);
+
+/// (test builds) How far the wall clock of one server port has jumped.
+#[cfg(test)]
+pub(crate) static TEST_WALL_JUMP: Mutex<std::collections::BTreeMap<u16, Duration>> =
+    Mutex::new(std::collections::BTreeMap::new());
+
+fn wall(_port: u16) -> SystemTime {
+    #[cfg(test)]
+    if let Some(jump) = TEST_WALL_JUMP.lock().unwrap_or_else(|p| p.into_inner()).get(&_port) {
+        return SystemTime::now() + *jump;
+    }
+    SystemTime::now()
+}
+
+/// Looks every WAKE_TICK for as long as the loop lives, whatever the loop is
+/// doing (a round, a pause between rounds): the connections are old when the
+/// process did not run (the device slept, it was frozen) or the local address
+/// towards the server changed. The wall clock is compared with the pause that
+/// was asked for, not with the monotonic clock: that one stands still in sleep
+/// on Linux, Android and Apple and runs on in Windows.
+async fn wake_watch(client: Client, shared: Arc<Shared>) {
+    let homeserver = client.homeserver();
+    let port = homeserver.port_or_known_default().unwrap_or(443);
+    // the way to any outside address stands for the way to the server
+    let mut route = Route::new(SocketAddr::from(([192, 0, 2, 1], port)));
+    loop {
+        let before = wall(port);
+        tokio::time::sleep(WAKE_TICK).await;
+        let slept = wall(port).duration_since(before).is_ok_and(|took| took > WAKE_TICK + CLOCK_GAP);
+        if !slept && !route.moved() {
+            continue;
+        }
+        let why = if slept { "slept" } else { "address_changed" };
+        tracing::info!("link watch: {why}, requests in flight are made again");
+        client.doubt_device_lists();
+        // A process that only got no processor looks like one that slept.
+        renew(&client, Instant::now(), if slept { Reconnect::KeepSending } else { Reconnect::All });
+        shared.restart_round();
+    }
+}
+
 #[derive(Default)]
 struct Shared {
     renewed: Notify,
@@ -149,23 +221,34 @@ struct Shared {
     answered: Mutex<Option<Instant>>,
 }
 
+impl Shared {
+    /// The round in flight rides an old way: the loop starts another.
+    fn restart_round(&self) {
+        *self.renewed_at.lock().unwrap_or_else(|p| p.into_inner()) = Some(Instant::now());
+        self.renewed.notify_one();
+    }
+}
+
 /// The watch of one sync loop; dropping it stops the watch.
 pub(crate) struct LinkWatch {
     shared: Arc<Shared>,
     task: tokio::task::JoinHandle<()>,
+    wake: tokio::task::JoinHandle<()>,
 }
 
 impl Drop for LinkWatch {
     fn drop(&mut self) {
         self.task.abort();
+        self.wake.abort();
     }
 }
 
 impl LinkWatch {
     pub(crate) fn start(account: Arc<AccountState>, client: Client, gate: QueueResumeGate) -> Self {
         let shared = Arc::new(Shared::default());
+        let wake = tokio::spawn(wake_watch(client.clone(), shared.clone()));
         let task = tokio::spawn(watch(account, client, gate, shared.clone()));
-        Self { shared, task }
+        Self { shared, task, wake }
     }
 
     /// The server answered the sync round asked at `asked`.
@@ -225,14 +308,8 @@ fn local_addr_towards(server: SocketAddr) -> Option<IpAddr> {
 }
 
 async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate, shared: Arc<Shared>) {
-    // Never pooled: every probe is a new connection.
-    let Ok(url) = client.homeserver().join("_matrix/client/versions") else { return };
-    let Ok(probe) = crate::client_build::build_http(url.as_str(), || {
-        reqwest::Client::builder()
-            .connect_timeout(PROBE_TIMEOUT)
-            .timeout(PROBE_TIMEOUT)
-            .pool_max_idle_per_host(0)
-    }) else {
+    let url = client.homeserver();
+    let Some(probe) = probe_client(url.as_str()) else {
         tracing::warn!("link watch: no probe client");
         return;
     };
@@ -275,8 +352,8 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
             }
             moved |= route.moved();
             let asked = Instant::now();
-            match probe.get(url.clone()).send().await {
-                Ok(answer) if !answer.status().is_server_error() => {
+            match server_answer(&probe, &url).await {
+                Some(answer) => {
                     if let Some(server) = answer.remote_addr() {
                         route.towards(server);
                     }
@@ -289,12 +366,14 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
                         let answered = *shared.answered.lock().unwrap_or_else(|p| p.into_inner());
                         let proven = answered.filter(|at| !moved && lost.is_some_and(|lost| *at > lost));
                         let why = if moved { "address_changed" } else { "answered_again" };
+                        // A probe can go unanswered beside an upload that fills the link.
+                        let what = if moved { Reconnect::All } else { Reconnect::KeepSending };
                         moved = false;
+                        client.doubt_device_lists();
                         tracing::info!("link watch: {why}, requests in flight are made again");
-                        renew(&client, proven.unwrap_or_else(Instant::now), Reconnect::All);
+                        renew(&client, proven.unwrap_or_else(Instant::now), what);
                         if proven.is_none() {
-                            *shared.renewed_at.lock().unwrap_or_else(|p| p.into_inner()) = Some(Instant::now());
-                            shared.renewed.notify_one();
+                            shared.restart_round();
                         }
                     } else if !stall_done && since.elapsed() >= STALL {
                         stall_done = true;
@@ -310,7 +389,8 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
                     }
                     pause = next_pause(pause, None, stall_done);
                 }
-                _ => {
+                None => {
+                    client.doubt_device_lists();
                     unanswered = Some(asked);
                     let silent = silent_since.get_or_insert(asked).elapsed();
                     pause = next_pause(pause, Some((silent, fast)), stall_done);

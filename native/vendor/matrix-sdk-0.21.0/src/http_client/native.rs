@@ -13,7 +13,10 @@
 // limitations under the License.
 
 // BareChat (VENDOR-PATCH.md, reconnect).
-use std::{sync::RwLock, time::Instant};
+use std::{
+    sync::{Arc, RwLock},
+    time::Instant,
+};
 
 use tokio::sync::watch;
 
@@ -100,13 +103,14 @@ impl HttpClient {
             let response = loop {
                 let started = Instant::now();
                 let client = link.client(http_client);
-                let attempt = execute_request(&client, request, timeout, observer.clone());
+                let sent = (request.body().len() >= LARGE_BODY).then(|| Arc::new(AtomicU64::new(0)));
+                let attempt = execute_request(&client, request, timeout, observer.clone(), sent.clone());
                 if !may_repeat(request) {
                     break attempt.await;
                 }
                 tokio::select! {
                     response = attempt => break response,
-                    Ok(_) = cuts.wait_for(|cut| cut.drops(started, write)) => {
+                    _ = dropped(&mut cuts, started, write, sent.as_deref()) => {
                         debug!("The way to the server changed, sending the request again");
                         if let Some(flag) = &observer.delivery_unknown {
                             flag.store(true, Ordering::SeqCst);
@@ -358,11 +362,41 @@ pub enum Reconnect {
     /// Only the `PUT`s (a message, a to-device send, a state change): small
     /// writes a live server answers quickly, and safe to repeat.
     Writes,
+    /// None: only what is asked from now on goes over new connections.
+    Idle,
+    /// Every repeatable one except a large body that is still going out: for
+    /// a loss that is only guessed (the process did not run, the server did not
+    /// answer a probe), so that an attachment on a live link is not sent again
+    /// from its first byte.
+    KeepSending,
+}
+
+/// From this size a body is watched: making it again costs the user something.
+const LARGE_BODY: usize = 1024 * 1024;
+/// How long a watched body may hand nothing to the connection before it counts
+/// as stuck. Long, because a slow link takes the bytes in bursts.
+const BODY_STALL: Duration = Duration::from_secs(30);
+
+/// Resolves when the try started at `started` is to be made again. `sent`: the
+/// bytes of its large body handed to the connection so far.
+async fn dropped(cuts: &mut watch::Receiver<Cut>, started: Instant, write: bool, sent: Option<&AtomicU64>) {
+    let Ok(what) = cuts.wait_for(|cut| cut.drops(started, write)).await.map(|cut| cut.what) else {
+        return std::future::pending().await;
+    };
+    let Some(sent) = sent.filter(|_| what != Reconnect::All) else { return };
+    loop {
+        let before = sent.load(Ordering::SeqCst);
+        tokio::select! {
+            _ = tokio::time::sleep(BODY_STALL) => if sent.load(Ordering::SeqCst) == before { return },
+            // a loss that is certain does not wait
+            Ok(_) = cuts.wait_for(|cut| cut.what == Reconnect::All && cut.drops(started, write)) => return,
+        }
+    }
 }
 
 impl Cut {
     fn drops(&self, started: Instant, write: bool) -> bool {
-        self.before.is_some_and(|before| started <= before) && (self.what == Reconnect::All || write)
+        self.before.is_some_and(|before| started <= before) && (self.what != Reconnect::Writes || write)
     }
 }
 
@@ -387,6 +421,9 @@ impl Link {
 
     pub(crate) fn replace(&self, fresh: reqwest::Client, older_than: Instant, what: Reconnect) {
         *self.fresh.write().unwrap_or_else(|p| p.into_inner()) = Some(fresh);
+        if what == Reconnect::Idle {
+            return;
+        }
         self.cuts.send_replace(Cut { before: Some(older_than), what });
     }
 }
@@ -406,6 +443,7 @@ pub(super) async fn execute_request(
     request: &http::Request<Bytes>,
     timeout: Option<Duration>,
     observer: RequestObserver,
+    sent: Option<Arc<AtomicU64>>,
 ) -> Result<http::Response<Bytes>, HttpError> {
     use std::convert::Infallible;
 
@@ -413,19 +451,27 @@ pub(super) async fn execute_request(
 
     let request = request.clone();
     let request = {
-        let mut request = if let Some(send_progress) = observer.send {
+        let send_progress = observer.send;
+        let mut request = if send_progress.is_some() || sent.is_some() {
             let content_length = request.body().len();
-            send_progress.update(|p| p.total += content_length);
+            if let Some(send_progress) = &send_progress {
+                send_progress.update(|p| p.total += content_length);
 
-            // Make sure any concurrent futures in the same task get a chance to
-            // also add to the progress total before the first chunks are pulled
-            // out of the body stream.
-            tokio::task::yield_now().await;
+                // Make sure any concurrent futures in the same task get a chance to
+                // also add to the progress total before the first chunks are pulled
+                // out of the body stream.
+                tokio::task::yield_now().await;
+            }
 
             let mut req = reqwest::Request::try_from(request.map(|body| {
                 let chunks = stream::iter(BytesChunks::new(body, PROGRESS_GRANULARITY_BYTES).map(
                     move |chunk| -> Result<_, Infallible> {
-                        send_progress.update(|p| p.current += chunk.len());
+                        if let Some(send_progress) = &send_progress {
+                            send_progress.update(|p| p.current += chunk.len());
+                        }
+                        if let Some(sent) = &sent {
+                            sent.fetch_add(chunk.len() as u64, Ordering::SeqCst);
+                        }
                         Ok(chunk)
                     },
                 ));
