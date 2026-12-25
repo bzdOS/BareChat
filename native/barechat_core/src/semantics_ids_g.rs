@@ -407,6 +407,8 @@ pub mod hub_overview {
     pub const NAV_JOURNAL: &str = "hub-overview.nav-journal";
     pub const NAV_RESOURCES: &str = "hub-overview.nav-resources";
     pub const NAV_LINES: &str = "hub-overview.nav-lines";
+    pub const PRESENCE_MORE: &str = "hub-overview.presence-more";
+    pub const PRESENCE_ALL: &str = "hub-overview.presence-all";
     pub const RESOURCES_SEARCH: &str = "hub-overview.resources-search";
     pub const RESOURCES_KIND: &str = "hub-overview.resources-kind";
     pub const RESOURCES_ROW: &str = "hub-overview.resources-row";

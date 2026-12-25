@@ -4828,7 +4828,6 @@
   "@localHomeAddAccountHint": {"description": "Second line of the Add account row in the chat list of the app without an account: what an account gives"},
   "localDirectoryNote": "Public rooms are found through a Matrix account. Add one to browse them.",
   "@localDirectoryNote": {"description": "Text of the Discover tab of the app without an account, above the Add account button"},
-  "hubClosedTasks": "Closed",
   "hubNewTask": "New task",
   "hubAddTask": "Add task",
   "hubTaskTextPartial": "Only the beginning of the text is shown",
@@ -4890,6 +4889,21 @@
     "hubCodeBroken": "This is not a connection code. Paste the whole JSON as it was issued.",
     "hubConnectTitle": "Fleet hub connection",
     "hubColumnOpen": "Open",
+    "hubKindBlocked": "blocked",
+    "hubKindNeed": "need",
+    "hubKindVerdict": "verdict",
+    "hubKindHandoff": "handoff",
+    "hubKindBroken": "broken",
+    "hubPresenceMore": "{count} more",
+    "@hubPresenceMore": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "hubCardLive": "being worked on now",
+    "hubCloseField": "Close the field",
     "hubColumnDone": "Done",
     "hubGraphCritical": "critical path",
     "hubGraphWaits": "waits for",
@@ -4973,7 +4987,6 @@
   "hubKindFact": "fact",
   "hubKindLesson": "lesson",
   "hubKindDone": "done",
-  "hubKindOther": "entry",
   "hubTaskHistory": "History",
   "hubHistoryAdded": "Created",
   "hubHistoryChanged": "Changed",

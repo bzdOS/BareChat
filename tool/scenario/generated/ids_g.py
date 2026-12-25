@@ -376,6 +376,8 @@ SEMANTICS_IDS = {
         'nav-journal': 'hub-overview.nav-journal',
         'nav-resources': 'hub-overview.nav-resources',
         'nav-lines': 'hub-overview.nav-lines',
+        'presence-more': 'hub-overview.presence-more',
+        'presence-all': 'hub-overview.presence-all',
         'resources-search': 'hub-overview.resources-search',
         'resources-kind': 'hub-overview.resources-kind',
         'resources-row': 'hub-overview.resources-row',

@@ -217,99 +217,35 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
   return HubColumn(gap: 12, children: columns);
 }
 
-/// Unix seconds as local `dd.MM HH:mm`.
-String? _stamp(DataSource source, List<Object> key) {
-  final seconds = source.v<double>(key) ?? source.v<int>(key)?.toDouble();
-  if (seconds == null) return null;
-  final t = DateTime.fromMillisecondsSinceEpoch((seconds * 1000).round());
-  String two(int n) => '$n'.padLeft(2, '0');
-  return '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
-}
-
-/// A journal stamp as local time: unix seconds, or the hub's `yyyy-MM-dd HH:mm`
-/// in UTC; anything else as it came.
-String? _journalTime(BuildContext context, DataSource source, List<Object> at) {
-  final locale = Localizations.maybeLocaleOf(context);
-  final text = source.v<String>([...at, 'time']);
-  if (text != null) {
-    if (!RegExp(r'^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?$').hasMatch(text)) {
-      return text;
-    }
-    final t = DateTime.tryParse('${text}Z');
-    return t == null ? text : formatTimestamp(t.millisecondsSinceEpoch, locale);
-  }
-  final seconds =
-      source.v<double>([...at, 'ts']) ??
-      source.v<int>([...at, 'ts'])?.toDouble();
-  return seconds == null
-      ? _stamp(source, [...at, 'ts'])
-      : formatTimestamp((seconds * 1000).round(), locale);
-}
-
-/// The reader's word for a kind of journal line, null for a text that is not a
-/// kind of the hub. The kinds the hub keeps for itself are just entries.
-String? _kindWord(L10n? l10n, String kind) => switch (kind) {
-  'task' => l10n?.hubKindTask,
-  'note' => l10n?.hubKindNote,
-  'decision' => l10n?.hubKindDecision,
-  'fact' => l10n?.hubKindFact,
-  'lesson' => l10n?.hubKindLesson,
-  'done' => l10n?.hubKindDone,
-  'attempt' ||
-  'audit' ||
-  'blocked' ||
-  'broken' ||
-  'card' ||
-  'cycle' ||
-  'handoff' ||
-  'need' ||
-  'nobody' ||
-  'reaction' ||
-  'reflect' ||
-  'resource' ||
-  'retro' ||
-  'sync' ||
-  'verdict' => l10n?.hubKindOther,
-  _ => null,
-};
-
 Widget _journalRows(BuildContext context, DataSource source) {
   final l10n = Localizations.of<L10n>(context, L10n);
-  Widget row(List<Object> at) {
-    final kind = source.v<String>([...at, 'kind']) ?? '';
-    return HubJournalRow(
-      kind:
-          _kindWord(l10n, kind) ??
-          (kind.isEmpty ? '' : l10n?.hubKindOther ?? ''),
-      text: source.v<String>([...at, 'text']) ?? '',
-      time: _journalTime(context, source, at),
-      tone:
-          source.v<String>([...at, 'tone']) ??
-          switch (kind) {
-            'decision' => 'blue',
-            'lesson' => 'violet',
-            'done' => 'acc',
-            _ => 'slate',
-          },
+  Map<Object?, Object?> read(List<Object> at) => {
+    for (final field in const ['kind', 'text', 'time', 'tone', 'agent'])
+      field: ?source.v<String>([...at, field]),
+    'ts': ?(source.v<double>([...at, 'ts']) ?? source.v<int>([...at, 'ts'])),
+  };
+
+  if (!source.isList(['entries'])) {
+    return hubJournalRow(
+      context,
+      read(const <Object>[]),
       onTap: source.voidHandler(['onTap']),
     );
   }
-
-  if (!source.isList(['entries'])) return row(const <Object>[]);
+  final count = source.length(['entries']);
   return HubPanel(
     icon: BCIcons.book,
     title: l10n?.hubJournalTitle ?? '',
-    // the newest line first on screen, the rows in the order they came
-    child: Column(
-      verticalDirection: VerticalDirection.up,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (var i = 0; i < source.length(['entries']); i++)
-          row(['entries', i]),
+    child: HubJournalList(
+      [for (var i = 0; i < count; i++) read(['entries', i])],
+      onTaps: [
+        for (var i = 0; i < count; i++)
+          source.voidHandler(['entries', i, 'onTap']),
       ],
     ),
   );
 }
+// END_HUB_LIST_SHAPES
 
 /// The dependency graph of a package that names its tasks; an older one lists
 /// its edges as `from,to` words.
@@ -455,7 +391,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
         container: true,
         child: HubMetricSpark(
           values: _numList(source, ['values']),
-          label: label == null ? null : _kindWord(l10n, label) ?? label,
+          label: label == null ? null : hubKindWord(l10n, label) ?? label,
           tone: source.v<String>(['tone']),
         ),
       );

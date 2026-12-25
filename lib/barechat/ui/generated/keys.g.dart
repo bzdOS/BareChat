@@ -772,6 +772,8 @@ abstract final class HubOverviewIds {
   static const navJournal = 'hub-overview.nav-journal';
   static const navResources = 'hub-overview.nav-resources';
   static const navLines = 'hub-overview.nav-lines';
+  static const presenceMore = 'hub-overview.presence-more';
+  static const presenceAll = 'hub-overview.presence-all';
   static const resourcesSearch = 'hub-overview.resources-search';
   static const resourcesKind = 'hub-overview.resources-kind';
   static const resourcesRow = 'hub-overview.resources-row';

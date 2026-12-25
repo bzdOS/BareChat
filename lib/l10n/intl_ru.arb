@@ -3233,7 +3233,6 @@
   "loginLocalChatsStayNote": "Ваши чаты с ИИ-агентом остаются на этом устройстве и будут на месте после входа.",
   "localHomeAddAccountHint": "Чаты с людьми, группами и комнатами Matrix",
   "localDirectoryNote": "Публичные комнаты ищутся через учётную запись Matrix. Добавьте её, чтобы их смотреть.",
-  "hubClosedTasks": "Закрытые",
   "hubNewTask": "Новая задача",
   "hubAddTask": "Добавить задачу",
   "hubTaskTextPartial": "Показано только начало текста",
@@ -3302,6 +3301,21 @@
     "hubNavJournal": "Журнал",
     "hubNavResources": "Ресурсы",
     "hubColumnOpen": "Открыто",
+    "hubKindBlocked": "заблокировано",
+    "hubKindNeed": "нужно",
+    "hubKindVerdict": "вердикт",
+    "hubKindHandoff": "передача",
+    "hubKindBroken": "сломано",
+    "hubPresenceMore": "ещё {count}",
+    "@hubPresenceMore": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "hubCardLive": "сейчас в работе",
+    "hubCloseField": "Закрыть поле",
     "hubColumnDone": "Готово",
     "hubGraphCritical": "критический путь",
     "hubGraphWaits": "ожидания",
@@ -3343,7 +3357,6 @@
   "hubKindFact": "факт",
   "hubKindLesson": "урок",
   "hubKindDone": "сделано",
-  "hubKindOther": "запись",
   "hubTaskHistory": "История",
   "hubHistoryAdded": "Создана",
   "hubHistoryChanged": "Изменена",

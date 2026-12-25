@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
+part 'hub_people_widgets.dart';
 part 'hub_report_widgets.dart';
 part 'hub_resource_map.dart';
 
@@ -164,6 +165,9 @@ class HubTaskCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     id,
+                    semanticsLabel: live
+                        ? '$id, ${Localizations.of<L10n>(context, L10n)?.hubCardLive ?? ''}'
+                        : null,
                     style: BCTokens.mono.copyWith(
                       color: p.ink2,
                       fontSize: BCTokens.meta.fontSize,
@@ -406,65 +410,6 @@ class HubStatusChip extends StatelessWidget {
   }
 }
 
-class HubJournalRow extends StatefulWidget {
-  const HubJournalRow({
-    super.key,
-    required this.kind,
-    required this.text,
-    this.time,
-    this.tone,
-    this.onTap,
-  });
-
-  final String kind;
-  final String text;
-  final String? time;
-  final String? tone;
-  final VoidCallback? onTap;
-
-  @override
-  State<HubJournalRow> createState() => _HubJournalRowState();
-}
-
-class _HubJournalRowState extends State<HubJournalRow> {
-  bool _whole = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _palette(context);
-    final c = _toneColor(p, widget.tone ?? 'slate');
-    // a grey word on its own tint is too pale to read
-    final ink = c == p.slate || c == p.ink3 ? p.ink2 : c;
-    final time = widget.time;
-    return InkWell(
-      onTap: widget.onTap ?? () => setState(() => _whole = !_whole),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _HubTag(widget.kind, ink),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                widget.text,
-                style: BCTokens.bodySmall.copyWith(color: p.ink),
-                maxLines: _whole ? null : 2,
-                overflow: _whole ? null : TextOverflow.ellipsis,
-              ),
-            ),
-            if (time != null && time.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Text(time, style: BCTokens.meta.copyWith(color: p.ink2)),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// A card with a head of its own: the journal, the laws, the graph.
 class HubPanel extends StatelessWidget {
   const HubPanel({
@@ -509,111 +454,6 @@ class HubPanel extends StatelessWidget {
           child,
         ],
       ),
-    );
-  }
-}
-
-class HubPresencePill extends StatelessWidget {
-  const HubPresencePill({
-    super.key,
-    required this.name,
-    required this.state,
-    required this.kind,
-    this.stateText,
-    this.onTap,
-  });
-
-  final String name;
-  final String state; // working|waiting|gone
-  final String kind; // agent|role
-
-  /// The state in the reader's language.
-  final String? stateText;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _palette(context);
-    final dot = switch (state) {
-      'working' => p.acc,
-      'waiting' => p.amber,
-      _ => p.slate,
-    };
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(BCTokens.radiusPill),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _HubAvatar(name),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                name,
-                style: BCTokens.label.copyWith(color: p.ink),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 5),
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-            ),
-            if (stateText case final text? when text.isNotEmpty) ...[
-              const SizedBox(width: 4),
-              Text(text, style: BCTokens.meta.copyWith(color: p.ink2)),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class HubPresenceStrip extends StatelessWidget {
-  const HubPresenceStrip({
-    super.key,
-    required this.people,
-    this.title,
-    this.stateText,
-    this.onSelect,
-  });
-
-  final List<Map<String, Object?>> people;
-  final String? title;
-  final String? Function(String state)? stateText;
-  final void Function(String name)? onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _palette(context);
-    if (people.isEmpty) {
-      return Text('—', style: BCTokens.bodySmall.copyWith(color: p.ink2));
-    }
-    return Wrap(
-      spacing: 18,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (title case final text?)
-          Text(
-            text.toUpperCase(),
-            style: BCTokens.caption.copyWith(color: p.ink2),
-          ),
-        for (final person in people)
-          HubPresencePill(
-            name: (person['name'] ?? '').toString(),
-            state: (person['state'] ?? 'gone').toString(),
-            kind: (person['kind'] ?? 'agent').toString(),
-            stateText: stateText?.call((person['state'] ?? '').toString()),
-            onTap: onSelect == null
-                ? null
-                : () => onSelect!((person['name'] ?? '').toString()),
-          ),
-      ],
     );
   }
 }
@@ -927,6 +767,7 @@ class HubDepGraph extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = _palette(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
+    final l10n = Localizations.of<L10n>(context, L10n);
     final width = 116 * scale, height = 34 * scale, label = 17 * scale;
     final stepX = width + 30, stepY = height + label + 12;
     final depth = _depths();
@@ -943,7 +784,6 @@ class HubDepGraph extends StatelessWidget {
       if (o.dx + width > w) w = o.dx + width;
       if (o.dy + height + label > h) h = o.dy + height + label;
     }
-    final l10n = Localizations.of<L10n>(context, L10n);
     final graph = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: SizedBox(
@@ -970,7 +810,7 @@ class HubDepGraph extends StatelessWidget {
                   left: at[n['id']]!.dx,
                   top: at[n['id']]!.dy,
                   width: width,
-                  child: _node(p, n, height),
+                  child: _node(p, n, height, l10n),
                 ),
             ],
           ),
@@ -1007,7 +847,7 @@ class HubDepGraph extends StatelessWidget {
     ],
   );
 
-  Widget _node(BCPalette p, Map<String, String> n, double height) {
+  Widget _node(BCPalette p, Map<String, String> n, double height, L10n? words) {
     final on = critical.contains(n['id']);
     final dot = switch (n['state']) {
       'done' => p.acc,
@@ -1027,10 +867,17 @@ class HubDepGraph extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+              Semantics(
+                label: switch (n['state']) {
+                  'done' => words?.hubStatusDone,
+                  'work' => words?.hubStatusInProgress,
+                  _ => words?.hubStatusOpen,
+                },
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                ),
               ),
               const SizedBox(width: 6),
               Expanded(

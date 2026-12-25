@@ -215,13 +215,14 @@ void main() {
                 'entries': [
                   {'kind': 'note', 'text': 'a', 'time': '2026-01-05 12:00'},
                   {'kind': 'handoff', 'text': 'b'},
+                  {'kind': 'sync', 'text': 'c'},
                 ],
               },
             },
             {
               'type': 'MetricSpark',
               'data': {
-                'label': 'handoff',
+                'label': 'sync',
                 'values': [1],
               },
             },
@@ -231,7 +232,8 @@ void main() {
     );
     // a journal row has no identifier of its own: the rows are read by type
     final rows = t.widgetList<HubJournalRow>(find.byType(HubJournalRow));
-    expect([for (final row in rows) row.kind], ['note', 'entry']);
+    // a kind the reader has no word for is shown as it came
+    expect([for (final row in rows) row.kind], ['note', 'handoff', 'sync']);
     final written = DateTime.utc(2026, 1, 5, 12).millisecondsSinceEpoch;
     expect(rows.first.time, formatTimestamp(written, const Locale('en')));
     final metric = t.widget<HubMetricSpark>(
@@ -240,7 +242,7 @@ void main() {
         matching: find.byType(HubMetricSpark),
       ),
     );
-    expect(metric.label, 'entry');
+    expect(metric.label, 'sync');
   });
 
   testWidgets('the first card of every column stands on one line', (t) async {

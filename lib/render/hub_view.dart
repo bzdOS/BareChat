@@ -251,6 +251,62 @@ class _Board {
 }
 // END_HUB_BOARD_SPLIT
 
+/// A column's name and count in one line; a column too narrow for both
+/// shortens the name, never the count.
+class _ColumnTitle extends StatelessWidget {
+  const _ColumnTitle({required this.name, required this.count});
+
+  final String name;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleSmall;
+    return LayoutBuilder(
+      builder: (context, size) {
+        final whole = TextPainter(
+          text: TextSpan(text: '$name · $count', style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final fits = whole.width <= size.maxWidth;
+        whole.dispose();
+        if (fits) return Text('$name · $count', maxLines: 1, style: style);
+        final number = TextPainter(
+          text: TextSpan(text: ' · $count', style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final alone = number.width > size.maxWidth;
+        number.dispose();
+        // no room for the name at all: the number, smaller if it must be
+        if (alone) {
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text('$count', maxLines: 1, style: style),
+          );
+        }
+        return Row(
+          children: [
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+            Text(' · $count', maxLines: 1, style: style),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// One view package on screen.
 class HubViewBoard extends StatefulWidget {
   final Map<String, dynamic> package;
@@ -275,7 +331,19 @@ class HubViewBoard extends StatefulWidget {
     this.exchangedAt,
     this.header,
     this.composer,
+    this.composing = false,
+    this.onComposing,
+    this.plate,
   });
+
+  /// Whether the new task field stands open, and its button's answer: the
+  /// page keeps it, so the field outlives the board it stands in.
+  final bool composing;
+  final ValueChanged<bool>? onComposing;
+
+  /// Whether the board draws the machines plate itself; without a say, it does
+  /// when it has no [header].
+  final bool? plate;
 
   @override
   State<HubViewBoard> createState() => _HubViewBoardState();
@@ -298,9 +366,6 @@ class _HubViewBoardState extends State<HubViewBoard> {
   /// The column a narrow screen shows; null until a head was tapped.
   String? _column;
 
-  /// The new task field of a wide board is open.
-  bool _composing = false;
-
   @override
   void initState() {
     super.initState();
@@ -313,6 +378,8 @@ class _HubViewBoardState extends State<HubViewBoard> {
     super.didUpdateWidget(old);
     if (old.openCount != widget.openCount ||
         old.exchangedAt != widget.exchangedAt ||
+        old.plate != widget.plate ||
+        (old.header == null) != (widget.header == null) ||
         !identical(old.package, widget.package) &&
             jsonEncode(widget.package) != _drawn) {
       _load();
@@ -373,7 +440,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
         // the page places the resources itself: a column and a screen of their own
         if (entry['type'] == 'ResourceMap') continue;
         if (entry['type'] == 'MachinesPlate') {
-          if (widget.header != null) continue;
+          if (!(widget.plate ?? widget.header == null)) continue;
           final at = widget.exchangedAt;
           final data = entry['data'];
           if (at == null || data is! Map) continue;
@@ -494,11 +561,9 @@ class _HubViewBoardState extends State<HubViewBoard> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                '${_columnName(context, column)} · ${board.counts[column]}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall,
+              child: _ColumnTitle(
+                name: _columnName(context, column),
+                count: board.counts[column]!,
               ),
             ),
             if (column == 'open' && widget.composer != null)
@@ -508,9 +573,11 @@ class _HubViewBoardState extends State<HubViewBoard> {
                 child: IconButton(
                   visualDensity: VisualDensity.compact,
                   iconSize: 18,
-                  tooltip: Localizations.of<L10n>(context, L10n)?.hubAddTask,
-                  icon: BCIcon(_composing ? BCIcons.x : BCIcons.plus),
-                  onPressed: () => setState(() => _composing = !_composing),
+                  tooltip: widget.composing
+                      ? Localizations.of<L10n>(context, L10n)?.hubCloseField
+                      : Localizations.of<L10n>(context, L10n)?.hubAddTask,
+                  icon: BCIcon(widget.composing ? BCIcons.x : BCIcons.plus),
+                  onPressed: () => widget.onComposing?.call(!widget.composing),
                 ),
               ),
             if (closed)
@@ -567,7 +634,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _head(context, board, column),
-          if (column == 'open' && _composing) ?widget.composer,
+          if (column == 'open' && widget.composing) ?widget.composer,
           Expanded(
             child: folded
                 ? const SizedBox.shrink()
@@ -687,33 +754,40 @@ class _HubViewBoardState extends State<HubViewBoard> {
         .map((e) => e['data'])
         .whereType<Map<Object?, Object?>>()
         .firstOrNull;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+      // one line when it fits; else the buttons and the pace go under the name
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Row(
-              children: [
-                Flexible(child: widget.header ?? const SizedBox.shrink()),
-                const SizedBox(width: 16),
-                ..._reports(),
-              ],
-            ),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (widget.header case final header?)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 320 * scale),
+                  child: header,
+                ),
+              ..._reports(),
+            ],
           ),
           if (tempo != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 16),
-              child: HubTempoLine(
-                closed: (tempo['closed'] as num?)?.toInt() ?? 0,
-                total: (tempo['total'] as num?)?.toInt() ?? 0,
-                perDay: '${tempo['per_day'] ?? ''}',
-                span: (tempo['span'] as num?)?.toInt() ?? 0,
-                days: [
-                  if (tempo['days'] case final List<Object?> days)
-                    for (final d in days.whereType<num>()) d.toDouble(),
-                ],
-                compact: true,
-              ),
+            HubTempoLine(
+              closed: (tempo['closed'] as num?)?.toInt() ?? 0,
+              total: (tempo['total'] as num?)?.toInt() ?? 0,
+              perDay: '${tempo['per_day'] ?? ''}',
+              span: (tempo['span'] as num?)?.toInt() ?? 0,
+              days: [
+                if (tempo['days'] case final List<Object?> days)
+                  for (final d in days.whereType<num>()) d.toDouble(),
+              ],
+              compact: true,
             ),
         ],
       ),

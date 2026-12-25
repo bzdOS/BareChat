@@ -1624,6 +1624,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="nav-journal" kind="button" semantics-id="hub-overview.nav-journal" />
     <widget id="nav-resources" kind="button" semantics-id="hub-overview.nav-resources" />
     <widget id="nav-lines" kind="text" semantics-id="hub-overview.nav-lines" />
+    <widget id="presence-more" kind="button" semantics-id="hub-overview.presence-more" />
+    <widget id="presence-all" kind="list" semantics-id="hub-overview.presence-all" />
     <widget id="resources-search" kind="text-field" semantics-id="hub-overview.resources-search" />
     <widget id="resources-kind" kind="button" semantics-id="hub-overview.resources-kind" key="hub-resources-kind-" param="kind" />
     <widget id="resources-row" kind="button" semantics-id="hub-overview.resources-row" key="hub-resources-row-" param="name" />
@@ -1769,6 +1771,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <!-- Laws and journal open their lines; the full resource screen lists the
        cards by kind, searches them and draws a chosen card's neighbourhood.
        This core hands over every card: the pages walk all of them. -->
+  <scenario id="hub-presence-many">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="open-rest" action="tap" semantics-id="hub-overview.presence-more" platforms="headless" />
+    <step id="expect-all" action="expect-present" semantics-id="hub-overview.presence-all" platforms="headless" />
+    <step id="close-all" action="tap-text" value="Close" platforms="headless" />
+  </scenario>
   <scenario id="hub-resources-screen">
     <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
     <step id="open-laws" action="tap" semantics-id="hub-overview.nav-laws" platforms="headless" />

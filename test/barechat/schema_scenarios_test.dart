@@ -2757,6 +2757,21 @@ final Map<String, Fixture> fixtures = {
   // over every card and over one that hands over its first ones only
   'hub-resources': _hubResourcesFixture(cards: 3),
   'hub-resources-empty': _hubResourcesFixture(cards: 0),
+  // more participants than the strip shows
+  'hub-presence-many': _hubLocalFixture(
+    () => FakeHub()
+      ..packageWidgets = [
+        {
+          'type': 'PresenceStrip',
+          'role': 'presence',
+          'data': {
+            'people': [
+              for (var i = 0; i < 40; i++) {'name': 'member-$i'},
+            ],
+          },
+        },
+      ],
+  ),
   'hub-resources-screen': _hubResourcesFixture(cards: 3, pageSize: 2),
   'hub-resources-partial': _hubResourcesFixture(cards: 3, of: 221),
   'hub-resources-phone': _hubResourcesFixture(

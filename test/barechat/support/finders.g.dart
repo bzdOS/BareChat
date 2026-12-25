@@ -1074,6 +1074,10 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.navResources);
   static Finder get navLines =>
       find.bySemanticsIdentifier(HubOverviewIds.navLines);
+  static Finder get presenceMore =>
+      find.bySemanticsIdentifier(HubOverviewIds.presenceMore);
+  static Finder get presenceAll =>
+      find.bySemanticsIdentifier(HubOverviewIds.presenceAll);
   static Finder get resourcesSearch =>
       find.bySemanticsIdentifier(HubOverviewIds.resourcesSearch);
   static Finder get resourcesKind =>

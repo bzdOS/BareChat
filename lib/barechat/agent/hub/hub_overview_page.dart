@@ -75,6 +75,15 @@ class HubOverviewPage extends StatefulWidget {
 class _HubOverviewPageState extends State<HubOverviewPage> {
   late final HubCore _core = widget.core ?? HubCore.instance;
   final TextEditingController _title = TextEditingController();
+  final _titleFocus = FocusNode();
+
+  /// The new task field moves between the page and the board whole, with its
+  /// focus and text.
+  final _titleRow = GlobalKey();
+
+  /// A wide board shows the new task field; [_wasDesk] was it wide last time.
+  bool _composing = false;
+  bool _wasDesk = false;
   final TextEditingController _invite = TextEditingController();
 
   List<HubRoom> _rooms = const [];
@@ -119,6 +128,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     _loadTimer?.cancel();
     _pluginTimer?.cancel();
     _title.dispose();
+    _titleFocus.dispose();
     _invite.dispose();
     super.dispose();
   }
@@ -269,8 +279,12 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       () => _core.call('task_add', {'title': title, 'project': room.slug}),
     );
     if (!added || !mounted) return;
-    _title.clear();
+    // what was typed while the hub took the task stays
+    if (_title.text.trim() == title) _title.clear();
+    // the field was in use: a wide board keeps it open, with the focus
+    _composing = true;
     await _reload();
+    if (mounted) _titleFocus.requestFocus();
   }
 
   // START_HUB_PAGE_STATUS
@@ -359,6 +373,8 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     final kept = _views[room.id];
     setState(() {
       _room = room;
+      // another project's field starts closed, unless a task is being typed
+      _composing = _title.text.isNotEmpty;
       if (kept != null) {
         _view = kept;
         _viewRoom = room.id;
@@ -380,7 +396,25 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     ),
   );
 
+  /// The rows of the project list that stay in sight on any window.
+  static const _rowsInSight = 8;
+
+  /// Height the project list needs: its head, the filter and the rows.
+  double get _listLeast =>
+      34 +
+      (_rooms.length > _plainListUpTo ? 56 : 0) +
+      48.0 * (_rooms.length < _rowsInSight ? _rooms.length : _rowsInSight);
+
+  /// The least the rows under the list are worth showing in.
+  static const _underLeast = 120.0;
+
   Widget _page(BuildContext context, Color ground) {
+    final media = MediaQuery.of(context);
+    // too low for the list and the rows under it: the rows go to the header
+    final low =
+        media.size.width >= _sideListFrom &&
+        media.size.height - media.padding.vertical - kToolbarHeight <
+            _listLeast + _underLeast;
     final l10n = L10n.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
@@ -389,7 +423,10 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
         backgroundColor: ground,
         automaticallyImplyLeading: !widget.asTab,
         title: Text(l10n.agentHubOverviewTitle),
-        actions: _connectionActions(context),
+        actions: [
+          if (low) _nav(wide: true, bar: true),
+          ..._connectionActions(context),
+        ],
       ),
       body: LayoutBuilder(
         builder: (context, size) {
@@ -400,6 +437,13 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
               _room != null &&
               _viewRoom == _room?.id &&
               _taskTotal() != null;
+          // a sync may bring the first tasks while one is being typed
+          if (desk &&
+              !_wasDesk &&
+              (_titleFocus.hasFocus || _title.text.isNotEmpty)) {
+            _composing = true;
+          }
+          _wasDesk = desk;
           final content = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -419,6 +463,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                 child: _board(
                   header: desk ? _projectHead(context, _room!) : null,
                   composer: desk ? _newTaskRow(l10n, autofocus: true) : null,
+                  plate: desk ? low : null,
                 ),
               ),
             ],
@@ -442,10 +487,27 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                           filter: _rooms.length > _plainListUpTo,
                         ),
                       ),
-                      _nav(wide: true),
-                      if (side.maxHeight >= 560)
-                        ?_resourceColumn(side.maxHeight * 0.4),
-                      if (desk) ?_machines(),
+                      if (!low)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: (side.maxHeight - _listLeast).clamp(
+                              0,
+                              double.infinity,
+                            ),
+                          ),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _nav(wide: true),
+                                if (side.maxHeight >= 560)
+                                  ?_resourceColumn(side.maxHeight * 0.4),
+                                if (desk) ?_machines(),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -694,7 +756,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
               identifier: HubOverviewIds.progress,
               container: true,
               child: Text(
-                '${l10n.hubClosedTasks} ${all - open}/$all',
+                '${l10n.hubColumnDone} ${all - open}/$all',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.primary,
                 ),
@@ -789,12 +851,13 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     }
   }
 
-  Widget _nav({required bool wide}) {
+  Widget _nav({required bool wide, bool bar = false}) {
     final widgets = _view?['widgets'];
     return HubNav(
       wide: wide,
+      bar: bar,
       laws: hubViewLines(widgets, 'LawsCard'),
-      journal: hubViewLines(widgets, 'JournalRow'),
+      journal: hubViewEntries(widgets),
       resources: _viewResources()?.all,
       onResources: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -839,7 +902,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
     return null;
   }
 
-  Widget _board({Widget? header, Widget? composer}) {
+  Widget _board({Widget? header, Widget? composer, bool? plate}) {
     final view = _view;
     if (view != null) {
       final stale = _viewRoom != _room?.id;
@@ -855,6 +918,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                 exchangedAt: _sync.at,
                 header: header,
                 composer: composer,
+                composing: _composing,
+                onComposing: (open) => setState(() => _composing = open),
+                plate: plate,
                 openCount: _rooms
                     .where((r) => r.id == _viewRoom)
                     .firstOrNull
@@ -1002,6 +1068,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       );
 
   Widget _newTaskRow(L10n l10n, {bool autofocus = false}) => Padding(
+    key: _titleRow,
     padding: const EdgeInsets.fromLTRB(14, 8, 6, 0),
     child: Row(
       children: [
@@ -1010,12 +1077,15 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             identifier: HubOverviewIds.newTask,
             child: TextField(
               controller: _title,
+              focusNode: _titleFocus,
               autofocus: autofocus,
               decoration: InputDecoration(
                 hintText: l10n.hubNewTask,
                 isDense: true,
                 enabledBorder: FluffyThemes.quietFieldBorder(context),
               ),
+              // a submitted task leaves the focus for the next one
+              onEditingComplete: () {},
               onSubmitted: (_) => _addTask(),
             ),
           ),
