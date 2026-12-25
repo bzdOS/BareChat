@@ -432,6 +432,13 @@ mod retry_pending_send_tests {
                         }
                         return;
                     }
+                    // Before the dependent is ready: the queue's own task must
+                    // not get to make this request first. From here on it finds
+                    // the id taken and leaves the dependent, which is the state.
+                    if point == Point::EventQueuedDependentStays {
+                        queue.send_raw_with_txn(text_content("pic.png"), "m.room.message".into(), Some(id.clone()))
+                            .await.expect("event queued");
+                    }
                     if !matches!(point, Point::RequestGoneDependentWaits | Point::RequestGoneUnnoted) {
                         let sent: SentRequestKey = serde_json::from_value(serde_json::json!({
                             "Media": {"file": {"url": "mxc://localhost/uploaded"}, "thumbnail": null}
@@ -442,8 +449,11 @@ mod retry_pending_send_tests {
                         records.remove_send_queue_request(room.room_id(), &upload).await.unwrap();
                     }
                     if point == Point::EventQueuedDependentStays {
-                        queue.send_raw_with_txn(text_content("pic.png"), "m.room.message".into(), Some(id.clone()))
-                            .await.expect("event queued");
+                        let left = records.load_dependent_queued_requests(room.room_id()).await.unwrap();
+                        assert_eq!(left.len(), 1, "{point:?}: the dependent is gone");
+                        // Both halves are stored: still one send to the shell.
+                        let listed = crate::timeline::pending_sends_json(&c, &room).await.unwrap();
+                        assert_eq!(listed.len(), 1, "{point:?}: {listed:?}");
                     }
                 }
                 if kept {

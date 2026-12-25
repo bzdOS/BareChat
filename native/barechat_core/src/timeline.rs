@@ -1425,6 +1425,9 @@ async fn pending_queue_sends_json(client: &Client, room: &Room) -> Result<Vec<se
     let mut out = Vec::new();
     for echo in echoes {
         if aborted.contains(echo.transaction_id.as_str()) { continue; }
+        // Between storing a media event's request and dropping the dependent
+        // that made it, the queue lists both: one send, the request's entry.
+        if out.iter().any(|e: &serde_json::Value| e["transaction_id"] == echo.transaction_id.as_str()) { continue; }
         let LocalEchoContent::Event { serialized_event, send_handle, send_error } = echo.content else {
             continue; // reactions/redactions — out of scope here
         };
