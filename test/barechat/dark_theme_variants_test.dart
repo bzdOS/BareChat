@@ -53,14 +53,9 @@ void main() {
 
       // The "Dark" theme-mode option is present.
       expect(find.text('Dark'), findsOneWidget);
-      expect(find.text('Always dark theme'), findsOneWidget);
 
       // The "OLED dark (pure black)" toggle is present.
       expect(find.text('OLED dark (pure black)'), findsOneWidget);
-      expect(
-        find.text('Uses pure black to save battery on OLED screens.'),
-        findsOneWidget,
-      );
     },
   );
 

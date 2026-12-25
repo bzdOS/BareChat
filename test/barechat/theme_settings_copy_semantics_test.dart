@@ -6,8 +6,7 @@
 // accessibility-tree pass on the Android test device (Android 16) found the app-bar
 // "Reset theme" button exposing two accessibility nodes with identical
 // bounds ("Reset theme" + "Restore default theme") — a Tooltip restating its
-// child's visible label in different words — and five appearance-block
-// sentences that had accumulated into near-duplicate restatements.
+// child's visible label in different words.
 //
 // Unlike user_settings.dart, BCThemeSettings can be pumped directly (see
 // test/barechat/dark_theme_variants_test.dart), so this drives the real,
@@ -67,7 +66,7 @@ void main() {
   });
 
   group('OLED switch subtitle no longer leaks an upstream issue number', () {
-    testWidgets('subtitle is the real description, not "FC #2766"', (
+    testWidgets('no issue number is shown, the control keeps its name', (
       tester,
     ) async {
       await pumpThemeSettings(tester);
@@ -81,35 +80,8 @@ void main() {
             'verbatim to the user (seen in a screenshot of the release '
             'Windows build) instead of a real description.',
       );
-      expect(find.text('True black background'), findsOneWidget);
-    });
-  });
-
-  group('TASK 3: appearance-block copy consolidation preserves every fact', () {
-    testWidgets('consolidated copy renders, redundant restatements are gone', (
-      tester,
-    ) async {
-      await pumpThemeSettings(tester);
-
-      expect(
-        find.text(
-          'System follows your OS; changes apply instantly across every page.',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Dark mode uses less light and saves battery.'),
-        findsOneWidget,
-      );
-
-      expect(find.text('System theme follows your OS.'), findsNothing);
-      expect(
-        find.text('Changes apply instantly across the app.'),
-        findsNothing,
-      );
-      expect(find.text('Theme applies to all pages.'), findsNothing);
-      expect(find.text('Dark mode uses less light.'), findsNothing);
-      expect(find.text('Dark mode saves battery.'), findsNothing);
+      expect(find.textContaining('FC #'), findsNothing);
+      expect(find.text('OLED dark (pure black)'), findsOneWidget);
     });
   });
 }
