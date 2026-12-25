@@ -120,6 +120,8 @@ UNREACHED = {
     'lib/barechat/ui/widgets/stories_bar.dart _StoryAvatarSlot': "part of the stories feed",
     'lib/barechat/ui/story_viewer.dart StoryViewerScreen': "opened only from the stories feed",
     'lib/barechat/ui/story_composer.dart StoryComposerPage': "opened only from the stories feed",
+    'lib/barechat/ui/story_visibility_settings.dart BCStoryVisibilitySettings':
+        "stories: its entry and route are out of the settings; the code is kept (25.12)",
     'lib/barechat/ui/chat_view.dart _showScheduleSendSheet':
         "Send later: the button returns with the new composer",
     'lib/barechat/ui/widgets/chat_input.dart BCInputBar.onScheduleSend':
