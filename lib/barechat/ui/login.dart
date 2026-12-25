@@ -396,7 +396,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     autofillHints: const [AutofillHints.email],
                     decoration: InputDecoration(
                       labelText: L10n.of(context).loginEmailLabel,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ] else ...[
@@ -411,7 +410,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       autofillHints: const [AutofillHints.newPassword],
                       decoration: InputDecoration(
                         labelText: L10n.of(context).newPassword,
-                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ),
@@ -426,7 +424,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         labelText: L10n.of(
                           context,
                         ).loginConfirmNewPasswordLabel,
-                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ),
@@ -884,7 +881,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   enabled: !loading,
                   decoration: InputDecoration(
                     labelText: L10n.of(context).loginHomeserverFieldLabel,
-                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -894,7 +890,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   decoration: InputDecoration(
                     labelText: L10n.of(context).loginUserIdLabel,
                     hintText: L10n.of(context).loginMatrixIdHint,
-                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -903,7 +898,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   enabled: !loading,
                   decoration: InputDecoration(
                     labelText: L10n.of(context).loginDeviceIdOptionalLabel,
-                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -915,7 +909,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     obscureText: true,
                     decoration: InputDecoration(
                       labelText: L10n.of(context).loginAccessTokenLabel,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -1051,7 +1044,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     obscureText: true,
                     decoration: InputDecoration(
                       labelText: L10n.of(context).loginPassphraseLabel,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -1823,7 +1815,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         labelText: L10n.of(context).loginHomeserverFieldLabel,
                         hintText: L10n.of(context).loginHomeserverExampleHint,
                         prefixIcon: const Icon(Icons.dns),
-                        border: const OutlineInputBorder(),
                         // a11y-tap-target: the short-body branch must not
                         // compress this field below Material's 48dp minimum —
                         // the same floor the password field carries.
@@ -1946,7 +1937,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           child: Text(L10n.of(context).loginMatrixIdHint),
                         ),
                         // END_LOGIN_USERNAME_HINT
-                        border: const OutlineInputBorder(),
                         constraints: const BoxConstraints(minHeight: 48),
                       ),
                       textInputAction: TextInputAction.next,
@@ -1978,7 +1968,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             decoration: InputDecoration(
                               labelText: L10n.of(context).password,
                               hintText: L10n.of(context).loginPasswordFieldHint,
-                              border: const OutlineInputBorder(),
                               constraints: const BoxConstraints(minHeight: 48),
                               contentPadding: const EdgeInsets.only(
                                 left: 12,
@@ -2175,7 +2164,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       labelText: L10n.of(context).loginDisplayNameLabel,
                       hintText: L10n.of(context).loginDisplayNameHint,
                       prefixIcon: const Icon(Icons.badge_outlined),
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -2198,7 +2186,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     decoration: InputDecoration(
                       labelText: L10n.of(context).loginEmailOptionalLabel,
                       prefixIcon: const Icon(Icons.email_outlined),
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   if (_registerEmailController.text.trim().isNotEmpty) ...[
@@ -2241,7 +2228,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       prefixIcon: const Icon(
                         Icons.confirmation_number_outlined,
                       ),
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -2318,7 +2304,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             context,
                           ).loginVerificationCodeLabel,
                           prefixIcon: const Icon(Icons.sms_outlined),
-                          border: const OutlineInputBorder(),
                         ),
                       ),
                       Align(
