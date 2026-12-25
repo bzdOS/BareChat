@@ -11,13 +11,10 @@ here, then adds `libbarechat_core.a` to the `:output_files` of the
 
 ## Provenance
 
-The design icon set is not in this repository. These files are a stand-in made
-from the repository's own brand assets: `assets/logo/img/logo_foreground.png`
-composited over `assets/logo/img/logo_background.png` at 1024x1024, then
-downscaled with Lanczos to the pixel size each `Contents.json` entry names.
-Every file is opaque RGB (PNG color type 2), so the 1024 iOS icon carries no
-alpha channel. Replace them with the design set when it lands: the stamp copies
-whatever is here, and `MANIFEST.sha256` records what was here.
+The design icon set: the green gradient with the white bubble-and-node mark,
+rendered from the design's SVG files. The iOS files are opaque RGB (PNG color
+type 2), so the 1024 icon carries no alpha channel; the macOS files keep the
+transparent margin around the rounded square.
 
 ## Check
 
