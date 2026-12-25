@@ -845,8 +845,6 @@
     "chatViewInviteSomeoneToJoin": "சேர ஒருவரை அழைக்கவும்",
     "chatViewInvitedUser": "{user} அழைக்கப்பட்டார்",
     "chatViewJoinedRoom": "{roomIdOrAlias}-இல் சேர்ந்தது",
-    "chatViewJumpFirstMessageOfDayTooltip": "{day}-இன் முதல் செய்திக்குச் செல்ல தட்டவும்",
-    "chatViewJumpFirstMessageTodayTooltip": "இன்றைய முதல் செய்திக்குச் செல்ல தட்டவும் · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "முதல் படிக்காததற்குச் செல்லவும் · Ctrl+Shift+G அடுத்த படிக்காதது · Ctrl+Alt+Shift+G முந்தைய படிக்காதது",
     "chatViewJumpToLatestTooltip": "சமீபத்தியதற்குச் செல்லவும் (Ctrl+End)",
     "chatViewKickUserTitle": "பயனரை வெளியேற்றவும்",

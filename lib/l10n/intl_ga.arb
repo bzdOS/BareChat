@@ -877,8 +877,6 @@
     "chatViewInviteSomeoneToJoin": "Tabhair cuireadh do dhuine éigin dul isteach",
     "chatViewInvitedUser": "Tugadh cuireadh do {user}",
     "chatViewJoinedRoom": "Chuaigh tú isteach in {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Tapáil chun léim go dtí an chéad teachtaireacht de {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Tapáil chun léim go dtí an chéad teachtaireacht inniu · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Léim go dtí an chéad cheann neamhléite · Ctrl+Shift+G an chéad cheann eile neamhléite · Ctrl+Alt+Shift+G an ceann roimhe neamhléite",
     "chatViewJumpToLatestTooltip": "Léim go dtí an ceann is déanaí (Ctrl+End)",
     "chatViewKickUserTitle": "Ciceáil úsáideoir amach",

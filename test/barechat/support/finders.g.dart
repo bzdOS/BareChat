@@ -268,6 +268,8 @@ abstract final class RoomSettingsFinders {
 }
 
 abstract final class ChatFinders {
+  static Finder get chatBack => find.bySemanticsIdentifier(ChatIds.chatBack);
+  static Finder get chatBackByKey => find.byKey(ChatKeys.chatBack);
   static Finder get encryptionStrip =>
       find.bySemanticsIdentifier(ChatIds.encryptionStrip);
   static Finder get encryptionStripByKey =>
@@ -1284,6 +1286,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   MediaSettingsIds.mediaArchiveTile: MediaSettingsKeys.mediaArchiveTile,
   MediaSettingsIds.mediaArchiveDelete: MediaSettingsKeys.mediaArchiveDelete,
   RoomSettingsIds.autoSaveMedia: RoomSettingsKeys.autoSaveMedia,
+  ChatIds.chatBack: ChatKeys.chatBack,
   ChatIds.encryptionStrip: ChatKeys.encryptionStrip,
   ChatIds.checkKeys: ChatKeys.checkKeys,
   ChatIds.messageRetryWords: ChatKeys.messageRetryWords,

@@ -734,8 +734,6 @@
     "chatViewInviteSomeoneToJoin": "Mag-imbita ng sasali",
     "chatViewInvitedUser": "Naimbitahan si {user}",
     "chatViewJoinedRoom": "Sumali sa {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Pindutin para pumunta sa unang mensahe ng {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Pindutin para pumunta sa unang mensahe ngayon · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Pumunta sa unang hindi nabasa · Ctrl+Shift+G susunod na hindi nabasa · Ctrl+Alt+Shift+G nakaraang hindi nabasa",
     "chatViewJumpToLatestTooltip": "Pumunta sa pinakabago (Ctrl+End)",
     "chatViewKickUserTitle": "Tanggalin ang user",

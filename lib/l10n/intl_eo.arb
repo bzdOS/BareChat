@@ -794,8 +794,6 @@
     "chatViewInviteSomeoneToJoin": "Inviti iun aliĝi",
     "chatViewInvitedUser": "Invitis {user}",
     "chatViewJoinedRoom": "Aliĝis al {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Tuŝu por salti al la unua mesaĝo de {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Tuŝu por salti al la unua hodiaŭa mesaĝo · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Salti al unua nelegita · Ctrl+Shift+G sekva nelegita · Ctrl+Alt+Shift+G antaŭa nelegita",
     "chatViewJumpToLatestTooltip": "Salti al plej lasta (Ctrl+End)",
     "chatViewKickUserTitle": "Forpeli uzanton",

@@ -729,8 +729,6 @@
     "chatViewInviteSomeoneToJoin": "যোগ দিতে কাউকে আমন্ত্রণ জানাও",
     "chatViewInvitedUser": "{user}-কে আমন্ত্রণ জানানো হয়েছে",
     "chatViewJoinedRoom": "{roomIdOrAlias}-এ যোগ দেওয়া হয়েছে",
-    "chatViewJumpFirstMessageOfDayTooltip": "{day}-এর প্রথম মেসেজে যেতে চাপো",
-    "chatViewJumpFirstMessageTodayTooltip": "আজকের প্রথম মেসেজে যেতে চাপো · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "প্রথম অপঠিততে যাও · Ctrl+Shift+G পরের অপঠিত · Ctrl+Alt+Shift+G আগের অপঠিত",
     "chatViewJumpToLatestTooltip": "সর্বশেষে যাও (Ctrl+End)",
     "chatViewKickUserTitle": "ইউজারকে বের করো",

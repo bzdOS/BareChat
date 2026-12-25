@@ -840,8 +840,6 @@
     "chatViewInviteSomeoneToJoin": "Hívjon meg valakit, hogy csatlakozzon",
     "chatViewInvitedUser": "{user} meghívva",
     "chatViewJoinedRoom": "Csatlakozott ehhez: {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Koppintson, hogy a(z) {day} első üzenetéhez ugorjon",
-    "chatViewJumpFirstMessageTodayTooltip": "Koppintson, hogy a mai első üzenethez ugorjon · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Ugrás az első olvasatlanhoz · Ctrl+Shift+G következő olvasatlan · Ctrl+Alt+Shift+G előző olvasatlan",
     "chatViewJumpToLatestTooltip": "Ugrás a legutóbbihoz (Ctrl+End)",
     "chatViewKickUserTitle": "Felhasználó kirúgása",

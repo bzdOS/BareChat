@@ -871,8 +871,6 @@
     "chatViewInviteSomeoneToJoin": "Undang seseorang untuk bergabung",
     "chatViewInvitedUser": "{user} diundang",
     "chatViewJoinedRoom": "Bergabung dengan {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Ketuk untuk melompat ke pesan pertama {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Ketuk untuk melompat ke pesan pertama hari ini · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Lompat ke belum dibaca pertama · Ctrl+Shift+G belum dibaca berikutnya · Ctrl+Alt+Shift+G belum dibaca sebelumnya",
     "chatViewJumpToLatestTooltip": "Lompat ke terbaru (Ctrl+End)",
     "chatViewKickUserTitle": "Keluarkan pengguna",

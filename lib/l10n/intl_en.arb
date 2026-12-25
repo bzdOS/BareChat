@@ -912,15 +912,6 @@
         }
     },
     "chatViewJsonCopiedMessage": "JSON copied",
-    "chatViewJumpFirstMessageOfDayTooltip": "Tap to jump to the first message of {day}",
-    "@chatViewJumpFirstMessageOfDayTooltip": {
-        "placeholders": {
-            "day": {
-                "type": "String"
-            }
-        }
-    },
-    "chatViewJumpFirstMessageTodayTooltip": "Tap to jump to the first message today · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Jump to first unread · Ctrl+Shift+G next unread · Ctrl+Alt+Shift+G previous unread",
     "chatViewJumpToLatestTooltip": "Jump to latest (Ctrl+End)",
     "chatViewKickUserTitle": "Kick user",

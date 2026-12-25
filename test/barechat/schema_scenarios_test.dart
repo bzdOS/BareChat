@@ -1529,7 +1529,7 @@ Fixture _urlPreviewFixture() {
           '<html><head><title>Example page</title></head></html>', 200)));
 }
 
-Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false, bool wide = false, bool seedScheduled = false, bool voice = false, bool lockedScheduled = false}) {
+Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false, bool seedRecent = false, bool exitGuard = false, bool wide = false, bool seedScheduled = false, bool voice = false, bool lockedScheduled = false, bool atList = false}) {
   final backend = _WakingChatBackend();
   final armed = PickerArm();
   FilePicker? savedPicker;
@@ -1594,9 +1594,21 @@ Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool
     await _pumpRouter(
       tester,
       GoRouter(
+        // the real route of the list: there a wide window hosts the pane, and
+        // closing a chat lands there
+        initialLocation: atList ? '/bc/rooms' : '/',
         routes: [
           GoRoute(
             path: '/',
+            builder: (context, state) => BCChatList(
+              rooms: [
+                BCRoom('!r:localhost', name: 'Room', membership: BCMembership.join),
+              ],
+              isLoggedIn: true,
+            ),
+          ),
+          GoRoute(
+            path: '/bc/rooms',
             builder: (context, state) => BCChatList(
               rooms: [
                 BCRoom('!r:localhost', name: 'Room', membership: BCMembership.join),
@@ -2612,6 +2624,8 @@ final Map<String, Fixture> fixtures = {
   // backend records bytes and name. Received media: emitted with a sync answer.
   'attach-preparing': _chatListToRoomFixture(pickers: true),
   'composer-controls': _chatListToRoomFixture(pickers: true),
+  'chat-back': _chatListToRoomFixture(),
+  'chat-back-beside-list': _chatListToRoomFixture(wide: true, atList: true),
   'send-file': _chatListToRoomFixture(canEmit: true, pickers: true),
   'send-image': _chatListToRoomFixture(pickers: true),
   // a video note recorded through the fake front camera and sent: the backend records

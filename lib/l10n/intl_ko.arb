@@ -837,8 +837,6 @@
     "chatViewInviteSomeoneToJoin": "참가할 사람 초대하기",
     "chatViewInvitedUser": "{user}님을 초대함",
     "chatViewJoinedRoom": "{roomIdOrAlias}에 참가함",
-    "chatViewJumpFirstMessageOfDayTooltip": "눌러서 {day}의 첫 메시지로 이동",
-    "chatViewJumpFirstMessageTodayTooltip": "눌러서 오늘의 첫 메시지로 이동 · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "읽지 않은 첫 메시지로 이동 · Ctrl+Shift+G 다음 읽지 않음 · Ctrl+Alt+Shift+G 이전 읽지 않음",
     "chatViewJumpToLatestTooltip": "최신으로 이동 (Ctrl+End)",
     "chatViewKickUserTitle": "사용자 강퇴",

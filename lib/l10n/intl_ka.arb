@@ -725,8 +725,6 @@
     "chatViewInviteSomeoneToJoin": "ვინმეს გაწევრებაზე მოწვევა",
     "chatViewInvitedUser": "მოწვეულია {user}",
     "chatViewJoinedRoom": "გაწევრდით {roomIdOrAlias}-ში",
-    "chatViewJumpFirstMessageOfDayTooltip": "დააჭირეთ {day}-ის პირველ შეტყობინებაზე გადასასვლელად",
-    "chatViewJumpFirstMessageTodayTooltip": "დააჭირეთ დღევანდელ პირველ შეტყობინებაზე გადასასვლელად · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "პირველ წაუკითხავზე გადასვლა · Ctrl+Shift+G შემდეგი წაუკითხავი · Ctrl+Alt+Shift+G წინა წაუკითხავი",
     "chatViewJumpToLatestTooltip": "ბოლოზე გადასვლა (Ctrl+End)",
     "chatViewKickUserTitle": "მომხმარებლის გამორიცხვა",

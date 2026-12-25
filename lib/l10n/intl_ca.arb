@@ -858,8 +858,6 @@
     "chatViewInviteSomeoneToJoin": "Convida algú a unir-s'hi",
     "chatViewInvitedUser": "{user} convidat",
     "chatViewJoinedRoom": "T'has unit a {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Toca per anar al primer missatge del {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Toca per anar al primer missatge d'avui · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Vés al primer no llegit · Ctrl+Maj+G següent no llegit · Ctrl+Alt+Maj+G anterior no llegit",
     "chatViewJumpToLatestTooltip": "Vés al més recent (Ctrl+Fi)",
     "chatViewKickUserTitle": "Expulsa l'usuari",

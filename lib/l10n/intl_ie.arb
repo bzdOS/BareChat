@@ -797,8 +797,6 @@
     "chatViewInviteSomeoneToJoin": "Invitar alqui a junter",
     "chatViewInvitedUser": "Invitat {user}",
     "chatViewJoinedRoom": "Junet {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Tucha por saltar al unesim missage de {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Tucha por saltar al unesim missage hodie · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Saltar al unesim ne-legit · Ctrl+Maj+G proxim ne-legit · Ctrl+Alt+Maj+G precedent ne-legit",
     "chatViewJumpToLatestTooltip": "Saltar al ultim (Ctrl+Fin)",
     "chatViewKickUserTitle": "Ekspulsar usor",

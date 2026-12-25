@@ -827,8 +827,6 @@
     "chatViewInviteSomeoneToJoin": "Qo'shilish uchun kimnidir taklif qiling",
     "chatViewInvitedUser": "{user} taklif qilindi",
     "chatViewJoinedRoom": "{roomIdOrAlias} ga qo'shildingiz",
-    "chatViewJumpFirstMessageOfDayTooltip": "{day} kunining birinchi xabariga o'tish uchun bosing",
-    "chatViewJumpFirstMessageTodayTooltip": "Bugungi birinchi xabarga o'tish uchun bosing · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Birinchi o'qilmaganga o'tish · Ctrl+Shift+G keyingi o'qilmagan · Ctrl+Alt+Shift+G oldingi o'qilmagan",
     "chatViewJumpToLatestTooltip": "Oxirgisiga o'tish (Ctrl+End)",
     "chatViewKickUserTitle": "Foydalanuvchini chiqarish",

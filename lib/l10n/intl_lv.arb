@@ -862,8 +862,6 @@
     "chatViewInviteSomeoneToJoin": "Uzaicināt kādu pievienoties",
     "chatViewInvitedUser": "Uzaicināts(-a) {user}",
     "chatViewJoinedRoom": "Pievienojies(-usies) {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Pieskaries, lai pārlēktu uz pirmo {day} ziņu",
-    "chatViewJumpFirstMessageTodayTooltip": "Pieskaries, lai pārlēktu uz šodienas pirmo ziņu · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Pārlēkt uz pirmo neizlasīto · Ctrl+Shift+G nākamā neizlasītā · Ctrl+Alt+Shift+G iepriekšējā neizlasītā",
     "chatViewJumpToLatestTooltip": "Pārlēkt uz jaunāko (Ctrl+End)",
     "chatViewKickUserTitle": "Izmest lietotāju",

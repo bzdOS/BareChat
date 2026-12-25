@@ -194,6 +194,7 @@ abstract final class RoomSettingsKeys {
 }
 
 abstract final class ChatIds {
+  static const chatBack = 'chat.chat-back';
   static const encryptionStrip = 'chat.encryption-strip';
   static const checkKeys = 'chat.check-keys';
   static const messageList = 'chat.message-list';
@@ -258,6 +259,7 @@ abstract final class ChatIds {
 }
 
 abstract final class ChatKeys {
+  static const chatBack = ValueKey<String>('chat_back');
   static const encryptionStrip = ValueKey<String>('encryption_strip');
   static const checkKeys = ValueKey<String>('check_keys');
   static const messageRetryWords = ValueKey<String>('message_retry_words');

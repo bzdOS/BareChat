@@ -825,8 +825,6 @@
     "chatViewInviteSomeoneToJoin": "Pakviesti ką nors prisijungti",
     "chatViewInvitedUser": "Pakviesta {user}",
     "chatViewJoinedRoom": "Prisijungta {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Palieskite, kad peršoktumėte prie pirmos {day} žinutės",
-    "chatViewJumpFirstMessageTodayTooltip": "Palieskite, kad peršoktumėte prie pirmos šiandienos žinutės · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Šokti prie pirmos neperskaitytos · Ctrl+Shift+G kita neperskaityta · Ctrl+Alt+Shift+G ankstesnė neperskaityta",
     "chatViewJumpToLatestTooltip": "Šokti prie naujausios (Ctrl+End)",
     "chatViewKickUserTitle": "Pašalinti naudotoją",

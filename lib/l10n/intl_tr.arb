@@ -835,8 +835,6 @@
     "chatViewInviteSomeoneToJoin": "Katılması için birini davet et",
     "chatViewInvitedUser": "{user} davet edildi",
     "chatViewJoinedRoom": "{roomIdOrAlias} odasına katıldınız",
-    "chatViewJumpFirstMessageOfDayTooltip": "{day} tarihinin ilk mesajına gitmek için dokunun",
-    "chatViewJumpFirstMessageTodayTooltip": "Bugünün ilk mesajına gitmek için dokunun · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "İlk okunmayana git · Ctrl+Shift+G sonraki okunmayan · Ctrl+Alt+Shift+G önceki okunmayan",
     "chatViewJumpToLatestTooltip": "En sona git (Ctrl+End)",
     "chatViewKickUserTitle": "Kullanıcıyı at",

@@ -715,8 +715,6 @@
     "chatViewInviteSomeoneToJoin": "邀請人嚟Join",
     "chatViewInvitedUser": "已邀請{user}",
     "chatViewJoinedRoom": "已Join咗{roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "撳一下去{day}第一個訊息",
-    "chatViewJumpFirstMessageTodayTooltip": "撳一下去今日第一個訊息 · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "去第一個未讀 · Ctrl+Shift+G下一個未讀 · Ctrl+Alt+Shift+G上一個未讀",
     "chatViewJumpToLatestTooltip": "去最新（Ctrl+End）",
     "chatViewKickUserTitle": "踢用戶",

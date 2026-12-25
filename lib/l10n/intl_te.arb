@@ -851,8 +851,6 @@
     "chatViewInviteSomeoneToJoin": "చేరడానికి ఎవరినైనా ఆహ్వానించండి",
     "chatViewInvitedUser": "{user}ను ఆహ్వానించారు",
     "chatViewJoinedRoom": "{roomIdOrAlias}లో చేరారు",
-    "chatViewJumpFirstMessageOfDayTooltip": "{day} యొక్క మొదటి సందేశానికి వెళ్లడానికి నొక్కండి",
-    "chatViewJumpFirstMessageTodayTooltip": "ఈరోజు మొదటి సందేశానికి వెళ్లడానికి నొక్కండి · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "మొదటి చదవనిదానికి వెళ్లండి · తదుపరి చదవనిది Ctrl+Shift+G · మునుపటి చదవనిది Ctrl+Alt+Shift+G",
     "chatViewJumpToLatestTooltip": "తాజాదానికి వెళ్లండి (Ctrl+End)",
     "chatViewKickUserTitle": "వినియోగదారుని తొలగించండి",

@@ -899,8 +899,6 @@
     "chatViewInvitedUser": "Запрошено {user}",
     "chatViewInvitedSuffix": "· {count, plural, one{{count} запрошений} few{{count} запрошені} many{{count} запрошених} other{{count} запрошених}}",
     "chatViewJoinedRoom": "Приєдналися до {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Торкніться, щоб перейти до першого повідомлення {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Торкніться, щоб перейти до першого повідомлення сьогодні · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Перейти до першого непрочитаного · Ctrl+Shift+G наступне непрочитане · Ctrl+Alt+Shift+G попереднє непрочитане",
     "chatViewJumpToLatestTooltip": "Перейти до останнього (Ctrl+End)",
     "chatViewKickUserTitle": "Вигнати користувача",

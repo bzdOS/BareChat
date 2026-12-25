@@ -844,8 +844,6 @@
     "chatViewInviteSomeoneToJoin": "Kutsu joku liittymään",
     "chatViewInvitedUser": "Kutsuttiin käyttäjä {user}",
     "chatViewJoinedRoom": "Liityttiin huoneeseen {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Napauta siirtyäksesi päivän {day} ensimmäiseen viestiin",
-    "chatViewJumpFirstMessageTodayTooltip": "Napauta siirtyäksesi tämän päivän ensimmäiseen viestiin · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Siirry ensimmäiseen lukemattomaan · Ctrl+Shift+G seuraava lukematon · Ctrl+Alt+Shift+G edellinen lukematon",
     "chatViewJumpToLatestTooltip": "Siirry uusimpaan (Ctrl+End)",
     "chatViewKickUserTitle": "Poista käyttäjä huoneesta",

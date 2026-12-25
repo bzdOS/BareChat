@@ -850,8 +850,6 @@
     "chatViewInviteSomeoneToJoin": "Fto dikë të bashkohet",
     "chatViewInvitedUser": "I ftuar {user}",
     "chatViewJoinedRoom": "U bashkua me {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Prek për të kaluar te mesazhi i parë i {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Prek për të kaluar te mesazhi i parë sot · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Kalo te i palexuari i parë · Ctrl+Shift+G tjetri i palexuar · Ctrl+Alt+Shift+G i mëparshmi i palexuar",
     "chatViewJumpToLatestTooltip": "Kalo te më i fundit (Ctrl+End)",
     "chatViewKickUserTitle": "Përjashto përkohësisht përdoruesin",

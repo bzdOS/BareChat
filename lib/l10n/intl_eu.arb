@@ -867,8 +867,6 @@
     "chatViewInviteSomeoneToJoin": "Gonbidatu norbait batzeko",
     "chatViewInvitedUser": "{user} gonbidatu da",
     "chatViewJoinedRoom": "{roomIdOrAlias}-ra batu zara",
-    "chatViewJumpFirstMessageOfDayTooltip": "Sakatu {day}-ko lehen mezura jauzi egiteko",
-    "chatViewJumpFirstMessageTodayTooltip": "Sakatu gaurko lehen mezura jauzi egiteko · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Jauzi lehen irakurri gabera · Ctrl+Shift+G hurrengo irakurri gabea · Ctrl+Alt+Shift+G aurreko irakurri gabea",
     "chatViewJumpToLatestTooltip": "Jauzi azkenera (Ctrl+End)",
     "chatViewKickUserTitle": "Erabiltzailea bota",

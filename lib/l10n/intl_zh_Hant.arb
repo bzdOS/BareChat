@@ -839,8 +839,6 @@
     "chatViewInviteSomeoneToJoin": "邀請他人加入",
     "chatViewInvitedUser": "已邀請 {user}",
     "chatViewJoinedRoom": "已加入 {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "點選以跳至 {day} 的第一則訊息",
-    "chatViewJumpFirstMessageTodayTooltip": "點選以跳至今日第一則訊息 · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "跳至第一則未讀 · Ctrl+Shift+G 下一則未讀 · Ctrl+Alt+Shift+G 上一則未讀",
     "chatViewJumpToLatestTooltip": "跳至最新訊息（Ctrl+End）",
     "chatViewKickUserTitle": "踢出使用者",

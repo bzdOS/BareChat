@@ -822,8 +822,6 @@
     "chatViewInviteSomeoneToJoin": "Nubeg yiwen akken ad yeddu",
     "chatViewInvitedUser": "Yettwanubeg {user}",
     "chatViewJoinedRoom": "Yeddu ɣer {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Sit akken ad tṛuḥeḍ ɣer izen amezwaru n {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Sit akken ad tṛuḥeḍ ɣer izen amezwaru assa · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Ṛuḥ ɣer wamezwaru ur nettwaɣra ara · Ctrl+Shift+G d aneggaru · Ctrl+Alt+Shift+G d amezwaru",
     "chatViewJumpToLatestTooltip": "Ṛuḥ ɣer wamaynut (Ctrl+End)",
     "chatViewKickUserTitle": "Ssuffeɣ aseqdac",

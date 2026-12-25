@@ -843,8 +843,6 @@
     "chatViewInviteSomeoneToJoin": "Pozvat někoho ke vstupu",
     "chatViewInvitedUser": "Pozván {user}",
     "chatViewJoinedRoom": "Vstoupili jste do {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Klepnutím přejdete na první zprávu dne {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Klepnutím přejdete na první dnešní zprávu · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Přejít na první nepřečtenou · Ctrl+Shift+G další nepřečtená · Ctrl+Alt+Shift+G předchozí nepřečtená",
     "chatViewJumpToLatestTooltip": "Přejít na nejnovější (Ctrl+End)",
     "chatViewKickUserTitle": "Vyhodit uživatele",

@@ -82,10 +82,13 @@ void main() {
   final composer = find.byKey(ChatKeys.chatComposerField);
 
   group('wide pane', () {
-    testWidgets('the header has no back arrow beside the list', (tester) async {
-      await pumpPane(tester);
+    testWidgets('the close button of the header clears the pane', (tester) async {
+      final ctl = await pumpPane(tester);
       expect(find.byType(BCChatView), findsOneWidget);
-      expect(find.byTooltip('Back to rooms'), findsNothing);
+      await tester.tap(find.byTooltip('Back to rooms'));
+      await settle(tester);
+      expect(ctl.roomId.value, isNull);
+      expect(find.byKey(AppShellKeys.chatPaneEmpty), findsOneWidget);
     });
 
     testWidgets('Esc in the composer (a second exit path) clears the pane', (

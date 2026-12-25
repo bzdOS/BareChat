@@ -710,8 +710,6 @@
     "chatViewInviteSomeoneToJoin": "जॉइन करने के लिए किसी को आमंत्रित करें",
     "chatViewInvitedUser": "{user} को आमंत्रित किया गया",
     "chatViewJoinedRoom": "{roomIdOrAlias} जॉइन किया गया",
-    "chatViewJumpFirstMessageOfDayTooltip": "{day} के पहले मैसेज पर जाने के लिए टैप करें",
-    "chatViewJumpFirstMessageTodayTooltip": "आज के पहले मैसेज पर जाने के लिए टैप करें · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "पहले अपठित पर जाएं · Ctrl+Shift+G अगला अपठित · Ctrl+Alt+Shift+G पिछला अपठित",
     "chatViewJumpToLatestTooltip": "नवीनतम पर जाएं (Ctrl+End)",
     "chatViewKickUserTitle": "उपयोगकर्ता निकालें",

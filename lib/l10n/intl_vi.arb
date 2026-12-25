@@ -735,8 +735,6 @@
     "chatViewInviteSomeoneToJoin": "Mời ai đó tham gia",
     "chatViewInvitedUser": "Đã mời {user}",
     "chatViewJoinedRoom": "Đã tham gia {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Nhấn để đến tin nhắn đầu tiên của {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Nhấn để đến tin nhắn đầu tiên hôm nay · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Đến tin chưa đọc đầu tiên · Ctrl+Shift+G tin chưa đọc kế tiếp · Ctrl+Alt+Shift+G tin chưa đọc trước đó",
     "chatViewJumpToLatestTooltip": "Đến tin mới nhất (Ctrl+End)",
     "chatViewKickUserTitle": "Đuổi người dùng",

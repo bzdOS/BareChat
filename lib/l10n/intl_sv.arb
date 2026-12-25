@@ -847,8 +847,6 @@
     "chatViewInviteSomeoneToJoin": "Bjud in någon att gå med",
     "chatViewInvitedUser": "Bjöd in {user}",
     "chatViewJoinedRoom": "Gick med i {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Tryck för att hoppa till det första meddelandet {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Tryck för att hoppa till dagens första meddelande · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Hoppa till första olästa · Ctrl+Shift+G nästa olästa · Ctrl+Alt+Shift+G föregående olästa",
     "chatViewJumpToLatestTooltip": "Hoppa till senaste (Ctrl+End)",
     "chatViewKickUserTitle": "Sparka ut användare",

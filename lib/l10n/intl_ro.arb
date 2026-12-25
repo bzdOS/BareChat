@@ -812,8 +812,6 @@
     "chatViewInviteSomeoneToJoin": "Invitați pe cineva să se alăture",
     "chatViewInvitedUser": "{user} a fost invitat",
     "chatViewJoinedRoom": "S-a alăturat la {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Apăsați pentru a sări la primul mesaj din {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Apăsați pentru a sări la primul mesaj de azi · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Săriți la primul necitit · Ctrl+Shift+G următorul necitit · Ctrl+Alt+Shift+G precedentul necitit",
     "chatViewJumpToLatestTooltip": "Săriți la cel mai recent (Ctrl+End)",
     "chatViewKickUserTitle": "Dați afară utilizatorul",

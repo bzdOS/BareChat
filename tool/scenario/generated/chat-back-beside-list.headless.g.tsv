@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+expect-back	expect-present	chat.chat-back	-	-	-	-	-	yes
+close-chat	tap	chat.chat-back	-	-	-	-	-	yes
+expect-closed	expect-absent	chat.chat-back	-	-	-	-	-	yes
+expect-list	expect-present	chatlist.room-row	-	-	-	-	-	yes

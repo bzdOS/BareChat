@@ -716,8 +716,6 @@
     "chatViewInviteSomeoneToJoin": "Πρόσκληση κάποιου να συμμετάσχει",
     "chatViewInvitedUser": "Προσκλήθηκε ο/η {user}",
     "chatViewJoinedRoom": "Έγινε συμμετοχή στο {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Πάτησε για μετάβαση στο πρώτο μήνυμα του/της {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Πάτησε για μετάβαση στο πρώτο σημερινό μήνυμα · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Μετάβαση στο πρώτο μη αναγνωσμένο · Ctrl+Shift+G επόμενο μη αναγνωσμένο · Ctrl+Alt+Shift+G προηγούμενο μη αναγνωσμένο",
     "chatViewJumpToLatestTooltip": "Μετάβαση στο πιο πρόσφατο (Ctrl+End)",
     "chatViewKickUserTitle": "Αποβολή χρήστη",

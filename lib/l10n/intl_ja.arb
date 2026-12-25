@@ -805,8 +805,6 @@
     "chatViewInviteSomeoneToJoin": "参加するよう誰かを招待",
     "chatViewInvitedUser": "{user}を招待しました",
     "chatViewJoinedRoom": "{roomIdOrAlias}に参加しました",
-    "chatViewJumpFirstMessageOfDayTooltip": "タップすると{day}の最初のメッセージにジャンプします",
-    "chatViewJumpFirstMessageTodayTooltip": "タップすると今日最初のメッセージにジャンプ・Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "最初の未読にジャンプ・Ctrl+Shift+Gで次の未読・Ctrl+Alt+Shift+Gで前の未読",
     "chatViewJumpToLatestTooltip": "最新にジャンプ（Ctrl+End）",
     "chatViewKickUserTitle": "ユーザーをキック",

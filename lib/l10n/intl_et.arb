@@ -879,8 +879,6 @@
     "chatViewInviteSomeoneToJoin": "Kutsu keegi liituma",
     "chatViewInvitedUser": "Kutsutud {user}",
     "chatViewJoinedRoom": "Liitusid: {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Puuduta, et hüpata {day} esimese sõnumi juurde",
-    "chatViewJumpFirstMessageTodayTooltip": "Puuduta, et hüpata tänase esimese sõnumi juurde · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Hüppa esimese lugemata sõnumi juurde · Ctrl+Shift+G järgmine lugemata · Ctrl+Alt+Shift+G eelmine lugemata",
     "chatViewJumpToLatestTooltip": "Hüppa viimase juurde (Ctrl+End)",
     "chatViewKickUserTitle": "Viska kasutaja välja",

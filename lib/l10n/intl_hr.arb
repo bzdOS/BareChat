@@ -848,8 +848,6 @@
     "chatViewInviteSomeoneToJoin": "Pozovi nekoga da se pridruži",
     "chatViewInvitedUser": "{user} pozvan/a",
     "chatViewJoinedRoom": "Pridružio/la si se {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Dodirni za skok na prvu poruku dana {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Dodirni za skok na prvu današnju poruku · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Skoči na prvo nepročitano · Ctrl+Shift+G sljedeće nepročitano · Ctrl+Alt+Shift+G prethodno nepročitano",
     "chatViewJumpToLatestTooltip": "Skoči na najnovije (Ctrl+End)",
     "chatViewKickUserTitle": "Izbaci korisnika",

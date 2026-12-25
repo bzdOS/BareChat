@@ -938,8 +938,6 @@
     "chatViewInviteSomeoneToJoin": "མི་ཞིག་ཞུགས་ཐབས་མགྲོན་འབོད།",
     "chatViewInvitedUser": "{user} མགྲོན་འབོད་ཟིན།",
     "chatViewJoinedRoom": "{roomIdOrAlias}ལ་ཞུགས་ཟིན།",
-    "chatViewJumpFirstMessageOfDayTooltip": "{day}ཀྱི་འཕྲིན་ཡིག་དང་པོར་མཆོང་ཆེད་མནན།",
-    "chatViewJumpFirstMessageTodayTooltip": "དེ་རིང་གི་འཕྲིན་ཡིག་དང་པོར་མཆོང་ཆེད་མནན · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "མ་ཀློག་པ་དང་པོར་མཆོང · Ctrl+Shift+G རྗེས་མའི་མ་ཀློག་པ · Ctrl+Alt+Shift+G སྔོན་མའི་མ་ཀློག་པ",
     "chatViewJumpToLatestTooltip": "མཐའ་མཐའི་ལ་མཆོང (Ctrl+End)",
     "chatViewKickUserTitle": "སྤྱོད་མཁན་ཕྱིར་འབུད།",

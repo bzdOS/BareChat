@@ -798,8 +798,6 @@
   "chatViewInviteSomeoneToJoin": "Convida alguém para entrar",
   "chatViewInvitedUser": "{user} convidado",
   "chatViewJoinedRoom": "Entraste em {roomIdOrAlias}",
-  "chatViewJumpFirstMessageOfDayTooltip": "Toca para saltar para a primeira mensagem de {day}",
-  "chatViewJumpFirstMessageTodayTooltip": "Toca para saltar para a primeira mensagem de hoje · Ctrl+T",
   "chatViewJumpFirstUnreadFullTooltip": "Saltar para a primeira não lida · Ctrl+Shift+G próxima não lida · Ctrl+Alt+Shift+G não lida anterior",
   "chatViewJumpToLatestTooltip": "Saltar para a mais recente (Ctrl+End)",
   "chatViewKickUserTitle": "Expulsar utilizador",

@@ -858,8 +858,6 @@
     "chatViewInviteSomeoneToJoin": "Inviter noen til å bli med",
     "chatViewInvitedUser": "Inviterte {user}",
     "chatViewJoinedRoom": "Ble med i {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "Trykk for å hoppe til den første meldingen den {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Trykk for å hoppe til den første meldingen i dag · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Hopp til første uleste · Ctrl+Shift+G neste uleste · Ctrl+Alt+Shift+G forrige uleste",
     "chatViewJumpToLatestTooltip": "Hopp til siste (Ctrl+End)",
     "chatViewKickUserTitle": "Kast ut bruker",

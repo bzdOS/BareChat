@@ -8,7 +8,9 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
-import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
+import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,17 +82,61 @@ void main() {
     expect(find.byType(BCChatView), findsNothing);
   });
 
-  testWidgets('beside the list there is no back button', (tester) async {
-    await pump(
-      tester,
-      const AdaptiveChatShell(
-        forceSplit: true,
-        sidebar: Text('LIST'),
-        chat: BCChatView(roomId: _room),
+  // The Windows stand (tool/windows/uia_reader.py back_button) and a screen
+  // reader find the control by this name and by its button role.
+  void expectNamedButton(WidgetTester tester) {
+    expect(
+      tester.getSemantics(find.bySemanticsIdentifier(ChatIds.chatBack)),
+      isSemantics(
+        label: 'Back to rooms',
+        tooltip: 'Back to rooms',
+        isButton: true,
+        hasTapAction: true,
       ),
     );
+  }
+
+  testWidgets('beside the list a cross closes the chat and the list stays', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final ctl = ShellController(initialRoomId: _room);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: ShellFrame(controller: ctl, chats: const Text('LIST')),
+      ),
+    );
+    await settle(tester);
+    expectNamedButton(tester);
+    final back = find.byKey(ChatKeys.chatBack);
+    expect(back, findsOneWidget);
+    // after the menu, at the far end of the header
+    expect(
+      tester.getCenter(back).dx,
+      greaterThan(
+        tester.getCenter(find.byType(PopupMenuButton<String>).first).dx,
+      ),
+    );
+    await tester.tap(back);
+    await settle(tester);
+    expect(find.byType(BCChatView), findsNothing);
     expect(find.text('LIST'), findsOneWidget);
-    expect(find.byType(BCChatView), findsOneWidget);
-    expect(find.byTooltip('Back to rooms'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('without the list there is the arrow alone', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, const BCChatView(roomId: _room));
+    expectNamedButton(tester);
+    final back = find.byKey(ChatKeys.chatBack);
+    expect(back, findsOneWidget);
+    expect(tester.getCenter(back).dx, lessThan(60));
+    handle.dispose();
   });
 }

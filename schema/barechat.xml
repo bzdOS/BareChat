@@ -119,6 +119,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </screen>
 
   <screen id="chat">
+    <widget id="chat-back" kind="button" semantics-id="chat.chat-back" key="chat_back" l10n-key="chatViewShortcutBackToRooms" />
     <widget id="encryption-strip" kind="text" semantics-id="chat.encryption-strip" key="encryption_strip" l10n-key="roomSettingsEndToEndEncrypted" />
     <widget id="check-keys" kind="button" semantics-id="chat.check-keys" key="check_keys" l10n-key="chatViewCheckKeys" />
     <widget id="message-list" kind="list" semantics-id="chat.message-list" />
@@ -982,6 +983,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-no-upload" action="expect-backend-call" value="count:sendMedia:=0" platforms="headless" />
   </scenario>
 
+  <!-- Closing the open chat by the arrow of a chat that fills the window. -->
+  <scenario id="chat-back">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-back" action="expect-present" semantics-id="chat.chat-back" platforms="headless" />
+    <step id="close-chat" action="tap" semantics-id="chat.chat-back" platforms="headless" />
+    <step id="expect-closed" action="expect-absent" semantics-id="chat.chat-back" platforms="headless" />
+    <step id="expect-list" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
+  </scenario>
+  <!-- Closing the open chat by the cross of a chat beside the list. -->
+  <scenario id="chat-back-beside-list">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-back" action="expect-present" semantics-id="chat.chat-back" platforms="headless" />
+    <step id="close-chat" action="tap" semantics-id="chat.chat-back" platforms="headless" />
+    <step id="expect-closed" action="expect-absent" semantics-id="chat.chat-back" platforms="headless" />
+    <step id="expect-list" action="expect-present" semantics-id="chatlist.room-row" platforms="headless" />
+  </scenario>
   <scenario id="composer-controls">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="open-formatting" action="tap" semantics-id="chat.chat-composer-formatting" platforms="headless" />

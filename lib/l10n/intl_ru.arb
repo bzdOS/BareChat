@@ -699,8 +699,6 @@
     "chatViewInvitedSuffix": "· {count, plural, one{{count} приглашён} few{{count} приглашены} many{{count} приглашены} other{{count} приглашены}}",
     "chatViewJoinedRoom": "Присоединились к {roomIdOrAlias}",
     "chatViewJsonCopiedMessage": "JSON скопирован",
-    "chatViewJumpFirstMessageOfDayTooltip": "Нажмите, чтобы перейти к первому сообщению за {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "Нажмите, чтобы перейти к первому сообщению за сегодня · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Перейти к первому непрочитанному · Ctrl+Shift+G следующее непрочитанное · Ctrl+Alt+Shift+G предыдущее непрочитанное",
     "chatViewJumpToLatestTooltip": "Перейти к последнему (Ctrl+End)",
     "chatViewKickUserTitle": "Исключить пользователя",

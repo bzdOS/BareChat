@@ -121,6 +121,7 @@ pub mod room_settings {
 }
 
 pub mod chat {
+    pub const CHAT_BACK: &str = "chat.chat-back";
     pub const ENCRYPTION_STRIP: &str = "chat.encryption-strip";
     pub const CHECK_KEYS: &str = "chat.check-keys";
     pub const MESSAGE_LIST: &str = "chat.message-list";

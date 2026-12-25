@@ -878,8 +878,6 @@
     "chatViewInviteSomeoneToJoin": "Jemanden zum Beitreten einladen",
     "chatViewInvitedUser": "{user} eingeladen",
     "chatViewJoinedRoom": "{roomIdOrAlias} beigetreten",
-    "chatViewJumpFirstMessageOfDayTooltip": "Tippen, um zur ersten Nachricht vom {day} zu springen",
-    "chatViewJumpFirstMessageTodayTooltip": "Tippen, um zur ersten Nachricht von heute zu springen · Strg+T",
     "chatViewJumpFirstUnreadFullTooltip": "Zum ersten Ungelesenen springen · Strg+Umschalt+G nächstes Ungelesenes · Strg+Alt+Umschalt+G vorheriges Ungelesenes",
     "chatViewJumpToLatestTooltip": "Zum Neuesten springen (Strg+Ende)",
     "chatViewKickUserTitle": "Nutzer hinauswerfen",

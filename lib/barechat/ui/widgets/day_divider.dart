@@ -9,9 +9,7 @@
 // contract: BCDayDivider(timestampMs) labels the local day of the timestamp:
 //   today, yesterday, or day.month.year.
 // END_DAY_DIVIDER
-import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
-import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -42,44 +40,31 @@ class BCDayDivider extends StatelessWidget {
     // size, which reads small on a big monitor. Mobile/narrow layouts keep
     // the exact previous sizing.
     final wide = FluffyThemes.isColumnMode(context);
+    // Says which day and nothing more: no action, so no button and no arrow.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Center(
-        child: InkWell(
-          onTap: null,
-          borderRadius: BorderRadius.circular(BCTokens.radiusRow),
-          child: Tooltip(
-            message: isToday
-                ? l10n.chatViewJumpFirstMessageTodayTooltip
-                : l10n.chatViewJumpFirstMessageOfDayTooltip(label),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: EdgeInsets.symmetric(
-                horizontal: wide ? 12 : 10,
-                vertical: wide ? 4 : 3,
-              ),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(BCTokens.radiusRow),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: wide ? 13 : 11,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  BCIcon(
-                    BCIcons.chevD,
-                    size: wide ? 14 : 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ],
+        child: Tooltip(
+          message: MaterialLocalizations.of(context).formatFullDate(dt),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: EdgeInsets.symmetric(
+              horizontal: wide ? 12 : 10,
+              vertical: wide ? 4 : 3,
+            ),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(BCTokens.radiusRow),
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: wide ? 13 : 11,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),

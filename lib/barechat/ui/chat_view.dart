@@ -2761,6 +2761,38 @@ class BCChatViewController extends BCChatViewState
     );
   }
 
+  /// The one control that closes the open chat: the arrow before the header of
+  /// a chat that fills the window, the cross after the menu of a chat beside
+  /// the list. One name and one id in both places: a screen reader and the
+  /// Windows stand find it by the name.
+  Widget _backToRooms(L10n l10n, BCGlyph glyph) => withHoverTooltip(
+    l10n.chatViewShortcutBackToRooms,
+    Semantics(
+      identifier: ChatIds.chatBack,
+      button: true,
+      // REQ-THEME-036: no shortcut text to preserve, so the label reuses the
+      // tooltip's own words.
+      label: l10n.chatViewShortcutBackToRooms,
+      tooltip: l10n.chatViewShortcutBackToRooms,
+      excludeSemantics: true,
+      // REQ-PLAT-058: `excludeSemantics: true` above drops the descendant's OWN
+      // tap action along with its label, so without an explicit onTap this node
+      // is named and reachable but inert (`activate "Back to rooms"` failed on a
+      // running desktop build). The action is the SAME call the child runs.
+      onTap: () => closeChat(context),
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: IconButton(
+          key: ChatKeys.chatBack,
+          icon: BCIcon(glyph),
+          tooltip: l10n.chatViewShortcutBackToRooms,
+          onPressed: () => closeChat(context),
+        ),
+      ),
+    ),
+  );
+
   void _onScroll() {
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
@@ -6390,6 +6422,8 @@ class BCChatViewController extends BCChatViewState
             ),
           ),
         ),
+      // beside the list the way out is here, after the menu
+      if (listBeside) _backToRooms(l10n, BCIcons.x),
     ];
     final room = Focus(
       autofocus: true,
@@ -7408,35 +7442,7 @@ class BCChatViewController extends BCChatViewState
                 if (listBeside)
                   const SizedBox(width: 16)
                 else
-                  withHoverTooltip(
-                    l10n.chatViewShortcutBackToRooms,
-                    Semantics(
-                      button: true,
-                      // REQ-THEME-036: no shortcut text to preserve, so the label
-                      // reuses the tooltip's own words.
-                      label: l10n.chatViewShortcutBackToRooms,
-                      tooltip: l10n.chatViewShortcutBackToRooms,
-                      excludeSemantics: true,
-                      // REQ-PLAT-058: `excludeSemantics: true` above drops the
-                      // descendant's OWN tap action along with its label, so without an
-                      // explicit onTap this node is named and reachable but inert -- worse
-                      // than unnamed, and invisible to any check that only looks for
-                      // missing names. Measured on a running desktop build: this control
-                      // reported actions=- and `activate "Back to rooms"` failed with
-                      // "exposes no tap/longPress action". The action below is the SAME
-                      // call the child runs, so the two cannot drift apart.
-                      onTap: () => closeChat(context),
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: IconButton(
-                          icon: const BCIcon(BCIcons.arrowL),
-                          tooltip: l10n.chatViewShortcutBackToRooms,
-                          onPressed: () => closeChat(context),
-                        ),
-                      ),
-                    ),
-                  ),
+                  _backToRooms(l10n, BCIcons.arrowL),
                 Tooltip(
                   message: l10n.chatViewOpenRoomSettingsTooltip,
                   child: Semantics(

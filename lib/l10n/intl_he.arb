@@ -770,8 +770,6 @@
     "chatViewInviteSomeoneToJoin": "הזמן מישהו להצטרף",
     "chatViewInvitedUser": "{user} הוזמן",
     "chatViewJoinedRoom": "הצטרפת אל {roomIdOrAlias}",
-    "chatViewJumpFirstMessageOfDayTooltip": "הקש כדי לעבור להודעה הראשונה של {day}",
-    "chatViewJumpFirstMessageTodayTooltip": "הקש כדי לעבור להודעה הראשונה היום · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "עבור להודעה הראשונה שלא נקראה · Ctrl+Shift+G הבאה שלא נקראה · Ctrl+Alt+Shift+G הקודמת שלא נקראה",
     "chatViewJumpToLatestTooltip": "עבור לאחרונה ביותר (Ctrl+End)",
     "chatViewKickUserTitle": "הרחק משתמש",
