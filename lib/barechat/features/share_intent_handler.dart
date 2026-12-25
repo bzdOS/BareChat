@@ -21,6 +21,7 @@
 ///    main app.
 import 'dart:io' show Platform;
 
+import 'package:barechat/barechat/features/incoming_share.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
@@ -77,6 +78,7 @@ class ShareIntentHandler {
       final snapshot = List<SharedMediaFile>.from(media);
       if (snapshot.isNotEmpty) {
         await ReceiveSharingIntent.instance.reset();
+        await holdShare(snapshot);
       }
       return snapshot;
     } catch (_) {
@@ -88,7 +90,12 @@ class ShareIntentHandler {
   /// hands off to an already-open BareChat instance).
   static Stream<List<SharedMediaFile>> get onShare {
     try {
-      return ReceiveSharingIntent.instance.getMediaStream();
+      return ReceiveSharingIntent.instance.getMediaStream().asyncMap((
+        files,
+      ) async {
+        await holdShare(files);
+        return files;
+      });
     } catch (_) {
       return const Stream.empty();
     }

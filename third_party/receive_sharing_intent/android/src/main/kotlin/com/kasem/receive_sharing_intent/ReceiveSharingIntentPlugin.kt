@@ -140,8 +140,11 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
     // content can only be uri or string
     private fun toJsonObject(uri: Uri?, text: String?, mimeType: String?): JSONObject? {
         val path = uri?.let { FileDirectory.getAbsolutePath(applicationContext, it) }
+        if (path == null && text == null) return null
         val mType = mimeType ?: path?.let { URLConnection.guessContentTypeFromName(path) }
-        val type = MediaType.fromMimeType(mType)
+        // BareChat patch: a sender's text is text whatever type it claims,
+        // never the path of a file to read.
+        val type = if (path == null) MediaType.TEXT else MediaType.fromMimeType(mType)
         val (thumbnail, duration) = path?.let { getThumbnailAndDuration(path, type) }
                 ?: Pair(null, null)
         return JSONObject()
@@ -178,7 +181,7 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
             }
         }
         if (bitmap == null) return Pair(null, null)
-        val targetFile = File(applicationContext.cacheDir, "${File(path).name}.png")
+        val targetFile = File(SharePaths.freshDir(applicationContext.cacheDir), "thumbnail.png")
         FileOutputStream(targetFile).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }

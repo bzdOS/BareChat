@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_app_container.dart';
+
 class _Fake implements MatrixBackend {
   _Fake({this.limitDelay = Duration.zero});
 
@@ -51,6 +53,9 @@ Future<void> _share(
   _Fake fake,
   int size, {
   bool letLimitLand = true,
+  bool ownFile = false,
+  bool copied = false,
+  void Function(File)? shared,
 }) async {
   SharedPreferences.setMockInitialValues({});
   BareChatBackend.injectTestBackend(fake);
@@ -58,9 +63,17 @@ Future<void> _share(
   BareChatBackend().syncStoreForTest.merge([
     BCRoom('!r:localhost', name: 'scn-room', memberCount: 2),
   ]);
-  final dir = Directory.systemTemp.createTempSync('share_size_');
+  final dir = shareTestDir('share_size_');
   addTearDown(() => dir.deleteSync(recursive: true));
-  final f = File('${dir.path}/big.bin')..writeAsBytesSync(List.filled(size, 1));
+  final app = fakeAppContainer(dir);
+  final where = copied
+      ? '$app/cache/shared_in/one'
+      : ownFile
+      ? '$app/files'
+      : dir.path;
+  Directory(where).createSync(recursive: true);
+  final f = File('$where/big.bin')..writeAsBytesSync(List.filled(size, 1));
+  shared?.call(f);
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: L10n.localizationsDelegates,
@@ -99,6 +112,30 @@ Future<void> _share(
 }
 
 void main() {
+  testWidgets('closing the page removes the copy of the transfer', (
+    tester,
+  ) async {
+    late File copy;
+    await _share(tester, _Fake(), 10, copied: true, shared: (f) => copy = f);
+    expect(copy.existsSync(), isTrue, reason: 'a failed send keeps it');
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(copy.existsSync(), isFalse);
+  });
+
+  testWidgets('a file of the app itself is not read or uploaded', (
+    tester,
+  ) async {
+    final fake = _Fake();
+    await _share(tester, fake, 10, ownFile: true);
+    expect(fake.uploads, 0);
+  });
+
   // covers: REQ-CHAT-049
   testWidgets('an oversize shared file shows the size error and uploads nothing',
       (tester) async {

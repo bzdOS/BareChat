@@ -4,12 +4,14 @@
 /// (REQ-MEDIA-020/041, issues #1742/#971/#559/#1485) — the whole point is
 /// that this dialog, not a silent default to whatever room was last open,
 /// is what the user sees after sharing into BareChat.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/incoming_share.dart';
 import 'package:barechat/barechat/features/share_intent_handler.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart' show checkAttachmentSize;
 import 'package:barechat/barechat/ui/utils.dart';
@@ -35,6 +37,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
   BCRoom? _sending;
   int _sentCount = 0;
   String? _error;
+  Future<void>? _transfer;
 
   @override
   void initState() {
@@ -50,6 +53,13 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    // the copies of this transfer go once nothing is reading them
+    final files = widget.files;
+    unawaited(
+      (_transfer ?? Future<void>.value()).whenComplete(
+        () => releaseShare(files),
+      ),
+    );
     super.dispose();
   }
 
@@ -74,7 +84,9 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
           ).shareTargetFilesSummary(names.length, names.join(', '));
   }
 
-  Future<void> _sendTo(BCRoom room) async {
+  Future<void> _sendTo(BCRoom room) => _transfer = _send(room);
+
+  Future<void> _send(BCRoom room) async {
     setState(() {
       _sending = room;
       _sentCount = 0;
@@ -109,11 +121,12 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
     }
     // REQ-CHAT-049: same size guard as ChatController.sendMedia, checked on
     // the file length before the file is read into memory or uploaded.
+    final source = File(await readableSharedPath(file.path));
     checkAttachmentSize(
-      await File(file.path).length(),
+      await source.length(),
       serverLimitBytes: await _backend.serverUploadLimit(),
     );
-    final bytes = await File(file.path).readAsBytes();
+    final bytes = await source.readAsBytes();
     final filename = file.path.split(Platform.pathSeparator).last;
     final mimeType =
         file.mimeType ??

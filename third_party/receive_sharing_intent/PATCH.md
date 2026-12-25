@@ -69,6 +69,18 @@ through (same as any other resolver failure this method already handled
 via `cursor == null`) — instead of the entire app being killed over one
 unreadable attachment.
 
+## Shared files and names
+
+`SharePaths.kt`, `FileDirectory.getAbsolutePath()`, `toJsonObject()`: only
+`content://` Uris of other apps' providers are taken; a shared name is reduced
+to its last component and written into a new directory of the transfer under
+`cacheDir/shared_in`, the thumbnail too, and the Dart side removes them when the
+transfer is over; a path into the app's own directories (internal, external,
+obb), under `/proc` or `/dev`, or to anything but a regular file is not handed
+on;
+`EXTRA_TEXT` without a file is always of type text. Guarded by
+`scripts/test_share_intake_kotlin.py`.
+
 ## How to remove this fork
 
 Once either of these happens, drop `third_party/receive_sharing_intent/`

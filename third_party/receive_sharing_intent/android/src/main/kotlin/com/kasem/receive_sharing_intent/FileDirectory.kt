@@ -27,6 +27,35 @@ object FileDirectory {
      * @author paulburke
      */
     fun getAbsolutePath(context: Context, uri: Uri): String? {
+        // BareChat patch: only what another app's provider hands over. A
+        // file:// Uri names a path of the sender's choosing, and a provider of
+        // this app's own would read this app's own files.
+        if (!"content".equals(uri.scheme, ignoreCase = true) || isOwnProvider(context, uri)) {
+            Log.w("FileDirectory", "A shared Uri was refused")
+            return null
+        }
+        val path = resolvePath(context, uri) ?: return null
+        val info = context.applicationInfo
+        // the app's directory on each storage volume is the parent of files/ and cache/
+        val external = (context.getExternalFilesDirs(null) + context.externalCacheDirs)
+                .mapNotNull { it?.parentFile }
+        val own = listOfNotNull(info.dataDir, info.deviceProtectedDataDir).map { File(it) } +
+                external + context.obbDirs.filterNotNull()
+        if (!SharePaths.readable(path, own, File(context.cacheDir, SharePaths.COPIES))) {
+            Log.w("FileDirectory", "A shared path was refused")
+            return null
+        }
+        return path
+    }
+
+    private fun isOwnProvider(context: Context, uri: Uri): Boolean {
+        // "user@authority" reaches the same provider
+        val authority = uri.authority?.substringAfterLast('@') ?: return true
+        val provider = context.packageManager.resolveContentProvider(authority, 0)
+        return provider?.packageName == context.packageName
+    }
+
+    private fun resolvePath(context: Context, uri: Uri): String? {
 
         // DocumentProvider
         if (DocumentsContract.isDocumentUri(context, uri)) {
@@ -99,9 +128,10 @@ object FileDirectory {
                 cursor = context.contentResolver.query(uri, projection, selection, selectionArgs, null)
                 if (cursor != null && cursor.moveToFirst()) {
                     val columnIndex = cursor.getColumnIndexOrThrow(column)
-                    val fileName = cursor.getString(columnIndex)
-                    Log.i("FileDirectory", "File name: $fileName")
-                    targetFile = File(context.cacheDir, fileName)
+                    val fileName = SharePaths.baseName(cursor.getString(columnIndex))
+                    if (fileName != null) {
+                        targetFile = SharePaths.inside(SharePaths.freshDir(context.cacheDir), fileName)
+                    }
                 }
             } catch (exception: SecurityException) {
                 // BareChat patch (REQ-MEDIA-041, upstream
@@ -137,7 +167,7 @@ object FileDirectory {
                     }
                 }
                 val type = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
-                targetFile = File(context.cacheDir, "${prefix}_${Date().time}.$type")
+                targetFile = File(SharePaths.freshDir(context.cacheDir), "${prefix}_${Date().time}.$type")
             }
 
             return try {
